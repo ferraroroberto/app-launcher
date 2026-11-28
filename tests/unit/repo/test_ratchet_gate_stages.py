@@ -119,7 +119,8 @@ def test_stage_verdict(tmp_path, name: str, files: dict[str, str], code: int, ex
         (tmp_path / path).write_text(text, encoding="utf-8")
     commands = [["init", "-q"], ["add", "."]]
     if name == "probe_fake":
-        commands.append(["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-qm", "base"])
+        # --no-verify: a machine's global commit hooks judge real commits, not this throwaway repo's made-up author.
+        commands.append(["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--no-verify", "-qm", "base"])
     for argv in commands:
         subprocess.run(["git", *argv], cwd=tmp_path, check=True, creationflags=_NO_WINDOW)
     harness = tmp_path / "stage.ps1"
