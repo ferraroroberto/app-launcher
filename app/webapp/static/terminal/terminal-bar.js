@@ -82,6 +82,15 @@ function hasChangedFiles(s) {
   return !!s && hasTranscriptReader(s);
 }
 
+const COPY_LINK_ITEM = {
+  dataset: { track: 'terminal.copy-link' },
+  glyph: 'link', label: 'Copy link', ariaLabel: 'Copy session link',
+  onTap: function () {
+    const s = currentSession();
+    if (s) copySessionLink(s);
+  },
+};
+
 // Background tasks: what this Claude session launched in the background,
 // running and finished, in both modes.
 const BACKGROUND_TASKS_ITEM = {
@@ -130,14 +139,7 @@ export function wireTerminalMenu() {
       glyph: 'pencil', label: 'Rename', ariaLabel: 'Rename session',
       onTap: renameCurrentSession,
     },
-    {
-      dataset: { track: 'terminal.copy-link' },
-      glyph: 'link', label: 'Copy link', ariaLabel: 'Copy session link',
-      onTap: function () {
-        const s = currentSession();
-        if (s) copySessionLink(s);
-      },
-    },
+    COPY_LINK_ITEM,
     // Changed files: every file this session edited, folded from
     // its transcript into the Show changes panel. In both modes.
     {
