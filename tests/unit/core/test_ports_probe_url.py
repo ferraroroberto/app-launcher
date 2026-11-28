@@ -1,11 +1,10 @@
-"""The port-listeners probe carries each listener's Open URL (#1129).
+"""The port-listeners probe carries each listener's Open URL.
 
-Listener rows became action-rows whose tap opens the app, the same as a
-running app's Open, so ``GET /api/ports/probe`` now builds that URL server
-side: ``<scheme>://<tailnet_host>:<port>/``, with the scheme from a loopback
-TLS probe. The probe can take up to a second a port and the Apps tab polls
-the route, so each live (pid, port) is probed once. Without a
-``tailnet_host`` there is no URL, and nothing is probed.
+``GET /api/ports/probe`` builds that URL server side from the same helper a
+running app's Open uses (``src/ports/app_links.py``), so it names an address the
+caller can reach. The scheme probe can take seconds and the Apps tab polls the
+route, so each answered (pid, port) is probed once. With no address at all there
+is no URL, and nothing is probed.
 """
 
 from __future__ import annotations
@@ -15,11 +14,18 @@ import threading
 from dataclasses import replace
 
 import httpx
+import pytest
 
 from app.webapp.routers import misc
+from src import system_load
 from src.diagnostics import PortOwner
+from src.ports import app_links
 from src.ports.listeners import ListenerSampler, _Snapshot
 from src.request_timing import TimedExecutor
+
+PRIVATE = "192.0.2.10"
+PHONE = "pc.example-tailnet.ts.net"
+STALE = "other-pc.example-tailnet.ts.net"
 
 
 def _owners():
@@ -29,6 +35,14 @@ def _owners():
     ]
 
 
+@pytest.fixture(autouse=True)
+def _fresh(monkeypatch):
+    app_links.reset()
+    monkeypatch.setattr(system_load, "private_ip", lambda: PRIVATE)
+    yield
+    app_links.reset()
+
+
 def _probe_calls(monkeypatch):
     calls = []
 
@@ -36,38 +50,36 @@ def _probe_calls(monkeypatch):
         calls.append(port)
         return "https" if port == 8443 else "http"
 
-    monkeypatch.setattr(misc, "detect_local_scheme", fake_scheme)
+    monkeypatch.setattr(app_links, "probe_scheme", fake_scheme)
     # The route reads the sampler's cache; a fresh scan landed just now.
     sampler = ListenerSampler(_owners)
     sampler._snapshot = _Snapshot(tuple(_owners()), sampler._clock())
     monkeypatch.setattr(misc, "SAMPLER", sampler)
-    monkeypatch.setattr(misc, "_LISTENER_SCHEMES", {})
     return calls
 
 
-def test_listeners_carry_their_tailnet_url(webapp_client, monkeypatch):
+@pytest.mark.parametrize(("page", "host"), [("127.0.0.1:8445", PRIVATE), (f"{PHONE}:8445", PHONE)])
+def test_listeners_carry_a_url_the_caller_can_reach(webapp_client, monkeypatch, page, host):
     client, app, _ = webapp_client
     calls = _probe_calls(monkeypatch)
-    app.state.app_config = replace(app.state.app_config, tailnet_host="box.example.ts.net")
+    app.state.app_config = replace(app.state.app_config, tailnet_host=STALE)
 
-    rows = client.get("/api/ports/probe").json()["listeners"]
+    rows = client.get("/api/ports/probe", headers={"host": page}).json()["listeners"]
     urls = {r["port"]: r["url"] for r in rows}
-    assert urls == {
-        8501: "http://box.example.ts.net:8501/",
-        8443: "https://box.example.ts.net:8443/",
-    }
+    assert urls == {8501: f"http://{host}:8501/", 8443: f"https://{host}:8443/"}
 
-    # A second poll reuses each live listener's scheme.
-    client.get("/api/ports/probe")
+    # A second poll reuses each answered scheme.
+    client.get("/api/ports/probe", headers={"host": page})
     assert sorted(calls) == [8443, 8501], calls
 
 
-def test_no_tailnet_host_means_no_url_and_no_probe(webapp_client, monkeypatch):
+def test_no_address_at_all_means_no_url_and_no_probe(webapp_client, monkeypatch):
     client, app, _ = webapp_client
     calls = _probe_calls(monkeypatch)
+    monkeypatch.setattr(system_load, "private_ip", lambda: None)
     app.state.app_config = replace(app.state.app_config, tailnet_host="")
 
-    rows = client.get("/api/ports/probe").json()["listeners"]
+    rows = client.get("/api/ports/probe", headers={"host": "127.0.0.1"}).json()["listeners"]
     assert [r["url"] for r in rows] == [None, None]
     assert calls == []
 
@@ -77,8 +89,7 @@ def test_probe_never_runs_the_scan_itself(webapp_client, monkeypatch):
     sampler's cache; a scan that has not landed reads unknown with its reason,
     never an empty list."""
     _, app, _ = webapp_client
-    monkeypatch.setattr(misc, "_LISTENER_SCHEMES", {})
-    app.state.app_config = replace(app.state.app_config, tailnet_host="")
+    monkeypatch.setattr(app_links, "probe_scheme", lambda _port: "http")
 
     # Ordered by events, not a wall-clock budget: the scan holds until the test
     # releases it, so the route either answers while the scan is provably still

@@ -37,13 +37,10 @@ the tray at boot with an error naming the key. It takes effect on
 `python -m app.webapp.serve --server uvicorn --loop app.webapp.event_loop:selector_loop_factory ...` by hand for the fallback
 without the tray.
 
-`tailnet_host` is the Tailscale (MagicDNS) hostname of this PC. The Apps
-tab's **Running** card uses it to build each launched app's
-remote URL (`<scheme>://<tailnet_host>:<port>/`) so you can tap its row
-from the phone and land on the app. The scheme is auto-detected per app
-(a TLS probe of the bound port — `https` for the FastAPI siblings,
-`http` for a plain Streamlit server). Leave it empty (`""`) to disable
-the feature — the Open button is then shown disabled with a hover hint.
+`tailnet_host` is the Tailscale (MagicDNS) hostname of this PC. It is the
+last choice for the address in the Apps tab's **Open** and **Copy URL**
+links ([features](features.md)), used only when neither the page's host nor
+a private address is known, so it may stay empty (`""`).
 
 ## `config/webapp_config.json`
 

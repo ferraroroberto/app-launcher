@@ -56,6 +56,7 @@ from src.launching.launcher import (
     spawn_bat,
     spawn_claude_session,
 )
+from src.ports.app_links import app_url, link_host
 from src.registry import (
     AmbiguousAppId,
     AppEntry,
@@ -549,21 +550,21 @@ async def get_running_apps(request: Request) -> Dict[str, Any]:
     Records survive a webapp restart (see :mod:`src.app_runtime`), and the
     apps they name keep running through it. ``port`` is null until a descendant
     of the spawned bat binds a socket; ``url`` is null when ``port`` is
-    null or ``tailnet_host`` is unset.
+    null or no address for this PC is known (:func:`src.ports.app_links.link_host`).
     """
     app_runtime.prune_dead()
     app_config: AppConfig = request.app.state.app_config
-    tailnet_host = (app_config.tailnet_host or "").strip()
+    host = link_host(request, app_config.tailnet_host)
 
     running: List[Dict[str, Any]] = []
     for inst in app_runtime.list_running():
         port = await run_on(APP_PROBES, listening_port_for_pid_tree, inst.pid)
         url = None
-        if port and tailnet_host:
+        if port and host:
             # The app's scheme isn't known up front — probe it so the
             # phone doesn't get an https URL for a plain-HTTP Streamlit.
             scheme = await run_on(APP_PROBES, detect_local_scheme, port)
-            url = f"{scheme}://{tailnet_host}:{port}/"
+            url = app_url(host, scheme, port)
         running.append(
             {
                 "app_id": inst.app_id,

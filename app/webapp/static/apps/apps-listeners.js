@@ -23,6 +23,10 @@ import { setAsyncState, staleMessage } from '../async-state.js';
 
 const listenerMenu = createRowMenu({ className: 'project-menu', placement: ACTION_ROW_MENU });
 
+// A row has no URL only when the server found no address for this PC.
+export const NO_ADDRESS_HINT =
+  'No address for this PC was found. Set tailnet_host in config/config.json to enable Open';
+
 // Parent rows with dependent children keep them collapsed behind a tap
 // Module-level so the expand state survives the poll's re-renders.
 const expandedListenerPorts = new Set();
@@ -208,7 +212,7 @@ function buildListenerRow(l, isChild, hasChildren) {
       ? (expanded ? 'Hide' : 'Show') + ' the helper services of ' + label
       : 'Open ' + label,
     disabled: !hasChildren && !l.url,
-    hint: 'Set tailnet_host in config/config.json to enable Open',
+    hint: NO_ADDRESS_HINT,
     onMain: hasChildren
       ? function () {
         if (expandedListenerPorts.has(l.port)) expandedListenerPorts.delete(l.port);
@@ -241,16 +245,16 @@ function buildListenerRow(l, isChild, hasChildren) {
     {
       dataset: { item: 'listener-open-btn' }, glyph: 'globe',
       label: 'Open',
-      ariaLabel: l.url ? 'Open ' + l.url : 'Set tailnet_host in config/config.json to enable Open',
+      ariaLabel: l.url ? 'Open ' + l.url : NO_ADDRESS_HINT,
       disabled: !l.url,
-      hint: 'Set tailnet_host in config/config.json to enable Open',
+      hint: NO_ADDRESS_HINT,
       onTap: function () { window.open(l.url, '_blank', 'noopener,noreferrer'); },
     },
     {
       dataset: { item: 'listener-copy-btn' }, glyph: 'copy',
       label: 'Copy URL', ariaLabel: 'Copy ' + label + ' URL',
       disabled: !l.url,
-      hint: 'Set tailnet_host in config/config.json to enable Open',
+      hint: NO_ADDRESS_HINT,
       onTap: function () { copyUrl(l.url); },
     },
     {

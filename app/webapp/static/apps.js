@@ -29,7 +29,7 @@ import { listFilter } from './list-filter.js';
 import { nameLabel } from './shared/format.js';
 import { revealInCard } from './dom-utils.js';
 import {
-  copyText, copyUrl, fetchListeners, renderOtherPortsRow, wireListeners,
+  copyText, copyUrl, fetchListeners, NO_ADDRESS_HINT, renderOtherPortsRow, wireListeners,
 } from './apps/apps-listeners.js';
 import { createRowMenu } from './_vendored/row-menu/row-menu.js';
 import { avatar, chip } from './glance.js';
@@ -567,7 +567,7 @@ export function renderRunningApps() {
   state.runningApps.forEach(function (r) {
     const ago = fmtAgo(r.started_at);
     const noUrl = r.port
-      ? 'Set tailnet_host in config/config.json to enable Open'
+      ? NO_ADDRESS_HINT
       : 'Waiting for the app to bind a port…';
     const row = actionRow({
       className: 'running-app',
