@@ -67,6 +67,16 @@ os.environ.setdefault(
 # file; the e2e autoboot's spawned servers inherit it.
 os.environ["APP_PASSWORD_FILE"] = str(Path(tempfile.mkdtemp(prefix="app-launcher-password-")) / "app_password.json")
 
+# An outer LAUNCHER_WEBAPP_CONFIG outranks the temp config the fixtures write,
+# which sends every path that file leaves out back to the live default. Removed,
+# so no outer value reaches a test.
+os.environ.pop("LAUNCHER_WEBAPP_CONFIG", None)
+
+# And no test may write the live chief mailbox or plan, whatever led it there.
+from tests import _live_state_guard  # noqa: E402
+
+_live_state_guard.install()
+
 # Credential hygiene (issue #907): every test report — browser suite included —
 # is scrubbed of credentials before any reporter writes it. Re-exported so
 # pytest registers the hook from this conftest; imported only after the
