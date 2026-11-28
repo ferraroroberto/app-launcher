@@ -190,6 +190,10 @@ $ratchetStages = @(
     @{ Name = "windows only"; Argv = @("scripts/windows_only_ratchet.py")
        NotConfirmed = "a test module could not be read or parsed, or git was unusable"
        Failed = "a test touches a Windows-only API without the windows_only marker beyond .ratchets/windows-only.json; mark it, or see the named test above." }
+    # The gate runs on Windows only, so a probe that reads macOS differently needs a fake or it fails a night later.
+    @{ Name = "probe fake"; Argv = @("scripts/probe_fake_ratchet.py")
+       NotConfirmed = "git could not find the merge base with origin/main, or a probe or test module could not be read or parsed"
+       Failed = "a probe module lacks a fake for a platform, or this diff changes one with no change to a test reaching it, beyond .ratchets/probe-fake.json; see the named hit above." }
     # An app whose installer falls behind, or loses its migration table, needs a hand-made move to another PC.
     @{ Name = "install standard"; Argv = @("scripts/install_standard_ratchet.py")
        NotConfirmed = "an installer module or docs/install.md could not be read, or src/installer_migrate.py does not load"
