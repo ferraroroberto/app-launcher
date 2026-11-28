@@ -1401,11 +1401,11 @@ flowchart LR
 - **Holds:**
   - one row per app launched from here with its kind avatar, an alive badge and a line like up 2h and its port
   - the Other ports row
-- **Does:** a row opens the app over Tailscale
+- **Does:** a row opens the app at the address the page is on, else the PC's private address
 - **States:**
   - loading and failed lines
   - empty: Nothing launched from here is running, with a Show apps button
-  - a row is greyed out with the reason when the Tailscale host is not set
+  - a row is greyed out with the reason when no address for this PC is known
 - **Desktop:** Open, Copy URL and Stop are visible buttons on each row
 - **Leads to:**
   - [Running app menu](#appsrunning-menu-running-app-menu) (row kebab)

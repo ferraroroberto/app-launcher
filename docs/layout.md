@@ -89,6 +89,7 @@ app-launcher/
 │   │                           #   local-llm-hub (llm.py, tts.py), photo-ocr, voice-transcriber, and `gh` (github.py)
 │   ├── launching/              # coding-agent launch: per-agent CLI flags (flags.py), spawn helpers (launcher.py),
 │   │                           #   the model catalog, Telegram channel profiles, VS Code workspaces, the tray-restart replacement check (restart_check.py), which checkout a running process serves from (process_checkout.py), the Apps row Refresh (app_refresh.py: stop a tracked instance, refuse the launcher's own bat and ports), the AllSigned-safe PowerShell launcher (ps_script.py), setup.bat's app-side checklist probes (install_checks.py)
+│   ├── ports/                  # listening ports: the cached Other ports list (listeners.py), the address and scheme of every app link (app_links.py)
 │   ├── perf_ledger/            # Apps tab: the read-only reader of fleet-config's perf-review ledger (latest result, cold-ready trend, row mapping)
 │   ├── board/                  # Board backend: kanban assembly (__init__.py), session-state join (state.py),
 │   │                           #   live-session enumeration (sessions.py), the drawer's last exchange (exchange.py),

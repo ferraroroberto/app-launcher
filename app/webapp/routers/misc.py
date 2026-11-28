@@ -35,15 +35,17 @@ from src.clients import hub_health
 from src.clients import session as session_client
 from src.desktop import session_kind
 from src.desktop.browser import is_web_url, open_url
-from src.diagnostics import (
-    detect_local_scheme,
-    kill_pids,
-    listener_pids,
-)
+from src.diagnostics import kill_pids, listener_pids
 from src.git_utils import resolve_deployed_sha
 from src.health_routes import health_router
 from src.launching.vscode_workspace import is_vscode_installed
 from src.middleware import is_pc_itself, via_cloudflare
+from src.ports.app_links import (
+    app_url,
+    forget_gone_listeners,
+    link_host,
+    listener_scheme,
+)
 from src.ports.listeners import SAMPLER
 from src.registry import load_registry
 from src.request_health import BUDGETS, STATS
@@ -452,24 +454,12 @@ async def desktop_session(request: Request) -> Dict[str, Any]:
     return {"state": state, "this_pc": _is_this_pc(request)}
 
 
-# Each listener's scheme, keyed by (pid, port). The TLS probe can
-# take up to a second a port and the Apps tab polls this route, so a live
-# listener is probed once; entries for listeners that are gone are dropped
-# on every call.
-_LISTENER_SCHEMES: Dict[Tuple[int, int], str] = {}
-
-
-async def _listener_url(tailnet_host: str, pid: int, port: int) -> Optional[str]:
-    """The phone-openable URL for a listener, or ``None`` without a
-    ``tailnet_host`` — the same shape as a running app's Open (apps.py)."""
-    if not tailnet_host:
+async def _listener_url(host: Optional[str], pid: int, port: int) -> Optional[str]:
+    """This caller's URL for a listener, or ``None`` without an address: the
+    same shape as a running app's Open (apps.py)."""
+    if not host:
         return None
-    key = (pid, port)
-    scheme = _LISTENER_SCHEMES.get(key)
-    if scheme is None:
-        scheme = await run_on(APP_PROBES, detect_local_scheme, port)
-        _LISTENER_SCHEMES[key] = scheme
-    return f"{scheme}://{tailnet_host}:{port}/"
+    return app_url(host, await run_on(APP_PROBES, listener_scheme, pid, port), port)
 
 
 @router.post("/api/open-url")
@@ -526,13 +516,9 @@ async def probe_ports(request: Request) -> Dict[str, Any]:
     owners = list(reading.owners)
     dir_names = _registered_dir_names()
     pid_to_port = {o.pid: o.port for o in owners}
-    tailnet_host = (request.app.state.app_config.tailnet_host or "").strip()
-    live = {(o.pid, o.port) for o in owners}
-    for key in [k for k in _LISTENER_SCHEMES if k not in live]:
-        del _LISTENER_SCHEMES[key]
-    urls = await asyncio.gather(
-        *(_listener_url(tailnet_host, o.pid, o.port) for o in owners)
-    )
+    host = link_host(request, request.app.state.app_config.tailnet_host)
+    forget_gone_listeners({(o.pid, o.port) for o in owners})
+    urls = await asyncio.gather(*(_listener_url(host, o.pid, o.port) for o in owners))
     out = [
         {
             "port": owner.port,

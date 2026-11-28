@@ -167,13 +167,14 @@ class TestGetRunningApps:
 
         # An HTTPS sibling — the scheme probe sees a TLS handshake.
         monkeypatch.setattr(apps_router, "detect_local_scheme", lambda _p: "https")
-        app.state.app_config.tailnet_host = "pc.example-tailnet.ts.net"
+        app.state.app_config.tailnet_host = "other-pc.example-tailnet.ts.net"
         inst = app_runtime.record_spawn("vt", "Voice Transcriber", "webapp", 100)
         # The bat's python descendant owns the socket, not the root cmd.
         child = FakeProc(200, listen_port=8501)
         _alive_proc(fake_psutil, inst, children=[child])
 
-        resp = client.get("/api/apps/running")
+        # The address the page is on wins over a configured one.
+        resp = client.get("/api/apps/running", headers={"host": "pc.example-tailnet.ts.net:8445"})
         row = resp.json()["running"][0]
         assert row["port"] == 8501
         assert row["url"] == "https://pc.example-tailnet.ts.net:8501/"
@@ -191,18 +192,23 @@ class TestGetRunningApps:
         child = FakeProc(200, listen_port=8501)
         _alive_proc(fake_psutil, inst, children=[child])
 
-        resp = client.get("/api/apps/running")
+        resp = client.get("/api/apps/running", headers={"host": "192.0.2.77:8445"})
         row = resp.json()["running"][0]
-        assert row["url"] == "http://pc.example-tailnet.ts.net:8501/"
+        assert row["url"] == "http://192.0.2.77:8501/"
 
-    def test_url_null_when_tailnet_host_unset(self, webapp_client, fake_psutil):
+    def test_url_null_when_no_address_is_known(
+        self, webapp_client, fake_psutil, monkeypatch
+    ):
         client, app, _ = webapp_client
+        from src import system_load
+
+        monkeypatch.setattr(system_load, "private_ip", lambda: None)
         app.state.app_config.tailnet_host = ""
         inst = app_runtime.record_spawn("vt", "Voice Transcriber", "webapp", 100)
         child = FakeProc(200, listen_port=8501)
         _alive_proc(fake_psutil, inst, children=[child])
 
-        resp = client.get("/api/apps/running")
+        resp = client.get("/api/apps/running", headers={"host": "127.0.0.1:8445"})
         row = resp.json()["running"][0]
         assert row["port"] == 8501
         assert row["url"] is None

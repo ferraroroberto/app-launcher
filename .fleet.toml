@@ -1695,6 +1695,7 @@ probes    = [
   "src/launching/channel_health.py",
   "src/launching/process_checkout.py",
   "src/launching/restart_check.py",
+  "src/ports/app_links.py",
   "src/process_restart.py",
   "src/request_health/snapshot.py",
   "src/session_view/copilot_reopen.py",
