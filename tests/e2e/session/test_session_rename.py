@@ -438,6 +438,46 @@ def test_board_drawer_rename_is_clickable_at_narrow_widths_and_patches_the_card(
     expect(card.locator(".board-card-title")).to_have_text("Board custom title")
 
 
+def test_copy_link_gives_the_provider_url_from_the_view_and_the_row(
+    authed_page: Page, base_url: str
+) -> None:
+    """#2703: a view opened before the session had its link kept the list's old
+    row, so Copy link gave the launcher link until the view was closed. The
+    row's own menu offers the same action."""
+    _fake_clock.install(authed_page)
+    authed_page.add_init_script(_CLIPBOARD_MOCK)
+    # Below the wide layout, where the list poll pauses under the view.
+    authed_page.set_viewport_size({"width": 390, "height": 844})
+    state = {"manual_title": "", "web_url": ""}
+    _mock_sessions_list(authed_page, state)
+    stub_session_mirror(authed_page)
+
+    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    row = authed_page.locator(f'#sessionsList li[data-session-id="{_CODING_SID}"]')
+    open_session_row(authed_page, row)
+
+    # The card prints after the view is already open.
+    link = "https://claude.ai/code/session_SYNTHETICLATELINKFIXTURE"
+    state["web_url"] = link
+    with authed_page.expect_response(re.compile(r".*/api/claude-code/sessions$")):
+        _fake_clock.jump_interval(authed_page, 5_000, "fetchSessions")
+
+    authed_page.locator("#terminalMenu").click()
+    authed_page.get_by_role("menuitem", name="Copy session link").click()
+    authed_page.wait_for_function("() => window.__copied.length === 1")
+    assert authed_page.evaluate("() => window.__copied[0]") == link
+    expect(authed_page.locator("#toast")).to_have_text(
+        re.compile("Claude web link copied")
+    )
+
+    authed_page.locator("#terminalBack").click()
+    expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
+    row.locator(".session-kebab").click()
+    open_row_menu(authed_page).locator("[data-item=session-copy-link-btn]").click()
+    authed_page.wait_for_function("() => window.__copied.length === 2")
+    assert authed_page.evaluate("() => window.__copied[1]") == link
+
+
 def test_board_read_in_flight_across_a_rename_keeps_the_patch(
     authed_page: Page, base_url: str
 ) -> None:

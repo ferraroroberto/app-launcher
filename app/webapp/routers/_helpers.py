@@ -285,6 +285,12 @@ _CLAUDE_WEB_URL_RE = re.compile(
 )
 _ANSI_CSI_RE = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]")
 _SESSION_LINK_SCAN_BYTES = 512 * 1024
+# The card's own words, and how far after them its link sits (the OSC-8 target
+# comes first; measured under 60 characters).
+_CLAUDE_CARD_RE = re.compile(r"/remote-control\s*is\s*active")
+_CARD_URL_SPAN = 1024
+# Re-read between chunks so a card cut by a boundary is still seen whole.
+_CARD_OVERLAP_BYTES = 4096
 
 # A captured URL never changes for a session id, so memoize the hit: the
 # Coding-tab poll and the Board poll both run on a 5s cadence and overlap
@@ -299,6 +305,11 @@ _SESSION_LINK_SCAN_BYTES = 512 * 1024
 _PROVIDER_URL_CACHE: Dict[str, str] = {}
 _PROVIDER_URL_MISSES: Dict[str, Tuple[int, int]] = {}
 _PROVIDER_URL_CACHE_MAX = 512
+# A session that prints its card late (a long first replay) pushes it past the
+# head window, and later output pushes it out of the tail. When both windows
+# miss, the rest of the transcript is searched for the card itself; this holds
+# how far each session has been searched, so only new output is read after that.
+_PROVIDER_CARD_SCANNED: Dict[str, int] = {}
 
 # GitHub Copilot's enterprise web view addresses a task as
 # ``https://<host>/copilot/tasks/<task id>``. The host is the one the
@@ -342,10 +353,42 @@ def provider_web_url(agent: str, transcript: Path) -> str:
 
     text = _ANSI_CSI_RE.sub("", (head + b"\n" + tail).decode("utf-8", errors="replace"))
     match = _CLAUDE_WEB_URL_RE.search(text)
-    if not match:
-        return ""
+    return _claude_session_url(match) if match else ""
+
+
+def _claude_session_url(match: "re.Match[str]") -> str:
     session_token = re.sub(r"\s+", "", match.group(1))
     return f"https://claude.ai/code/session_{session_token}"
+
+
+def _claude_card_url(transcript: Path, start: int) -> Tuple[str, int]:
+    """The remote-control card's link at or after byte ``start``.
+
+    Returns ``(url, next_start)``; ``url`` is ``""`` when no card was found,
+    and ``next_start`` is where a later search resumes. Only a link that
+    follows the card's own words counts: this reads the whole conversation,
+    which can quote other sessions' links.
+    """
+    offset = start
+    try:
+        with transcript.open("rb") as stream:
+            while True:
+                stream.seek(offset)
+                chunk = stream.read(_SESSION_LINK_SCAN_BYTES)
+                if b"remote-control" in chunk:
+                    text = _ANSI_CSI_RE.sub("", chunk.decode("utf-8", errors="replace"))
+                    for card in _CLAUDE_CARD_RE.finditer(text):
+                        match = _CLAUDE_WEB_URL_RE.search(
+                            text, card.end(), card.end() + _CARD_URL_SPAN
+                        )
+                        if match:
+                            return _claude_session_url(match), offset
+                if len(chunk) < _SESSION_LINK_SCAN_BYTES:
+                    return "", max(start, offset + len(chunk) - _CARD_OVERLAP_BYTES)
+                offset += len(chunk) - _CARD_OVERLAP_BYTES
+    except OSError as exc:
+        logger.debug(f"provider link card search failed: {exc}")
+        return "", offset
 
 
 def copilot_web_base(override: str) -> str:
@@ -411,12 +454,25 @@ def attach_provider_web_urls(
         if identity is not None and _PROVIDER_URL_MISSES.get(sid) == identity:
             continue
         url = provider_web_url(agent, transcript)
+        if not url and identity is not None and identity[0] > _SESSION_LINK_SCAN_BYTES:
+            url = _late_card_url(sid, transcript)
         session["web_url"] = url
         if url and sid:
             _remember(_PROVIDER_URL_CACHE, sid, url)
             _PROVIDER_URL_MISSES.pop(sid, None)
         elif identity is not None:
             _remember(_PROVIDER_URL_MISSES, sid, identity)
+
+
+def _late_card_url(sid: str, transcript: Path) -> str:
+    """The card link both scan windows missed, searching only unread output."""
+    url, scanned = _claude_card_url(transcript, _PROVIDER_CARD_SCANNED.get(sid, 0))
+    if url:
+        _PROVIDER_CARD_SCANNED.pop(sid, None)
+        logger.info(f"ℹ️ provider link for session {sid[:8]} found outside the scan windows")
+    else:
+        _remember(_PROVIDER_CARD_SCANNED, sid, scanned)
+    return url
 
 
 def _transcript_identity(transcript: Path) -> Optional[Tuple[int, int]]:

@@ -314,6 +314,8 @@ function sessionRow(s) {
   //   · Rename — a launcher-native override that always wins
   //     in sessionTitle()'s precedence, for both kinds. Submitting a blank
   //     title clears it, reverting to the automatic precedence.
+  //   · Copy link — the session bar's own action (copySessionLink), so a
+  //     link can be taken without opening the session.
   //   · Stop-and-kill, both kinds: the session-host quits
   //     gracefully then force-falls-back; the window always closes. Keeps
   //     the `action-stop-close` hook (data-item; danger text, a danger
@@ -445,6 +447,11 @@ function sessionMenuItems(s, kebab, isChief, remote) {
     {
       glyph: 'pencil', label: 'Rename', ariaLabel: 'Rename session',
       onTap: function () { openSessionRename(s); },
+    },
+    {
+      dataset: { item: 'session-copy-link-btn', track: 'sessions.copy-link' },
+      glyph: 'link', label: 'Copy link', ariaLabel: 'Copy session link',
+      onTap: function () { copySessionLink(s); },
     },
   ];
   // The chief's own controls sit before Stop, which stays last.
@@ -652,11 +659,54 @@ let sessionLinkFeedbackTimer = null;
 // `web_url` (Claude's captured `claude.ai/code/session_…` remote-control
 // link, Copilot's configured web view plus its task id) — '' when this
 // session has none. It is the link that keeps working without this
-// launcher, so both copy affordances — this dialog and the session bar's
-// ⋮ Copy link — resolve through here and can never hand back two different
+// launcher, so every copy affordance — this dialog and both ⋮ Copy link
+// items — resolves through here and can never hand back two different
 // strings for one session.
 export function providerWebUrl(s) {
   return s ? String(s.web_url || '') : '';
+}
+
+// ⋮ Copy link, from a list row and from the session bar alike. The
+// launcher's own ?session= URL is tailnet-gated by design — the terminal
+// endpoints refuse anything that did not arrive from 100.64.0.0/10 — and
+// dies with the launcher, so it is the fallback, not the answer. The
+// provider's link opens anywhere. The toast names which one went to the
+// clipboard: a silent fallback could bring the launcher link back unnoticed.
+// Unlike ?terminal=, ?session= never claims PC-mirror ownership.
+//
+// The list's own row wins over `s`, which may be older than the last poll, or
+// the bare {session_id, name} a ?session= deep link opens with.
+const PROVIDER_NAMES = { claude: 'Claude', copilot: 'Copilot' };
+
+export function copySessionLink(s) {
+  const row = (state.sessions || []).find(function (x) {
+    return x.session_id === s.session_id;
+  }) || s;
+  const web = providerWebUrl(row);
+  const url = web || window.location.origin + window.location.pathname +
+    '?session=' + encodeURIComponent(row.session_id);
+  const message = web
+    ? (PROVIDER_NAMES[row.agent] || 'Provider') + ' web link copied'
+    : 'Launcher link copied: works only while the launcher runs, on the tailnet';
+  // iOS only allows a clipboard write inside the tap gesture: the write
+  // starts synchronously from the click handler.
+  writeClipboard(url).then(
+    function () { toast(message, 'good', { icon: 'link' }); },
+    function (exc) { apiFailToast('Copy link failed', exc); }
+  );
+}
+
+// Whether the open session could still gain a provider link: its card or task
+// id is written after launch, and Copy link reads the list's row, so the list
+// poll keeps running under the session view until the link is there.
+export function openSessionAwaitsLink() {
+  const v = state.sessionView;
+  if (!v) return false;
+  const row = (state.sessions || []).find(function (x) {
+    return x.session_id === v.session.session_id;
+  });
+  if (!row) return true;
+  return row.kind === 'pty' && !!PROVIDER_NAMES[row.agent] && !row.web_url;
 }
 
 // Agents whose Rename dialog carries the link row: the ones with a web view

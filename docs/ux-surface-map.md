@@ -411,9 +411,11 @@ flowchart LR
   - Background tasks and Links
   - Open in new window
   - Copy path
-  - Rename
+  - Rename and Copy link
   - Stop, last, behind a divider
-- **Does:** Stop asks the agent to quit cleanly, then force-terminates as a fallback, with no confirm for an ordinary session
+- **Does:**
+  - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which
+  - Stop asks the agent to quit cleanly, then force-terminates as a fallback, with no confirm for an ordinary session
 - **States:** a Telegram session asks to confirm, and while Telegram sessions are hidden it cannot be stopped from here
 - **Leads to:**
   - [Session view](#terminaloverlay-session-view) (Terminal and Chat)

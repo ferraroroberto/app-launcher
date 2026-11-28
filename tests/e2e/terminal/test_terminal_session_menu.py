@@ -261,7 +261,9 @@ def test_menu_copy_link_and_rename_update_the_bar(
     #
     # Both halves are set: emptying state.sessions alone is not that shape,
     # because state.sessionView.session is the *same object* the boot lookup
-    # found and would still carry web_url.
+    # found and would still carry web_url. The server's row loses its link too:
+    # a view with no link keeps the list poll running, which restores the row.
+    row.update(agent="claude", web_url="")
     authed_page.evaluate(
         "(sid) => { window.__state.sessions = [];"
         " window.__state.sessionView.session = {session_id: sid, name: sid}; }",

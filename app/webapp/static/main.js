@@ -15,7 +15,7 @@ import { bindTextSize } from './_vendored/text-size/text-size.js';
 import { buildReadoutText } from './_vendored/page-foot/page-foot.js';
 import { wireBuildRestart } from './shared/build-restart.js';
 import { fetchConfig, wireClaudeOptions, wireConfigSwitch } from './settings/claude-options.js';
-import { fetchRateLimits, fetchSessions, paintLastKnownSessions, redrawSessions, renderSessions, wireSessions } from './sessions.js';
+import { fetchRateLimits, fetchSessions, openSessionAwaitsLink, paintLastKnownSessions, redrawSessions, renderSessions, wireSessions } from './sessions.js';
 import { wireChannelSessions } from './channel-sessions.js';
 import { fetchContextFilter } from './settings/context-filter.js';
 import { wireUsageMeter } from './usage-meter.js';
@@ -406,7 +406,10 @@ function armPolls(first) {
       // Not on the wide layout: the view docks beside the list
       // so the list is on screen and must keep updating — a session
       // that ends there would otherwise keep its card until a reload.
-      if (!state.sessionView || isWideLayout()) return fetchSessions();
+      // Nor while the open session still lacks its provider link.
+      if (!state.sessionView || isWideLayout() || openSessionAwaitsLink()) {
+        return fetchSessions();
+      }
     }, SESSIONS_POLL_MS);
   });
   first.usage.then(function () {
