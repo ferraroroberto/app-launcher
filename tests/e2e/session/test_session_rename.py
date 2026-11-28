@@ -293,15 +293,45 @@ def _assert_link_row_copies(page: Page) -> None:
     expect(page.locator("#toast")).to_contain_text("Session link copied")
 
 
+def _assert_copy_link_follows_a_late_link(page: Page, row, state: dict) -> None:
+    """A view opened before the session had its link kept the list's old row,
+    so Copy link gave the launcher link until the view was closed. The row's
+    own menu offers the same action. ``row`` was last read with no link."""
+    # Below the wide layout, where the list poll pauses under the view.
+    page.set_viewport_size({"width": 390, "height": 844})
+    page.evaluate("() => { window.__copied = []; }")
+    open_session_row(page, row)
+
+    # The card prints after the view is already open.
+    link = "https://claude.ai/code/session_SYNTHETICLATELINKFIXTURE"
+    state["web_url"] = link
+    with page.expect_response(re.compile(r".*/api/claude-code/sessions$")):
+        _fake_clock.jump_interval(page, 5_000, "fetchSessions")
+
+    page.locator("#terminalMenu").click()
+    page.get_by_role("menuitem", name="Copy session link").click()
+    page.wait_for_function("() => window.__copied.length === 1")
+    assert page.evaluate("() => window.__copied[0]") == link
+    expect(page.locator("#toast")).to_have_text(re.compile("Claude web link copied"))
+
+    page.locator("#terminalBack").click()
+    expect(page.locator("#terminalOverlay")).to_be_hidden()
+    row.locator(".session-kebab").click()
+    open_row_menu(page).locator("[data-item=session-copy-link-btn]").click()
+    page.wait_for_function("() => window.__copied.length === 2")
+    assert page.evaluate("() => window.__copied[1]") == link
+
+
 @pytest.mark.iphone
 def test_full_control_rename_keeps_the_modal_contract_copies_the_link_and_wins(
     authed_page: Page, base_url: str
 ) -> None:
     """One dialog, three contracts: the modal shape (#545 supersedes #484),
     the session link row, and the rename itself winning over the launch
-    name on the Coding row."""
+    name on the Coding row. Then ⋮ Copy link, from the view and the row."""
     state = {"manual_title": ""}
     captured: dict = {}
+    _fake_clock.install(authed_page)
     authed_page.add_init_script(_CLIPBOARD_MOCK)
     _mock_sessions_list(authed_page, state)
     _mock_rename(authed_page, _CODING_SID, state, captured)
@@ -324,13 +354,15 @@ def test_full_control_rename_keeps_the_modal_contract_copies_the_link_and_wins(
     )
     assert captured.get("method") == "POST"
     assert captured.get("body") == {"title": "My custom title"}
-    # The sessions poll is paused while the overlay is open (`main.js`:
-    # `if (!state.sessionView) fetchSessions()`), and closing it refreshes the
-    # list on the way out — so the row's new name is read after Back, not
-    # under the overlay.
+    # The sessions poll is paused while the overlay is open on a phone-sized
+    # view (`main.js`), and closing it refreshes the list on the way out — so
+    # the row's new name is read after Back, not under the overlay.
+    state["web_url"] = ""
     authed_page.locator("#terminalBack").click()
     expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
     expect(row.locator(".name")).to_have_text("My custom title", timeout=10_000)
+
+    _assert_copy_link_follows_a_late_link(authed_page, row, state)
 
 
 def test_codex_link_is_unavailable_copilot_shows_its_own_and_detached_has_none(
@@ -436,46 +468,6 @@ def test_board_drawer_rename_is_clickable_at_narrow_widths_and_patches_the_card(
     assert authed_page.evaluate("() => window.__titleAtClose") == "Board custom title"
     # …and stays, now that a poll serves it as well.
     expect(card.locator(".board-card-title")).to_have_text("Board custom title")
-
-
-def test_copy_link_gives_the_provider_url_from_the_view_and_the_row(
-    authed_page: Page, base_url: str
-) -> None:
-    """#2703: a view opened before the session had its link kept the list's old
-    row, so Copy link gave the launcher link until the view was closed. The
-    row's own menu offers the same action."""
-    _fake_clock.install(authed_page)
-    authed_page.add_init_script(_CLIPBOARD_MOCK)
-    # Below the wide layout, where the list poll pauses under the view.
-    authed_page.set_viewport_size({"width": 390, "height": 844})
-    state = {"manual_title": "", "web_url": ""}
-    _mock_sessions_list(authed_page, state)
-    stub_session_mirror(authed_page)
-
-    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
-    row = authed_page.locator(f'#sessionsList li[data-session-id="{_CODING_SID}"]')
-    open_session_row(authed_page, row)
-
-    # The card prints after the view is already open.
-    link = "https://claude.ai/code/session_SYNTHETICLATELINKFIXTURE"
-    state["web_url"] = link
-    with authed_page.expect_response(re.compile(r".*/api/claude-code/sessions$")):
-        _fake_clock.jump_interval(authed_page, 5_000, "fetchSessions")
-
-    authed_page.locator("#terminalMenu").click()
-    authed_page.get_by_role("menuitem", name="Copy session link").click()
-    authed_page.wait_for_function("() => window.__copied.length === 1")
-    assert authed_page.evaluate("() => window.__copied[0]") == link
-    expect(authed_page.locator("#toast")).to_have_text(
-        re.compile("Claude web link copied")
-    )
-
-    authed_page.locator("#terminalBack").click()
-    expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
-    row.locator(".session-kebab").click()
-    open_row_menu(authed_page).locator("[data-item=session-copy-link-btn]").click()
-    authed_page.wait_for_function("() => window.__copied.length === 2")
-    assert authed_page.evaluate("() => window.__copied[1]") == link
 
 
 def test_board_read_in_flight_across_a_rename_keeps_the_patch(
