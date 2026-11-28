@@ -136,7 +136,7 @@ app-launcher/
 │
 ├── tests/                      # pytest suite; shared helpers and the root conftest sit here, every test module in a folder below
 │   ├── unit/                   # unit tests by domain: board/ chief/ clients/ core/ desktop/ jobs/ launching/ life_os/ pty/ repo/
-│   │                           #   progress/ scanner/ session_host/ sessions/ shell/ static_ui/ telegram/ transcript/ tray/ usage/ webapp_config/
+│   │                           #   probes/ progress/ scanner/ session_host/ sessions/ shell/ static_ui/ telegram/ transcript/ tray/ usage/ webapp_config/
 │   ├── api/                    # API tests by router, with a shared-support module per tab (Life OS); webapp/ and nonblocking/ hold the webapp suite
 │   ├── e2e/                    # Playwright browser suite (chromium + iPhone projections): one folder per tab (apps/ board/ chat/ code/
 │   │                           #   compose/ jobs/ life_os/ screens/ session/ settings/ shell/ terminal/), fixtures/ for the conftest's parts

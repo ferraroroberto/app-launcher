@@ -1,4 +1,4 @@
-"""The gate's docs-, structure-, instruction-, doc-refs-, dead-code-, conventions-, runtime-write-, request-budget-, windows-only- and install-standard-ratchet stages fail on exit 3 and on a new finding, by name.
+"""The gate's docs-, structure-, instruction-, doc-refs-, dead-code-, conventions-, runtime-write-, request-budget-, windows-only-, probe-fake- and install-standard-ratchet stages fail on exit 3 and on a new finding, by name.
 
 The real stage text runs against a throwaway repo with `Fail` stubbed to exit 1; a bare
 `& $python scripts/<ratchet>.py` would let exit 3 ("not confirmed") pass."""
@@ -28,6 +28,8 @@ _EXTRA_KEYS = {
     "conventions": 'rules = ["logging-not-print"]\n',
     "runtime_write": 'exclude = ["scripts/**"]\n',
     "request_budget": 'browser_paths = ["static/**"]\n',
+    # The throwaway repo has no origin/main; its own commit is the merge base.
+    "probe_fake": 'probes = ["src/*.py"]\nbase_ref = "HEAD"\n',
 }
 # The install standard ratchet lists `hits`, not the `entries` the others do.
 _NO_HITS = '{"version": 1, "hits": []}\n'
@@ -80,6 +82,13 @@ def _stage(name: str) -> str:
     ("windows_only", {"tests/test_a.py": "import os\n\n\ndef test_a():\n    assert os.environ['ProgramFiles']\n"}, 1,
      ["windows only ratchet failed", "tests/test_a.py", "[win-env-read]"]),
     ("windows_only", {"tests/test_a.py": "def test_a():\n    assert True\n"}, 0, ["STAGE-PASSED"]),
+    ("probe_fake", {"tests/test_a.py": "def broken(:\n", ".ratchets/probe-fake.json": _NO_HITS}, 1,
+     ["probe fake ratchet NOT CONFIRMED ("]),
+    ("probe_fake", {"src/ports.py": "x = 1\n", ".ratchets/probe-fake.json": _NO_HITS}, 1,
+     ["probe fake ratchet failed", "src/ports.py", "[probe-fake-missing]"]),
+    ("probe_fake", {"src/ports.py": "x = 1\n", ".ratchets/probe-fake.json": _NO_HITS,
+                    "tests/test_a.py": "from src import ports\n\nPLATFORMS = ('win32', 'darwin')\n"}, 0,
+     ["STAGE-PASSED"]),
     ("install_standard", {"src/installer_migrate.py": "def broken(:\n", "src/installer_declaration.py": "x = 1\n",
                           ".ratchets/install-standard.json": _NO_HITS}, 1,
      ["install standard ratchet NOT CONFIRMED ("]),
@@ -108,7 +117,11 @@ def test_stage_verdict(tmp_path, name: str, files: dict[str, str], code: int, ex
     for path, text in files.items():
         (tmp_path / path).parent.mkdir(exist_ok=True)
         (tmp_path / path).write_text(text, encoding="utf-8")
-    for argv in (["init", "-q"], ["add", "."]):
+    commands = [["init", "-q"], ["add", "."]]
+    if name == "probe_fake":
+        # --no-verify: a machine's global commit hooks judge real commits, not this throwaway repo's made-up author.
+        commands.append(["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "--no-verify", "-qm", "base"])
+    for argv in commands:
         subprocess.run(["git", *argv], cwd=tmp_path, check=True, creationflags=_NO_WINDOW)
     harness = tmp_path / "stage.ps1"
     harness.write_text(

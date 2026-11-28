@@ -121,6 +121,7 @@ request_budget_scan = { src = "scripts/request_budget_scan.py", sha = "7c49213a6
 poll = { src = "app/webapp/static/_vendored/poll", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "app/webapp/static/_vendored/poll" }
 request_timing = { src = "src/request_timing.py", sha = "564864cb95a8b416c16d1a1e1e9f31b9d5b2ec8e", dest = "src/request_timing.py" }
 windows_only_ratchet = { src = "scripts/windows_only_ratchet.py", sha = "7c49213a6df844dc30987037913ba54e09de35d9", dest = "scripts/windows_only_ratchet.py" }
+probe_fake_ratchet = { src = "scripts/probe_fake_ratchet.py", sha = "1dfb7afd31a2e7e536c91729c559438037b99ef0", dest = "scripts/probe_fake_ratchet.py" }
 ratchet_baseline = { src = "scripts/ratchet_baseline.py", sha = "7c49213a6df844dc30987037913ba54e09de35d9", dest = "scripts/ratchet_baseline.py" }
 personal_data_ratchet = { src = "scripts/personal_data_ratchet.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "scripts/personal_data_ratchet.py" }
 request_budget_probe = { src = "tests/e2e/budget/_request_budget.py", sha = "ce2242f45e2f844d7806cd04c2a275d245f8dae5", dest = "tests/e2e/budget/_request_budget.py" }
@@ -1665,3 +1666,37 @@ path       = "src/system_load.py"
 function   = "tick_forever"
 interval_s = 1
 why        = "samples CPU and memory only while the header polled within the demand window; an idle wake only reads a timestamp"
+
+# ---------------------------------------------------------------------------
+# Probe fake ratchet. scripts/verify-before-ship.ps1 runs
+# scripts/probe_fake_ratchet.py, which fails when a declared process, port or
+# listener probe module lacks a test that fakes each platform's probe output
+# beyond .ratchets/probe-fake.json, or when the branch's diff changes a probe
+# module with no change to a test that reaches it (never baselined). A run whose
+# diff touches a probe prints `MAC_NIGHTLY: unverified`. Mechanism + limits:
+# project-scaffolding docs/probe-fake-ratchet.md.
+#
+# Not declared: the vendored probes (app/tray/watchdog.py, src/self_restart.py,
+# src/installer_migrate.py) are tested where they are written, so a re-vendor
+# would fail the diff rule here; run_job_cmd.py reads only its own start time;
+# scripts/design_review_synthetic.py runs only on the review host.
+[probe_fake_ratchet]
+enabled   = true
+platforms = ["win32", "darwin", "linux"]
+probes    = [
+  "app/cli/commands/run_job_supervision.py",
+  "app/tray/registered_trays.py",
+  "app/webapp/manager.py",
+  "scripts/run_named_tunnel.py",
+  "src/app_runtime.py",
+  "src/chief/machine_critical.py",
+  "src/diagnostics.py",
+  "src/launching/bat_running.py",
+  "src/launching/channel_health.py",
+  "src/launching/process_checkout.py",
+  "src/launching/restart_check.py",
+  "src/process_restart.py",
+  "src/request_health/snapshot.py",
+  "src/session_view/copilot_reopen.py",
+  "src/system_load.py",
+]
