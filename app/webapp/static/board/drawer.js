@@ -76,6 +76,8 @@ function overlaySession(card) {
     label: card.label,
     // The header's model pill paints on first open, before any poll.
     model: card.model,
+    // Copy link falls back to this while the sessions list lacks the row.
+    web_url: card.web_url,
   };
 }
 

@@ -26,10 +26,12 @@ def _clear_provider_url_cache():
     """The memo is module state — no test may inherit another's entries."""
     _helpers._PROVIDER_URL_CACHE.clear()
     _helpers._PROVIDER_URL_MISSES.clear()
+    _helpers._PROVIDER_CARD_SCANNED.clear()
     _helpers._COPILOT_FOLDERS.clear()
     yield
     _helpers._PROVIDER_URL_CACHE.clear()
     _helpers._PROVIDER_URL_MISSES.clear()
+    _helpers._PROVIDER_CARD_SCANNED.clear()
     _helpers._COPILOT_FOLDERS.clear()
 
 
@@ -118,6 +120,30 @@ def test_a_captured_link_is_memoized_and_a_miss_waits_for_the_file_to_change(
     attach_provider_web_urls(third)
     assert [r["web_url"] for r in third] == [_LINK, _LINK]
     assert scanned == ["s-hit.transcript", "s-miss.transcript", "s-miss.transcript"]
+
+
+def test_a_card_past_the_head_window_is_found_and_a_quoted_link_is_not(
+    monkeypatch, tmp_path
+):
+    """A long first replay prints the remote-control card past the head
+    window; once the session outgrows it, neither window holds a link. Only
+    the card's own link counts out there, never one the conversation quotes.
+    """
+    filler = "x" * _helpers._SESSION_LINK_SCAN_BYTES + "\n"
+    quoted = "see https://claude.ai/code/session_SYNTHETICQUOTEDLINK00001\n"
+    card = (
+        "/remote-control is\x1b[22Gactive - Continue here, at "
+        "https://claude.ai/code/session_SYNTHETICLINKFIXTURE0879\n"
+    )
+    _stub_transcripts(monkeypatch, tmp_path, {"s-late": filler + quoted + filler})
+    row = {"session_id": "s-late", "kind": "pty", "agent": "claude"}
+    attach_provider_web_urls([row])
+    assert row["web_url"] == ""
+
+    with (tmp_path / "s-late.transcript").open("a", encoding="utf-8") as grown:
+        grown.write(card + filler)
+    attach_provider_web_urls([row])
+    assert row["web_url"] == _LINK
 
 
 def test_an_unreadable_transcript_caches_no_miss(monkeypatch, tmp_path):

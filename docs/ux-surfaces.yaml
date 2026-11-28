@@ -369,9 +369,10 @@ surfaces:
       - Background tasks and Links
       - Open in new window
       - Copy path
-      - Rename
+      - Rename and Copy link
       - Stop, last, behind a divider
     does:
+      - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which
       - Stop asks the agent to quit cleanly, then force-terminates as a fallback, with no confirm for an ordinary session
     states:
       - a Telegram session asks to confirm, and while Telegram sessions are hidden it cannot be stopped from here

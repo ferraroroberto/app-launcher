@@ -7,10 +7,10 @@
  *
  *   ⋮ menu — Rename · Copy link · Changed files · [Background tasks, Claude
  *   sessions only] · Read aloud · [Summarize & read, hub up] · [Hide/Show steps · Reload, Chat mode
- *   only] · [Compact, Claude sessions only] · Stop and kill. Copy link prefers the session's provider-native
- *   URL and falls back to this launcher's tailnet-only ?session= link, the
- *   same resolution the Rename / link dialog uses (see
- *   sessionCopyLink below). Built once on the vendored row-menu component
+ *   only] · [Compact, Claude sessions only] · Stop and kill. Copy link is the
+ *   sessions list's own action (sessions.js::copySessionLink): the
+ *   provider-native URL, else this launcher's tailnet-only ?session= link.
+ *   Built once on the vendored row-menu component
  *   (the same one as the sessions-list gear); the chat-only rows are
  *   declared with function-valued `hidden`, so the menu re-evaluates them
  *   on every open and they are simply absent from the DOM in Terminal
@@ -23,9 +23,9 @@
  */
 
 import { els, state } from '../state.js';
-import { apiFailToast, toast, writeClipboard } from '../api.js';
+import { apiFailToast, toast } from '../api.js';
 import {
-  canCompact, openSessionRename, providerWebUrl, sendOutcome,
+  canCompact, copySessionLink, openSessionRename, sendOutcome,
   sendSessionMessage, sessionTitle, stopSession,
 } from '../sessions.js';
 import { openSessionChanges } from '../changes/changes-overlay.js';
@@ -67,42 +67,6 @@ function currentSession() {
   return s || v.session;
 }
 
-// The shareable launcher link that drops straight into this session
-// (main.js boot reads ?session=<sid>; unlike ?terminal= it never claims
-// PC-mirror ownership).
-function sessionShareUrl(sid) {
-  return window.location.origin + window.location.pathname +
-    '?session=' + encodeURIComponent(sid);
-}
-
-// What ⋮ Copy link writes, and how to describe it. The launcher's own
-// ?session= URL is tailnet-gated by design — the terminal endpoints refuse
-// anything that did not arrive from 100.64.0.0/10 — so it is dead outside the
-// tailnet and dies with the launcher, so it is the *fallback*, not the
-// answer. When the session has a provider-native link (Claude's or
-// Copilot's, resolved by sessions.js::providerWebUrl from the same `web_url`
-// the Rename / link dialog shows) copy that instead: the provider
-// authenticates it and it opens anywhere. The toast names which one went to
-// the clipboard rather than folding the two — a silent fallback can quietly
-// bring back the launcher link without anyone noticing.
-//
-// `s` may be the bare {session_id, name} a ?session= deep link opens with,
-// which carries no agent or web_url at all — providerWebUrl is '' and that
-// path lands on the fallback, never on `undefined`.
-const PROVIDER_NAMES = { claude: 'Claude', copilot: 'Copilot' };
-
-function sessionCopyLink(s) {
-  const web = providerWebUrl(s);
-  if (web) {
-    const name = PROVIDER_NAMES[s.agent] || 'Provider';
-    return { url: web, message: name + ' web link copied' };
-  }
-  return {
-    url: sessionShareUrl(s.session_id),
-    message: 'Launcher link copied: works only while the launcher runs, on the tailnet',
-  };
-}
-
 export function closeTerminalMenu() {
   terminalMenu.close();
 }
@@ -117,6 +81,15 @@ function notInChat() {
 function hasChangedFiles(s) {
   return !!s && hasTranscriptReader(s);
 }
+
+const COPY_LINK_ITEM = {
+  dataset: { track: 'terminal.copy-link' },
+  glyph: 'link', label: 'Copy link', ariaLabel: 'Copy session link',
+  onTap: function () {
+    const s = currentSession();
+    if (s) copySessionLink(s);
+  },
+};
 
 // Background tasks: what this Claude session launched in the background,
 // running and finished, in both modes.
@@ -166,10 +139,7 @@ export function wireTerminalMenu() {
       glyph: 'pencil', label: 'Rename', ariaLabel: 'Rename session',
       onTap: renameCurrentSession,
     },
-    {
-      glyph: 'link', label: 'Copy link', ariaLabel: 'Copy session link',
-      onTap: copyCurrentSessionLink,
-    },
+    COPY_LINK_ITEM,
     // Changed files: every file this session edited, folded from
     // its transcript into the Show changes panel. In both modes.
     {
@@ -270,19 +240,6 @@ function renameCurrentSession() {
       setTerminalTitleText(s);
     }
   });
-}
-
-// The menu's Copy link.
-function copyCurrentSessionLink() {
-  const s = currentSession();
-  if (!s) return;
-  const link = sessionCopyLink(s);
-  // iOS only allows a clipboard write inside the tap gesture: the write
-  // starts synchronously from the click handler.
-  writeClipboard(link.url).then(
-    function () { toast(link.message, 'good', { icon: 'link' }); },
-    function (exc) { apiFailToast('Copy link failed', exc); }
-  );
 }
 
 // The menu's Compact, with the verified send's outcome in a toast.
