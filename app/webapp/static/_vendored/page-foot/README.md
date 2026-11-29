@@ -125,7 +125,6 @@ The sheet also offers **Check for update** (`data-track="build.restart-check"`) 
 
   An unknown answer, or one the page does not recognise, is never shown as in sync.
 - **Pull** (`POST /api/restart/pull`, `data-track="build.restart-pull"`) re-checks without fetching again and fast-forwards only a checkout that is `behind` (`git merge --ff-only`). It refuses, changing nothing, while a restart runs, while git's index lock is held (the lock is reported, never removed), and when the incoming range deletes or renames away a file that exists on disk and the remote's root `.gitignore` ignores: a live config the remote stops tracking would otherwise be deleted by the merge. A pull answers the new short SHA; the sheet then says "Restart to run it".
-- **Restart after a pull** runs the existing flow, and also compares the served `git_sha` with the pulled one: a restart that comes back on another build says so instead of "Restarted".
 - Every git call runs with `GIT_OPTIONAL_LOCKS=0`, no credential prompt, no console window and a timeout (30 s for the fetch, 60 s for the merge, 10 s otherwise). One check or pull runs at a time; a second gets `409`.
 
 ### Outcomes
@@ -134,10 +133,14 @@ After the `202`, the page polls `/api/version` and `/api/restart` every 1.5 s fo
 
 | Outcome | When | Shown |
 | --- | --- | --- |
-| restarted | a new `built_at`, and the record says `ok` | "Restarted · Build: …", then one reload |
+| restarted | a new `built_at`, the record says `ok`, and the served `git_sha` is the checkout's | "Restarted · Build: …", then one reload |
+| another build | restarted, but the served `git_sha` is not the checkout's | "the app serves …, not the checkout's …"; no reload |
+| build not confirmed | restarted, but the checkout's commit could not be read | "the build is not confirmed"; no reload |
 | failed | the record says `failed`, `timeout`, `error` or `unknown` | the reason, the exit code and the log tail; no reload |
 | not confirmed | at 90 s: a new process without an `ok` record, or `ok` without a new process | "The app is back, but the restart result is not confirmed." |
 | timed out | at 90 s: no new process and no `ok` | "The app did not come back in 90 s", with the PC command |
+
+The checkout's commit is the record's `head`, which the runner reads as the recipe ends, so a checkout moved by any route (this sheet, a `git pull` on the PC, another tab) is compared as it stands. A server whose record has no `head` field leaves only the commit this sheet last pulled to compare with; an answered check or a restart on that commit drops it.
 | refused | `401`/`403` or `409` on the `POST` | "Not allowed from here" / "A restart is already running" |
 
 An unknown result is never shown as success. Pinned by `tests/vendored/test_restart_sheet.py` (the real module under Node), `tests/vendored/test_self_restart.py` (the routes, every runner ending, and a runner that outlives a `taskkill /T` of its parent) and `tests/vendored/test_self_restart_update.py` (every update state and pull refusal against a real checkout with a local bare remote).

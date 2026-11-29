@@ -29,7 +29,9 @@ process's own ``sys.prefix``, which keeps the spelling the tray used;
 exit), ``timeout``, ``error`` (the recipe could not start), and ``unknown``
 for a run still marked ``running`` past its timeout (the runner vanished).
 None of them is folded into success. The record is ``<status_dir>/last.json``
-and the recipe's output ``<status_dir>/last.log``.
+and the recipe's output ``<status_dir>/last.log``. A finished run's record also
+carries ``head``, the checkout's short SHA as the recipe ended (``null`` when
+git could not say), which the page compares with the served build.
 
 **Auth belongs to the app.** :func:`restart_router` requires a ``guard``
 dependency, the same one the app's other write routes use, and has no
@@ -212,12 +214,14 @@ class RestartStore:
             return None
         return dict(record, state=derive_restart_state(record, time.time() if now is None else now))
 
-    def finish(self, restart_id: str, state: str, exit_code: Optional[int]) -> None:
+    def finish(
+        self, restart_id: str, state: str, exit_code: Optional[int], extra: Optional[dict[str, Any]] = None,
+    ) -> None:
         record = self.read() or {}
         if record.get("id") != restart_id:
             logger.warning("⚠️ restart record moved on before %s finished; leaving it", restart_id)
             return
-        record.update(state=state, exit_code=exit_code, finished_at=_now_iso())
+        record.update(extra or {}, state=state, exit_code=exit_code, finished_at=_now_iso())
         self.write(record)
 
     def log_tail(self, lines: int = _LOG_TAIL_LINES) -> list[str]:
@@ -270,7 +274,12 @@ def run_spec(spec_path: Path) -> str:
         except OSError as exc:
             state = "error"
             out.write(f"restart recipe could not start: {exc}\n")
-    store.finish(restart_id, state, exit_code)
+    # The commit the restarted app should be serving, read now rather than
+    # remembered from a pull: the checkout can move by any other route.
+    head = _git(Path(spec["root"]), "rev-parse", "--short", "HEAD")
+    if not head.ok:
+        logger.warning("⚠️ restart %s: could not read the checkout's commit: %s", restart_id, head.reason)
+    store.finish(restart_id, state, exit_code, {"head": head.out if head.ok else None})
     logger.info("ℹ️ restart %s (%s) ended: %s exit=%s", restart_id, spec.get("target"), state, exit_code)
     return state
 
@@ -503,6 +512,9 @@ def restart_router(
             return None
         keys = ("id", "target", "state", "exit_code", "started_at", "finished_at")
         shown = {key: record.get(key) for key in keys}
+        # Absent (no runner finished) differs from null (it could not be read).
+        if "head" in record:
+            shown["head"] = record["head"]
         if shown["state"] in ("failed", "timeout", "error", "unknown"):
             shown["log_tail"] = store.log_tail()
         return shown
