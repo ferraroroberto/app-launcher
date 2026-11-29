@@ -172,7 +172,7 @@ read over loopback and cached behind /api/system/health"]
     MACHCRIT["chief/machine_critical.py
 act on ports or commit in the hub verdict,
 one machine-critical chief mailbox event per incident"]
-    CIRUNS["board/ci_runs.py + chief/ci_failed.py\nred default-branch CI per fleet repo,\nci-failed chief mailbox events"]
+    CIRUNS["board/ci_runs.py + ci_nightly.py + chief/ci_failed.py\nred default-branch CI per fleet repo and nightly adopter,\nci-failed chief mailbox events"]
     VIEWREFRESH["board/view_refresh.py\none single-flight GitHub refresh\nper TTL while a Board is viewed"]
     NOTIFY["notifications.py\nPushover/Telegram on job failure"]
     WEBAPPCFG["webapp_config.py\nconfig/webapp_config.json"]

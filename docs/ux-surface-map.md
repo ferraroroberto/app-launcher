@@ -1124,7 +1124,7 @@ flowchart LR
 
 - **Root:** `data-surface`
 - **Reach:** the PRs and jobs card on the Board
-- **Holds:** open PRs, then today's failed, unconfirmed and stuck job runs, then red CI
+- **Holds:** open PRs, then today's failed, unconfirmed and stuck job runs, then red CI (a repo's own red in the Mac nightly counts as its red CI)
 - **Does:** tap a PR opens it on GitHub; tap a job run opens that job in Jobs
 - **Leads to:** [Job sheet](#jobsjob-sheet-job-sheet) (a job run)
 

@@ -5,9 +5,14 @@ format fleet-config ``docs/chief-mailbox.md`` defines; nothing here imports
 from fleet-config. :func:`observe` runs after every CI sweep
 (:mod:`src.board.ci_runs`) with the readable repos' results.
 
+An adopter's red inside the Mac nightly (:mod:`src.board.ci_nightly`) is
+published for the adopter, with the failed legs as ``failed_jobs``.
+
 Dedupe is ``repo`` + ``run_id``, kept in :data:`SEEN_FILE` across restarts.
 A repo seen for the first time is only recorded, never published, so turning
-the feature on (or a fresh install) never backfills history. Every red run is
+the feature on (or a fresh install) never backfills history. For an adopter
+red the first sight that counts is the host repo's, and its ids are kept under
+``<adopter>@<workflow>``, apart from the adopter's own runs. Every red run is
 recorded whether or not it was published: a run that went red while the
 switch was off or no chief was running stays quiet afterwards, the way a Job
 failure does.
@@ -30,7 +35,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from src import instance_role, runtime_files
 from src._json_io import atomic_write_json, read_json_or
@@ -63,6 +68,7 @@ def read_seen(path: Optional[Path] = None) -> Dict[str, List[int]]:
 
 
 def build_event(repo: str, red: Dict[str, Any], *, now: Optional[datetime] = None) -> Dict[str, Any]:
+    host = red.get("host")
     stamp = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
     return {
         "v": EVENT_VERSION,
@@ -76,9 +82,9 @@ def build_event(repo: str, red: Dict[str, Any], *, now: Optional[datetime] = Non
         "event": red.get("event"),
         "conclusion": red.get("conclusion"),
         "created_at": red.get("created_at"),
-        # Naming the failed jobs would cost a call per run; the chief reads
-        # the run itself when it investigates.
-        "failed_jobs": [],
+        # Only an adopter red has them in hand (its nightly legs). Naming a
+        # plain run's jobs would cost a call per run; the chief reads the run.
+        "failed_jobs": list(red.get("legs") or []),
         "launcher_sid": None,
         "number": None,
         "agent": None,
@@ -86,7 +92,11 @@ def build_event(repo: str, red: Dict[str, Any], *, now: Optional[datetime] = Non
         "ts": stamp,
         "excerpt": None,
         "excerpt_source": None,
-        "excerpt_unavailable": _EXCERPT_UNAVAILABLE,
+        # An adopter's run id does not resolve in the adopter's repo.
+        "excerpt_unavailable": (
+            f"the run is in {host} ({red.get('workflow')}), not in {repo}: read it there (see url)"
+            if host else _EXCERPT_UNAVAILABLE
+        ),
     }
 
 
@@ -107,22 +117,30 @@ def observe(cfg: Any, results: Dict[str, Dict[str, Any]], *, path: Optional[Path
     with _lock:
         seen = read_seen(target)
         before = json.dumps(seen, sort_keys=True)
-        fresh: List[tuple] = []
+        known_before = frozenset(seen)
+        fresh: List[Tuple[str, str, Dict[str, Any]]] = []  # (seen key, repo, red run)
+
+        def record(key: str, repo: str, reds: List[Dict[str, Any]], *, publishable: bool) -> None:
+            known = seen.get(key, [])
+            if publishable:
+                fresh.extend((key, repo, r) for r in reds if r.get("run_id") not in known)
+            new = [r["run_id"] for r in reds if isinstance(r.get("run_id"), int) and r["run_id"] not in known]
+            seen[key] = (known + new)[-MAX_PER_REPO:]
+
         for repo, result in results.items():
             if result.get("state") == ci_runs.STATE_UNKNOWN:
                 continue
-            known = seen.get(repo)
-            red_ids = [r["run_id"] for r in result.get("red") or [] if isinstance(r.get("run_id"), int)]
-            if known is not None:
-                fresh.extend((repo, r) for r in result.get("red") or [] if r.get("run_id") not in known)
-            seen[repo] = ((known or []) + [i for i in red_ids if i not in (known or [])])[-MAX_PER_REPO:]
+            record(repo, repo, result.get("red") or [], publishable=repo in known_before)
+            for red in result.get("adopters") or []:
+                key = f"{red['repo']}@{red['workflow']}"
+                record(key, red["repo"], [red], publishable=repo in known_before)
         if fresh and _may_publish(cfg):
-            for repo, red in fresh:
+            for key, repo, red in fresh:
                 try:
                     published.append(publish_event(Path(cfg.chief_inbox_dir), build_event(repo, red)))
                 except Exception as exc:  # noqa: BLE001 — best effort, logged
                     logger.warning(f"⚠️ ci-failed event for {repo} run {red.get('run_id')} not published: {exc}")
-                    seen[repo] = [i for i in seen[repo] if i != red.get("run_id")]
+                    seen[key] = [i for i in seen[key] if i != red.get("run_id")]
                     continue
                 logger.info(f"✅ ci-failed event for {repo} run {red.get('run_id')} → {published[-1].name}")
         if json.dumps(seen, sort_keys=True) == before:

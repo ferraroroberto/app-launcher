@@ -610,6 +610,25 @@ def workflow_runs(owner: str, repo: str, branch: str) -> List[Dict[str, Any]]:
     return [r for r in runs if isinstance(r, dict)]
 
 
+def run_jobs(owner: str, repo: str, run_id: object) -> List[Dict[str, Any]]:
+    """One Actions run's jobs (latest attempt), each with its steps, in one call.
+
+    :class:`GhError` when the list did not read whole: a partial list would
+    call an unlisted job clean.
+    """
+    if not (_SAFE_NAME.match(repo) and _SAFE_NAME.match(owner) and isinstance(run_id, int)):
+        raise GhError(f"unsafe run {owner}/{repo}#{run_id}")
+    out = _run_gh(["api", f"repos/{owner}/{repo}/actions/runs/{run_id}/jobs?per_page=100"])
+    try:
+        data = json.loads(out or "{}")
+    except ValueError as exc:
+        raise GhError(f"gh api jobs for {repo}: unparseable JSON: {exc}") from exc
+    jobs = data.get("jobs") if isinstance(data, dict) else None
+    if not isinstance(jobs, list) or data.get("total_count", 0) > len(jobs):
+        raise GhError(f"gh api jobs for {repo}: no complete jobs list")
+    return [j for j in jobs if isinstance(j, dict)]
+
+
 def workflow_states(owner: str, repo: str) -> Dict[Any, str]:
     """Each workflow's Actions ``state`` (``active``, ``disabled_manually``,
     ``deleted``, ...) keyed by its id, in one ``gh api`` call.

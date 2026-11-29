@@ -8,6 +8,10 @@ cache. ``GET /api/board`` turns the cache into cards with :func:`board_cards`,
 a pure memory read. After each refresh the readable results go to
 :func:`src.chief.ci_failed.observe`, which publishes the chief's mailbox event.
 
+The repo that hosts the Mac nightly also carries ``adopters``: other repos'
+reds inside its green run (:mod:`src.board.ci_nightly`), shown and published
+under the adopter's name.
+
 A repo is ``red`` when the latest finished run of any of its workflows failed,
 ``green`` when none did, and ``unknown`` when its runs could not be read or
 its default branch could not be named: an unreadable repo is never green.
@@ -21,10 +25,10 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Tuple
 
 from src import fleet_scope
-from src.board import ci_dismissed
+from src.board import ci_dismissed, ci_nightly
 from src.board.attention_state import AttentionState
 from src.board.state import age_seconds, parse_iso
 from src.clients import github as github_client
@@ -123,6 +127,19 @@ def default_branch(repo_path: Path, *, now: Optional[float] = None) -> Optional[
     return branch
 
 
+def _decisive_runs(runs: List[Dict[str, Any]]) -> Dict[Any, List[Dict[str, Any]]]:
+    """``runs`` that finished red or green, per workflow, newest first."""
+    by_workflow: Dict[Any, List[Dict[str, Any]]] = {}
+    for run in runs:
+        if run.get("status") != _GH_COMPLETED:
+            continue
+        conclusion = run.get("conclusion")
+        if conclusion not in RED_CONCLUSIONS and conclusion not in _GREEN_CONCLUSIONS:
+            continue
+        by_workflow.setdefault(run.get("workflow_id") or run.get("name"), []).append(run)
+    return by_workflow
+
+
 def summarize(
     runs: List[Dict[str, Any]], states: Optional[Dict[Any, str]] = None,
 ) -> List[Dict[str, Any]]:
@@ -134,16 +151,8 @@ def summarize(
     ``active`` is dropped: no newer run can clear its last red one. A workflow
     ``states`` does not name, or no ``states`` at all, keeps its entry.
     """
-    by_workflow: Dict[Any, List[Dict[str, Any]]] = {}
-    for run in runs:
-        if run.get("status") != _GH_COMPLETED:
-            continue
-        conclusion = run.get("conclusion")
-        if conclusion not in RED_CONCLUSIONS and conclusion not in _GREEN_CONCLUSIONS:
-            continue
-        by_workflow.setdefault(run.get("workflow_id") or run.get("name"), []).append(run)
     red = []
-    for decisive in by_workflow.values():
+    for decisive in _decisive_runs(runs).values():
         latest = decisive[0]
         if latest.get("conclusion") not in RED_CONCLUSIONS:
             continue
@@ -186,6 +195,40 @@ def _drop_inactive(
     return kept
 
 
+def _read_adopters(owner: str, repo: str, runs: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """The adopter keys of ``repo``'s result: empty unless its nightly ended green.
+
+    ``adopters_error`` means the job list did not read, so the adopters' state
+    is unknown rather than clean.
+    """
+    latest = next((
+        decisive[0] for decisive in _decisive_runs(runs).values()
+        if decisive[0].get("path") == ci_nightly.WORKFLOW_PATH
+    ), None)
+    if latest is None or latest.get("conclusion") not in _GREEN_CONCLUSIONS:
+        return {}
+    try:
+        jobs = github_client.run_jobs(owner, repo, latest.get("id"))
+    except github_client.GhError as exc:
+        logger.warning("⚠️ CI runs: %s nightly run %s jobs unread: %s", repo, latest.get("id"), exc)
+        return {"adopters_error": f"nightly adopter jobs not read: {exc}"}
+    reds = ci_nightly.adopter_reds(repo, latest, jobs)
+    if not reds:
+        return {}
+    try:
+        states = github_client.workflow_states(owner, repo)
+    except github_client.GhError as exc:
+        logger.info("ℹ️ CI runs: %s workflow states unreadable, keeping adopter cards: %s", repo, exc)
+        states = {}
+    if states.get(latest.get("workflow_id"), _ACTIVE) != _ACTIVE:
+        return {}
+    logger.info(
+        "ℹ️ CI runs: %s nightly run %s has %d adopter red(s): %s",
+        repo, latest.get("id"), len(reds), ", ".join(r["repo"] for r in reds),
+    )
+    return {"adopters": reds}
+
+
 def read_repo(owner: str, repo: Dict[str, Any]) -> Dict[str, Any]:
     """One repo's CI state; every failure is an ``unknown`` with its reason."""
     branch = default_branch(repo["path"])
@@ -198,7 +241,10 @@ def read_repo(owner: str, repo: Dict[str, Any]) -> Dict[str, Any]:
     red = summarize(runs)
     if red:
         red = _drop_inactive(owner, repo["name"], runs, red)
-    return {"state": STATE_RED if red else STATE_GREEN, "reason": "", "branch": branch, "red": red}
+    return {
+        "state": STATE_RED if red else STATE_GREEN, "reason": "", "branch": branch, "red": red,
+        **_read_adopters(owner, repo["name"], runs),
+    }
 
 
 def refresh(
@@ -276,13 +322,23 @@ def section(snap: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+def _red_entries(snap: Dict[str, Any]) -> Iterator[Tuple[str, Dict[str, Any]]]:
+    """Every red run as ``(repo, entry)``: each repo's own and the adopter reds."""
+    for name, result in (snap.get("repos") or {}).items():
+        for red in result.get("red") or []:
+            yield name, red
+        for red in result.get("adopters") or []:
+            yield red["repo"], red
+
+
 def board_cards(
     snap: Dict[str, Any],
     *,
     now: Optional[datetime] = None,
     dismissed: Optional[ci_dismissed.Dismissed] = None,
 ) -> List[Dict[str, Any]]:
-    """One ``failed`` card per red workflow, one ``unknown`` card per unreadable repo.
+    """One ``failed`` card per red workflow, one ``unknown`` card per unreadable repo
+    or unread nightly job list, sorted by repo.
 
     A red run the owner dismissed makes no card; the workflow's next red run
     does. ``dismissed`` defaults to the file's marks.
@@ -291,34 +347,34 @@ def board_cards(
     if dismissed is None:
         dismissed = ci_dismissed.read_dismissed()
     cards: List[Dict[str, Any]] = []
-    for name in sorted(snap.get("repos") or {}):
-        result = snap["repos"][name]
-        if result["state"] == STATE_UNKNOWN:
+    for name, result in (snap.get("repos") or {}).items():
+        unknown = result["state"] == STATE_UNKNOWN
+        unread = (result.get("reason") or "") if unknown else result.get("adopters_error")
+        if unread is not None:
             cards.append({
                 "kind": "ci", "repo": name, "state": AttentionState.UNKNOWN, "workflow": None,
-                "run_url": None, "age_seconds": None, "error": result.get("reason") or "",
+                "run_url": None, "age_seconds": None, "error": unread,
             })
+    for name, red in _red_entries(snap):
+        if ci_dismissed.is_dismissed(dismissed, name, red["workflow"], red["run_id"]):
             continue
-        for red in result.get("red") or []:
-            if ci_dismissed.is_dismissed(dismissed, name, red["workflow"], red["run_id"]):
-                continue
-            since = parse_iso(red.get("red_since"))
-            cards.append({
-                "kind": "ci", "repo": name, "state": AttentionState.FAILED,
-                "workflow": red["workflow"], "run_id": red["run_id"],
-                "run_url": red.get("run_url"), "conclusion": red.get("conclusion"),
-                "age_seconds": age_seconds(since, moment) if since else None,
-                "error": None,
-            })
+        since = parse_iso(red.get("red_since"))
+        cards.append({
+            "kind": "ci", "repo": name, "state": AttentionState.FAILED,
+            "workflow": red["workflow"], "run_id": red["run_id"],
+            "run_url": red.get("run_url"), "conclusion": red.get("conclusion"),
+            "age_seconds": age_seconds(since, moment) if since else None,
+            "error": None,
+        })
+    cards.sort(key=lambda card: card["repo"])
     return cards
 
 
 def is_red_run(snap: Dict[str, Any], repo: str, workflow: str, run_id: object) -> bool:
     """True when ``run_id`` is ``repo``'s ``workflow``'s current red run in ``snap``."""
-    result = (snap.get("repos") or {}).get(repo) or {}
     return any(
-        red["workflow"] == workflow and red["run_id"] == run_id
-        for red in result.get("red") or []
+        name == repo and red["workflow"] == workflow and red["run_id"] == run_id
+        for name, red in _red_entries(snap)
     )
 
 

@@ -247,6 +247,98 @@ def test_unknown_repo_is_not_seeded(tmp_path, fleet, chief):
     assert [e["run_id"] for e in _events(cfg)] == [50]
 
 
+def _nightly(run_id, conclusion):
+    run = _run(run_id, conclusion, workflow="nightly-mac", wid=9)
+    return {**run, "path": ci_runs.ci_nightly.WORKFLOW_PATH, "event": "schedule"}
+
+
+def _job(name, conclusion, *failed_steps):
+    return {
+        "name": name, "conclusion": conclusion, "html_url": f"https://github.com/{OWNER}/alpha/job/{name}",
+        "steps": [{"name": "Set up job", "conclusion": "success"}]
+        + [{"name": step, "conclusion": "failure"} for step in failed_steps],
+    }
+
+
+@pytest.fixture
+def jobs(monkeypatch):
+    """The nightly's job list: ``alpha`` hosts the workflow, ``beta`` is a failed adopter."""
+    listing = [
+        _job("select", "success"),
+        _job("beta", "failure", "Unit (Windows-only tests excluded, one retry)", "iOS Simulator Mobile Safari smoke",
+             "Mark the run folder ready for the trusted puller"),
+        _job("delta", "success"),
+        _job("report", "success"),
+    ]
+    state = SimpleNamespace(error=None, calls=[])
+
+    def fake_jobs(owner, repo, run_id):
+        state.calls.append((repo, run_id))
+        if state.error:
+            raise state.error
+        return list(listing)
+
+    monkeypatch.setattr(ci_runs.github_client, "run_jobs", fake_jobs)
+    return state
+
+
+def test_green_nightly_with_a_failed_adopter_job_is_the_adopters(tmp_path, fleet, chief, jobs):
+    cfg = _cfg(tmp_path)
+    _sweep(fleet, cfg)
+    fleet.runs["alpha"] = [_nightly(60, "success")]
+    snap = _sweep(fleet, cfg)
+
+    [event] = _events(cfg)
+    assert (event["repo"], event["workflow"], event["run_id"]) == ("beta", "nightly-mac", 60)
+    assert event["failed_jobs"] == ["Unit", "iOS Simulator Mobile Safari smoke"]
+    assert event["run_url"].endswith("/job/beta") and event["head_sha"] is None
+    assert "alpha" in event["excerpt_unavailable"]
+    assert [(c["repo"], c["state"], c["run_id"]) for c in ci_runs.board_cards(snap)] == [("beta", "failed", 60)]
+    assert ci_runs.is_red_run(snap, "beta", "nightly-mac", 60) is True
+    assert ci_runs.is_red_run(snap, "alpha", "nightly-mac", 60) is False
+
+    _sweep(fleet, cfg)
+    assert len(_events(cfg)) == 1
+
+
+def test_red_nightly_stays_the_hosts(tmp_path, fleet, chief, jobs):
+    cfg = _cfg(tmp_path)
+    _sweep(fleet, cfg)
+    fleet.runs["alpha"] = [_nightly(61, "failure")]
+    snap = _sweep(fleet, cfg)
+    assert [(e["repo"], e["run_id"], e["failed_jobs"]) for e in _events(cfg)] == [("alpha", 61, [])]
+    assert [c["repo"] for c in ci_runs.board_cards(snap)] == ["alpha"]
+    assert jobs.calls == []
+
+
+def test_first_sight_of_the_host_records_adopter_reds_without_publishing(tmp_path, fleet, chief, jobs):
+    cfg = _cfg(tmp_path)
+    fleet.runs["alpha"] = [_nightly(62, "success")]
+    _sweep(fleet, cfg)
+    _sweep(fleet, cfg)
+    assert _events(cfg) == []
+
+
+def test_unread_nightly_jobs_are_unknown_and_publish_once_read(tmp_path, fleet, chief, jobs):
+    cfg = _cfg(tmp_path)
+    _sweep(fleet, cfg)
+    fleet.runs["alpha"] = [_nightly(63, "success")]
+    jobs.error = ci_runs.github_client.GhError("HTTP 502")
+    cards = ci_runs.board_cards(_sweep(fleet, cfg))
+    assert [(c["repo"], c["state"]) for c in cards] == [("alpha", "unknown")]
+    assert "HTTP 502" in cards[0]["error"] and _events(cfg) == []
+
+    jobs.error = None
+    _sweep(fleet, cfg)
+    assert [e["repo"] for e in _events(cfg)] == ["beta"]
+
+
+def test_disabled_nightly_drops_its_adopter_reds(fleet, jobs):
+    fleet.runs["alpha"] = [_nightly(64, "success")]
+    fleet.states["alpha"] = {9: "disabled_manually"}
+    assert ci_runs.board_cards(_sweep(fleet)) == []
+
+
 def test_cooldown_blocks_a_second_start(fleet, monkeypatch):
     started = []
     monkeypatch.setattr(ci_runs.threading, "Thread", lambda **kw: SimpleNamespace(start=lambda: started.append(kw)))
