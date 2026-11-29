@@ -1,8 +1,8 @@
 # `sign-in` — the one password sign-in sheet
 
-The fleet's password sign-in: a native `<dialog>` on the vendored [`modal`](../modal/) shell, styled as a sign-in card, with a lock-glyph title, one hint line, one password field, one inline error line and one full-width `button-primary`. The JS builds the sheet and exposes one awaitable call, so any number of API calls that hit a 401 can wait on the same sign-in. It is UI only: it posts the password to the app's own route and hands the token back, and it never reads or writes storage. Contract: the fleet design system → `modal` token block and "Component contracts".
+The fleet's password sign-in: a native `<dialog>` on the vendored [`modal`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/modal) shell, styled as a sign-in card, with a lock-glyph title, one hint line, one password field, one inline error line and one full-width `button-primary`. The JS builds the sheet and exposes one awaitable call, so any number of API calls that hit a 401 can wait on the same sign-in. It is UI only: it posts the password to the app's own route and hands the token back, and it never reads or writes storage. Contract: the fleet design system → `modal` token block and "Component contracts".
 
-Every app that asks for its own password uses this sheet. The conventions ratchet's `password-input-vendored` rule ([docs/conventions-ratchet.md](../../../../../docs/conventions-ratchet.md)) fails any password input outside a `_vendored/sign-in/` folder.
+Every app that asks for its own password uses this sheet. The conventions ratchet's `password-input-vendored` rule ([docs/conventions-ratchet.md](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/conventions-ratchet.md)) fails any password input outside a `_vendored/sign-in/` folder.
 
 ## Files
 
@@ -77,7 +77,7 @@ The server's own `detail` text is never shown. The sheet only reports a lock-out
 
 ## Server side — `src/login_lockout.py`
 
-The login route enforces the lock-out with the vendored, stdlib-only `src/login_lockout.py` (manifest key `login_lockout`; copy it byte-for-byte with `/propagate-vendored login_lockout`). The conventions ratchet's `login-lockout` rule ([docs/conventions-ratchet.md](../../../../../docs/conventions-ratchet.md)) fails a `@<x>.post(".../login")` route that does not use it.
+The login route enforces the lock-out with the vendored, stdlib-only `src/login_lockout.py` (manifest key `login_lockout`; copy it byte-for-byte with `/propagate-vendored login_lockout`). The conventions ratchet's `login-lockout` rule ([docs/conventions-ratchet.md](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/conventions-ratchet.md)) fails a `@<x>.post(".../login")` route that does not use it.
 
 **Policy** (the defaults; each is a keyword argument): 5 wrong passwords per client are free; each further one makes the client wait 2 s, doubling to a 300 s cap; a client with no failure for 1 hour starts over; a correct password clears the count. A locked client is refused before its password is read and without adding to its count. There is no limit across all clients, so nobody can lock the owner out. At most 1,024 clients are tracked. State is in memory, so a restart clears it.
 
@@ -160,7 +160,7 @@ if not password.check_password(presented, legacy=cfg.auth_password):
 
 ## Usage log
 
-The sheet is `data-surface="shared.login"` for the app's [UX surface map](../../../../../docs/ux-surface-map.md) (a fixed id the component stamps itself; no app-side code sets it, and the app lists `shared.login` in its map with `root: data-surface`), `data-track-view="sign-in"` and its primary is `data-track="sign-in-submit"`, so the usage log records each open, its time on screen and each submit. The password, the hint and the server reply are never recorded.
+The sheet is `data-surface="shared.login"` for the app's [UX surface map](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/ux-surface-map.md) (a fixed id the component stamps itself; no app-side code sets it, and the app lists `shared.login` in its map with `root: data-surface`), `data-track-view="sign-in"` and its primary is `data-track="sign-in-submit"`, so the usage log records each open, its time on screen and each submit. The password, the hint and the server reply are never recorded.
 
 ## Required design tokens
 
@@ -173,7 +173,7 @@ The sheet is `data-surface="shared.login"` for the app's [UX surface map](../../
 | `--font-body-sm` | `0.875rem` | hint and error |
 | `--icon-title` | `18px` | the lock glyph |
 
-Plus every token the [`modal`](../modal/README.md#required-design-tokens), `button` and `select-native` components require.
+Plus every token the [`modal`](https://github.com/ferraroroberto/project-scaffolding/blob/main/app/webapp/static/_vendored/modal/README.md#required-design-tokens), `button` and `select-native` components require.
 
 ## Not for
 

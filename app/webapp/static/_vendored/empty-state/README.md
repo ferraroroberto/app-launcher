@@ -7,11 +7,11 @@ The fleet's canonical **empty state**: a centered column — feature-size muted 
 | File | Role |
 | --- | --- |
 | `empty-state.css` | Visual contract: the centered column + the quiet secondary action button. References design tokens only. |
-| `empty-state.js` | ESM builder — `emptyStateEl(name, message, opts)`. Imports `icon()` from the sibling [`icons/`](../icons/) component. |
+| `empty-state.js` | ESM builder — `emptyStateEl(name, message, opts)`. Imports `icon()` from the sibling [`icons/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/icons) component. |
 
 ## How to vendor
 
-1. Copy this `empty-state/` folder **verbatim** into your app's static dir. It expects the vendored [`icons/`](../icons/) component as a sibling (`../icons/icons.js` import) — vendor both.
+1. Copy this `empty-state/` folder **verbatim** into your app's static dir. It expects the vendored [`icons/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/icons) component as a sibling (`../icons/icons.js` import) — vendor both.
 2. Link the CSS:
    ```html
    <link rel="stylesheet" href="/static/_vendored/empty-state/empty-state.css">

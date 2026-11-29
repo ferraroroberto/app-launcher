@@ -19,7 +19,7 @@ The fleet's canonical **text-size setting** (the fleet design system → "Layout
    ```html
    <link rel="stylesheet" href="/static/_vendored/text-size/text-size.css">
    ```
-4. **Control:** paste `text-size.html` into your Settings, with the vendored [`segmented`](../segmented/) component linked for its look (`segmented/segmented.css`), and bind it with the same prefix:
+4. **Control:** paste `text-size.html` into your Settings, with the vendored [`segmented`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/segmented) component linked for its look (`segmented/segmented.css`), and bind it with the same prefix:
    ```js
    import { bindTextSize } from '/static/_vendored/text-size/text-size.js';
    bindTextSize(document.getElementById('textSizeControl'), 'my-app');
