@@ -20,14 +20,17 @@ to a local proof folder, and measured in the page.
 `lint_layout(page)` / `assert_layout_clean(page)` run the same lint on a page a
 test already drives, without capturing.
 
-What the lint reports (`Finding.kind`):
+What the lint reports (`Finding.kind`), on rendered elements only (what
+`checkVisibility()` rejects, such as the content of a closed `<details>`, is
+skipped):
 
   * `page-overflow`: the document is wider than the viewport, scrollable or
     hidden behind `overflow-x: hidden` on the root.
   * `overflow`: an element's content spills past its own box (scrollWidth >
     clientWidth + 1) and the element does not scroll by design
     (`overflow-x: auto | scroll`). Only the innermost spilling element is
-    named: its ancestors spill because it does.
+    named: its ancestors spill because it does. An absolutely positioned or
+    fixed descendant (a corner badge) is placed, not spilled, and is not counted.
   * `clipped`: an ellipsis, a hidden overflow or a line clamp cuts text and
     nothing offers the full text (`title` on the element or an ancestor, or an
     `aria-label`).
@@ -123,6 +126,9 @@ _LINT_BODY_JS = r"""
     allowed: allowedFor(el) || (other ? allowedFor(other) : null),
   });
   const isVisible = el => {
+    // Content of a closed <details> keeps its boxes and its computed style but
+    // is not rendered; only checkVisibility() says so.
+    if (!el.checkVisibility()) return false;
     const cs = getComputedStyle(el);
     if (cs.display === 'none' || cs.visibility !== 'visible' || parseFloat(cs.opacity) === 0) return false;
     const r = el.getBoundingClientRect();
@@ -138,14 +144,24 @@ _LINT_BODY_JS = r"""
   const REPLACED = new Set(['INPUT', 'TEXTAREA', 'SELECT', 'IMG', 'SVG', 'CANVAS', 'VIDEO', 'IFRAME', 'OBJECT']);
   const scrollsX = cs => cs.overflowX === 'auto' || cs.overflowX === 'scroll';
   const readable = el => Boolean(el.closest('[title]:not([title=""])') || el.getAttribute('aria-label'));
-  // scrollWidth also counts an absolutely positioned ::before/::after hit-area
-  // expansion, which is invisible by design; the content range does not.
+  // scrollWidth also counts what is placed past the box on purpose: a ::before
+  // hit-area expansion or a corner badge. So the spill is measured on in-flow
+  // content only: the child elements' boxes and the text at any depth.
   const range = document.createRange();
+  const outOfFlow = el => ['absolute', 'fixed'].includes(getComputedStyle(el).position);
   const contentSpills = el => {
-    range.selectNodeContents(el);
-    const content = range.getBoundingClientRect();
     const box = el.getBoundingClientRect();
-    return content.width > 0 && (content.left < box.left - 1 || content.right > box.right + 1);
+    const past = r => r.width > 0 && (r.left < box.left - 1 || r.right > box.right + 1);
+    const spills = node => {
+      if (node.nodeType === 3) {
+        range.selectNodeContents(node);
+        return past(range.getBoundingClientRect());
+      }
+      if (node.nodeType !== 1 || outOfFlow(node)) return false;
+      return (node.parentElement === el && past(node.getBoundingClientRect()))
+        || Array.from(node.childNodes).some(spills);
+    };
+    return Array.from(el.childNodes).some(spills);
   };
   const boxed = [];
   for (const el of document.body.querySelectorAll('*')) {
