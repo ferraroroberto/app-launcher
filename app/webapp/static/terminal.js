@@ -31,6 +31,7 @@ import {
   PTY_MIN_COLS,
   PTY_MIN_ROWS,
   ptySendSize,
+  reclaimPtySize,
   releaseOverlayPin,
   terminalPanY,
   unwireSizeTracking,
@@ -385,6 +386,7 @@ function resumeCachedTerminal(sid, cached, tt) {
   if (wsAlive) {
     if (cached.ws.readyState === WebSocket.OPEN) setTerminalStatus(null);
     if (cached.applySize) cached.applySize();
+    if (cached.onShown) cached.onShown();
     try {
       cached.term.refresh(0, cached.term.rows - 1);
       cached.term.scrollToBottom();
@@ -489,16 +491,20 @@ function registerWarmTerminal(t) {
 // overlay is open or closed — just a direct fetch with no Running-sessions
 // list re-render, which is what the main poll's pause deliberately avoids.
 function startTitleRefresh(t) {
-  t.stopTitlePoll = startPoll(function () {
+  t.titlePoll = startPoll(function () {
     if (t !== state.terminal) return;
+    const askedAt = Date.now();
     return jsonApi('/api/claude-code/sessions').then(function (body) {
       if (t !== state.terminal) return;
       const s = (body.sessions || []).find(function (x) {
         return x.session_id === t.sid;
       });
-      if (s) refreshTerminalTitle(t, s);
+      if (!s) return;
+      refreshTerminalTitle(t, s);
+      reclaimPtySize(t, s, askedAt);
     }).catch(function () { /* best-effort; title just won't refresh */ });
-  }, SESSIONS_POLL_MS).stop;
+  }, SESSIONS_POLL_MS);
+  t.stopTitlePoll = t.titlePoll.stop;
 }
 
 // Full teardown of the ACTIVE terminal — kept for the paths where the

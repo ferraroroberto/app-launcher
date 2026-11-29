@@ -34,7 +34,8 @@ case: ring, toggle, 🔊 and ⋮ all showing.
 
 Last, the terminal's size and pan (``_refit_legs.py``): a full-screen terminal
 first opened under a phone keyboard, at phone and desktop widths, then the
-mirror window.
+mirror window. Then a PC browser joins the phone's session
+(``_two_sizers_leg.py``).
 """
 
 from __future__ import annotations
@@ -44,12 +45,16 @@ import re
 from typing import Optional
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Browser, Page, expect
 
+from tests.e2e.fixtures.env import autoboot_enabled
 from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS
 from tests.e2e.terminal._refit_legs import (
     leg_mirror_keeps_the_last_row_in_view,
     leg_terminal_grows_back_after_the_keyboard,
+)
+from tests.e2e.terminal._two_sizers_leg import (
+    leg_phone_terminal_survives_a_pc_browser_joining,
 )
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
@@ -468,7 +473,8 @@ def _leg_terminal_bar_fits_at_once_on_default_phone(
 
 
 def test_overlay_keeps_composer_reachable_on_a_phone(
-    authed_page: Page, base_url: str, launched_pty_session: str, browser_name: str
+    authed_page: Page, base_url: str, launched_pty_session: str, browser_name: str,
+    browser: Browser, request: pytest.FixtureRequest,
 ) -> None:
     page = authed_page
     sid = launched_pty_session
@@ -507,3 +513,6 @@ def test_overlay_keeps_composer_reachable_on_a_phone(
     for width, height in ((390, 844), (1280, 800)):
         leg_terminal_grows_back_after_the_keyboard(page, base_url, sid, width, height)
     leg_mirror_keeps_the_last_row_in_view(page, base_url, sid)
+    # Only the autoboot stub child paints the full-screen frame this leg reads.
+    if autoboot_enabled(request.config):
+        leg_phone_terminal_survives_a_pc_browser_joining(page, browser, base_url, sid)
