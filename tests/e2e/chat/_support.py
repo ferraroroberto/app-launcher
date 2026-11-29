@@ -200,6 +200,9 @@ class _Transcript:
         # test can hold one read open and see whether a second one starts.
         self.hold = False
         self.held: list = []
+        # The same for page reads, answered by ``release_pages``.
+        self.hold_pages = False
+        self.held_pages: list = []
         self._page = page
         page.route(
             re.compile(r".*/api/claude-code/sessions/" + sid + r"/transcript(\?.*)?$"),
@@ -237,6 +240,9 @@ class _Transcript:
                 "size": self.size, "tool_errors": "reported",
                 "activity": self.activity, "pending_input": self.pending_input,
             }
+            if self.hold_pages:
+                self.held_pages.append((route, body))
+                return
         else:
             after = int(m.group(1))
             sm = re.search(r"[?&]size=(\d+)", url)
@@ -261,8 +267,17 @@ class _Transcript:
     def release(self) -> None:
         """Answer every held forward read, oldest first, and stop holding."""
         self.hold = False
-        held, self.held = self.held, []
-        for route, body in held:
+        self._answer_held(self.held)
+
+    def release_pages(self) -> None:
+        """Answer every held page read, oldest first, and stop holding."""
+        self.hold_pages = False
+        self._answer_held(self.held_pages)
+
+    @staticmethod
+    def _answer_held(held: list) -> None:
+        while held:
+            route, body = held.pop(0)
             route.fulfill(status=200, content_type="application/json", body=_json.dumps(body))
 
     # -- driving it --------------------------------------------------------

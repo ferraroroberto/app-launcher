@@ -82,6 +82,7 @@
  * file chips), chat-activity.js (the strip's live line and the step in
  * progress) and chat-send.js (sending from the composer and confirming the
  * agent took it). They read the open pane through this module's `view`.
+ * chat-pull.js reads the list's pull gestures.
  */
 
 import { els, state } from '../state.js';
@@ -92,6 +93,7 @@ import { stopReading } from '../terminal/terminal-readaloud.js';
 import { voiceDictationAvailable } from '../voice.js';
 import { mountScrollerPill, scrollerIsAway } from '../latest-pill.js';
 import { closeResumeCard, wireResumeCard } from './chat-resume.js';
+import { wirePullGestures } from './chat-pull.js';
 import { CHAT_ANSWERING, clearPicker, pollPicker, syncDecisionCards } from './transcript-decisions.js';
 import {
   TRANSCRIPT_AGENTS, appendEntries, isAgentTurn, isTurn, openLinksOnThePc, syncTurnHead,
@@ -154,9 +156,6 @@ const NEWER_NOTE_MS = 2000;
 // The activity line's elapsed counter redraws this often. A local
 // repaint of what the last read said, not a request.
 export const ACTIVITY_TICK_MS = 1000;
-// How far a finger must drag past an edge before it counts as a pull, well
-// beyond a tap's jitter and short of a deliberate scroll.
-const PULL_PX = 64;
 
 // The chat pane's composer handle (composer.js), mounted once by
 // wireChatPane() and re-bound to the open session by openChatPane().
@@ -521,7 +520,11 @@ async function liveTick() {
 export async function forwardRead(target, manual) {
   while (target.inflight) await target.inflight;
   if (view !== target) return 'stale';
-  const run = readForward(target, manual);
+  return holdReads(target, readForward(target, manual));
+}
+
+// `run` is the read in flight until it settles.
+async function holdReads(target, run) {
   target.inflight = run;
   try {
     return await run;
@@ -639,8 +642,13 @@ function resetViewState() {
   view.outboxHeld = [];
 }
 
-async function loadNewest() {
-  if (!view) return;
+// The page load is the read in flight too: a forward read made before it
+// lands would carry the old cursor, and its answer would drop what it drew.
+function loadNewest() {
+  if (view) holdReads(view, readNewest());
+}
+
+async function readNewest() {
   const seq = ++view.seq;
   stopLiveTimer();
   els.transcriptList.innerHTML = '';
@@ -959,41 +967,6 @@ export function wireChatPane() {
       loadOlder();
     }
   });
-  wirePullGestures(els.transcriptBody);
-}
-
-// Pull gestures: a drag that starts and ends at one edge of the list
-// forces a fetch there — down at the top for older turns (which also covers
-// a list too short to scroll, where the scroll listener above never fires),
-// up past the bottom for new ones, the same read as ⋮ Load new. The
-// listeners are passive and only read the drag, so native scrolling, iOS
-// rubber-banding and the Latest pill are untouched; a drag that scrolled the
-// list ends away from the edge it started at and does nothing.
-function wirePullGestures(box) {
-  let startY = null;
-  let fromTop = false;
-  let fromBottom = false;
-  const atTop = function () { return box.scrollTop <= 0; };
-  const atBottom = function () {
-    return box.scrollTop + box.clientHeight >= box.scrollHeight - 2;
-  };
-  box.addEventListener('touchstart', function (ev) {
-    if (!view || !ev.touches || ev.touches.length !== 1) {
-      startY = null;
-      return;
-    }
-    startY = ev.touches[0].clientY;
-    fromTop = atTop();
-    fromBottom = atBottom();
-  }, { passive: true });
-  box.addEventListener('touchend', function (ev) {
-    if (startY == null || !view || !ev.changedTouches || !ev.changedTouches.length) return;
-    const dy = ev.changedTouches[0].clientY - startY;
-    startY = null;
-    if (dy >= PULL_PX && fromTop && atTop()) {
-      if (view.cursor != null) loadOlder();
-    } else if (dy <= -PULL_PX && fromBottom && atBottom()) {
-      loadNew();
-    }
-  }, { passive: true });
+  // A pull down at the top is Load older; up past the bottom, ⋮ Load new.
+  wirePullGestures(els.transcriptBody, loadOlder, loadNew);
 }
