@@ -250,8 +250,11 @@ export async function attachTerminalPane(session) {
     return;
   }
 
+  // Back, or opening another session, can land during the await (a cold
+  // xterm download); resuming then would show the closed view again.
+  const view = state.sessionView;
   const tt = await terminalPrereqs();
-  if (tt === null) return;
+  if (tt === null || state.sessionView !== view) return;
   stashActiveTerminal();
   pruneTermCache();
   showSessionShell(session);
