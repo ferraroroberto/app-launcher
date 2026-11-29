@@ -28,7 +28,12 @@ from tests.e2e.chat._support import (
     _Transcript,
     _turn,
 )
-from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, flush_requests, stable_read, wait_until
+from tests.e2e.fixtures.waits import (
+    OVERLAY_OPEN_MS,
+    flush_requests,
+    stable_read,
+    wait_until,
+)
 
 pytestmark = pytest.mark.smoke
 
