@@ -19,17 +19,23 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.fixtures.ui import close_settings_sheets, open_settings_sheet
+from tests.e2e.fixtures.waits import wait_until
 
 pytestmark = pytest.mark.smoke
 
+_SAVED = {"status": 200, "content_type": "application/json", "body": json.dumps({"ok": True})}
 
-def _mock(page: Page) -> tuple[list, list]:
+
+def _mock(page: Page) -> tuple[list, list, dict]:
     """Serve an in-memory preset list from /api/config; a POST carrying one edits it.
 
     Also returns a one-item list holding the favorite agent the projects' launch
-    button runs, which a test changes to launch another agent."""
+    button runs, which a test changes to launch another agent. The last item
+    holds one save's response back: set ``hold``, and the next save is stored
+    but left unanswered in ``route`` for the test to fulfill."""
     store: list = []
     favorite = ["claude"]
+    save: dict = {"hold": False, "route": None}
 
     def config(route):
         request = route.request
@@ -37,7 +43,10 @@ def _mock(page: Page) -> tuple[list, list]:
             body = request.post_data_json or {}
             if "launch_presets" in body:
                 store[:] = [dict(p, id=p.get("id") or f"n{i}") for i, p in enumerate(body["launch_presets"])]
-                route.fulfill(status=200, content_type="application/json", body=json.dumps({"ok": True}))
+                if save["hold"]:
+                    save.update(hold=False, route=route)
+                    return
+                route.fulfill(**_SAVED)
                 return
             route.continue_()
             return
@@ -61,7 +70,7 @@ def _mock(page: Page) -> tuple[list, list]:
         status=200, content_type="application/json",
         body=json.dumps({"launched": "demo", "name": "demo", "kind": "claude-code",
                          "agent": "claude", "mode": "pty", "session": None})))
-    return store, favorite
+    return store, favorite, save
 
 
 def _open_coding(page: Page, base_url: str, agent: str = "claude") -> None:
@@ -97,7 +106,7 @@ def _add_preset(page: Page, name: str, model: str, effort: str) -> None:
 def test_presets_are_managed_in_settings_and_launch_with_their_effort(
     authed_page: Page, base_url: str
 ) -> None:
-    store, favorite = _mock(authed_page)
+    store, favorite, save = _mock(authed_page)
     _open_coding(authed_page, base_url)
     expect(authed_page.locator("#codingModelBtn")).to_be_visible()
     expect(authed_page.locator("#codingPresetCombo")).to_have_count(0)
@@ -112,10 +121,14 @@ def test_presets_are_managed_in_settings_and_launch_with_their_effort(
     expect(rows).to_have_count(2)
     name = rows.first.locator(".launch-preset-name")
     name.fill("Opus deep")
+    # The remove is tapped while the rename's save is still unanswered, so the
+    # rows have not been redrawn: it must not post the old name back.
+    save["hold"] = True
     name.press("Tab")
-    expect(rows.first.locator(".launch-preset-name")).to_have_value("Opus deep")
+    wait_until(authed_page, lambda: save["route"] is not None, "the rename's save request")
     rows.nth(1).locator(".action-row-kebab").click()
     authed_page.locator('[data-item="launch-preset-remove-item"]').click()
+    save["route"].fulfill(**_SAVED)
     expect(rows).to_have_count(1)
     assert [(p["name"], p["model"], p["effort"]) for p in store] == [("Opus deep", "opus", "xhigh")]
     close_settings_sheets(authed_page)

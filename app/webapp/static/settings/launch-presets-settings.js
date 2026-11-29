@@ -9,8 +9,10 @@
  *
  * Every change posts the whole list to /api/config and the rows are redrawn
  * from the server's answer, as the chat-folder list does, so a refused entry
- * never lingers. Models, their efforts and their context tiers come from the
- * config's catalog.
+ * never lingers. Writes run one at a time and each builds its list from the
+ * config as the write before it left it, so a tap on rows not yet redrawn
+ * never posts an older list back. Models, their efforts and their context
+ * tiers come from the config's catalog.
  */
 
 import { el } from '../dom-utils.js';
@@ -138,7 +140,7 @@ function presetList() {
   return (config().launch_presets || []).map(function (p) { return Object.assign({}, p); });
 }
 
-function renderRow(preset, all) {
+function renderRow(preset) {
   const li = el('li', 'launch-preset-row');
   const text = el('div', 'launch-preset-text');
   const name = el('input', 'input-native launch-preset-name');
@@ -153,8 +155,9 @@ function renderRow(preset, all) {
       name.value = preset.name;
       return;
     }
-    save(all.map(function (p) { return p.id === preset.id ? Object.assign({}, p, { name: next }) : p; }),
-      'Preset renamed.');
+    save(function (all) {
+      return all.map(function (p) { return p.id === preset.id ? Object.assign({}, p, { name: next }) : p; });
+    }, 'Preset renamed.');
   });
   const meta = [modelLabel(preset), effortLabel(preset.effort), contextLabel(preset)].filter(Boolean);
   text.append(name, el('span', 'launch-preset-meta', meta.join(' · ')));
@@ -168,7 +171,9 @@ function renderRow(preset, all) {
     dataset: { item: 'launch-preset-remove-item' }, glyph: 'trash-2', danger: true,
     label: 'Remove', ariaLabel: 'Remove ' + preset.name,
     onTap: function () {
-      save(all.filter(function (p) { return p.id !== preset.id; }), 'Preset removed.');
+      save(function (all) {
+        return all.filter(function (p) { return p.id !== preset.id; });
+      }, 'Preset removed.');
     },
   }]).dataset.surface = 'settings.preset-menu';
   li.append(text, kebab);
@@ -181,7 +186,7 @@ export function renderLaunchPresetsEditor() {
   if (!list) return;
   const all = presetList();
   list.replaceChildren();
-  all.forEach(function (preset) { list.appendChild(renderRow(preset, all)); });
+  all.forEach(function (preset) { list.appendChild(renderRow(preset)); });
   presetMenu.endRender();
   fillModelSelect();
   const add = document.getElementById('launchPresetAdd');
@@ -190,15 +195,26 @@ export function renderLaunchPresetsEditor() {
 
 // `patchConfig(patch)` resolves true once the patch is saved and the config re-read.
 export function wireLaunchPresets(patchConfig) {
-  save = async function (presets, message) {
-    if (await patchConfig({ launch_presets: presets })) toast(message, 'good');
+  let writes = Promise.resolve();
+  // `change(list)` returns the list to post.
+  function write(change) {
+    writes = writes.then(function () {
+      return patchConfig({ launch_presets: change(presetList()) });
+    });
+    return writes;
+  }
+  save = async function (change, message) {
+    if (await write(change)) toast(message, 'good');
   };
   const modelSelect = document.getElementById('launchPresetModel');
   const nameInput = document.getElementById('launchPresetName');
   const add = document.getElementById('launchPresetAdd');
   if (modelSelect) modelSelect.addEventListener('change', fillEffortSelect);
   if (!add || !nameInput) return;
+  let adding = false;
   async function submit() {
+    // A second tap before the first save lands would add the preset twice.
+    if (adding) return;
     const name = nameInput.value.trim();
     const row = presetModels().find(function (m) { return m.value === modelSelect.value; });
     if (!name) {
@@ -214,8 +230,10 @@ export function wireLaunchPresets(patchConfig) {
     const created = { name: name, agent: row.agent, model: row.model, effort: effort };
     const contextSelect = document.getElementById('launchPresetContext');
     if (contextSelect && contextSelect.value) created.context = contextSelect.value;
-    const next = presetList().concat(created);
-    if (await patchConfig({ launch_presets: next })) {
+    adding = true;
+    const saved = await write(function (all) { return all.concat(created); });
+    adding = false;
+    if (saved) {
       nameInput.value = '';
       toast('Preset added.', 'good');
     }
