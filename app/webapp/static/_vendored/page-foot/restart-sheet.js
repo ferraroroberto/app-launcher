@@ -210,9 +210,31 @@ function liveLine(live) {
   return buildReadoutText(live.git_sha || 'unknown', live.built_at || '');
 }
 
+// Says how a finished restart compares with the checkout. `last.head` is the
+// checkout's commit as the server read it when the recipe ended (null: it could
+// not be read). A server that sends none leaves only the commit this sheet
+// pulled, `upd.expectedSha`, which is dropped once a newer fact replaces it.
+function judgeBuild(ui, live, last, upd) {
+  const reported = last.head !== undefined;
+  const expected = reported ? last.head : upd.expectedSha;
+  if (reported && !expected) {
+    ui.finish('Restarted, but the build is not confirmed: the checkout\'s commit could not be read. ' +
+      liveLine(live), 'warning');
+    return;
+  }
+  if (reported) upd.expectedSha = null;
+  if (expected && !shaMatches(live.git_sha, expected)) {
+    ui.finish('Restarted, but the app serves ' + (live.git_sha || 'an unknown build') + ', not the ' +
+      (reported ? 'checkout\'s ' : 'pulled ') + expected + '.', 'warning');
+    return;
+  }
+  upd.expectedSha = null;
+  ui.done('Restarted · ' + liveLine(live));
+}
+
 // Starts one restart and waits for its outcome; `ui.finish(text, tone, lines)`
 // ends a run that leaves the sheet open, `ui.done(text)` one that reloads.
-async function runRestart(deps, ui, target, expectedSha) {
+async function runRestart(deps, ui, target, upd) {
   let before = null;
   try { before = await deps.fetchJson(deps.versionEndpoint); } catch (_) { before = null; }
   let started;
@@ -244,11 +266,8 @@ async function runRestart(deps, ui, target, expectedSha) {
     try { last = (await deps.fetchJson(deps.endpoint)).last; } catch (_) { last = null; }
     const result = outcome(before, live, last, restartId, deps.now() - t0, deps.timeoutMs);
     if (result === 'pending') continue;
-    if (result === 'restarted' && expectedSha && !shaMatches(live.git_sha, expectedSha)) {
-      ui.finish('Restarted, but the app serves ' + (live.git_sha || 'an unknown build') +
-        ', not the pulled ' + expectedSha + '.', 'warning');
-    } else if (result === 'restarted') {
-      ui.done('Restarted · ' + liveLine(live));
+    if (result === 'restarted') {
+      judgeBuild(ui, live, last, upd);
     } else if (result === 'failed') {
       ui.finish(failureText(last), 'error', last && last.log_tail);
     } else if (result === 'unconfirmed') {
@@ -323,7 +342,8 @@ function pullText(answer) {
 
 // The check and the pull. `isRestarting()` holds them while a restart runs;
 // the returned `state.updating` holds the restart while they run, and
-// `state.expectedSha` is the build a restart after a pull must come back on.
+// `state.expectedSha` is the commit last pulled here, until a check or a
+// restart says where the checkout stands.
 function wireUpdate(u, deps, isRestarting) {
   const state = { updating: false, expectedSha: null };
   const say = (text, tone) => { u.status.textContent = text; setTone(u.status, tone); };
@@ -353,6 +373,8 @@ function wireUpdate(u, deps, isRestarting) {
       return;
     }
     const shown = updateText(answer.body);
+    // An answered check supersedes the earlier pull; an unknown one says nothing.
+    if (shown.tone !== 'error') state.expectedSha = null;
     say(shown.text, shown.tone);
     showCommits(shown.offerPull ? answer.body.subjects : []);
     u.pull.hidden = !shown.offerPull;
@@ -444,7 +466,7 @@ function wireSheet(sheet, targets, deps, reload, offerUpdate) {
     setLocked(true, target.label);
     showLog([]);
     say('Restarting…');
-    runRestart(deps, ui, target, upd.expectedSha);
+    runRestart(deps, ui, target, upd);
   });
   if (sheet.picker) sheet.picker.addEventListener('change', () => { if (!busy && !refreshing) reset(); });
   sheet.close.addEventListener('click', () => sheet.dialog.close());
