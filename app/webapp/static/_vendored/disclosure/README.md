@@ -12,7 +12,7 @@ The fleet's canonical **disclosure row**: a `<details>` card whose `<summary>` i
 ## How to vendor
 
 1. Copy this `disclosure/` folder **verbatim** into your app's static dir. Do **not** edit `disclosure.css` per-app.
-2. It layers on the [`card/`](../card/) component — link both:
+2. It layers on the [`card/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/card) component — link both:
    ```html
    <link rel="stylesheet" href="/static/_vendored/card/card.css">
    <link rel="stylesheet" href="/static/_vendored/disclosure/disclosure.css">
@@ -44,7 +44,7 @@ The fleet's canonical **disclosure row**: a `<details>` card whose `<summary>` i
 
 ## Required design tokens
 
-On top of [`card/`](../card/)'s tokens:
+On top of [`card/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/card)'s tokens:
 
 | Token | Light value | Used for |
 | --- | --- | --- |

@@ -16,7 +16,7 @@ The fleet's canonical **card**: an elevated surface one step above the canvas (s
    ```html
    <link rel="stylesheet" href="/static/_vendored/card/card.css">
    ```
-3. Icons come from the vendored [`icons/`](../icons/) component (the `#i-NAME` sprite).
+3. Icons come from the vendored [`icons/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/icons) component (the `#i-NAME` sprite).
 
 ## Markup contract
 
@@ -33,7 +33,7 @@ The fleet's canonical **card**: an elevated surface one step above the canvas (s
 
 - The header is optional — a bare `.card` is just the elevated surface.
 - **A glance card** (the first card under the page header, which answers the tab's one question) draws every row at once: `<div class="glance-row"><span>Label</span><span class="glance-value"></span></div>`. An empty `.glance-value` draws a dash, the row keeps its height and the value never wraps, so the card does not grow as its reads land (design-review `LAYOUT-10`). Fill the value in place; never append a row when its read arrives.
-- A **collapsible** card is a different component: use [`disclosure/`](../disclosure/) (`<details class="card card--collapsible">`), which zeroes the card's own padding so closed cards align (the padding-doubling rule in `design.md`).
+- A **collapsible** card is a different component: use [`disclosure/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/disclosure) (`<details class="card card--collapsible">`), which zeroes the card's own padding so closed cards align (the padding-doubling rule in `design.md`).
 
 ## Required design tokens
 

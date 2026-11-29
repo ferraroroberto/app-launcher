@@ -2,7 +2,7 @@
 
 The fleet's canonical **icon button**: a glyph-only control that is its own component, not a `button-surface`. A glyph on nothing — **no fill, border or shadow at rest**, one glyph size (`--icon-inline`, 16px, `icons.size.inline`), and hover and press change **the glyph colour only**, so a row of icon buttons never reads as a set of painted squares. Its 44px target is invisible, and two side by side sit far enough apart that their targets touch and never overlap. Normalized from a shipped app-wide `.icon-btn`. Contract: the fleet design system → "Component contracts" → icon button.
 
-`button-surface` (in [`button/`](../button/)) stays the **labelled** utility tier. A control with a visible text label is a button tier; a control that is only a glyph is this.
+`button-surface` (in [`button/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/button)) stays the **labelled** utility tier. A control with a visible text label is a button tier; a control that is only a glyph is this.
 
 ## Files
 
@@ -18,7 +18,7 @@ The fleet's canonical **icon button**: a glyph-only control that is its own comp
    ```html
    <link rel="stylesheet" href="/static/_vendored/icon-button/icon-button.css">
    ```
-3. Put one inline Lucide glyph (from [`icons/`](../icons/)) inside each button and give it an `aria-label`.
+3. Put one inline Lucide glyph (from [`icons/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/icons)) inside each button and give it an `aria-label`.
 
 ## Markup contract
 
@@ -46,7 +46,7 @@ The fleet's canonical **icon button**: a glyph-only control that is its own comp
 - **The box** is `--icon-btn-box` square (default `28px`) — the hover and focus area around the glyph, never painted. A context that needs a different box sets the custom property, e.g. a toolbar at the control height: `style="--icon-btn-box: var(--control-h)"`. The glyph stays 16px whatever the box.
 - **The target:** a `::before` grows the box to `--hit-min` (44px) on every side, `inset: (box − hit-min) / 2`. A box at or above the floor needs no expansion (the inset clamps to 0). The e2e harness asserts the effective target is at least 44px.
 - **Neighbours** sit in an `.icon-button-group`. Its gap is `hit-min − box` (16px at the default box): the two half-expansions together, so the two effective targets touch and never overlap (design.md "Touch targets"). Set `--icon-btn-box` on the group, or an ancestor, rather than on one button, so the gap and the boxes read the same value. The harness asserts the non-overlap.
-- **Consumers.** The vendored [`home-head/`](../home-head/) toggles, the [`modal/`](../modal/) × and the [`action-row/`](../action-row/) accessories are `.icon-button`s too — they carry `icon-button` beside their own class and keep only their placement and box (`--icon-btn-box`: 34px, 34px, and the 44px `--row-sm`), the title-size glyph on the first two, and (action-row) the favorite's glyph swap and the open kebab's accent. The action-row **verb** adds nothing at all: every visible row verb is a plain icon-button at the 44px box, and a cluster of verbs is an `.icon-button-group` with no track (`project-scaffolding#386`). A component that overrides an icon-button state colour uses a selector of higher specificity, never source order.
+- **Consumers.** The vendored [`home-head/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/home-head) toggles, the [`modal/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/modal) × and the [`action-row/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/action-row) accessories are `.icon-button`s too — they carry `icon-button` beside their own class and keep only their placement and box (`--icon-btn-box`: 34px, 34px, and the 44px `--row-sm`), the title-size glyph on the first two, and (action-row) the favorite's glyph swap and the open kebab's accent. The action-row **verb** adds nothing at all: every visible row verb is a plain icon-button at the 44px box, and a cluster of verbs is an `.icon-button-group` with no track (`project-scaffolding#386`). A component that overrides an icon-button state colour uses a selector of higher specificity, never source order.
 
 ## Required design tokens
 

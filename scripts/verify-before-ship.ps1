@@ -198,6 +198,10 @@ $ratchetStages = @(
     @{ Name = "install standard"; Argv = @("scripts/install_standard_ratchet.py")
        NotConfirmed = "an installer module or docs/install.md could not be read, or src/installer_migrate.py does not load"
        Failed = "an installer module is behind or undeclared, [install.migrate] does not parse, or docs/install.md lost a section, beyond .ratchets/install-standard.json; see the named hit above." }
+    # A word the fleet glossary or GLOSSARY.md says to avoid may not gain a new use.
+    @{ Name = "glossary"; Argv = @("scripts/glossary_ratchet.py")
+       NotConfirmed = "git was unusable, a tracked file could not be read, or the fleet glossary is missing"
+       Failed = "a file gained an avoided word beyond .ratchets/glossary.json, or a glossary entry is malformed; see the named word above." }
 )
 # ratchet-stages:end
 
