@@ -293,15 +293,25 @@ async def _reconcile_orphan_mirror_windows(app: FastAPI) -> None:
     and ``WM_CLOSE`` every real ``app-launcher-mirror-*`` window on the desktop,
     killing the user's live session mirrors while the sessions survive headless
     on the real ``:8446``. The disposable instance isolates the session-host but
-    not this window sweep, which is machine-wide. Only the canonical instance owns the
-    desktop, so a disposable instance (``instance_role.is_disposable``) skips
-    the sweep entirely.
+    not this window sweep, which is machine-wide. The same holds for any other
+    non-canonical instance with its own reachable, empty session-host (a
+    linked worktree, or a copy forced off with the override). Only the
+    canonical instance owns the desktop, so every other instance
+    (``instance_role.canonical_instance``) skips the sweep entirely.
     """
-    if instance_role.is_disposable():
-        _log.debug(
-            "ℹ️ orphan mirror reconcile skipped — disposable instance "
-            "(e2e/verify autoboot); the machine-global sweep must "
-            "not close the canonical instance's desktop windows (#278)"
+    canonical, role_reason = instance_role.canonical_instance()
+    if not canonical:
+        # The autoboot skip is expected on every gate run, so it stays quiet.
+        emit = (
+            _log.debug
+            if role_reason == instance_role.REASON_DISPOSABLE
+            else _log.info
+        )
+        emit(
+            "ℹ️ orphan mirror reconcile skipped — non-canonical instance "
+            "(%s); the machine-global sweep must not close the canonical "
+            "instance's desktop windows",
+            role_reason,
         )
         return
     cfg = getattr(app.state, "webapp_config", None)
