@@ -1,10 +1,12 @@
 /* Terminal sizing for terminal.js: fit the screen to its box, pin the overlay
  * above the phone keyboard, pan a canvas the box cannot show, and tell the PTY.
  *
- * Only the phone sizes the PTY; the PC mirror window follows the phone's size.
+ * The phone and a desktop browser's in-page terminal size the PTY; the PC
+ * mirror window follows the phone's size.
  */
 
 import { els, state } from '../state.js';
+import { isDesktopClient } from '../api.js';
 import { fetchSessions } from '../sessions.js';
 import { startPoll } from '../_vendored/poll/poll.js';
 import { beginRepaintBatch } from './terminal-connection.js';
@@ -259,10 +261,41 @@ function sendPtySize(t) {
   if (key === t.lastSentSize) return;
   const resized = !!t.lastSentSize;
   t.lastSentSize = key;
+  t.sentAt = Date.now();
   if (t.isFullscreen) beginRepaintBatch(t, resized);
   t.ws.send(JSON.stringify({
     type: 'resize', rows: size.rows, cols: size.cols,
   }));
+}
+
+// A desktop browser's terminal sizes the shared PTY too. Output laid out for
+// its width shows as scattered fragments in a phone's narrower grid, and the
+// agent only repaints on a size change, so the phone sends its own size again.
+// `session` is a sessions-list row asked for at `askedAt`; a row asked for
+// around our own send may still hold the old size. The cooldown keeps two
+// watching phones from taking the size off each other on every poll.
+const RECLAIM_COOLDOWN_MS = 30000;
+const SIZE_APPLY_MS = 1000;
+
+export function reclaimPtySize(t, session, askedAt) {
+  if (t.mirror || isDesktopClient() || inChatMode()) return;
+  if (!t.lastSentSize || t.resizeSettleTimer ||
+      askedAt - (t.sentAt || 0) < SIZE_APPLY_MS) return;
+  if (!session.rows || !session.cols) return;
+  const theirs = session.rows + 'x' + session.cols;
+  const ours = sizeKey(ptySendSize(t.term.rows, t.term.cols));
+  if (theirs === ours) return;
+  if (Date.now() - (t.reclaimedAt || 0) < RECLAIM_COOLDOWN_MS) return;
+  t.reclaimedAt = Date.now();
+  t.lastSentSize = theirs;
+  sendPtySize(t);
+}
+
+// The pane is in front of the user again: check the PTY's size now, without
+// waiting out the poll or an earlier cooldown.
+export function recheckPtySize(t) {
+  t.reclaimedAt = 0;
+  if (t.titlePoll) t.titlePoll.kick();
 }
 
 // Keep the terminal sized to its box for as long as it lives: the mirror
