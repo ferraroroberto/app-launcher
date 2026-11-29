@@ -293,7 +293,7 @@ export function reclaimPtySize(t, session, askedAt) {
 
 // The pane is in front of the user again: check the PTY's size now, without
 // waiting out the poll or an earlier cooldown.
-export function recheckPtySize(t) {
+function recheckPtySize(t) {
   t.reclaimedAt = 0;
   if (t.titlePoll) t.titlePoll.kick();
 }
@@ -302,6 +302,7 @@ export function recheckPtySize(t) {
 // polls the phone's size, the phone listens to every viewport change.
 export function wireSizeTracking(t) {
   const applySize = t.applySize;
+  t.onShown = function () { recheckPtySize(t); };
   if (t.mirror) {
     // The phone may rotate or resize — re-sync to its size periodically.
     t.stopSizePoll = startPoll(function () {

@@ -32,7 +32,6 @@ import {
   PTY_MIN_ROWS,
   ptySendSize,
   reclaimPtySize,
-  recheckPtySize,
   releaseOverlayPin,
   terminalPanY,
   unwireSizeTracking,
@@ -296,7 +295,6 @@ export async function attachTerminalPane(session) {
     // resizeSettleTimer holds a pending settled resize frame, queuedSize the
     // size it waits on.
     lastSentSize: null, queuedSize: null, fsSized: false, resizeSettleTimer: null,
-    sentAt: 0, reclaimedAt: 0,
     batchBuf: null, batchTimer: null, batchQuietTimer: null, batchDeadline: 0,
     onShutdown: closeTerminal,
   };
@@ -315,7 +313,6 @@ export async function attachTerminalPane(session) {
   t.disposeLatest = watchLatestPill(t);
 
   t.applySize = function () { applyTerminalSize(t, session); };
-  t.onShown = function () { recheckPtySize(t); };
   wireSizeTracking(t);
 
   t.term.onData(function (d) {
