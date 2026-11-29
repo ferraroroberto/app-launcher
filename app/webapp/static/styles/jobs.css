@@ -224,11 +224,11 @@
 .jobs-output-tail {
   margin: 0;
   padding: 8px;
-  background: var(--card-off);
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   color: var(--code-fg);
-  font: 11px/1.35 "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font: var(--font-code)/1.35 var(--font-mono);
   max-height: 50vh;
   overflow: auto;
   white-space: pre-wrap;
@@ -287,11 +287,11 @@
 .jobs-webhook-payload-body {
   margin: 6px 0 0;
   padding: 8px;
-  background: var(--card-off);
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   color: var(--code-fg);
-  font: 11px/1.35 "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+  font: var(--font-code)/1.35 var(--font-mono);
   max-height: 30vh;
   overflow: auto;
   white-space: pre-wrap;

@@ -140,6 +140,7 @@ def _assert_the_ip_row_copies_the_address_and_reads_unknown_without_one(page: Pa
     once a re-read (the sheet's open) finds no address. Leaves the sheet closed."""
     row = page.locator("#cpuSheetBody [data-row='ip']")
     expect(row.locator(".usage-sheet-value")).to_have_text(_IP)
+    expect(row.locator(".usage-sheet-value code")).to_have_text(_IP)
     copy = row.get_by_role("button", name="Copy")
     expect(copy).to_be_enabled()
     assert row.evaluate("el => el.scrollWidth - el.clientWidth") <= 0, "the IP row spills"

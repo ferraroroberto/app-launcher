@@ -2048,7 +2048,7 @@ flowchart LR
   - an address is checked against the hub before it is saved; a refused one says why and changes nothing
   - a saved address applies at once, with no restart
 - **States:**
-  - the row in Settings reads the hub's host and port, or Off
+  - the row in Settings reads This PC for a loopback address, the hub's host and port otherwise, or Off
   - the PC health dot reads unknown, with its reason, while the address is empty or nothing answers
 
 ### `settings.remote-power-guard` Admin rights needed sheet

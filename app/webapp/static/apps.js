@@ -189,6 +189,7 @@ function renderList(host, items, running) {
       id: a.id,
       className: 'app-row',
       title: a.name,
+      userTitle: true,
       meta: tray ? autostartMeta(a) : (tunnel ? kindLabel(a.kind) : ''),
       tail: tray && running.has(a.id) ? 'running' : '',
       chips: down ? [chip('down', 'danger', 'app-down-chip')] : [],
@@ -572,6 +573,7 @@ export function renderRunningApps() {
     const row = actionRow({
       className: 'running-app',
       title: r.name,
+      userTitle: true,
       meta: r.port ? ':' + r.port : 'binding…',
       tail: ago ? 'up ' + ago : '',
       avatar: kindAvatar(r.kind, 'alive'),
