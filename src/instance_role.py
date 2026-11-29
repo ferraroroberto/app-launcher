@@ -35,6 +35,11 @@ The predicate, in order:
    :func:`src.jobs.coverage.coverage_for` follows for a failed ``schtasks``
    query). Stand down; the override in step 2 is the way to say otherwise.
 
+A second full clone infers as canonical by step 3, so it runs every
+canonical-only loop (alerts, the desktop mirror-window sweep) against the
+live instance's desktop and phone unless it is started with
+:data:`CANONICAL_OVERRIDE_ENV` set to false. The override is its only cover.
+
 Callers should log the returned reason: a stray instance that silently
 declines to alert is only marginally better than one that alerts wrongly.
 """
