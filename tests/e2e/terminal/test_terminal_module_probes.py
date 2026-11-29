@@ -21,6 +21,8 @@ module's docstring, so the issue each one pins stays readable here:
   (``test_status_popover.py``), the one probe that mocks a route: the Code
   tab's git-status fetch, served before the load so it counts requests
   instead of running git. Chromium only, as it always ran.
+* ``_probe_back_while_attaching_keeps_the_view_closed``: Back during a cold
+  attach. It holds the xterm script and loads its own deep link.
 
 The probes that needed only a pure helper (``routeFrame``, the repaint-batch
 reset, the reconnect closing its old socket, and the value tables of
@@ -31,17 +33,19 @@ the probes left here read layout, computed style or a real xterm.
 Order matters only at the edges: the read-only DOM check runs first, then
 the git-refresh probe (it opens the Projects card and taps its button), the
 probes that build throwaway nodes remove what they added, the native-scroll probe waits for the xterm global, and the
-theme flip (which leaves ``html[data-theme]`` changed) runs last.
+theme flip (which leaves ``html[data-theme]`` changed) runs after them. The
+Back-while-attaching probe reloads the page, so it runs last.
 """
 
 from __future__ import annotations
 
 import json
+import re
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
-from tests.e2e.fixtures.waits import wait_until
+from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, wait_until
 
 # iPhone keyboard overlay, visualViewport and native touch-scroll probes.
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
@@ -445,12 +449,41 @@ def _probe_terminal_tokens_follow_app_theme(page: Page) -> None:
     screen. No opt-in switch exists.
 
     Formerly ``test_terminal_light_theme.py::test_terminal_tokens_follow_app_theme``.
-    Leaves ``html[data-theme]`` flipped, so it runs last.
+    Leaves ``html[data-theme]`` flipped, so it runs after the other probes
+    on this page load.
     """
     page.evaluate("document.documentElement.dataset.theme = 'light'")
     assert _term_bg(page) == "#ffffff"
     page.evaluate("document.documentElement.dataset.theme = 'dark'")
     assert _term_bg(page) == "#0a0a0a"
+
+
+# ------------------------------------------------- Back while attaching
+
+def _probe_back_while_attaching_keeps_the_view_closed(page: Page, base_url: str) -> None:
+    """``attachTerminalPane`` awaits the token and the xterm download.
+
+    The xterm script is held until after Back, so the attach resumes on a
+    closed view and must leave it closed. A synthetic sid is enough: the
+    overlay opens before any PTY is reached.
+    """
+    held: list[Route] = []
+    page.route(re.compile(r".*/static/vendor/xterm\.js(\?.*)?$"), lambda r: held.append(r))
+    page.goto(f"{base_url}/?session=s-back-while-attaching", wait_until="domcontentloaded")
+    expect(page.locator("#terminalStatus")).to_contain_text("Connecting", timeout=OVERLAY_OPEN_MS)
+    wait_until(page, lambda: bool(held), "the held xterm download")
+
+    page.locator("#terminalBack").click()
+    overlay = page.locator("#terminalOverlay")
+    expect(overlay).to_be_hidden()
+
+    # addon-webgl runs last, and the timeout lets the attach resume first. No
+    # import() of the loader: its URL would give a second instance of it.
+    page.evaluate("""() => document.querySelector('script[src$="addon-webgl.js"]')
+      .addEventListener('load', () => setTimeout(() => { window.__xtermLoaded = true; }))""")
+    held[0].continue_()
+    page.wait_for_function("() => window.__xtermLoaded", timeout=OVERLAY_OPEN_MS)
+    expect(overlay).to_be_hidden()
 
 
 @pytest.mark.unbundled
@@ -469,3 +502,4 @@ def test_terminal_module_contracts(
     _probe_native_touch_scroll_routing(page)
     _probe_webgl_renderer_loads(page)
     _probe_terminal_tokens_follow_app_theme(page)
+    _probe_back_while_attaching_keeps_the_view_closed(page, base_url)
