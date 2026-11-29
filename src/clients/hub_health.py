@@ -49,7 +49,7 @@ COMMIT_METRICS = frozenset({"commit_percent"})
 DISK_METRICS = frozenset({"disk_load"})
 _EVENT_METRIC_PREFIX = "tcpip_"
 _MAX_HOLDERS = 5
-_MAX_MEMORY_OFFENDERS = 3
+_MAX_MEMORY_OFFENDERS = 5
 _MAX_DISKS = 8
 _MAX_DRIVES = 4
 # The hub's per-disk states; anything else reads unknown, never ok.
@@ -88,8 +88,17 @@ def _rows(rows: Any, limit: int, keys: Iterable[str]) -> List[Dict[str, Any]]:
     for row in rows if isinstance(rows, list) else []:
         if not isinstance(row, dict) or len(out) >= limit:
             continue
-        out.append({k: _text(row.get(k)) if k == "name" else _num(row.get(k)) for k in keys})
+        out.append({k: _text(row.get(k)) if k in ("name", "label") else _num(row.get(k)) for k in keys})
     return out
+
+
+def _memory_holders(rows: Any) -> Optional[List[Dict[str, Any]]]:
+    """The largest memory users the hub named (``value`` is private MB), or
+    ``None`` when no row says who and how much: the sheet then says the list is
+    not available, never that nothing uses memory."""
+    named = [r for r in (rows if isinstance(rows, list) else [])
+             if isinstance(r, dict) and _text(r.get("name")) and _num(r.get("value")) is not None]
+    return _rows(named, _MAX_MEMORY_OFFENDERS, ("name", "pid", "value", "label")) or None
 
 
 def is_critical_metric(metric: Any) -> bool:
@@ -133,7 +142,7 @@ def _disks(body: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
 
 def _machine(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """What the machine row and sheet draw beyond the verdict: the worst ports
-    percent, commit percent, the port holders, the last exhaustion event, the
+    percent, commit percent, the port and memory holders, the last exhaustion event, the
     per-disk load and the act findings on a critical metric. ``None`` when the
     payload carries none of them. A stale or missing port block leaves ``ports_percent`` unset, never 0."""
     system = body.get("system") if isinstance(body.get("system"), dict) else {}
@@ -149,6 +158,7 @@ def _machine(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     event = ports.get("last_event") if isinstance(ports.get("last_event"), dict) else None
     findings = body.get("findings") if isinstance(body.get("findings"), list) else []
     disks = _disks(body)
+    memory = _memory_holders(offenders.get("memory_mb"))
     critical = [
         {"metric": f["metric"], "value": f.get("value") if isinstance(f.get("value"), (int, float)) else None}
         for f in findings
@@ -159,7 +169,7 @@ def _machine(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "ports_percent": max(percents) if percents else None,
         "commit_percent": _num(system.get("commit_percent")),
         "holders": holders,
-        "memory_holders": _rows(offenders.get("memory_mb"), _MAX_MEMORY_OFFENDERS, ("name", "pid", "value")),
+        "memory_holders": memory,
         "last_event": None if event is None else {
             "ts": _num(event.get("ts")), "event_id": _num(event.get("event_id")),
             "protocol": _text(event.get("protocol")), "reason": _text(event.get("reason")),
@@ -167,7 +177,7 @@ def _machine(body: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "disks": disks,
         "critical": critical,
     }
-    measured = (machine["ports_percent"], machine["commit_percent"], machine["last_event"], disks)
+    measured = (machine["ports_percent"], machine["commit_percent"], machine["last_event"], disks, memory)
     if all(v is None for v in measured) and not holders and not critical:
         return None
     return machine

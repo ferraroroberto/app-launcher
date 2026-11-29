@@ -287,7 +287,11 @@ def _machine(ports, commit) -> dict:
             {"name": "example-app-webapp", "pid": 4242, "value": 18400, "tcp": 18000, "udp": 400},
             {"name": "other.exe", "pid": 977, "value": 9100, "tcp": 9100, "udp": 0},
         ],
-        "memory_holders": [], "critical": [],
+        "memory_holders": [
+            {"name": "python.exe", "pid": 31, "value": 24998.8, "label": "example-app: server.py"},
+            *({"name": f"mem{i}.exe", "pid": 40 + i, "value": 900 - i, "label": None} for i in range(4)),
+        ],
+        "critical": [],
         "last_event": {"ts": 1_700_000_000, "event_id": 4231, "protocol": "tcp",
                        "reason": "TCP ran out of ephemeral ports"},
     }
@@ -333,6 +337,12 @@ def _assert_the_dot_rides_every_tab_and_the_sheet_lists_the_port_holders(
     body = page.locator("#cpuSheetBody")
     expect(body.locator("[data-row='ports']")).to_contain_text("85%")
     expect(body.locator("[data-row='commit']")).to_contain_text("40%")
+    users = body.locator("[data-row^='mem-user-']")
+    expect(users).to_have_count(5)
+    expect(users.first).to_contain_text("python.exe · 31 · example-app: server.py")
+    expect(users.first.locator("strong")).to_have_text("24 GB")
+    expect(users.last).to_contain_text("mem3.exe · 43")
+    expect(users.last.locator("strong")).to_have_text("897 MB")
     expect(body.locator("[data-row='holder-0']")).to_contain_text("example-app-webapp")
     expect(body.locator("[data-row='holder-0']")).to_contain_text("18400 ports")
     expect(body.locator("[data-row='holder-1']")).to_contain_text("other.exe")
@@ -436,9 +446,12 @@ def _assert_the_sheet_shows_each_disk_and_an_older_hub_shows_none(page: Page, st
     expect(body.locator("[data-row='disk-2-latency']")).to_have_count(0)
     state.update(status=200, body={
         "verdict": "ok", "why": None, "reason": None, "fix": None,
-        "machine": _machine(3.2, 40.0), "hub_url": None,
+        "machine": {**_machine(3.2, 40.0), "memory_holders": None}, "hub_url": None,
     })
     _refetch_health(page)
+    # A list that did not come says so in the section, never an empty one.
+    expect(body.locator("[data-row='mem-user-none']")).to_contain_text("Not available")
+    expect(body.locator("[data-row^='mem-user-']")).to_have_count(1)
     expect(body.locator("[data-row^='disk-']")).to_have_count(0)
     expect(body.locator("[data-row='ports']")).to_be_visible()
     page.locator("#cpuSheetDone").click()

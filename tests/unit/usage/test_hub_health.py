@@ -146,10 +146,24 @@ def test_the_machine_block_carries_the_worst_ports_percent_commit_holders_and_ev
     assert machine["ports_percent"] == 84.5  # tcp, the worse of tcp and udp
     assert machine["commit_percent"] == 68.5
     assert [h["name"] for h in machine["holders"]] == ["p0.exe", "p1.exe", "p2.exe", "p3.exe", "p4.exe"]
-    assert len(machine["memory_holders"]) == 3
+    assert len(machine["memory_holders"]) == 4  # all the hub sent, under the cap
     assert machine["last_event"]["event_id"] == 4231
     # Only an act finding on a ports or commit metric is critical.
     assert machine["critical"] == [{"metric": "tcp_percent", "value": 84.5}]
+
+
+def test_the_memory_users_are_the_first_five_with_their_app_label():
+    rows = [{"name": f"m{i}.exe", "pid": i, "value": 900.0 - i, "label": "example-app: server.py"} for i in range(7)]
+    machine = hh.parse({"verdict": "ok", "offenders": {"memory_mb": rows}})["machine"]
+    assert machine["memory_holders"] == [
+        {"name": f"m{i}.exe", "pid": float(i), "value": 900.0 - i, "label": "example-app: server.py"}
+        for i in range(5)]
+
+
+@pytest.mark.parametrize("rows", [None, "big", [], [None, {"pid": 3}, {"name": "a.exe", "value": "9"}]])
+def test_a_missing_or_unreadable_memory_list_is_none_never_empty(rows):
+    body = {"verdict": "ok", "system": {"commit_percent": 40.0}, "offenders": {"memory_mb": rows}}
+    assert hh.parse(body)["machine"]["memory_holders"] is None
 
 
 def test_a_stale_port_block_leaves_ports_unmeasured_never_zero():
