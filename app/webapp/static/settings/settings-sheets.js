@@ -64,7 +64,16 @@ export function showPath(ids) {
   if (d && !d.open) d.showModal();
 }
 
+// A sheet with steps of its own (the document reader's followed links) takes
+// them first: `step` returns false once it has none left.
+const innerBack = new Map();
+export function setInnerBack(id, step) {
+  innerBack.set(id, step);
+}
+
 function back() {
+  const step = innerBack.get(stack[stack.length - 1]);
+  if (step && step()) return;
   closeTop();
   stack.pop();
   const parent = sheet(stack[stack.length - 1]);

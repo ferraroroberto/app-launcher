@@ -9,7 +9,11 @@
  *
  * A "Copy Markdown" button copies the open document's raw file text, and a
  * row elsewhere in Settings (`data-open-document="<id>"`, e.g. the Chief
- * sheet's Grok Bot directive) opens the same sheet over its own sheet.
+ * sheet's Grok Bot directive and Chief prompt) opens the same sheet over its
+ * own sheet.
+ *
+ * A relative link to another listed document (the read's `links`, href to id)
+ * opens it in this sheet, and Back returns to the one it was followed from.
  *
  * The group is hidden when nothing is configured. A list that could not be
  * read is a muted row with Retry, never an empty group.
@@ -21,7 +25,7 @@ import { terminalJsonApi } from '../webauthn.js';
 import { renderMarkdown } from '../markdown.js';
 import { renderMermaidIn } from '../shared/mermaid-render.js';
 import { agoText } from '../shared/format.js';
-import { showPath } from './settings-sheets.js';
+import { setInnerBack, showPath } from './settings-sheets.js';
 
 let documents = [];
 let listed = false;
@@ -35,6 +39,9 @@ let githubUrl = null;
 // The open document's raw text, or null until it has been read; the copy
 // button is hidden while it is null.
 let rawText = null;
+// The documents a link was followed from, the nearest last, each with the
+// reading position Back returns to.
+const trail = [];
 
 function changedText(iso) {
   const ago = agoText(iso);
@@ -99,9 +106,40 @@ function showState(message, withRetry) {
   els.documentRetry.hidden = !withRetry;
 }
 
-async function loadDocument(id) {
+// The sheet's scroll box: the body's parent, not the body itself.
+function scroller() {
+  return els.documentBody.parentElement;
+}
+
+function setBackLabel() {
+  const button = els.documentSheet.querySelector('[data-sheet-back]');
+  const label = trail.length ? 'Back to the previous document' : 'Back to Settings';
+  button.setAttribute('aria-label', label);
+  button.title = label;
+}
+
+// A fresh open from a row, which forgets any followed links.
+function openDocument(id) {
+  trail.length = 0;
+  loadDocument(id);
+}
+
+function followLink(id) {
+  trail.push({ id: openId, top: scroller().scrollTop });
+  loadDocument(id);
+}
+
+function stepBack() {
+  const previous = trail.pop();
+  if (!previous) return false;
+  loadDocument(previous.id, previous.top);
+  return true;
+}
+
+async function loadDocument(id, top) {
   const mine = (openSeq += 1);
   openId = id;
+  setBackLabel();
   const doc = documents.find(function (d) { return d.id === id; });
   els.documentSheetTitle.textContent = doc ? doc.title : 'Document';
   els.documentUpdated.textContent = '';
@@ -122,14 +160,18 @@ async function loadDocument(id) {
   els.documentUpdated.textContent = changedText(body.updated) + ' · ' + body.repo;
   setGithub(body.github_url);
   setRaw(body.content || '');
-  els.documentBody.innerHTML = renderMarkdown(body.content || '', { hideComments: true });
-  els.documentBody.scrollTop = 0;
+  els.documentBody.innerHTML = renderMarkdown(body.content || '',
+    { hideComments: true, frontmatter: true, docLinks: body.links });
+  scroller().scrollTop = 0;
   await renderMermaidIn(els.documentBody);
+  // Restored after the diagrams, which change the document's height.
+  if (top && mine === openSeq) scroller().scrollTop = top;
 }
 
 function closeDocument() {
   openSeq += 1;
   openId = null;
+  trail.length = 0;
   setGithub(null);
   setRaw(null);
   els.documentBody.replaceChildren();
@@ -141,7 +183,7 @@ export function wireDocuments() {
     const row = ev.target.closest('[data-doc-id]');
     if (!row) return;
     showPath(['documentSheet']);
-    loadDocument(row.dataset.docId);
+    openDocument(row.dataset.docId);
   });
   // A row outside the list (the Chief sheet's) opens a document by its id,
   // stacked on its own sheet so Back returns there.
@@ -150,8 +192,15 @@ export function wireDocuments() {
     if (!opener) return;
     const sheetId = opener.closest('dialog.settings-sheet').id;
     showPath([sheetId, 'documentSheet']);
-    loadDocument(opener.dataset.openDocument);
+    openDocument(opener.dataset.openDocument);
   });
+  els.documentBody.addEventListener('click', function (ev) {
+    const link = ev.target.closest('[data-doc-link]');
+    if (!link) return;
+    ev.preventDefault();
+    followLink(link.dataset.docLink);
+  });
+  setInnerBack('documentSheet', stepBack);
   els.documentCopy.addEventListener('click', copyRaw);
   els.documentRetry.addEventListener('click', function () {
     if (openId) loadDocument(openId);

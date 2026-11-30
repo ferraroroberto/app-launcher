@@ -69,6 +69,7 @@ def test_a_listed_document_is_served(docs_client):
     resp = client.get("/api/documents/guide")
     assert resp.status_code == 200, resp.text
     assert "```mermaid" in resp.json()["content"]
+    assert resp.json()["links"] == {}
 
 
 @pytest.mark.parametrize(
@@ -118,6 +119,21 @@ def test_over_the_public_tunnel_the_text_is_refused(docs_env):
     client, _, _ = docs_env
     resp = client.get("/api/documents/guide", headers={"CF-Connecting-IP": "203.0.113.9"})
     assert resp.status_code == 403
+
+
+def test_the_sample_config_serves_the_chief_prompt_and_links_its_notes(docs_client):
+    client, cfg, fleet = docs_client
+    cfg.documents = json.loads(
+        (PROJECT_ROOT / "config" / "webapp_config.sample.json").read_text(encoding="utf-8")
+    )["documents"]
+    folder = fleet / "fleet-config" / ".claude" / "skills" / "chief"
+    folder.mkdir(parents=True)
+    (folder / "SKILL.md").write_text(
+        "[notes](job-failed.md) [out](../other/SKILL.md)\n", encoding="utf-8"
+    )
+    resp = client.get("/api/documents/chief-prompt")
+    assert resp.status_code == 200, resp.text
+    assert resp.json()["links"] == {"job-failed.md": "chief-job-failed"}
 
 
 def test_the_sample_config_lists_the_grok_bot_directive(docs_client):

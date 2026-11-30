@@ -1802,6 +1802,7 @@ flowchart LR
   s106 -->|"Hide shut down remotely, when Windows needs administrator rights"| s131
   s110 -->|"an agent"| s112
   s110 -->|"preset kebab"| s111
+  s113 -->|"Open on Grok Bot directive or Chief prompt"| s108
   s114 -->|"a bot"| s115
   s117 -->|"the connection row"| s118
   s121 -->|"entry kebab"| s122
@@ -1865,10 +1866,15 @@ flowchart LR
 ### `settings.document` Document sheet
 
 - **Root:** `data-surface`
-- **Reach:** a document in Settings › Documents
+- **Reach:**
+  - a document in Settings › Documents
+  - Open on Grok Bot directive or Chief prompt in the Chief sheet
 - **Holds:**
   - the document rendered
   - Copy Markdown, Open on GitHub and Retry
+- **Does:**
+  - a link to another listed document opens it in this sheet; any other relative link stays as written
+  - Back returns to the document the link was followed from, at the same place, then to where the sheet was opened
 - **States:** a read that failed says so and offers Retry
 
 ### `settings.usage-shows` Usage meter sheet
@@ -1922,10 +1928,12 @@ flowchart LR
   - Timings, one number each: Re-ring after, Re-offer mail after, Hold turn end once per and Stall watchdog
   - a one-line explanation under every control
   - How the chief works: a read-only list of the fixed safety rules and values
+  - Grok Bot directive and Chief prompt, each with an Open button
 - **Does:**
   - each switch saves when tapped and needs no restart
   - the fallback minutes save on change and are read by the next 30 s check
   - each timing saves on change, and a value outside its range is refused with its range named
+- **Leads to:** [Document sheet](#settingsdocument-document-sheet) (Open on Grok Bot directive or Chief prompt)
 
 ### `settings.channels` Telegram sheet
 
@@ -2333,6 +2341,7 @@ flowchart LR
 | [Settings pane](#settingspane-settings-pane) | Hide shut down remotely, when Windows needs administrator rights | [Admin rights needed sheet](#settingsremote-power-guard-admin-rights-needed-sheet) |
 | [Launch defaults sheet](#settingslaunch-defaults-launch-defaults-sheet) | an agent | [Agent sheet](#settingsagent-agent-sheet) |
 | [Launch defaults sheet](#settingslaunch-defaults-launch-defaults-sheet) | preset kebab | [Launch preset menu](#settingspreset-menu-launch-preset-menu) |
+| [Chief sheet](#settingschief-chief-sheet) | Open on Grok Bot directive or Chief prompt | [Document sheet](#settingsdocument-document-sheet) |
 | [Telegram sheet](#settingschannels-telegram-sheet) | a bot | [Bot sheet](#settingschannel-bot-bot-sheet) |
 | [Google connection group](#settingsgoogle-google-connection-group) | the connection row | [Google connection sheet](#settingsgoogle-detail-google-connection-sheet) |
 | [Inspiration sheet](#settingsinspiration-inspiration-sheet) | entry kebab | [Inspiration entry menu](#settingsinspiration-menu-inspiration-entry-menu) |

@@ -285,6 +285,45 @@ def _assert_the_chief_sheet_opens_the_directive_and_copies_the_raw_file(page: Pa
     expect(copy).to_be_hidden()
 
 
+def _assert_the_chief_prompt_follows_a_link_and_back_returns(page: Page) -> None:
+    docs = {
+        "chief-prompt": "# Prompt\n\n[notes](notes.md) and [gone](gone.md)\n"
+                        + "".join(f"\nLine {n}.\n" for n in range(1, 61)),
+        "chief-notes": "# Notes\n",
+    }
+
+    def _one(route):
+        ident = route.request.url.rsplit("/", 1)[1]
+        _json(route, 200, {
+            "id": ident, "title": ident, "repo": "alpha-repo", "updated": None,
+            "content": docs[ident], "bytes": 1, "github_url": None,
+            "links": {"notes.md": "chief-notes"} if ident == "chief-prompt" else {},
+        })
+
+    page.unroute_all()
+    page.route(re.compile(r".*/api/documents/[^/]+$"), _one)
+    page.locator("#chiefSheet [data-open-document='chief-prompt']").click()
+    body = page.locator("#documentBody")
+    expect(body.locator("h1")).to_have_text("Prompt")
+    expect(body.locator("a")).to_have_count(1)
+    expect(body).to_contain_text("[gone](gone.md)")
+
+    scroll = "document.querySelector('#documentSheet .document-sheet-body').scrollTop"
+    page.evaluate(scroll + " = 40")
+    # A scripted click: Playwright's own would first scroll the link into view.
+    body.locator("a[data-doc-link='chief-notes']").evaluate("a => a.click()")
+    expect(body.locator("h1")).to_have_text("Notes")
+    back = page.locator("#documentSheet [data-sheet-back]")
+    expect(back).to_have_attribute("aria-label", "Back to the previous document")
+    back.click()
+    expect(body.locator("h1")).to_have_text("Prompt")
+    page.wait_for_function(scroll + " === 40")
+    # With no link left to undo, Back leaves the reader for the Chief sheet.
+    back.click()
+    expect(page.locator("#documentSheet")).to_be_hidden()
+    expect(page.locator("#chiefSheet")).to_be_visible()
+
+
 def test_documents_list_states_a_failed_read_github_and_the_chief_directive(
     authed_page: Page, base_url: str
 ) -> None:
@@ -292,7 +331,8 @@ def test_documents_list_states_a_failed_read_github_and_the_chief_directive(
     one's start: no documents hides the group and an unread list says so with
     Retry; a document that cannot be read says why and Retry works; Open on
     GitHub opens the page and hides without a remote; and the Chief sheet
-    opens the Grok Bot directive and copies the raw file."""
+    opens the Grok Bot directive and copies the raw file, then the chief
+    prompt, whose link to a listed document opens it and Back returns."""
     page = authed_page
     # iOS and Playwright's WebKit gate the real clipboard; the contract here is
     # the text handed to writeText, so capture it in both engines.
@@ -307,6 +347,7 @@ def test_documents_list_states_a_failed_read_github_and_the_chief_directive(
     page.locator("#documentSheet [data-sheet-back]").click()
     expect(page.locator("#documentSheet")).to_be_hidden()
     _assert_the_chief_sheet_opens_the_directive_and_copies_the_raw_file(page)
+    _assert_the_chief_prompt_follows_a_link_and_back_returns(page)
 
 
 @pytest.mark.iphone

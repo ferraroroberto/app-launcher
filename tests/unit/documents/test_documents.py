@@ -217,3 +217,23 @@ def test_listing_marks_an_unreadable_file_without_dropping_the_row(fleet):
     assert [r["id"] for r in rows] == ["guide", "gone"]
     assert rows[0]["updated"] and rows[1]["updated"] is None
     assert set(rows[0]) == {"id", "title", "repo", "updated"}
+
+
+def test_relative_links_resolve_to_listed_documents_only():
+    doc = Document("main", "Main", "alpha", "skills/demo/main.md")
+    listed = [
+        doc,
+        Document("notes", "Notes", "alpha", "skills/demo/notes.md"),
+        Document("guide", "Guide", "alpha", "docs/guide.md"),
+        Document("twin", "Twin", "beta", "skills/demo/unlisted.md"),
+    ]
+    content = (
+        "[a](notes.md) [b](./notes.md#part) [c](../../docs/guide.md) [self](main.md) "
+        "[d](unlisted.md) [e](../../../alpha/docs/guide.md) [f](/docs/guide.md) "
+        "[g](C:/skills/demo/notes.md) [h](https://example.com/notes.md) [i](#part)"
+    )
+    assert documents.linked_documents(doc, content, listed) == {
+        "notes.md": "notes",
+        "./notes.md#part": "notes",
+        "../../docs/guide.md": "guide",
+    }

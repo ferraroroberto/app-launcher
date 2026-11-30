@@ -25,13 +25,22 @@ import { icon } from './_vendored/icons/icons.js';
 // blockquotes, paragraphs). Content comes from the user's own private files over a
 // passkey-gated tailnet link, but we still escape every byte before
 // formatting so a stray `<script>` in a note can never execute.
-function inlineMd(s) {
-  return s
+//
+// `docLinks` (`{href: document id}`, from the Documents reader) turns a
+// relative link it names into an in-reader link; any other stays as written.
+function inlineMd(s, docLinks) {
+  const html = s
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener">$1</a>');
+  if (!docLinks) return html;
+  return html.replace(/\[([^\]]+)\]\(([^\s()]+)\)/g, function (whole, label, href) {
+    if (!Object.prototype.hasOwnProperty.call(docLinks, href)) return whole;
+    return '<a href="#" class="md-doc-link" data-track="document.link" data-doc-link="'
+      + escapeHtml(docLinks[href]) + '">' + label + '</a>';
+  });
 }
 
 // GFM tables. A row's cells split on `|`, except inside a backtick
@@ -69,18 +78,18 @@ function parseDelimiter(line) {
   return aligns;
 }
 
-function renderCell(tag, content, align) {
+function renderCell(tag, content, align, docLinks) {
   const cls = align ? ' class="md-al-' + align + '"' : '';
-  return '<' + tag + cls + '>' + inlineMd(content) + '</' + tag + '>';
+  return '<' + tag + cls + '>' + inlineMd(content, docLinks) + '</' + tag + '>';
 }
 
 // Wrapped so a table wider than its container scrolls sideways inside it --
 // the page never does (styles/chat.css `.md-table-wrap`).
-function renderTable(header, aligns, rows) {
+function renderTable(header, aligns, rows, docLinks) {
   const width = header.length;
   const row = function (cells, tag) {
     let html = '<tr>';
-    for (let i = 0; i < width; i++) html += renderCell(tag, cells[i] || '', aligns[i]);
+    for (let i = 0; i < width; i++) html += renderCell(tag, cells[i] || '', aligns[i], docLinks);
     return html + '</tr>';
   };
   let html = '<div class="md-table-wrap"><table class="md-table"><thead>'
@@ -103,7 +112,7 @@ const QUOTE_LINE = /^\s*&gt; ?(.*)$/;
 // the attribute is safe as-is and `getAttribute` hands back the source text;
 // `&#10;` carries each newline through the attribute. Runs of blank lines
 // collapse to one gap, and leading/trailing ones are dropped.
-function renderQuote(inner) {
+function renderQuote(inner, docLinks) {
   const lines = [];
   for (const l of inner) {
     const blank = !l.trim();
@@ -114,7 +123,7 @@ function renderQuote(inner) {
   const paras = [];
   let cur = [];
   for (const l of lines) {
-    if (l) { cur.push(inlineMd(l)); continue; }
+    if (l) { cur.push(inlineMd(l, docLinks)); continue; }
     paras.push(cur); cur = [];
   }
   if (cur.length) paras.push(cur);
@@ -148,9 +157,12 @@ function renderFence(info, codeLines) {
 const COMMENT_LINE = /^\s*&lt;!--.*--&gt;\s*$/;
 
 // `opts.hideComments` drops such a line as a blank one; Chat leaves it off, so
-// a reply that quotes a comment still shows it.
+// a reply that quotes a comment still shows it. `opts.frontmatter` shows a
+// leading `---` block as a YAML listing instead of one run-on paragraph.
+// `opts.docLinks` is `inlineMd`'s.
 export function renderMarkdown(text, opts) {
   const hideComments = !!(opts && opts.hideComments);
+  const docLinks = (opts && opts.docLinks) || null;
   // A file saved with Windows line endings must read like any other: a stray
   // `\r` would stop every line pattern below (a heading's `.*$`) from matching.
   const lines = escapeHtml(text).split(/\r\n|\r|\n/);
@@ -160,19 +172,31 @@ export function renderMarkdown(text, opts) {
   let codeLines = [];
   // The open list's tag, 'ul' or 'ol'; null outside a list.
   let listTag = null;
+  // The open list item's lines: a hard-wrapped item continues on indented ones.
+  let item = null;
   let para = [];
 
   function flushPara() {
     if (para.length) {
-      out.push('<p>' + inlineMd(para.join(' ')) + '</p>');
+      out.push('<p>' + inlineMd(para.join(' '), docLinks) + '</p>');
       para = [];
     }
   }
+  function flushItem() {
+    if (item) { out.push('<li>' + inlineMd(item.join(' '), docLinks) + '</li>'); item = null; }
+  }
   function flushList() {
+    flushItem();
     if (listTag) { out.push('</' + listTag + '>'); listTag = null; }
   }
 
-  for (let i = 0; i < lines.length; i++) {
+  let first = 0;
+  if (opts && opts.frontmatter && lines[0] === '---') {
+    const end = lines.indexOf('---', 1);
+    if (end > 0) { out.push(renderFence('yaml', lines.slice(1, end))); first = end + 1; }
+  }
+
+  for (let i = first; i < lines.length; i++) {
     const line = lines[i];
     if (line.trim().startsWith('```')) {
       flushPara(); flushList();
@@ -198,7 +222,7 @@ export function renderMarkdown(text, opts) {
           i++;
         }
         i--;
-        out.push(renderTable(header, aligns, rows));
+        out.push(renderTable(header, aligns, rows, docLinks));
         continue;
       }
     }
@@ -211,7 +235,7 @@ export function renderMarkdown(text, opts) {
         i++;
       }
       i--;
-      out.push(renderQuote(inner));
+      out.push(renderQuote(inner, docLinks));
       continue;
     }
 
@@ -219,7 +243,7 @@ export function renderMarkdown(text, opts) {
     if (h) {
       flushPara(); flushList();
       const level = h[1].length;
-      out.push('<h' + level + '>' + inlineMd(h[2]) + '</h' + level + '>');
+      out.push('<h' + level + '>' + inlineMd(h[2], docLinks) + '</h' + level + '>');
       continue;
     }
     // Numbered items open an <ol>, keeping a first number other
@@ -235,10 +259,13 @@ export function renderMarkdown(text, opts) {
         out.push('<' + tag + start + '>');
         listTag = tag;
       }
-      out.push('<li>' + inlineMd(bullet ? bullet[1] : numbered[2]) + '</li>');
+      flushItem();
+      item = [bullet ? bullet[1] : numbered[2]];
       continue;
     }
     if (!line.trim()) { flushPara(); flushList(); continue; }
+    if (item && /^\s/.test(line)) { item.push(line.trim()); continue; }
+    flushList();
     para.push(line.trim());
   }
   if (inCode) out.push(renderFence(fenceInfo, codeLines));
