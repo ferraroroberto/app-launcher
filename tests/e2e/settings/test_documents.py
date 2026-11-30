@@ -324,6 +324,7 @@ def _assert_the_chief_prompt_follows_a_link_and_back_returns(page: Page) -> None
     expect(page.locator("#chiefSheet")).to_be_visible()
 
 
+@pytest.mark.iphone
 def test_documents_list_states_a_failed_read_github_and_the_chief_directive(
     authed_page: Page, base_url: str
 ) -> None:
