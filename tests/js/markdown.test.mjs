@@ -214,3 +214,37 @@ console.log('markdown CRLF: OK');
   assert.equal(escapeHtml('<b>&</b>'), '&lt;b&gt;&amp;&lt;/b&gt;');
 }
 console.log('markdown link attribute: OK');
+
+// A hard-wrapped list item keeps its indented lines, so bold and links that
+// wrap still render; an unindented line after a list is its own paragraph.
+{
+  const html = md(['- one **bold', '  across** the wrap', '- two', '', '1. first', '   continued', 'after']);
+  assert.equal(html, [
+    '<ul>', '<li>one <strong>bold across</strong> the wrap</li>', '<li>two</li>', '</ul>',
+    '<ol>', '<li>first continued</li>', '</ol>', '<p>after</p>',
+  ].join('\n'));
+}
+console.log('markdown wrapped list items: OK');
+
+// docLinks turns only the links it names into in-reader links.
+{
+  const src = 'see [the notes](notes.md) and [elsewhere](other.md) and [away](../x/y.md)';
+  const html = renderMarkdown(src, { docLinks: { 'notes.md': 'demo-notes' } });
+  assert.ok(html.includes('data-doc-link="demo-notes">the notes</a>'), html);
+  assert.ok(html.includes('[elsewhere](other.md)') && html.includes('[away](../x/y.md)'), html);
+  assert.equal(renderMarkdown(src), '<p>' + src + '</p>');
+  assert.ok(!renderMarkdown('[a](toString)', { docLinks: {} }).includes('<a '));
+}
+console.log('markdown docLinks: OK');
+
+// A leading frontmatter block is a YAML listing when asked for, and an
+// unclosed one is left as text.
+{
+  const src = '---\nname: demo\n---\n# Title';
+  const html = renderMarkdown(src, { frontmatter: true });
+  assert.ok(html.includes('<span class="md-block-lang">yaml</span>') && html.includes('<code>name: demo</code>'), html);
+  assert.ok(html.includes('<h1>Title</h1>') && !html.includes('---'), html);
+  assert.ok(!renderMarkdown(src).includes('md-block'));
+  assert.ok(!renderMarkdown('---\nno end', { frontmatter: true }).includes('md-block'));
+}
+console.log('markdown frontmatter: OK');

@@ -12,6 +12,10 @@ keep the read inside the fleet:
   resolved under ``<projects_dir>/<repo>`` and refused unless its real path
   stays inside that folder, so a symlink pointing out is refused too.
 
+A relative Markdown link inside a document is resolved here too
+(:func:`linked_documents`), against the list only, so the browser follows it
+by ``id`` and still never names a path.
+
 ``repo`` is the primary checkout's folder name, so a sibling worktree
 (``<repo>-wt-N``) is never read. Logic layer: no UI imports.
 """
@@ -19,12 +23,13 @@ keep the read inside the fleet:
 from __future__ import annotations
 
 import logging
+import posixpath
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 from src.scanner import github_repo_url
 
@@ -41,6 +46,8 @@ _REPO_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$")
 # that holds the merged document.
 _WORKTREE_RE = re.compile(r"-wt-\d+$")
 _MAX_TITLE = 120
+# The target of an inline Markdown link, ``[text](target)``.
+_LINK_RE = re.compile(r"\]\(([^()\s]+)\)")
 
 
 @dataclass(frozen=True)
@@ -190,7 +197,27 @@ def github_file_url(projects_dir: str, doc: Document) -> Optional[str]:
     return f"{base}/blob/HEAD/{quote(doc.path, safe='/')}"
 
 
-def read_document(projects_dir: str, doc: Document) -> Dict[str, Any]:
+def linked_documents(doc: Document, content: str, listed: Iterable[Document]) -> Dict[str, str]:
+    """``{href as written: id}`` for ``content``'s relative links to listed documents.
+
+    A text match against the list, with no filesystem read: a link to anything
+    else, another repo, an absolute path or a URL is left out.
+    """
+    ids = {(d.repo, d.path): d.id for d in listed}
+    folder = posixpath.dirname(doc.path)
+    links: Dict[str, str] = {}
+    for href in _LINK_RE.findall(content):
+        target = unquote(href.split("#", 1)[0])
+        # A colon is a URL scheme or a drive letter, never a relative path.
+        if not target or target.startswith("/") or ":" in target:
+            continue
+        ident = ids.get((doc.repo, posixpath.normpath(posixpath.join(folder, target))))
+        if ident and ident != doc.id:
+            links[href] = ident
+    return links
+
+
+def read_document(projects_dir: str, doc: Document, listed: Iterable[Document] = ()) -> Dict[str, Any]:
     """The document's text and metadata, or a :class:`DocumentError`."""
     target = _resolve(projects_dir, doc)
     try:
@@ -204,12 +231,14 @@ def read_document(projects_dir: str, doc: Document) -> Dict[str, Any]:
             "too_large",
             f"document is over the {MAX_DOCUMENT_BYTES // 1024} KB limit",
         )
+    content = raw.decode("utf-8", errors="replace")
     return {
         "id": doc.id,
         "title": doc.title,
         "repo": doc.repo,
         "updated": updated,
-        "content": raw.decode("utf-8", errors="replace"),
+        "content": content,
         "bytes": len(raw),
         "github_url": github_file_url(projects_dir, doc),
+        "links": linked_documents(doc, content, listed),
     }

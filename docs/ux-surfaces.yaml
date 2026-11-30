@@ -1927,9 +1927,13 @@ surfaces:
     root: data-surface
     reach:
       - a document in Settings › Documents
+      - Open on Grok Bot directive or Chief prompt in the Chief sheet
     holds:
       - the document rendered
       - Copy Markdown, Open on GitHub and Retry
+    does:
+      - a link to another listed document opens it in this sheet; any other relative link stays as written
+      - Back returns to the document the link was followed from, at the same place, then to where the sheet was opened
     states:
       - a read that failed says so and offers Retry
 
@@ -2000,6 +2004,10 @@ surfaces:
       - "Timings, one number each: Re-ring after, Re-offer mail after, Hold turn end once per and Stall watchdog"
       - a one-line explanation under every control
       - "How the chief works: a read-only list of the fixed safety rules and values"
+      - "Grok Bot directive and Chief prompt, each with an Open button"
+    links:
+      - to: settings.document
+        via: Open on Grok Bot directive or Chief prompt
     does:
       - each switch saves when tapped and needs no restart
       - the fallback minutes save on change and are read by the next 30 s check

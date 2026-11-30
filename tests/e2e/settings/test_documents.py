@@ -144,7 +144,8 @@ def _assert_the_diagram_follows_the_theme(page: Page) -> None:
 def test_group_lists_the_documents_and_a_tap_opens_one_rendered(authed_page: Page, base_url: str) -> None:
     """The group lists the documents and a tap opens one rendered; the open
     reader pins its header, fills the phone and draws the diagram in the
-    theme, both themes on the same page."""
+    theme, both themes on the same page. Then the Chief sheet's prompt, whose
+    link to a listed document opens it and Back returns to the same place."""
     page = authed_page
     asked = _mock_documents(page)
     page.goto(base_url, wait_until="domcontentloaded")
@@ -192,6 +193,9 @@ def test_group_lists_the_documents_and_a_tap_opens_one_rendered(authed_page: Pag
     sheet.locator("[data-sheet-back]").click()
     expect(sheet).to_be_hidden()
     expect(page.locator("#documentBody")).to_be_empty()
+
+    open_settings_sheet(page, "chiefSheet")
+    _assert_the_chief_prompt_follows_a_link_and_back_returns(page)
 
 
 def _assert_no_documents_hide_the_group_and_an_unread_list_says_so(page: Page, base_url: str) -> None:
@@ -283,6 +287,45 @@ def _assert_the_chief_sheet_opens_the_directive_and_copies_the_raw_file(page: Pa
     expect(sheet).to_be_hidden()
     expect(page.locator("#chiefSheet")).to_be_visible()
     expect(copy).to_be_hidden()
+
+
+def _assert_the_chief_prompt_follows_a_link_and_back_returns(page: Page) -> None:
+    docs = {
+        "chief-prompt": "# Prompt\n\n[notes](notes.md) and [gone](gone.md)\n"
+                        + "".join(f"\nLine {n}.\n" for n in range(1, 61)),
+        "chief-notes": "# Notes\n",
+    }
+
+    def _one(route):
+        ident = route.request.url.rsplit("/", 1)[1]
+        _json(route, 200, {
+            "id": ident, "title": ident, "repo": "alpha-repo", "updated": None,
+            "content": docs[ident], "bytes": 1, "github_url": None,
+            "links": {"notes.md": "chief-notes"} if ident == "chief-prompt" else {},
+        })
+
+    page.unroute_all()
+    page.route(re.compile(r".*/api/documents/[^/]+$"), _one)
+    page.locator("#chiefSheet [data-open-document='chief-prompt']").click()
+    body = page.locator("#documentBody")
+    expect(body.locator("h1")).to_have_text("Prompt")
+    expect(body.locator("a")).to_have_count(1)
+    expect(body).to_contain_text("[gone](gone.md)")
+
+    scroll = "document.querySelector('#documentSheet .document-sheet-body').scrollTop"
+    page.evaluate(scroll + " = 40")
+    # A scripted click: Playwright's own would first scroll the link into view.
+    body.locator("a[data-doc-link='chief-notes']").evaluate("a => a.click()")
+    expect(body.locator("h1")).to_have_text("Notes")
+    back = page.locator("#documentSheet [data-sheet-back]")
+    expect(back).to_have_attribute("aria-label", "Back to the previous document")
+    back.click()
+    expect(body.locator("h1")).to_have_text("Prompt")
+    page.wait_for_function(scroll + " === 40")
+    # With no link left to undo, Back leaves the reader for the Chief sheet.
+    back.click()
+    expect(page.locator("#documentSheet")).to_be_hidden()
+    expect(page.locator("#chiefSheet")).to_be_visible()
 
 
 def test_documents_list_states_a_failed_read_github_and_the_chief_directive(

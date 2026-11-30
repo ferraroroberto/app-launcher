@@ -134,6 +134,11 @@
             <li>Mail older than 24 hours is dropped. A worker start still pending after 30 minutes shows as stalled on the Board.</li>
             <li>Resume offers a chief conversation up to 7 days old.</li>
           </ul>
+          <div class="row">
+            <span>Chief prompt</span>
+            <button data-track="chief.prompt" type="button" class="button-ghost" data-open-document="chief-prompt" aria-haspopup="dialog" aria-describedby="chiefPromptHelp">Open</button>
+          </div>
+          <p id="chiefPromptHelp" class="field-help">The prompt the chief starts from, read live from the fleet. Its links open the notes it loads when it needs them.</p>
         </div>
         <div class="detail-actions">
           <button data-track="chief.done" type="button" class="button-primary detail-save-btn" data-sheet-close>Done</button>

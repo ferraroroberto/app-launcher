@@ -1,7 +1,8 @@
 """Settings > Documents: the fleet's sources of truth, read-only.
 
 ``GET /api/documents``       -> ``{documents: [{id, title, repo, updated}]}``
-``GET /api/documents/{id}``  -> one document's text (Tailscale + passkey)
+``GET /api/documents/{id}``  -> one document's text and its links to other listed
+                                documents, by id (Tailscale + passkey)
 
 The browser never sends a path: it names an ``id`` from the ``documents``
 allowlist in the webapp config, and ``src.documents`` turns that into a file
@@ -46,11 +47,12 @@ async def list_documents(request: Request) -> Dict[str, Any]:
 @router.get("/api/documents/{doc_id}")
 async def get_document(doc_id: str, request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
-    doc = documents.find_document(documents.parse_documents(cfg.documents), doc_id)
+    allowed = documents.parse_documents(cfg.documents)
+    doc = documents.find_document(allowed, doc_id)
     if doc is None:
         raise HTTPException(status_code=404, detail="no such document")
     try:
-        body = await run_on(MISC_FILES, documents.read_document, cfg.projects_dir, doc)
+        body = await run_on(MISC_FILES, documents.read_document, cfg.projects_dir, doc, allowed)
     except documents.DocumentError as exc:
         logger.warning("⚠️  document %s not served (%s): %s", doc.id, exc.kind, exc.detail)
         raise HTTPException(status_code=_STATUS_BY_KIND[exc.kind], detail=exc.detail)
