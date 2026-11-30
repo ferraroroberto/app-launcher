@@ -202,6 +202,10 @@ $ratchetStages = @(
     @{ Name = "glossary"; Argv = @("scripts/glossary_ratchet.py")
        NotConfirmed = "git was unusable, a tracked file could not be read, or the fleet glossary is missing"
        Failed = "a file gained an avoided word beyond .ratchets/glossary.json, or a glossary entry is malformed; see the named word above." }
+    # The repo is going to be shared: no new local path, personal address, handle or listed name.
+    @{ Name = "personal data"; Argv = @("scripts/personal_data_ratchet.py")
+       NotConfirmed = "no term list to read, git was unusable, or a tracked file could not be read, decoded or parsed"
+       Failed = "a file gained a personal-data hit beyond .ratchets/personal-data.json, or its baseline or configuration is unusable; see the named file, line and rule above." }
 )
 # ratchet-stages:end
 
