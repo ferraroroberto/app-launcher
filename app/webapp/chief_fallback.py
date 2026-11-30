@@ -26,25 +26,33 @@ It runs whether or not the doorbell switch is on, because it is the only
 wake left when the doorbell is off. Canonical instance only, like the
 doorbell. Rings and skip reasons go to ``webapp/chief-doorbell.log`` through
 a child of the doorbell's logger.
+
+The same loop fires the chief's due plan reminders (:mod:`src.chief.reminders`)
+off the pass's one plan read. That step runs even when N = 0, since turning the
+ring off is no reason to drop a follow-up; the event it publishes is rung for
+like any other mail.
 """
 
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import os
 import re
 import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Set, Tuple
 
 from app.webapp import chief_doorbell
 from app.webapp.chief_doorbell import Observation
-from app.webapp.route_pools import BOARD_FILES, run_on
+from app.webapp.route_pools import BOARD_FILES, OUTBOUND, run_on
 from src._json_io import read_json_or
 from src.chief.plan import read_plan_index
 from src.chief.queue_status import QueueStatus, queue_status
+from src.chief.reminders import ReminderCheck
 
 logger = logging.getLogger(f"{chief_doorbell.__name__}.fallback")
 
@@ -101,10 +109,11 @@ def oldest_pending_age(
     return max(ages) if ages else None
 
 
-def queued_rows(plan_file: Path) -> Optional[int]:
+def queued_rows(plan_file: Path, index: Optional[Dict[str, Any]] = None) -> Optional[int]:
     """Plan queue rows whose status is ``queued``; ``None`` when the plan
-    cannot be read. No plan file is a known zero."""
-    index = read_plan_index(plan_file)
+    cannot be read. No plan file is a known zero. ``index`` is the plan as the
+    pass already read it."""
+    index = index or read_plan_index(plan_file)
     if index["state"] != "ok":
         return None
     return sum(1 for row in index["queue"] if queue_status(row) is QueueStatus.QUEUED)
@@ -159,13 +168,13 @@ def free_slots(cfg: Any, cards: List[Dict[str, Any]], chief_sid: Optional[str]) 
     return max(0, int(cfg.chief_worker_cap) - busy_workers(cards, chief_sid, managed))
 
 
-async def observe(cfg: Any) -> Facts:
+async def observe(cfg: Any, plan: Optional[Dict[str, Any]] = None) -> Facts:
     """Read the mailbox and the plan, and the chief only when one of them
     gives a reason to ring, so the steady state reads no sessions."""
     oldest, queued = await asyncio.gather(
         run_on(BOARD_FILES, oldest_pending_age, Path(cfg.chief_inbox_dir),
                int(time.time() * 1000), chief_doorbell.claim_stale_ms(cfg)),
-        run_on(BOARD_FILES, queued_rows, Path(cfg.chief_plan_file)),
+        run_on(BOARD_FILES, queued_rows, Path(cfg.chief_plan_file), plan),
     )
     period = fallback_minutes(cfg) * 60
     if not ((oldest is not None and oldest >= period) or queued):
@@ -256,13 +265,40 @@ async def tick_once(
     return await ring_fn(cfg, facts.chief, f"fallback ({why})", log=logger)
 
 
+async def tick_pass(
+    cfg: Any,
+    check: Fallback,
+    skips: Any,
+    reminders: ReminderCheck,
+    *,
+    utc_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+) -> None:
+    """One pass of the loop: one plan read, the fallback ring, then the due
+    reminders. A failure of either step never costs the other its turn."""
+    plan = None
+    if cfg is not None:
+        plan = await run_on(BOARD_FILES, read_plan_index, Path(cfg.chief_plan_file))
+    try:
+        await tick_once(cfg, check, skips, observe_fn=functools.partial(observe, plan=plan))
+    except Exception:  # noqa: BLE001 — never take the lifespan down
+        logger.exception("❌ chief fallback tick failed")
+    if plan is None:
+        return
+    try:
+        await run_on(OUTBOUND, reminders.step, str(cfg.fleet_config_dir), str(cfg.chief_plan_file),
+                     plan, utc_now())
+    except Exception:  # noqa: BLE001 — never take the lifespan down
+        logger.exception("❌ chief reminder step failed")
+
+
 async def tick_forever(app: Any) -> None:
     """The lifespan loop. Reads ``app.state.webapp_config`` every check."""
     check = Fallback()
     skips = chief_doorbell.SkipLog("fallback", logger)
+    reminders = ReminderCheck()
     while True:
         try:
-            await tick_once(getattr(app.state, "webapp_config", None), check, skips)
+            await tick_pass(getattr(app.state, "webapp_config", None), check, skips, reminders)
         except Exception:  # noqa: BLE001 — never take the lifespan down
-            logger.exception("❌ chief fallback tick failed")
+            logger.exception("❌ chief tick failed")
         await asyncio.sleep(30.0)  # TICK_SECONDS, a literal for the request-budget scan
