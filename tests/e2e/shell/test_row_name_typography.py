@@ -165,6 +165,8 @@ def _assert_app_owned_markup(page: Page) -> None:
     project = page.locator('.coding-item[data-id="longproj"]')
     expect(project.locator(".action-row-title")).to_have_attribute("data-user-content", "")
     expect(project.locator(".action-row-meta-text")).to_have_text("on " + _BRANCH)
+    # Cut on a phone, so the whole line rides its title, as a cut name does.
+    expect(project.locator(".action-row-meta-text")).to_have_attribute("title", "on " + _BRANCH)
     expect(page.locator('#appsList .app-row[data-id="longapp"] .action-row-title')
            ).to_have_attribute("data-user-content", "")
     expect(page.locator('#sessionsList li[data-session-id="s-snake"] .srow-title code')

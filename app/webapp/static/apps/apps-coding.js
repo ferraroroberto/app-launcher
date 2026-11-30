@@ -298,6 +298,9 @@ export function renderCodingList(host, items) {
       kebabLabel: 'Project actions',
     });
     if (favorite) row.main.dataset.agent = favorite.id;
+    // The cut line keeps its whole text on its title, as a cut name does.
+    const line = row.meta && row.meta.querySelector('.action-row-meta-text');
+    if (line && git.meta) line.title = git.meta;
     // The row's git state as a hook (no colour: the meta line
     // and the chip say it).
     if (git.flag) row.li.dataset.git = git.flag;
