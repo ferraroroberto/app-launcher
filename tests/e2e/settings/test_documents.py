@@ -144,7 +144,8 @@ def _assert_the_diagram_follows_the_theme(page: Page) -> None:
 def test_group_lists_the_documents_and_a_tap_opens_one_rendered(authed_page: Page, base_url: str) -> None:
     """The group lists the documents and a tap opens one rendered; the open
     reader pins its header, fills the phone and draws the diagram in the
-    theme, both themes on the same page."""
+    theme, both themes on the same page. Then the Chief sheet's prompt, whose
+    link to a listed document opens it and Back returns to the same place."""
     page = authed_page
     asked = _mock_documents(page)
     page.goto(base_url, wait_until="domcontentloaded")
@@ -192,6 +193,9 @@ def test_group_lists_the_documents_and_a_tap_opens_one_rendered(authed_page: Pag
     sheet.locator("[data-sheet-back]").click()
     expect(sheet).to_be_hidden()
     expect(page.locator("#documentBody")).to_be_empty()
+
+    open_settings_sheet(page, "chiefSheet")
+    _assert_the_chief_prompt_follows_a_link_and_back_returns(page)
 
 
 def _assert_no_documents_hide_the_group_and_an_unread_list_says_so(page: Page, base_url: str) -> None:
@@ -324,7 +328,6 @@ def _assert_the_chief_prompt_follows_a_link_and_back_returns(page: Page) -> None
     expect(page.locator("#chiefSheet")).to_be_visible()
 
 
-@pytest.mark.iphone
 def test_documents_list_states_a_failed_read_github_and_the_chief_directive(
     authed_page: Page, base_url: str
 ) -> None:
@@ -332,8 +335,7 @@ def test_documents_list_states_a_failed_read_github_and_the_chief_directive(
     one's start: no documents hides the group and an unread list says so with
     Retry; a document that cannot be read says why and Retry works; Open on
     GitHub opens the page and hides without a remote; and the Chief sheet
-    opens the Grok Bot directive and copies the raw file, then the chief
-    prompt, whose link to a listed document opens it and Back returns."""
+    opens the Grok Bot directive and copies the raw file."""
     page = authed_page
     # iOS and Playwright's WebKit gate the real clipboard; the contract here is
     # the text handed to writeText, so capture it in both engines.
@@ -348,7 +350,6 @@ def test_documents_list_states_a_failed_read_github_and_the_chief_directive(
     page.locator("#documentSheet [data-sheet-back]").click()
     expect(page.locator("#documentSheet")).to_be_hidden()
     _assert_the_chief_sheet_opens_the_directive_and_copies_the_raw_file(page)
-    _assert_the_chief_prompt_follows_a_link_and_back_returns(page)
 
 
 @pytest.mark.iphone
