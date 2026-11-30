@@ -1227,7 +1227,7 @@ flowchart LR
 - **Does:**
   - a row opens that job's sheet
   - the header opens the 7-day Schedule sheet
-- **States:** loading, and an empty line when nothing is scheduled
+- **States:** loading (three dash rows from the first paint), and an empty line when nothing is scheduled
 - **Leads to:**
   - [Job sheet](#jobsjob-sheet-job-sheet) (a row)
   - [Schedule sheet](#jobsagenda-sheet-schedule-sheet) (header)
