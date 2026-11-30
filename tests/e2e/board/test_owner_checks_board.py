@@ -197,8 +197,8 @@ def test_chief_and_owner_checks_open_separate_sheets(
     authed_page: Page, base_url: str, tmp_path
 ) -> None:
     """The Chief's plan "Answer N questions" opens a sheet of the chief's open
-    questions alone; an owner-check row's Answer and the group's "Answer N
-    owner checks" open a sheet of owner checks alone, scrolled to the tapped
+    questions alone; an owner-check row's Answer and the group's "Answer (n)"
+    open a sheet of owner checks alone, scrolled to the tapped
     item, with Anything else under it. A Problem there still reaches the chief, in
     the owner-checks message only. The group's state line leads its block, where
     the plan card puts its age line, and each group folds on its own."""
@@ -234,8 +234,8 @@ def test_chief_and_owner_checks_open_separate_sheets(
     # Each group's button opens only that group's checks.
     before_btn = owner.locator('.board-owner-group[data-group="before_start"] .board-owner-answer-group')
     validate_btn = owner.locator('.board-owner-group[data-group="validate_to_close"] .board-owner-answer-group')
-    expect(before_btn).to_have_text("Answer Before start (1)")
-    expect(validate_btn).to_have_text("Answer Validate to close (2)")
+    expect(before_btn).to_have_text("Answer (1)")
+    expect(validate_btn).to_have_text("Answer (2)")
     before_btn.click()
     expect(dialog.locator("#chiefAnswersTitleText")).to_have_text("Owner checks: Before start")
     expect(dialog.locator(".chief-answer")).to_have_count(1)
