@@ -26,7 +26,7 @@ Settings › **Documents** lists the fleet's sources of truth (the fleet guide, 
 
 `id` is a short lowercase slug, unique in the list. `repo` is the folder name of a primary checkout under `projects_dir`. `path` is relative, uses forward slashes and ends in `.md`. An entry that fails these checks is dropped with a warning in the log and the rest still load.
 
-The chief's entries are all `fleet-config` files under `.claude/skills/chief/`, and each gets its own row in the Documents group:
+The chief's entries are all files in the chief skill's folder in `fleet-config` (the full paths are in the sample config), and each gets its own row in the Documents group:
 
 | id | file |
 |---|---|

@@ -156,6 +156,43 @@ function renderFence(info, codeLines) {
 // carries generated-section markers this way; they read as noise on a page.
 const COMMENT_LINE = /^\s*&lt;!--.*--&gt;\s*$/;
 
+// The open list while the lines are walked. A hard-wrapped item continues on
+// indented lines, so an item is held until the next one or the list's end.
+// Numbered items open an <ol>, keeping a first number other than 1; a change
+// of list kind closes the open list first.
+function listBuilder(out, docLinks) {
+  // The open list's tag, 'ul' or 'ol'; null outside a list.
+  let tag = null;
+  let item = null;
+
+  function flushItem() {
+    if (item) { out.push('<li>' + inlineMd(item.join(' '), docLinks) + '</li>'); item = null; }
+  }
+  function close() {
+    flushItem();
+    if (tag) { out.push('</' + tag + '>'); tag = null; }
+  }
+  // `bullet` / `numbered` are the line's match, exactly one of them set.
+  function add(bullet, numbered) {
+    const kind = bullet ? 'ul' : 'ol';
+    if (tag !== kind) {
+      close();
+      const start = numbered && numbered[1] !== '1' ? ' start="' + Number(numbered[1]) + '"' : '';
+      out.push('<' + kind + start + '>');
+      tag = kind;
+    }
+    flushItem();
+    item = [bullet ? bullet[1] : numbered[2]];
+  }
+  // True when `line` is the open item's indented continuation.
+  function wrap(line) {
+    if (!item || !/^\s/.test(line)) return false;
+    item.push(line.trim());
+    return true;
+  }
+  return { add, wrap, close };
+}
+
 // `opts.hideComments` drops such a line as a blank one; Chat leaves it off, so
 // a reply that quotes a comment still shows it. `opts.frontmatter` shows a
 // leading `---` block as a YAML listing instead of one run-on paragraph.
@@ -170,10 +207,7 @@ export function renderMarkdown(text, opts) {
   let inCode = false;
   let fenceInfo = '';
   let codeLines = [];
-  // The open list's tag, 'ul' or 'ol'; null outside a list.
-  let listTag = null;
-  // The open list item's lines: a hard-wrapped item continues on indented ones.
-  let item = null;
+  const list = listBuilder(out, docLinks);
   let para = [];
 
   function flushPara() {
@@ -181,13 +215,6 @@ export function renderMarkdown(text, opts) {
       out.push('<p>' + inlineMd(para.join(' '), docLinks) + '</p>');
       para = [];
     }
-  }
-  function flushItem() {
-    if (item) { out.push('<li>' + inlineMd(item.join(' '), docLinks) + '</li>'); item = null; }
-  }
-  function flushList() {
-    flushItem();
-    if (listTag) { out.push('</' + listTag + '>'); listTag = null; }
   }
 
   let first = 0;
@@ -199,13 +226,13 @@ export function renderMarkdown(text, opts) {
   for (let i = first; i < lines.length; i++) {
     const line = lines[i];
     if (line.trim().startsWith('```')) {
-      flushPara(); flushList();
+      flushPara(); list.close();
       if (inCode) { out.push(renderFence(fenceInfo, codeLines)); inCode = false; }
       else { fenceInfo = line.trim().slice(3); codeLines = []; inCode = true; }
       continue;
     }
     if (inCode) { codeLines.push(line); continue; }
-    if (hideComments && COMMENT_LINE.test(line)) { flushPara(); flushList(); continue; }
+    if (hideComments && COMMENT_LINE.test(line)) { flushPara(); list.close(); continue; }
 
     // A table needs a piped header row followed by a delimiter row with the
     // same cell count; anything short of that stays a paragraph. Body rows
@@ -214,7 +241,7 @@ export function renderMarkdown(text, opts) {
       const header = splitRow(line);
       const aligns = parseDelimiter(lines[i + 1]);
       if (aligns && aligns.length === header.length) {
-        flushPara(); flushList();
+        flushPara(); list.close();
         const rows = [];
         i += 2;
         while (i < lines.length && lines[i].trim() && lines[i].includes('|')) {
@@ -228,7 +255,7 @@ export function renderMarkdown(text, opts) {
     }
 
     if (QUOTE_LINE.test(line)) {
-      flushPara(); flushList();
+      flushPara(); list.close();
       const inner = [];
       while (i < lines.length && QUOTE_LINE.test(lines[i])) {
         inner.push(lines[i].match(QUOTE_LINE)[1]);
@@ -241,34 +268,24 @@ export function renderMarkdown(text, opts) {
 
     const h = line.match(/^(#{1,6})\s+(.*)$/);
     if (h) {
-      flushPara(); flushList();
+      flushPara(); list.close();
       const level = h[1].length;
       out.push('<h' + level + '>' + inlineMd(h[2], docLinks) + '</h' + level + '>');
       continue;
     }
-    // Numbered items open an <ol>, keeping a first number other
-    // than 1; a change of list kind closes the open list first.
     const bullet = line.match(/^\s*[-*]\s+(.*)$/);
     const numbered = bullet ? null : line.match(/^\s*(\d+)[.)]\s+(.*)$/);
     if (bullet || numbered) {
       flushPara();
-      const tag = bullet ? 'ul' : 'ol';
-      if (listTag !== tag) {
-        flushList();
-        const start = numbered && numbered[1] !== '1' ? ' start="' + Number(numbered[1]) + '"' : '';
-        out.push('<' + tag + start + '>');
-        listTag = tag;
-      }
-      flushItem();
-      item = [bullet ? bullet[1] : numbered[2]];
+      list.add(bullet, numbered);
       continue;
     }
-    if (!line.trim()) { flushPara(); flushList(); continue; }
-    if (item && /^\s/.test(line)) { item.push(line.trim()); continue; }
-    flushList();
+    if (!line.trim()) { flushPara(); list.close(); continue; }
+    if (list.wrap(line)) continue;
+    list.close();
     para.push(line.trim());
   }
   if (inCode) out.push(renderFence(fenceInfo, codeLines));
-  flushPara(); flushList();
+  flushPara(); list.close();
   return out.join('\n');
 }
