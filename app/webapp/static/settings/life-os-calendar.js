@@ -5,12 +5,14 @@
  * GET /api/life-os/calendar/calendars -> {available, reason, calendars:
  * [{id, name, primary}]}. The picks and the switches are config fields saved
  * through POST /api/config, and the server's answer is what is drawn.
+ * Calendar names are private, so listing them takes the passkey.
  *
  * Google is asked when Settings opens and when the sheet opens, never polled.
  */
 
 import { els, state } from '../state.js';
 import { jsonApi } from '../api.js';
+import { terminalJsonApi } from '../webauthn.js';
 import { actionRow } from '../action-rows.js';
 import { setSwitch, switchEl } from '../_vendored/switch/switch.js';
 import { initGoogleConnection } from '../_vendored/google-connection/google-connection.js';
@@ -93,9 +95,10 @@ async function readCalendars() {
   render();
   let answer;
   try {
-    answer = await jsonApi('/api/life-os/calendar/calendars');
+    answer = await terminalJsonApi('/api/life-os/calendar/calendars');
   } catch (exc) {
-    answer = { available: false, reason: 'The calendars could not be read.', calendars: [] };
+    const reason = 'The calendars could not be read: ' + (exc.message || exc);
+    answer = { available: false, reason: reason, calendars: [] };
   }
   if (mine !== readSeq) return;
   listing = answer;

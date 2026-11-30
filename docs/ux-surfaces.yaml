@@ -2085,6 +2085,7 @@ surfaces:
     root: data-surface
     reach:
       - Settings › Google Calendar › Writable calendars
+      - the list needs the passkey, over Tailscale
     holds:
       - one switch per calendar the Google account can write to, the primary one first
     does:

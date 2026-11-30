@@ -1986,7 +1986,9 @@ flowchart LR
 ### `settings.life-os-calendars` Writable calendars sheet
 
 - **Root:** `data-surface`
-- **Reach:** Settings › Google Calendar › Writable calendars
+- **Reach:**
+  - Settings › Google Calendar › Writable calendars
+  - the list needs the passkey, over Tailscale
 - **Holds:** one switch per calendar the Google account can write to, the primary one first
 - **Does:** a switch saves at once; skills write only to the calendars that are on
 - **States:**

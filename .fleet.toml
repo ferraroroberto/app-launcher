@@ -757,7 +757,10 @@ time_budget_s         = 1200
 # 2026-11-25: 664 -> 665, one node (the existing request-budget test gains the iphone marker, so its WebKit node is now kept):
 # the gate's WebKit request-budget stage reruns exactly that test on the Mac nightly's engine, and the conftest drops a WebKit
 # node without the marker, so the stage would select nothing; no new test, the same visible, hidden and catch-up checks.
-test_budget = 665
+# 2026-11-30: 665 -> 667, two nodes (one test, chromium + iphone) for tests/e2e/settings/test_life_os_calendar.py: the
+# Google Calendar block replaces GET /api/config (without its three keys) and two Google routes before the first load,
+# which no Settings walk mocks, and its rows are checked for clipping on the phone viewport as well as on desktop.
+test_budget = 667
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
@@ -1128,6 +1131,7 @@ pytest_targets = [
     "tests/e2e/shell/test_touch_targets.py",
     "tests/e2e/settings/test_settings_sheets.py",
     "tests/e2e/settings/test_telegram_bots.py",
+    "tests/e2e/settings/test_life_os_calendar.py",
     "tests/e2e/shell/test_async_list_states.py",
     "tests/e2e/screens/test_screen_shots.py",
 ]

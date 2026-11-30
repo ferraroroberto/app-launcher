@@ -7,8 +7,10 @@ saved through ``POST /api/config``.
 
 The route helper takes a fixed token path, and here it follows the configured
 life-os folder, so this router calls the helper's payload function per request.
-Auth is the app-level ``BearerTokenMiddleware`` that gates every ``/api/*``
-route. Both calls reach Google, so they run off the event loop and only when
+Auth is the app-level ``BearerTokenMiddleware``: the connection row (a masked
+account) needs the bearer token like every ``/api/*`` route, and the calendar
+names also need the passkey and Tailscale, by their row in
+``src.middleware``'s guard table. Both calls reach Google, so they run off the event loop and only when
 Settings or the sheet is opened.
 """
 
