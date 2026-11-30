@@ -106,7 +106,7 @@ INSTALLER: dict[str, tuple[str, str]] = {
                               "577ab5d98710636012fc9f08bfaba25147774ad00ff0875598fbd874c09059a2"),
     "installer_inplace": ("src/installer_inplace.py",
                           "2d7ed46c1bc51e258741cf3b339922afed6c84519970fa96935856cfb6e10e85"),
-    "ports_scan": ("src/ports_scan.py", "8b63024e5cb27586995b5752061694114237376d63fb5e29c756b04d6c3da258"),
+    "ports_scan": ("src/ports_scan.py", "76b0385d1703d6b57ef2976fe9fae5a702f441bd93a3e0530db7a4ac0fe9beee"),
 }
 
 # The modules `-Replace` and `-InPlace` run from a temporary folder: setup.bat copies each one there.

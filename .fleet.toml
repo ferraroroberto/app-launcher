@@ -43,7 +43,7 @@ installer = { src = "src/installer.py", sha = "1dfb7afd31a2e7e536c91729c55943803
 installer_migrate = { src = "src/installer_migrate.py", sha = "48169b83d116d89d467338b6a70e048f0fe01ea9", dest = "src/installer_migrate.py" }
 installer_declaration = { src = "src/installer_declaration.py", sha = "48169b83d116d89d467338b6a70e048f0fe01ea9", dest = "src/installer_declaration.py" }
 installer_inplace = { src = "src/installer_inplace.py", sha = "48169b83d116d89d467338b6a70e048f0fe01ea9", dest = "src/installer_inplace.py" }
-install_standard_ratchet = { src = "scripts/install_standard_ratchet.py", sha = "48169b83d116d89d467338b6a70e048f0fe01ea9", dest = "scripts/install_standard_ratchet.py" }
+install_standard_ratchet = { src = "scripts/install_standard_ratchet.py", sha = "2d5f1d05f437878513fb49705146d7a67a10714f", dest = "scripts/install_standard_ratchet.py" }
 icons ={ src = "app/webapp/static/_vendored/icons", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "app/webapp/static/_vendored/icons" }
 switch = { src = "app/webapp/static/_vendored/switch", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "app/webapp/static/_vendored/switch" }
 button = { src = "app/webapp/static/_vendored/button", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "app/webapp/static/_vendored/button" }
@@ -128,7 +128,7 @@ request_budget_probe = { src = "tests/e2e/budget/_request_budget.py", sha = "ce2
 webkit_budget_check = { src = "scripts/tools/webkit_budget_check.py", sha = "48d235419a5f2d3c52ebc6de75a52c279acedab3", dest = "scripts/tools/webkit_budget_check.py" }
 fleet_glossary = { src = "docs/fleet-glossary.md", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "docs/fleet-glossary.md" }
 glossary_ratchet = { src = "scripts/glossary_ratchet.py", sha = "dae54909419be4d63b1aca69552535eed3187073", dest = "scripts/glossary_ratchet.py" }
-ports_scan = { src = "src/ports_scan.py", sha = "4f51d319233ea852caf998a752920a968bc19c20", dest = "src/ports_scan.py" }
+ports_scan = { src = "src/ports_scan.py", sha = "2d5f1d05f437878513fb49705146d7a67a10714f", dest = "src/ports_scan.py" }
 fleet_root = { src = "src/fleet_root.py", sha = "dc6611352ed9a7a886515c3f49d84f7e31683784", dest = "src/fleet_root.py" }
 google_oauth = { src = "src/google_oauth", sha = "9852305062efd6eefc67a0fe798deecf5e709bcb", dest = "src/google_oauth" }
 google_connection_routes = { src = "src/google_connection_routes.py", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "src/google_connection_routes.py" }

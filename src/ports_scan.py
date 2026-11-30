@@ -138,14 +138,24 @@ def _shape(text: str) -> str:
     return re.sub(r"[A-Za-z]", "a", re.sub(r"\d", "9", " ".join(text.split())))[:80]
 
 
-def _check_rows(name: str, good: int, bad: list[str], header: bool) -> None:
+def _account(proc: subprocess.CompletedProcess[str]) -> str:
+    """What a command that printed no listing gave back, so the log alone can diagnose it."""
+    lines = (proc.stdout or "").strip().splitlines()
+    message = (proc.stderr or "").strip().splitlines()
+    first = f", first: {_shape(lines[0])}" if lines else ""
+    return f"exit {proc.returncode}, {len(lines)} line(s){first}, stderr: {message[0][:200] if message else 'none'}"
+
+
+def _check_rows(
+    name: str, proc: subprocess.CompletedProcess[str], good: int, bad: list[str], header: bool
+) -> None:
     """``bad`` holds the shape of each row that could not be read."""
     if bad:
         reason = Reason.PARTIAL if good else Reason.UNPARSEABLE
         detail = f"{name}: {len(bad)} row(s) could not be read, {good} could; first unreadable: {bad[0]}"
         raise _ScanError(reason, detail)
     if not good and not header:
-        raise _ScanError(Reason.UNPARSEABLE, f"{name} printed no socket listing")
+        raise _ScanError(Reason.UNPARSEABLE, f"{name} printed no socket listing ({_account(proc)})")
 
 
 def _split_port(local: str, separator: str) -> tuple[str, int] | None:
@@ -177,7 +187,7 @@ def _scan_windows(runner: Runner, timeout: float, port: int | None) -> list[List
             found.append(Listener(local[0], local[1], int(parts[-1])))
     if proc.returncode != 0:
         raise _exit_error("netstat", proc, len(found))
-    _check_rows("netstat", good, bad, header)
+    _check_rows("netstat", proc, good, bad, header)
     return [item for item in found if port is None or item.port == port]
 
 
@@ -207,7 +217,7 @@ def _table_ports(runner: Runner, platform: str, timeout: float) -> set[int]:
         ports.add(local[1])
     if proc.returncode != 0:
         raise _exit_error(argv[0], proc, good)
-    _check_rows(argv[0], good, bad, header)
+    _check_rows(argv[0], proc, good, bad, header)
     return ports
 
 
@@ -231,7 +241,7 @@ def _owned_listeners(runner: Runner, timeout: float) -> list[Listener]:
     # processes, so 1 passes here and the socket table decides what is missing.
     if proc.returncode not in (0, 1):
         raise _exit_error("lsof", proc, len(found))
-    _check_rows("lsof", len(found), bad, header=True)  # an empty answer is judged against the table
+    _check_rows("lsof", proc, len(found), bad, header=True)  # an empty answer is judged against the table
     if not found and any(word in (proc.stderr or "").lower() for word in _REFUSAL_WORDS):
         raise _ScanError(Reason.REFUSED, "lsof was refused the process list")
     return found
