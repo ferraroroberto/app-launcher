@@ -15,7 +15,7 @@ import subprocess
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Iterator, List, Tuple
+from typing import Callable, Iterator, List, Tuple
 
 import psutil
 import pytest
@@ -114,6 +114,14 @@ def _manager(port: int) -> WebappManager:
     return WebappManager(WebappManagerConfig(host="127.0.0.1", port=port, startup_timeout_seconds=2.0))
 
 
+def _adopts(port: int, scan_reason: Callable[[], str]) -> bool:
+    """Whether the manager adopted the webapp on ``port``; a refusal fails with the scan's reason."""
+    try:
+        return _manager(port).start(wait=False).running
+    except RuntimeError as exc:
+        pytest.fail(f"{exc}\n{scan_reason()}")
+
+
 class TestRestartVerify:
     def _verify(self, files: Path, port: int) -> Tuple[int, str]:
         (files / "baseline.json").write_text(f'{{"port": {port}, "pid": null}}', encoding="utf-8")
@@ -135,7 +143,9 @@ class TestRestartVerify:
 
 
 class TestAdoption:
-    def test_another_checkouts_webapp_is_refused_not_adopted(self, tmp_path, serve, monkeypatch) -> None:
+    def test_another_checkouts_webapp_is_refused_not_adopted(
+        self, tmp_path, serve, monkeypatch, scan_reason
+    ) -> None:
         import app.webapp.manager as manager_mod
 
         port, pid = serve(tmp_path / "other")
@@ -144,14 +154,16 @@ class TestAdoption:
         with pytest.raises(RuntimeError) as exc:
             _manager(port).start(wait=False)
         message = str(exc.value)
-        assert f"pid {pid} from another checkout" in message and "not adopted" in message
+        assert f"pid {pid} from another checkout" in message and "not adopted" in message, scan_reason()
         assert not spawned
 
-    def test_this_checkouts_webapp_is_adopted(self, serve) -> None:
+    def test_this_checkouts_webapp_is_adopted(self, serve, scan_reason) -> None:
         port, _pid = serve(PROJECT_ROOT)
-        assert _manager(port).start(wait=False).running is True
+        assert _adopts(port, scan_reason) is True, scan_reason()
 
-    def test_a_listener_on_another_address_does_not_block_adoption(self, tmp_path, serve, spawn) -> None:
+    def test_a_listener_on_another_address_does_not_block_adoption(
+        self, tmp_path, serve, spawn, scan_reason
+    ) -> None:
         # Tailscale listens on the same port number on the tailnet addresses only.
         host = next(
             (a.address for addrs in psutil.net_if_addrs().values() for a in addrs
@@ -162,7 +174,7 @@ class TestAdoption:
             pytest.skip("no non-loopback IPv4 address on this machine")
         port, _pid = serve(PROJECT_ROOT)
         spawn(_LISTENER, [host, str(port)], tmp_path / "elsewhere")
-        assert _manager(port).start(wait=False).running is True
+        assert _adopts(port, scan_reason) is True, scan_reason()
 
 
 class TestSessionHostAdoption:
@@ -177,40 +189,44 @@ class TestSessionHostAdoption:
         outcome = tray.TrayApp.__new__(tray.TrayApp)._start_session_host()
         return outcome, spawned, notes
 
-    def test_a_host_from_another_checkout_is_named_not_adopted(self, tmp_path, serve, monkeypatch) -> None:
+    def test_a_host_from_another_checkout_is_named_not_adopted(
+        self, tmp_path, serve, monkeypatch, scan_reason
+    ) -> None:
         port, pid = serve(tmp_path / "other")
         outcome, spawned, notes = self._start(monkeypatch, port)
-        assert outcome.startswith(f"refused the session-host on :{port}") and f"pid {pid}" in outcome
+        assert outcome.startswith(f"refused the session-host on :{port}") and f"pid {pid}" in outcome, scan_reason()
         assert notes and not spawned
 
-    def test_this_checkouts_host_is_adopted(self, serve, monkeypatch) -> None:
+    def test_this_checkouts_host_is_adopted(self, serve, monkeypatch, scan_reason) -> None:
         port, _pid = serve(PROJECT_ROOT)
         outcome, spawned, notes = self._start(monkeypatch, port)
-        assert outcome == f"adopted the session-host already listening on :{port}"
+        assert outcome == f"adopted the session-host already listening on :{port}", scan_reason()
         assert not spawned and not notes
 
 
 class TestPreflightAndOwner:
     """The two checks ``tray.bat --restart`` runs around the shared lifecycle helper."""
 
-    def test_preflight_refuses_another_checkouts_holder_and_names_it(self, tmp_path, files, serve) -> None:
+    def test_preflight_refuses_another_checkouts_holder_and_names_it(
+        self, tmp_path, files, serve, scan_reason
+    ) -> None:
         other = tmp_path / "other"
         port, pid = serve(other)
-        assert restart_check.main(["preflight", "--port", str(port)]) == 1
+        assert restart_check.main(["preflight", "--port", str(port)]) == 1, scan_reason()
         log = (files / "restart.log").read_text(encoding="utf-8")
-        assert "restart refused" in log and f"pid {pid}" in log and str(other.resolve()) in log
+        assert "restart refused" in log and f"pid {pid}" in log and str(other.resolve()) in log, scan_reason()
 
     def test_preflight_lets_this_checkout_and_a_free_port_through(self, files, serve) -> None:
         port, _pid = serve(PROJECT_ROOT)
         assert restart_check.main(["preflight", "--port", str(port)]) == 0
         assert restart_check.main(["preflight", "--port", str(_free_port())]) == 0
 
-    def test_owner_passes_only_for_this_checkout(self, tmp_path, files, serve) -> None:
+    def test_owner_passes_only_for_this_checkout(self, tmp_path, files, serve, scan_reason) -> None:
         mine, _ = serve(PROJECT_ROOT)
         theirs, _ = serve(tmp_path / "other")
-        assert restart_check.main(["owner", "--port", str(mine)]) == 0
-        assert restart_check.main(["owner", "--port", str(theirs)]) == 1
-        assert restart_check.main(["owner", "--port", str(_free_port())]) == 1
+        assert restart_check.main(["owner", "--port", str(mine)]) == 0, scan_reason()
+        assert restart_check.main(["owner", "--port", str(theirs)]) == 1, scan_reason()
+        assert restart_check.main(["owner", "--port", str(_free_port())]) == 1, scan_reason()
 
 
 _STUB_HELPER = """\

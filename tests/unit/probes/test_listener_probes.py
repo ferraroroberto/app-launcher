@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import subprocess
+
 import pytest
 
 from src import diagnostics
@@ -97,6 +99,16 @@ def test_a_refused_scan_is_unknown_for_a_port_and_for_the_app_list(on, monkeypat
     assert diagnostics.listener_pids(_PORT) is None
     found = diagnostics.list_app_listeners()
     assert isinstance(found, ScanUnknown) and found.reason is Reason.REFUSED
+
+
+@pytest.mark.parametrize("platform", PLATFORMS, ids=PLATFORM_IDS)
+def test_a_scan_with_no_listing_tells_a_failing_test_what_it_got(scan_reason, platform):
+    def silent(argv, timeout):
+        return subprocess.CompletedProcess(list(argv), 0, "", "stand-in warning\n")
+
+    found = scan_listeners(port=_PORT, runner=silent, platform=platform.sys_platform)
+    assert isinstance(found, ScanUnknown) and found.reason is Reason.UNPARSEABLE
+    assert "no socket listing (exit 0, 0 line(s), stderr: stand-in warning)" in scan_reason()
 
 
 @pytest.mark.parametrize("platform", PLATFORMS, ids=PLATFORM_IDS)
