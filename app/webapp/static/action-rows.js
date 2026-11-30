@@ -16,7 +16,7 @@ import { attachSwipe } from './swipe-row.js';
 // ordinary text (COMP-11).
 const IDENTIFIER_RE = /\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g;
 
-function appendTitleText(host, text) {
+export function appendTitleText(host, text) {
   let last = 0;
   for (const m of text.matchAll(IDENTIFIER_RE)) {
     if (m.index > last) host.appendChild(document.createTextNode(text.slice(last, m.index)));
@@ -32,6 +32,8 @@ function appendTitleText(host, text) {
 //   id         -> li[data-id]
 //   className  -> extra li classes (the list's hook: coding-item, …)
 //   title      -> the one-line title; `meta` -> the optional context line
+//   userTitle  -> the title is the user's own words (a folder name, an app
+//                 name from the registry), shown with their casing
 //   chips      -> optional exception chips, after the meta text
 //   metaSplit  -> the meta's words in the vendored `.action-row-meta-text`, so
 //                 they ellipsize on one line instead of wrapping to two (a
@@ -90,6 +92,7 @@ export function actionRow(opts) {
   title.className = 'action-row-title';
   appendTitleText(title, String(opts.title == null ? '' : opts.title));
   title.title = opts.title;
+  if (opts.userTitle) title.dataset.userContent = '';
   column.appendChild(title);
   const meta = metaLine(opts.meta, opts.chips || [], opts.metaSplit, opts.tail);
   if (meta) column.appendChild(meta);

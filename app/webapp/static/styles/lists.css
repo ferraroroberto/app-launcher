@@ -103,8 +103,11 @@
 /* The loading block's unseen stand-in for an empty state's action (async-state.js). */
 .empty-state-action.async-reserve { visibility: hidden; }
 
-/* An identifier inside a row title (action-rows.js) is the same chip. */
-.action-row-title code {
+/* An identifier inside a row title (action-rows.js) or a sheet's value is
+   the same chip. */
+.action-row-title code,
+.srow-title code,
+.usage-sheet-value code {
   background: var(--neutral-soft);
   border-radius: 6px;
   padding: 1px 6px;
@@ -177,15 +180,17 @@
   color: var(--muted);
   margin: 10px 0 2px;
 }
+/* The CLI flags a launch will pass, on the `code-listing` frame. */
 .flags-preview {
-  font-family: "SF Mono", "Fira Mono", monospace;
-  font-size: var(--font-caption);
+  font-family: var(--font-mono);
+  font-size: var(--font-code);
   color: var(--muted);
-  background: var(--card-off);
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius-sm);
   padding: 8px 10px;
   margin: 4px 0 0;
+  white-space: pre-wrap;
   overflow-wrap: anywhere;
   line-height: 1.4;
 }

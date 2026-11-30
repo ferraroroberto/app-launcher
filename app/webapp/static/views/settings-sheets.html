@@ -241,7 +241,7 @@
             <span class="switch-row"><span>Verbose</span><button data-track="agent.claude-verbose" type="button" id="claudeVerbose" class="toggle" role="switch" aria-checked="false" aria-label="Verbose output"><span class="knob"></span><span class="toggle-label">OFF</span></button></span>
             <span class="switch-row"><span>Debug</span><button data-track="agent.claude-debug" type="button" id="claudeDebug" class="toggle" role="switch" aria-checked="false" aria-label="Debug output"><span class="knob"></span><span class="toggle-label">OFF</span></button></span>
           </div>
-          <div id="claudeFlagsPreview" class="flags-preview">claude …</div>
+          <pre id="claudeFlagsPreview" class="flags-preview">claude …</pre>
         </div>
         <div class="opt-group" data-agent-group="codex" hidden>
           <div class="opt-row">
@@ -262,7 +262,7 @@
             <div id="codexPermission" class="segmented" role="group" aria-label="Codex permission mode"></div>
           </div>
           <p class="opt-hint">Runs on your ChatGPT-plan login (<code>codex login</code>). Model and compatible reasoning effort are passed explicitly; each model remembers its last effort. Luna defaults to Extra High.</p>
-          <div id="codexFlagsPreview" class="flags-preview">codex</div>
+          <pre id="codexFlagsPreview" class="flags-preview">codex</pre>
         </div>
         <div class="opt-group" data-agent-group="antigravity" hidden>
           <div class="toggles">
@@ -270,14 +270,14 @@
             <span class="switch-row"><span>Sandbox</span><button data-track="agent.antigravity-sandbox" type="button" id="antigravitySandbox" class="toggle" role="switch" aria-checked="false" aria-label="Antigravity sandbox"><span class="knob"></span><span class="toggle-label">OFF</span></button></span>
           </div>
           <p class="opt-hint">Model is chosen with <code>/model</code> inside the session — the Antigravity CLI has no launch-time model flag.</p>
-          <div id="antigravityFlagsPreview" class="flags-preview">agy</div>
+          <pre id="antigravityFlagsPreview" class="flags-preview">agy</pre>
         </div>
         <div class="opt-group" data-agent-group="copilot" hidden>
           <div class="toggles">
             <span class="switch-row"><span>Skip permission prompts</span><button data-track="agent.copilot-skip-permissions" type="button" id="copilotSkipPerms" class="toggle" role="switch" aria-checked="false" aria-label="Skip Copilot permission prompts"><span class="knob"></span><span class="toggle-label">OFF</span></button></span>
           </div>
           <p class="opt-hint">Sign in with <code>/login</code> inside the session. Model is chosen with <code>/model</code> in-session (<code>/config model</code> sets the default) — the launcher sends no model flag, because Copilot decides per launch what your account may use and quietly falls back when it refuses.</p>
-          <div id="copilotFlagsPreview" class="flags-preview">copilot</div>
+          <pre id="copilotFlagsPreview" class="flags-preview">copilot</pre>
         </div>
         <div class="opt-group" data-agent-group="pi" hidden>
           <div class="opt-row">
@@ -298,7 +298,7 @@
             <div id="piTrust" class="segmented" role="group" aria-label="Pi project trust"></div>
           </div>
           <p class="opt-hint"><strong>Opus</strong>/<strong>Sonnet</strong>/<strong>Fable</strong> run on your <strong>Claude subscription</strong> (<code>claude-agent-sdk</code>); <strong>Luna</strong>/<strong>Terra</strong>/<strong>Sol</strong> run on your <strong>ChatGPT plan</strong> (<code>openai-codex</code>) — no API credits either way. Unavailable rollout models stay disabled. Effort is per model and maps to <code>--thinking</code>.</p>
-          <div id="piFlagsPreview" class="flags-preview">pi</div>
+          <pre id="piFlagsPreview" class="flags-preview">pi</pre>
         </div>
         <div class="opt-group" data-agent-group="grok" hidden>
           <div class="opt-row">
@@ -310,7 +310,7 @@
             <div id="grokPermission" class="segmented" role="group" aria-label="Grok permission mode"></div>
           </div>
           <p class="opt-hint">Runs on your <code>grok.com</code> login (<code>grok login</code>) — model stays the account default (<code>grok-4.7</code> today, the one <code>grok models</code> marks default); the tiers map to <code>--reasoning-effort</code>.</p>
-          <div id="grokFlagsPreview" class="flags-preview">grok</div>
+          <pre id="grokFlagsPreview" class="flags-preview">grok</pre>
         </div>
         </div>
         <div class="detail-actions">

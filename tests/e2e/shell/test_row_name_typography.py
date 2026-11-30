@@ -12,6 +12,11 @@ The same audit found the helper notes set in italic at caption size (the
 least legible text in the app) and mixed casing ("git / bot / you" beside
 "Other / Done"; an "options" card beside "Settings"). Both are pinned here.
 
+The same rows carry the markup the design review reads (#2457): a folder or app
+name is the user's own words (``data-user-content``), a branch line never wraps,
+a loopback hub address and a snake_case token are not ordinary text, and every
+listing is a ``pre`` at 13px.
+
 A name's line count is read from its text node's line boxes, so the check is
 "did this text wrap", independent of font metrics. Content is synthetic.
 """
@@ -21,8 +26,9 @@ import json
 import re
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
+from tests.e2e.code.test_code_row_status_age import _session
 from tests.e2e.fixtures.waits import stable_read
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
@@ -139,6 +145,48 @@ def _assert_project_skill_and_app_names_stay_on_one_line(page: Page) -> None:
     _assert_one_line(page, "#appsList .action-row-title", _APP)
 
 
+def _loopback_hub(route: Route) -> None:
+    if route.request.method != "GET":
+        route.continue_()
+        return
+    response = route.fetch()
+    route.fulfill(response=response,
+                  json={**response.json(), "llm_hub_url": "http://127.0.0.1:8000"})
+
+
+def _mock_app_owned_markup(page: Page) -> None:
+    _json_route(page, re.compile(r".*/api/claude-code/sessions$"), {"sessions": [
+        _session("s-snake", "demo", "working", 60, manual_title="fix demo_module paths"),
+    ]})
+    page.route("**/api/config", _loopback_hub)
+
+
+def _assert_app_owned_markup(page: Page) -> None:
+    project = page.locator('.coding-item[data-id="longproj"]')
+    expect(project.locator(".action-row-title")).to_have_attribute("data-user-content", "")
+    expect(project.locator(".action-row-meta-text")).to_have_text("on " + _BRANCH)
+    # Cut on a phone, so the whole line rides its title, as a cut name does.
+    expect(project.locator(".action-row-meta-text")).to_have_attribute("title", "on " + _BRANCH)
+    expect(page.locator('#appsList .app-row[data-id="longapp"] .action-row-title')
+           ).to_have_attribute("data-user-content", "")
+    expect(page.locator('#sessionsList li[data-session-id="s-snake"] .srow-title code')
+           ).to_have_text("demo_module")
+    expect(page.locator('[data-settings-value="hub"]')).to_have_text("This PC")
+
+    listings = page.evaluate("""() => {
+      const made = ['jobs-output-tail', 'jobs-webhook-payload-body'].map(name => {
+        const el = document.body.appendChild(document.createElement('pre'));
+        el.className = name;
+        return el;
+      });
+      const all = [...document.querySelectorAll('.flags-preview'), ...made];
+      const out = all.map(el => [el.tagName, getComputedStyle(el).fontSize]);
+      made.forEach(el => el.remove());
+      return out;
+    }""")
+    assert listings == [["PRE", "13px"]] * 8, listings
+
+
 def test_helper_notes_are_upright_and_labels_sentence_cased(
     authed_page: Page, base_url: str
 ) -> None:
@@ -157,6 +205,7 @@ def test_helper_notes_are_upright_and_labels_sentence_cased(
     _assert_project_skill_and_app_names_stay_on_one_line(authed_page)
 
     authed_page.set_viewport_size({"width": 390, "height": 844})
+    _mock_app_owned_markup(authed_page)
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
     # The first half left the Apps tab open, and the tab now survives a
     # reload (#1131), so choose Code rather than assume it is the default.
@@ -184,3 +233,5 @@ def test_helper_notes_are_upright_and_labels_sentence_cased(
                            ("#boardColOther", "PRs and jobs"),
                            ("#boardColDone", "Done today")):
         expect(authed_page.locator(f"{section} .collapse-title")).to_have_text(label)
+
+    _assert_app_owned_markup(authed_page)

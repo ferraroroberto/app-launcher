@@ -25,11 +25,15 @@ function showError(message) {
   }
 }
 
-// The row's value: the hub's host and port, or Off.
+// The row's value: where the hub is, or Off. A loopback address reads as
+// "This PC": the list speaks the user's words, the sheet's field keeps the URL.
 function summary(url) {
   const text = String(url || '').trim();
   if (!text) return 'Off';
-  try { return new URL(text).host; } catch (_e) { return text; }
+  try {
+    const at = new URL(text);
+    return ['127.0.0.1', 'localhost', '[::1]'].includes(at.hostname) ? 'This PC' : at.host;
+  } catch (_e) { return text; }
 }
 
 export function renderHubUrl(body, overFocus) {

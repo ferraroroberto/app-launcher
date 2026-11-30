@@ -284,7 +284,10 @@ export function renderCodingList(host, items) {
       id: a.id,
       className: 'coding-item',
       title: a.name,
+      userTitle: true,
       meta: git.meta,
+      // A long branch name ellipsizes; a second line would grow the row.
+      metaSplit: true,
       chips: git.chips,
       label: favorite ? 'Launch ' + favorite.label + ' in ' + a.name : a.name,
       disabled: !favorite || !favorite.available,
@@ -295,6 +298,9 @@ export function renderCodingList(host, items) {
       kebabLabel: 'Project actions',
     });
     if (favorite) row.main.dataset.agent = favorite.id;
+    // The cut line keeps its whole text on its title, as a cut name does.
+    const line = row.meta && row.meta.querySelector('.action-row-meta-text');
+    if (line && git.meta) line.title = git.meta;
     // The row's git state as a hook (no colour: the meta line
     // and the chip say it).
     if (git.flag) row.li.dataset.git = git.flag;

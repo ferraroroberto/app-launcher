@@ -389,7 +389,7 @@ flowchart LR
 - **Reach:** the second card of the Code tab
 - **Holds:**
   - one row per running session with the agent's avatar and an alive badge, the title and a line of folder, model, status, age and uptime
-  - the chief's row, wearing a crown, with Start and Resume while it is stopped
+  - the chief's row, wearing a crown, with Start while it is stopped
   - a Telegram summary row that counts the hidden channel sessions
 - **Does:**
   - tap a row opens that session's view
@@ -430,6 +430,7 @@ flowchart LR
 - **Root:** `data-surface`
 - **Reach:** the kebab on the chief's row
 - **Holds:**
+  - Resume, only while the chief is stopped
   - Restart, only while the chief runs
   - Chief settings
   - the session menu's own items
@@ -2048,7 +2049,7 @@ flowchart LR
   - an address is checked against the hub before it is saved; a refused one says why and changes nothing
   - a saved address applies at once, with no restart
 - **States:**
-  - the row in Settings reads the hub's host and port, or Off
+  - the row in Settings reads This PC for a loopback address, the hub's host and port otherwise, or Off
   - the PC health dot reads unknown, with its reason, while the address is empty or nothing answers
 
 ### `settings.remote-power-guard` Admin rights needed sheet

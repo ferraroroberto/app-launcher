@@ -97,7 +97,7 @@ def _restart_chief(page: Page, captured: dict, toast: str) -> None:
 def test_a_running_chief_is_crowned_its_kebab_restarts_it_and_a_worker_has_neither(
     authed_page: Page, base_url: str
 ) -> None:
-    """A running chief's row is crowned and carries no Start / Resume; Restart
+    """A running chief's row is crowned and carries no Start or Resume; Restart
     and Chief settings sit in its kebab, before Stop, which stays last (#1434).
     Restart is a graceful stop-then-resume of the same conversation, never the
     session-host restart; with nothing resumable it degrades to a fresh spawn
@@ -123,12 +123,12 @@ def test_a_running_chief_is_crowned_its_kebab_restarts_it_and_a_worker_has_neith
     expect(worker_row).not_to_have_class(re.compile(r"session-item-chief"))
     expect(worker_row.locator(".board-chief-crown")).to_have_count(0)
     expect(authed_page.locator("#codingChiefStart")).to_have_count(0)
-    expect(authed_page.locator("#codingChiefResume")).to_have_count(0)
 
     chief_row.locator(".session-kebab").click()
     items = open_row_menu(authed_page).locator(".row-menu-item")
     expect(open_row_menu(authed_page).locator("[data-item=chief-restart-btn]")).to_be_visible()
     expect(open_row_menu(authed_page).locator("[data-item=chief-settings-btn]")).to_be_visible()
+    expect(open_row_menu(authed_page).locator("[data-item=chief-resume-btn]")).to_have_count(0)
     expect(items.last).to_have_attribute("data-item", "action-stop-close")
 
     # The worker's menu has neither.
@@ -259,12 +259,13 @@ def test_chief_row_is_pinned_first(authed_page: Page, base_url: str) -> None:
     expect(rows.first).to_have_attribute("data-session-id", "s-chief")
 
 
-def test_a_stopped_chief_row_offers_start_resume_and_its_settings(
+def test_a_stopped_chief_row_offers_start_and_resume_in_its_menu(
     authed_page: Page, base_url: str
 ) -> None:
     """#1434 (was #547's separate status line): with no chief running, the
-    chief's own row leads the list, crowned, with Start and Resume on it.
-    Chief settings in its kebab opens Settings with the Chief sheet open and
+    chief's own row leads the list, crowned, with Start as its one verb:
+    a resume glyph is not one a reader knows (design.md icon button), so
+    Resume is a labelled item in its kebab. Chief settings in its kebab opens Settings with the Chief sheet open and
     filled from GET /api/config (#1435; it opened the Board's own dialog
     before). That read is patched for a deterministic worker cap; every other
     /api/config call passes through to the disposable server."""
@@ -293,20 +294,17 @@ def test_a_stopped_chief_row_offers_start_resume_and_its_settings(
     expect(first.locator(".board-chief-crown")).to_have_count(1)
     expect(first.locator(".srow-meta-text")).to_have_text("stopped")
     start_btn = authed_page.locator("#codingChiefStart")
-    resume_btn = authed_page.locator("#codingChiefResume")
     expect(start_btn).to_be_visible()
-    expect(resume_btn).to_be_visible()
-    # Plain icon-button verbs (fleet-config#1420): named, not painted.
+    expect(first.locator(".chief-verb")).to_have_count(1)
+    # A plain icon-button verb (fleet-config#1420): named, not painted.
     expect(start_btn).to_have_attribute("aria-label", "Start chief")
-    expect(resume_btn).to_have_attribute("aria-label", "Resume chief")
-    for verb in (start_btn, resume_btn):
-        expect(verb).to_have_class(re.compile(r"\bicon-button\b"))
-        assert_unpainted_at_rest(authed_page, verb)
+    expect(start_btn).to_have_class(re.compile(r"\bicon-button\b"))
+    assert_unpainted_at_rest(authed_page, start_btn)
     # Start's target and the worker's row below never share a pixel
     # (TOUCH-02, #1238).
     expect(authed_page.locator("#sessionsList .session-open")).to_have_count(1)
     assert_no_overlap([
-        start_btn, resume_btn,
+        start_btn,
         authed_page.locator('#sessionsList li[data-session-id="s-work"] .session-open'),
     ])
 
@@ -316,9 +314,10 @@ def test_a_stopped_chief_row_offers_start_resume_and_its_settings(
     assert not captured["body"].get("resume"), captured["body"]
 
     captured.clear()
-    resume_btn.click()
+    first.locator(".session-kebab").click()
+    open_row_menu(authed_page).locator("[data-item=chief-resume-btn]").click()
     wait_until(authed_page, lambda: captured.get("method") == "POST",
-               "the Resume button's ensure POST")
+               "the Resume item's ensure POST")
     assert captured["body"].get("resume") is True, captured["body"]
     assert captured["body"].get("restart") is True, captured["body"]
 

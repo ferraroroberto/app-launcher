@@ -193,7 +193,9 @@ function ipRowUpdated() {
     ipRow.appendChild(btn);
   }
   const ip = currentIp();
-  ipRow.querySelector('.usage-sheet-value').textContent = ip || 'Unknown';
+  // An address is the system's word, so it is drawn as code (COMP-11).
+  ipRow.querySelector('.usage-sheet-value')
+    .replaceChildren(ip ? el('code', null, ip) : 'Unknown');
   ipRow.querySelector('button').disabled = !ip;
   return ipRow;
 }
