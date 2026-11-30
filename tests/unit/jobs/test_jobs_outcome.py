@@ -370,6 +370,27 @@ class TestJobDetection:
                                    "ext": ".bat"})
         assert job_runs_adapter(by_args) and job_runs_adapter(by_body)
 
+    @pytest.mark.parametrize(
+        "name, text",
+        [
+            ("a.bat", "@echo off\nREM not via claude_progress.py\nexit /b 2\n"),
+            ("b.bat", "  @rem\tscheduled_runner.py is not used\n:: claude_progress.py\n"),
+            ("c.bat", "﻿REM claude_progress.py\n"),
+            ("d.py", "import sys\n  # unlike claude_progress.py\nsys.exit(2)\n"),
+        ],
+    )
+    def test_adapter_named_only_in_a_comment(self, tmp_path, name, text):
+        script = tmp_path / name
+        script.write_text(text, encoding="utf-8")
+        assert job_runs_adapter(Job(id="j", name="J", script_path=str(script))) is False
+
+    def test_command_line_counts_beside_a_comment(self, tmp_path, caplog):
+        script = tmp_path / "run.bat"
+        script.write_text("REM scheduled_runner.py\n" + ADAPTER_BAT, encoding="utf-8")
+        with caplog.at_level("INFO", logger="src.jobs.adapter_job"):
+            assert job_runs_adapter(Job(id="j", name="J", script_path=str(script)))
+        assert "run.bat line 4 names claude_progress.py" in caplog.text
+
     def test_an_edited_wrapper_is_re_read(self, registry):
         wrapper = registry / "run-weekly.bat"
         assert adapter_run_for("adapter-job") is True
@@ -384,6 +405,14 @@ class TestReadPath:
         latest = jobs_mod.latest_run("plain-job")
         assert latest["outcome"] == OUTCOME_FAILED
         assert latest["outcome_reason"] is None
+
+    def test_card_for_a_comment_only_wrapper_exit_2(self, registry):
+        (registry / "run-weekly.bat").write_text(
+            "REM not via claude_progress.py\nexit /b 2\n", encoding="utf-8"
+        )
+        _write_run("adapter-job", 2)
+        latest = jobs_mod.latest_run("adapter-job")
+        assert (latest["outcome"], latest["outcome_reason"]) == (OUTCOME_FAILED, None)
 
     def test_card_for_an_adapter_job_exit_2(self, registry):
         _write_run("adapter-job", 2)

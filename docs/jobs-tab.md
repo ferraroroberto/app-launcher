@@ -745,7 +745,7 @@ Derived on read, never persisted: the records already on disk re-render correctl
 | `127` | failed | The agent failed to start |
 | `130` | failed | Cancelled — the owned process tree was stopped |
 
-**The table applies only to Jobs that run the adapter.** `src/jobs/adapter_job.py` decides that from the Job's command, args, inline body or wrapper script text naming `claude_progress.py` or `scheduled_runner.py`, so a `run-*.bat` wrapper counts. Any other Job's non-zero exit reads `failed` with no reason, because a plain script's exit `2` is its own (the log has the cause). A wrapper that cannot be read is treated as not the adapter.
+**The table applies only to Jobs that run the adapter.** `src/jobs/adapter_job.py` decides that from the Job's command, args or inline body naming `claude_progress.py` or `scheduled_runner.py`, or a line of its script doing so, so a `run-*.bat` wrapper counts. A whole-line comment in the script (`REM` or `::` in batch, `#` elsewhere) does not count, so a wrapper may say it does not use the adapter; the log records which line matched. Any other Job's non-zero exit reads `failed` with no reason, because a plain script's exit `2` is its own (the log has the cause). A wrapper that cannot be read is treated as not the adapter.
 
 A run **this launcher** killed, reaped or watchdogged (`killed` / `reaped` / `watchdog` on the record) is always `failed`, whatever code the torn-down tree reported on its way out: we know what happened to it, and it is not "unconfirmed".
 
