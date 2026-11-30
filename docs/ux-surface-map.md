@@ -389,7 +389,7 @@ flowchart LR
 - **Reach:** the second card of the Code tab
 - **Holds:**
   - one row per running session with the agent's avatar and an alive badge, the title and a line of folder, model, status, age and uptime
-  - the chief's row, wearing a crown, with Start and Resume while it is stopped
+  - the chief's row, wearing a crown, with Start while it is stopped
   - a Telegram summary row that counts the hidden channel sessions
 - **Does:**
   - tap a row opens that session's view
@@ -430,6 +430,7 @@ flowchart LR
 - **Root:** `data-surface`
 - **Reach:** the kebab on the chief's row
 - **Holds:**
+  - Resume, only while the chief is stopped
   - Restart, only while the chief runs
   - Chief settings
   - the session menu's own items

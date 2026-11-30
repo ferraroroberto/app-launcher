@@ -159,12 +159,26 @@ function runChief(opts) {
   });
 }
 
-// The chief's kebab items beyond a session's own: Restart, the same
-// graceful stop-then-resume as the Board's Restart, and Chief settings,
-// which opens Settings › Chief. Restart only while it runs; settings
-// either way.
+// The chief's kebab items beyond a session's own: Resume while it is
+// stopped, Restart while it runs, and Chief settings, which opens
+// Settings › Chief, either way. Resume reattaches the most recent chief
+// conversation, falling back server-side to a fresh spawn when nothing is
+// resumable; Restart is the same graceful stop-then-resume as the Board's.
+// Resume's restart=true: if a chief came up meanwhile, it is still stopped
+// and resumed, as on the Board.
 function chiefMenuItems(kebab, alive) {
   return [
+    {
+      dataset: { item: 'chief-resume-btn' }, glyph: 'rotate-ccw',
+      label: 'Resume', ariaLabel: 'Resume the chief',
+      hidden: alive,
+      onTap: function () {
+        runChief({
+          button: kebab, label: 'Resume', fresh: false, resume: true,
+          restart: true, onDone: fetchSessions.fresh,
+        });
+      },
+    },
     {
       dataset: { item: 'chief-restart-btn' }, glyph: 'rotate-ccw',
       label: 'Restart', ariaLabel: 'Restart the chief',
@@ -185,12 +199,10 @@ function chiefMenuItems(kebab, alive) {
 }
 
 // The chief's row while no chief runs (replacing a separate
-// "chief: not running" line): the crown avatar, and Start and Resume as plain
-// icon-button verbs on the row itself. Start uses the same
-// ensure endpoint as the Board's chat mode; Resume reattaches the most
-// recent chief conversation, falling back server-side to a fresh spawn when
-// nothing is resumable. restart=true: if a chief came up meanwhile, it is still
-// stopped and resumed, as on the Board.
+// "chief: not running" line): the crown avatar, and Start as the one plain
+// icon-button verb on the row itself, through the same ensure endpoint as
+// the Board's chat mode. Resume sits in the kebab: no glyph a reader knows
+// names it.
 function stoppedChiefRow() {
   const li = document.createElement('li');
   li.className = 'app-item chief-stopped-row session-item-chief';
@@ -208,28 +220,21 @@ function stoppedChiefRow() {
 
   const actions = document.createElement('div');
   actions.className = 'row-actions session-actions';
-  [
-    { id: 'codingChiefStart', text: 'Start', glyph: 'play', resume: false,
-      restart: false, title: 'Start the fleet chief' },
-    { id: 'codingChiefResume', text: 'Resume', glyph: 'rotate-ccw', resume: true,
-      restart: true, title: 'Reattach the most recent chief conversation' },
-  ].forEach(function (verb) {
-    const btn = document.createElement('button');
-    btn.dataset.track = 'sessions.chief-verb';
-    btn.type = 'button';
-    btn.id = verb.id;
-    btn.className = 'icon-button action-row-verb chief-verb';
-    btn.innerHTML = icon(verb.glyph);
-    btn.title = verb.title;
-    btn.setAttribute('aria-label', verb.text + ' chief');
-    btn.addEventListener('click', function () {
-      runChief({
-        button: btn, label: verb.text, fresh: false, resume: verb.resume,
-        restart: verb.restart, onDone: fetchSessions.fresh,
-      });
+  const start = document.createElement('button');
+  start.dataset.track = 'sessions.chief-verb';
+  start.type = 'button';
+  start.id = 'codingChiefStart';
+  start.className = 'icon-button action-row-verb chief-verb';
+  start.innerHTML = icon('play');
+  start.title = 'Start the fleet chief';
+  start.setAttribute('aria-label', 'Start chief');
+  start.addEventListener('click', function () {
+    runChief({
+      button: start, label: 'Start', fresh: false, resume: false,
+      restart: false, onDone: fetchSessions.fresh,
     });
-    actions.appendChild(btn);
   });
+  actions.appendChild(start);
   const kebab = document.createElement('button');
   kebab.dataset.track = 'sessions.chief-menu';
   kebab.type = 'button';

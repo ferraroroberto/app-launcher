@@ -92,8 +92,8 @@ def test_header_exceptions_and_a_stopped_chief_row_fit_at_390px(
 ) -> None:
     """The header rule's two parts fit the phone's header line uncut, in their
     compact form beside the CPU reading, which never hides. With no chief
-    running, its row's title and meta stay uncut beside the Start and Resume
-    verbs (#1434)."""
+    running, its row's title and meta stay uncut beside the Start verb
+    (#1434)."""
     authed_page.set_viewport_size({"width": 390, "height": 844})
     sessions = [_CHIEF, _WAITING, _STALLED]
     _mock(authed_page, sessions)

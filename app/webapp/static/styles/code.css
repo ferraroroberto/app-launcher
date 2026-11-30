@@ -100,8 +100,8 @@ html[data-usage-shows=""] .usage-card { display: none; }
 .usage-card-footer[hidden] { display: none; }
 
 /* The chief's row while no chief runs: the row body is not a tap target
-   (there is nothing to open), and Start / Resume sit as plain icon-button
-   verbs beside the kebab, their 44px targets touching. */
+   (there is nothing to open), and Start sits as a plain icon-button verb
+   beside the kebab, their 44px targets touching. */
 .chief-stopped-row .chief-stopped-body {
   display: flex;
   align-items: center;
