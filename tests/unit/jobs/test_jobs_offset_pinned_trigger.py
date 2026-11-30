@@ -19,7 +19,7 @@ import pytest
 from src import jobs as jobs_mod
 from src.jobs import coverage as jobs_coverage
 from src.jobs import schtasks as jobs_schtasks
-from src.jobs import schtasks_offsets
+from src.jobs import schtasks_xml
 from src.jobs.config import Job, Schedule
 
 _TASK = "\\AppLauncher\\backup"
@@ -99,7 +99,7 @@ _XML = """\
 
 
 def test_xml_dump_flags_only_triggers_carrying_an_offset():
-    assert schtasks_offsets._parse_trigger_offsets(_XML) == {
+    assert schtasks_xml._parse_trigger_offsets(_XML) == {
         "\\AppLauncher\\pinned": True,
         "\\AppLauncher\\utc": True,
         "\\AppLauncher\\local": False,
@@ -117,14 +117,14 @@ def _runner(calls: List[List[str]], *, rc: int = 0, stdout: str = _XML):
 def test_offset_pins_query_is_cached_and_reports_failure_as_none():
     jobs_schtasks.invalidate_next_run_cache()
     calls: List[List[str]] = []
-    pins = schtasks_offsets.registered_task_offset_pins(_runner(calls))
+    pins = schtasks_xml.registered_task_offset_pins(_runner(calls))
     assert pins is not None and pins["\\AppLauncher\\pinned"] is True
-    schtasks_offsets.registered_task_offset_pins(_runner(calls))
+    schtasks_xml.registered_task_offset_pins(_runner(calls))
     assert len(calls) == 1
 
     jobs_schtasks.invalidate_next_run_cache()
     assert (
-        schtasks_offsets.registered_task_offset_pins(_runner([], rc=1, stdout="")) is None
+        schtasks_xml.registered_task_offset_pins(_runner([], rc=1, stdout="")) is None
     )
     jobs_schtasks.invalidate_next_run_cache()
 
@@ -142,15 +142,15 @@ def _failing_runner(stderr: str, *, rc: int = 1):
 @pytest.fixture
 def _fresh_offset_state():
     jobs_schtasks.invalidate_next_run_cache()
-    schtasks_offsets._warned.clear()
+    schtasks_xml._warned.clear()
     yield
     jobs_schtasks.invalidate_next_run_cache()
-    schtasks_offsets._warned.clear()
+    schtasks_xml._warned.clear()
 
 
 def test_missing_task_folder_is_no_tasks_and_logs_nothing(_fresh_offset_state, caplog):
-    with caplog.at_level("WARNING", logger=schtasks_offsets.logger.name):
-        pins = schtasks_offsets.registered_task_offset_pins(
+    with caplog.at_level("WARNING", logger=schtasks_xml.logger.name):
+        pins = schtasks_xml.registered_task_offset_pins(
             _failing_runner(_FOLDER_MISSING_STDERR)
         )
     assert pins == {}
@@ -159,11 +159,11 @@ def test_missing_task_folder_is_no_tasks_and_logs_nothing(_fresh_offset_state, c
 
 def test_any_other_failure_is_unknown_and_logged_once(_fresh_offset_state, caplog):
     stderr = "ERROR: Access is denied.\n"
-    with caplog.at_level("WARNING", logger=schtasks_offsets.logger.name):
+    with caplog.at_level("WARNING", logger=schtasks_xml.logger.name):
         for _ in range(3):
             jobs_schtasks.invalidate_next_run_cache()
             assert (
-                schtasks_offsets.registered_task_offset_pins(_failing_runner(stderr))
+                schtasks_xml.registered_task_offset_pins(_failing_runner(stderr))
                 is None
             )
     assert len(caplog.records) == 1
@@ -171,10 +171,10 @@ def test_any_other_failure_is_unknown_and_logged_once(_fresh_offset_state, caplo
 
 
 def test_a_different_failure_text_is_logged_again(_fresh_offset_state, caplog):
-    with caplog.at_level("WARNING", logger=schtasks_offsets.logger.name):
+    with caplog.at_level("WARNING", logger=schtasks_xml.logger.name):
         for stderr in ("ERROR: Access is denied.\n", "ERROR: The service is down.\n"):
             jobs_schtasks.invalidate_next_run_cache()
-            schtasks_offsets.registered_task_offset_pins(_failing_runner(stderr))
+            schtasks_xml.registered_task_offset_pins(_failing_runner(stderr))
     assert len(caplog.records) == 2
 
 

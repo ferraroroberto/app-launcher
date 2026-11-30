@@ -890,23 +890,24 @@ The message is short and job-scoped: `❌ <job name> failed` as the title, `<tim
 
 Failure alerting covers a run that **failed**; the ⚠️ stuck marker covers one that never **ended**. `src/jobs/coverage.py` covers the third case — a run that never **started**. A job whose Task Scheduler entry is missing, disabled, or was never created simply doesn't fire, and the absence is otherwise invisible: the row keeps showing its old stats and nothing alerts. This is not hypothetical — `config-map` and `sota-watch` shipped launchers plus "runs weekly unattended" docs with *no registered task at all* for weeks, found only by a manual coherence review.
 
-Two halves, both answered from data the tab already reads:
+Three checks, all answered from data the tab already reads or one cached query:
 
 - **Structural** — every non-paused, scheduled job must have a matching, **enabled** `\AppLauncher\<id>` entry (every fan-out slot for `daily_times`). This is what catches a deleted entry immediately, without waiting for the missed slot itself. It reads the *same* 30 s cached bulk `schtasks /Query` the `next_run` column already pays for (see [`next_run` cache](#next_run-cache)) — one batched query per cycle, never an N+1 shell-out storm.
-- **Behavioural** — the schedule is expanded across the last `COVERAGE_WINDOW_DAYS` (3) via `upcoming_fires`, and each elapsed slot is matched against the on-disk run records.
+- **Target** — each entry's registered action must run what the app would register today (`src/jobs/task_targets.py`), compared file by file so another spelling of the same path (case, junction, mapped drive) matches. An action naming a file that does not exist is `target_missing`; any other difference is `target_stale`; both name the entry and what it runs. This is what catches a launcher or checkout move, `session_less` and `elevated` entries included, since the app never re-registers those. An action that cannot be read is `unknown`, never `ok`. Only the installed checkout may call a command stale: a worktree's own paths differ from every real entry, so there a difference is `unknown`. The check reports and never re-registers.
+- **Behavioural** — the schedule is expanded across the last `COVERAGE_WINDOW_DAYS` (3) via `upcoming_fires`, and each elapsed slot is matched against the on-disk run records. A `minutes` / `hourly` job is instead `missed_fire` once no run was recorded for two intervals plus the 15 min grace and none is still in progress.
 
 The never-flag rules are the load-bearing half — a coverage check that cries wolf gets muted, and then it protects nothing:
 
 | Rule | Why |
 | --- | --- |
 | Paused jobs and `schedule: none` jobs report `exempt` | There is no schedule to miss |
-| `minutes` / `hourly` skip the behavioural half | Too dense to enumerate (same `FREQUENT_SCHEDULE_TYPES` the agenda summarises). The structural half still covers them, and that is what detects a deleted entry |
+| `minutes` / `hourly` are judged on silence, not slot by slot | Too dense to enumerate (same `FREQUENT_SCHEDULE_TYPES` the agenda summarises). One lost interval is routine after a reboot or a wake, so two must pass; with no run record at all the answer is `unknown` |
 | A slot counts as missed only once it is 15 min past (`MISSED_FIRE_GRACE_SECONDS`) | Task Scheduler starts late; a machine waking from sleep starts very late |
 | **Any** run record near the slot counts as a fire | Including `skipped` — a cooldown no-op *did* fire, it just declined to do work — and a manual run that happened to cover the slot |
 | The window never reaches past `added_at`, nor past the oldest retained run when history is at its 20-run cap | A pruned record is not evidence of a missed fire |
 | A failed `schtasks` query reports `unknown`, never "missing" | One bad query must not flag every job. An unestablished fact gets its own state and is never folded into the passing *or* the failing one |
 
-**Surfaces.** `GET /api/jobs` decorates each row with a `coverage` object — `{state, detail, problems, missing_tasks, disabled_tasks, missed_count, missed_fires}`, where `state` is `ok` / `problem` / `unknown` / `exempt`. Only `problem` renders: a red **⚠ not firing** pill on the row's chip line, titled with the detail.
+**Surfaces.** `GET /api/jobs` decorates each row with a `coverage` object — `{state, detail, problems, missing_tasks, disabled_tasks, interactive_tasks, offset_pinned_tasks, missing_target_tasks, stale_target_tasks, missed_count, missed_fires}`, where `state` is `ok` / `problem` / `unknown` / `exempt`. Only `problem` renders: a red **⚠ not firing** pill on the row's chip line, titled with the detail.
 
 **Alerting** reuses the exact channels the failure path uses — global Pushover gated by `notify_on_failure`, per-job Telegram gated by `Job.alert_on_failure` — because a coverage problem is a job problem, not a new notification surface. A background tick in the webapp's lifespan re-scans on an interval (the whole point being that it does *not* depend on the Jobs tab being open); it is skipped entirely on a disposable instance (the e2e / verify-before-ship autoboot webapp, identified by `LAUNCHER_SESSION_HOST_PORT`) so a throwaway instance never pushes a real alert. Pings are de-duplicated through `webapp/jobs/coverage-alerts.json`: a job re-alerts only when its problem *signature* changes or its class's repeat interval has passed, and a job whose coverage recovers is dropped from the state so its next break alerts immediately.
 
@@ -918,6 +919,8 @@ The never-flag rules are the load-bearing half — a coverage check that cries w
 | --- | --- | --- | --- |
 | `task_missing` | 🕳️ *name* — Task Scheduler entry missing | `error` | 24 h |
 | `task_disabled` | 🚫 *name* — Task Scheduler entry disabled | `error` | 24 h |
+| `target_missing` | 🕳️ *name* — Task Scheduler target file missing | `error` | 24 h |
+| `target_stale` | 🧭 *name* — Task Scheduler entry runs an outdated command | `warning` | 24 h |
 | `offset_pinned_trigger` | 🕐 *name* — trigger pinned to a UTC offset (drifts at DST) | `warning` | 24 h |
 | `missed_fire` | 🕳️ *name* — scheduled run never fired | `error` | 24 h |
 | `principal_interactive` | 🔒 *name* — will not fire while logged out | `warning` | 7 d |

@@ -344,11 +344,11 @@ class TestUnestablishedHistory:
         result = cov.coverage_for(job, _states("\\AppLauncher\\demo"), now=NOW)
         assert result["state"] == cov.STATE_OK
 
-    def test_frequent_schedule_with_no_history_is_ok_not_unknown(self, runs_root):
-        """`minutes`/`hourly` skip the behavioural half entirely — no state."""
+    def test_frequent_schedule_with_no_history_is_unknown(self, runs_root):
+        """A dense cadence is no reason to claim a job with no record fires."""
         job = _daily_job(schedule=Schedule(type="minutes", every=5))
         result = cov.coverage_for(job, _states("\\AppLauncher\\demo"), now=NOW)
-        assert result["state"] == cov.STATE_OK
+        assert result["state"] == cov.STATE_UNKNOWN
 
 
 # ------------------------------------------------------------------ scan
@@ -690,6 +690,8 @@ class TestAlertTitles:
             cov.PROBLEM_TASK_DISABLED,
             cov.PROBLEM_PRINCIPAL_INTERACTIVE,
             cov.PROBLEM_OFFSET_PINNED_TRIGGER,
+            cov.PROBLEM_TARGET_MISSING,
+            cov.PROBLEM_TARGET_STALE,
             cov.PROBLEM_MISSED_FIRE,
         }
 
