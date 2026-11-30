@@ -20,7 +20,9 @@ app when it shares the repository's root commit (its origin URL, parsed, when on
 history). The candidates are ``<root>\\<app>``, every sibling ``<app>-*`` / ``<app>.*`` that is the
 same app (never a ``.bak-*`` or ``.incoming`` folder), and the checkout of whatever holds the
 app's port. The live copy is the one holding the port, else the one something runs from, else
-the most recently committed. A port held by anything that is not the same app is refused. A
+the most recently committed. A port held by anything that is not the same app is refused. A linked
+git worktree beside the install or holding the port is no install: never migrated from or renamed,
+and the run is refused while it holds the port or something runs from it alone. A
 ``<root>\\<app>`` that is another app's checkout is no candidate: nothing in it is stopped, it
 is renamed to its backup when the clone lands there, and the run is refused while something
 runs from it.
@@ -80,6 +82,9 @@ BACKUP_MARK = ".bak-"
 # scp-style remotes: user@host:owner/name, with no scheme and no drive letter before the colon.
 SCP_REMOTE = re.compile(r"^(?:[^@/\\]+@)?(?P<host>[^:/\\]{2,}):(?P<path>[^/\\].*)$")
 URL_REMOTE = re.compile(r"^[a-z][a-z0-9+.-]*://(?:[^@/]+@)?(?P<host>[^/:]+)(?::\d+)?/(?P<path>.+)$", re.IGNORECASE)
+# How a run refused over a linked worktree ends: what runs there may be the copy in use, which only the user knows.
+_STOP_IT_YOURSELF = ("nothing was stopped: stop it yourself, then run again, or use -MigrateFrom with that folder "
+                     "if it is the copy you use")
 
 
 def backup_path(folder: Path, today: datetime.date) -> Path:
@@ -193,6 +198,20 @@ def siblings(folder: Path, incoming: Path | None) -> list[Path]:
     return found
 
 
+def not_an_install(folder: Path, runner: Runner) -> str | None:
+    """Why ``folder`` is no install: it borrows another checkout's repository. None when it has its own."""
+    if not (folder / ".git").is_file():  # a linked worktree's .git is a file, never a directory
+        return None
+    dirs = (m.git(["rev-parse", "--git-dir", "--git-common-dir"], folder, runner) or "").splitlines()
+    if len(dirs) != 2:
+        return "git cannot say whether it is a linked worktree, so it is not taken for an install"
+    own, common = (folder / line for line in dirs)
+    if _same_folder(own, common):  # a submodule or a --separate-git-dir clone: a repository of its own
+        return None
+    repository = common.parent if common.name.casefold() == ".git" else common
+    return f"a linked git worktree of {repository.name}, not an install"
+
+
 def _commit_time(folder: Path, runner: Runner) -> int:
     stamp = m.git(["log", "-1", "--format=%ct"], folder, runner)
     return int(stamp) if stamp and stamp.isdigit() else 0
@@ -270,6 +289,12 @@ def _ports(candidates: list[Path], mig: Any) -> list[int]:
     return sorted(ports or {endpoint.port})
 
 
+def _runs_only_from(snap: Any, folder: Path, candidates: list[Path]) -> str:
+    """The PIDs that run from ``folder`` and from no candidate, so this run never stops them; "" for none."""
+    return ", ".join(str(p.pid) for p in m.processes_from(snap, folder, m.ancestors(snap, os.getpid()))
+                     if not any(m.runs_from(p, c) for c in candidates))
+
+
 def _holders(candidates: list[Path], ports: list[int], ref: Checkout, incoming: Path | None, snap: Any,
              report: Any, runner: Runner, why: dict[Path, str]) -> dict[Path, str] | None:
     """Which candidate holds which port, adding a same-app holder from elsewhere; None after a refusal."""
@@ -282,6 +307,10 @@ def _holders(candidates: list[Path], ports: list[int], ref: Checkout, incoming: 
             match = next((c for c in candidates if home is not None and _same_folder(home, c)), None)
             if match is None and home is not None:
                 ok, reason = same_app(read_checkout(home, runner), ref)
+                if ok and (tree := not_an_install(home, runner)) is not None:
+                    report.add("discover", "refused", f"port {port}", f"held by PID {pid} {exe} from {home.name}, "
+                               f"{tree}; {_STOP_IT_YOURSELF}")
+                    return None
                 if ok:
                     candidates.append(home)
                     why[home] = reason
@@ -314,13 +343,17 @@ def discover(folder: Path, incoming: Path | None, ref: Checkout, mig: Any, snap:
                        "the clone lands at its path")
     else:
         report.add("discover", "missing", folder.name, "no such folder: the clone lands there")
+    trees: dict[Path, str] = {}
     for sibling in siblings(folder, incoming):
         ok, reason = same_app(read_checkout(sibling, runner), ref)
-        if ok:
+        if not ok:
+            report.add("discover", "other app", sibling.name, f"left alone: {reason}")
+        elif (tree := not_an_install(sibling, runner)) is not None:
+            trees[sibling] = tree
+            report.add("discover", "worktree", sibling.name, f"left alone: {tree}")
+        else:
             candidates.append(sibling)
             why[sibling] = reason
-        else:
-            report.add("discover", "other app", sibling.name, f"left alone: {reason}")
     if snap is None:
         report.add("discover", m.UNKNOWN, "processes", "could not list processes and ports, so the live copy "
                    "cannot be told")
@@ -333,6 +366,11 @@ def discover(folder: Path, incoming: Path | None, ref: Checkout, mig: Any, snap:
         report.add("discover", "refused", folder.name, f"no copy of this app in {folder.parent}: nothing to "
                    "migrate from")
         return None
+    for path, tree in trees.items():
+        if pids := _runs_only_from(snap, path, candidates):
+            report.add("discover", "refused", path.name, f"PID {pids} runs from it, and it is {tree}; "
+                       f"{_STOP_IT_YOURSELF}")
+            return None
     mine = m.ancestors(snap, os.getpid())
     running = {c: f"PID {procs[0].pid} runs from it" for c in candidates
                if (procs := m.processes_from(snap, c, mine))}
@@ -418,12 +456,10 @@ def _guard_other(other: Path, candidates: list[Path], report: Any, snap: Any) ->
     """Whether another app's folder can be moved aside: this run stops only the app's own copies, so nothing
     else may run from it. Asked before anything stops, since its rename comes after the stop.
     """
-    running = [p for p in m.processes_from(snap, other, m.ancestors(snap, os.getpid()))
-               if not any(m.runs_from(p, c) for c in candidates)]
+    running = _runs_only_from(snap, other, candidates)
     if running:
-        report.add("guard", "refused", other.name, "another app runs from it (PID "
-                   + ", ".join(str(p.pid) for p in running) + "), so it cannot be renamed; nothing was stopped: "
-                   "stop it yourself, then run again")
+        report.add("guard", "refused", other.name, f"another app runs from it (PID {running}), so it cannot be "
+                   "renamed; nothing was stopped: stop it yourself, then run again")
     return not running
 
 

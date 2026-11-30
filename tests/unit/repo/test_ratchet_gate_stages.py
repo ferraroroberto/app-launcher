@@ -90,7 +90,7 @@ def _stage(name: str) -> str:
                     "tests/test_a.py": "from src import ports\n\nPLATFORMS = ('win32', 'darwin')\n"}, 0,
      ["STAGE-PASSED"]),
     ("install_standard", {"src/installer_migrate.py": "def broken(:\n", "src/installer_declaration.py": "x = 1\n",
-                          ".ratchets/install-standard.json": _NO_HITS}, 1,
+                          "src/ports_scan.py": "x = 1\n", ".ratchets/install-standard.json": _NO_HITS}, 1,
      ["install standard ratchet NOT CONFIRMED ("]),
     ("install_standard", {"docs/install.md": "## Install\n", ".ratchets/install-standard.json": _NO_HITS}, 1,
      ["install standard ratchet failed", "[installer-vendored] src/installer.py", "## Migrate"]),

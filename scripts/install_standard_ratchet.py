@@ -10,9 +10,9 @@ does not already list.
 
 The rules (docs/install-standard-ratchet.md):
 
-  * `installer-vendored` -- one of the four installer modules
+  * `installer-vendored` -- one of the five installer modules
     (`src/installer.py`, `src/installer_migrate.py`, `src/installer_declaration.py`,
-    `src/installer_inplace.py`)
+    `src/installer_inplace.py`, `src/ports_scan.py`)
     is missing, is not declared under its manifest key in `[vendored]`, or its
     content is not the content this copy of the ratchet was released with,
     which is the scaffold's current one: the ratchet and the installer are
@@ -21,16 +21,17 @@ The rules (docs/install-standard-ratchet.md):
   * `migrate-table` -- `[install.migrate]` (with `[install.endpoint]`) is absent
     or does not parse. It is parsed by the repo's own `src/installer_migrate.py`,
     the code `setup.bat -MigrateFrom` runs, so the check and the installer can
-    never disagree; with it or its `src/installer_declaration.py` missing the
-    table cannot be parsed and is a hit.
+    never disagree; with it, its `src/installer_declaration.py` or its
+    `src/ports_scan.py` missing the table cannot be parsed and is a hit.
   * `playbook-sections` -- the playbook is missing, or lacks an `## Install`,
     `## Update` or `## Migrate` heading (outside code fences). Other sections
     (Uninstall, Execution policy) are allowed.
   * `setup-flags` -- `setup.bat` is missing, or does not offer one of the
     migrate entry points the playbook names (`ENTRY_POINTS`): `-Replace` and
-    `-InPlace` need a line testing the argument and a line running
-    `installer_inplace.py`; `-MigrateFrom` needs `%*` passed on to
-    `installer.py`. Comment lines offer nothing. The file is read, never run.
+    `-InPlace` need a line testing the argument, a line running
+    `installer_inplace.py` and a `copy` line for each module that run stages
+    (`STAGED`); `-MigrateFrom` needs `%*` passed on to `installer.py`.
+    Comment lines offer nothing. The file is read, never run.
 
 Opt-in, per adopter, in its own `.fleet.toml`:
 
@@ -100,12 +101,18 @@ EXIT_PASS, EXIT_RISE, EXIT_CONFIG, EXIT_NOT_CONFIRMED = 0, 1, 2, 3
 INSTALLER: dict[str, tuple[str, str]] = {
     "installer": ("src/installer.py", "44daf3cf0ebbbdf72d0597259dcf55d066aebac42b4b0ce34be169b99b90c5b2"),
     "installer_migrate": ("src/installer_migrate.py",
-                          "c41faeff05e639c793ea448d93221eb9934850fd4b2f9f4b2986078b39aaeb0b"),
+                          "052ee88859d51ded48fc84fd1b48f2aa15227a33b6197bf67ab0ef073ea1f24b"),
     "installer_declaration": ("src/installer_declaration.py",
-                              "bc4324f433e465d4e97e6d2ae7de9766a0030cb7d6fa9ca68610db621eada42c"),
+                              "577ab5d98710636012fc9f08bfaba25147774ad00ff0875598fbd874c09059a2"),
     "installer_inplace": ("src/installer_inplace.py",
-                          "156f88db3aabb0b633014be0042744c35f4ee80c6ba4f15e0af043a10aa49ce8"),
+                          "2d7ed46c1bc51e258741cf3b339922afed6c84519970fa96935856cfb6e10e85"),
+    "ports_scan": ("src/ports_scan.py", "8b63024e5cb27586995b5752061694114237376d63fb5e29c756b04d6c3da258"),
 }
+
+# The modules `-Replace` and `-InPlace` run from a temporary folder: setup.bat copies each one there.
+STAGED: tuple[str, ...] = ("installer_migrate", "installer_declaration", "installer_inplace", "ports_scan")
+# The modules `installer_migrate.py` loads from beside itself: without one it does not load.
+LOADED: tuple[str, ...] = ("installer_declaration", "ports_scan")
 
 # The playbook's migrate entry points and how a setup.bat offers each. "branch": it tests its
 # arguments for the flag and runs installer_inplace.py, because that run renames the folder it
@@ -211,8 +218,8 @@ def _load_migrate(root: Path) -> ModuleType | None:
     if not path.is_file():
         return None
     name = "_install_standard_installer_migrate"
-    # It loads its sibling installer_declaration.py by this name: never reuse another repo's copy.
-    sibling = sys.modules.pop("installer_declaration", None)
+    # It loads its siblings by these names: never reuse another repo's copy.
+    siblings = {loaded: sys.modules.pop(loaded, None) for loaded in LOADED}
     try:
         spec = importlib.util.spec_from_file_location(name, path)
         assert spec is not None and spec.loader is not None
@@ -222,9 +229,10 @@ def _load_migrate(root: Path) -> ModuleType | None:
             spec.loader.exec_module(module)
         finally:
             sys.modules.pop(name, None)
-            sys.modules.pop("installer_declaration", None)
-            if sibling is not None:
-                sys.modules["installer_declaration"] = sibling
+            for loaded, previous in siblings.items():
+                sys.modules.pop(loaded, None)
+                if previous is not None:
+                    sys.modules[loaded] = previous
     # A missing sibling module ends the load with SystemExit, its setup.bat message.
     except (Exception, SystemExit) as exc:  # noqa: BLE001 -- any failure to load is "could not check", never a pass
         raise NotConfirmed(f"{path.name} does not load: {type(exc).__name__}: {exc}") from exc
@@ -235,9 +243,10 @@ def _load_migrate(root: Path) -> ModuleType | None:
 
 def check_migrate(root: Path, data: dict[str, Any]) -> dict[str, str]:
     """`migrate-table` hits: {hit key: why}."""
-    declaration = INSTALLER["installer_declaration"][0]
-    if not (root / declaration).is_file():
-        return {"migrate-table": f"{declaration} is missing, so [install.migrate] cannot be parsed"}
+    for key in LOADED:
+        rel = INSTALLER[key][0]
+        if not (root / rel).is_file():
+            return {"migrate-table": f"{rel} is missing, so [install.migrate] cannot be parsed"}
     module = _load_migrate(root)
     if module is None:
         return {"migrate-table": "src/installer_migrate.py is missing, so [install.migrate] cannot be parsed"}
@@ -282,7 +291,9 @@ def _offers(code: list[str], flag: str, how: str) -> bool:
         return any("installer.py" in line.lower() and "%*" in line for line in code)
     quoted = re.escape(f'"{flag}"')
     tests = re.compile(rf"\bif\b.*(?:==\s*{quoted}|{quoted}\s*==)", re.IGNORECASE)
-    return any(tests.search(line) for line in code) and any("installer_inplace.py" in line.lower() for line in code)
+    staged = all(any("copy " in line.lower() and f"{key}.py" in line.lower() for line in code) for key in STAGED)
+    return (staged and any(tests.search(line) for line in code)
+            and any("installer_inplace.py" in line.lower() for line in code))
 
 
 def check_setup(root: Path, setup: str) -> dict[str, str]:
