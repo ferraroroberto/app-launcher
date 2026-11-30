@@ -236,6 +236,8 @@ export function renderSettingsValues() {
     ? joined(providers.map(function (p) { return USAGE_PROVIDER_LABELS[p] || p; }))
     : 'None');
   setValue('launch', launchValue(cfg));
+  const calendars = (cfg.life_os_calendar_write_ids || []).length;
+  setValue('life-os-calendars', calendars ? plural(calendars, 'calendar', 'calendars') : 'None');
   Object.keys(AGENT_SUMMARY).forEach(function (id) {
     setValue('agent-' + id, cfg[id] ? AGENT_SUMMARY[id](cfg[id]) : '');
   });

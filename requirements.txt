@@ -42,6 +42,12 @@ pyte>=0.8.2
 # without a fresh --user-data-dir profile).
 pywin32>=306; sys_platform == "win32"
 
+# Google Calendar, for Settings > Life OS: the vendored src/google_oauth imports
+# them only when it builds a real client, so the tests need none of them.
+google-api-python-client>=2.100
+google-auth-httplib2>=0.2
+google-auth-oauthlib>=1.2
+
 # WebAuthn passkey gate for the interactive terminal
 webauthn>=2.0
 

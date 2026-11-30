@@ -129,6 +129,10 @@ webkit_budget_check = { src = "scripts/tools/webkit_budget_check.py", sha = "48d
 fleet_glossary = { src = "docs/fleet-glossary.md", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "docs/fleet-glossary.md" }
 glossary_ratchet = { src = "scripts/glossary_ratchet.py", sha = "dae54909419be4d63b1aca69552535eed3187073", dest = "scripts/glossary_ratchet.py" }
 ports_scan = { src = "src/ports_scan.py", sha = "4f51d319233ea852caf998a752920a968bc19c20", dest = "src/ports_scan.py" }
+fleet_root = { src = "src/fleet_root.py", sha = "dc6611352ed9a7a886515c3f49d84f7e31683784", dest = "src/fleet_root.py" }
+google_oauth = { src = "src/google_oauth", sha = "9852305062efd6eefc67a0fe798deecf5e709bcb", dest = "src/google_oauth" }
+google_connection_routes = { src = "src/google_connection_routes.py", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "src/google_connection_routes.py" }
+google-connection = { src = "app/webapp/static/_vendored/google-connection", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "app/webapp/static/_vendored/google-connection" }
 
 # ---------------------------------------------------------------------------
 # [install] -- what setup.bat declares to the vendored installer
@@ -378,6 +382,8 @@ allow_refs = [
   # Another repo's files, named as pointers (fleet-config's chief skill, life-os's
   # Claude settings).
   ".claude/skills/chief/SKILL.md", ".claude/settings.json",
+  # life-os's calendar helper folder, where its Google sign-in command runs.
+  ".claude/skills/_shared/calendar",
 ]
 
 # ---------------------------------------------------------------------------

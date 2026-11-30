@@ -1858,6 +1858,7 @@ surfaces:
       - "Agents: Launch defaults and Chief"
       - "Sessions: Open in a new window switch, Window browser (Chrome, Edge, Default) and Open in Chat switch"
       - "Life OS: Refresh skills on resume switch"
+      - "Google Calendar: the Google connection group, Writable calendars, and the Skills create events and Skills delete events switches (both off by default)"
       - "Dictation: Auto-stop (Off, 2 s, 3 s, 5 s)"
       - "Connections: Telegram, Context filter, Fleet scope, Inspiration, API tokens"
       - "This PC: Folders, Passkeys, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed and Prevent lock switches"
@@ -1879,6 +1880,10 @@ surfaces:
         via: Launch defaults
       - to: settings.chief
         via: Chief
+      - to: settings.google
+        via: the Google Calendar group
+      - to: settings.life-os-calendars
+        via: Writable calendars
       - to: settings.channels
         via: Telegram
       - to: settings.context-filter
@@ -2043,6 +2048,51 @@ surfaces:
       - the savings recorded
     states:
       - No savings recorded yet
+
+  - id: settings.google
+    area: settings
+    title: Google connection group
+    root: data-surface
+    reach:
+      - Settings › Google Calendar
+    holds:
+      - "one row for the Life OS Google Calendar sign-in: Connected, or a Missing, Expired or Unknown chip"
+    does:
+      - a tap opens the connection's detail sheet
+      - Google is asked each time Settings opens, never on a poll
+    states:
+      - Checking… while an answer is awaited, when the row opens nothing
+      - Unknown when the state could not be read; it never reads Connected
+    links:
+      - to: settings.google-detail
+        via: the connection row
+
+  - id: settings.google-detail
+    area: settings
+    title: Google connection sheet
+    root: data-surface
+    reach:
+      - Settings › Google Calendar › the connection row
+    holds:
+      - Status, the masked account, Permissions and Last used
+      - when not connected, the reason and the command that reconnects it
+    states:
+      - Not known for any value that could not be read
+
+  - id: settings.life-os-calendars
+    area: settings
+    title: Writable calendars sheet
+    root: data-surface
+    reach:
+      - Settings › Google Calendar › Writable calendars
+    holds:
+      - one switch per calendar the Google account can write to, the primary one first
+    does:
+      - a switch saves at once; skills write only to the calendars that are on
+    states:
+      - Reading your calendars while the list is awaited
+      - why the list could not be read, with Retry; picked calendars stay listed so they can be turned off
+      - Google lists no calendar this account can write to
 
   - id: settings.fleet-scope
     area: settings

@@ -238,6 +238,12 @@ class WebappConfig:
     # A resumed Life OS conversation re-reads its skill's instructions when
     # they changed since it last loaded them (src/life_os/skill_refresh.py).
     life_os_refresh_skill_instructions: bool = True
+    # Settings > Life OS > Google Calendar. The life-os calendar helper reads these
+    # three keys from this file: both switches are off and no calendar is writable
+    # unless the value reads as exactly what it should.
+    life_os_calendar_allow_create: bool = False
+    life_os_calendar_allow_delete: bool = False
+    life_os_calendar_write_ids: list = field(default_factory=list)
     dictation_auto_stop_seconds: int = DEFAULT_DICTATION_AUTO_STOP_SECONDS
     # Root of the fleet-config checkout. The Board, sessions, Life OS conversations and
     # the fleet-chief ensure path read their hooks, state and scripts from it.

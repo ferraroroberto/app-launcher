@@ -23,7 +23,7 @@ Five tabs, plus **Settings** behind the **⚙ gear** in every page header:
 - **Coding** — launch a coding agent (Claude Code, Codex CLI, Antigravity CLI, GitHub Copilot CLI, Pi or Grok Build) in a project folder, as a live terminal or detached. The tab also carries the Sessions list, the Usage card, per-project git state (dirty, ahead/behind, Pull and Sync all), favorites and the project menu; the Usage card's ⋮ menu opens **History**, a progress dashboard of what the fleet shipped (lines, PRs, issues) and the tokens spent; a running session opens in the **Terminal ⇄ Chat** session view.
 - **Apps** — the registered Streamlit / FastAPI / tunnel / tray launchers, plus a Port-listeners panel with one-tap smart-kill.
 - **Jobs** — one-shot Python scripts and scheduled jobs, fired from the phone, the Stream Deck or Task Scheduler through one shared trigger surface.
-- **Life OS** — one row per [`life-os`](https://github.com/ferraroroberto/life-os) skill, its conversations, the weekly recap and Telegram channels.
+- **Life OS** — one row per [`life-os`](https://github.com/ferraroroberto/life-os) skill, its conversations, the weekly recap, Telegram channels and what skills may do on Google Calendar.
 - **Board** — a read-only kanban of what needs you now across the fleet, owner checks (work to validate, steps owed before a start) included, plus the **Ideas** card, where the daily inspiration scan's ideas are filed or dropped through the chief.
 
 Every behaviour, per tab, is in [docs/features.md](docs/features.md); the deep references are [Session view](docs/session-view.md), [Jobs tab](docs/jobs-tab.md) and [Board](docs/board.md).

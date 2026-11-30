@@ -170,7 +170,8 @@ async def _power_payloads() -> Dict[str, Any]:
 
 def _preferences_payload(cfg: WebappConfig) -> Dict[str, Any]:
     """Settings > Sessions, Life OS and Dictation: the browser a session window opens in,
-    the skill refresh switch and the quiet seconds that end a dictation take (0 = off).
+    the skill refresh switch, what skills may do on Google Calendar (all off by default)
+    and the quiet seconds that end a dictation take (0 = off).
     Also the Prevent lock switch (off by default), the stored value only, and
     Local hub's address (empty = off) with the one its one-tap button fills."""
     return {
@@ -179,6 +180,9 @@ def _preferences_payload(cfg: WebappConfig) -> Dict[str, Any]:
         "prevent_lock": cfg.prevent_lock,
         "mirror_browser": cfg.mirror_browser,
         "life_os_refresh_skill_instructions": cfg.life_os_refresh_skill_instructions,
+        "life_os_calendar_allow_create": cfg.life_os_calendar_allow_create,
+        "life_os_calendar_allow_delete": cfg.life_os_calendar_allow_delete,
+        "life_os_calendar_write_ids": cfg.life_os_calendar_write_ids,
         "dictation_auto_stop_seconds": cfg.dictation_auto_stop_seconds,
     }
 
@@ -354,6 +358,8 @@ _SWITCH_KEYS = (
     "chief_weekly_proposals",
     "grokbot_enabled",
     "life_os_refresh_skill_instructions",
+    "life_os_calendar_allow_create",
+    "life_os_calendar_allow_delete",
     "grok_auto_switch",
     "process_auto_restart",
     "prevent_lock",
@@ -401,6 +407,9 @@ _PATCH_KEYS = frozenset({
     "chief_weekly_proposals",
     "grokbot_enabled",
     "life_os_refresh_skill_instructions",
+    "life_os_calendar_allow_create",
+    "life_os_calendar_allow_delete",
+    "life_os_calendar_write_ids",
     "dictation_auto_stop_seconds",
     "claude_model",
     "claude_effort",
@@ -458,6 +467,14 @@ def _guard_private_lan_patch(
         )
 
 
+def _checked_calendar_ids(raw: Any) -> List[str]:
+    """The writable calendar ids, trimmed and once each, or a 400: skills write
+    only to what is listed here, so a malformed list is refused, never guessed."""
+    if not isinstance(raw, list) or not all(isinstance(i, str) for i in raw):
+        raise HTTPException(status_code=400, detail="life_os_calendar_write_ids must be a list of ids")
+    return list(dict.fromkeys(i.strip() for i in raw if i.strip()))
+
+
 def _refuse_mistyped_scalars(patch: Dict[str, Any]) -> None:
     """A 400 for a whole-number setting that is not an int (the large-file limit
     and the chief's minutes and seconds) or a switch that is not a real boolean:
@@ -503,12 +520,12 @@ async def patch_config(request: Request) -> Dict[str, Any]:
     for key in ("coding_hidden_agents", "hidden_models"):
         if key in patch:
             patch[key] = [str(p).strip() for p in (patch[key] or []) if str(p).strip()]
-    if "launch_presets" in patch:
-        patch["launch_presets"] = _checked_presets(patch["launch_presets"])
+    for key, checked in (("launch_presets", _checked_presets), ("usage_providers", _checked_usage_providers),
+                         ("life_os_calendar_write_ids", _checked_calendar_ids)):
+        if key in patch:
+            patch[key] = checked(patch[key])
     if "llm_hub_url" in patch:
         patch["llm_hub_url"] = await _checked_hub_url(patch["llm_hub_url"])
-    if "usage_providers" in patch:
-        patch["usage_providers"] = _checked_usage_providers(patch["usage_providers"])
     # The threshold is a whole percent. A bool is an int in Python
     # and a float would be silently truncated, so both are refused here;
     # the range itself is _validate's, which words the 400.

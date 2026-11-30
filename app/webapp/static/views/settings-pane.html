@@ -136,6 +136,33 @@
       </div>
       <p id="lifeOsRefreshSkillHelp" class="field-help settings-footnote">When a skill's instructions changed since a conversation last loaded them, resuming it first asks the agent to re-read them. Off, a resume reopens the conversation exactly as it was.</p>
 
+      <!-- Google Calendar: what Life OS skills may do with it. The first card is
+           the vendored connection row (it builds its own rows and sheet, and
+           asks Google only when Settings opens); the second is the calendars
+           skills may write to and the two switches the life-os helper reads.
+           life-os-calendar.js owns both. -->
+      <h2 id="lifeOsCalendarTitle" class="settings-overline">Google Calendar</h2>
+      <section class="card settings-group" id="googleConnection" aria-labelledby="lifeOsCalendarTitle" data-surface="settings.google"></section>
+      <div class="card settings-group">
+        <button type="button" class="settings-row" data-sheet="lifeOsCalendarsSheet" data-track="settings.life-os-calendars" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-clipboard-list"></use></svg>
+          <span class="settings-row-label">Writable calendars</span>
+          <span class="settings-row-value" data-settings-value="life-os-calendars"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <div class="settings-row settings-row--inline">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+          <span class="settings-row-label">Skills create events</span>
+          <button type="button" id="lifeOsCalendarCreateToggle" data-track="settings.life-os-calendar-create" class="toggle" role="switch" aria-checked="false" aria-label="Allow skills to create events" aria-describedby="lifeOsCalendarHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </div>
+        <div class="settings-row settings-row--inline">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-trash-2"></use></svg>
+          <span class="settings-row-label">Skills delete events</span>
+          <button type="button" id="lifeOsCalendarDeleteToggle" data-track="settings.life-os-calendar-delete" class="toggle" role="switch" aria-checked="false" aria-label="Allow skills to delete events they created" aria-describedby="lifeOsCalendarHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </div>
+      </div>
+      <p id="lifeOsCalendarHelp" class="field-help settings-footnote">Allow skills to create events, and to delete events they created. Off until you turn them on; a skill asks for your OK each time and writes only to the calendars you pick. Run a reconnect command from your life-os folder.</p>
+
       <!-- Dictation: the quiet after speech that ends a take by itself
            (voice-autostop.js). One segmented track, saved as it changes. -->
       <h2 class="settings-overline">Dictation</h2>
