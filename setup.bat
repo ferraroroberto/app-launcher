@@ -17,9 +17,11 @@ REM                         in a fresh clone: copy this PC's declared files from
 REM                         an existing install, install, start, verify
 REM    setup.bat -Replace <install> [-WhatIf] [-Json]
 REM                         in a fresh clone beside an install of any age:
-REM                         stop the install, rename it to
-REM                         <install>.bak-YYYYMMDD-N, move this clone to its
-REM                         path, migrate from the backup
+REM                         find the copy that runs (a suffixed sibling or
+REM                         the port's holder included), stop every copy,
+REM                         rename <install> to <install>.bak-YYYYMMDD-N,
+REM                         move this clone to its path, migrate from the
+REM                         live copy
 REM    setup.bat -InPlace [-WhatIf] [-Json]
 REM                         the same from the install itself: clone its origin
 REM                         to <folder>.incoming first
@@ -83,10 +85,23 @@ REM  batch looks the file up again, which fails with exit code 1 once -Replace
 REM  has renamed it away, so (goto) first leaves this batch, then cmd /c exit
 REM  sets the code. The current folder is %TEMP%, not the stage, so nothing
 REM  holds the stage open when it is removed.
-set "STAGE=%TEMP%\setup-inplace-%RANDOM%%RANDOM%"
-mkdir "%STAGE%" || exit /b 1
+REM  cmd.exe seeds RANDOM from the clock in seconds, so runs started in the same
+REM  second draw the same name. mkdir succeeds for one of them only and so claims
+REM  the folder; the others count on to a name of their own.
+set "STAGE_BASE=%TEMP%\setup-inplace-%RANDOM%%RANDOM%"
+set "STAGE=%STAGE_BASE%"
+set "STAGE_TRY=1"
+:claim_stage
+mkdir "%STAGE%" 2>nul && goto :staged
+set /a STAGE_TRY+=1
+set "STAGE=%STAGE_BASE%-%STAGE_TRY%"
+if %STAGE_TRY% leq 100 goto :claim_stage
+goto :no_stage
+
+:staged
 copy /y "%SCRIPT_DIR%src\installer_migrate.py" "%STAGE%\" >nul || goto :stage_failed
 copy /y "%SCRIPT_DIR%src\installer_declaration.py" "%STAGE%\" >nul || goto :stage_failed
+copy /y "%SCRIPT_DIR%src\ports_scan.py" "%STAGE%\" >nul || goto :stage_failed
 copy /y "%SCRIPT_DIR%src\installer_inplace.py" "%STAGE%\" >nul || goto :stage_failed
 cd /d "%TEMP%"
 if defined REPLACE goto :replace
@@ -97,6 +112,10 @@ if defined REPLACE goto :replace
 
 :stage_failed
 rmdir /s /q "%STAGE%"
+exit /b 1
+
+:no_stage
+echo ERROR: could not create a folder for this run under "%TEMP%"; nothing was changed. Check that it exists and can be written, then run setup.bat again.
 exit /b 1
 
 :no_replace_target

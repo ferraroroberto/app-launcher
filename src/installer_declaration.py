@@ -3,15 +3,18 @@
 Vendored verbatim (manifest key ``installer_declaration``), beside ``src/installer_migrate.py``,
 which loads it by path from its own folder and re-exports every name, so callers read
 ``installer_migrate.parse_migration`` and the rest. Stdlib only, no side effects: it only
-parses the declaration and resolves the port this PC's config sets (schema: project-scaffolding
+parses the declaration and resolves what it names on this PC: the port the config sets, the
+URLs that ask the endpoint and the root of the ``shared`` folders (schema: project-scaffolding
 ``docs/installer.md``).
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
-from dataclasses import dataclass, field
+import sys
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -19,6 +22,9 @@ DEFAULT_START = ["tray.bat", "--restart"]
 DEFAULT_VERSION_PATH = "/api/version"
 DEFAULT_PORT_KEY = "port"
 SHARED_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
+DATA_ROOT_ENV = "FLEET_DATA_ROOT"
+# no-drive-path-exempt: the fleet-wide runtime-data root is one fixed, documented location (src/runtime_data.py)
+WINDOWS_DATA_ROOT = Path("C:/sqlite")
 
 
 @dataclass
@@ -118,6 +124,29 @@ def local_port(root: Path, endpoint: Endpoint) -> tuple[int | None, str]:
         return _port(value), f"{name} {endpoint.port_key}"
     except ValueError:
         return None, f"{name} {endpoint.port_key} is not a TCP port"
+
+
+def endpoint_schemes(endpoint: Endpoint) -> list[Endpoint]:
+    """The declared scheme, then the other one, so a PC that serves plain http (or https) still answers.
+
+    The other https is asked with any certificate accepted: the host is always 127.0.0.1.
+    """
+    other = "https" if endpoint.scheme == "http" else "http"
+    return [endpoint, replace(endpoint, scheme=other, self_signed=other == "https")]
+
+
+def endpoint_url(endpoint: Endpoint) -> str:
+    return f"{endpoint.scheme}://127.0.0.1:{endpoint.port}{endpoint.version_path}"
+
+
+def data_root() -> Path:
+    """The fleet runtime-data root, resolved as ``src/runtime_data.py`` resolves it."""
+    override = os.environ.get(DATA_ROOT_ENV, "").strip()
+    if override:
+        return Path(override)
+    if sys.platform == "win32":
+        return WINDOWS_DATA_ROOT
+    return Path(os.environ.get("XDG_DATA_HOME", "").strip() or Path.home() / ".local" / "share") / "sqlite"
 
 
 def parse_migration(data: dict[str, Any] | str) -> Migration:
