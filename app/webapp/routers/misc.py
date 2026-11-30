@@ -542,7 +542,7 @@ async def probe_ports(request: Request) -> Dict[str, Any]:
 async def kill_port(port: int) -> Dict[str, Any]:
     if port < 1 or port > 65535:
         raise HTTPException(status_code=400, detail="port out of range")
-    # The same psutil scan as the probe, plus the kills: off the loop.
+    # The same listener scan as the probe, plus the kills: off the loop.
     found = await run_on(APP_PROBES, listener_pids, port)
     if found is None:
         raise HTTPException(

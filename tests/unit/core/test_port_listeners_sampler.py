@@ -17,6 +17,7 @@ import pytest
 
 from src.diagnostics import PortOwner
 from src.ports.listeners import ListenerSampler
+from src.ports_scan import Reason, ScanUnknown
 from src.request_timing import TimedExecutor
 
 
@@ -227,6 +228,17 @@ async def test_a_failed_scan_reads_unknown_error_and_recovers(pool, clock):
     clock.now += sampler.tick_s + 1.0
     await sampler.tick_once()
     assert sampler.read().state == "ok"
+
+
+async def test_a_scan_that_could_not_see_reads_unknown_with_why(pool, clock):
+    sampler = _sampler(lambda: ScanUnknown(Reason.PARTIAL, "1 port with no visible owner"), pool, clock)
+    sampler.read()
+    await _scanned(sampler)
+
+    reading = sampler.read()
+    assert (reading.state, reading.reason, reading.owners) == ("unknown", "error", None)
+    assert reading.detail == "partial: 1 port with no visible owner"
+    await _scanned(sampler)
 
 
 async def test_an_old_list_reads_stale_not_current(pool, clock):

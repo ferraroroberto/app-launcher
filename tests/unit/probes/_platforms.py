@@ -15,6 +15,8 @@ from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 import psutil
 
+from src.ports_scan import ScanResult, scan_listeners
+
 
 @dataclass(frozen=True)
 class Platform:
@@ -157,6 +159,27 @@ class Machine:
             for p in self.procs
             for ip, port in p.listens
         ]
+
+    def run(self, argv: Sequence[str], timeout: float) -> SimpleNamespace:
+        """The listener scan's commands. The socket table names every listener; ``lsof``
+        skips the sockets of a process whose owner is hidden."""
+        rows = [(f"[{ip}]" if ":" in ip else ip, port, p) for p in self.procs for ip, port in p.listens]
+        if argv[0] == "lsof":
+            out = [f"p{p.pid}\nf3\nn{host}:{port}" for host, port, p in rows if not p.owner_hidden]
+        elif argv[0] == "ss":
+            out = ["State Recv-Q Send-Q Local Address:Port Peer Address:Port"]
+            out += [f"LISTEN 0 128 {host}:{port} 0.0.0.0:*" for host, port, _ in rows]
+        elif self.platform.sys_platform == "darwin":
+            out = ["Proto Recv-Q Send-Q  Local Address  Foreign Address  (state)"]
+            out += [f"tcp4 0 0 {host.strip('[]')}.{port} *.* LISTEN" for host, port, _ in rows]
+        else:
+            out = ["  Proto  Local Address  Foreign Address  State  PID"]
+            out += [f"  TCP  {host}:{port}  0.0.0.0:0  LISTENING  {p.pid}" for host, port, p in rows]
+        stdout = "".join(f"{line}\n" for line in out)  # an empty lsof answer prints nothing
+        return SimpleNamespace(returncode=0, stdout=stdout, stderr="")
+
+    def scan_listeners(self, port: Optional[int] = None) -> ScanResult:
+        return scan_listeners(port, runner=self.run, platform=self.platform.sys_platform)
 
     def process_iter(self, attrs: Optional[Sequence[str]] = None) -> List[Proc]:
         """Like psutil, an attribute that is refused arrives in ``info`` as ``None``."""

@@ -71,12 +71,15 @@ def test_agents_are_counted_by_the_platforms_image_name(monkeypatch, platform):
 
 @pytest.mark.parametrize(
     "platform, expected",
-    [(WINDOWS, "not listening"), (MACOS, "unknown"), (LINUX, "not listening")],
+    [(WINDOWS, "pid 1"), (MACOS, "unknown"), (LINUX, "unknown")],
     ids=PLATFORM_IDS,
 )
-def test_a_listener_line_says_unknown_where_the_scan_is_refused(monkeypatch, platform, expected):
-    machine = Machine(platform, Proc(1, denied=frozenset({"net_connections"})))
+def test_a_listener_line_says_unknown_where_the_owner_is_hidden(monkeypatch, platform, expected):
+    # Windows names every user's pid, so only the other two can hide one.
+    hidden = platform is not WINDOWS
+    machine = Machine(platform, Proc(1, listens=[("0.0.0.0", 8445)], owner_hidden=hidden))
     monkeypatch.setattr(diagnostics, "psutil", machine)
+    monkeypatch.setattr(diagnostics, "scan_listeners", machine.scan_listeners, raising=False)
     assert expected in snapshot._listener_line("webapp", 8445)
 
 
