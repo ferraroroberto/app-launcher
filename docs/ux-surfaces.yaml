@@ -1254,7 +1254,7 @@ surfaces:
       - a row opens that job's sheet
       - the header opens the 7-day Schedule sheet
     states:
-      - loading, and an empty line when nothing is scheduled
+      - loading (three dash rows from the first paint), and an empty line when nothing is scheduled
     links:
       - to: jobs.job-sheet
         via: a row

@@ -22,7 +22,11 @@
       <!-- Next up (#1438, the Jobs tab's glance card): the next three fires
            without a tap, each opening its job's sheet. The header opens the
            whole 7-day agenda in a sheet. jobs-agenda.js fetches it once per
-           visit to the tab. -->
+           visit to the tab.
+           The three pending rows are markup, not script: the Jobs view is
+           imported on the tab's first open, after the card is on screen, and
+           the card must not grow when it lands. They are inert and hidden
+           from a reader; the list says it is busy instead. -->
       <section id="jobsNextUpCard" class="card jobs-next-card" data-surface="jobs.next-up" data-state="loading" aria-labelledby="jobsNextUpTitle">
         <h3 id="jobsNextUpTitle" class="card-title jobs-next-title">
           <button type="button" id="jobsAgendaOpen" data-track="jobs-agenda" class="jobs-next-head" aria-haspopup="dialog"
@@ -32,7 +36,11 @@
             <span class="drill-row-chevron" aria-hidden="true">›</span>
           </button>
         </h3>
-        <ul id="jobsNextUpList" class="card-list action-rows" aria-label="Next fires"></ul>
+        <ul id="jobsNextUpList" class="card-list action-rows" aria-label="Next fires" aria-busy="true">
+          <li class="action-row jobs-fire-row is-pending" aria-hidden="true"><div class="action-row-main is-inert has-avatar"><span class="jobs-fire-time">–</span><span class="action-row-text"><span class="action-row-title">–</span><span class="action-row-meta"><span class="action-row-meta-text">–</span></span></span></div></li>
+          <li class="action-row jobs-fire-row is-pending" aria-hidden="true"><div class="action-row-main is-inert has-avatar"><span class="jobs-fire-time">–</span><span class="action-row-text"><span class="action-row-title">–</span><span class="action-row-meta"><span class="action-row-meta-text">–</span></span></span></div></li>
+          <li class="action-row jobs-fire-row is-pending" aria-hidden="true"><div class="action-row-main is-inert has-avatar"><span class="jobs-fire-time">–</span><span class="action-row-text"><span class="action-row-title">–</span><span class="action-row-meta"><span class="action-row-meta-text">–</span></span></span></div></li>
+        </ul>
         <div id="jobsNextUpState" class="empty-state" hidden></div>
       </section>
 
