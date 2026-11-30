@@ -70,6 +70,7 @@
 /src/login_lockout.py
 /src/notify
 /src/password.py
+/src/ports_scan.py
 /src/request_timing.py
 /src/runtime_data.py
 /src/self_restart.py
