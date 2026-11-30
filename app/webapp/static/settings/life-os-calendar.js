@@ -54,7 +54,7 @@ async function save(id, on, sw) {
   if (saving) return;
   saving = true;
   setSwitch(sw, on);
-  els.lifeOsCalendarsList.querySelectorAll('[role="switch"]').forEach(function (b) { b.disabled = true; });
+  els.calendarsList.querySelectorAll('[role="switch"]').forEach(function (b) { b.disabled = true; });
   const others = writableIds().filter(function (other) { return other !== id; });
   // A failed save toasts, and the redraw below puts the switch back.
   await patchConfig({ life_os_calendar_write_ids: on ? others.concat(id) : others });
@@ -81,12 +81,12 @@ function statusText(rows) {
 
 function render() {
   const rows = calendarRows();
-  els.lifeOsCalendarsList.replaceChildren(...rows.map(calendarRow));
-  els.lifeOsCalendarsList.dataset.state = !listing ? 'loading' : (listing.available ? 'ready' : 'error');
+  els.calendarsList.replaceChildren(...rows.map(calendarRow));
+  els.calendarsList.dataset.state = !listing ? 'loading' : (listing.available ? 'ready' : 'error');
   const status = statusText(rows);
-  els.lifeOsCalendarsStatus.textContent = status;
-  els.lifeOsCalendarsStatus.hidden = !status;
-  els.lifeOsCalendarsRetry.hidden = !(listing && !listing.available);
+  els.calendarsStatus.textContent = status;
+  els.calendarsStatus.hidden = !status;
+  els.calendarsRetry.hidden = !(listing && !listing.available);
 }
 
 async function readCalendars() {
@@ -125,8 +125,8 @@ export function wireLifeOsCalendar() {
   document.addEventListener('launcher:tab', function (e) {
     if (e.detail && e.detail.tab === 'settings') google.refresh();
   });
-  document.querySelectorAll('[data-sheet="lifeOsCalendarsSheet"]').forEach(function (btn) {
+  document.querySelectorAll('[data-sheet="calendarsSheet"]').forEach(function (btn) {
     btn.addEventListener('click', readCalendars);
   });
-  els.lifeOsCalendarsRetry.addEventListener('click', readCalendars);
+  els.calendarsRetry.addEventListener('click', readCalendars);
 }

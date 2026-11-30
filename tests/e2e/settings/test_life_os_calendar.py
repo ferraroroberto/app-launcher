@@ -85,21 +85,21 @@ def test_google_calendar_block(authed_page: Page, base_url: str) -> None:
     expect(create).to_have_attribute("aria-checked", "true")
     expect(delete).to_have_attribute("aria-checked", "false")
 
-    page.locator('[data-sheet="lifeOsCalendarsSheet"]').click()
-    switches = page.locator("#lifeOsCalendarsList [role=switch]")
+    page.locator('[data-sheet="calendarsSheet"]').click()
+    switches = page.locator("#calendarsList [role=switch]")
     expect(switches).to_have_count(2)
     switches.first.click()
     expect(switches.first).to_have_attribute("aria-checked", "true")
     expect(switches.last).to_have_attribute("aria-checked", "false")
-    page.locator("#lifeOsCalendarsSheet [data-sheet-close]").last.click()
+    page.locator("#calendarsSheet [data-sheet-close]").last.click()
     expect(value).to_have_text("1 calendar")
     assert posts == [{"life_os_calendar_allow_create": True},
                      {"life_os_calendar_write_ids": ["primary"]}]
 
     # A list that cannot be read says why, and the pick can still be turned off.
     calendars.update(available=False, reason="Google Calendar is not connected yet.", calendars=[])
-    page.locator('[data-sheet="lifeOsCalendarsSheet"]').click()
-    expect(page.locator("#lifeOsCalendarsStatus")).to_have_text("Google Calendar is not connected yet.")
-    expect(page.locator("#lifeOsCalendarsRetry")).to_be_visible()
+    page.locator('[data-sheet="calendarsSheet"]').click()
+    expect(page.locator("#calendarsStatus")).to_have_text("Google Calendar is not connected yet.")
+    expect(page.locator("#calendarsRetry")).to_be_visible()
     expect(switches).to_have_count(1)
     expect(switches.first).to_have_attribute("aria-checked", "true")
