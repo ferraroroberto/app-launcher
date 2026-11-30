@@ -39,6 +39,8 @@ _QUEUE_FIELDS = ("repo", "ref", "title", "status", "note", "model")
 # What the backlog buckets read off a queue row: the card above has no use
 # for why a row is parked or what it waits for.
 _INDEX_QUEUE_FIELDS = ("repo", "ref", "status", "kind", "blocked_by", "after")
+# What the chief tick reads off a stored follow-up; the card shows none of it.
+_REMINDER_FIELDS = ("id", "ref", "when", "set_at", "fired_at")
 _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _WAITING_FIELDS = ("text", "ref", "repo", "detail", "recommendation")
 # Read only when the chief wrote a string: a number here is a wrong type, not
@@ -181,21 +183,25 @@ def read_chief_plan(path: Path, github_owner: str = "") -> Dict[str, Any]:
 
 
 def read_plan_index(path: Path) -> Dict[str, Any]:
-    """The plan's lanes, queue and question refs for the backlog buckets.
+    """The plan's lanes, queue and question refs for the backlog buckets, and
+    its ``reminders`` for the chief tick.
 
     Unlike :func:`read_chief_plan` it never reports ``empty``: an empty plan
     is ``ok`` with empty lists. ``state`` is ``ok``
     (a readable plan, missing file included: no plan is a known answer),
-    or ``unreadable``, which the buckets show as unknown.
+    or ``unreadable``, which the buckets show as unknown. ``reminders`` is
+    ``None`` when the plan carries the field as something other than a list.
     """
     data = _load_plan(path)
     if data == "unreadable":
-        return {"state": "unreadable", "lanes": [], "queue": [], "waiting": []}
+        return {"state": "unreadable", "lanes": [], "queue": [], "waiting": [], "reminders": []}
     if isinstance(data, str):
-        return {"state": "ok", "lanes": [], "queue": [], "waiting": []}
+        return {"state": "ok", "lanes": [], "queue": [], "waiting": [], "reminders": []}
+    reminders = data.get("reminders", [])
     return {
         "state": "ok",
         "lanes": _rows(data.get("lanes"), _LANE_FIELDS),
         "queue": _rows(data.get("queue"), _INDEX_QUEUE_FIELDS),
         "waiting": _rows(data.get("waiting_on_roberto"), ("ref", "repo")),
+        "reminders": _rows(reminders, _REMINDER_FIELDS) if isinstance(reminders, list) else None,
     }

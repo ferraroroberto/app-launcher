@@ -100,7 +100,8 @@ app-launcher/
 │   │                           #   the owner checks (owner_checks.py: fleet-config's owner_check list, cached, and the Pending / Pause / Close / Problem marks; owner_try.py: an old check's Try quoted from its issue)
 │   │                           #   red GitHub CI per fleet repo (ci_runs.py: one Actions call per repo, cached; ci_nightly.py: the Mac nightly's adopter reds); the viewed Board's single-flight refresh (view_refresh.py)
 │   ├── chief/                  # the fleet chief: identity.py (which live session is the chief), the plan card, its pointer,
-│   │                           #   answered questions, dispatch briefs, the job-failed, ci-failed, machine-critical and cap-raised events
+│   │                           #   answered questions, dispatch briefs, the job-failed, ci-failed, machine-critical and cap-raised events,
+│   │                           #   reminders.py (the tick's call that fires the plan's due follow-ups)
 │   ├── session_view/           # a live Coding session's views: typed transcript pages, Changed files, the Chat outbox,
 │   │                           #   background tasks, the plan and `/resume` pickers, transcript-file location, the working-tree diff
 │   ├── transcript_flavors/     # per-harness transcript-line grammars (claude/codex/grok/pi/antigravity/copilot)
