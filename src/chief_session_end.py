@@ -17,8 +17,20 @@ whole interface.
 logs an *undetermined* line and writes nothing. A missing registry file is a
 determination (nothing was ever dispatched), and stays quiet.
 
-A worker whose own ``SessionEnd`` hook already fired yields a second event for
-the same sid and kind. That is harmless; the chief dedups by both.
+One session ends once: every event file rings the chief, so a second
+``session-end`` for a sid is not published. Two dot-prefixed marks in the inbox
+carry that, and the doorbell counts neither (``chief-mailbox.md``, "Session-end
+and stop marks"):
+
+- ``.session-end-<sid>.stamp``: a ``session-end`` was published, by the worker's
+  hook or by this reaper. It outlives the event file, so an acked event still
+  counts. Present means skip; this module writes it after its own publish.
+- ``.stopped-<sid>.stamp``: the chief stopped the session. Present means skip,
+  also when it appears while the event is being written (the event is removed).
+
+Presence as a regular file is the whole signal. A mark that cannot be checked
+suppresses nothing: the event is published and the log says so, so an unexpected
+death still wakes the chief.
 """
 
 from __future__ import annotations
@@ -27,6 +39,7 @@ import json
 import logging
 import os
 import secrets
+import stat
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -41,6 +54,9 @@ KIND_SESSION_END = "session-end"
 SOURCE_REAPER = "reaper"
 #: v1-compatible event name, so ``wait-event`` still names the event.
 LEGACY_EVENT_NAME = "SessionEnd"
+#: The mark names are shared with fleet-config's hook and ``chief_ops.py stop``.
+SESSION_END_STAMP = ".session-end-{sid}.stamp"
+STOPPED_STAMP = ".stopped-{sid}.stamp"
 
 
 #: ``src.webapp_config.WEBAPP_CONFIG_PATH_ENV`` and ``DEFAULT_CONFIG_PATH``. Not
@@ -156,6 +172,46 @@ def publish(inbox: Path, event: Dict[str, Any], now_ms: Optional[int] = None) ->
     return final
 
 
+def _marked(mark: Path) -> bool:
+    """True only when ``mark`` is confirmed present; "could not tell" is False."""
+    try:
+        if stat.S_ISREG(mark.stat().st_mode):
+            return True
+        reason = "not a regular file"
+    except FileNotFoundError:
+        return False
+    except OSError as exc:
+        reason = type(exc).__name__
+    logger.info(
+        f"ℹ️ chief session-end dedupe not established: {mark.name} unreadable "
+        f"({reason}), publishing"
+    )
+    return False
+
+
+def _stamp_and_recheck(path: Path, sid: str) -> bool:
+    """Stamp the event just published at ``path``; False when it was taken back.
+
+    The stamp follows the publish, so a failed write never hides an end. The stop
+    mark is read again because ``stop`` marks and then sweeps: a stop landing
+    after the first read would otherwise leave this file to ring the chief.
+    """
+    inbox = path.parent
+    try:
+        runtime_files.save_text(inbox / SESSION_END_STAMP.format(sid=sid), "")
+    except OSError as exc:
+        logger.info(f"ℹ️ chief session-end stamp for {sid[:8]} not written ({exc})")
+    if not _marked(inbox / STOPPED_STAMP.format(sid=sid)):
+        return True
+    try:
+        path.unlink()
+    except OSError as exc:  # claimed meanwhile, or held: the chief reads one event too many
+        logger.info(f"ℹ️ chief session-end for {sid[:8]} not taken back ({exc})")
+        return True
+    logger.info(f"ℹ️ chief session-end for {sid[:8]} taken back: the chief stopped this session")
+    return False
+
+
 def publish_session_ends(
     sessions: Iterable[Any],
     *,
@@ -165,6 +221,7 @@ def publish_session_ends(
 ) -> List[Path]:
     """Publish one ``session-end`` event per reaped session the registry names.
 
+    A sid with a session-end stamp or a stop mark in ``inbox`` gets none.
     Per-event write failures are logged and skipped; the reaper keeps running.
     Returns the published paths.
     """
@@ -187,14 +244,23 @@ def publish_session_ends(
         row = rows.get(sid)
         if row is None:
             continue
+        if _marked(inbox / STOPPED_STAMP.format(sid=sid)):
+            logger.info(f"ℹ️ chief session-end for {sid[:8]} skipped: the chief stopped it")
+            continue
+        if _marked(inbox / SESSION_END_STAMP.format(sid=sid)):
+            logger.info(f"ℹ️ chief session-end for {sid[:8]} skipped: already published")
+            continue
         event = _event(
             sid, row if isinstance(row, dict) else {}, getattr(session, "agent", ""), moment
         )
         try:
-            published.append(publish(inbox, event, now_ms))
+            path = publish(inbox, event, now_ms)
         except OSError as exc:
             logger.warning(f"❌ chief session-end for {sid[:8]} not published: {exc}")
             continue
+        if not _stamp_and_recheck(path, sid):
+            continue
+        published.append(path)
         logger.info(
             f"✅ chief session-end published for {sid[:8]} ({event['repo']}#{event['number']})"
         )

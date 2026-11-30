@@ -154,8 +154,69 @@ def test_publish_is_atomic_and_leaves_no_temp_file(
     assert seen["src"].startswith(".event.") and seen["src"].endswith(".tmp")
     assert seen["json_before"] == []
     assert seen["tmp_complete"] == "session-end"
-    assert [p.name for p in inbox.iterdir() if p.name.startswith(".")] == []
+    assert [p.name for p in inbox.iterdir() if p.name.startswith(".")] == [
+        f".session-end-{SID}.stamp"
+    ]
     assert len(list(inbox.glob("*.json"))) == 1
+
+
+MARKS = [f".session-end-{SID}.stamp", f".stopped-{SID}.stamp"]
+
+
+@pytest.mark.parametrize("mark", MARKS, ids=["session-end-stamp", "stop-mark"])
+def test_a_mark_without_an_event_file_publishes_nothing(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, mark: str
+) -> None:
+    # The stamp with no event beside it is a hook-written end the chief acked.
+    registry = _registry(tmp_path, {SID: {"repo": "r", "number": 1}})
+    inbox = tmp_path / "chief-inbox"
+    inbox.mkdir()
+    (inbox / mark).touch()
+    with caplog.at_level(logging.INFO):
+        assert publish_session_ends([_session(SID)], registry=registry, inbox=inbox) == []
+    assert _events(inbox) == []
+    assert "skipped" in caplog.text
+
+
+def test_a_second_pass_publishes_nothing_even_after_the_ack(tmp_path: Path) -> None:
+    registry = _registry(tmp_path, {SID: {"repo": "r", "number": 1}})
+    inbox = tmp_path / "chief-inbox"
+    [first] = publish_session_ends([_session(SID)], registry=registry, inbox=inbox)
+    assert publish_session_ends([_session(SID)], registry=registry, inbox=inbox) == []
+    first.unlink()  # the chief's ack
+    assert publish_session_ends([_session(SID)], registry=registry, inbox=inbox) == []
+    assert _events(inbox) == []
+
+
+@pytest.mark.parametrize("mark", MARKS, ids=["session-end-stamp", "stop-mark"])
+def test_a_mark_that_cannot_be_established_still_publishes(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture, mark: str
+) -> None:
+    registry = _registry(tmp_path, {SID: {"repo": "r", "number": 1}})
+    inbox = tmp_path / "chief-inbox"
+    (inbox / mark).mkdir(parents=True)  # present, but not a regular file
+    with caplog.at_level(logging.INFO):
+        published = publish_session_ends([_session(SID)], registry=registry, inbox=inbox)
+    assert len(published) == 1
+    assert len(_events(inbox)) == 1
+    assert "not established" in caplog.text
+
+
+def test_a_stop_landing_during_the_publish_takes_the_event_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    registry = _registry(tmp_path, {SID: {"repo": "r", "number": 1}})
+    inbox = tmp_path / "chief-inbox"
+    real_replace = os.replace
+
+    def stop_then_replace(src, dst):
+        # The stop's mark and sweep both finish before this event file exists.
+        (inbox / MARKS[1]).touch()
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(chief_session_end.os, "replace", stop_then_replace)
+    assert publish_session_ends([_session(SID)], registry=registry, inbox=inbox) == []
+    assert _events(inbox) == []
 
 
 def test_failed_publish_leaves_neither_json_nor_temp_and_does_not_raise(
