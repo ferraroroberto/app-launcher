@@ -93,6 +93,7 @@ _AGENDA = {"days": 7, "generated_epoch": _NOW, "occurrences": [
     {"job_id": "planner", "name": "Planner sync",
      "fire_epoch": _NOW + 8 * 3600, "cadence": "daily 03:00"},
 ], "frequent": []}
+_NO_FIRES = {**_AGENDA, "occurrences": []}
 
 _APPS = {"scan_root": "C:\\stub", "apps": [
     {"id": "beta-web", "name": "Beta Web", "kind": "webapp",
@@ -271,24 +272,43 @@ def test_usage_card_keeps_its_height_when_the_quota_arrives(
             page.close()
 
 
+def _assert_next_up_never_grows(page: Page, base_url: str, agenda: dict, state: str) -> None:
+    """The Jobs view is imported on the tab's first open, so first paint is the
+    card's markup alone: held there, then with the view wired and the schedule
+    unread, then settled."""
+    _answer(page, r".*/api/jobs(\?.*)?$", _JOBS)
+    view = _Held(page, r".*/static/(js-bundle/)?jobs(-[A-Z0-9]{8})?\.js(\?.*)?$")
+    data = _Held(page, r".*/api/jobs/agenda(\?.*)?$", agenda)
+    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    page.locator("#tabJobs").click()
+    card = "#jobsNextUpCard"
+    wait_until(page, lambda: view.parked, "the Jobs view to be requested")
+    first = _height(page, card)
+    view.release()
+    wait_until(page, lambda: data.parked, "the schedule to be requested")
+    reading = _height(page, card)
+    data.release()
+    expect(page.locator(card)).to_have_attribute("data-state", state, timeout=10_000)
+    settled = _height(page, card)
+    assert max(reading, settled) - first <= MAX_GROWTH_PX, (
+        f"{card} ({state}) is {first:.0f}px at first paint, {reading:.0f}px reading and "
+        f"{settled:.0f}px settled; LAYOUT-10 allows {MAX_GROWTH_PX}px of growth"
+    )
+
+
 @pytest.mark.iphone
 def test_next_up_and_running_cards_keep_their_height_when_their_data_arrives(
     authed_page: Page, base_url: str
 ) -> None:
-    """The Jobs tab's Next up card, then the Apps tab's Running card with one
-    app running and with none, each on its own fresh page."""
-    page = _fresh_page(authed_page)
-    try:
-        _answer(page, r".*/api/jobs(\?.*)?$", _JOBS)
-        held = [_Held(page, r".*/api/jobs/agenda(\?.*)?$", _AGENDA)]
-        page.goto(f"{base_url}/", wait_until="domcontentloaded")
-        page.locator("#tabJobs").click()
-        _assert_stable(
-            page, "#jobsNextUpCard", held,
-            lambda: expect(page.locator("#jobsNextUpList li")).to_have_count(3, timeout=10_000),
-        )
-    finally:
-        page.close()
+    """The Jobs tab's Next up card with three fires and with none, then the Apps
+    tab's Running card with one app running and with none, each on its own fresh
+    page."""
+    for agenda, state in ((_AGENDA, "ready"), (_NO_FIRES, "empty")):
+        page = _fresh_page(authed_page)
+        try:
+            _assert_next_up_never_grows(page, base_url, agenda, state)
+        finally:
+            page.close()
 
     for running in (_RUNNING, {"running": []}):
         page = _fresh_page(authed_page)
