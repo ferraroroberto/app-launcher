@@ -10,6 +10,7 @@ from dataclasses import MISSING
 from typing import Any, Callable, Dict
 
 from src import request_health
+from src.data_structure import default_rows
 from src.launching.model_catalog import (
     CODEX_MODEL_SPECS,
     load_hidden_models,
@@ -51,6 +52,14 @@ def _load_api_tokens(raw: dict) -> list:
         for token in (raw.get("api_tokens") or [])
         if isinstance(token, dict)
     ]
+
+
+def _load_data_structure(raw: dict) -> list:
+    """``data_structure`` — a list of *records*, whose fields ``src.data_structure``
+    checks when used. An empty list reads as unset, like every list setting."""
+    rows = raw.get("data_structure")
+    kept = [dict(row) for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+    return kept or default_rows()
 
 
 def _load_documents(raw: dict) -> list:
@@ -168,6 +177,7 @@ def _load_calendar_write_ids(raw: dict) -> list[str]:
 _CUSTOM_LOADERS: Dict[str, Callable[[dict], Any]] = {
     "secrets": _load_secrets,
     "api_tokens": _load_api_tokens,
+    "data_structure": _load_data_structure,
     "documents": _load_documents,
     "pi_model": _load_pi_model,
     "codex_effort": _load_codex_effort,

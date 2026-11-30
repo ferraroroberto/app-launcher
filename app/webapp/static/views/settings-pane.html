@@ -48,6 +48,11 @@
           </div>
         </div>
       </div>
+      <!-- Data structure: the launcher's own SQLite files, one row each. The
+           vendored component builds the rows and their sheet; data-structure.js
+           asks when Settings opens. -->
+      <h2 id="dataStructureGroupTitle" class="settings-overline">Data structure</h2>
+      <section class="card settings-group" id="dataStructure" aria-labelledby="dataStructureGroupTitle" data-surface="settings.data-structure"></section>
       <template id="documentRowTemplate">
         <button type="button" class="settings-row settings-row--doc" data-track="settings.document-open" aria-haspopup="dialog">
           <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-book-open"></use></svg>

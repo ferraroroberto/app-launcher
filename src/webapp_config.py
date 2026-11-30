@@ -41,6 +41,7 @@ from src import runtime_files
 from src._json_io import atomic_write_json
 from src._log_once import log_once
 from src.agents import DEFAULT_AGENT
+from src.data_structure import default_rows
 from src.launching.model_catalog import (
     CODEX_MODEL_SPECS,
     DEFAULT_HIDDEN_MODELS,
@@ -399,6 +400,10 @@ class WebappConfig:
     # src.documents checks a row's fields when it is used and drops a bad one,
     # so a hand edit never stops the config from loading.
     documents: list = field(default_factory=list)
+    # Settings > Data structure: the databases whose tables it shows, each
+    # {id, label, file} with `file` a bare name in this app's runtime-data folder.
+    # src.data_structure checks a row when it is used and drops a bad one.
+    data_structure: list = field(default_factory=default_rows)
     # When true, launching a session from the phone also opens an
     # interactive terminal window for it on the PC (over loopback, so it
     # bypasses the Tailscale + passkey gate). Input works from both sides.

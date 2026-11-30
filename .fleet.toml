@@ -133,6 +133,8 @@ fleet_root = { src = "src/fleet_root.py", sha = "dc6611352ed9a7a886515c3f49d84f7
 google_oauth = { src = "src/google_oauth", sha = "9852305062efd6eefc67a0fe798deecf5e709bcb", dest = "src/google_oauth" }
 google_connection_routes = { src = "src/google_connection_routes.py", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "src/google_connection_routes.py" }
 google-connection = { src = "app/webapp/static/_vendored/google-connection", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "app/webapp/static/_vendored/google-connection" }
+schema_routes = { src = "src/schema_routes.py", sha = "4bb5c213ef9a821b389ee5ee350b32205213e82d", dest = "src/schema_routes.py" }
+data-structure = { src = "app/webapp/static/_vendored/data-structure", sha = "4bb5c213ef9a821b389ee5ee350b32205213e82d", dest = "app/webapp/static/_vendored/data-structure" }
 
 # ---------------------------------------------------------------------------
 # [install] -- what setup.bat declares to the vendored installer
@@ -760,7 +762,10 @@ time_budget_s         = 1200
 # 2026-11-30: 665 -> 667, two nodes (one test, chromium + iphone) for tests/e2e/settings/test_life_os_calendar.py: the
 # Google Calendar block replaces GET /api/config (without its three keys) and two Google routes before the first load,
 # which no Settings walk mocks, and its rows are checked for clipping on the phone viewport as well as on desktop.
-test_budget = 667
+# 2026-11-30: 667 -> 669, two nodes (one test, chromium + iphone) for tests/e2e/settings/test_data_structure.py: the
+# vendored sheet under the launcher's own settings-sheet rules, whose height and scroll differ from the scaffold's, on
+# the phone viewport as well as on desktop.
+test_budget = 669
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
@@ -1131,6 +1136,7 @@ pytest_targets = [
     "tests/e2e/shell/test_touch_targets.py",
     "tests/e2e/settings/test_settings_sheets.py",
     "tests/e2e/settings/test_telegram_bots.py",
+    "tests/e2e/settings/test_data_structure.py",
     "tests/e2e/settings/test_life_os_calendar.py",
     "tests/e2e/shell/test_async_list_states.py",
     "tests/e2e/screens/test_screen_shots.py",

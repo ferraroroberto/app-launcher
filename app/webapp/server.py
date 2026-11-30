@@ -54,6 +54,7 @@ from app.webapp.routers import (
     claude_code,
     config,
     context_filter,
+    data_structure,
     desktop_screen,
     documents,
     fleet_scope,
@@ -675,6 +676,44 @@ def _budget_overrides(app: FastAPI):
     return lambda: getattr(getattr(app.state, "webapp_config", None), "request_budgets", None)
 
 
+def _mount_routers(app: FastAPI) -> None:
+    app.include_router(misc.router)
+    app.include_router(auth.router)
+    app.include_router(config.router)
+    app.include_router(context_filter.router)
+    app.include_router(fleet_scope.router)
+    app.include_router(inspiration.router)
+    app.include_router(progress.router)
+    app.include_router(documents.router)
+    app.include_router(data_structure.router)
+    app.include_router(tokens.router)
+    app.include_router(apps_perf.router)
+    app.include_router(apps.router)
+    app.include_router(jobs.router)
+    app.include_router(sessions.router)
+    app.include_router(claude_code.router)
+    app.include_router(session_transcript.router)
+    app.include_router(session_screen.router)
+    app.include_router(desktop_screen.router)
+    app.include_router(life_os.router)
+    app.include_router(life_os_calendar.router)
+    app.include_router(board.router)
+    app.include_router(webauthn.router)
+    # Local-only view/tap log. Behind the bearer-token middleware like
+    # every /api route; static/usage.js hands the vendored client the bearer
+    # header through its `headers` option.
+    app.include_router(usage_router(
+        runtime_db_path("app-launcher", "usage.sqlite3", create=True),
+    ))
+    # The Screen time sheet's Send to task-os: drives the same
+    # src/usage/export.py the usage-export CLI and the nightly Job run.
+    app.include_router(screen_time.router)
+    # Real-phone load and slow-API timings (static/perf-timing.js).
+    app.include_router(perf_timings.router)
+    # The build readout's restart sheet: the app, and the session-host.
+    app.include_router(build_restart_router(app))
+
+
 def create_app() -> FastAPI:
     app_config = load_app_config()
     webapp_cfg = load_webapp_config()
@@ -728,41 +767,7 @@ def create_app() -> FastAPI:
             name="static",
         )
 
-    app.include_router(misc.router)
-    app.include_router(auth.router)
-    app.include_router(config.router)
-    app.include_router(context_filter.router)
-    app.include_router(fleet_scope.router)
-    app.include_router(inspiration.router)
-    app.include_router(progress.router)
-    app.include_router(documents.router)
-    app.include_router(tokens.router)
-    app.include_router(apps_perf.router)
-    app.include_router(apps.router)
-    app.include_router(jobs.router)
-    app.include_router(sessions.router)
-    app.include_router(claude_code.router)
-    app.include_router(session_transcript.router)
-    app.include_router(session_screen.router)
-    app.include_router(desktop_screen.router)
-    app.include_router(life_os.router)
-    app.include_router(life_os_calendar.router)
-    app.include_router(board.router)
-    app.include_router(webauthn.router)
-    # Local-only view/tap log. Behind the bearer-token middleware like
-    # every /api route; static/usage.js hands the vendored client the bearer
-    # header through its `headers` option.
-    app.include_router(usage_router(
-        runtime_db_path("app-launcher", "usage.sqlite3", create=True),
-    ))
-    # The Screen time sheet's Send to task-os: drives the same
-    # src/usage/export.py the usage-export CLI and the nightly Job run.
-    app.include_router(screen_time.router)
-    # Real-phone load and slow-API timings (static/perf-timing.js).
-    app.include_router(perf_timings.router)
-    # The build readout's restart sheet: the app, and the session-host.
-    app.include_router(build_restart_router(app))
-
+    _mount_routers(app)
     return app
 
 
