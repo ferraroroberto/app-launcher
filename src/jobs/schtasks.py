@@ -210,8 +210,17 @@ def task_run_command(job_id: str, *, visible: bool = False) -> str:
     under ``python.exe`` (console window in the logged-on session); every
     other job stays on the silent ``pythonw.exe``.
     """
-    interpreter = launcher_python(visible=visible)
-    return f'"{interpreter}" "{launcher_py()}" run-job {job_id}'
+    interpreter, arguments = task_action(job_id, visible=visible)
+    return f'"{interpreter}" {arguments}'
+
+
+def task_action(job_id: str, *, visible: bool = False) -> Tuple[str, str]:
+    """``(program, arguments)`` an entry for ``job_id`` runs.
+
+    The one definition both registration routes write and
+    :mod:`src.jobs.task_targets` compares a registered entry against.
+    """
+    return launcher_python(visible=visible), f'"{launcher_py()}" run-job {job_id}'
 
 
 def task_names_for(job: Job) -> List[str]:
@@ -370,8 +379,8 @@ def registration_script(job: Job) -> Optional[str]:
     # interpreter is always the windowless one — spelled out rather than
     # passed through so a future `visible` regression can't quietly emit a
     # console-window task that has no desktop to render on.
-    interpreter = launcher_python(visible=False)
-    run_level = " -RunLevel Highest" if job.elevated else ""
+    interpreter, arguments = task_action(job.id, visible=False)
+    run_level =" -RunLevel Highest" if job.elevated else ""
     # Deliberately ASCII-only: this text is meant to be pasted into a
     # PowerShell console or saved as a .ps1, and Windows PowerShell 5.1
     # mis-parses non-ASCII in an ANSI-saved script file.
@@ -384,8 +393,7 @@ def registration_script(job: Job) -> Optional[str]:
         (
             "$action = New-ScheduledTaskAction "
             f"-Execute '{_ps_quote(interpreter)}' "
-            f"-Argument '\"{_ps_quote(launcher_py())}\" run-job "
-            f"{_ps_quote(job.id)}'"
+            f"-Argument '{_ps_quote(arguments)}'"
         ),
         (
             "$principal = New-ScheduledTaskPrincipal -UserId $user "
@@ -836,9 +844,9 @@ def invalidate_next_run_cache() -> None:
     # Local import breaks the src.jobs.coverage -> src.jobs.schtasks module
     # cycle, same pattern as src.jobs.reap's local src.jobs.queue import.
     from src.jobs.coverage import invalidate_coverage_cache
-    from src.jobs.schtasks_offsets import invalidate_offset_pin_cache
+    from src.jobs.schtasks_xml import invalidate_task_xml_cache
 
-    invalidate_offset_pin_cache()
+    invalidate_task_xml_cache()
     invalidate_coverage_cache()
 
 

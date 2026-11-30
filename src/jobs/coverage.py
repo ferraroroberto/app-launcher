@@ -6,7 +6,7 @@ a job whose Task Scheduler entry is missing, mangled, disabled, or was never
 created simply doesn't fire, and the absence was invisible: the row kept
 showing its old stats and no alert existed for "expected a run, saw none".
 
-Two independent halves, both answered from data the Jobs tab already reads:
+Independent checks, all answered from data the Jobs tab already reads:
 
 * **Structural** — every non-paused, scheduled job must have a matching,
   enabled ``\\AppLauncher\\<id>`` Task Scheduler entry. This is the cheap
@@ -17,8 +17,12 @@ Two independent halves, both answered from data the Jobs tab already reads:
   :func:`src.jobs.schtasks.registered_task_states`, i.e. the *same* 30 s
   cached bulk ``schtasks /Query`` the "next run" column already pays for:
   one batched query per cycle, never an N+1 shell-out storm.
+* **Target** — each entry's registered action must run what the app would
+  register today (:mod:`src.jobs.task_targets`). An entry pointing at a moved
+  launcher exists, is enabled, fires on time and records nothing.
 * **Behavioural** — expand the schedule across a recent window and check
-  each expected fire against the on-disk run history.
+  each expected fire against the on-disk run history; for ``minutes`` /
+  ``hourly`` jobs, check the age of the newest run instead.
 * **Principal** (``session_less`` jobs only) — an entry that
   exists, is enabled, and is *still* registered ``Interactive only`` passes
   both halves above and silently does nothing whenever the machine sits
@@ -26,13 +30,13 @@ Two independent halves, both answered from data the Jobs tab already reads:
 
 Never-flag rules (the acceptance criterion is "no false positives across a
 normal week"), all enforced in :func:`behavioural_coverage` /
-:func:`coverage_for`:
+:func:`frequent_silence` / :func:`coverage_for`:
 
 * Paused jobs and ``schedule: none`` jobs are **exempt** — no state at all.
-* ``minutes``/``hourly`` jobs skip the behavioural half: their cadence is too
-  dense to enumerate (:data:`~src.jobs.next_fire.FREQUENT_SCHEDULE_TYPES`,
-  same reason the agenda summarises them). The structural half still covers
-  them, which is what actually detects a deleted entry.
+* ``minutes``/``hourly`` cadences are too dense to enumerate slot by slot
+  (:data:`~src.jobs.next_fire.FREQUENT_SCHEDULE_TYPES`), so only their silence
+  counts: no run for :data:`~src.jobs.coverage_runs.FREQUENT_MISSED_INTERVALS` intervals plus the
+  grace, and no run still in progress.
 * A slot only counts as missed once it is ``MISSED_FIRE_GRACE_SECONDS`` past
   — Task Scheduler starts late, and a run that started is a run that fired.
 * **Any** run record near the slot counts as a fire, whatever its status —
@@ -78,36 +82,26 @@ from __future__ import annotations
 import json
 import logging
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
-from src import runtime_files
+from src import instance_role, runtime_files
 from src._json_io import atomic_write_json
 from src.jobs import history as jobs_history
 from src.jobs.config import Job, load_jobs
-from src.jobs.next_fire import FREQUENT_SCHEDULE_TYPES, upcoming_fires
+from src.jobs.coverage_runs import behavioural_coverage, frequent_silence
 from src.jobs.schtasks import (
     registered_task_principals,
     registered_task_states,
     task_names_for,
 )
-from src.jobs.schtasks_offsets import registered_task_offset_pins
+from src.jobs.schtasks_xml import registered_task_actions, registered_task_offset_pins
+from src.jobs.task_targets import TargetCheck, check_targets, detail_phrases
 
 logger = logging.getLogger(__name__)
 
-# How far back the behavioural half looks. Three days covers a daily job's
-# last few slots and a weekly job's slot without dragging in history the
-# 20-run / 30-day retention may already have pruned.
-COVERAGE_WINDOW_DAYS = 3
-# A slot is only "missed" once this much wall-clock has passed without a run
-# record — Task Scheduler routinely starts a task tens of seconds late, and a
-# machine waking from sleep can be minutes late.
-MISSED_FIRE_GRACE_SECONDS = 900.0
-# A run may legitimately be stamped slightly *before* its nominal slot
-# (schtasks fires, the executor stamps started_at, clocks round differently).
-MISSED_FIRE_EARLY_TOLERANCE_SECONDS = 90.0
 # Only the N most recent missed slots are carried in the payload — the UI
 # shows a count and the newest few, not an unbounded list.
 MAX_REPORTED_MISSED_FIRES = 5
@@ -153,6 +147,11 @@ PROBLEM_PRINCIPAL_INTERACTIVE = "principal_interactive"
 #: schedule on every slot. Reported as itself rather than as the missed fires
 #: it causes.
 PROBLEM_OFFSET_PINNED_TRIGGER = "offset_pinned_trigger"
+#: An entry whose action names a file that does not exist: it fires and exits
+#: non-zero without leaving a run record.
+PROBLEM_TARGET_MISSING = "target_missing"
+#: An entry that runs something other than the command the app registers today.
+PROBLEM_TARGET_STALE = "target_stale"
 
 
 class Announcement(NamedTuple):
@@ -196,6 +195,22 @@ PROBLEM_ANNOUNCEMENTS: Tuple[Tuple[str, Announcement], ...] = (
         Announcement(
             "🚫 {name} — Task Scheduler entry disabled",
             "error",
+            COVERAGE_ALERT_REPEAT_SECONDS,
+        ),
+    ),
+    (
+        PROBLEM_TARGET_MISSING,
+        Announcement(
+            "🕳️ {name} — Task Scheduler target file missing",
+            "error",
+            COVERAGE_ALERT_REPEAT_SECONDS,
+        ),
+    ),
+    (
+        PROBLEM_TARGET_STALE,
+        Announcement(
+            "🧭 {name} — Task Scheduler entry runs an outdated command",
+            "warning",
             COVERAGE_ALERT_REPEAT_SECONDS,
         ),
     ),
@@ -258,9 +273,11 @@ def _result(
     interactive_tasks: Optional[List[str]] = None,
     offset_pinned_tasks: Optional[List[str]] = None,
     missed: Optional[List[datetime]] = None,
+    targets: Optional[TargetCheck] = None,
 ) -> Dict[str, Any]:
     """The JSON-serialisable coverage payload attached to a job row."""
     missed = missed or []
+    targets = targets or TargetCheck()
     return {
         "state": state,
         "detail": detail,
@@ -269,6 +286,8 @@ def _result(
         "disabled_tasks": disabled_tasks or [],
         "interactive_tasks": interactive_tasks or [],
         "offset_pinned_tasks": offset_pinned_tasks or [],
+        "missing_target_tasks": [name for name, _ in targets.missing],
+        "stale_target_tasks": [name for name, _ in targets.stale],
         "missed_count": len(missed),
         "missed_fires": [
             f.isoformat(timespec="minutes")
@@ -277,111 +296,14 @@ def _result(
     }
 
 
-def _no_history_detail() -> str:
-    """The honest "cannot establish" line for a job with zero run records.
-
-    Two materially different diagnoses, so two messages:
-
-    * The run-history store holds no per-job history at all — either the
-      directory is absent or nothing has ever been recorded under it. That is
-      the git-worktree shape that caused the false alerts, and naming the
-      resolved path is the breadcrumb that identifies the stray checkout on
-      sight, since :data:`src.jobs.history.JOBS_RUNS_DIR` is derived from the
-      module's own ``PROJECT_ROOT``.
-    * The store is live for other jobs but has nothing for this one.
-
-    Either way the verdict is ``unknown`` — this only picks the wording.
-    """
-    store = jobs_history.JOBS_RUNS_DIR
-    try:
-        populated = any(child.is_dir() for child in store.iterdir())
-    except OSError:
-        populated = False
-    if populated:
-        return (
-            "no run history for this job — a missed fire and a missing "
-            "history are indistinguishable"
-        )
-    return f"no run history at all under {store} — coverage not established"
-
-
-def behavioural_coverage(
-    job: Job,
-    *,
-    now: Optional[datetime] = None,
-    window_days: int = COVERAGE_WINDOW_DAYS,
-    grace_seconds: float = MISSED_FIRE_GRACE_SECONDS,
-) -> Tuple[List[datetime], Optional[str]]:
-    """The behavioural half's verdict: ``(missed fires, unknown reason)``.
-
-    Exactly one of the two is ever meaningful. ``(missed, None)`` is an
-    established answer — the run history was usable and these slots are
-    genuinely uncovered (``[]`` meaning "all covered", or nothing to check).
-    ``([], reason)`` means the question could not be answered at all, and the
-    caller must report ``unknown`` rather than either passing or failing the
-    job (see the module docstring's never-flag rules).
-
-    Missed slots are oldest first. Both lists are empty for the dense
-    :data:`~src.jobs.next_fire.FREQUENT_SCHEDULE_TYPES`, for a schedule with
-    no computable fires, and whenever the usable window collapses — the
-    window is clamped by ``added_at`` and by the oldest retained run once
-    history is at its :data:`~src.jobs.history.MAX_RUNS_PER_JOB` cap. Those
-    are not ``unknown``: nothing was expected, so nothing is unestablished.
-    """
-    if job.schedule.type in FREQUENT_SCHEDULE_TYPES:
-        return [], None
-    now = now or datetime.now()
-    deadline = now - timedelta(seconds=grace_seconds)
-    window_start = now - timedelta(days=window_days)
-
-    added = jobs_history.parse_stamp(job.added_at)
-    if added is not None and added > window_start:
-        window_start = added
-
-    runs = jobs_history.list_runs(job.id)  # newest first
-    starts: List[datetime] = []
-    for record in runs:
-        started = jobs_history.parse_stamp(record.get("started_at"))
-        if started is not None:
-            starts.append(started)
-    # History is capped, so an absent record older than the oldest retained
-    # run proves nothing — it may simply have been pruned.
-    if len(runs) >= jobs_history.MAX_RUNS_PER_JOB and starts:
-        oldest = min(starts)
-        if oldest > window_start:
-            window_start = oldest
-
-    if deadline <= window_start:
-        return [], None
-
-    fires = upcoming_fires(job.schedule, start=window_start, end=deadline)
-    if not fires:
-        return [], None
-    if not runs:
-        # Slots elapsed and not one run record exists to check them against.
-        # "Never fired" and "no history here to read" look identical from
-        # here, so neither is claimed.
-        detail = _no_history_detail()
-        logger.debug(f"coverage for {job.id} not established: {detail}")
-        return [], detail
-
-    starts.sort()
-    early = timedelta(seconds=MISSED_FIRE_EARLY_TOLERANCE_SECONDS)
-    late = timedelta(seconds=grace_seconds)
-    missed: List[datetime] = []
-    for fire in fires:
-        covered = any(fire - early <= s <= fire + late for s in starts)
-        if not covered:
-            missed.append(fire)
-    return missed, None
-
-
 def coverage_for(
     job: Job,
     task_states: Optional[Dict[str, Optional[bool]]],
     *,
     principals: Optional[Dict[str, Optional[bool]]] = None,
     offset_pins: Any = _MISSING,
+    actions: Any = _MISSING,
+    canonical: bool = True,
     now: Optional[datetime] = None,
 ) -> Dict[str, Any]:
     """Coverage verdict for one job.
@@ -401,10 +323,10 @@ def coverage_for(
     as everything else — an unreadable principal yields ``unknown``, never a
     confident pass.
 
-    Either half may come back unestablished, and the precedence is: a real
-    problem first (it rests on its own evidence and outranks the other
-    half's silence), then ``unknown`` if *either* half could not establish
-    its fact, then ``ok``. So a job whose Task Scheduler entry is missing is
+    Any half may come back unestablished, and the precedence is: a real
+    problem first (it rests on its own evidence and outranks another half's
+    silence), then ``unknown`` if *any* half could not establish its fact,
+    then ``ok``. So a job whose Task Scheduler entry is missing is
     still a ``problem`` even with no run history to read, which
     is the shape of the incidents this check exists for.
 
@@ -412,6 +334,10 @@ def coverage_for(
     output. Left out, the pinned-offset check is skipped; passed as ``None``
     (the XML query failed) it yields ``unknown`` for a ``session_less`` job,
     the only kind whose registration script could have pinned an offset.
+
+    ``actions`` is :func:`src.jobs.schtasks_xml.registered_task_actions`'
+    output, with the same left-out / ``None`` meaning, ``unknown`` for every
+    job. ``canonical`` goes to :func:`~src.jobs.task_targets.check_targets`.
     """
     if job.is_paused or job.schedule.type == "none":
         return _result(STATE_EXEMPT, detail="no active schedule")
@@ -420,14 +346,23 @@ def coverage_for(
     missing, disabled = _structural_gaps(job, task_states)
     interactive, principal_unknown = _interactive_principals(job, principals)
     pinned, pin_unknown = _offset_pinned_tasks(job, offset_pins)
+    targets = (
+        TargetCheck()
+        if actions is _MISSING
+        else check_targets(job, actions, task_states, canonical=canonical)
+    )
 
+    silence, silence_unknown = frequent_silence(job, now=now)
     missed, behavioural_unknown = behavioural_coverage(job, now=now)
     if pinned:
         # A pinned trigger fires at the wrong wall-clock hour, so every slot
         # looks missed; the pin is the cause and the only thing to report.
         missed = []
 
-    problems, bits = _problem_bits(missing, disabled, interactive, pinned, missed)
+    problems, bits = _problem_bits(
+        missing, disabled, interactive, pinned, missed,
+        targets=targets, target_phrases=detail_phrases(job, targets), silence=silence,
+    )
     if problems:
         return _result(
             STATE_PROBLEM,
@@ -438,25 +373,32 @@ def coverage_for(
             interactive_tasks=interactive,
             offset_pinned_tasks=pinned,
             missed=missed,
+            targets=targets,
         )
-    unresolved: List[str] = []
-    if structural_unknown:
-        unresolved.append("Task Scheduler query failed — coverage not established")
-    if pin_unknown:
-        unresolved.append(
-            "Task Scheduler trigger times unreadable — pinned UTC offset "
-            "not established"
-        )
-    if principal_unknown:
-        unresolved.append(
-            "Task Scheduler logon mode unreadable — session-less principal "
-            "not established"
-        )
-    if behavioural_unknown:
-        unresolved.append(behavioural_unknown)
+    unresolved = _unresolved(structural_unknown, pin_unknown, principal_unknown)
+    unresolved.extend(targets.unknown)
+    unresolved.extend(r for r in (behavioural_unknown, silence_unknown) if r)
     if unresolved:
         return _result(STATE_UNKNOWN, detail="; ".join(unresolved))
     return _result(STATE_OK, detail="schedule registered and firing")
+
+
+def _unresolved(structural: bool, pin: bool, principal: bool) -> List[str]:
+    """One line per Task Scheduler fact the scan could not establish."""
+    reasons: List[str] = []
+    if structural:
+        reasons.append("Task Scheduler query failed — coverage not established")
+    if pin:
+        reasons.append(
+            "Task Scheduler trigger times unreadable — pinned UTC offset "
+            "not established"
+        )
+    if principal:
+        reasons.append(
+            "Task Scheduler logon mode unreadable — session-less principal "
+            "not established"
+        )
+    return reasons
 
 
 def _structural_gaps(job: Job, task_states: Optional[Dict[str, Optional[bool]]]) -> Tuple[List[str], List[str]]:
@@ -515,6 +457,10 @@ def _problem_bits(
     interactive: List[str],
     pinned: List[str],
     missed: List[datetime],
+    *,
+    targets: TargetCheck,
+    target_phrases: List[str],
+    silence: Optional[str],
 ) -> Tuple[List[str], List[str]]:
     """``(problem classes, detail phrases)`` for the gaps found, in order."""
     problems: List[str] = []
@@ -531,6 +477,11 @@ def _problem_bits(
             f"{len(disabled)} Task Scheduler entr"
             f"{'y' if len(disabled) == 1 else 'ies'} disabled"
         )
+    if targets.missing:
+        problems.append(PROBLEM_TARGET_MISSING)
+    if targets.stale:
+        problems.append(PROBLEM_TARGET_STALE)
+    bits.extend(target_phrases)
     if interactive:
         problems.append(PROBLEM_PRINCIPAL_INTERACTIVE)
         bits.append(
@@ -553,6 +504,9 @@ def _problem_bits(
             f"{len(missed)} scheduled fire{'' if len(missed) == 1 else 's'} "
             f"produced no run (last {missed[-1].isoformat(timespec='minutes')})"
         )
+    if silence:
+        problems.append(PROBLEM_MISSED_FIRE)
+        bits.append(silence)
     return problems, bits
 
 
@@ -569,6 +523,8 @@ def scan_coverage(
     # Same cached snapshot as the line above — no second shell-out.
     principals = registered_task_principals()
     offset_pins = registered_task_offset_pins()
+    actions = registered_task_actions()
+    canonical, _ = instance_role.canonical_instance()
     now = now or datetime.now()
     out: Dict[str, Dict[str, Any]] = {}
     for job in jobs:
@@ -578,6 +534,8 @@ def scan_coverage(
                 task_states,
                 principals=principals,
                 offset_pins=offset_pins,
+                actions=actions,
+                canonical=canonical,
                 now=now,
             )
         except OSError as exc:
@@ -653,15 +611,21 @@ def _write_alert_state(state: Dict[str, Any]) -> None:
 
 def _signature(result: Dict[str, Any]) -> str:
     """Stable identity of a problem, so a *changed* problem re-alerts."""
-    return "|".join(
-        [
-            ",".join(result.get("problems", [])),
-            ",".join(sorted(result.get("missing_tasks", []))),
-            ",".join(sorted(result.get("disabled_tasks", []))),
-            ",".join(sorted(result.get("offset_pinned_tasks", []))),
-            str(result.get("missed_count", 0)),
-        ]
+    parts = [
+        ",".join(result.get("problems", [])),
+        ",".join(sorted(result.get("missing_tasks", []))),
+        ",".join(sorted(result.get("disabled_tasks", []))),
+        ",".join(sorted(result.get("offset_pinned_tasks", []))),
+        str(result.get("missed_count", 0)),
+    ]
+    # Added only when present, so a standing problem of another class keeps
+    # the signature already on disk and is not announced again.
+    parts.extend(
+        ",".join(sorted(result[key]))
+        for key in ("missing_target_tasks", "stale_target_tasks")
+        if result.get(key)
     )
+    return "|".join(parts)
 
 
 def announcement_for(problems: Any) -> Announcement:
