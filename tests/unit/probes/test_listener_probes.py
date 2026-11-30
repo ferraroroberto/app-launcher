@@ -7,7 +7,7 @@ import pytest
 from src import diagnostics
 from src.ports_scan import Reason, ScanUnknown, scan_listeners
 
-from ._platforms import LINUX, MACOS, PLATFORM_IDS, PLATFORMS, WINDOWS, Machine, Proc
+from ._platforms import LINUX, MACOS, PLATFORM_IDS, PLATFORMS, Machine, Proc
 
 _PORT = 8445
 _PROBE_ADDRESSES = frozenset({"0.0.0.0", "::", "127.0.0.1", "::1"})
