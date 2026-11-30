@@ -538,6 +538,31 @@
     <!-- Fleet scope: which repos the fleet-wide runs include. fleet-scope.js
          draws the rows from GET /api/fleet/scope; fleet-config's own writer
          does the edit. -->
+    <!-- Settings > Life OS > Google Calendar > Writable calendars: one switch per
+         calendar the Google account can write to (life-os-calendar.js). A list
+         that could not be read says why, and still shows what is picked so it
+         can be turned off. -->
+    <dialog id="calendarsSheet" class="detail-dialog settings-sheet" data-surface="settings.life-os-calendars" data-track-view="sheet.life-os-calendars" aria-labelledby="calendarsSheetTitle">
+      <div class="detail-card">
+        <div class="detail-header settings-sheet-head">
+          <button data-track="life-os-calendars.back" type="button" class="icon-button settings-sheet-back" data-sheet-back aria-label="Back to Settings" title="Back to Settings"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg></button>
+          <h2 id="calendarsSheetTitle" tabindex="-1" autofocus>Writable calendars</h2>
+          <button data-track="life-os-calendars.close" type="button" class="icon-button detail-close" data-sheet-close aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="settings-sheet-body">
+          <p class="muted small">Skills may add events to, and remove their own events from, the calendars that are on. With none on, they write nowhere.</p>
+          <p id="calendarsStatus" class="muted small" role="status" aria-live="polite"></p>
+          <button type="button" id="calendarsRetry" class="empty-state-action" data-track="life-os-calendars.retry" hidden>Retry</button>
+          <ul id="calendarsList" class="card-list action-rows" aria-label="Calendars"></ul>
+        </div>
+        <div class="detail-actions">
+          <button data-track="life-os-calendars.done" type="button" class="button-primary detail-save-btn" data-sheet-close>Done</button>
+        </div>
+      </div>
+    </dialog>
+
     <dialog id="fleetScopeSheet" class="detail-dialog settings-sheet" data-surface="settings.fleet-scope" data-track-view="sheet.fleet-scope" aria-labelledby="fleetScopeSheetTitle">
       <div class="detail-card">
         <div class="detail-header settings-sheet-head">

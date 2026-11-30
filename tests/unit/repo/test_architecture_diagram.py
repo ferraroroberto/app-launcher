@@ -42,7 +42,8 @@ def _mounted_routers() -> set[str]:
 def test_every_mounted_router_is_named_in_the_architecture_diagram():
     diagram = DIAGRAM.read_text(encoding="utf-8")
     missing = sorted(
-        name for name in _mounted_routers() if f"{name}.py" not in diagram
+        name for name in _mounted_routers()
+        if (f"{name}/" if (ROUTERS_DIR / name).is_dir() else f"{name}.py") not in diagram
     )
     assert missing == [], (
         "docs/architecture.mmd has drifted from the mounted routers — add "

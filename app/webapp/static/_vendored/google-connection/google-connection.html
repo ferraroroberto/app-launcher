@@ -1,0 +1,15 @@
+<!-- Markup skeleton — copy into the app's Settings page body (link
+     settings-group.css, modal.css, button.css, icon-button.css and
+     google-connection.css, with the icons sprite on the page). The rows and the
+     detail sheet are built by google-connection.js. Keep the data-surface id
+     and list it, with `settings.google-detail`, in the app's UX surface map. -->
+<h3 class="settings-group-label" id="settingsGoogleTitle">Google</h3>
+<section class="card settings-group" id="googleConnection" aria-labelledby="settingsGoogleTitle" data-surface="settings.google"></section>
+<script type="module">
+  import { initGoogleConnection } from '/static/_vendored/google-connection/google-connection.js';
+  const google = initGoogleConnection(document.getElementById('googleConnection'), {
+    glyphs: { calendar: 'calendar-days' },
+  });
+  // Ask when Settings opens, never on a poll: each answer is a live call to Google.
+  document.getElementById('openSettings').addEventListener('click', () => google.refresh());
+</script>

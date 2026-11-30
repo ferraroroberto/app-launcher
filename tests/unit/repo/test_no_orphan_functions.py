@@ -20,6 +20,11 @@ ALLOWED_ORPHANS = {  # ``path:name`` -> why production not naming it is fine
     "src/session_view/link_titles.py:reset_title_cache": "test seam: empties the link-title cache between tests",
     "src/board/owner_checks.py:reset_owner_cache": "test seam: empties the owner-check cache between tests",
     "src/board/ci_runs.py:reset_ci_cache": "test seam: empties the CI sweep cache between tests",
+    **{f"src/google_oauth/{name}": "vendored verbatim: the launcher only reads the Google grant" for name in (
+        "calendar_client.py:list_events", "calendar_client.py:calendar_access_role",
+        "calendar_client.py:insert_event", "calendar_client.py:delete_event",
+        "gmail.py:resolve_sources", "gmail.py:search_ids",
+    )},
 }
 
 

@@ -42,7 +42,7 @@ Walked 2026-11-18 against build `e6da4359`, at widths 390, 1280, themes light, d
 | [Jobs tab](#jobs-tab) | 11 |
 | [Apps tab](#apps-tab) | 13 |
 | [Life tab](#life-tab) | 14 |
-| [Settings](#settings) | 23 |
+| [Settings](#settings) | 26 |
 | [Gestures and keys](#gestures-and-keys) | 6 |
 
 ## Chrome
@@ -81,7 +81,7 @@ flowchart LR
   s95(["Skill row menu · Life tab"])
   s99(["Conversation sheet · Life tab"])
   s104(["File viewer · Life tab"])
-  s119(["Inspiration entry menu · Settings"])
+  s122(["Inspiration entry menu · Settings"])
   s0 -->|"Board"| s50
   s0 -->|"Code"| s10
   s0 -->|"Life"| s92
@@ -104,7 +104,7 @@ flowchart LR
   s95 -->|"Restart Telegram session"| s3
   s99 -->|"Delete"| s3
   s104 -->|"Delete log"| s3
-  s119 -->|"Remove"| s3
+  s122 -->|"Remove"| s3
 ```
 
 ### `chrome.nav` Nav
@@ -274,7 +274,7 @@ flowchart LR
   s31(["Rename session · Session view"])
   s113(["Chief sheet · Settings"])
   s3(["Confirm dialog · Chrome"])
-  s121(["Folders sheet · Settings"])
+  s124(["Folders sheet · Settings"])
   s110(["Launch defaults sheet · Settings"])
   s30(["Session actions menu · Session view"])
   s0 -->|"Code"| s10
@@ -301,7 +301,7 @@ flowchart LR
   s19 -->|"row kebab"| s22
   s19 -->|"Sync all"| s23
   s19 -->|"launching on a repo that is behind"| s3
-  s19 -->|"Open Settings"| s121
+  s19 -->|"Open Settings"| s124
   s20 -->|"preset picker"| s21
   s20 -->|"models and presets come from here"| s110
   s22 -->|"Show changes"| s24
@@ -834,12 +834,12 @@ flowchart LR
   s48["Quality sheet"]
   s49["Readout"]
   s2(["PC load sheet · Chrome"])
-  s131(["Screen control gestures · Gestures and keys"])
+  s134(["Screen control gestures · Gestures and keys"])
   s2 -->|"Screen"| s45
   s45 -->|"keyboard"| s46
   s45 -->|"quality"| s48
   s45 -->|"Paste to PC"| s47
-  s45 -->|"touch in Control"| s131
+  s45 -->|"touch in Control"| s134
   s48 -->|"Readout on"| s49
 ```
 
@@ -1550,8 +1550,8 @@ flowchart LR
   s104["File viewer"]
   s105["Weekly recap card"]
   s0(["Nav · Chrome"])
-  s129(["Skill row swipe · Gestures and keys"])
-  s121(["Folders sheet · Settings"])
+  s132(["Skill row swipe · Gestures and keys"])
+  s124(["Folders sheet · Settings"])
   s3(["Confirm dialog · Chrome"])
   s0 -->|"Life"| s92
   s92 -->|"Skills"| s93
@@ -1559,8 +1559,8 @@ flowchart LR
   s92 -->|"Weekly recap"| s105
   s93 -->|"model picker"| s94
   s93 -->|"row kebab"| s95
-  s93 -->|"swipe a row"| s129
-  s93 -->|"Open Settings"| s121
+  s93 -->|"swipe a row"| s132
+  s93 -->|"Open Settings"| s124
   s95 -->|"Read"| s103
   s95 -->|"Conversations"| s96
   s95 -->|"Restart Telegram session"| s3
@@ -1756,18 +1756,21 @@ flowchart LR
   s114["Telegram sheet"]
   s115["Bot sheet"]
   s116["Context filter sheet"]
-  s117["Fleet scope sheet"]
-  s118["Inspiration sheet"]
-  s119["Inspiration entry menu"]
-  s120["API tokens sheet"]
-  s121["Folders sheet"]
-  s122["Chat file folder menu"]
-  s123["Passkeys sheet"]
-  s124["Terminal sheet"]
-  s125["PC load sheet"]
-  s126["PC load, night restart on"]
-  s127["Local hub sheet"]
-  s128["Admin rights needed sheet"]
+  s117["Google connection group"]
+  s118["Google connection sheet"]
+  s119["Writable calendars sheet"]
+  s120["Fleet scope sheet"]
+  s121["Inspiration sheet"]
+  s122["Inspiration entry menu"]
+  s123["API tokens sheet"]
+  s124["Folders sheet"]
+  s125["Chat file folder menu"]
+  s126["Passkeys sheet"]
+  s127["Terminal sheet"]
+  s128["PC load sheet"]
+  s129["PC load, night restart on"]
+  s130["Local hub sheet"]
+  s131["Admin rights needed sheet"]
   s1(["Page header · Chrome"])
   s17(["Chief row menu · Code tab"])
   s19(["Projects card · Code tab"])
@@ -1776,31 +1779,34 @@ flowchart LR
   s3(["Confirm dialog · Chrome"])
   s1 -->|"gear"| s106
   s17 -->|"Chief settings"| s113
-  s19 -->|"Open Settings"| s121
+  s19 -->|"Open Settings"| s124
   s20 -->|"models and presets come from here"| s110
-  s93 -->|"Open Settings"| s121
+  s93 -->|"Open Settings"| s124
   s106 -->|"Screen time"| s107
   s106 -->|"a document"| s108
   s106 -->|"Usage meter"| s109
   s106 -->|"Launch defaults"| s110
   s106 -->|"Chief"| s113
+  s106 -->|"the Google Calendar group"| s117
+  s106 -->|"Writable calendars"| s119
   s106 -->|"Telegram"| s114
   s106 -->|"Context filter"| s116
-  s106 -->|"Fleet scope"| s117
-  s106 -->|"Inspiration"| s118
-  s106 -->|"API tokens"| s120
-  s106 -->|"Folders"| s121
-  s106 -->|"Passkeys"| s123
-  s106 -->|"Terminal"| s124
-  s106 -->|"PC load"| s125
-  s106 -->|"Local hub"| s127
-  s106 -->|"Hide shut down remotely, when Windows needs administrator rights"| s128
+  s106 -->|"Fleet scope"| s120
+  s106 -->|"Inspiration"| s121
+  s106 -->|"API tokens"| s123
+  s106 -->|"Folders"| s124
+  s106 -->|"Passkeys"| s126
+  s106 -->|"Terminal"| s127
+  s106 -->|"PC load"| s128
+  s106 -->|"Local hub"| s130
+  s106 -->|"Hide shut down remotely, when Windows needs administrator rights"| s131
   s110 -->|"an agent"| s112
   s110 -->|"preset kebab"| s111
   s114 -->|"a bot"| s115
-  s118 -->|"entry kebab"| s119
-  s119 -->|"Remove"| s3
-  s125 -->|"switch on"| s126
+  s117 -->|"the connection row"| s118
+  s121 -->|"entry kebab"| s122
+  s122 -->|"Remove"| s3
+  s128 -->|"switch on"| s129
 ```
 
 ### `settings.pane` Settings pane
@@ -1814,6 +1820,7 @@ flowchart LR
   - Agents: Launch defaults and Chief
   - Sessions: Open in a new window switch, Window browser (Chrome, Edge, Default) and Open in Chat switch
   - Life OS: Refresh skills on resume switch
+  - Google Calendar: the Google connection group, Writable calendars, and the Skills create events and Skills delete events switches (both off by default)
   - Dictation: Auto-stop (Off, 2 s, 3 s, 5 s)
   - Connections: Telegram, Context filter, Fleet scope, Inspiration, API tokens
   - This PC: Folders, Passkeys, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed and Prevent lock switches
@@ -1830,6 +1837,8 @@ flowchart LR
   - [Usage meter sheet](#settingsusage-shows-usage-meter-sheet) (Usage meter)
   - [Launch defaults sheet](#settingslaunch-defaults-launch-defaults-sheet) (Launch defaults)
   - [Chief sheet](#settingschief-chief-sheet) (Chief)
+  - [Google connection group](#settingsgoogle-google-connection-group) (the Google Calendar group)
+  - [Writable calendars sheet](#settingslife-os-calendars-writable-calendars-sheet) (Writable calendars)
   - [Telegram sheet](#settingschannels-telegram-sheet) (Telegram)
   - [Context filter sheet](#settingscontext-filter-context-filter-sheet) (Context filter)
   - [Fleet scope sheet](#settingsfleet-scope-fleet-scope-sheet) (Fleet scope)
@@ -1952,6 +1961,41 @@ flowchart LR
   - the savings recorded
 - **States:** No savings recorded yet
 
+### `settings.google` Google connection group
+
+- **Root:** `data-surface`
+- **Reach:** Settings › Google Calendar
+- **Holds:** one row for the Life OS Google Calendar sign-in: Connected, or a Missing, Expired or Unknown chip
+- **Does:**
+  - a tap opens the connection's detail sheet
+  - Google is asked each time Settings opens, never on a poll
+- **States:**
+  - Checking… while an answer is awaited, when the row opens nothing
+  - Unknown when the state could not be read; it never reads Connected
+- **Leads to:** [Google connection sheet](#settingsgoogle-detail-google-connection-sheet) (the connection row)
+
+### `settings.google-detail` Google connection sheet
+
+- **Root:** `data-surface`
+- **Reach:** Settings › Google Calendar › the connection row
+- **Holds:**
+  - Status, the masked account, Permissions and Last used
+  - when not connected, the reason and the command that reconnects it
+- **States:** Not known for any value that could not be read
+
+### `settings.life-os-calendars` Writable calendars sheet
+
+- **Root:** `data-surface`
+- **Reach:**
+  - Settings › Google Calendar › Writable calendars
+  - the list needs the passkey, over Tailscale
+- **Holds:** one switch per calendar the Google account can write to, the primary one first
+- **Does:** a switch saves at once; skills write only to the calendars that are on
+- **States:**
+  - Reading your calendars while the list is awaited
+  - why the list could not be read, with Retry; picked calendars stay listed so they can be turned off
+  - Google lists no calendar this account can write to
+
 ### `settings.fleet-scope` Fleet scope sheet
 
 - **Root:** `data-surface`
@@ -2065,16 +2109,16 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s129["Skill row swipe"]
-  s130["Long-press hint"]
-  s131["Screen control gestures"]
-  s132["Hardware keyboard in Control"]
-  s133["Escape and arrow keys"]
-  s134["Composer send key"]
+  s132["Skill row swipe"]
+  s133["Long-press hint"]
+  s134["Screen control gestures"]
+  s135["Hardware keyboard in Control"]
+  s136["Escape and arrow keys"]
+  s137["Composer send key"]
   s45(["Screen view · Screen view"])
   s93(["Skills card · Life tab"])
-  s45 -->|"touch in Control"| s131
-  s93 -->|"swipe a row"| s129
+  s45 -->|"touch in Control"| s134
+  s93 -->|"swipe a row"| s132
 ```
 
 ### `input.swipe-row` Skill row swipe
@@ -2274,6 +2318,8 @@ flowchart LR
 | [Settings pane](#settingspane-settings-pane) | Usage meter | [Usage meter sheet](#settingsusage-shows-usage-meter-sheet) |
 | [Settings pane](#settingspane-settings-pane) | Launch defaults | [Launch defaults sheet](#settingslaunch-defaults-launch-defaults-sheet) |
 | [Settings pane](#settingspane-settings-pane) | Chief | [Chief sheet](#settingschief-chief-sheet) |
+| [Settings pane](#settingspane-settings-pane) | the Google Calendar group | [Google connection group](#settingsgoogle-google-connection-group) |
+| [Settings pane](#settingspane-settings-pane) | Writable calendars | [Writable calendars sheet](#settingslife-os-calendars-writable-calendars-sheet) |
 | [Settings pane](#settingspane-settings-pane) | Telegram | [Telegram sheet](#settingschannels-telegram-sheet) |
 | [Settings pane](#settingspane-settings-pane) | Context filter | [Context filter sheet](#settingscontext-filter-context-filter-sheet) |
 | [Settings pane](#settingspane-settings-pane) | Fleet scope | [Fleet scope sheet](#settingsfleet-scope-fleet-scope-sheet) |
@@ -2288,6 +2334,7 @@ flowchart LR
 | [Launch defaults sheet](#settingslaunch-defaults-launch-defaults-sheet) | an agent | [Agent sheet](#settingsagent-agent-sheet) |
 | [Launch defaults sheet](#settingslaunch-defaults-launch-defaults-sheet) | preset kebab | [Launch preset menu](#settingspreset-menu-launch-preset-menu) |
 | [Telegram sheet](#settingschannels-telegram-sheet) | a bot | [Bot sheet](#settingschannel-bot-bot-sheet) |
+| [Google connection group](#settingsgoogle-google-connection-group) | the connection row | [Google connection sheet](#settingsgoogle-detail-google-connection-sheet) |
 | [Inspiration sheet](#settingsinspiration-inspiration-sheet) | entry kebab | [Inspiration entry menu](#settingsinspiration-menu-inspiration-entry-menu) |
 | [Inspiration entry menu](#settingsinspiration-menu-inspiration-entry-menu) | Remove | [Confirm dialog](#chromeconfirm-confirm-dialog) |
 | [PC load sheet](#settingspc-load-pc-load-sheet) | switch on | [PC load, night restart on](#settingspc-load-on-pc-load-night-restart-on) |

@@ -24,6 +24,7 @@ import pytest
 
 from src.clients.github import GH_CMD_ENV
 from src.desktop.input import FAKE_INPUT_ENV as _FAKE_INPUT_ENV
+from src.life_os.google_calendar import TOKEN_ENV as _CALENDAR_TOKEN_ENV
 from tests._credential_hygiene import count_leaked_credentials, disposable_webapp_config
 from tests.e2e._autoboot_env import runtime_data_env
 from tests.e2e._process_teardown import reap_stub_children
@@ -303,6 +304,9 @@ def boot_webapp(iso: Isolation, servers: Servers, sh_port: int) -> str:
                 # The Screen view's input is recorded, never sent: the
                 # gate runs on the owner's desktop (#1521).
                 _FAKE_INPUT_ENV: "1",
+                # Settings asks Google about the Life OS calendar token: a
+                # gate run reads none, never the owner's.
+                _CALENDAR_TOKEN_ENV: str(iso.host_state_dir / "no-google-token.json"),
                 # The app renders under a synthetic account and home, so the
                 # screenshot privacy check also catches the account name.
                 **synthetic_host_env({}, iso.host_state_dir),

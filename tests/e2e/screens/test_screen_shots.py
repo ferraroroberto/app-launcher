@@ -141,6 +141,9 @@ _MOCKS = {
     r"/api/board/chief-plan": {"state": "empty"},
     r"/api/board/github/refresh": {"fetched_at": STAMP, "error": None},
     r"/api/usage/events": {},
+    r"/api/google/connection": {"connections": [{
+        "id": "calendar", "label": "Google Calendar", "state": "connected", "account": "d***o@example.invalid",
+        "scopes": ["calendar.events", "calendar.readonly"], "last_success": STAMP, "consent_command": ""}]},
     # Settings' "Screen time today" row: unmocked it counts the capture run's own
     # wall-clock minutes, so a run of a few minutes drifts the Settings shots.
     r"/api/usage/time": {"total_minutes": 0},
@@ -293,7 +296,8 @@ _CONFIG = {"projects_dir": "C:/stub/projects", "projects_ignore": [], "apps_scan
 
 
 def test_settings_shots(browser: Browser, base_url: str) -> None:
-    """Settings scrolled to its Life OS group, the skill-refresh switch on."""
+    """Settings scrolled to its Life OS groups: the skill-refresh switch on, Google
+    Calendar connected and both of its switches off."""
     for variant in variants():
         with variant_page(browser, variant) as page:
             page.add_init_script(f"localStorage.setItem('app-launcher.theme', '{variant.theme}');")
@@ -308,7 +312,8 @@ def test_settings_shots(browser: Browser, base_url: str) -> None:
             open_settings(page)
             toggle = page.locator("#lifeOsRefreshSkillToggle")
             expect(toggle).to_have_attribute("aria-checked", "true")
-            toggle.scroll_into_view_if_needed()
+            expect(page.locator("#googleConnection .google-connection-row")).to_contain_text("Connected")
+            toggle.evaluate("el => el.closest('.card').previousElementSibling.scrollIntoView()")
             shot(page, SHOTS_DIR / f"settings-{variant.slug}.png")
 
 

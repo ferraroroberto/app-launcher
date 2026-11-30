@@ -60,6 +60,7 @@ from app.webapp.routers import (
     inspiration,
     jobs,
     life_os,
+    life_os_calendar,
     life_os_channels,
     misc,
     perf_timings,
@@ -745,6 +746,7 @@ def create_app() -> FastAPI:
     app.include_router(session_screen.router)
     app.include_router(desktop_screen.router)
     app.include_router(life_os.router)
+    app.include_router(life_os_calendar.router)
     app.include_router(board.router)
     app.include_router(webauthn.router)
     # Local-only view/tap log. Behind the bearer-token middleware like

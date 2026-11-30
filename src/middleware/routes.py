@@ -322,6 +322,13 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "captures themselves.",
     ),
     (
+        lambda p: p.startswith("/api/life-os/calendar/"),
+        "passkey",
+        "Life OS Google Calendar picker: the owner's calendar names are private "
+        "content, so listing them is gated like the other Life OS private reads. The "
+        "connection row beside it (/api/google/connection) holds only a masked account.",
+    ),
+    (
         lambda p: p == "/api/life-os/conversations/search",
         "passkey",
         "Life OS conversation search (#727): searches the full capture text, so "

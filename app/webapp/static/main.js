@@ -33,6 +33,7 @@ import { wireTokens } from './settings/tokens.js';
 import { wireFleetScope } from './settings/fleet-scope.js';
 import { wireInspiration } from './settings/inspiration.js';
 import { wireDocuments } from './settings/documents.js';
+import { wireLifeOsCalendar } from './settings/life-os-calendar.js';
 import { showPath, wireSettingsSheets } from './settings/settings-sheets.js';
 import { wireRemotePowerGuard } from './settings/remote-power-guard.js';
 import { wireLidKeepAwake } from './settings/lid-keep-awake.js';
@@ -483,6 +484,7 @@ wireTokens();
 wireFleetScope();
 wireInspiration();
 wireDocuments();
+wireLifeOsCalendar();
 wireTheme();
 // Settings → Text size: same localStorage prefix as the theme,
 // which the pre-paint boot script reads.

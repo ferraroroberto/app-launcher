@@ -151,6 +151,15 @@ def _load_codex_effort(raw: dict) -> str:
     return str(raw.get("codex_effort") or DEFAULT_CODEX_EFFORT)
 
 
+def _load_calendar_write_ids(raw: dict) -> list[str]:
+    """The calendars skills may write to. Anything but a list of strings is none:
+    the generic list cast would turn a bare string into one id per letter."""
+    ids = raw.get("life_os_calendar_write_ids")
+    if not isinstance(ids, list):
+        return []
+    return [item.strip() for item in ids if isinstance(item, str) and item.strip()]
+
+
 #: Fields whose on-disk shape can't be derived from the annotation alone.
 #: Everything else is handled by the generic loop in
 #: :func:`src.webapp_config.load_webapp_config`, so a new setting is declared
@@ -167,6 +176,7 @@ _CUSTOM_LOADERS: Dict[str, Callable[[dict], Any]] = {
     "pi_model_efforts": _load_pi_model_efforts,
     "usage_providers": load_usage_providers,
     "hidden_models": load_hidden_models,
+    "life_os_calendar_write_ids": _load_calendar_write_ids,
     "request_budgets": request_health.load_request_budgets,
     "launch_presets": load_launch_presets,
 }

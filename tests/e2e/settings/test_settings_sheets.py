@@ -35,9 +35,9 @@ from tests.e2e.fixtures.ui import (
 
 pytestmark = pytest.mark.smoke
 
-_GROUPS = ["Activity", "Appearance", "Agents", "Sessions", "Life OS", "Dictation", "Connections", "This PC"]
+_GROUPS = ["Activity", "Appearance", "Agents", "Sessions", "Life OS", "Google Calendar", "Dictation", "Connections", "This PC"]
 _SHEETS = [
-    "screenTimeSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet",
+    "screenTimeSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet", "calendarsSheet",
     "channelsSheet", "contextFilterSheet", "fleetScopeSheet", "inspirationSheet", "tokensSheet", "foldersSheet",
     "passkeysSheet", "terminalSheet", "pcLoadSheet", "hubSheet",
 ]
@@ -45,7 +45,7 @@ _SHEETS = [
 _SURFACE_NAMES = {
     "screenTimeSheet": "screen-time", "usageShowsSheet": "usage-shows",
     "launchDefaultsSheet": "launch-defaults", "chiefSheet": "chief",
-    "channelsSheet": "channels", "contextFilterSheet": "context-filter",
+    "channelsSheet": "channels", "contextFilterSheet": "context-filter", "calendarsSheet": "calendars",
     "fleetScopeSheet": "fleet-scope", "inspirationSheet": "inspiration",
     "tokensSheet": "tokens", "foldersSheet": "folders",
     "passkeysSheet": "passkeys", "terminalSheet": "terminal", "pcLoadSheet": "pc-load", "hubSheet": "hub",
