@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
-
 import pytest
 
 from src import diagnostics
+from src.ports_scan import Reason, ScanUnknown, scan_listeners
 
-from ._platforms import LINUX, MACOS, PLATFORM_IDS, PLATFORMS, WINDOWS, Machine, Proc
+from ._platforms import LINUX, MACOS, PLATFORM_IDS, PLATFORMS, Machine, Proc
 
 _PORT = 8445
 _PROBE_ADDRESSES = frozenset({"0.0.0.0", "::", "127.0.0.1", "::1"})
@@ -19,6 +18,8 @@ def on(monkeypatch):
     def install(platform, *procs):
         machine = Machine(platform, *procs)
         monkeypatch.setattr(diagnostics, "psutil", machine)
+        monkeypatch.setattr(diagnostics, "scan_listeners", machine.scan_listeners, raising=False)
+        monkeypatch.setattr(diagnostics, "_psutil_ppid", lambda pid: None)
         return machine
 
     return install
@@ -36,15 +37,18 @@ def test_a_listener_on_another_address_is_not_counted(on, platform):
     assert diagnostics.listener_pids(_PORT) == [10, 20]
 
 
-def test_a_refused_macos_scan_falls_back_to_the_processes_it_may_read(on):
-    others = Proc(1, denied=frozenset({"net_connections"}))
-    on(MACOS, others, Proc(10, listens=[("127.0.0.1", _PORT)]))
-    assert diagnostics.listener_pids(_PORT) == [10]
-    # Nothing readable listens, and the unreadable process could: unknown, not empty.
-    assert diagnostics.listener_pids(9999) is None
+@pytest.mark.parametrize("platform", (MACOS, LINUX), ids=("darwin", "linux"))
+def test_a_listener_with_a_hidden_owner_is_unknown_never_nobody(on, platform):
+    on(
+        platform,
+        Proc(1, listens=[("0.0.0.0", _PORT)], owner_hidden=True),
+        Proc(10, listens=[("127.0.0.1", 8501)]),
+    )
+    assert diagnostics.listener_pids(_PORT) is None
+    assert diagnostics.listener_pids(8501) == [10]  # another user's port hides only itself
 
 
-@pytest.mark.parametrize("platform", (WINDOWS, LINUX), ids=("win32", "linux"))
+@pytest.mark.parametrize("platform", PLATFORMS, ids=PLATFORM_IDS)
 def test_a_readable_scan_with_no_listener_is_empty(on, platform):
     on(platform, Proc(10, listens=[("127.0.0.1", _PORT)]))
     assert diagnostics.listener_pids(9999) == []
@@ -60,23 +64,39 @@ def test_the_port_of_a_tree_comes_from_the_child_that_answers(on, platform):
     assert diagnostics.listening_port_for_pid_tree(10) == 8501
 
 
-@pytest.mark.parametrize("platform", (WINDOWS, LINUX), ids=("win32", "linux"))
-def test_the_interpreter_name_marks_an_app_listener(on, monkeypatch, platform):
+@pytest.mark.parametrize("platform", PLATFORMS, ids=PLATFORM_IDS)
+def test_the_interpreter_name_marks_an_app_listener(on, platform):
     on(
         platform,
         Proc(10, name_=platform.python_name, exe_=platform.python_exe, listens=[("0.0.0.0", 8501)]),
         Proc(20, name_="postgres", listens=[("0.0.0.0", 5432)]),
     )
-    monkeypatch.setattr(diagnostics, "_psutil_ppid", lambda pid: None)
     assert [(o.port, o.name) for o in diagnostics.list_app_listeners()] == [(8501, platform.python_name)]
 
 
-def test_the_macos_framework_name_marks_an_app_listener_on_a_root_scan(on, monkeypatch):
-    # Run as root, macOS answers the whole table and names the framework binary "Python".
-    root_macos = replace(MACOS, scan_allowed=True)
-    on(root_macos, Proc(10, name_=MACOS.python_name, exe_=MACOS.python_exe, listens=[("0.0.0.0", 8501)]))
-    monkeypatch.setattr(diagnostics, "_psutil_ppid", lambda pid: None)
-    assert [o.port for o in diagnostics.list_app_listeners()] == [8501]
+@pytest.mark.parametrize("platform", (MACOS, LINUX), ids=("darwin", "linux"))
+def test_an_app_list_with_a_hidden_owner_is_unknown_never_empty(on, platform):
+    on(platform, Proc(1, listens=[("0.0.0.0", 22)], owner_hidden=True))
+    found = diagnostics.list_app_listeners()
+    assert isinstance(found, ScanUnknown) and found.reason is Reason.PARTIAL
+
+
+@pytest.mark.parametrize("platform", PLATFORMS, ids=PLATFORM_IDS)
+def test_a_refused_scan_is_unknown_for_a_port_and_for_the_app_list(on, monkeypatch, platform):
+    on(platform)
+
+    def refused(argv, timeout):
+        raise PermissionError("operation not permitted")
+
+    monkeypatch.setattr(
+        diagnostics,
+        "scan_listeners",
+        lambda port=None: scan_listeners(port, runner=refused, platform=platform.sys_platform),
+        raising=False,
+    )
+    assert diagnostics.listener_pids(_PORT) is None
+    found = diagnostics.list_app_listeners()
+    assert isinstance(found, ScanUnknown) and found.reason is Reason.REFUSED
 
 
 @pytest.mark.parametrize("platform", PLATFORMS, ids=PLATFORM_IDS)

@@ -70,6 +70,7 @@ app-launcher/
 │   ├── remote_power_guard.py   # hide Start-menu power options over Remote Desktop
 │   ├── app_runtime.py          # process-level bootstrap shared by the CLI commands
 │   ├── _json_io.py             # shared JSON read/write helpers
+│   ├── ports_scan.py           # vendored: who listens on a TCP port; a refused or partial scan is unknown, never empty (diagnostics.py reads it)
 │   ├── runtime_files.py        # runtime writers (dirs, files, log handlers, SQLite, moves) that refuse a path under a code folder
 │   ├── instance_role.py        # primary-checkout vs worktree role detection
 │   ├── context_filter_state.py # Context-filter card's persisted UI state

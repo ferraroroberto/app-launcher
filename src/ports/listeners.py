@@ -21,7 +21,8 @@ next read starts a fresh scan and reads unknown (``refreshing``) until it lands.
 
 **Unknown is its own state.** No reading yet (``warming``), a scan that has run
 past :data:`SCAN_BUDGET_SECONDS` (``overrun``), a reading older than
-:data:`MAX_AGE_SECONDS` (``stale``) and a scan that raised (``error``) all read
+:data:`MAX_AGE_SECONDS` (``stale``) and a scan that raised or could not see
+every listener (``error``) all read
 as unknown with the reason, never as an empty list: "nothing listens" and "could
 not look" are different answers, and only the first may clear the rows.
 
@@ -37,10 +38,11 @@ import logging
 import time
 from concurrent.futures import Executor
 from dataclasses import dataclass
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, List, Optional, Tuple, Union
 
 from src import diagnostics
 from src.diagnostics import PortOwner
+from src.ports_scan import ScanUnknown
 from src.request_timing import TimedExecutor
 
 breadcrumbs = logging.getLogger("launcher.slowreq")
@@ -83,7 +85,10 @@ class _Snapshot:
     at: float  # the clock when its scan started: the age of its oldest data
 
 
-def _scan_listeners() -> List[PortOwner]:
+_Scanned = Union[List[PortOwner], ScanUnknown]
+
+
+def _scan_listeners() -> _Scanned:
     # Looked up per call so a test (or a future swap) of the diagnostics
     # function is honoured.
     return diagnostics.list_app_listeners()
@@ -95,7 +100,7 @@ class ListenerSampler:
 
     def __init__(
         self,
-        scan: Callable[[], List[PortOwner]] = _scan_listeners,
+        scan: Callable[[], _Scanned] = _scan_listeners,
         *,
         pool: Optional[Executor] = None,
         clock: Callable[[], float] = time.monotonic,
@@ -112,7 +117,7 @@ class ListenerSampler:
         self.budget_s = budget_s
         self.max_age_s = max_age_s
         self._snapshot: Optional[_Snapshot] = None
-        self._inflight: Optional["asyncio.Future[List[PortOwner]]"] = None
+        self._inflight: Optional["asyncio.Future[_Scanned]"] = None
         self._started = 0.0
         self._error: Optional[str] = None
         self._demanded_at: Optional[float] = None
@@ -125,7 +130,7 @@ class ListenerSampler:
 
     # ------------------------------------------------------------- scanning
 
-    def _start(self) -> "asyncio.Future[List[PortOwner]]":
+    def _start(self) -> "asyncio.Future[_Scanned]":
         """Begin one scan; the caller has checked none is running."""
         loop = asyncio.get_running_loop()
         self._started = self._clock()
@@ -137,11 +142,11 @@ class ListenerSampler:
         future.add_done_callback(self._finished)
         return future
 
-    def _finished(self, future: "asyncio.Future[List[PortOwner]]") -> None:
+    def _finished(self, future: "asyncio.Future[_Scanned]") -> None:
         self._inflight = None
         took = self._clock() - self._started
         try:
-            owners = tuple(future.result())
+            result = future.result()
         except asyncio.CancelledError:
             return
         except Exception as exc:  # noqa: BLE001 — a failed scan must not end the sampler
@@ -150,10 +155,18 @@ class ListenerSampler:
             if first:
                 breadcrumbs.exception("❌ port listeners scan failed; the Apps tab reads unknown")
             return
+        if isinstance(result, ScanUnknown):
+            if self._error is None:
+                breadcrumbs.warning(
+                    "⚠️ port listeners scan could not see (%s); the Apps tab reads unknown",
+                    result.reason.value,
+                )
+            self._error = f"{result.reason.value}: {result.detail}"
+            return
         if self._error is not None:
             breadcrumbs.info("✅ port listeners scan recovered")
         self._error = None
-        self._snapshot = _Snapshot(owners, self._started)
+        self._snapshot = _Snapshot(tuple(result), self._started)
         if took > self.budget_s:
             breadcrumbs.warning(
                 "⚠️ port listeners scan took %.1fs (budget %.1fs)", took, self.budget_s

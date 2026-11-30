@@ -14,6 +14,7 @@ import socket
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Iterator, List, Tuple
 
 import psutil
@@ -104,6 +105,11 @@ def files(tmp_path: Path, monkeypatch) -> Path:
     return tmp_path
 
 
+def _stub_popen(monkeypatch, module, popen) -> None:
+    """Replace ``Popen`` for ``module`` alone: the listener scan spawns a command too."""
+    monkeypatch.setattr(module, "subprocess", SimpleNamespace(**{**vars(subprocess), "Popen": popen}))
+
+
 def _manager(port: int) -> WebappManager:
     return WebappManager(WebappManagerConfig(host="127.0.0.1", port=port, startup_timeout_seconds=2.0))
 
@@ -134,7 +140,7 @@ class TestAdoption:
 
         port, pid = serve(tmp_path / "other")
         spawned: List[object] = []
-        monkeypatch.setattr(manager_mod.subprocess, "Popen", lambda *a, **k: spawned.append(a))
+        _stub_popen(monkeypatch, manager_mod, lambda *a, **k: spawned.append(a))
         with pytest.raises(RuntimeError) as exc:
             _manager(port).start(wait=False)
         message = str(exc.value)
@@ -167,7 +173,7 @@ class TestSessionHostAdoption:
         notes: List[str] = []
         monkeypatch.setattr(tray, "_session_host_port", lambda: port)
         monkeypatch.setattr(tray, "_notify", lambda title, _msg: notes.append(title))
-        monkeypatch.setattr(tray.subprocess, "Popen", lambda cmd, **_kw: spawned.append(cmd))
+        _stub_popen(monkeypatch, tray, lambda cmd, **_kw: spawned.append(cmd))
         outcome = tray.TrayApp.__new__(tray.TrayApp)._start_session_host()
         return outcome, spawned, notes
 

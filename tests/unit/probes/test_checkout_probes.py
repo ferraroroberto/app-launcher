@@ -28,6 +28,7 @@ def on(monkeypatch):
     def install(platform, *procs):
         machine = Machine(platform, *procs)
         monkeypatch.setattr(diagnostics, "psutil", machine)
+        monkeypatch.setattr(diagnostics, "scan_listeners", machine.scan_listeners, raising=False)
         monkeypatch.setattr(process_checkout, "psutil", machine)
 
     return install
@@ -72,8 +73,9 @@ def test_a_refused_directory_is_unknown_never_ours(on, checkout, platform):
     assert ok is False and "cannot confirm" in reason
 
 
-def test_a_macos_scan_that_saw_nothing_it_may_read_is_not_a_free_port(on, checkout):
-    on(MACOS, Proc(1, denied=frozenset({"net_connections"})))
+@pytest.mark.parametrize("platform", (MACOS, LINUX), ids=("darwin", "linux"))
+def test_a_port_held_by_a_hidden_owner_is_not_a_free_port(on, checkout, platform):
+    on(platform, Proc(1, listens=[("0.0.0.0", _PORT)], owner_hidden=True))
     found = process_checkout.port_owner(_PORT, checkout)
     assert found.listening is True and found.state == process_checkout.UNKNOWN
     assert "could not be read" in found.detail
