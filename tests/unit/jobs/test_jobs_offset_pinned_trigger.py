@@ -99,11 +99,13 @@ _XML = """\
 
 
 def test_xml_dump_flags_only_triggers_carrying_an_offset():
-    assert schtasks_xml._parse_trigger_offsets(_XML) == {
+    jobs_schtasks.invalidate_next_run_cache()
+    assert schtasks_xml.registered_task_offset_pins(_runner([])) == {
         "\\AppLauncher\\pinned": True,
         "\\AppLauncher\\utc": True,
         "\\AppLauncher\\local": False,
     }
+    jobs_schtasks.invalidate_next_run_cache()
 
 
 def _runner(calls: List[List[str]], *, rc: int = 0, stdout: str = _XML):

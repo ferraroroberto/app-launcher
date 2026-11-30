@@ -49,7 +49,7 @@ def _split_tasks(stdout: str) -> Dict[str, str]:
     """``{task_name: that task's XML}``."""
     # re.split with one group yields [preamble, name, body, name, body, ...].
     parts = _XML_TASK_COMMENT_RE.split(stdout)
-    return dict(zip(parts[1::2], parts[2::2]))
+    return dict(zip(parts[1::2], parts[2::2], strict=False))
 
 
 def _offset_pinned(body: str) -> bool:
@@ -57,11 +57,6 @@ def _offset_pinned(body: str) -> bool:
         _UTC_OFFSET_SUFFIX_RE.search(boundary)
         for boundary in _XML_START_BOUNDARY_RE.findall(body)
     )
-
-
-def _parse_trigger_offsets(stdout: str) -> Dict[str, bool]:
-    """``{task_name: any trigger's StartBoundary carries a UTC offset}``."""
-    return {name: _offset_pinned(body) for name, body in _split_tasks(stdout).items()}
 
 
 def _exec_actions(body: str) -> Optional[List[Tuple[str, str]]]:

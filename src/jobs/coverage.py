@@ -35,7 +35,7 @@ normal week"), all enforced in :func:`behavioural_coverage` /
 * Paused jobs and ``schedule: none`` jobs are **exempt** — no state at all.
 * ``minutes``/``hourly`` cadences are too dense to enumerate slot by slot
   (:data:`~src.jobs.next_fire.FREQUENT_SCHEDULE_TYPES`), so only their silence
-  counts: no run for :data:`FREQUENT_MISSED_INTERVALS` intervals plus the
+  counts: no run for :data:`~src.jobs.coverage_runs.FREQUENT_MISSED_INTERVALS` intervals plus the
   grace, and no run still in progress.
 * A slot only counts as missed once it is ``MISSED_FIRE_GRACE_SECONDS`` past
   — Task Scheduler starts late, and a run that started is a run that fired.
@@ -82,7 +82,7 @@ from __future__ import annotations
 import json
 import logging
 import time
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from threading import Lock
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
@@ -91,8 +91,7 @@ from src import instance_role, runtime_files
 from src._json_io import atomic_write_json
 from src.jobs import history as jobs_history
 from src.jobs.config import Job, load_jobs
-from src.jobs.next_fire import FREQUENT_SCHEDULE_TYPES, upcoming_fires
-from src.jobs.run_status import RunStatus
+from src.jobs.coverage_runs import behavioural_coverage, frequent_silence
 from src.jobs.schtasks import (
     registered_task_principals,
     registered_task_states,
@@ -103,20 +102,6 @@ from src.jobs.task_targets import TargetCheck, check_targets, detail_phrases
 
 logger = logging.getLogger(__name__)
 
-# How far back the behavioural half looks. Three days covers a daily job's
-# last few slots and a weekly job's slot without dragging in history the
-# 20-run / 30-day retention may already have pruned.
-COVERAGE_WINDOW_DAYS = 3
-# A slot is only "missed" once this much wall-clock has passed without a run
-# record — Task Scheduler routinely starts a task tens of seconds late, and a
-# machine waking from sleep can be minutes late.
-MISSED_FIRE_GRACE_SECONDS = 900.0
-# A run may legitimately be stamped slightly *before* its nominal slot
-# (schtasks fires, the executor stamps started_at, clocks round differently).
-MISSED_FIRE_EARLY_TOLERANCE_SECONDS = 90.0
-# A ``minutes`` / ``hourly`` job is silent once this many intervals passed with
-# no run: one is routinely lost to a reboot or a wake from sleep.
-FREQUENT_MISSED_INTERVALS = 2
 # Only the N most recent missed slots are carried in the payload — the UI
 # shows a count and the newest few, not an unbounded list.
 MAX_REPORTED_MISSED_FIRES = 5
@@ -311,149 +296,6 @@ def _result(
     }
 
 
-def _no_history_detail() -> str:
-    """The honest "cannot establish" line for a job with zero run records.
-
-    Two materially different diagnoses, so two messages:
-
-    * The run-history store holds no per-job history at all — either the
-      directory is absent or nothing has ever been recorded under it. That is
-      the git-worktree shape that caused the false alerts, and naming the
-      resolved path is the breadcrumb that identifies the stray checkout on
-      sight, since :data:`src.jobs.history.JOBS_RUNS_DIR` is derived from the
-      module's own ``PROJECT_ROOT``.
-    * The store is live for other jobs but has nothing for this one.
-
-    Either way the verdict is ``unknown`` — this only picks the wording.
-    """
-    store = jobs_history.JOBS_RUNS_DIR
-    try:
-        populated = any(child.is_dir() for child in store.iterdir())
-    except OSError:
-        populated = False
-    if populated:
-        return (
-            "no run history for this job — a missed fire and a missing "
-            "history are indistinguishable"
-        )
-    return f"no run history at all under {store} — coverage not established"
-
-
-def behavioural_coverage(
-    job: Job,
-    *,
-    now: Optional[datetime] = None,
-    window_days: int = COVERAGE_WINDOW_DAYS,
-    grace_seconds: float = MISSED_FIRE_GRACE_SECONDS,
-) -> Tuple[List[datetime], Optional[str]]:
-    """The behavioural half's verdict: ``(missed fires, unknown reason)``.
-
-    Exactly one of the two is ever meaningful. ``(missed, None)`` is an
-    established answer — the run history was usable and these slots are
-    genuinely uncovered (``[]`` meaning "all covered", or nothing to check).
-    ``([], reason)`` means the question could not be answered at all, and the
-    caller must report ``unknown`` rather than either passing or failing the
-    job (see the module docstring's never-flag rules).
-
-    Missed slots are oldest first. Both lists are empty for the dense
-    :data:`~src.jobs.next_fire.FREQUENT_SCHEDULE_TYPES`, for a schedule with
-    no computable fires, and whenever the usable window collapses — the
-    window is clamped by ``added_at`` and by the oldest retained run once
-    history is at its :data:`~src.jobs.history.MAX_RUNS_PER_JOB` cap. Those
-    are not ``unknown``: nothing was expected, so nothing is unestablished.
-    """
-    if job.schedule.type in FREQUENT_SCHEDULE_TYPES:
-        return [], None
-    now = now or datetime.now()
-    deadline = now - timedelta(seconds=grace_seconds)
-    window_start = now - timedelta(days=window_days)
-
-    added = jobs_history.parse_stamp(job.added_at)
-    if added is not None and added > window_start:
-        window_start = added
-
-    runs = jobs_history.list_runs(job.id)  # newest first
-    starts: List[datetime] = []
-    for record in runs:
-        started = jobs_history.parse_stamp(record.get("started_at"))
-        if started is not None:
-            starts.append(started)
-    # History is capped, so an absent record older than the oldest retained
-    # run proves nothing — it may simply have been pruned.
-    if len(runs) >= jobs_history.MAX_RUNS_PER_JOB and starts:
-        oldest = min(starts)
-        if oldest > window_start:
-            window_start = oldest
-
-    if deadline <= window_start:
-        return [], None
-
-    fires = upcoming_fires(job.schedule, start=window_start, end=deadline)
-    if not fires:
-        return [], None
-    if not runs:
-        # Slots elapsed and not one run record exists to check them against.
-        # "Never fired" and "no history here to read" look identical from
-        # here, so neither is claimed.
-        detail = _no_history_detail()
-        logger.debug(f"coverage for {job.id} not established: {detail}")
-        return [], detail
-
-    starts.sort()
-    early = timedelta(seconds=MISSED_FIRE_EARLY_TOLERANCE_SECONDS)
-    late = timedelta(seconds=grace_seconds)
-    missed: List[datetime] = []
-    for fire in fires:
-        covered = any(fire - early <= s <= fire + late for s in starts)
-        if not covered:
-            missed.append(fire)
-    return missed, None
-
-
-def frequent_silence(
-    job: Job, *, now: Optional[datetime] = None
-) -> Tuple[Optional[str], Optional[str]]:
-    """``(silence, unknown reason)`` for a ``minutes`` / ``hourly`` job.
-
-    ``(None, None)`` means it is keeping up, or nothing is expected yet, or
-    the schedule is not a dense one. ``silence`` says since when no run was
-    recorded; ``unknown reason`` that the history could not answer.
-    """
-    schedule = job.schedule
-    if schedule.type not in FREQUENT_SCHEDULE_TYPES:
-        return None, None
-    now = now or datetime.now()
-    unit = "minutes" if schedule.type == "minutes" else "hours"
-    tolerance = timedelta(
-        **{unit: int(schedule.every) * FREQUENT_MISSED_INTERVALS}
-    ) + timedelta(seconds=MISSED_FIRE_GRACE_SECONDS)
-    added = jobs_history.parse_stamp(job.added_at)
-    if added is not None and now - added <= tolerance:
-        return None, None
-    runs = jobs_history.list_runs(job.id)
-    if not runs:
-        return None, _no_history_detail()
-    # Task Scheduler ignores fires while one is still running.
-    busy = (RunStatus.PENDING, RunStatus.RUNNING)
-    if any(record.get("status") in busy for record in runs):
-        return None, None
-    stamps = [
-        stamp
-        for record in runs
-        for key in ("started_at", "finished_at")
-        if (stamp := jobs_history.parse_stamp(record.get(key))) is not None
-    ]
-    if not stamps:
-        return None, "run records carry no timestamp — coverage not established"
-    last = max(stamps)
-    if now - last <= tolerance:
-        return None, None
-    return (
-        f"no run since {last.isoformat(timespec='minutes')}, expected every "
-        f"{schedule.every} {unit}"
-    ), None
-
-
 def coverage_for(
     job: Job,
     task_states: Optional[Dict[str, Optional[bool]]],
@@ -533,24 +375,30 @@ def coverage_for(
             missed=missed,
             targets=targets,
         )
-    unresolved: List[str] = []
-    if structural_unknown:
-        unresolved.append("Task Scheduler query failed — coverage not established")
-    if pin_unknown:
-        unresolved.append(
-            "Task Scheduler trigger times unreadable — pinned UTC offset "
-            "not established"
-        )
-    if principal_unknown:
-        unresolved.append(
-            "Task Scheduler logon mode unreadable — session-less principal "
-            "not established"
-        )
+    unresolved = _unresolved(structural_unknown, pin_unknown, principal_unknown)
     unresolved.extend(targets.unknown)
     unresolved.extend(r for r in (behavioural_unknown, silence_unknown) if r)
     if unresolved:
         return _result(STATE_UNKNOWN, detail="; ".join(unresolved))
     return _result(STATE_OK, detail="schedule registered and firing")
+
+
+def _unresolved(structural: bool, pin: bool, principal: bool) -> List[str]:
+    """One line per Task Scheduler fact the scan could not establish."""
+    reasons: List[str] = []
+    if structural:
+        reasons.append("Task Scheduler query failed — coverage not established")
+    if pin:
+        reasons.append(
+            "Task Scheduler trigger times unreadable — pinned UTC offset "
+            "not established"
+        )
+    if principal:
+        reasons.append(
+            "Task Scheduler logon mode unreadable — session-less principal "
+            "not established"
+        )
+    return reasons
 
 
 def _structural_gaps(job: Job, task_states: Optional[Dict[str, Optional[bool]]]) -> Tuple[List[str], List[str]]:
