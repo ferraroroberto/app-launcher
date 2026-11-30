@@ -1854,6 +1854,7 @@ surfaces:
     holds:
       - "Activity: Screen time"
       - "Documents: the list of documents, with Retry when it could not be read"
+      - "Data structure: one row per launcher database"
       - "Appearance: Text size (Small, Default, Large) and Usage meter"
       - "Agents: Launch defaults and Chief"
       - "Sessions: Open in a new window switch, Window browser (Chrome, Edge, Default) and Open in Chat switch"
@@ -1874,6 +1875,8 @@ surfaces:
         via: Screen time
       - to: settings.document
         via: a document
+      - to: settings.data-structure
+        via: the Data structure group
       - to: settings.usage-shows
         via: Usage meter
       - to: settings.launch-defaults
@@ -1936,6 +1939,41 @@ surfaces:
       - Back returns to the document the link was followed from, at the same place, then to where the sheet was opened
     states:
       - a read that failed says so and offers Retry
+
+  - id: settings.data-structure
+    area: settings
+    title: Data structure group
+    root: data-surface
+    reach:
+      - Settings › Data structure
+    holds:
+      - "one row per launcher database: how many tables it has, or Unknown"
+    does:
+      - a tap opens that database's sheet
+      - the files are read each time Settings opens, never on a poll
+    states:
+      - Checking… while an answer is awaited, when the row opens nothing
+      - Unknown when the database could not be read; never an empty one
+    links:
+      - to: settings.data-structure-sheet
+        via: a database row
+
+  - id: settings.data-structure-sheet
+    area: settings
+    title: Data structure sheet
+    root: data-surface
+    reach:
+      - Settings › Data structure › a database
+    holds:
+      - the tables as a list or a diagram of their links
+      - one table with its neighbours, columns, links and indexes
+      - Copy Mermaid, and Try again when the database could not be read
+    does:
+      - a tap on a table opens it with the tables it links to; the back arrow returns to all tables
+      - structure only, never a row of data
+    states:
+      - a declared link is solid; one inferred from a column name is dashed and says so
+      - a database that could not be read says why
 
   - id: settings.usage-shows
     area: settings

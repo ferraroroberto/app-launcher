@@ -141,6 +141,7 @@ _MOCKS = {
     r"/api/board/chief-plan": {"state": "empty"},
     r"/api/board/github/refresh": {"fetched_at": STAMP, "error": None},
     r"/api/usage/events": {},
+    r"/api/schema": {"databases": [{"id": "jobs", "label": "Job runs", "state": "ok", "tables": [], "links": []}]},
     r"/api/google/connection": {"connections": [{
         "id": "calendar", "label": "Google Calendar", "state": "connected", "account": "d***o@example.invalid",
         "scopes": ["calendar.events", "calendar.readonly"], "last_success": STAMP, "consent_command": ""}]},

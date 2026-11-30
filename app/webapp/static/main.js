@@ -32,6 +32,7 @@ import { openScreenWindow, wireScreenView } from './screen/screen-view.js';
 import { wireTokens } from './settings/tokens.js';
 import { wireFleetScope } from './settings/fleet-scope.js';
 import { wireInspiration } from './settings/inspiration.js';
+import { wireDataStructure } from './settings/data-structure.js';
 import { wireDocuments } from './settings/documents.js';
 import { wireLifeOsCalendar } from './settings/life-os-calendar.js';
 import { showPath, wireSettingsSheets } from './settings/settings-sheets.js';
@@ -484,6 +485,7 @@ wireTokens();
 wireFleetScope();
 wireInspiration();
 wireDocuments();
+wireDataStructure();
 wireLifeOsCalendar();
 wireTheme();
 // Settings → Text size: same localStorage prefix as the theme,

@@ -81,6 +81,11 @@
   "terminal_allow_private_lan": false,
   "screen_allow_private_lan": false,
   "outbox_scratch_roots": ["%TEMP%/claude"],
+  "data_structure": [
+    {"id": "jobs", "label": "Job runs", "file": "_index.sqlite"},
+    {"id": "usage", "label": "Usage log", "file": "usage.sqlite3"},
+    {"id": "timings", "label": "Load timings", "file": "perf.sqlite3"}
+  ],
   "documents": [
     {"id": "fleet-guide", "title": "Fleet guide", "repo": "fleet-config", "path": "docs/fleet-guide.md"},
     {"id": "fleet-config-readme", "title": "Fleet config README", "repo": "fleet-config", "path": "README.md"},

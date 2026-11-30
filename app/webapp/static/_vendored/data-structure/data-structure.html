@@ -1,0 +1,13 @@
+<!-- Markup skeleton — copy into the app's Settings page body (link
+     settings-group.css, modal.css, button.css, segmented.css, icon-button.css
+     and data-structure.css, with the icons sprite on the page). The rows and
+     the sheet are built by data-structure.js. Keep the data-surface id and list
+     it, with `settings.data-structure-sheet`, in the app's UX surface map. -->
+<h3 class="settings-group-label" id="settingsDataStructureTitle">Data structure</h3>
+<section class="card settings-group" id="dataStructure" aria-labelledby="settingsDataStructureTitle" data-surface="settings.data-structure"></section>
+<script type="module">
+  import { initDataStructure } from '/static/_vendored/data-structure/data-structure.js';
+  const structure = initDataStructure(document.getElementById('dataStructure'));
+  // Read when Settings opens, never on a poll.
+  document.getElementById('openSettings').addEventListener('click', () => structure.refresh());
+</script>

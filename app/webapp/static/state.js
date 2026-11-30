@@ -570,6 +570,7 @@ export const els = {
   voiceRemoteHelp: document.getElementById('voiceRemoteHelp'),
   lifeOsRefreshSkillToggle: document.getElementById('lifeOsRefreshSkillToggle'),
   googleConnection: document.getElementById('googleConnection'),
+  dataStructure: document.getElementById('dataStructure'),
   lifeOsCalendarCreateToggle: document.getElementById('lifeOsCalendarCreateToggle'),
   lifeOsCalendarDeleteToggle: document.getElementById('lifeOsCalendarDeleteToggle'),
   calendarsList: document.getElementById('calendarsList'),
