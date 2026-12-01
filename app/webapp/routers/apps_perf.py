@@ -3,8 +3,9 @@
     GET /api/apps/perf     latest result and cold-ready trend per ledger app,
                            plus which registry row belongs to which app
 
-The ledger is fleet-config's; :mod:`src.perf_ledger` reads it. Nothing here
-writes, and nothing about it reaches the Board.
+The ledger is fleet-config's; :mod:`src.perf_ledger` reads it, and the cached
+GitHub view (a memory read, never a ``gh`` call) says whether an over-budget
+app's issue has closed since. Nothing here writes, and nothing about it reaches the Board.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from fastapi import APIRouter
 from starlette.concurrency import run_in_threadpool
 
 from src import perf_ledger
+from src.clients import github as github_client
 from src.registry import load_registry
 from src.scanner import KIND_CLAUDE_CODE, KIND_TUNNEL
 
@@ -22,7 +24,7 @@ router = APIRouter()
 
 
 def _report() -> Dict[str, Any]:
-    report = perf_ledger.build_report()
+    report = perf_ledger.build_report(github=github_client.snapshot())
     # A tunnel row is not the app's own web row, and a Coding row is a
     # project, not a launchable app: neither is measured.
     rows: Dict[str, str] = {}

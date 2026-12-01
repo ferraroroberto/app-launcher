@@ -6,13 +6,18 @@
  * measured nothing, or a verdict this page does not know is listed under
  * "Not measured" with its reason; a ledger that cannot be read (or a failed
  * fetch with nothing good to show) is "Unknown", never an empty or green card.
+ *
+ * A ledger row only changes when the weekly sweep runs, so an over-budget row
+ * also says what the cached GitHub view knows: the app's perf-review issue
+ * closed after the measurement ("Issue closed, not re-measured"), or the issue
+ * state could not be read. Every row carries its measurement's date.
  */
 
 import { jsonApi, logPollFailure } from '../api.js';
 import { chip } from '../glance.js';
 import { setAsyncState } from '../async-state.js';
 import { els } from '../state.js';
-import { fmtAgo } from '../sessions.js';
+import { shortDate } from '../shared/format.js';
 import { LEDGER_UNREADABLE, PerfCardState, perfCardState } from './perf-card-state.js';
 
 // A ledger changes once per /perf-review run, so a slow cadence is plenty; the
@@ -137,30 +142,41 @@ function issuesLink(name, url) {
   return a;
 }
 
-// One measured app: its name, then one meta line holding the verdict and age,
+// An over-budget result whose issue has closed since is a fix awaiting a
+// re-measure, not a live breach.
+function fixAwaitsRemeasure(entry) {
+  return entry.state === 'over-budget' && entry.fix === 'closed-since';
+}
+
+// One measured app: its name, then one meta line holding the verdict and date,
 // the figures against budget and the cold-ready sparkline. The chip is for the
 // exception only; within budget is plain success text.
 function measuredRow(item) {
   const entry = item.entry;
-  const over = entry.state === 'over-budget';
+  const awaiting = fixAwaitsRemeasure(entry);
+  const over = entry.state === 'over-budget' && !awaiting;
   const failedIds = entry.fails || [];
   const li = node('li', 'perf-row');
   li.dataset.id = item.id;
   if (over) li.dataset.over = 'true';
+  if (awaiting) li.dataset.fix = 'closed-since';
   const text = node('div', 'perf-row-text');
   text.appendChild(node('span', 'perf-name', item.name));
 
   const meta = node('div', 'perf-meta');
-  if (over) meta.appendChild(chip('Over budget', 'danger', 'perf-chip'));
+  if (awaiting) meta.appendChild(chip('Issue closed, not re-measured', 'attention', 'perf-chip'));
+  else if (over) meta.appendChild(chip('Over budget', 'danger', 'perf-chip'));
   else meta.appendChild(node('span', 'perf-verdict', entry.seeded ? 'Passed, no timings yet' : 'Within budget'));
+  if (over && entry.fix === 'unknown') meta.appendChild(node('span', 'perf-ago', 'issue state unknown'));
   if (over && failedIds.length) {
     meta.appendChild(node('span', 'perf-ago', failedIds.map(function (id) {
       return CHECK_LABEL[id] || id;
     }).join(', ')));
-  } else {
-    const secs = entry.ts ? Date.parse(entry.ts) / 1000 : NaN;
-    if (!isNaN(secs)) meta.appendChild(node('span', 'perf-ago', fmtAgo(secs) + ' ago'));
   }
+  const measured = shortDate((entry.ts || '').slice(0, 10));
+  if (measured) meta.appendChild(node('span', 'perf-ago perf-date', 'measured ' + measured));
+  const closed = awaiting ? shortDate((entry.fix_closed_at || '').slice(0, 10)) : '';
+  if (closed) meta.appendChild(node('span', 'perf-ago perf-closed', 'closed ' + closed));
   [
     numberPart('cold', entry.cold_ready_ms, fmtMs, failedIds.indexOf('cold.ready_ms') >= 0),
     numberPart('warm', entry.warm_ready_ms, fmtMs, failedIds.indexOf('warm.ready_ms') >= 0),
@@ -191,10 +207,14 @@ function renderUnmeasured(host, unmeasured) {
 function summaryText(split) {
   if (split.status === PerfCardState.UNKNOWN) return { text: 'Unknown', over: false };
   if (split.status === PerfCardState.LOADING) return null;
-  const over = split.measured.filter(function (m) { return m.entry.state === 'over-budget'; }).length;
+  const over = split.measured.filter(function (m) {
+    return m.entry.state === 'over-budget' && !fixAwaitsRemeasure(m.entry);
+  }).length;
+  const awaiting = split.measured.filter(function (m) { return fixAwaitsRemeasure(m.entry); }).length;
   if (!split.measured.length) return { text: 'None measured', over: false };
   return {
-    text: split.measured.length + ' measured' + (over ? ' · ' + over + ' over budget' : ''),
+    text: split.measured.length + ' measured' + (over ? ' · ' + over + ' over budget' : '')
+      + (awaiting ? ' · ' + awaiting + ' to re-measure' : ''),
     over: over > 0,
   };
 }
@@ -204,9 +224,8 @@ function summaryText(split) {
 export function renderPerfCard(apps, retry) {
   const split = perfSplit(apps);
   // The list redraws on every registry poll; skip a draw that would be
-  // identical so a tap on Issues is never lost to a rebuild. The minute keeps
-  // the "ago" text moving.
-  const sig = JSON.stringify([split, perf.failed, Math.floor(Date.now() / 60000)]);
+  // identical so a tap on Issues is never lost to a rebuild.
+  const sig = JSON.stringify([split, perf.failed]);
   if (els.perfMeasured.dataset.sig === sig) return;
   els.perfMeasured.dataset.sig = sig;
   const meta = summaryText(split);
