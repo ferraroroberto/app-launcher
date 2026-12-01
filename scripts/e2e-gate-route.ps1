@@ -241,9 +241,9 @@ function Get-ProgressHistoryPath {
     return Join-Path (Split-Path -Parent ([string]$commonDir)) "webapp\verify-progress-history.log"
 }
 
-# One e2e pytest pass, retried once when every failure is a timeout or socket
-# error (tests/_load_retry.py owns that rule): when other lanes run, the box
-# stalls for 25-30 s and every worker misses its budget in the same second.
+# One e2e pytest pass, retried once when every failure is a timeout or
+# connection error (tests/_load_retry.py owns that rule): when other lanes run,
+# the box stalls for 25-30 s and every worker misses its budget in the same second.
 # Only the failed node ids re-run, in one process, with $RetryArgs. A pass on
 # retry comes back as Exit 0 with the ids in Flaky; a second red, or any
 # failure that is not load-shaped, keeps its pytest exit code. The caller
@@ -279,8 +279,8 @@ function Invoke-E2EPass {
             return [pscustomobject]@{ Exit = $retryExit; Flaky = @() }
         }
         foreach ($id in $retryIds) {
-            Write-Host "[!] FLAKY (timed out, passed on retry): $id" -ForegroundColor Yellow
-            Log-Progress "FLAKY (timed out, passed on retry): $id"
+            Write-Host "[!] FLAKY (timeout or connection error, passed on retry): $id" -ForegroundColor Yellow
+            Log-Progress "FLAKY (timeout or connection error, passed on retry): $id"
         }
         return [pscustomobject]@{ Exit = 0; Flaky = $retryIds }
     }

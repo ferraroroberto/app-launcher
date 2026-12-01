@@ -29,8 +29,12 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
     "Page.goto: net::ERR_ADDRESS_IN_USE at https://127.0.0.1:50000/",
     "AssertionError: Locator expected to have count '1'\nActual value: 0\nCall log:\n"
     "  - Expect \"to_have_count\" locator(\"#documentBody\").locator(\".md-diagram svg\") with timeout 5000ms",
+    # WebKit navigating on a pooled connection the server was closing on idle.
+    "playwright._impl._errors.Error: Page.goto: Error in the HTTP2 framing layer\nCall log:\n"
+    "  - navigating to \"https://127.0.0.1:50000/\", waiting until \"domcontentloaded\"",
+    "playwright._impl._errors.Error: Page.reload: Error in the HTTP2 framing layer",
 ])
-def test_timeouts_and_socket_errors_are_load_shaped(text: str) -> None:
+def test_timeouts_and_connection_errors_are_load_shaped(text: str) -> None:
     assert retry.is_load_shaped(text)
 
 
@@ -39,6 +43,8 @@ def test_timeouts_and_socket_errors_are_load_shaped(text: str) -> None:
     "AssertionError: two taps on #tabBoard never reached it; events seen: ['pointerdown:use']",
     "Page.goto: net::ERR_CONNECTION_REFUSED at https://127.0.0.1:50000/",
     "[gw1] node down: worker crashed",
+    # Only a navigation gets the pass: a failed API call carrying it stays red.
+    "playwright._impl._errors.Error: APIRequestContext.get: Error in the HTTP2 framing layer",
 ])
 def test_a_wrong_value_or_a_dead_server_is_not(text: str) -> None:
     assert not retry.is_load_shaped(text)

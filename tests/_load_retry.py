@@ -17,6 +17,12 @@ refused connection or a crashed worker is not a load signature, so it stays
 red. A real bug that only shows as a timeout fails its one retry too, and the
 second red is red.
 
+One more signature is a transport race that a stall opens: a WebKit page
+navigation failing with ``Error in the HTTP2 framing layer``. Hypercorn closes
+a connection idle for 5 s without sending GOAWAY, so a request that reaches a
+late event loop as that close starts is dropped mid-response, and WebKit,
+told nothing, does not resend it.
+
 ``python -m tests._load_retry plan <file>`` reads the file after a red pass:
 
 - exit 0, one ``RETRY=<nodeid>`` line per failed test: every failure is
@@ -53,11 +59,12 @@ _LOAD_SIGNATURES = re.compile(
     r"|requests\.exceptions\.(?:ReadTimeout|ConnectTimeout)"
     r"|TimeoutError: timed out"
     r"|net::ERR_(?:NO_BUFFER_SPACE|ADDRESS_IN_USE|TIMED_OUT)\b"
+    r"|Page\.(?:goto|reload): Error in the HTTP2 framing layer"
 )
 
 
 def is_load_shaped(failure_text: str) -> bool:
-    """True when a failure's text names a timeout or socket-resource error."""
+    """True when a failure's text names a timeout, socket-resource or idle-close error."""
     return bool(_LOAD_SIGNATURES.search(failure_text))
 
 
