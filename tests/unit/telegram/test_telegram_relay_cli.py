@@ -184,3 +184,35 @@ def test_new_starts_a_conversation_for_the_chat(env, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert out.startswith("STATE=started") and "SESSION_ID=conv-3" in out
     assert [c[2] for c in calls] == [{"chat": "42"}]
+
+
+def test_route_asks_the_picked_session_and_labels_its_reply(env, monkeypatch, capsys):
+    calls = _script(monkeypatch, {
+        ("POST", "route"): [{"state": "resumed", "session_id": "conv-9", "skill": "house",
+                             "skill_label": "House", "title": "Boiler"}],
+        ("GET", "read"): [_reply(OLD, text="old"),
+                          {**_reply(NEW, text="done"), "skill_label": "House"}],
+        ("POST", "steer"): [{"state": "delivered"}],
+    })
+    assert relay.main(["route", "--chat", "7", "--skill", "house", "--query", "boiler",
+                       "is it due?"]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("STATE=reply\n") and "ROUTE=resumed" in out
+    assert out.rstrip().endswith("---\n[House] done")
+    assert calls[0] == ("POST", "route", {"chat": "7", "skill": "house", "query": "boiler"})
+    assert [c for c in calls if c[1] == "steer"] == [
+        ("POST", "steer", {"session_id": "conv-9", "data": "is it due?"})]
+
+
+@pytest.mark.parametrize("state", ["none", "unavailable", "not_this_skill", "unknown"])
+def test_route_sends_nothing_without_a_session(env, monkeypatch, capsys, state):
+    calls = _script(monkeypatch, {("POST", "route"): [{"state": state}]})
+    assert relay.main(["route", "--chat", "7", "and then?"]) == relay.exit_code(state)
+    assert capsys.readouterr().out.startswith(f"STATE={state}\n")
+    assert [c[1] for c in calls] == ["route"]
+
+
+def test_an_own_skill_reply_has_no_label(env, monkeypatch, capsys):
+    _script(monkeypatch, {("GET", "read"): [_reply(NEW, text="done")]})
+    assert relay.main(["read", "conv-1"]) == 0
+    assert capsys.readouterr().out.rstrip().endswith("---\ndone")
