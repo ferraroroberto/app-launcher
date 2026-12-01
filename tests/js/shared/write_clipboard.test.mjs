@@ -13,7 +13,7 @@ let appended;
 let focusedBack;
 
 // A fake DOM just deep enough for the fallback: one textarea, one root.
-function installDom({ execResult, execThrows = false, dialog = null }) {
+function installDom({ execResult, execThrows = false, dialog = null, focusable = true }) {
   copied = [];
   appended = [];
   focusedBack = false;
@@ -25,7 +25,7 @@ function installDom({ execResult, execThrows = false, dialog = null }) {
     createElement: () => ({
       setAttribute() {},
       style: {},
-      focus() {},
+      focus() { if (focusable) globalThis.document.activeElement = this; },
       select() {},
       setSelectionRange() {},
       remove() { this.removed = true; },
@@ -88,5 +88,12 @@ await assert.rejects(writeClipboard('x'), /no clipboard access/);
 installDom({ execThrows: true });
 setClipboard(undefined);
 await assert.rejects(writeClipboard('x'), /no clipboard access/);
+
+// 6. A textarea that cannot take focus (the page behind a modal) rejects, even
+// though execCommand answers true there.
+installDom({ execResult: true, focusable: false });
+setClipboard(undefined);
+await assert.rejects(writeClipboard('x'), /no clipboard access/);
+assert.deepEqual(copied, []);
 
 console.log('OK');
