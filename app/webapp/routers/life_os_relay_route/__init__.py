@@ -1,6 +1,6 @@
 """The general bot's cross-skill route: which session a chat's message goes to.
 
-    POST /api/life-os/channels/{id}/relay/route  {"chat", "skill", "query"}
+    POST <a profile's relay prefix>/route  {"chat", "skill", "query"}
 
 Identity, scope and every action are the relay's own
 (:mod:`app.webapp.routers.life_os_relay`); this only picks the thread, and sends
@@ -20,7 +20,10 @@ from app.webapp.relay_scope import record_thread
 from app.webapp.route_pools import LIFE_OS_FILES, run_on
 from app.webapp.routers import life_os_relay as relay
 from app.webapp.routers._helpers import maybe_json
-from app.webapp.routers.life_os_conversations import _group_by_conversation, skill_conversations
+from app.webapp.routers.life_os_conversations import (
+    _group_by_conversation,
+    skill_conversations,
+)
 from app.webapp.routers.life_os_search import _MAX_QUERY_CHARS
 from src.life_os import relay_registry
 from src.life_os.relay_state import RelayState

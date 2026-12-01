@@ -22,7 +22,7 @@ from tests.unit.life_os.test_life_os_relay import (  # noqa: F401
     relay,
 )
 
-GENERAL = "/api/life-os/channels/general/relay"
+GENERAL = PREFIX.replace("/health/", "/general/")
 HOUSE_SID = "5b2e9c14-7d08-4f3a-a6b1-3c9d0e8f7a21"
 HOUSE_FILE = str(Path(".claude/skills/house/conversations/2026-09-02-0900-boiler.md"))
 
