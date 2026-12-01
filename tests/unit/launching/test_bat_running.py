@@ -9,29 +9,74 @@ from __future__ import annotations
 
 import subprocess
 import sys
+import time
+from contextlib import contextmanager
 from pathlib import Path, PurePosixPath
+from typing import Iterator, Tuple
 
 import pytest
 
 from src.launching import bat_running
 from src.subprocess_flags import NO_WINDOW
 
-_SLEEP_SCRIPT = "import time\ntime.sleep(60)\n"
+# Reports the interpreter's own pid once it runs, then stays up.
+_SLEEP_SCRIPT = """import os, pathlib, time
+tmp = pathlib.Path(__file__).with_suffix(".tmp")
+tmp.write_text(str(os.getpid()))
+tmp.replace(tmp.with_suffix(".pid"))
+time.sleep(60)
+"""
+
+
+@contextmanager
+def _worker(script: Path, arg: str) -> Iterator[Tuple[int, int]]:
+    """Run ``script`` as ``arg``; yield (started pid, interpreter pid).
+
+    A Windows venv ``python.exe`` is a redirector: the interpreter is its child,
+    with the same arguments and cwd, so both are the running target. Elsewhere
+    the two pids are one process.
+    """
+    script.write_text(_SLEEP_SCRIPT, encoding="utf-8")
+    proc = subprocess.Popen([sys.executable, arg], cwd=str(script.parent), creationflags=NO_WINDOW)
+    try:
+        ready = script.with_suffix(".pid")
+        deadline = time.monotonic() + 30
+        while not ready.exists():
+            assert proc.poll() is None and time.monotonic() < deadline, "worker never came up"
+            time.sleep(0.05)
+        yield proc.pid, int(ready.read_text())
+    finally:
+        proc.kill()
+        proc.wait(timeout=10)
 
 
 @pytest.fixture
 def sleeper(tmp_path: Path):
     """A live python process whose command line names ``worker.py`` by path."""
     script = tmp_path / "worker.py"
-    script.write_text(_SLEEP_SCRIPT, encoding="utf-8")
-    proc = subprocess.Popen(
-        [sys.executable, str(script)], cwd=str(tmp_path), creationflags=NO_WINDOW
-    )
-    try:
-        yield proc
-    finally:
-        proc.kill()
-        proc.wait(timeout=10)
+    with _worker(script, str(script)) as pids:
+        yield pids
+
+
+@pytest.fixture(params=[0, 1], ids=["started-met-first", "interpreter-met-first"])
+def met_first(request, monkeypatch):
+    """Order the real process table so a chosen one of a worker's pids is scanned first.
+
+    The table is walked by pid, and Windows does not hand pids out in order, so
+    left alone either process of a redirector pair may be the one reported.
+    """
+
+    def _order(pids: Tuple[int, int]) -> int:
+        first = pids[request.param]
+        real = bat_running.psutil.process_iter
+        monkeypatch.setattr(
+            bat_running.psutil,
+            "process_iter",
+            lambda *a, **k: iter(sorted(real(*a, **k), key=lambda p: p.pid != first)),
+        )
+        return first
+
+    return _order
 
 
 def _bat(tmp_path: Path, body: str, name: str = "mini.bat") -> Path:
@@ -59,23 +104,17 @@ def test_target_with_an_unresolvable_variable_is_left_out(tmp_path: Path):
     assert bat_running.target_paths(bat) == set()
 
 
-def test_finds_a_process_running_the_script_the_bat_names(tmp_path: Path, sleeper):
+def test_finds_a_process_running_the_script_the_bat_names(tmp_path: Path, sleeper, met_first):
     bat = _bat(tmp_path, '@echo off\r\npython "%~dp0worker.py"\r\n')
-    assert bat_running.find_running_target(bat) == sleeper.pid
+    first = met_first(sleeper)
+    assert bat_running.find_running_target(bat) == first
 
 
-def test_finds_a_script_named_relative_to_the_process_cwd(tmp_path: Path):
-    script = tmp_path / "rel_worker.py"
-    script.write_text(_SLEEP_SCRIPT, encoding="utf-8")
-    proc = subprocess.Popen(
-        [sys.executable, "rel_worker.py"], cwd=str(tmp_path), creationflags=NO_WINDOW
-    )
-    try:
+def test_finds_a_script_named_relative_to_the_process_cwd(tmp_path: Path, met_first):
+    with _worker(tmp_path / "rel_worker.py", "rel_worker.py") as pids:
         bat = _bat(tmp_path, "python rel_worker.py\r\n")
-        assert bat_running.find_running_target(bat) == proc.pid
-    finally:
-        proc.kill()
-        proc.wait(timeout=10)
+        first = met_first(pids)
+        assert bat_running.find_running_target(bat) == first
 
 
 def test_nothing_running_is_none(tmp_path: Path):
