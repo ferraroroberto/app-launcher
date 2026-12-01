@@ -346,6 +346,37 @@ def test_new_turns_appear_with_no_user_action(authed_page: Page, base_url: str) 
     _check_a_moved_log_reloads_its_whole_history(page, tr)
 
 
+def _check_the_bar_follows_the_sessions_row(page: Page) -> None:
+    """A view opened straight into Chat has no terminal, and still repaints its
+    bar from the sessions list. A switch in flight stays marked across a
+    repaint, and the picker marks the row's model, not the one first painted."""
+    row = {"session_id": _SID, "kind": "pty", "agent": "claude", "name": "liveproj",
+           "alive": True, "manual_title": "Live demo", "model": "Sonnet"}
+    page.route(
+        re.compile(r".*/api/claude-code/sessions$"),
+        lambda route: route.fulfill(json={"sessions": [row]}),
+    )
+    held: list = []  # never answered: the switch stays in flight
+    page.route(re.compile(r".*/" + _SID + r"/model$"), lambda route: held.append(route))
+    chip = page.locator("#terminalModel")
+    _fake_clock.advance(page, _SESSIONS_POLL_MS + 1)
+    expect(chip).to_have_text("Sonnet")
+    row["model"] = "Opus"
+    _fake_clock.advance(page, _SESSIONS_POLL_MS + 1)
+    expect(chip).to_have_text("Opus")
+
+    chip.click()
+    picks = page.locator("#modelSwitchSheet .model-switch-pick")
+    expect(picks.filter(has_text="Opus")).to_contain_text("Its own")
+    picks.filter(has_text="Haiku").click()
+    expect(chip).to_have_attribute("data-switch", "switching")
+    row["manual_title"] = "Renamed demo"
+    _fake_clock.advance(page, _SESSIONS_POLL_MS + 1)
+    expect(page.locator("#terminalTitle")).to_have_text("Renamed demo")
+    expect(chip).to_have_attribute("data-switch", "switching")
+    expect(chip).to_have_text("Opus")
+
+
 def test_live_polling_follows_the_visible_chat_only(
     authed_page: Page, base_url: str
 ) -> None:
@@ -355,6 +386,7 @@ def test_live_polling_follows_the_visible_chat_only(
 
     * The other live session's transcript is never asked for.
     * A closed overlay fetches nothing.
+    * The open view's bar follows its session's row.
     * A window sitting on Terminal must not also stream chat for that session
       — half of the "10 windows" constraint.
     """
@@ -373,6 +405,7 @@ def test_live_polling_follows_the_visible_chat_only(
     _tick(page, tr)
     assert tr.tail_calls() >= 1
     assert other_calls == [], "a session nobody opened was polled"
+    _check_the_bar_follows_the_sessions_row(page)
 
     # Closed overlay: the poll stops.
     page.locator("#terminalBack").click()
@@ -396,42 +429,6 @@ def test_live_polling_follows_the_visible_chat_only(
         f"{tr.tail_calls() - settled} request(s) after the switch"
     )
     assert other_calls == [], "a session nobody opened was polled"
-
-
-def test_the_bar_follows_the_sessions_row_while_chat_shows(
-    authed_page: Page, base_url: str
-) -> None:
-    """A view opened straight into Chat has no terminal, and still repaints the
-    model chip from the sessions list. A switch in flight stays marked across a
-    repaint, and the picker marks the row's model, not the one first painted."""
-    page = authed_page
-    row = {"session_id": _SID, "kind": "pty", "agent": "claude", "name": "liveproj",
-           "alive": True, "manual_title": "Live demo", "model": "Sonnet"}
-    _Transcript(page)
-    page.route(
-        re.compile(r".*/api/claude-code/sessions$"),
-        lambda route: route.fulfill(json={"sessions": [row]}),
-    )
-    held: list = []  # never answered: the switch stays in flight
-    page.route(re.compile(r".*/" + _SID + r"/model$"), lambda route: held.append(route))
-    _fake_clock.install(page)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
-    _open_chat(page)
-    chip = page.locator("#terminalModel")
-    expect(chip).to_have_text("Sonnet")
-
-    row["model"] = "Opus"
-    _fake_clock.advance(page, _SESSIONS_POLL_MS + 1)
-    expect(chip).to_have_text("Opus")
-
-    chip.click()
-    picks = page.locator("#modelSwitchSheet .model-switch-pick")
-    expect(picks.filter(has_text="Opus")).to_contain_text("Its own")
-    picks.filter(has_text="Haiku").click()
-    expect(chip).to_have_attribute("data-switch", "switching")
-    _fake_clock.advance(page, _SESSIONS_POLL_MS + 1)
-    expect(chip).to_have_attribute("data-switch", "switching")
-    expect(chip).to_have_text("Opus")
 
 
 # The app keeps a reader "following" within this far of the bottom
