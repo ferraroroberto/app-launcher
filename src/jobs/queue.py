@@ -285,6 +285,14 @@ def admit_and_spawn(
     if holder is not None:
         return _queue_behind(job, holder, run_dir, meta, trigger, params)
 
+    return _spawn_admitted(job, run_dir, meta, trigger, params, spawn_error_key, own_session)
+
+
+def _spawn_admitted(
+    job: Job, run_dir: Path, meta: Dict[str, Any], trigger: str,
+    params: Optional[Dict[str, Any]], spawn_error_key: str, own_session: bool,
+) -> Dict[str, Any]:
+    """Record the run as ``pending`` and start it; a start with no child is ``failed``."""
     meta["status"] = RunStatus.PENDING
     write_run_json(run_dir, **meta)
     try:
