@@ -40,6 +40,8 @@ pytestmark = pytest.mark.smoke
 # session-transcript.js SENT_REFRESH_MS: how long after an answer the pane
 # nudges the live poll.
 _SENT_REFRESH_MS = 3_000
+# state.js SESSIONS_POLL_MS.
+_SESSIONS_POLL_MS = 5_000
 
 
 def _check_forced_read_via_load_new(page: Page, tr, open_turn) -> None:
@@ -394,6 +396,42 @@ def test_live_polling_follows_the_visible_chat_only(
         f"{tr.tail_calls() - settled} request(s) after the switch"
     )
     assert other_calls == [], "a session nobody opened was polled"
+
+
+def test_the_bar_follows_the_sessions_row_while_chat_shows(
+    authed_page: Page, base_url: str
+) -> None:
+    """A view opened straight into Chat has no terminal, and still repaints the
+    model chip from the sessions list. A switch in flight stays marked across a
+    repaint, and the picker marks the row's model, not the one first painted."""
+    page = authed_page
+    row = {"session_id": _SID, "kind": "pty", "agent": "claude", "name": "liveproj",
+           "alive": True, "manual_title": "Live demo", "model": "Sonnet"}
+    _Transcript(page)
+    page.route(
+        re.compile(r".*/api/claude-code/sessions$"),
+        lambda route: route.fulfill(json={"sessions": [row]}),
+    )
+    held: list = []  # never answered: the switch stays in flight
+    page.route(re.compile(r".*/" + _SID + r"/model$"), lambda route: held.append(route))
+    _fake_clock.install(page)
+    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    _open_chat(page)
+    chip = page.locator("#terminalModel")
+    expect(chip).to_have_text("Sonnet")
+
+    row["model"] = "Opus"
+    _fake_clock.advance(page, _SESSIONS_POLL_MS + 1)
+    expect(chip).to_have_text("Opus")
+
+    chip.click()
+    picks = page.locator("#modelSwitchSheet .model-switch-pick")
+    expect(picks.filter(has_text="Opus")).to_contain_text("Its own")
+    picks.filter(has_text="Haiku").click()
+    expect(chip).to_have_attribute("data-switch", "switching")
+    _fake_clock.advance(page, _SESSIONS_POLL_MS + 1)
+    expect(chip).to_have_attribute("data-switch", "switching")
+    expect(chip).to_have_text("Opus")
 
 
 # The app keeps a reader "following" within this far of the bottom

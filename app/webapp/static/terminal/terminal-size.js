@@ -11,7 +11,7 @@ import { fetchSessions } from '../sessions.js';
 import { startPoll } from '../_vendored/poll/poll.js';
 import { beginRepaintBatch } from './terminal-connection.js';
 // Circular with this module, like terminal.js: nothing here runs at import time.
-import { inChatMode } from '../session-overlay.js';
+import { inChatMode, kickViewRefresh } from '../session-overlay.js';
 
 // Given the layout-viewport height and the current visual-viewport
 // height, return the pixel height to pin the terminal overlay to so its
@@ -295,7 +295,7 @@ export function reclaimPtySize(t, session, askedAt) {
 // waiting out the poll or an earlier cooldown.
 function recheckPtySize(t) {
   t.reclaimedAt = 0;
-  if (t.titlePoll) t.titlePoll.kick();
+  kickViewRefresh();
 }
 
 // Keep the terminal sized to its box for as long as it lives: the mirror

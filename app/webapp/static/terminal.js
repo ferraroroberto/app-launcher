@@ -25,13 +25,12 @@
  * stays as the Terminal-mode entry every launch tail and deep link uses.
  */
 
-import { els, state, SESSIONS_POLL_MS } from './state.js';
+import { els, state } from './state.js';
 import {
   keyboardOverlayHeight,
   PTY_MIN_COLS,
   PTY_MIN_ROWS,
   ptySendSize,
-  reclaimPtySize,
   releaseOverlayPin,
   terminalPanY,
   unwireSizeTracking,
@@ -48,7 +47,6 @@ import {
   dropEarlyMirrorMarker,
   isMirrorWindowSession,
   mirrorDocTitle,
-  refreshTerminalTitle,
   setTerminalTitleText,
 } from './terminal/terminal-mirror.js';
 import {
@@ -83,7 +81,6 @@ import {
 import { voiceDictationAvailable } from './voice.js';
 import { isWideLayout } from './layout.js';
 import { ensureTerminalToken } from './webauthn.js';
-import { startPoll } from './_vendored/poll/poll.js';
 // Mode routing. Circular with this module by design (same shape as
 // sessions.js ↔ terminal.js): nothing here runs at import time.
 import {
@@ -141,8 +138,7 @@ const _TERM_CACHE_MAX = 3;
 // listeners keep running (guards on `state.terminal` make them inert),
 // its canvas is just display:none'd until the next attachTerminalPane(sid).
 // Exported for session-overlay.js: opening another session straight into
-// Chat must stash the previous session's terminal too, or its title poll
-// would keep writing the old title over the new session's bar.
+// Chat must stash the previous session's terminal too.
 export function stashActiveTerminal() {
   const t = state.terminal;
   state.terminal = null;
@@ -170,7 +166,6 @@ function disposeTerminal(t) {
   // Cancels a screen-first history pass still waiting to parse.
   t.historyGen = (t.historyGen || 0) + 1;
   unwireSizeTracking(t);
-  if (t.stopTitlePoll) t.stopTitlePoll();
   if (t.disposeTouch) { try { t.disposeTouch(); } catch (_) {} }
   if (t.disposeLatest) { try { t.disposeLatest(); } catch (_) {} }
   try { if (t.ws) { t.ws.onclose = null; t.ws.close(); } } catch (_) {}
@@ -303,8 +298,6 @@ export async function attachTerminalPane(session) {
   // Sync the overlay chrome with any user background override —
   // the constructor already resolved theme + contrast for xterm itself.
   applyTermTheme();
-
-  startTitleRefresh(t);
 
   // Native iOS momentum (fling) scrolling on the phone.
   // Skipped for the PC mirror window — it scrolls with a wheel and
@@ -481,30 +474,6 @@ function registerWarmTerminal(t) {
     if (!oldest || oldest === t) break;
     disposeTerminal(oldest);
   }
-}
-
-// Live-refresh the title while the overlay is open. The main
-// sessions poll is paused under the overlay (main.js), so without this an
-// open terminal / PC mirror window stays stuck on its first-paint title when
-// the agent renames the conversation (or a first-prompt title lands). Reuses
-// SESSIONS_POLL_MS so the session-fetch cadence is unchanged whether the
-// overlay is open or closed — just a direct fetch with no Running-sessions
-// list re-render, which is what the main poll's pause deliberately avoids.
-function startTitleRefresh(t) {
-  t.titlePoll = startPoll(function () {
-    if (t !== state.terminal) return;
-    const askedAt = Date.now();
-    return jsonApi('/api/claude-code/sessions').then(function (body) {
-      if (t !== state.terminal) return;
-      const s = (body.sessions || []).find(function (x) {
-        return x.session_id === t.sid;
-      });
-      if (!s) return;
-      refreshTerminalTitle(t, s);
-      reclaimPtySize(t, s, askedAt);
-    }).catch(function () { /* best-effort; title just won't refresh */ });
-  }, SESSIONS_POLL_MS);
-  t.stopTitlePoll = t.titlePoll.stop;
 }
 
 // Full teardown of the ACTIVE terminal — kept for the paths where the
