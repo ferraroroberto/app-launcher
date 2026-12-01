@@ -56,7 +56,12 @@ from src.launching.launcher import (
     spawn_bat,
     spawn_claude_session,
 )
-from src.ports.app_links import app_url, link_host, link_host_for_listener, port_addresses
+from src.ports.app_links import (
+    app_url,
+    link_host,
+    link_host_for_listener,
+    port_addresses,
+)
 from src.registry import (
     AmbiguousAppId,
     AppEntry,

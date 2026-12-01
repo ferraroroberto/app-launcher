@@ -68,6 +68,18 @@ def _rows_payload() -> dict:
     }
 
 
+def _expect_this_pc_only(page: Page, row) -> None:
+    """An app on loopback only, seen from another device: said, never linked."""
+    expect(row.locator(".action-row-meta-tail").first).to_have_text("this PC only")
+    expect(row.locator(".action-open")).to_be_disabled()
+    expect(row.locator(".action-open")).to_have_attribute("title", re.compile(r"^This PC only"))
+    row.locator(".action-row-kebab").click()
+    copy = open_row_menu(page).locator("[data-item=running-app-copy-btn]")
+    expect(copy).to_have_attribute("aria-disabled", "true")
+    expect(copy).to_have_attribute("title", re.compile(r"^This PC only"))
+    page.keyboard.press("Escape")
+
+
 @pytest.mark.iphone
 def test_section_renders_empty(authed_page: Page, base_url: str) -> None:
     authed_page.route(
@@ -160,16 +172,7 @@ def test_stop_confirms_and_posts(authed_page: Page, base_url: str) -> None:
     expect(row1.locator(".action-row-title")).to_have_text("Photo OCR")
     expect(row1.locator(".action-row-meta")).to_contain_text("binding")
     expect(row1.locator(".action-open")).to_be_disabled()
-    # An app on loopback only, seen from another device: said, never linked.
-    row2 = rows.nth(2)
-    expect(row2.locator(".action-row-meta-tail").first).to_have_text("this PC only")
-    expect(row2.locator(".action-open")).to_be_disabled()
-    expect(row2.locator(".action-open")).to_have_attribute("title", re.compile(r"^This PC only"))
-    row2.locator(".action-row-kebab").click()
-    copy = open_row_menu(authed_page).locator("[data-item=running-app-copy-btn]")
-    expect(copy).to_have_attribute("aria-disabled", "true")
-    expect(copy).to_have_attribute("title", re.compile(r"^This PC only"))
-    authed_page.keyboard.press("Escape")
+    _expect_this_pc_only(authed_page, rows.nth(2))
     # Something is running, so the empty state and its footer are gone.
     expect(authed_page.locator("#runningAppsEmpty")).to_be_hidden()
     expect(authed_page.locator("#runningAppsNote")).to_be_hidden()
