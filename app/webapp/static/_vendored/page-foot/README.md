@@ -58,7 +58,7 @@ An app that has never shown a build line, or has its own, does these in order:
 
 - Lives **outside every card**, as the last child of `.app` — it's app-wide identity, not a section's content.
 - **Mount contract.** One `<footer class="page-foot">` per page, holding one `<p>` that `buildReadoutText()` fills from your own `GET /api/version` fetch (`git_sha`, `built_at`). It is the last child of the content wrapper (`.app`), so it ends each tab's content. Mount it once, outside the tab panels, not per tab.
-- **Position contract.** The component adds block margin only (`--space-md` above and below, `--space-xs` at the sides). It adds no bottom padding for the nav: the space that scrolls it clear of the bottom fade and the pill is the nav's `--nav-bottom-reserve` on `.app` (see `nav/README.md` "Bottom reserve and hit area"). Scrolled to the end, the footer ends a `--gap` above the fade, fully undimmed. Don't add your own bottom padding for it.
+- **Position contract.** The component adds block margin only (`--space-md` above and below, `--space-xs` at the sides; a tappable readout takes more above, see "Space above a tappable readout"). It adds no bottom padding for the nav: the space that scrolls it clear of the bottom fade and the pill is the nav's `--nav-bottom-reserve` on `.app` (see `nav/README.md` "Bottom reserve and hit area"). Scrolled to the end, the footer ends a `--gap` above the fade, fully undimmed. Don't add your own bottom padding for it.
 - **Type contract.** Family, weight, line-height, letter-spacing, style, case and numeral style are set by the component, so the line is the same under any app's body font. `tests/e2e/test_vendored_home_head.py` mounts it under two different body typefaces and asserts equal computed style and equal pixels. Don't set `font-*`, `letter-spacing` or `text-transform` on `.page-foot` or its `<p>`.
 - The `<p>`'s text is set entirely by `buildReadoutText()`; no additional class is needed (the styling is self-contained in `page-foot.css`, not borrowed from generic `.muted`/`.small` utilities).
 - Any reload-on-stale-asset logic (e.g. an asset-hash comparison that triggers one automatic reload after a deploy) is orthogonal to the footer text and stays app-specific — out of scope here.
@@ -70,7 +70,7 @@ Optional. An app whose tray declares a restart recipe can let the owner tap the 
 | File | Role |
 | --- | --- |
 | `restart-sheet.js` | `initRestartSheet(opts?)`: reads `GET /api/restart`; with no targets, or no route, the readout stays plain text. Otherwise the readout becomes a button (`data-track="build.restart-open"`) opening a `modal` sheet (`data-track-view="build.restart"`, `data-surface="app.restart-sheet"`). Also exports the pure `outcome()` decision and the `POLL_INTERVAL_MS` / `RESTART_TIMEOUT_MS` cadence. |
-| `restart-sheet.css` | The tappable readout (cursor, dotted underline, a 44px hit area that moves nothing) and the sheet's status line and log. |
+| `restart-sheet.css` | The tappable readout (cursor, dotted underline, a 44px hit area and the room above it) and the sheet's status line and log. |
 | `src/self_restart.py` | The server half (manifest key `self_restart`): `GET`/`POST /api/restart`, the detached runner and the run record. |
 
 ### Server
@@ -149,7 +149,8 @@ An unknown result is never shown as success. Pinned by `tests/vendored/test_rest
 
 With the restart on, the readout is a control, and an adopter's tests see it:
 
-- **The hit area grows upward only.** `restart-sheet.css` makes the 44px target with a `::after` that extends above the readout and never below it, so a footer flush at the window bottom (`margin-block-end: 0`) adds no page scroll and needs no `--hit-min` override. The target overlaps about 15px of whatever sits above the footer's own top margin. A tap-target helper that only reads a `::before` expansion does not see this `::after` one: read both (`tests/e2e/_geometry.py` `EFFECTIVE_RECT_JS` does).
+- **The hit area grows upward only.** `restart-sheet.css` makes the 44px target with a `::after` that extends above the readout and never below it, so a footer flush at the window bottom (`margin-block-end: 0`) adds no page scroll and needs no `--hit-min` override. A tap-target helper that only reads a `::before` expansion does not see this `::after` one: read both (`tests/e2e/_geometry.py` `EFFECTIVE_RECT_JS` does).
+- **Space above a tappable readout.** While the readout is tappable the footer's top margin is `--hit-min` + 1px − 1.1em (about 32px at the default text size, never under `--space-md`), which holds the whole upward growth, so the target does not cover the control above even in a column with no gap. A footer with no restart route keeps `--space-md`. The rule is `.page-foot:has(.page-foot-restart)`, so it outranks an app's plain `.page-foot` margin; an app that added a top-margin override to clear the target drops it.
 - **The readout is focusable and a button.** It carries `tabindex="0"` and `role="button"`, and the closed restart sheet is a `<dialog>` in the page. A generic locator such as `dialog .detail-save-btn` or `.detail-dialog h2` also matches the closed restart dialog (a strict-mode collision), and a count of all `dialog` elements is no longer zero. Scope such locators to the dialog under test (an id or `[open]`).
 
 ## Required design tokens
@@ -158,7 +159,7 @@ With the restart on, the readout is a control, and an adopter's tests see it:
 | --- | --- | --- |
 | `--muted` | `#656d76` | readout text color |
 | `--font-caption` | `0.75rem` | readout text size (falls back to `0.75rem`) |
-| `--space-md` | `16px` | outer vertical margin (falls back to `16px`) |
+| `--space-md` | `16px` | outer vertical margin, and the floor of a tappable footer's top margin (falls back to `16px`) |
 | `--space-xs` | `4px` | outer horizontal margin (falls back to `4px`) |
 | `--ink` | `#1f2328` | restart sheet status text |
 | `--danger-text` | `#a40e26` | restart sheet warning and failure text |

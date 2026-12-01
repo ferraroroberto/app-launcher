@@ -7,8 +7,10 @@
 /app/webapp/static/_vendored/build-watch
 /app/webapp/static/_vendored/button
 /app/webapp/static/_vendored/card
+/app/webapp/static/_vendored/data-structure
 /app/webapp/static/_vendored/disclosure
 /app/webapp/static/_vendored/empty-state
+/app/webapp/static/_vendored/google-connection
 /app/webapp/static/_vendored/home-head
 /app/webapp/static/_vendored/icon-button
 /app/webapp/static/_vendored/icons
@@ -61,6 +63,9 @@
 /scripts/windows_only_ratchet.py
 /src/build_info.py
 /src/compression.py
+/src/fleet_root.py
+/src/google_connection_routes.py
+/src/google_oauth
 /src/health_routes.py
 /src/installer.py
 /src/installer_declaration.py
@@ -73,6 +78,7 @@
 /src/ports_scan.py
 /src/request_timing.py
 /src/runtime_data.py
+/src/schema_routes.py
 /src/self_restart.py
 /src/usage_log.py
 /tests/e2e/_browser_sweep.py
