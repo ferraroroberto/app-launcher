@@ -1617,6 +1617,7 @@ surfaces:
       - the launcher's own timing readings drawn as a chart
     states:
       - loading and failed lines
+      - "an over-budget row whose issue closed after its measurement reads Issue closed, not re-measured; an unread issue state reads issue state unknown"
 
   # ------------------------------------------------------------------ life os
   - id: lifeos.tab

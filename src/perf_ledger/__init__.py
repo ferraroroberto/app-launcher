@@ -17,6 +17,7 @@ from __future__ import annotations
 import json
 import logging
 import os
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -35,6 +36,13 @@ LEDGER_UNREADABLE = "unreadable"
 # Runs kept for the cold-ready sparkline: enough to show a drift on a phone
 # width without the line turning into noise.
 TREND_RUNS = 12
+
+# What the cached GitHub view says about an over-budget row's managed issue:
+# it closed after the measurement, or that could not be established. ``None``
+# is the ordinary case (still open, or nothing closed since the measurement).
+FIX_CLOSED_SINCE = "closed-since"
+FIX_UNKNOWN = "unknown"
+_PERF_LABEL = "perf-review"
 
 # The repo's open breach issues, as a search the repo's own page answers: a
 # link built from a template needs no network call per request.
@@ -99,10 +107,52 @@ def _state(rec: Dict[str, Any]) -> str:
     return overall if overall in _KNOWN_OVERALL else STATE_UNKNOWN
 
 
-def _entry(app: str, runs: List[Dict[str, Any]]) -> Dict[str, Any]:
+def _utc(text: Any) -> Optional[datetime]:
+    try:
+        moment = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def issue_fix(
+    app: str, measured_ts: Optional[str], github: Optional[Dict[str, Any]]
+) -> Tuple[Optional[str], Optional[str]]:
+    """``(fix, closed_at)`` for an over-budget row, from the cached GitHub snapshot.
+
+    ``fix`` is :data:`FIX_CLOSED_SINCE` when the repo's perf-review issue
+    closed after the measurement and none is open now, :data:`FIX_UNKNOWN`
+    when the snapshot cannot say (never read, last refresh failed, open list
+    cut at its limit, closed list unread, or no usable measurement time), else
+    ``None``. A snapshot that cannot be trusted is never read as "no issue".
+    """
+    if (
+        not github or github.get("fetched_at") is None or github.get("error")
+        or github.get("truncated") or not isinstance(github.get("perf_closed"), list)
+    ):
+        return FIX_UNKNOWN, None
+    measured = _utc(measured_ts)
+    if measured is None:
+        return FIX_UNKNOWN, None
+    wanted = app.lower()
+    for key in ("issues", "records"):
+        for issue in github.get(key) or []:
+            if str(issue.get("repo", "")).lower() == wanted and _PERF_LABEL in (issue.get("labels") or []):
+                return None, None
+    closes = [
+        row["closed_at"] for row in github["perf_closed"]
+        if str(row.get("repo", "")).lower() == wanted
+        and (when := _utc(row.get("closed_at"))) is not None and when > measured
+    ]
+    return (FIX_CLOSED_SINCE, max(closes, key=_utc)) if closes else (None, None)
+
+
+def _entry(app: str, runs: List[Dict[str, Any]], github: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The Apps-tab entry for one app; ``runs`` is oldest first, never empty."""
     rec = runs[-1]
     state = _state(rec)
+    ts = rec.get("ts") if isinstance(rec.get("ts"), str) else None
+    fix, fix_closed_at = issue_fix(app, ts, github) if state == STATE_OVER_BUDGET else (None, None)
     checks = rec.get("checks")
     fails = sorted(
         cid for cid, raw in (checks.items() if isinstance(checks, dict) else [])
@@ -116,7 +166,7 @@ def _entry(app: str, runs: List[Dict[str, Any]]) -> Dict[str, Any]:
     return {
         "state": state,
         "run_id": rec["run_id"],
-        "ts": rec.get("ts") if isinstance(rec.get("ts"), str) else None,
+        "ts": ts,
         "build": rec.get("build") if isinstance(rec.get("build"), str) else None,
         "seeded": rec.get("seeded_from") is not None,
         "cold_ready_ms": _check(rec, "cold.ready_ms"),
@@ -124,17 +174,23 @@ def _entry(app: str, runs: List[Dict[str, Any]]) -> Dict[str, Any]:
         "warm_bytes_kb": _check(rec, "warm.bytes_kb"),
         "fails": fails,
         "trend": trend[-TREND_RUNS:],
-        "issues_url": _ISSUES_URL.format(repo=app) if state == STATE_OVER_BUDGET else None,
+        "fix": fix,
+        "fix_closed_at": fix_closed_at,
+        "issues_url": (
+            _ISSUES_URL.format(repo=app) if state == STATE_OVER_BUDGET and fix != FIX_CLOSED_SINCE else None
+        ),
     }
 
 
-def summarise(records: Iterable[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
-    """Latest result and trend per ledger app."""
+def summarise(
+    records: Iterable[Dict[str, Any]], github: Optional[Dict[str, Any]] = None
+) -> Dict[str, Dict[str, Any]]:
+    """Latest result and trend per ledger app; ``github`` is the cached snapshot."""
     by_app: Dict[str, List[Dict[str, Any]]] = {}
     for rec in records:
         by_app.setdefault(rec["app"], []).append(rec)
     return {
-        app: _entry(app, sorted(runs, key=lambda r: r["run_id"]))
+        app: _entry(app, sorted(runs, key=lambda r: r["run_id"]), github)
         for app, runs in by_app.items()
     }
 
@@ -155,10 +211,10 @@ def ledger_app_for(bat_path: str, ledger_apps: Iterable[str]) -> Optional[str]:
     return None
 
 
-def build_report(path: Optional[Path] = None) -> Dict[str, Any]:
+def build_report(path: Optional[Path] = None, github: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """The read-only answer behind ``GET /api/apps/perf`` (rows are added by the route)."""
     path = path or ledger_path()
     status, records, skipped = read_ledger(path)
-    apps = summarise(records) if status == LEDGER_OK else {}
+    apps = summarise(records, github) if status == LEDGER_OK else {}
     logger.info("ℹ️ perf ledger: %s, %d records, %d lines skipped", status, len(records), skipped)
     return {"ledger": status, "apps": apps}

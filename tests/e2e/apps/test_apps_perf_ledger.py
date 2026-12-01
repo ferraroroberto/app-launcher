@@ -31,6 +31,10 @@ _APPS = {
          "bat_path": "C:\\stub\\slow-app\\webapp.bat", "added_at": "2026-01-01T00:00:00", "autostart": False},
         {"id": "seeded-web", "name": "Seeded App", "kind": "webapp",
          "bat_path": "C:\\stub\\seeded-app\\webapp.bat", "added_at": "2026-01-01T00:00:00", "autostart": False},
+        {"id": "fixed-web", "name": "Fixed App", "kind": "webapp",
+         "bat_path": "C:\\stub\\fixed-app\\webapp.bat", "added_at": "2026-01-01T00:00:00", "autostart": False},
+        {"id": "unsure-web", "name": "Unsure App", "kind": "webapp",
+         "bat_path": "C:\\stub\\unsure-app\\webapp.bat", "added_at": "2026-01-01T00:00:00", "autostart": False},
         {"id": "partial-web", "name": "Partial App", "kind": "webapp",
          "bat_path": "C:\\stub\\partial-app\\webapp.bat", "added_at": "2026-01-01T00:00:00", "autostart": False},
         {"id": "never-web", "name": "Never Run App", "kind": "webapp",
@@ -62,7 +66,7 @@ def _perf_ok() -> dict:
     return {
         "ledger": "ok",
         "rows": {"good-tray": "good-app", "slow-web": "slow-app", "seeded-web": "seeded-app",
-                 "partial-web": "partial-app", "odd-web": "odd-app"},
+                 "fixed-web": "fixed-app", "unsure-web": "unsure-app", "partial-web": "partial-app", "odd-web": "odd-app"},
         "apps": {
             "good-app": _entry(
                 "pass", cold_ready_ms=_check(1800, 2500), warm_ready_ms=_check(600, 1500),
@@ -74,6 +78,15 @@ def _perf_ok() -> dict:
                 issues_url="https://github.com/example/slow-app/issues?q=is%3Aissue+is%3Aopen+label%3Aperf-review",
             ),
             "seeded-app": _entry("pass", seeded=True),
+            # Over budget when measured; its issue closed since, or its state is unread.
+            "fixed-app": _entry(
+                "over-budget", cold_ready_ms=_check(3100, 2500, "fail"), fails=["cold.ready_ms"],
+                fix="closed-since", fix_closed_at="2026-11-09T21:28:39Z",
+            ),
+            "unsure-app": _entry(
+                "over-budget", cold_ready_ms=_check(3100, 2500, "fail"), fails=["cold.ready_ms"],
+                fix="unknown", issues_url="https://github.com/example/unsure-app/issues",
+            ),
             "partial-app": _entry("unmeasured"),
             "odd-app": _entry("unknown"),
         },
@@ -116,6 +129,22 @@ def _assert_unknown(page: Page, message: str) -> None:
     expect(page.locator("#perfMeasured li")).to_have_count(0)
     expect(page.locator(".apps-perf-card")).not_to_contain_text("Within budget")
     expect(page.locator("#perfUnmeasured")).to_be_hidden()
+
+
+def _assert_fix_rows(page: Page) -> None:
+    """An over-budget row says what its issue did since: closed, or unread."""
+    # Its issue closed after the measurement: a fix awaiting a re-measure, dated, no breach link.
+    fixed = _row(page, "fixed-web")
+    expect(fixed).not_to_have_attribute("data-over", "true")
+    expect(fixed.locator(".chip")).to_have_text("Issue closed, not re-measured")
+    expect(fixed).to_contain_text("measured 7 Nov")
+    expect(fixed).to_contain_text("closed 9 Nov")
+    expect(fixed.locator("a.perf-issues")).to_have_count(0)
+
+    # An unread issue state is said, and the row is not softened.
+    unsure = _row(page, "unsure-web")
+    expect(unsure.locator(".chip")).to_have_text("Over budget")
+    expect(unsure).to_contain_text("issue state unknown")
 
 
 def _assert_no_ledger_read_while_hidden(page: Page) -> None:
@@ -182,11 +211,11 @@ def test_the_card_lists_measured_apps_against_budget_and_the_rest_with_reasons(
     authed_page.locator("#tabApps").click()
     card = authed_page.locator(".apps-perf-card")
     expect(card.locator(".perf-intro")).to_contain_text("throttled phone-profile page load")
-    expect(authed_page.locator("#perfSummaryMeta")).to_have_text("3 measured · 1 over budget", timeout=5_000)
+    expect(authed_page.locator("#perfSummaryMeta")).to_have_text("5 measured · 2 over budget · 1 to re-measure", timeout=5_000)
     expect(authed_page.locator("#perfNone")).to_be_hidden()
 
     # Only measured apps are rows: a pass seeded from an issue log counts, the rest do not.
-    expect(authed_page.locator("#perfMeasured li.perf-row")).to_have_count(3)
+    expect(authed_page.locator("#perfMeasured li.perf-row")).to_have_count(5)
 
     good = _row(authed_page, "good-tray")
     expect(good).not_to_have_attribute("data-over", "true")
@@ -201,12 +230,15 @@ def test_the_card_lists_measured_apps_against_budget_and_the_rest_with_reasons(
     slow = _row(authed_page, "slow-web")
     expect(slow).to_have_attribute("data-over", "true")
     expect(slow.locator(".chip")).to_have_text("Over budget")
+    expect(slow).to_contain_text("measured 7 Nov")
     expect(slow).to_contain_text("cold ready")
     expect(slow.locator(".perf-num.is-over")).to_have_text("cold 3.1 s / 2.5 s")
     link = slow.locator("a.perf-issues")
     expect(link).to_have_attribute(
         "href", "https://github.com/example/slow-app/issues?q=is%3Aissue+is%3Aopen+label%3Aperf-review")
     expect(link).to_have_attribute("target", "_blank")
+
+    _assert_fix_rows(authed_page)
 
     # A pass seeded from an issue log has no numbers and says so.
     seeded = _row(authed_page, "seeded-web")

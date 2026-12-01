@@ -415,3 +415,35 @@ def test_api_refresh_unexpected_failure_surfaces_on_next_board_read(
     body = client.get("/api/board").json()
     assert body["github"]["error"] == github["error"]
     assert body["github"]["available"] is False
+
+
+def test_refresh_caches_the_closed_perf_review_issues(monkeypatch):
+    """The Apps speed card reads when a repo's perf-review issue closed from this
+    cache, so a refresh asks for it and a failed ask is its own state."""
+    closed = {
+        "repository": {"nameWithOwner": "demo-owner/hub"}, "number": 7, "title": "t", "url": "u",
+        "updatedAt": "2026-11-29T22:00:00Z", "closedAt": "2026-11-29T21:28:39Z",
+        "labels": [{"name": "perf-review"}],
+    }
+    other = {**closed, "number": 8, "labels": [{"name": "bug"}]}
+    seen = []
+
+    def fake_run(argv, **kwargs):
+        seen.append(argv)
+        rows = [closed, other] if "--label" in argv else []
+        return subprocess.CompletedProcess(argv, 0, stdout=json.dumps(rows), stderr="")
+
+    monkeypatch.setattr(github_client.subprocess, "run", fake_run)
+    snap = github_client.refresh("demo-owner")
+    assert snap["perf_closed"] == [{"repo": "hub", "number": 7, "closed_at": "2026-11-29T21:28:39Z"}]
+    assert any(a[a.index("--label") + 1] == "perf-review" for a in seen if "--label" in a)
+
+    def fail_label(argv, **kwargs):
+        if "--label" in argv:
+            return subprocess.CompletedProcess(argv, 1, stdout="", stderr="boom")
+        return fake_run(argv, **kwargs)
+
+    monkeypatch.setattr(github_client.subprocess, "run", fail_label)
+    snap = github_client.refresh("demo-owner")
+    assert snap["perf_closed"] is None  # unread, not "nothing closed"
+    assert snap["error"] is None  # the Board's own data still refreshed

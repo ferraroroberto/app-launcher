@@ -1532,7 +1532,9 @@ flowchart LR
 - **Root:** `data-surface`
 - **Reach:** the last card of the Apps tab, folded by default
 - **Holds:** the launcher's own timing readings drawn as a chart
-- **States:** loading and failed lines
+- **States:**
+  - loading and failed lines
+  - an over-budget row whose issue closed after its measurement reads Issue closed, not re-measured; an unread issue state reads issue state unknown
 
 ## Life tab
 

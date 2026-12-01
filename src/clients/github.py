@@ -186,6 +186,31 @@ def _split_records(
     return actionable, records
 
 
+PERF_REVIEW_LABEL = "perf-review"
+
+
+def search_closed_perf_reviews(owner: str) -> List[Dict[str, Any]]:
+    """The owner's closed perf-review issues as ``{repo, number, closed_at}``, newest update first.
+
+    The Apps speed card compares a measurement's time with the time its repo's
+    managed issue closed. The label is re-checked here because a stand-in
+    ``gh`` ignores ``--label``.
+    """
+    rows = _search_json([
+        "search", "issues",
+        "--owner", owner,
+        "--state", "closed",
+        "--label", PERF_REVIEW_LABEL,
+        "--sort", "updated",
+        "--limit", str(_ISSUE_LIMIT),
+        "--json", _SEARCH_FIELDS + ",closedAt,labels",
+    ])
+    return [
+        {"repo": i["repo"], "number": i["number"], "closed_at": i["closed_at"]}
+        for i in map(_norm_issue, rows) if PERF_REVIEW_LABEL in i["labels"]
+    ]
+
+
 def search_open_prs(owner: str) -> List[Dict[str, Any]]:
     rows = _search_json([
         "search", "prs",
@@ -536,6 +561,8 @@ _cache: Dict[str, Any] = {
     "truncated": False,
     "prs": [],
     "done": [],
+    # Closed perf-review issues; None until read, and None again when the read failed.
+    "perf_closed": None,
     "error": None,
 }
 
@@ -676,6 +703,13 @@ def refresh(owner: str) -> Dict[str, Any]:
         issues, records = _split_records(rows)
         prs = search_open_prs(owner)
         done = search_done_today(owner)
+        # Its own failure leaves the speed card's issue state unread without
+        # failing the Board's refresh.
+        try:
+            perf_closed: Optional[List[Dict[str, Any]]] = search_closed_perf_reviews(owner)
+        except GhError as exc:
+            logger.warning("⚠️ gh perf-review search failed: %s", exc)
+            perf_closed = None
     except GhError as exc:
         logger.warning("⚠️ gh refresh failed: %s", exc)
         return _record_error(str(exc))
@@ -685,7 +719,8 @@ def refresh(owner: str) -> Dict[str, Any]:
     with _lock:
         _cache.update(
             fetched_at=fetched_at, issues=issues, records=records,
-            truncated=len(rows) >= _OPEN_ISSUE_LIMIT, prs=prs, done=done, error=None,
+            truncated=len(rows) >= _OPEN_ISSUE_LIMIT, prs=prs, done=done,
+            perf_closed=perf_closed, error=None,
         )
         logger.info(
             "✅ gh refresh: %d open issues (%d records), %d PRs, %d done today",
@@ -705,5 +740,6 @@ def reset_cache() -> None:
     """Test helper — restore the pristine empty cache."""
     with _lock:
         _cache.update(
-            fetched_at=None, issues=[], records=[], truncated=False, prs=[], done=[], error=None,
+            fetched_at=None, issues=[], records=[], truncated=False, prs=[], done=[],
+            perf_closed=None, error=None,
         )
