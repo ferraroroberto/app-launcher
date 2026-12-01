@@ -12,7 +12,11 @@ export function wireDataStructure() {
   if (!els.dataStructure) return;
   const structure = initDataStructure(els.dataStructure, {
     fetchJson: function (url) { return jsonApi(url); },
-    copyText: function (text) { return writeClipboard(text); },
+    // The host puts the plain-HTTP fallback inside the open sheet wherever
+    // focus sits: the page behind a modal is inert and takes no selection.
+    copyText: function (text) {
+      return writeClipboard(text, { host: document.querySelector('.data-structure-sheet') });
+    },
   });
   document.addEventListener('launcher:tab', function (e) {
     if (e.detail && e.detail.tab === 'settings') structure.refresh();

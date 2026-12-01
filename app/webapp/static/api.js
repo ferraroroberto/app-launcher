@@ -237,7 +237,8 @@ export function apiFailToast(prefix, exc, opts) {
 // with `execCommand`, still inside the tap's user activation. It resolves once
 // the text is on the clipboard and rejects when neither path could write it.
 // `writeText` is called before any await: iOS and Chromium both refuse it
-// outside the tap that asked. `opts.host` is the toast host of a sheet.
+// outside the tap that asked. `opts.host` is the toast host of a sheet, and any
+// node in the open modal the copy is made from.
 export async function writeClipboard(text, opts) {
   let failure = null;
   if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -276,7 +277,9 @@ function copyWithSelection(text, opts) {
     area.focus();
     area.select();
     area.setSelectionRange(0, text.length);
-    return document.execCommand('copy');
+    // A box that could not take focus has taken no selection, and Chromium's
+    // execCommand still answers true there: that is a failed copy.
+    return document.activeElement === area && document.execCommand('copy');
   } catch (exc) {
     return false;
   } finally {

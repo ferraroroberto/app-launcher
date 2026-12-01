@@ -1,9 +1,10 @@
 """Settings > Data structure: the vendored sheet inside the launcher's own sheet styles.
 
 The viewer's behaviour is proven in project-scaffolding; this walk proves the
-launcher's rules leave it whole: the rows, the sheet inside the screen with its
-Done visible, a diagram that fits, a step to a neighbour, and the bearer-token
-read. Hermetic: ``/api/schema`` is mocked.
+launcher's rules and wiring leave it whole: the rows, the sheet inside the
+screen with its Done visible, Copy Mermaid over plain HTTP, a diagram that fits,
+a step to a neighbour, and the bearer-token read. Hermetic: ``/api/schema`` is
+mocked.
 """
 
 from __future__ import annotations
@@ -36,6 +37,32 @@ _DATABASES = [
 ]
 
 
+# The plain-http page: there is no clipboard API, so the copy goes through a
+# selected textarea. Recorded on the copy event, which says what was taken.
+_PLAIN_HTTP_CLIPBOARD = """() => {
+  Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined});
+  document.addEventListener('copy', () => { window.__copied = document.activeElement.value || ''; });
+}"""
+# A press that leaves focus on the page behind the modal, as an engine that does
+# not focus a pressed button can.
+_PRESS_WITH_FOCUS_OFF_THE_SHEET = "button => { document.activeElement.blur(); button.click(); }"
+
+
+def _copy_mermaid_over_plain_http(page: Page) -> None:
+    sheet = page.locator(".data-structure-sheet")
+    status = sheet.locator(".schema-status")
+    expect(sheet).to_contain_text("runs")
+    page.evaluate(_PLAIN_HTTP_CLIPBOARD)
+    sheet.locator(".schema-copy").evaluate(_PRESS_WITH_FOCUS_OFF_THE_SHEET)
+    expect(status).to_have_text("Mermaid copied")
+    assert (page.evaluate("window.__copied") or "").startswith("erDiagram")
+    # A fallback box that cannot take focus takes nothing: never "copied".
+    sheet.evaluate("dialog => { dialog.inert = true; }")
+    sheet.locator(".schema-copy").evaluate(_PRESS_WITH_FOCUS_OFF_THE_SHEET)
+    expect(status).to_contain_text("Could not copy")
+    sheet.evaluate("dialog => { dialog.inert = false; }")
+
+
 def _inside_the_screen(page: Page, selector: str) -> None:
     box, size = page.locator(selector).bounding_box(), page.viewport_size
     assert box and size
@@ -62,6 +89,7 @@ def test_data_structure_sheet(authed_page: Page, base_url: str) -> None:
 
     rows.first.click()
     sheet = page.locator(".data-structure-sheet")
+    _copy_mermaid_over_plain_http(page)
     page.click('.data-structure-sheet [data-view="diagram"]')
     expect(sheet.locator(".schema-box")).to_have_count(2)
     surface(page, "settings.data-structure")
