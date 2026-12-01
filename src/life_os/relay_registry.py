@@ -14,9 +14,11 @@ atomically replaced, every read-modify-write under one lock (the webapp is the
 only writer, in one process). Shape::
 
     {"entries": [{"profile", "chat", "session_id", "conversation", "title",
-                  "opened_at", "last_activity", "origin"}, ...],
+                  "opened_at", "last_activity", "origin", "skill"}, ...],
      "stops":   [{"profile", "chat", "session_id", "conversation", "title",
-                  "reason", "stopped_at"}, ...]}
+                  "reason", "stopped_at"}, ...],
+     "threads": [{"profile", "chat", "skill", "session_id", "conversation",
+                  "title", "at"}, ...]}
 
 Times are epoch seconds. ``origin`` is ``resume`` (a row without one is a
 resume) or ``new``: a ``new`` entry has an empty ``conversation`` until its
@@ -24,6 +26,13 @@ first turn is captured and :func:`bind` fills it in. ``chat`` is the bot's opaqu
 when the bot passed none. An entry whose session is no longer live is pruned
 whenever a caller hands in the live session ids. ``stops`` holds the closes
 not yet reported to the bot: :func:`take_stops` returns and drops them.
+
+``skill`` is the skill whose conversation an entry is on, ``""`` for the
+profile's own. ``threads`` says where a chat's messages go when a profile routes
+to other skills: one row per (profile, chat, skill), the newest being the chat's
+current one. A thread gives no right to stop anything, so one on a conversation
+found already open is recorded too, and it outlives its session so a follow-up
+can reopen the same conversation.
 
 Degradation: a missing or unreadable file reads as empty, which only ever
 makes ``stop`` refuse (``not_relay_owned``), never act. A failed write raises
@@ -48,6 +57,8 @@ ORIGIN_NEW = "new"
 # Unreported stops are a short backlog between two status calls; the cap
 # keeps a bot that never asks from growing the file without bound.
 MAX_STOPS = 50
+# Threads outlive their sessions; the cap keeps old ones from piling up.
+MAX_THREADS = 200
 
 _lock = threading.Lock()
 
@@ -60,7 +71,7 @@ def registry_path() -> Path:
 def _read(path: Path) -> Dict[str, List[Dict[str, Any]]]:
     raw = read_json_or(path, {}, "relay registry", expect=dict)
     return {key: [row for row in raw.get(key) or [] if isinstance(row, dict)]
-            for key in ("entries", "stops")}
+            for key in ("entries", "stops", "threads")}
 
 
 def _prune(data: Dict[str, List[Dict[str, Any]]], live: Iterable[str]) -> bool:
@@ -74,17 +85,19 @@ def _prune(data: Dict[str, List[Dict[str, Any]]], live: Iterable[str]) -> bool:
     return pruned
 
 
-def entries(profile: str, live: Iterable[str], *, chat: Optional[str] = None
-            ) -> List[Dict[str, Any]]:
+def entries(profile: str, live: Iterable[str], *, chat: Optional[str] = None,
+            skill: Optional[str] = None) -> List[Dict[str, Any]]:
     """``profile``'s entries whose session is in ``live``, optionally one
-    chat's. Entries of any profile whose session ended are pruned."""
+    chat's and one skill's (``""`` is the profile's own). Entries of any
+    profile whose session ended are pruned."""
     with _lock:
         path = registry_path()
         data = _read(path)
         if _prune(data, live):
             _write_best_effort(path, data, "prune")
     return [dict(e) for e in data["entries"] if e.get("profile") == profile
-            and (chat is None or e.get("chat") == chat)]
+            and (chat is None or e.get("chat") == chat)
+            and (skill is None or str(e.get("skill") or "") == skill)]
 
 
 def find(profile: str, session_id: str) -> Optional[Dict[str, Any]]:
@@ -96,7 +109,7 @@ def find(profile: str, session_id: str) -> Optional[Dict[str, Any]]:
 
 
 def add(profile: str, chat: str, session_id: str, conversation: str, title: str,
-        now: float, *, origin: str = ORIGIN_RESUME) -> None:
+        now: float, *, origin: str = ORIGIN_RESUME, skill: str = "") -> None:
     """Record a conversation the relay just launched for ``profile``."""
     with _lock:
         path = registry_path()
@@ -106,7 +119,7 @@ def add(profile: str, chat: str, session_id: str, conversation: str, title: str,
         data["entries"].append({
             "profile": profile, "chat": chat, "session_id": session_id,
             "conversation": conversation, "title": title,
-            "opened_at": now, "last_activity": now, "origin": origin,
+            "opened_at": now, "last_activity": now, "origin": origin, "skill": skill,
         })
         atomic_write_json(path, data)
 
@@ -128,6 +141,9 @@ def bind(profile: str, session_id: str, conversation: str, title: str) -> bool:
                 entry["conversation"] = conversation
                 if title:
                     entry["title"] = title
+                for row in data["threads"]:
+                    if row.get("profile") == profile and str(row.get("session_id")) == session_id:
+                        row.update(conversation=conversation, title=title or row.get("title", ""))
                 _write_best_effort(path, data, "bind")
                 return True
     return False
@@ -155,6 +171,34 @@ def touch(profile: str, session_id: str, now: float) -> bool:
         if hit:
             _write_best_effort(path, data, "activity stamp")
     return hit
+
+
+def set_thread(profile: str, chat: str, skill: str, session_id: str, conversation: str,
+               title: str, now: float) -> None:
+    """Make this the current thread of ``chat``; the chat's threads with other
+    skills are left as they are."""
+    with _lock:
+        path = registry_path()
+        data = _read(path)
+        key = (profile, chat, skill)
+        kept = [t for t in data["threads"]
+                if (t.get("profile"), t.get("chat"), t.get("skill")) != key]
+        kept.append({"profile": profile, "chat": chat, "skill": skill,
+                     "session_id": session_id, "conversation": conversation,
+                     "title": title, "at": now})
+        data["threads"] = kept[-MAX_THREADS:]
+        atomic_write_json(path, data)
+
+
+def thread(profile: str, chat: str, skill: Optional[str] = None) -> Optional[Dict[str, Any]]:
+    """``chat``'s current thread, or its thread with ``skill``; its session may
+    have ended."""
+    with _lock:
+        data = _read(registry_path())
+    # :func:`set_thread` appends, so the last match is the newest.
+    return next((dict(t) for t in reversed(data["threads"])
+                 if t.get("profile") == profile and t.get("chat") == chat
+                 and (skill is None or t.get("skill") == skill)), None)
 
 
 def forget(profile: str, session_id: str) -> None:

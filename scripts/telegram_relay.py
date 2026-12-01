@@ -17,10 +17,20 @@ redirection or ``cd`` around it.
     ask SESSION_ID TEXT ...        steer, then wait for the reply (--timeout SECS)
     stop SESSION_ID                close a conversation resume or new opened, once the chat is done
     status [--chat KEY]            what is open for this bot, and what was closed since last asked
+    route --chat KEY [--skill S --query WORDS] TEXT ...
+                                   send TEXT to the chat's thread with another skill, then wait for the reply
 
 ``--chat`` is the chat's own key (the Telegram chat id): each chat keeps one
 conversation the relay opened (reopened or new), and ``resume`` or ``new`` in a
 chat that has one answers ``already_open`` with it instead of starting another.
+
+``route`` is for a bot whose profile lists other skills (``cross_skill``), as is
+``--skill S`` on ``find``, ``resume`` and ``new``. With ``--skill`` it uses the chat's
+running thread with S, else the best title or topic match for WORDS, else a new
+conversation; without it, the chat's current thread (a follow-up), or ``none`` when
+there is none: ask which skill. To put a wrong route right, send it again with the
+right ``--skill``. ``ROUTE=`` says how the thread was picked. A reply from another
+skill starts with its label, ``[House]``: post it as it is.
 
 Output: the first line is always ``STATE=<state>``, then ``KEY=value`` lines,
 ``CONVERSATION`` and ``STOP`` rows, then (for a reply) a ``---`` line and the
@@ -113,6 +123,8 @@ OUTCOMES = frozenset({
 })
 # What ``read`` answers when the session is still there to read.
 _READABLE = (RelayState.REPLY, RelayState.UNAVAILABLE)
+# The ``route`` answers that name a session to send to.
+_ROUTED = (RelayState.ALREADY_OPEN, RelayState.OPENED, RelayState.RESUMED, RelayState.STARTED)
 
 
 def exit_code(state: str) -> int:
@@ -120,7 +132,7 @@ def exit_code(state: str) -> int:
     return 0 if state in OUTCOMES else 1
 
 _ROW_FIELDS = ("path", "conversation", "title", "topic", "last_interaction", "resumable",
-               "tier", "session_id", "chat", "idle_minutes", "minutes_to_close")
+               "tier", "skill", "session_id", "chat", "idle_minutes", "minutes_to_close")
 _STOP_FIELDS = ("session_id", "conversation", "title", "chat", "reason", "stopped_at")
 _LOOPBACK_HOSTS = frozenset({"127.0.0.1", "localhost", "::1"})
 _POLL_SECONDS = 2.0
@@ -200,6 +212,8 @@ def _print(result: Dict[str, Any], *, text: Optional[str] = None) -> int:
             print(f"{label} {fields}")
     reply = text if text is not None else result.get("text")
     if reply is not None:
+        if result.get("skill_label"):
+            reply = f"[{result['skill_label']}] {reply}"
         print("---")
         print(reply)
     return exit_code(result["state"])
@@ -233,20 +247,26 @@ def _settled(read: Dict[str, Any]) -> bool:
     return last is not None and (datetime.now(timezone.utc) - last).total_seconds() >= _QUIET_SECONDS
 
 
+def _given(**fields: str) -> Dict[str, Any]:
+    return {key: value for key, value in fields.items() if value}
+
+
 def cmd_find(args: argparse.Namespace) -> int:
     query = {"limit": str(args.limit)}
     if args.query:
         query["q"] = " ".join(args.query)
+    if args.skill:
+        query["skill"] = args.skill
     return _print(_call("GET", "conversations", query=query))
 
 
 def cmd_resume(args: argparse.Namespace) -> int:
-    body = {key: value for key, value in (("path", args.path), ("chat", args.chat)) if value}
+    body = _given(path=args.path, chat=args.chat, skill=args.skill)
     return _print(_call("POST", "resume", body=body))
 
 
 def cmd_new(args: argparse.Namespace) -> int:
-    return _print(_call("POST", "new", body={"chat": args.chat} if args.chat else {},
+    return _print(_call("POST", "new", body=_given(chat=args.chat, skill=args.skill),
                         timeout=60.0))
 
 
@@ -269,39 +289,56 @@ def cmd_read(args: argparse.Namespace) -> int:
 
 
 def cmd_ask(args: argparse.Namespace) -> int:
+    return _print(_ask(args.session_id, _message(args), args.timeout))
+
+
+def cmd_route(args: argparse.Namespace) -> int:
     text = _message(args)
-    before = _call("GET", "read", query={"session_id": args.session_id})
+    # The launcher may search (15 s a pass) and wait for a new session's first turn (40 s).
+    picked = _call("POST", "route", timeout=90.0,
+                   body=_given(chat=args.chat, skill=args.skill, query=args.query))
+    if picked["state"] not in _ROUTED:
+        return _print(picked)  # a refusal, or no thread: nothing was sent
+    kept = {key: picked[key] for key in ("skill", "skill_label", "title", "session_id")
+            if picked.get(key)}
+    result = _ask(str(picked["session_id"]), text, args.timeout)
+    return _print({**kept, **result, "route": picked["state"]})
+
+
+def _ask(session_id: str, text: str, wait: float) -> Dict[str, Any]:
+    """Steer once, then wait for the finished reply; the result to print."""
+    before = _call("GET", "read", query={"session_id": session_id})
     if before["state"] not in _READABLE:
-        return _print(before)  # a refusal: nothing was sent
+        return before  # a refusal: nothing was sent
     baseline = _when(before.get("timestamp")) if before["state"] == RelayState.REPLY else None
     sent_at = datetime.now(timezone.utc)
-    steer = _call("POST", "steer", body={"session_id": args.session_id, "data": text})
+    steer = _call("POST", "steer", body={"session_id": session_id, "data": text})
     if steer["state"] not in OUTCOMES:
-        return _print(steer)
+        return steer
     if steer["state"] == RelayState.QUEUED:
         # The target is mid-turn: the next reply it finishes is the turn it was
         # already on, not an answer to this message. Say so instead of
         # passing that one off as the answer.
-        return _print({**steer, "message": "the conversation was busy; the message is "
-                                           "queued and will be submitted when it settles. "
-                                           "Run read later; do not send it again"})
-    deadline = time.monotonic() + args.timeout
+        return {**steer, "message": "the conversation was busy; the message is "
+                                    "queued and will be submitted when it settles. "
+                                    "Run read later; do not send it again"}
+    deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
         time.sleep(_POLL_SECONDS)
-        read = _call("GET", "read", query={"session_id": args.session_id})
+        read = _call("GET", "read", query={"session_id": session_id})
         if read["state"] not in _READABLE:
             # The target went away, or the relay stopped answering mid-wait.
-            return _print({**read, "steer": steer["state"]})
+            return {**read, "steer": steer["state"]}
         if read["state"] != RelayState.REPLY:
             continue
         stamp = _when(read.get("timestamp"))
         newer = stamp is not None and (stamp > baseline if baseline else stamp >= sent_at)
         if newer and _settled(read):
-            return _print({**read, "steer": steer["state"]})
-    return _print({"state": RelayState.NO_REPLY_YET, "steer": steer["state"],
-                   "session_id": args.session_id,
-                   "message": f"sent once, no finished reply within {args.timeout:.0f}s; "
-                              "run read later and do not send it again"})
+            return {**read, "steer": steer["state"]}
+    return {"state": RelayState.NO_REPLY_YET, "steer": steer["state"],
+            "session_id": session_id,
+            "message": f"sent once, no finished reply within {wait:.0f}s; "
+                       "run read later and do not send it again"}
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -310,13 +347,16 @@ def _parser() -> argparse.ArgumentParser:
     find = sub.add_parser("find")
     find.add_argument("query", nargs="*")
     find.add_argument("--limit", type=int, default=10)
+    find.add_argument("--skill", default="")
     find.set_defaults(func=cmd_find)
     resume = sub.add_parser("resume")
     resume.add_argument("path", nargs="?", default="")
     resume.add_argument("--chat", default="")
+    resume.add_argument("--skill", default="")
     resume.set_defaults(func=cmd_resume)
     new = sub.add_parser("new")
     new.add_argument("--chat", default="")
+    new.add_argument("--skill", default="")
     new.set_defaults(func=cmd_new)
     stop = sub.add_parser("stop")
     stop.add_argument("session_id")
@@ -324,6 +364,14 @@ def _parser() -> argparse.ArgumentParser:
     status = sub.add_parser("status")
     status.add_argument("--chat", default="")
     status.set_defaults(func=cmd_status)
+    route = sub.add_parser("route")
+    route.add_argument("--chat", required=True)
+    route.add_argument("--skill", default="")
+    route.add_argument("--query", default="")
+    route.add_argument("text", nargs="*")
+    route.add_argument("--file")
+    route.add_argument("--timeout", type=float, default=120.0)
+    route.set_defaults(func=cmd_route)
     for name, func in (("steer", cmd_steer), ("ask", cmd_ask)):
         cmd = sub.add_parser(name)
         cmd.add_argument("session_id")
@@ -345,7 +393,7 @@ def main(argv: Optional[list] = None) -> int:
         except (AttributeError, ValueError):
             pass
     args = _parser().parse_args(argv)
-    if args.command in ("steer", "ask") and not (args.file or args.text):
+    if args.command in ("steer", "ask", "route") and not (args.file or args.text):
         return _print({"state": RelayState.REFUSED, "message": "nothing to send"})
     try:
         return args.func(args)

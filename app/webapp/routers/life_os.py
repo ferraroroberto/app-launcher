@@ -34,7 +34,8 @@ conversation history (index, search, targeted relaunch) lives in
 browser (read / delete / rename) in :mod:`app.webapp.routers.life_os_files`,
 the Telegram channel profiles in
 :mod:`app.webapp.routers.life_os_channels` and their relay in
-:mod:`app.webapp.routers.life_os_relay`, the zombie cleanup's archive
+:mod:`app.webapp.routers.life_os_relay` (its cross-skill route in
+:mod:`app.webapp.routers.life_os_relay_route`), the zombie cleanup's archive
 (list, read, restore) in :mod:`app.webapp.routers.life_os_archived`, all mounted here via ``include_router`` so ``app/webapp/server.py`` still
 registers one ``life_os.router``. Skill resolution and the spawn tail that
 this module and the conversations router share live in
@@ -58,6 +59,7 @@ from app.webapp.routers import (
     life_os_conversations,
     life_os_files,
     life_os_relay,
+    life_os_relay_route,
     life_os_search,
 )
 from app.webapp.routers._helpers import (
@@ -93,6 +95,7 @@ router.include_router(life_os_conversation_model.router)
 router.include_router(life_os_conversations.router)
 router.include_router(life_os_files.router)
 router.include_router(life_os_relay.router)
+router.include_router(life_os_relay_route.router)
 router.include_router(life_os_search.router)
 
 # --- weekly recap -----------------------------------------

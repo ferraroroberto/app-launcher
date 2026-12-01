@@ -21,12 +21,15 @@ settings file, so it never starts a second plugin server or sees the token.
 **Who may call.** The PC itself only, carrying the profile's relay token
 (``X-Relay-Token``), which the launch wrote into that bot's settings ``env``
 block and nowhere else (:func:`src.launching.channel_profiles.relay_token_matches`). The
-token names the profile and so the skill: no route takes a skill from the
-caller. The profile's bot session must be running.
+token names the profile and so the skill. A call may name a ``skill`` only to
+pick one of the profile's ``cross_skill`` allow-list (:func:`_scoped`), which
+only a ``general`` profile can carry; any other name is ``not_this_skill``. The
+profile's bot session must be running.
 
 **What it may touch.** A target session must be alive, must not be a Telegram
-bot or the fleet chief, and must have open one of the caller's skill's indexed
-conversations (by the capture header's session id), or be a session ``new``
+bot or the fleet chief, and must have open one of the indexed conversations of
+the caller's skill or an allow-listed one (by the capture header's session id),
+or be a session ``new``
 started for this bot whose first turn is not captured yet. Every other
 session is refused, whatever the caller says it is.
 
@@ -58,10 +61,16 @@ import time
 from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, NoReturn, Optional
+from typing import Any, Dict, List, NoReturn, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Request, Response
 
+from app.webapp.relay_scope import (
+    allowed_skills,
+    record_thread,
+    registry_skill,
+    skill_fields,
+)
 from app.webapp.route_pools import LIFE_OS_FILES, SESSION_FILES, SESSION_HOST, run_on
 from app.webapp.routers._helpers import audit_off_loop, client_ip, maybe_json
 from app.webapp.routers.board import session_exchange
@@ -241,9 +250,29 @@ def _busy_reason(status: Optional[str]) -> str:
     return "whether it is mid-turn is not known"
 
 
-async def _target(caller: _Caller, sid: str) -> Dict[str, Any]:
-    """The live session ``sid`` when it is on one of the caller's skill's
-    conversations; a refusal naming why otherwise."""
+def _scoped(caller: _Caller, value: Any) -> _Caller:
+    """``caller`` acting on the skill it named, its own when it named none. A
+    skill outside the profile's allow-list is refused, whether it exists or not."""
+    if value is None or value == "" or value == caller.profile.skill:
+        return caller
+    if not isinstance(value, str) or value not in caller.profile.cross_skill:
+        logger.warning(f"⚠️ relay {caller.profile.id}: refused a skill outside its list")
+        _refuse(403, RelayState.NOT_THIS_SKILL,
+                f"{caller.profile.label} may not reach that skill's conversations.")
+    try:
+        return replace(caller, skill=resolve_skill(caller.cfg, value))
+    except HTTPException:
+        _refuse(404, RelayState.NOT_FOUND, f"The skill {value!r} was not found.")
+
+
+def _skill_fields(caller: _Caller, skill: Skill, request: Request) -> Dict[str, str]:
+    return skill_fields(caller.profile, skill,
+                        getattr(request.app.state, "channel_profiles_path", None))
+
+
+async def _target(caller: _Caller, sid: str) -> Tuple[Dict[str, Any], Skill]:
+    """The live session ``sid`` and its skill, when it is on a conversation of
+    the caller's skill or an allow-listed one; a refusal naming why otherwise."""
     sess = next((s for s in caller.sessions if str(s.get("session_id")) == sid), None)
     if not sid or sess is None or not sess.get("alive", True):
         _refuse(404, RelayState.NOT_FOUND, "No running session with that id.")
@@ -255,23 +284,31 @@ async def _target(caller: _Caller, sid: str) -> Dict[str, Any]:
     groups = await _group_by_conversation(caller.cfg, caller.sessions)
     held = {conv for conv, owners in groups.items()
             if any(str(o.get("session_id")) == sid for o in owners)}
-    mine = {str(r["sid"]).lower(): r for r in await skill_conversations(caller.cfg, caller.skill)
-            if r["sid"]}
+    skills = await allowed_skills(caller.cfg, caller.profile, caller.skill)
+    mine = {str(r["sid"]).lower(): (r, skill) for skill in skills
+            for r in await skill_conversations(caller.cfg, skill) if r["sid"]}
     entry = await run_on(LIFE_OS_FILES, relay_registry.find, caller.profile.id, sid)
     if relay_registry.is_unbound_new(entry):
+        started = str(entry.get("skill") or caller.profile.skill)
+        skill = next((s for s in skills if s.id == started), None)
+        if skill is None:
+            _refuse(403, RelayState.NOT_THIS_SKILL,
+                    f"{caller.profile.label} may no longer reach that session's skill.")
         # Started by ``new``: it holds no capture until its first turn ends, so
         # being in the registry is the proof it is this bot's. Once that turn
         # is captured the entry is bound to it and the checks below apply.
-        row = next((mine[conv] for conv in held if conv in mine), None)
+        row = next((mine[conv][0] for conv in held
+                    if conv in mine and mine[conv][1].id == started), None)
         if row is not None:
             await run_on(
                 LIFE_OS_FILES, relay_registry.bind, caller.profile.id, sid, row["path"],
                 str(row.get("title") or row.get("topic") or ""))
-        return sess
-    if not held & set(mine):
+        return sess, skill
+    owner = next((mine[conv][1] for conv in held if conv in mine), None)
+    if owner is None:
         _refuse(403, RelayState.NOT_THIS_SKILL,
                 f"That session is not on one of {caller.skill.name}'s conversations.")
-    return sess
+    return sess, owner
 
 
 async def _audit(caller: _Caller, request: Request, action: str, **fields: Any) -> None:
@@ -329,7 +366,7 @@ async def relay_find(profile_id: str, request: Request) -> Dict[str, Any]:
     is left out before ``limit`` applies. ``state`` is ``found``, ``none`` or
     ``unavailable`` (search not working, with a ``reason``).
     """
-    caller = await _caller(profile_id, request)
+    caller = _scoped(await _caller(profile_id, request), request.query_params.get("skill"))
     query = (request.query_params.get("q") or "").strip()
     limit = _search_limit(request.query_params.get("limit"))
     if len(query) > _MAX_QUERY_CHARS:
@@ -374,6 +411,7 @@ async def relay_resume(profile_id: str, request: Request) -> Dict[str, Any]:
     """
     caller = await _caller(profile_id, request)
     body = await maybe_json(request)
+    caller = _scoped(caller, body.get("skill"))
     path = str(body.get("path") or "")
     chat = _chat(body.get("chat"))
     held = await _open_in_chat(caller, request, chat, "resume")
@@ -397,6 +435,12 @@ async def relay_resume(profile_id: str, request: Request) -> Dict[str, Any]:
         row = next((r for r in rows if r["resumable"] and r["path"]), None)
         if row is None:
             _refuse(409, RelayState.NOT_RESUMABLE, f"None of {caller.skill.name}'s conversations can be resumed.")
+    return await _resume_row(caller, request, chat, row, "resume")
+
+
+async def _resume_row(caller: _Caller, request: Request, chat: str, row: Dict[str, Any],
+                      action: str) -> Dict[str, Any]:
+    """Resume ``row``, or return the session that has it open, and record it."""
     try:
         result = await resume_or_open(
             caller.skill, request, {}, row, mirror=False,
@@ -407,15 +451,17 @@ async def relay_resume(profile_id: str, request: Request) -> Dict[str, Any]:
         logger.warning(f"⚠️ relay {caller.profile.id}: resume failed ({exc.status_code})")
         _refuse(exc.status_code, state, str(exc.detail))
     session = result.get("session") or {}
-    action = result.get("conversation_action")
-    state = RelayState.OPENED if action == "open" else RelayState.RESUMED
+    opened = result.get("conversation_action") == "open"
+    state = RelayState.OPENED if opened else RelayState.RESUMED
     sid = str(session.get("session_id") or "")
     title = row.get("title") or row.get("topic") or ""
     registered = await _register(caller, state, sid, chat, row["path"], title)
-    await _audit(caller, request, "resume", session=sid, outcome=state)
+    await record_thread(caller.profile, caller.skill, chat, sid, row["path"], title)
+    await _audit(caller, request, action, session=sid, outcome=state)
     logger.info(f"✅ relay {caller.profile.id}: conversation {state} in session {sid[:8]}")
     return {"state": state, "session_id": sid, "conversation": row["path"],
-            "title": title, "registered": registered}
+            "title": title, "registered": registered,
+            **_skill_fields(caller, caller.skill, request)}
 
 
 async def _open_in_chat(caller: _Caller, request: Request, chat: str,
@@ -425,7 +471,8 @@ async def _open_in_chat(caller: _Caller, request: Request, chat: str,
     if not chat:
         return None
     held = await run_on(
-        LIFE_OS_FILES, relay_registry.entries, caller.profile.id, _live_ids(caller), chat=chat)
+        LIFE_OS_FILES, relay_registry.entries, caller.profile.id, _live_ids(caller), chat=chat,
+        skill=registry_skill(caller.profile, caller.skill))
     if not held:
         return None
     entry = held[-1]
@@ -434,9 +481,11 @@ async def _open_in_chat(caller: _Caller, request: Request, chat: str,
     await _audit(caller, request, action, session=sid, outcome=RelayState.ALREADY_OPEN)
     logger.info(f"ℹ️ relay {caller.profile.id}: this chat already has "
                 f"{sid[:8]} open; {action} launched nothing")
+    conversation, title = entry.get("conversation", ""), entry.get("title", "")
+    await record_thread(caller.profile, caller.skill, chat, sid, conversation, title)
     return {"state": RelayState.ALREADY_OPEN, "session_id": sid,
-            "conversation": entry.get("conversation", ""),
-            "title": entry.get("title", "")}
+            "conversation": conversation, "title": title,
+            **_skill_fields(caller, caller.skill, request)}
 
 
 async def _register(caller: _Caller, state: RelayState, sid: str, chat: str,
@@ -450,7 +499,8 @@ async def _register(caller: _Caller, state: RelayState, sid: str, chat: str,
     try:
         if state == RelayState.RESUMED and sid:
             await run_on(LIFE_OS_FILES, relay_registry.add, caller.profile.id, chat, sid,
-                                    conversation, title, time.time())
+                                    conversation, title, time.time(),
+                                    skill=registry_skill(caller.profile, caller.skill))
             return True
         return await run_on(LIFE_OS_FILES, relay_registry.touch, caller.profile.id, sid,
                                        time.time())
@@ -477,7 +527,12 @@ async def relay_new(profile_id: str, request: Request) -> Dict[str, Any]:
     """
     caller = await _caller(profile_id, request)
     body = await maybe_json(request)
-    chat = _chat(body.get("chat"))
+    caller = _scoped(caller, body.get("skill"))
+    return await _start_new(caller, request, _chat(body.get("chat")))
+
+
+async def _start_new(caller: _Caller, request: Request, chat: str) -> Dict[str, Any]:
+    """``new``'s body, shared with the cross-skill route."""
     life_os_dir = Path(caller.cfg.life_os_dir)
     if not life_os_dir.is_dir():
         _refuse(409, RelayState.UNKNOWN, "The Life OS folder is not available, so nothing was started.")
@@ -505,7 +560,8 @@ async def relay_new(profile_id: str, request: Request) -> Dict[str, Any]:
         sid = str((result.get("session") or {}).get("session_id") or "")
         try:
             await run_on(LIFE_OS_FILES, relay_registry.add, caller.profile.id, chat, sid, "",
-                                    title, time.time(), origin=relay_registry.ORIGIN_NEW)
+                                    title, time.time(), origin=relay_registry.ORIGIN_NEW,
+                                    skill=registry_skill(caller.profile, caller.skill))
         except OSError as exc:
             logger.warning(f"⚠️ relay {caller.profile.id}: registry write failed for new "
                            f"{sid[:8]} ({exc.__class__.__name__}); ending it")
@@ -513,11 +569,13 @@ async def relay_new(profile_id: str, request: Request) -> Dict[str, Any]:
             await _audit(caller, request, "relay_new", session=sid, outcome="unregistered")
             _refuse(500, RelayState.UNKNOWN, "The new conversation could not be recorded, so it was "
                                     "ended. Nothing is left running.")
+    await record_thread(caller.profile, caller.skill, chat, sid, "", title)
     ready = await _await_first_idle(caller, sid, launched_at - _NEW_READY_CLOCK_SLACK_SECONDS)
     await _audit(caller, request, "relay_new", session=sid, outcome=RelayState.STARTED, ready=ready)
     logger.info(f"✅ relay {caller.profile.id}: new conversation started in session "
                 f"{sid[:8]} (ready={ready})")
-    reply = {"state": RelayState.STARTED, "session_id": sid, "title": title}
+    reply = {"state": RelayState.STARTED, "session_id": sid, "title": title,
+             **_skill_fields(caller, caller.skill, request)}
     return reply if ready else {**reply, "ready": "unconfirmed"}
 
 
@@ -588,7 +646,7 @@ async def relay_steer(profile_id: str, request: Request) -> Dict[str, Any]:
         _refuse(400, RelayState.REFUSED, "Nothing to send.")
     if body.get("submit", True) is not True:
         _refuse(400, RelayState.REFUSED, "The relay always submits what it sends.")
-    await _target(caller, sid)
+    _sess, skill = await _target(caller, sid)
     status = Response()
     try:
         verdict = await session_input(sid, request, status)
@@ -605,7 +663,8 @@ async def relay_steer(profile_id: str, request: Request) -> Dict[str, Any]:
                         confirmed=verdict.get("submit_state") == "confirmed")
     await _audit(caller, request, "steer", session=sid, outcome=state)
     logger.info(f"ℹ️ relay {caller.profile.id}: steer to {sid[:8]} {state}")
-    return {"state": state, "session_id": sid, "reason": reason}
+    return {"state": state, "session_id": sid, "reason": reason,
+            **_skill_fields(caller, skill, request)}
 
 
 @router.get(f"{_PREFIX}/read")
@@ -620,14 +679,15 @@ async def relay_read(profile_id: str, request: Request) -> Dict[str, Any]:
     """
     caller = await _caller(profile_id, request)
     sid = request.query_params.get("session_id", "")
-    sess = await _target(caller, sid)
+    sess, skill = await _target(caller, sid)
     exchange = await session_exchange(sid, request)
     state = await run_on(
         LIFE_OS_FILES, board.read_sessions_state, Path(caller.cfg.sessions_state_file))
     status = (await _card_statuses(caller, state["rows"])).get(sid)
     await _audit(caller, request, "read", session=sid)
     base = {"session_id": sid, "status": status,
-            "last_output_at": sess.get("last_output_at")}
+            "last_output_at": sess.get("last_output_at"),
+            **_skill_fields(caller, skill, request)}
     if exchange.get("stale"):
         return {**base, "state": RelayState.UNAVAILABLE, "reason": "stale"}
     if not exchange.get("available"):
@@ -765,7 +825,8 @@ async def relay_status(profile_id: str, request: Request) -> Dict[str, Any]:
     (``done`` or ``idle``). ``state`` is ``open`` or ``none``; stops are
     reported either way, and each is reported once. ``resume_offer`` is the
     profile's setting, read from the profile file on this call, so the bot
-    learns a change without a restart."""
+    learns a change without a restart. ``thread_skill`` and ``thread_title`` name
+    the chat's current cross-skill thread."""
     caller = await _caller(profile_id, request)
     chat = _chat(request.query_params.get("chat")) or None
     held = await run_on(
@@ -782,15 +843,19 @@ async def relay_status(profile_id: str, request: Request) -> Dict[str, Any]:
         open_rows.append({
             "session_id": sid, "conversation": entry.get("conversation", ""),
             "title": entry.get("title", ""), "chat": entry.get("chat", ""),
+            **({"skill": entry["skill"]} if entry.get("skill") else {}),
             "idle_minutes": idle,
             "minutes_to_close": max(0, limit - idle) if limit and idle is not None else None,
         })
     stops = await run_on(LIFE_OS_FILES, relay_registry.take_stops, caller.profile.id, chat=chat)
     await _audit(caller, request, "status", open=len(open_rows), stops=len(stops))
+    thread = await run_on(LIFE_OS_FILES, relay_registry.thread, caller.profile.id, chat) \
+        if chat and caller.profile.cross_skill else None
     return {
         "state": RelayState.OPEN if open_rows else RelayState.NONE,
         "conversations": open_rows,
         "resume_offer": caller.profile.resume_offer,
+        **({"thread_skill": thread["skill"], "thread_title": thread["title"]} if thread else {}),
         "stops": [{**{key: stop.get(key, "") for key in
                       ("session_id", "conversation", "title", "chat", "reason")},
                    "stopped_at": _iso(stop.get("stopped_at"))} for stop in stops],

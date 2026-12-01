@@ -37,6 +37,12 @@ own script. Its settings file allows exactly those two shapes
 (:func:`router_allow_rules`) and, like relay, turns the context filter off so
 the rules match; every other profile's file is unchanged.
 
+**Cross-skill route.** A ``general`` profile may also list ``cross_skill``, the
+skills whose conversations its relay may reach besides its own. Any other
+profile carrying the key is a problem and gets no such scope, so its relay
+stays on its own skill. The list is read from the file on every relay call and
+no route can edit it.
+
 **Editing.** :func:`update_channel_profile` is the only writer of the profile
 file, and it changes only :data:`EDITABLE_FIELDS`. The fields a running bot reads
 once, at its start (:data:`RESTART_FIELDS`), are recorded by every launch so
@@ -96,6 +102,9 @@ EDITABLE_FIELDS = (
 )
 RESTART_FIELDS = ("skill", "relay", "model")
 _LABEL_MAX = 60
+# The life-os skill whose bot is the front door: it runs two pre-approved
+# read-only router commands, and alone may carry ``cross_skill``.
+ROUTER_SKILL = "general"
 
 
 @dataclass(frozen=True)
@@ -108,6 +117,7 @@ class ChannelProfile:
     resume_offer: bool = True
     idle_close_minutes: int = DEFAULT_IDLE_CLOSE_MINUTES
     model: str = ""
+    cross_skill: Tuple[str, ...] = ()
 
 
 def profile_session_label(profile_id: str) -> str:
@@ -192,6 +202,7 @@ def load_channel_profiles(
                 state_dir=state_dir,
                 # Only a JSON true switches it on: "yes" or 1 is not consent.
                 relay=row.get("relay") is True,
+                cross_skill=_cross_skill(row, skill, where, problems),
                 **_row_options(row, where, problems),
             )
         )
@@ -209,6 +220,23 @@ def _idle_close_ok(value: Any) -> bool:
 
 def _model_ok(value: Any) -> bool:
     return isinstance(value, str) and value.strip().lower() in ("", *PROFILE_MODELS)
+
+
+def _cross_skill(
+    row: Dict[str, Any], skill: str, where: str, problems: List[str]
+) -> Tuple[str, ...]:
+    """The other skills a ``general`` profile's relay may reach. Anything but a
+    list of skill ids on a ``general`` row is a problem and gives no scope."""
+    if "cross_skill" not in row:
+        return ()
+    value = row["cross_skill"]
+    if skill != ROUTER_SKILL:
+        problems.append(f"{where}: cross_skill is only for a {ROUTER_SKILL} profile")
+        return ()
+    if not isinstance(value, list) or not all(_text(item) for item in value):
+        problems.append(f"{where}: cross_skill must be a list of skill ids")
+        return ()
+    return tuple(dict.fromkeys(_text(item) for item in value if _text(item) != skill))
 
 
 def _row_options(row: Dict[str, Any], where: str, problems: List[str]) -> Dict[str, Any]:
@@ -369,8 +397,6 @@ RELAY_URL_ENV = "LAUNCHER_RELAY_URL"
 RELAY_PROFILE_ENV = "LAUNCHER_RELAY_PROFILE"
 RELAY_COMMAND_ENV = "LAUNCHER_RELAY_COMMAND"
 RELAY_SCRIPT = PROJECT_ROOT / "scripts" / "telegram_relay.py"
-# The life-os skill whose bot runs two pre-approved read-only router commands.
-ROUTER_SKILL = "general"
 
 
 # The folder of the per-profile settings files; a running bot's command line

@@ -213,9 +213,14 @@ class TestActions:
 
         monkeypatch.setattr(life_os_relay, "run_conversation_search", fake_search)
         body = relay.client.get(f"{PREFIX}/conversations", headers=relay.headers,
-                                params={"q": "ferry", "skill": "school-notes"}).json()
+                                params={"q": "ferry", "skill": "journal-daily"}).json()
         assert seen == {"query": "ferry", "skill": "journal-daily"}
         assert body["state"] == "none"
+        seen.clear()
+        other = relay.client.get(f"{PREFIX}/conversations", headers=relay.headers,
+                                 params={"q": "ferry", "skill": "school-notes"})
+        assert other.status_code == 403 and other.json()["detail"]["state"] == "not_this_skill"
+        assert seen == {}
 
     def test_resume_launches_without_channels_or_mirror(self, relay, monkeypatch):
         from app.webapp.routers import _helpers
