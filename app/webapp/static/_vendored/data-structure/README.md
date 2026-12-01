@@ -52,6 +52,7 @@ Every app that keeps data in SQLite shows its structure the same way: a **Settin
 - **Crow's foot:** a bar is one, three toes are many, a ring is "may be none". A child's end is one when its columns are a whole key or unique index; a parent's end has a ring when a linking column may be empty.
 - **No value leaves the process.** The route reads `sqlite_master` names and the structure pragmas: no row, default, CHECK, view or index SQL, path or error text.
 - **Nothing is written.** The file is opened read-only, and a WAL database no process has open is read without creating its `-wal` and `-shm`. One left half-recovered by a crash reads `Unknown`, because opening it would write.
+- **A transient `needs-recovery` is re-read.** While its writer opens or closes it, a healthy WAL database has for an instant a `-wal` without its `-shm`. `src/schema_routes.py` looks up to 5 times, 20 ms apart, only while the answer is `needs-recovery`; a file that keeps giving it is still `needs-recovery`. An adopter adds no retry of its own, and one carrying an app-side re-read drops it at its next re-vendor.
 - A view is listed with its columns and has no links. A virtual table's internal storage tables are left out on SQLite 3.37 or newer, which can name them.
 - **No poll.** Call `refresh()` when Settings opens.
 - Usage ids are constants under `settings.data-structure`; the sheet's view is `settings.data-structure`. A table's name is never an id.

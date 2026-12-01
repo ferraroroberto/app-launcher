@@ -22,7 +22,9 @@ no file path and no error text. The ``sql`` column of ``sqlite_master`` is never
 for a WAL database no process has open: SQLite would create its ``-wal`` and
 ``-shm`` beside it. Such a file is complete without them, so it is opened
 ``immutable=1`` and read again if a writer arrived meanwhile. A ``-wal`` with no
-``-shm`` needs a recovery, which writes, so it is reported instead of opened.
+``-shm`` needs a recovery, which writes, so it is never opened. A writer opening
+or closing shows the same pair for an instant, so it is looked at a few times
+before it is reported.
 
 **Unknown is its own state.** A missing, unreadable, busy or half-recovered file
 answers ``state: "unknown"`` with a reason, never a database with no tables.
@@ -45,6 +47,7 @@ only inside :func:`schema_router`.
 # Python 3.9 stays supported: ``Optional[X]``, no ``zip(strict=)``.
 import logging
 import sqlite3
+import time
 from collections.abc import Callable, Sequence
 from contextlib import closing
 from dataclasses import dataclass
@@ -68,6 +71,9 @@ _MAGIC = b"SQLite format 3\x00"
 _TIMEOUT_SECONDS = 1.0
 #: Reads of a file a writer changed meanwhile, before it answers "busy".
 _ATTEMPTS = 3
+#: Reads of a -wal without its -shm, this far apart, before it answers "needs-recovery".
+_RECOVERY_READS = 5
+_RECOVERY_PAUSE_SECONDS = 0.02
 
 
 @dataclass(frozen=True)
@@ -125,6 +131,20 @@ def _failure(exc: Exception) -> SchemaUnknown:
 
 def read_schema(path: Path) -> dict[str, Any]:
     """The tables and links of the SQLite file at *path*; raises :class:`SchemaUnknown`."""
+    # While its writer opens or closes it, a healthy WAL database has for an instant
+    # a -wal without its -shm. One a crash left half-recovered keeps giving that answer.
+    for _ in range(_RECOVERY_READS - 1):
+        try:
+            return _read_settled(path)
+        except SchemaUnknown as exc:
+            if exc.reason != NEEDS_RECOVERY:
+                raise
+        time.sleep(_RECOVERY_PAUSE_SECONDS)
+    return _read_settled(path)
+
+
+def _read_settled(path: Path) -> dict[str, Any]:
+    """One answer about *path*, read again while a writer changes it underneath."""
     try:
         for _ in range(_ATTEMPTS):
             before = _fingerprint(path)

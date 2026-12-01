@@ -35,6 +35,7 @@ import asyncio
 import importlib
 import logging
 import signal
+import ssl
 import sys
 from collections.abc import Callable
 from typing import Any
@@ -198,6 +199,55 @@ def skip_late_h2_stream_events() -> None:
     setattr(H2Protocol, "_handle_events", handle_events_skipping_late)
 
 
+def send_goaway_before_idle_close() -> None:
+    """Send GOAWAY on an idle HTTP/2 connection before closing it. Idempotent.
+
+    Hypercorn 0.18 drops an idle connection (the keep-alive timer, or shutdown)
+    without one. When the loop runs late, that close and the client's next
+    request are both pending: the close goes first, the request is accepted into
+    a closed connection and gets no response, and the client, never told it went
+    unprocessed, cannot resend it (WebKit fails the navigation with "Error in the
+    HTTP2 framing layer"). GOAWAY names the last stream processed, so a later one
+    is resent on a new connection. The late bytes still reach a TLS layer that
+    has said close_notify, which asyncio raises while closing: expected here, so
+    logged at info rather than as an unhandled error.
+    """
+    from hypercorn.asyncio.tcp_server import TCPServer
+    from hypercorn.protocol.h2 import H2Protocol
+
+    if getattr(TCPServer._initiate_server_close, "_sends_goaway", False):
+        return
+    original_initiate = TCPServer._initiate_server_close
+    original_close = TCPServer._close
+
+    async def goaway_then_close(self: Any) -> None:
+        protocol = self.protocol.protocol
+        if isinstance(protocol, H2Protocol):
+            # The timer's close is shielded, so a request can get in ahead of it.
+            # A GOAWAY now would count that stream as processed; the timer starts
+            # again when it ends.
+            if not protocol.idle:
+                return
+            protocol.connection.close_connection()
+            # No drain(): a peer that stopped reading must not hold up the close,
+            # which sends what is buffered anyway.
+            self.writer.write(protocol.connection.data_to_send())
+        await original_initiate(self)
+
+    async def close_allowing_late_data(self: Any) -> None:
+        try:
+            await original_close(self)
+        except ssl.SSLError as exc:
+            late = exc.reason == "APPLICATION_DATA_AFTER_CLOSE_NOTIFY"
+            if not late or not isinstance(self.protocol.protocol, H2Protocol):
+                raise
+            logger.info("ℹ️ dropped h2 data that arrived after the connection's TLS close")
+
+    goaway_then_close._sends_goaway = True  # type: ignore[attr-defined]
+    setattr(TCPServer, "_initiate_server_close", goaway_then_close)
+    setattr(TCPServer, "_close", close_allowing_late_data)
+
+
 def wrap_app(app: Any) -> Any:
     """The ASGI app as served: client address taken from X-Forwarded-For only
     when the peer is loopback, which an app's bearer and terminal gates read."""
@@ -252,6 +302,7 @@ def run(
             ) from exc
         release_h2_streams_on_disconnect()
         skip_late_h2_stream_events()
+        send_goaway_before_idle_close()
     with asyncio.Runner(loop_factory=loop_factory) as runner:
         # The loop exists, and a factory's process-wide tuning is in force,
         # before the app's module-level setup runs.
