@@ -15,7 +15,6 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import psutil
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import HTMLResponse, Response
 
@@ -35,15 +34,17 @@ from src.clients import hub_health
 from src.clients import session as session_client
 from src.desktop import session_kind
 from src.desktop.browser import is_web_url, open_url
-from src.diagnostics import kill_pids, listener_pids
+from src.diagnostics import PortOwner, kill_pids, listener_pids
 from src.git_utils import resolve_deployed_sha
 from src.health_routes import health_router
 from src.launching.vscode_workspace import is_vscode_installed
-from src.middleware import is_pc_itself, via_cloudflare
+from src.middleware import is_pc_itself
+from src.middleware.trust import is_browser_on_this_pc
 from src.ports.app_links import (
     app_url,
     forget_gone_listeners,
     link_host,
+    link_host_for_listener,
     listener_scheme,
 )
 from src.ports.listeners import SAMPLER
@@ -419,25 +420,8 @@ async def system_restart(restart_id: str) -> Dict[str, Any]:
 
 
 def _is_this_pc(request: Request) -> bool:
-    """Is the caller a browser on this PC, over loopback or its own address?
-
-    A browser on the PC reaches the launcher by its Tailscale name as often
-    as by loopback, so the caller's address counts when it is one of this
-    host's own. Anything through the public tunnel never is.
-    """
     host = request.client.host if request.client else ""
-    if is_pc_itself(host, request.headers):
-        return True
-    if not host or via_cloudflare(request.headers):
-        return False
-    try:
-        return any(
-            addr.address.split("%")[0] == host
-            for addrs in psutil.net_if_addrs().values()
-            for addr in addrs
-        )
-    except OSError:
-        return False
+    return is_browser_on_this_pc(host, request.headers)
 
 
 @router.get("/api/desktop-session")
@@ -454,12 +438,16 @@ async def desktop_session(request: Request) -> Dict[str, Any]:
     return {"state": state, "this_pc": _is_this_pc(request)}
 
 
-async def _listener_url(host: Optional[str], pid: int, port: int) -> Optional[str]:
-    """This caller's URL for a listener, or ``None`` without an address: the
-    same shape as a running app's Open (apps.py)."""
-    if not host:
-        return None
-    return app_url(host, await run_on(APP_PROBES, listener_scheme, pid, port), port)
+async def _listener_link(request: Request, host: Optional[str], owner: PortOwner) -> Dict[str, Any]:
+    """This caller's URL for a listener (``None`` without an address) and whether
+    that is because it is this PC only: the same shape as a running app's Open
+    (apps.py)."""
+    host, this_pc_only = link_host_for_listener(request, host, owner.port, owner.addresses)
+    url = None
+    if host:
+        scheme = await run_on(APP_PROBES, listener_scheme, owner.pid, owner.port)
+        url = app_url(host, scheme, owner.port)
+    return {"url": url, "this_pc_only": this_pc_only}
 
 
 @router.post("/api/open-url")
@@ -518,7 +506,7 @@ async def probe_ports(request: Request) -> Dict[str, Any]:
     pid_to_port = {o.pid: o.port for o in owners}
     host = link_host(request, request.app.state.app_config.tailnet_host)
     forget_gone_listeners({(o.pid, o.port) for o in owners})
-    urls = await asyncio.gather(*(_listener_url(host, o.pid, o.port) for o in owners))
+    links = await asyncio.gather(*(_listener_link(request, host, o) for o in owners))
     out = [
         {
             "port": owner.port,
@@ -531,9 +519,9 @@ async def probe_ports(request: Request) -> Dict[str, Any]:
             # the parent app's row instead of duplicating the app name.
             "parent_port": pid_to_port.get(owner.parent_pid) if owner.parent_pid else None,
             "service": _service_label(owner.cmdline),
-            "url": url,
+            **link,
         }
-        for owner, url in zip(owners, urls)
+        for owner, link in zip(owners, links)
     ]
     return {"state": "ok", "listeners": out, "age_seconds": reading.age_seconds}
 

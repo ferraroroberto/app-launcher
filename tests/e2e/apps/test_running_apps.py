@@ -30,7 +30,7 @@ def _navigate(page: Page, base_url: str) -> list[str]:
     return errors
 
 
-def _two_row_payload() -> dict:
+def _rows_payload() -> dict:
     return {
         "running": [
             {
@@ -53,8 +53,31 @@ def _two_row_payload() -> dict:
                 "url": None,
                 "alive": True,
             },
+            {
+                "app_id": "usage-web",
+                "name": "Usage",
+                "kind": "webapp",
+                "pid": 34567,
+                "started_at": 1736179200,
+                "port": 8377,
+                "url": None,
+                "this_pc_only": True,
+                "alive": True,
+            },
         ]
     }
+
+
+def _expect_this_pc_only(page: Page, row) -> None:
+    """An app on loopback only, seen from another device: said, never linked."""
+    expect(row.locator(".action-row-meta-tail").first).to_have_text("this PC only")
+    expect(row.locator(".action-open")).to_be_disabled()
+    expect(row.locator(".action-open")).to_have_attribute("title", re.compile(r"^This PC only"))
+    row.locator(".action-row-kebab").click()
+    copy = open_row_menu(page).locator("[data-item=running-app-copy-btn]")
+    expect(copy).to_have_attribute("aria-disabled", "true")
+    expect(copy).to_have_attribute("title", re.compile(r"^This PC only"))
+    page.keyboard.press("Escape")
 
 
 @pytest.mark.iphone
@@ -91,7 +114,7 @@ def test_stop_confirms_and_posts(authed_page: Page, base_url: str) -> None:
     """The rows, Open and a confirmed Stop on one page load: read-only
     steps first, then the Stop, the one step that posts."""
     stop_calls: list[str] = []
-    payload = _two_row_payload()
+    payload = _rows_payload()
     target = payload["running"][0]["url"]
 
     def _running_handler(route):
@@ -127,7 +150,7 @@ def test_stop_confirms_and_posts(authed_page: Page, base_url: str) -> None:
 
     # -- was test_section_renders_rows --
     rows = authed_page.locator("#runningAppsList li.action-row")
-    expect(rows).to_have_count(2, timeout=5_000)
+    expect(rows).to_have_count(3, timeout=5_000)
 
     # Row 0 has a URL — Open enabled; row 1 has none — Open disabled.
     row0, row1 = rows.nth(0), rows.nth(1)
@@ -149,6 +172,7 @@ def test_stop_confirms_and_posts(authed_page: Page, base_url: str) -> None:
     expect(row1.locator(".action-row-title")).to_have_text("Photo OCR")
     expect(row1.locator(".action-row-meta")).to_contain_text("binding")
     expect(row1.locator(".action-open")).to_be_disabled()
+    _expect_this_pc_only(authed_page, rows.nth(2))
     # Something is running, so the empty state and its footer are gone.
     expect(authed_page.locator("#runningAppsEmpty")).to_be_hidden()
     expect(authed_page.locator("#runningAppsNote")).to_be_hidden()

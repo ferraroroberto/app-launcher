@@ -47,7 +47,14 @@ def test_a_listener_with_a_hidden_owner_is_unknown_never_nobody(on, platform):
         Proc(10, listens=[("127.0.0.1", 8501)]),
     )
     assert diagnostics.listener_pids(_PORT) is None
+    assert diagnostics.listener_addresses(_PORT) is None
     assert diagnostics.listener_pids(8501) == [10]  # another user's port hides only itself
+
+
+@pytest.mark.parametrize("platform", PLATFORMS, ids=PLATFORM_IDS)
+def test_a_port_is_bound_wherever_any_process_listens_on_it(on, platform):
+    on(platform, Proc(10, listens=[("127.0.0.1", _PORT)]), Proc(11, listens=[("192.0.2.10", _PORT)]))
+    assert diagnostics.listener_addresses(_PORT) == ("127.0.0.1", "192.0.2.10")
 
 
 @pytest.mark.parametrize("platform", PLATFORMS, ids=PLATFORM_IDS)

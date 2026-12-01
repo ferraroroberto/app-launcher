@@ -23,9 +23,14 @@ import { setAsyncState, staleMessage } from '../async-state.js';
 
 const listenerMenu = createRowMenu({ className: 'project-menu', placement: ACTION_ROW_MENU });
 
-// A row has no URL only when the server found no address for this PC.
-export const NO_ADDRESS_HINT =
+const NO_ADDRESS_HINT =
   'No address for this PC was found. Set tailnet_host in config/config.json to enable Open';
+const THIS_PC_ONLY_HINT = 'This PC only: the app does not listen on the network';
+
+// Why a row with a bound port has no URL.
+export function noUrlHint(item) {
+  return item.this_pc_only ? THIS_PC_ONLY_HINT : NO_ADDRESS_HINT;
+}
 
 // Parent rows with dependent children keep them collapsed behind a tap
 // Module-level so the expand state survives the poll's re-renders.
@@ -203,16 +208,18 @@ async function killListener(l, label) {
 function buildListenerRow(l, isChild, hasChildren) {
   const label = (isChild ? (l.service || l.name) : (l.app || l.name)) || ('port ' + l.port);
   const expanded = expandedListenerPorts.has(l.port);
+  const noUrl = noUrlHint(l);
   const row = actionRow({
     id: l.port,
     className: 'listener-row' + (isChild ? ' child' : ''),
     title: label,
     meta: (l.name || '?') + ' · pid ' + l.pid,
+    tail: l.this_pc_only ? 'this PC only' : '',
     label: hasChildren
       ? (expanded ? 'Hide' : 'Show') + ' the helper services of ' + label
       : 'Open ' + label,
     disabled: !hasChildren && !l.url,
-    hint: NO_ADDRESS_HINT,
+    hint: noUrl,
     onMain: hasChildren
       ? function () {
         if (expandedListenerPorts.has(l.port)) expandedListenerPorts.delete(l.port);
@@ -228,6 +235,8 @@ function buildListenerRow(l, isChild, hasChildren) {
   port.className = 'listener-port';
   port.textContent = ':' + l.port;
   row.meta.insertBefore(port, row.meta.firstChild);
+
+  if (l.this_pc_only && !hasChildren) row.main.title = noUrl;
 
   if (hasChildren) {
     // Collapsed by default; the chevron rotates open like the
@@ -245,16 +254,16 @@ function buildListenerRow(l, isChild, hasChildren) {
     {
       dataset: { item: 'listener-open-btn' }, glyph: 'globe',
       label: 'Open',
-      ariaLabel: l.url ? 'Open ' + l.url : NO_ADDRESS_HINT,
+      ariaLabel: l.url ? 'Open ' + l.url : noUrl,
       disabled: !l.url,
-      hint: NO_ADDRESS_HINT,
+      hint: noUrl,
       onTap: function () { window.open(l.url, '_blank', 'noopener,noreferrer'); },
     },
     {
       dataset: { item: 'listener-copy-btn' }, glyph: 'copy',
       label: 'Copy URL', ariaLabel: 'Copy ' + label + ' URL',
       disabled: !l.url,
-      hint: NO_ADDRESS_HINT,
+      hint: noUrl,
       onTap: function () { copyUrl(l.url); },
     },
     {

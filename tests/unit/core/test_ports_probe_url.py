@@ -12,15 +12,19 @@ from __future__ import annotations
 import asyncio
 import threading
 from dataclasses import replace
+from types import SimpleNamespace
 
 import httpx
 import pytest
+from fastapi.testclient import TestClient
 
+from app.webapp.routers import apps as apps_router
 from app.webapp.routers import misc
-from src import system_load
+from src import diagnostics, system_load
 from src.diagnostics import PortOwner
 from src.ports import app_links
 from src.ports.listeners import ListenerSampler, _Snapshot
+from src.ports_scan import Listener
 from src.request_timing import TimedExecutor
 
 PRIVATE = "192.0.2.10"
@@ -147,3 +151,74 @@ def test_stopping_a_port_marks_the_cached_list_dirty(monkeypatch):
     assert asyncio.run(misc.kill_port(8501))["killed"] == [4242]
 
     assert sampler._snapshot.at <= sampler._dirty_at
+
+
+_APP_PORT = 8377
+_PHONE_CLIENT = "192.0.2.44"  # never one of this machine's own addresses
+
+
+class _PyProc:
+    def __init__(self, pid: int) -> None:
+        self.pid = pid
+
+    def name(self) -> str:
+        return "python.exe"
+
+    def exe(self) -> str:
+        return "python.exe"
+
+    def cwd(self) -> str:
+        return f"C:/stub/{self.pid}"
+
+    def cmdline(self) -> list:
+        return ["python"]
+
+
+def _fake_machine(monkeypatch, bound) -> None:
+    """A socket table where ``_APP_PORT`` listens on each ``bound`` address, one pid each,
+    read through both the Other ports list and the Running card."""
+    table = [Listener(address, _APP_PORT, 11 + n) for n, address in enumerate(bound)]
+    monkeypatch.setattr(
+        diagnostics, "scan_listeners",
+        lambda port=None: [item for item in table if port in (None, item.port)],
+    )
+    monkeypatch.setattr(diagnostics, "psutil", SimpleNamespace(
+        AccessDenied=PermissionError, NoSuchProcess=LookupError, Process=_PyProc,
+    ))
+    monkeypatch.setattr(diagnostics, "_psutil_ppid", lambda _pid: None)
+    owners = diagnostics.list_app_listeners()
+    sampler = ListenerSampler(lambda: owners)
+    sampler._snapshot = _Snapshot(tuple(owners), sampler._clock())
+    monkeypatch.setattr(misc, "SAMPLER", sampler)
+
+    instance = SimpleNamespace(app_id="usage", name="Usage", kind="webapp", pid=11, started_at=1000.0)
+    monkeypatch.setattr(apps_router.app_runtime, "prune_dead", lambda: None)
+    monkeypatch.setattr(apps_router.app_runtime, "list_running", lambda: [instance])
+    monkeypatch.setattr(apps_router, "listening_port_for_pid_tree", lambda _pid: _APP_PORT)
+    monkeypatch.setattr(apps_router, "detect_local_scheme", lambda _port: "http")
+    monkeypatch.setattr(app_links, "probe_scheme", lambda _port: "http")
+
+
+@pytest.mark.parametrize(("caller", "page", "bound", "url", "this_pc_only"), [
+    pytest.param(_PHONE_CLIENT, PRIVATE, ["127.0.0.1"], None, True, id="loopback-app-from-a-phone"),
+    pytest.param(_PHONE_CLIENT, PRIVATE, ["127.0.0.1", "[::1]"], None, True, id="both-loopbacks"),
+    pytest.param("127.0.0.1", "127.0.0.1", ["127.0.0.1"], "http://127.0.0.1:8377/", False, id="from-this-pc"),
+    pytest.param("127.0.0.1", "127.0.0.1", ["[::1]"], "http://[::1]:8377/", False, id="ipv6-from-this-pc"),
+    pytest.param(_PHONE_CLIENT, PRIVATE, ["0.0.0.0"], f"http://{PRIVATE}:8377/", False, id="all-addresses"),
+    pytest.param("127.0.0.1", "127.0.0.1", ["0.0.0.0"], f"http://{PRIVATE}:8377/", False, id="all-from-this-pc"),
+    # A second process answering on the network (a proxy such as `tailscale serve`).
+    pytest.param(_PHONE_CLIENT, PRIVATE, ["127.0.0.1", "100.64.0.5"], f"http://{PRIVATE}:8377/", False, id="proxied"),
+])
+def test_a_loopback_only_app_is_linked_only_for_this_pc(
+    webapp_client, monkeypatch, caller, page, bound, url, this_pc_only,
+):
+    _, app, _ = webapp_client
+    _fake_machine(monkeypatch, bound)
+    client = TestClient(app, client=(caller, 50000))
+    headers = {"host": f"{page}:8445"}
+
+    rows = [
+        client.get("/api/ports/probe", headers=headers).json()["listeners"][0],
+        client.get("/api/apps/running", headers=headers).json()["running"][0],
+    ]
+    assert [(r["url"], r.get("this_pc_only", False)) for r in rows] == [(url, this_pc_only)] * 2

@@ -13,6 +13,8 @@ from __future__ import annotations
 import ipaddress
 from typing import List, Mapping
 
+import psutil
+
 # Loopback addresses bypass the bearer-token gate so local probes keep
 # working without carrying the token. Tunnel traffic arrives with a
 # non-loopback client IP and must present the token.
@@ -60,6 +62,28 @@ def is_pc_itself(client_host: str, headers: Mapping[str, str]) -> bool:
     the PC, whatever it claims to be.
     """
     return client_host in LOOPBACK_HOSTS and not via_cloudflare(headers)
+
+
+def is_browser_on_this_pc(client_host: str, headers: Mapping[str, str]) -> bool:
+    """Is the caller a browser on this PC, over loopback or its own address?
+
+    A browser on the PC reaches the launcher by its Tailscale name as often
+    as by loopback, so the caller's address counts when it is one of this
+    host's own. Anything through the public tunnel never is. For what to show
+    that browser, never for authorisation: that is :func:`is_pc_itself`.
+    """
+    if is_pc_itself(client_host, headers):
+        return True
+    if not client_host or via_cloudflare(headers):
+        return False
+    try:
+        return any(
+            addr.address.split("%")[0] == client_host
+            for addrs in psutil.net_if_addrs().values()
+            for addr in addrs
+        )
+    except OSError:
+        return False
 
 
 def client_in_tailnet(client_host: str, allowlist: List[str]) -> bool:
