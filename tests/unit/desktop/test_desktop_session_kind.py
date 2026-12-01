@@ -13,6 +13,7 @@ import pytest
 
 from app.webapp.routers import misc
 from src.desktop import session_kind as sk
+from src.middleware import trust
 
 
 @pytest.mark.parametrize(
@@ -64,7 +65,7 @@ class _Req:
 
 def test_loopback_and_the_machines_own_address_are_this_pc(monkeypatch):
     addr = type("A", (), {"address": "100.64.0.9"})()
-    monkeypatch.setattr(misc.psutil, "net_if_addrs", lambda: {"Tailscale": [addr]})
+    monkeypatch.setattr(trust.psutil, "net_if_addrs", lambda: {"Tailscale": [addr]})
     assert misc._is_this_pc(_Req("127.0.0.1"))
     assert misc._is_this_pc(_Req("100.64.0.9"))
     assert not misc._is_this_pc(_Req("100.64.0.77"))
@@ -72,5 +73,5 @@ def test_loopback_and_the_machines_own_address_are_this_pc(monkeypatch):
 
 def test_a_request_through_the_public_tunnel_is_never_this_pc(monkeypatch):
     addr = type("A", (), {"address": "100.64.0.9"})()
-    monkeypatch.setattr(misc.psutil, "net_if_addrs", lambda: {"Tailscale": [addr]})
+    monkeypatch.setattr(trust.psutil, "net_if_addrs", lambda: {"Tailscale": [addr]})
     assert not misc._is_this_pc(_Req("100.64.0.9", {"cf-connecting-ip": "203.0.113.5"}))

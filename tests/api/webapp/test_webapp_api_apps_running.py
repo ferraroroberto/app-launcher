@@ -115,6 +115,8 @@ def fake_psutil(monkeypatch) -> Iterator[FakePsutil]:
     import src.diagnostics as diagnostics_mod
 
     monkeypatch.setattr(diagnostics_mod, "psutil", fake)
+    # The route also reads each port's bind: never the host's own socket table.
+    monkeypatch.setattr(diagnostics_mod, "scan_listeners", lambda port=None: [])
     # The spawn tracker is module-level — reset it so tests don't bleed.
     app_runtime._instances.clear()
     yield fake

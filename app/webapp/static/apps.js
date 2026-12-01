@@ -29,7 +29,7 @@ import { listFilter } from './list-filter.js';
 import { nameLabel } from './shared/format.js';
 import { revealInCard } from './dom-utils.js';
 import {
-  copyText, copyUrl, fetchListeners, NO_ADDRESS_HINT, renderOtherPortsRow, wireListeners,
+  copyText, copyUrl, fetchListeners, noUrlHint, renderOtherPortsRow, wireListeners,
 } from './apps/apps-listeners.js';
 import { createRowMenu } from './_vendored/row-menu/row-menu.js';
 import { avatar, chip } from './glance.js';
@@ -568,14 +568,14 @@ export function renderRunningApps() {
   state.runningApps.forEach(function (r) {
     const ago = fmtAgo(r.started_at);
     const noUrl = r.port
-      ? NO_ADDRESS_HINT
+      ? noUrlHint(r)
       : 'Waiting for the app to bind a port…';
     const row = actionRow({
       className: 'running-app',
       title: r.name,
       userTitle: true,
       meta: r.port ? ':' + r.port : 'binding…',
-      tail: ago ? 'up ' + ago : '',
+      tail: [r.this_pc_only ? 'this PC only' : '', ago ? 'up ' + ago : ''],
       avatar: kindAvatar(r.kind, 'alive'),
       label: r.url ? 'Open ' + r.url : 'Open ' + r.name,
       disabled: !r.url,
@@ -587,6 +587,7 @@ export function renderRunningApps() {
     });
     row.li.dataset.pid = r.pid;
     row.main.classList.add('action-open');
+    if (r.this_pc_only) row.main.title = noUrl;
     runningMenu.attach(r.app_id + ':' + r.pid, row.kebab, [
       {
         dataset: { item: 'running-app-copy-btn' }, glyph: 'copy',

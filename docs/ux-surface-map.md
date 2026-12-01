@@ -1410,6 +1410,7 @@ flowchart LR
   - loading and failed lines
   - empty: Nothing launched from here is running, with a Show apps button
   - a row is greyed out with the reason when no address for this PC is known
+  - on another device, a row for an app listening on this PC alone says this PC only, greyed out with no Copy URL
 - **Desktop:** Open, Copy URL and Stop are visible buttons on each row
 - **Leads to:**
   - [Running app menu](#appsrunning-menu-running-app-menu) (row kebab)
@@ -1442,6 +1443,7 @@ flowchart LR
 - **States:**
   - loading and failed lines
   - empty: Nothing running on common app ports
+  - on another device, a listener on this PC alone says this PC only, with Open and Copy URL greyed out
 - **Leads to:** [Listener menu](#appslistener-menu-listener-menu) (row kebab)
 
 ### `apps.listener-menu` Listener menu

@@ -12,7 +12,7 @@ import os
 import socket
 import ssl
 from dataclasses import dataclass, field
-from typing import Callable, Collection, List, Optional, Union
+from typing import Callable, Collection, List, Optional, Tuple, Union
 
 from src.ports_scan import Reason, ScanUnknown, scan_listeners
 
@@ -35,6 +35,9 @@ class PortOwner:
     exe: str = ""
     cwd: str = ""
     cmdline: List[str] = field(default_factory=list)
+    # Every local address ``port`` is bound on, by any process: a proxy on the
+    # same port makes a loopback-only app reachable from another device.
+    addresses: Tuple[str, ...] = ()
     # PID of the nearest ancestor that is *itself* a listed listener, or
     # ``None`` for a top-level app. Set by :func:`_assign_parents` so the
     # UI can nest a helper service (e.g. a TTS shim a hub spawned) under
@@ -61,6 +64,17 @@ def listener_pids(port: int, addresses: Optional[Collection[str]] = None) -> Opt
     ]
     pids = sorted({item.pid for item in matching if item.pid})
     return None if matching and not pids else pids
+
+
+def listener_addresses(port: int) -> Optional[Tuple[str, ...]]:
+    """Every local address ``port`` is bound on, as the system prints them.
+
+    ``None`` means the scan could not establish it, which is not ``()``.
+    """
+    result = scan_listeners(port=port)
+    if isinstance(result, ScanUnknown):
+        return None
+    return tuple(sorted({item.address for item in result}))
 
 
 def _bare_ip(address: str) -> str:
@@ -157,6 +171,9 @@ def list_app_listeners() -> Union[List[PortOwner], ScanUnknown]:
         return result
     own_pid = os.getpid()
     found: dict[int, PortOwner] = {}
+    bound: dict[int, set[str]] = {}
+    for item in result:
+        bound.setdefault(item.port, set()).add(item.address)
 
     for item in result:
         port = item.port
@@ -174,7 +191,9 @@ def list_app_listeners() -> Union[List[PortOwner], ScanUnknown]:
         if not any(hint in pname.lower() for hint in _APP_PROC_HINTS):
             continue
 
-        owner = PortOwner(pid=item.pid, port=port, name=pname)
+        owner = PortOwner(
+            pid=item.pid, port=port, name=pname, addresses=tuple(sorted(bound[port]))
+        )
         try:
             owner.exe = proc.exe() or ""
         except (psutil.AccessDenied, FileNotFoundError):

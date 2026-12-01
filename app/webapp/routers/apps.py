@@ -56,7 +56,7 @@ from src.launching.launcher import (
     spawn_bat,
     spawn_claude_session,
 )
-from src.ports.app_links import app_url, link_host
+from src.ports.app_links import app_url, link_host, link_host_for_listener, port_addresses
 from src.registry import (
     AmbiguousAppId,
     AppEntry,
@@ -550,7 +550,9 @@ async def get_running_apps(request: Request) -> Dict[str, Any]:
     Records survive a webapp restart (see :mod:`src.app_runtime`), and the
     apps they name keep running through it. ``port`` is null until a descendant
     of the spawned bat binds a socket; ``url`` is null when ``port`` is
-    null or no address for this PC is known (:func:`src.ports.app_links.link_host`).
+    null or no address for this PC is known (:func:`src.ports.app_links.link_host`),
+    and for a caller on another device when the app listens on loopback only
+    (``this_pc_only``).
     """
     app_runtime.prune_dead()
     app_config: AppConfig = request.app.state.app_config
@@ -559,12 +561,15 @@ async def get_running_apps(request: Request) -> Dict[str, Any]:
     running: List[Dict[str, Any]] = []
     for inst in app_runtime.list_running():
         port = await run_on(APP_PROBES, listening_port_for_pid_tree, inst.pid)
-        url = None
-        if port and host:
+        url, link_to, this_pc_only = None, None, False
+        if port:
+            addresses = await run_on(APP_PROBES, port_addresses, port)
+            link_to, this_pc_only = link_host_for_listener(request, host, port, addresses)
+        if link_to:
             # The app's scheme isn't known up front — probe it so the
             # phone doesn't get an https URL for a plain-HTTP Streamlit.
             scheme = await run_on(APP_PROBES, detect_local_scheme, port)
-            url = app_url(host, scheme, port)
+            url = app_url(link_to, scheme, port)
         running.append(
             {
                 "app_id": inst.app_id,
@@ -574,6 +579,7 @@ async def get_running_apps(request: Request) -> Dict[str, Any]:
                 "started_at": int(inst.started_at),
                 "port": port,
                 "url": url,
+                "this_pc_only": this_pc_only,
                 "alive": True,
             }
         )
