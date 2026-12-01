@@ -404,7 +404,7 @@ function armPolls(first) {
     startPoll(function () {
       // Pause the session poll while the session overlay is open (either
       // mode) — it would re-render the list under the overlay for no
-      // reason. The open terminal keeps its own title poll (terminal.js).
+      // reason. The open view reads its own row (session-overlay.js).
       // Not on the wide layout: the view docks beside the list
       // so the list is on screen and must keep updating — a session
       // that ends there would otherwise keep its card until a reload.
