@@ -35,6 +35,7 @@ from src.jobs.history import (
     runs_dir,
     write_run_json,
 )
+from src.jobs.release import release_run
 from src.jobs.run_status import RunStatus, is_active, run_status
 from src.jobs.spawn import spawn_run_job_detached
 from src.jobs.trigger import chain_trigger
@@ -212,6 +213,7 @@ def admit_and_spawn(
     on_run_dir: Optional[Callable[[Path], None]] = None,
     spawn_when_free: bool = True,
     spawn_error_key: str = "spawn_error",
+    own_session: bool = False,
 ) -> Optional[Dict[str, Any]]:
     """Mutex admission for one fire: queue it behind a live sibling, or
     create the run and spawn it detached.
@@ -248,6 +250,11 @@ def admit_and_spawn(
     With no collision it returns ``None`` having touched nothing — no run
     dir, no record — and the caller proceeds to run normally.
 
+    ``own_session=True`` is the chain dispatcher's case: the free branch
+    starts the run in the Job's own Windows session
+    (:mod:`src.jobs.release`). A manual or webhook fire stays in the session
+    it was asked from.
+
     Deliberately *not* absorbed here, because they genuinely differ per
     call site: cooldown admission (route-only — a chain or scheduled fire
     is an explicit consequence, not user mashing), the executor's "has this
@@ -278,10 +285,21 @@ def admit_and_spawn(
     if holder is not None:
         return _queue_behind(job, holder, run_dir, meta, trigger, params)
 
+    return _spawn_admitted(job, run_dir, meta, trigger, params, spawn_error_key, own_session)
+
+
+def _spawn_admitted(
+    job: Job, run_dir: Path, meta: Dict[str, Any], trigger: str,
+    params: Optional[Dict[str, Any]], spawn_error_key: str, own_session: bool,
+) -> Dict[str, Any]:
+    """Record the run as ``pending`` and start it; a start with no child is ``failed``."""
     meta["status"] = RunStatus.PENDING
     write_run_json(run_dir, **meta)
     try:
-        spawn_run_job_detached(job.id, run_dir.name, trigger, params or None)
+        if own_session:
+            release_run(job.id, run_dir.name, trigger, params or None, spawn_run_job_detached)
+        else:
+            spawn_run_job_detached(job.id, run_dir.name, trigger, params or None)
     except (OSError, ValueError) as exc:
         return _record_spawn_failure(job, run_dir, meta, trigger, exc, spawn_error_key)
 
@@ -361,6 +379,7 @@ def dispatch_chain_run(
         chain_trigger(upstream_id),
         extra_meta={"chained_from": upstream_id},
         spawn_error_key="chain_spawn_error",
+        own_session=True,
     )
     if meta is None:
         # Unreachable: ``None`` is the ``spawn_when_free=False`` case alone,
@@ -381,7 +400,8 @@ def drain_mutex_queue(
         Callable[[str, str, str, Optional[Dict[str, Any]]], int]
     ] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Pop one queued entry for ``group`` and spawn it detached.
+    """Pop one queued entry for ``group`` and start it in its own Job's session
+    (:mod:`src.jobs.release`).
 
     Designed to be called by the finalising executor (and the kill
     endpoint) so a mutex group never wedges with a still-queued entry
@@ -415,7 +435,7 @@ def drain_mutex_queue(
     params = entry.get("params") if isinstance(entry.get("params"), dict) else None
     fn = spawn or spawn_run_job_detached
     try:
-        fn(job_id, run_id, trigger, params)
+        release_run(job_id, run_id, trigger, params, fn)
     except (OSError, ValueError) as exc:
         # ValueError as well as OSError, for the same reason `admit_and_spawn`
         # catches both: a refused argv (src.jobs.argv.reject_cmd_unsafe) is

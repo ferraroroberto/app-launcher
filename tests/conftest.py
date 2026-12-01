@@ -261,6 +261,17 @@ def _no_real_restart(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_task_start(monkeypatch):
+    """Never start a real Task Scheduler entry from a test: it would run a live Job."""
+    from src.jobs import schtasks
+
+    def _refuse(name, runner=None):
+        raise AssertionError(f"a test tried to start a real scheduled task: {name}")
+
+    monkeypatch.setattr(schtasks, "start_task", _refuse)
+
+
+@pytest.fixture(autouse=True)
 def fake_injector(monkeypatch):
     """Never inject real mouse or keyboard input from a test (#1521).
 

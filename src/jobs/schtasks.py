@@ -420,6 +420,26 @@ def registration_script(job: Job) -> Optional[str]:
     return "\n".join(lines)
 
 
+# ----------------------------------------------------------- start
+
+
+def start_task(
+    name: str,
+    runner: Optional[Callable[[List[str]], subprocess.CompletedProcess]] = None,
+) -> Tuple[Optional[bool], str]:
+    """Start the registered task ``name`` under its own principal.
+
+    ``(True, "")`` when Task Scheduler accepted the start, ``(False, why)``
+    when it refused, ``(None, why)`` when the call timed out and the start is
+    not confirmed either way.
+    """
+    proc = (runner or _run_schtasks)(["schtasks", "/Run", "/TN", name])
+    if proc.returncode == 0:
+        return True, ""
+    reason = (proc.stderr or "").strip()[:200] or f"schtasks rc={proc.returncode}"
+    return (None if proc.returncode == SCHTASKS_TIMEOUT_RC else False), reason
+
+
 # ----------------------------------------------------------- sync API
 
 
