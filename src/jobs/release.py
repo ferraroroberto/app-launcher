@@ -24,7 +24,13 @@ import psutil
 from src.desktop.session_kind import current_session_id
 from src.jobs import schtasks
 from src.jobs.config import Job, get_by_id, load_jobs
-from src.jobs.history import list_runs, read_run, runs_dir, write_run_json, write_run_json_if
+from src.jobs.history import (
+    list_runs,
+    read_run,
+    runs_dir,
+    write_run_json,
+    write_run_json_if,
+)
 from src.jobs.run_status import RunStatus, is_active, run_status
 
 logger = logging.getLogger(__name__)
