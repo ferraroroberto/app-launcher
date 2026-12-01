@@ -43,6 +43,7 @@ installer = { src = "src/installer.py", sha = "1dfb7afd31a2e7e536c91729c55943803
 installer_migrate = { src = "src/installer_migrate.py", sha = "48169b83d116d89d467338b6a70e048f0fe01ea9", dest = "src/installer_migrate.py" }
 installer_declaration = { src = "src/installer_declaration.py", sha = "48169b83d116d89d467338b6a70e048f0fe01ea9", dest = "src/installer_declaration.py" }
 installer_inplace = { src = "src/installer_inplace.py", sha = "48169b83d116d89d467338b6a70e048f0fe01ea9", dest = "src/installer_inplace.py" }
+setup_bat = { src = "scripts/templates/setup.bat", sha = "3edf826135cbc9e5fbf37ca25dc97fe06ed704aa", dest = "setup.bat" }
 install_standard_ratchet = { src = "scripts/install_standard_ratchet.py", sha = "3edf826135cbc9e5fbf37ca25dc97fe06ed704aa", dest = "scripts/install_standard_ratchet.py" }
 icons ={ src = "app/webapp/static/_vendored/icons", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "app/webapp/static/_vendored/icons" }
 switch = { src = "app/webapp/static/_vendored/switch", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "app/webapp/static/_vendored/switch" }
