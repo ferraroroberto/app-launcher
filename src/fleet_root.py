@@ -25,15 +25,15 @@ step applies (no variable, no config, and this file is not inside a git
 checkout), the error says so rather than guessing a path.
 
 Vendor-verbatim: adopters copy this file byte-identical into their own
-``src/`` (like ``src/runtime_data.py``). Stdlib-only (Python 3.11+ for
-``tomllib``) and side-effect-free at import; resolution happens per call so a
-test or a long-lived process sees a changed environment.
+``src/`` (like ``src/runtime_data.py``). Stdlib-only and side-effect-free at
+import; resolution happens per call so a test or a long-lived process sees a
+changed environment. It imports on Python 3.9 (``google_oauth`` needs
+``fleet_config_path`` there); reading the config file needs 3.11+ (``tomllib``).
 """
 
 from __future__ import annotations
 
 import os
-import tomllib
 from pathlib import Path
 
 FLEET_ROOT_ENV = "FLEET_ROOT"
@@ -63,6 +63,9 @@ def _checked(raw: str, source: str) -> Path:
 def _from_config(config: Path) -> Path | None:
     if not config.is_file():
         return None
+    # 3.11+: imported here so ``fleet_config_path`` stays importable on 3.9.
+    import tomllib
+
     try:
         data = tomllib.loads(config.read_text(encoding="utf-8-sig"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:

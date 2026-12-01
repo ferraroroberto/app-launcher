@@ -11,7 +11,7 @@ import logging
 import os
 import tempfile
 import time
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -115,7 +115,7 @@ class UseRecorder:
         now = time.monotonic()
         if self._written_at is not None and now - self._written_at < _USE_INTERVAL_S:
             return
-        stamp = datetime.now(UTC).isoformat(timespec="seconds")
+        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
         try:
             write_atomically(last_use_path(self._token_path), json.dumps({"last_success": stamp}))
         except OSError as exc:

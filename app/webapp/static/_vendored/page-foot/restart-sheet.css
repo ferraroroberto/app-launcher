@@ -3,8 +3,8 @@
  * The sheet itself is the vendored `modal` shell; this file adds only the
  * tappable readout and the sheet's status line and log. Link it after
  * page-foot.css and modal.css. The readout keeps every type property
- * page-foot.css pins; only the cursor, a dotted underline and an invisible
- * hit area are added, and only when the app offers a restart.
+ * page-foot.css pins; only the cursor, a dotted underline, an invisible hit
+ * area and the room above it are added, and only when the app offers a restart.
  */
 
 .page-foot-restart {
@@ -15,16 +15,22 @@
 }
 
 /* The readout is 12px text: the pseudo-element grows its touch target to the
-   fleet minimum without moving the footer's layout. It grows upward only: a box
-   that ends below the readout is scrollable overflow, so a footer flush at the
-   window bottom (the app sets `margin-block-end: 0`) would gain page scroll, and
-   the part below the window could not be tapped anyway. The footer's top margin
-   absorbs part of the growth. The extra pixel covers WebKit snapping the 1.1
+   fleet minimum. It grows upward only: a box that ends below the readout is
+   scrollable overflow, so a footer flush at the window bottom (the app sets
+   `margin-block-end: 0`) would gain page scroll, and the part below the window
+   could not be tapped anyway. The extra pixel covers WebKit snapping the 1.1
    line box below 1.1em, which would leave the target a hair under the minimum. */
 .page-foot-restart::after {
   content: "";
   position: absolute;
   inset: calc(1.1em - var(--hit-min, 44px) - 1px) 0 0;
+}
+
+/* The footer reserves the whole upward growth in its own top margin, so the
+   target cannot cover the control above whatever gap the app's column has.
+   `1.1em` is the readout's line box: the footer and its <p> share one font. */
+.page-foot:has(.page-foot-restart) {
+  margin-top: max(var(--space-md, 16px), calc(var(--hit-min, 44px) + 1px - 1.1em));
 }
 
 .restart-sheet-note {

@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 import re
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime, timezone
 from email.utils import parseaddr, parsedate_to_datetime
 from html.parser import HTMLParser
 from typing import Any, Protocol
@@ -191,7 +191,7 @@ class GmailMailbox:
                     lookback_days=lookback_days,
                 ),
             )
-            for sender, address in zip(senders, sender_addresses, strict=True)
+            for sender, address in zip(senders, sender_addresses)
         ]
         for index, label in enumerate(labels):
             exclusions = [
@@ -409,11 +409,11 @@ def _html_to_text(value: str) -> str:
 def _message_timestamp(raw: dict[str, Any], headers: dict[str, str]) -> str:
     internal_date = raw.get("internalDate")
     if internal_date is not None:
-        return datetime.fromtimestamp(int(internal_date) / 1000, tz=UTC).isoformat()
+        return datetime.fromtimestamp(int(internal_date) / 1000, tz=timezone.utc).isoformat()
     date_header = headers.get("date")
     if date_header:
         parsed = parsedate_to_datetime(date_header)
         if parsed.tzinfo is None:
-            parsed = parsed.replace(tzinfo=UTC)
-        return parsed.astimezone(UTC).isoformat()
+            parsed = parsed.replace(tzinfo=timezone.utc)
+        return parsed.astimezone(timezone.utc).isoformat()
     raise ValueError("Gmail message has no timestamp")
