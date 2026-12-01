@@ -21,7 +21,7 @@ from __future__ import annotations
 import logging
 import os
 import sys
-from typing import Literal
+from typing import Literal, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -32,6 +32,30 @@ _WTS_CURRENT_SERVER_HANDLE = 0
 _WTS_WIN_STATION_NAME = 6
 
 
+def _own_session_id() -> int:
+    """This process's Windows session id. Raises ``OSError`` when Windows will not say."""
+    import ctypes
+    from ctypes import wintypes
+
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    session_id = wintypes.DWORD()
+    if not kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session_id)):
+        raise ctypes.WinError(ctypes.get_last_error())
+    return session_id.value
+
+
+def current_session_id() -> Optional[int]:
+    """This process's Windows session id (``0`` has no desktop), or ``None``
+    when it cannot be established (including any host without sessions)."""
+    if sys.platform != "win32":
+        return None
+    try:
+        return _own_session_id()
+    except OSError as exc:
+        logger.warning("⚠️ session id unreadable: %s", exc)
+        return None
+
+
 def _station_name() -> str:
     """This process's window-station name (``Console``, or ``RDP-Tcp`` plus an instance suffix).
 
@@ -40,12 +64,9 @@ def _station_name() -> str:
     import ctypes
     from ctypes import wintypes
 
-    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     wtsapi32 = ctypes.WinDLL("wtsapi32", use_last_error=True)
 
-    session_id = wintypes.DWORD()
-    if not kernel32.ProcessIdToSessionId(os.getpid(), ctypes.byref(session_id)):
-        raise ctypes.WinError(ctypes.get_last_error())
+    session_id = _own_session_id()
 
     buf = ctypes.c_void_p()
     size = wintypes.DWORD()
@@ -59,7 +80,7 @@ def _station_name() -> str:
     ]
     if not query(
         _WTS_CURRENT_SERVER_HANDLE,
-        session_id.value,
+        session_id,
         _WTS_WIN_STATION_NAME,
         ctypes.byref(buf),
         ctypes.byref(size),

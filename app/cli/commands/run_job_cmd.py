@@ -63,6 +63,7 @@ from src.jobs import (
 )
 from src.jobs.argv import compose_argv
 from src.jobs.config import Job, get_by_id, load_jobs
+from src.jobs.release import adopt_handed_off_run, session_fields
 from src.jobs.run_status import RunStatus, finished_status
 from src.jobs.secrets import resolve_env_overlay
 from src.jobs.trigger import TRIGGER_SYNTAX, is_valid_trigger
@@ -149,6 +150,23 @@ def _parse_run_params(
     return values, None
 
 
+def _adopt_handed_off_run(job: Job, args: argparse.Namespace) -> None:
+    """Take over the run a releaser handed to this Job's scheduled task.
+
+    Only Task Scheduler starts an executor without ``--run-id``; from here on
+    ``args`` reads as if the releaser had spawned this process itself.
+    """
+    if args.trigger != "scheduled" or args.run_id:
+        return
+    record = adopt_handed_off_run(job)
+    if record is None:
+        return
+    args.run_id = str(record["run_id"])
+    args.trigger = str(record.get("trigger") or "scheduled")
+    params = record.get("params")
+    args.params = json.dumps(params) if params else None
+
+
 def _finalize_cooldown_skip(job: Job, args: argparse.Namespace) -> Optional[int]:
     """Finalise a scheduled fire that lands inside the cooldown window as
     a no-op ``skipped`` run record.
@@ -203,6 +221,7 @@ def _finalize_cooldown_skip(job: Job, args: argparse.Namespace) -> Optional[int]
             cooldown_seconds=cooldown_seconds,
             cooldown_remaining_seconds=remaining,
             cooldown_anchor_run_id=anchor_id or None,
+            **session_fields(job, args.trigger, skip_dir.name),
         ),
     )
     prune_runs(job.id, keep=MAX_RUNS_PER_JOB)
@@ -301,6 +320,7 @@ def _record_failed_run(
             status=RunStatus.FAILED,
             exit_code=-1,
             note=note,
+            **session_fields(job, args.trigger, run_dir.name),
         ),
     )
     prune_runs(job.id, keep=MAX_RUNS_PER_JOB)
@@ -688,6 +708,8 @@ class RunJobCommand(BaseCommand):
             logger.error(f"❌ unknown job id: {args.job_id!r}")
             return 2
 
+        _adopt_handed_off_run(job, args)
+
         # Older test scaffolding builds the args namespace by hand and may
         # not set --params; getattr keeps that path working without forcing
         # every caller to fake the new field.
@@ -771,7 +793,8 @@ def _write_running_record(
     """Flip the run to ``running`` on disk, with its params and provenance."""
     started_at = datetime.now().isoformat(timespec="seconds")
     run_meta: Dict[str, Any] = seed_run_meta(
-        job, args.trigger, started_at, run_id=run_dir.name, status=RunStatus.RUNNING
+        job, args.trigger, started_at, run_id=run_dir.name, status=RunStatus.RUNNING,
+        **session_fields(job, args.trigger, run_dir.name),
     )
     # Persist the typed-parameter payload so the history
     # row can replay it and the meta line can show the values back.

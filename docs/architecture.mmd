@@ -142,6 +142,9 @@ injection ledger + doorbell line"]
 detached run-job spawner + launcher
 interpreter and venv lookup"]
     JOBSQUEUE["jobs/queue.py\ncross-job mutex queue"]
+    JOBSRELEASE["jobs/release.py
+starts an admitted run in its own Job session,
+through its scheduled task when the sessions differ"]
     JOBSHISTORY["jobs/history.py\nrun.json / output.log per run"]
     JOBSINDEX["jobs/index.py\nderived SQLite + FTS5 run mirror"]
     JOBSSTATS["jobs/stats.py\npercentiles, health, stuck detection"]
@@ -224,6 +227,8 @@ one machine-critical chief mailbox event per incident"]
   JOBSFACADE --> JOBSSPAWN
   JOBSSCHTASKS --> JOBSSPAWN
   JOBSQUEUE --> JOBSSPAWN
+  JOBSQUEUE --> JOBSRELEASE
+  JOBSRELEASE --> JOBSSCHTASKS
   JOBSFACADE --> JOBSHISTORY
   R_JOBS --> JOBSINDEX
   JOBSINDEX --> JOBSHISTORY
