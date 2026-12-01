@@ -18,6 +18,10 @@ then ``lsof`` for the owners, which skips other users' processes: a port in the
 table with no ``lsof`` owner makes the answer partial. A socket either tool
 prints with ``*`` for its port has none, so it listens on no port.
 
+macOS 27 withholds ``netstat``'s table from a process with an ad-hoc signed
+ancestor (an Actions runner, a Homebrew Python): it exits 0 and prints nothing.
+``nettop`` still lists every user's sockets there, so it supplies the table then.
+
 Vendor-verbatim: adopters copy this file byte-identical into their own
 ``src/`` (like ``src/pooled_http.py``). Stdlib only, so it derives the no-window
 flag locally.
@@ -44,6 +48,9 @@ _NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 _WINDOWS_COMMAND = ("netstat", "-ano")
 _TABLE_COMMANDS = {"darwin": ("netstat", "-an", "-p", "tcp"), "linux": ("ss", "-ltn")}
 _OWNER_COMMAND = ("lsof", "-nP", "-iTCP", "-sTCP:LISTEN", "-F", "pn")
+# macOS only, for when netstat prints nothing: one sample, numeric, the state column alone.
+_NETTOP_COMMAND = ("nettop", "-L", "1", "-n", "-m", "tcp", "-J", "state")
+_NETTOP_HEADER = ",state,"
 
 # The foreign address of a listening row. Windows translates the state column
 # (and some translations hold a space), so the state word is never read.
@@ -191,10 +198,53 @@ def _scan_windows(runner: Runner, timeout: float, port: int | None) -> list[List
     return [item for item in found if port is None or item.port == port]
 
 
+def _nettop_ports(runner: Runner, timeout: float) -> set[int]:
+    """The macOS socket table as ``nettop`` prints it, owners unread.
+
+    A ``<process>.<pid>,,`` line per process, then its sockets, such as
+    ``tcp4 127.0.0.1:80<->*:*,Listen,`` and ``tcp6 ::1.80<->*.*,Listen,``.
+    """
+    proc = _run(runner, _NETTOP_COMMAND, timeout)
+    lines = (proc.stdout or "").splitlines()
+    ports: set[int] = set()
+    bad: list[str] = []
+    good = 0
+    sockets = False
+    for line in lines:
+        if not re.match(r"tcp\d+ ", line):
+            continue
+        sockets = True
+        family, row = line.split(" ", 1)
+        fields = row.split(",")
+        whole = len(fields) > 1  # a row cut before its state column is unreadable
+        if whole and fields[1] != "Listen":
+            continue
+        separator = ":" if family == "tcp4" else "."
+        end = fields[0].partition("<->")[0]
+        if whole and end.endswith(f"{separator}*"):
+            continue  # no port, so it listens on none
+        local = _split_port(end, separator) if whole else None
+        if local is None:
+            bad.append(_shape(line))
+            continue
+        good += 1
+        ports.add(local[1])
+    if proc.returncode != 0:
+        raise _exit_error("nettop", proc, good)
+    # "Nothing listens" needs proof the table was read: the expected columns and at least one socket.
+    _check_rows("nettop", proc, good, bad, header=sockets and lines[0] == _NETTOP_HEADER)
+    return ports
+
+
 def _table_ports(runner: Runner, platform: str, timeout: float) -> set[int]:
     """Every listening port on the machine, owners unnamed."""
     argv = _TABLE_COMMANDS[platform]
     proc = _run(runner, argv, timeout)
+    if platform == "darwin" and proc.returncode == 0 and not (proc.stdout or "").strip():
+        try:
+            return _nettop_ports(runner, timeout)
+        except _ScanError as exc:
+            raise _ScanError(exc.reason, f"netstat printed nothing ({_account(proc)}); {exc.detail}") from exc
     separator = "." if platform == "darwin" else ":"
     ports: set[int] = set()
     bad: list[str] = []
