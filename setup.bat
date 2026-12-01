@@ -3,8 +3,10 @@ chcp 65001 >nul
 REM ============================================================================
 REM  SETUP - install this app on this PC, or bring its setup up to date
 REM ----------------------------------------------------------------------------
-REM  Copy to setup.bat at the repo root; it needs no edit. What is specific to
-REM  the app is declared in the [install] table of .fleet.toml.
+REM  Vendored verbatim as setup.bat at the repo root (manifest key setup_bat);
+REM  never edit the copy. What is specific to the app is declared in the
+REM  [install] table of .fleet.toml, and an after-install step of its own goes
+REM  in scripts\setup_after.bat (below).
 REM  Safe to run any number of times; it never overwrites what this PC has
 REM  configured. The work is src\installer.py (docs\install.md):
 REM    setup.bat            create .venv, install requirements, create missing
@@ -25,6 +27,14 @@ REM                         live copy
 REM    setup.bat -InPlace [-WhatIf] [-Json]
 REM                         the same from the install itself: clone its origin
 REM                         to <folder>.incoming first
+REM  AFTER-INSTALL STEP: scripts\setup_after.bat, the repo's own file, is called
+REM  when it is there, after a run that ended with exit code 0, -WhatIf runs
+REM  included. It gets this run's arguments as typed, the repo root as current
+REM  folder and PY_EXE / PY_ARGS (the python that ran the installer). Under
+REM  -WhatIf it must change nothing. Under -Json its output goes to stderr, so
+REM  the report stays the whole of stdout. Its exit code becomes this run's, so
+REM  it ends with `exit /b`. -InPlace and -Replace reach it through the
+REM  -MigrateFrom they run in the moved clone (not under -WhatIf).
 REM  A batch file, not a .ps1, so the PowerShell execution policy (AllSigned
 REM  included) never refuses it. Keep this file ASCII-only: cmd.exe reads ahead
 REM  in the codepage that was active before chcp 65001 ran.
@@ -73,6 +83,16 @@ if defined IN_PLACE goto :in_place
 REM  -I: isolated mode keeps src\ off sys.path, so the app's src package is never
 REM  imported before its requirements exist.
 "%PY_EXE%" %PY_ARGS% -I "%SCRIPT_DIR%src\installer.py" %*
+REM  Not `if errorlevel 1`: a crashed python exits with a negative code.
+if not "%ERRORLEVEL%"=="0" exit /b %ERRORLEVEL%
+set "AFTER=%SCRIPT_DIR%scripts\setup_after.bat"
+if not exist "%AFTER%" exit /b 0
+for %%A in (%*) do for %%J in (-Json --json) do if /i "%%~A"=="%%J" goto :after_json
+call "%AFTER%" %*
+exit /b %ERRORLEVEL%
+
+:after_json
+call "%AFTER%" %* 1>&2
 exit /b %ERRORLEVEL%
 
 :in_place

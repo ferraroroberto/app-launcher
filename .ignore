@@ -61,6 +61,7 @@
 /scripts/ux_surface_map.py
 /scripts/ux_surface_ratchet.py
 /scripts/windows_only_ratchet.py
+/setup.bat
 /src/build_info.py
 /src/compression.py
 /src/fleet_root.py
