@@ -6,7 +6,7 @@ import json
 import re
 from collections.abc import Mapping
 from dataclasses import dataclass, field
-from datetime import UTC, date, datetime
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -81,7 +81,7 @@ def _safe_component(value: str) -> str:
 
 def backup_path(root: Path, *, calendar_id: str, event_id: str, now: datetime) -> Path:
     """``<root>/<day>/<calendar>-<event>-<time>.json``, in UTC."""
-    moment = now.astimezone(UTC)
+    moment = now.astimezone(timezone.utc)
     name = f"{_safe_component(calendar_id)}-{_safe_component(event_id)}-{moment:%H%M%S%f}.json"
     return root / f"{moment:%Y-%m-%d}" / name
 
