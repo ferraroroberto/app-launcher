@@ -5,8 +5,10 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 from src.static_versioning import compute_asset_hashes
-from src.stylesheet_bundle import build_bundle, link_bundle, linked_stylesheets
+from src.stylesheet_bundle import build_bundle, link_bundle, linked_stylesheets, strip_comments
 from tests._css import STATIC
 
 _INDEX = (
@@ -48,8 +50,32 @@ def test_build_bundle_concatenates_in_link_order(tmp_path: Path) -> None:
     assert bundle == "/* a.css */\na{color:red}\n/* sub/b.css */\nb{color:blue}\n"
 
 
+@pytest.mark.parametrize(
+    ("source", "served"),
+    [
+        ("/* head\n * two */\na{color:red /* why */}", "\na{color:red }"),
+        # Between two tokens the comment is what separates them.
+        (".a/* x */.b{margin:1px/* y */2px}", ".a/**/.b{margin:1px/**/2px}"),
+        # Not comments: inside a string, an unquoted url() or an escape.
+        ('a{content:"/* kept */"}', 'a{content:"/* kept */"}'),
+        ("a{b:url(data:x,/*kept*/)}", "a{b:url(data:x,/*kept*/)}"),
+        ("/* it's */a{}/* \"b\" */", "a{}"),
+        ("a{}\n/* never closed", "a{}\n"),
+        ("/*! licence */a{}", "/*! licence */a{}"),
+    ],
+)
+def test_strip_comments_removes_only_comments(source: str, served: str) -> None:
+    assert strip_comments(source) == served
+
+
 def test_build_bundle_is_none_without_links(tmp_path: Path) -> None:
     assert build_bundle(_tree(tmp_path, "<head></head>")) is None
+
+
+def test_the_bundle_drops_source_comments(tmp_path: Path) -> None:
+    static = _tree(tmp_path)
+    (static / "a.css").write_text("/* why */\na{color:red}\n", encoding="utf-8")
+    assert build_bundle(static) == "/* a.css */\n\na{color:red}\n/* sub/b.css */\nb{color:blue}\n"
 
 
 def test_reordering_the_links_moves_the_fleet_hash(tmp_path: Path) -> None:

@@ -29,7 +29,7 @@ On the server, boot reads that touch the disk (the agents' PATH check, the proje
 | Cold start on a slow machine | ≤ 3 s |
 | Any one first-load response, gzipped | < 100 KB |
 
-- `tests/unit/shell/test_first_load_budget.py` fails when the served page, the stylesheet bundle or any module `main.js` imports statically reaches 100 KB gzipped, at the server's compression level. The stylesheet bundle is the closest to it.
+- `tests/unit/shell/test_first_load_budget.py` fails when the served page, the stylesheet bundle or any module `main.js` imports statically reaches 100 KB gzipped, at the server's compression level. The stylesheet bundle is built without the sheets' comments (`src/stylesheet_bundle.py`), which are most of its gzipped size, so a comment in a source sheet costs nothing on the wire.
 - The ES-module bundle is the one exception to the per-response budget. Its shared chunk holds most of the boot graph, about 190 KB gzipped, because the modules import each other too densely for esbuild to split them into pieces under 100 KB without dozens of requests. It carries about the same bytes as the separate modules did, in 2 boot requests instead of ~155. On the `/perf-review` phone profile (80 ms round trip, 10 Mbps, no CPU throttle) over HTTP/2 that cut cold ready from about 1015 ms to about 717 ms (median of 15 alternated loads).
 - `tests/e2e/board/test_board_first_load.py` hangs every read the lists or boot could wait on and checks that both lists still draw from their snapshots, and that a reload on the Board sends its read at boot rather than on its poll.
 

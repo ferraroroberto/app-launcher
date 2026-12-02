@@ -13,7 +13,7 @@ from app.webapp import server as server_mod
 from src.static_bundles.js_bundle import BUNDLE_DIR as JS_BUNDLE_DIR
 from src.static_bundles.js_bundle import UNBUNDLED_COOKIE
 from src.static_versioning import compute_asset_hashes, fleet_hash_of
-from src.stylesheet_bundle import BUNDLE_RELPATH
+from src.stylesheet_bundle import BUNDLE_RELPATH, strip_comments
 from tests._css import STATIC
 
 
@@ -144,7 +144,7 @@ class TestIndex:
         source = (STATIC / "index.html").read_text(encoding="utf-8")
         assert banners == re.findall(r'<link rel="stylesheet" href="/static/([^"?]+)"', source)
         assert "_vendored/nav/nav-tabs.css" in banners
-        assert (STATIC / "styles/base.css").read_text(encoding="utf-8") in resp.text
+        assert strip_comments((STATIC / "styles/base.css").read_text(encoding="utf-8")) in resp.text
 
 
 class TestStaticCaching:
