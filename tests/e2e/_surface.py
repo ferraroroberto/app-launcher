@@ -50,10 +50,10 @@ capture. Import the hook into the conftest with one line:
     from tests.e2e._surface import pytest_collection_modifyitems  # noqa: F401
 
 While the env var is set it deselects every test that never reaches `surface(`:
-a direct call in the test body, or a call inside a helper the test calls (a
-function or method in the repo's own code, found by following the calls in the
-test's source, a few levels deep). A test whose source, or a helper's, cannot be
-read is kept (unknown is not "does not capture"). One log line per run counts the
+a direct call in the test body, or a call inside a helper the test names (a
+function or method in the repo's own code, found by following the names in the
+test's source, called or passed on as an argument, a few levels deep). A test
+whose source, or a helper's, cannot be read is kept (unknown is not "does not capture"). One log line per run counts the
 tests kept by direct call, kept through a helper, kept because unreadable, and
 deselected; an empty capture also logs a warning. With the env var unset the hook
 changes nothing.
@@ -249,8 +249,13 @@ def _is_repo_code(function: Any, root: Path) -> bool:
     return path.is_relative_to(root)
 
 
-def _called_helpers(source: str, function: Any, owner: type | None) -> list[Any]:
-    """The functions a body calls that resolve through its module globals (or `self` / `cls`)."""
+def _referenced_helpers(source: str, function: Any, owner: type | None) -> list[Any]:
+    """The functions a body names, called or passed on, that resolve through its module globals (or `self` / `cls`).
+
+    Any reference counts, not only a call: a flow runner takes its steps as arguments
+    (`run_flow(page, step_one, (step_two, opts))`), and keeping a test that merely names a
+    capturing function errs toward capturing more, never less.
+    """
     try:
         tree = ast.parse(textwrap.dedent(source))
     except SyntaxError:
@@ -258,10 +263,10 @@ def _called_helpers(source: str, function: Any, owner: type | None) -> list[Any]
     namespace = getattr(function, "__globals__", {})
     found: list[Any] = []
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
+        if not isinstance(node, (ast.Name, ast.Attribute)):
             continue
         chain: list[str] = []
-        target = node.func
+        target: ast.expr = node
         while isinstance(target, ast.Attribute):
             chain.append(target.attr)
             target = target.value
@@ -291,7 +296,7 @@ def _reaches_surface(
     if depth >= _MAX_HELPER_DEPTH:
         return None
     unknown = False
-    for helper in _called_helpers(source, function, owner):
+    for helper in _referenced_helpers(source, function, owner):
         if not _is_repo_code(helper, root):
             continue
         reached = _reaches_surface(helper, owner, root, seen, depth + 1)
