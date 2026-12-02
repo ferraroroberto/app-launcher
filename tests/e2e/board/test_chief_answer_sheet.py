@@ -511,3 +511,47 @@ def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
     authed_page.reload()
     open_sheet_with_answer(authed_page, base_url, tmp_path, 19500)
     expect(count).to_have_text("500 characters left")
+
+
+@pytest.mark.iphone
+def test_one_tap_clears_every_pick_or_picks_the_recommended_again(
+    authed_page: Page, base_url: str, tmp_path
+) -> None:
+    """The sheet's toggle: Clear all empties every pick, Pick all recommended brings the
+    pre-picks back, and after a clear one pick plus Done sends that answer alone, the other
+    questions staying open. The button takes a thumb at phone width in both themes and its
+    target reaches no other control."""
+    posts = _capture_chief_input(authed_page)
+    _mock_ensure(authed_page, {})
+    open_sheet_with_answer(authed_page, base_url, tmp_path, None)
+    dialog = authed_page.locator("#chiefAnswersDialog")
+    toggle = dialog.locator("#chiefAnswersPicks")
+    picked = dialog.locator('.tr-ask-opt[aria-pressed="true"]')
+    expect(picked).to_have_count(3)
+    # Checks every issue link's target against every button, this one included.
+    _assert_ref_link_targets(authed_page, dialog)
+
+    expect(toggle).to_have_text("Clear all")
+    toggle.click()
+    expect(picked).to_have_count(0)
+    expect(dialog.locator("#chiefAnswersDone")).to_be_disabled()
+    expect(toggle).to_have_text("Pick all recommended")
+    toggle.click()
+    expect(picked).to_have_count(3)
+
+    toggle.click()
+    dialog.locator(".chief-answer").nth(0).locator(".tr-ask-opt").nth(1).click()
+    expect(toggle).to_have_text("Clear all")
+    dialog.locator("#chiefAnswersDone").click()
+    expect(authed_page.locator("#toast")).to_contain_text("Sent to chief")
+    assert posts == [{
+        "data": (
+            "Answers from the Board (1 of 4):\n"
+            "1. [fleet-config#959] Approve the four plans? → Only the first {id: q-plans}\n"
+            "Skipped: 2, 3, 4"
+        ),
+        "submit": True,
+    }], posts
+    rows = authed_page.locator("#boardChiefPlan li.board-plan-waiting")
+    expect(rows.nth(0)).to_contain_text("answered, waiting for the chief")
+    expect(rows.nth(3)).not_to_contain_text("answered")

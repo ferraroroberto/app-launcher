@@ -53,7 +53,9 @@ a.chief-answer-ref::before {
   background: transparent;
 }
 .chief-answers-note { margin: 0; text-align: center; }
-.chief-answers-defaults { margin: 0 0 4px; }
+.chief-answers-defaults { margin: 0 0 8px; }
+/* The gap below keeps its 44px target off the first question's link target. */
+.chief-answers-picks { display: block; margin-bottom: 12px; }
 @media (max-width: 520px) {
   .chief-answers-dialog, .idea-sheet-dialog {
     width: 100vw;

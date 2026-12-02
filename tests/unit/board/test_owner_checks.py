@@ -416,6 +416,10 @@ def test_answer_text_node_pin():
     assert "OK answer text limit" in _run_node_pin("answer_text_limit.test.mjs")
 
 
+def test_answer_picks_node_pin():
+    assert "OK answer picks" in _run_node_pin("answer_picks.test.mjs")
+
+
 def test_a_long_dictated_problem_reaches_github_whole(cli):
     owner_checks.refresh("fleet")
     long = " ".join(f"w{i % 10}{i % 10}{i % 10}" for i in range(1100))[:5000].rstrip()

@@ -9,6 +9,8 @@
  * dictation is available), and an "Anything else"
  * box under them all. The chief's recommendation shows as its own
  * quiet line only when it marks no option — the label already says it.
+ * One toggle above the questions clears every pick, or picks all the
+ * recommended ones again.
  * Anything else is the shared composer (composer.js, as a field): dictation
  * and image paste as in Chat, an attachment stored on the chief's session
  * and appended as its path, exactly as a Chat send carries it. Done composes
@@ -68,6 +70,7 @@ import {
 } from './owner-checks.js';
 
 const DONE_LABEL = 'Done';
+const PICKS_LABEL = { clear: 'Clear all', recommend: 'Pick all recommended' };
 // Question and answer are joined by an arrow in the message the chief
 // parses. It is message text, never a rendered glyph, so it is spelled as an
 // escape (the no-glyph guard reads raw source).
@@ -108,6 +111,50 @@ function recommendedPicks(item) {
 function ownerDraft(item) {
   if (!ownerDrafts[item.ref]) ownerDrafts[item.ref] = emptyOwnerDraft();
   return ownerDrafts[item.ref];
+}
+
+// ---------------------------------------------------------- all picks
+
+// What picking all gives one question: the recommendation, except on a
+// single-select with typed text, where the typed words are the answer.
+function restoredPicks(item, draft) {
+  return !item.multi && draft.other.trim() ? [] : recommendedPicks(item);
+}
+
+// The toggle offers the action that applies now: clear while any shown
+// question has a pick, otherwise pick the recommended ones.
+export function picksAction(drafts, shown) {
+  return shown.some(function (i) { return drafts[i].picks.length > 0; }) ? 'clear' : 'recommend';
+}
+
+// Every shown question at once. Only picks change: typed text and files stay,
+// and a question the repo filter hid keeps its draft.
+export function togglePicks(items, drafts, shown) {
+  const clear = picksAction(drafts, shown) === 'clear';
+  shown.forEach(function (i) {
+    drafts[i].picks = clear ? [] : restoredPicks(items[i], drafts[i]);
+  });
+}
+
+function syncPicksToggle() {
+  const button = els.chiefAnswersPicks;
+  const action = picksAction(sheet.drafts, sheet.shown);
+  button.textContent = PICKS_LABEL[action];
+  // Nothing to pick when typed text answers every recommended question.
+  button.disabled = action === 'recommend' && !sheet.shown.some(function (i) {
+    return restoredPicks(sheet.items[i], sheet.drafts[i]).length > 0;
+  });
+}
+
+function paintPicks(block, draft) {
+  paintOptions(block, function (i) { return draft.picks.indexOf(i) !== -1; });
+}
+
+function onPicksToggle() {
+  togglePicks(sheet.items, sheet.drafts, sheet.shown);
+  // The list holds the shown questions' blocks first, in `shown` order.
+  sheet.shown.forEach(function (i, n) { paintPicks(els.chiefAnswersList.children[n], sheet.drafts[i]); });
+  syncDone();
 }
 
 // ------------------------------------------------------ answered marks
@@ -269,9 +316,7 @@ function renderItem(item, index) {
     block.appendChild(el('p', 'tr-ask-hint chief-answer-rec', 'Recommended: ' + item.recommendation));
   }
 
-  const paint = function () {
-    paintOptions(block, function (i) { return draft.picks.indexOf(i) !== -1; });
-  };
+  const paint = function () { paintPicks(block, draft); };
   // Other, on every item; an item with no options is answered here alone. The
   // field's text, typed or dictated, is the draft (the dictation is the one
   // Anything else and the chat bar use, its transcript landing in the field for
@@ -384,6 +429,8 @@ function syncDone() {
   const done = els.chiefAnswersDone;
   const note = els.chiefAnswersNote;
   if (!done || !sheet) return;
+  // Every pick and keystroke lands here, so the toggle's label follows too.
+  syncPicksToggle();
   const owner = ownerAnswers();
   const forChief = answeredCount() > 0 || !!alsoText().trim()
     || owner.some(function (x) { return ownerNeedsChief(x.ans, x.files); });
@@ -470,10 +517,13 @@ function openSheet(mode, plan, run, indices, owner, startKey, ownerKind) {
       itemFiles(draft, item.ref)));
   });
   els.chiefAnswersList.replaceChildren.apply(els.chiefAnswersList, blocks);
-  // Pre-picked answers are a send, not a suggestion: say so whenever one shows.
-  els.chiefAnswersDefaults.hidden = !(chief && indices.some(function (i) {
+  // Pre-picked answers are a send, not a suggestion: say so when a shown
+  // question has a recommendation, and offer to drop or restore them all.
+  const recommends = chief && indices.some(function (i) {
     return recommendedPicks(items[i]).length > 0;
-  }));
+  });
+  els.chiefAnswersDefaults.hidden = !recommends;
+  els.chiefAnswersPicks.hidden = !recommends;
   els.chiefAnswersTitleText.textContent = chief ? 'Answer the chief'
     : 'Owner checks' + (ownerKind ? ': ' + groupLabel(ownerKind) : '');
   syncChiefAnswers(run);
@@ -612,5 +662,6 @@ export function wireChiefAnswers() {
     disposeOtherDictations();
     disposeAnswerFiles();
   });
+  els.chiefAnswersPicks.addEventListener('click', onPicksToggle);
   els.chiefAnswersDone.addEventListener('click', submitAnswers);
 }

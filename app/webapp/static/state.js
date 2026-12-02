@@ -204,6 +204,7 @@ export const els = {
   chiefAnswersDialog: document.getElementById('chiefAnswersDialog'),
   chiefAnswersClose: document.getElementById('chiefAnswersClose'),
   chiefAnswersDefaults: document.getElementById('chiefAnswersDefaults'),
+  chiefAnswersPicks: document.getElementById('chiefAnswersPicks'),
   chiefAnswersList: document.getElementById('chiefAnswersList'),
   chiefAnswersTitleText: document.getElementById('chiefAnswersTitleText'),
   chiefAnswersAlso: document.getElementById('chiefAnswersAlso'),

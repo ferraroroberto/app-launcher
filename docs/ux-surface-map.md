@@ -1106,10 +1106,12 @@ flowchart LR
 - **Reach:** tap a question in Chief's plan or in Your turn
 - **Holds:**
   - each question with its options and an Anything else field
+  - a Clear all / Pick all recommended toggle, shown while a question has a recommended option
   - an attach button that puts a file or image into the answer
   - an owner check's exact step in copyable blocks, with what to expect
 - **Does:**
   - Done closes; an answer is sent when it is complete
+  - Clear all drops every option pick; Pick all recommended puts the recommended ones back
   - Copy puts an owner step's lines on the clipboard, with this PC's fleet root in place of <root>
   - tap a web address in a question or its detail opens it in a new tab
 - **States:** an answer in flight locks the card
