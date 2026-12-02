@@ -84,6 +84,7 @@ import { pollIdeas, renderIdeas, wireIdeas } from './board/ideas-card.js';
 import { pollJournal, wireJournal } from './board/chief-journal.js';
 import { syncFoldAll, wireFoldAll } from './board/fold-all.js';
 import { singleFlight } from './_vendored/poll/poll.js';
+import { budgetedJsonApi } from './board/board-read.js';
 import {
   bucketChipEls, bucketNodes, hasBuckets, notPlannedCount,
 } from './board/backlog-buckets.js';
@@ -832,36 +833,15 @@ export function renderBoard() {
 // One Board read in flight per page: the poll, a visit and a retry share it.
 export const fetchBoard = singleFlight(readBoard);
 
-// A read past this is a failure, not a wait: the single-flight read would
-// otherwise hold every later poll behind one stalled request (a phone whose
-// tunnel dropped it) with no sign that the Board is not current. Well over a
-// cold server build, which waits on the session-host and every state file.
-const BOARD_READ_BUDGET_MS = 20000;
-
-// jsonApi() with the read budget above. A plain timer, not
-// AbortSignal.timeout(), so a test's fake clock can run it out.
-async function budgetedJsonApi(path, opts) {
-  const ctrl = new AbortController();
-  const timer = window.setTimeout(function () { ctrl.abort(); }, BOARD_READ_BUDGET_MS);
-  try {
-    return await jsonApi(path, Object.assign({}, opts, { signal: ctrl.signal }));
-  } finally {
-    window.clearTimeout(timer);
-  }
-}
-
 async function readBoard() {
   // Self-gate: costs nothing while another tab is up (pattern: fetchJobs).
   // No drawer gate: the chief chat keeps a drawer open for hours, and
   // pausing on it froze the whole Board silently. renderBoard() keeps the
   // open drawer's node instead, so a poll can't wipe a reply being typed.
   if (state.tab !== 'board') return;
-  // The lanes' markup holds placeholder counts of 0: until a Board has been
-  // read, the lanes stay hidden under the loading line, never shown as zeros.
-  if (!state.board) {
-    setAsyncState(els.boardFetchState, 'loading', { message: 'Reading the Board…' });
-    if (els.boardColumns) els.boardColumns.hidden = true;
-  }
+  if (!state.board) setAsyncState(els.boardFetchState, 'loading', { message: 'Reading the Board…' });
+  // The lanes' markup counts read 0: hidden until a Board has been read.
+  if (!state.board && els.boardColumns) els.boardColumns.hidden = true;
   const editSeq = boardEditSeq;
   // The chief's plan rides the same poll. Its failure is the card's
   // own quiet note, never the Board's error.
