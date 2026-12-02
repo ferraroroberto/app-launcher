@@ -18,7 +18,12 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, stable_read
+from tests.e2e.fixtures.waits import (
+    OVERLAY_OPEN_MS,
+    flush_requests,
+    stable_read,
+    wait_until,
+)
 from tests.e2e.session.test_session_mode_toggle import (
     _mock_git_status,
     _mock_sessions_list,
@@ -158,6 +163,7 @@ def test_links_groups_unfold_into_titled_rows_an_empty_session_says_so_and_read_
 
     _assert_an_empty_session_says_so(authed_page)
     _assert_a_partial_read_names_its_cut_off_and_read_more_merges(authed_page)
+    _assert_a_slow_read_from_an_earlier_open_is_dropped(authed_page)
 
 
 _LINKS_ROUTE = re.compile(r".*/api/claude-code/sessions/" + re.escape(_SID) + r"/links(\?.*)?$")
@@ -215,3 +221,35 @@ def _assert_a_partial_read_names_its_cut_off_and_read_more_merges(page: Page) ->
     expect(rows.nth(0).locator(".link-title")).to_have_text("Weekly Report")
     expect(sheet.locator(".links-group-count")).to_have_text("2")
     assert any(url.endswith("before=4096") for url in asked), asked
+
+
+def _assert_a_slow_read_from_an_earlier_open_is_dropped(page: Page) -> None:
+    """`seq` restarts at 0 on every open, so the first open's read and the
+    second open's both carry seq 1: the first's answer, held on the wire while
+    the sheet is closed and opened again, must not be drawn in the second."""
+    page.locator("#linksDone").click()
+    expect(page.locator("#linksSheet")).to_be_hidden()
+    stale = {**_LINKS, "total": 1, "groups": [{"key": "other", "title": "Stale", "total": 1, "links": [
+        _link("https://example.test/stale", "Stale link")]}]}
+    held: list = []
+
+    def answer(route) -> None:
+        if not held:
+            held.append(route)
+            return
+        route.fulfill(status=200, content_type="application/json", body=_json.dumps(_LINKS))
+
+    _reopen_links(page, answer)
+    wait_until(page, lambda: held, "the first open's links read")
+    page.locator("#linksDone").click()
+    expect(page.locator("#linksSheet")).to_be_hidden()
+    page.locator("#terminalMenu").click()
+    page.locator(".terminal-menu").get_by_role("menuitem", name="Links").click()
+    titles = page.locator("#linksSheet .links-group-title")
+    expect(titles).to_have_text(["Artifacts", "GitHub", "Servers & previews"])
+
+    held[0].fulfill(status=200, content_type="application/json", body=_json.dumps(stale))
+    flush_requests(page)  # the sentinel is queued behind the held answer
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    expect(titles).to_have_text(["Artifacts", "GitHub", "Servers & previews"])
+    expect(page.locator("#linksSheet")).not_to_contain_text("Stale")

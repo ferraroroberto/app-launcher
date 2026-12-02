@@ -148,7 +148,10 @@ function render(data) {
 }
 
 async function readMore(button) {
-  const seq = view.seq;
+  // `seq` restarts at 0 in every view, so the number alone cannot tell this
+  // view's read from the next one's: the view itself is compared too.
+  const target = view;
+  const seq = target.seq;
   const data = view.data;
   button.disabled = true;
   button.textContent = 'Reading…';
@@ -160,7 +163,7 @@ async function readMore(button) {
     if (exc instanceof AuthRequiredError) return;
     failure = exc;
   }
-  if (!view || view.seq !== seq) return;
+  if (view !== target || view.seq !== seq) return;
   if (!older || !older.available) {
     apiFailToast('Read more failed', failure || new Error(REASON[older && older.reason] || REASON.read_failed));
     button.disabled = false;
@@ -173,7 +176,8 @@ async function readMore(button) {
 }
 
 async function load() {
-  const seq = ++view.seq;
+  const target = view;
+  const seq = ++target.seq;
   els.linksBody.replaceChildren();
   setAsyncState(els.linksState, 'loading', { message: 'Reading links…', glyph: 'hourglass' });
   let data = null;
@@ -183,7 +187,7 @@ async function load() {
     if (exc instanceof AuthRequiredError) return;
     data = null;
   }
-  if (!view || view.seq !== seq) return;
+  if (view !== target || view.seq !== seq) return;
   if (!data) {
     setAsyncState(els.linksState, 'error', { message: 'Could not load links.', retry: load });
   } else if (!data.available) {

@@ -28,7 +28,12 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, stable_read
+from tests.e2e.fixtures.waits import (
+    OVERLAY_OPEN_MS,
+    flush_requests,
+    stable_read,
+    wait_until,
+)
 from tests.e2e.session.test_session_mode_toggle import (
     _mock_git_status,
     _mock_sessions_list,
@@ -180,6 +185,7 @@ def test_changed_files_lists_the_sessions_edits_and_opens_one(
     authed_page.locator("#changesClose").click()
     expect(overlay).to_be_hidden()
     expect(authed_page.locator("#terminalOverlay")).to_be_visible()
+    _assert_a_slow_read_from_an_earlier_open_is_dropped(authed_page)
 
 
 def _serve_files(page: Page, body: dict) -> None:
@@ -289,6 +295,40 @@ def test_changed_files_opens_for_a_codex_session_with_unnumbered_diffs(
     expect(first.locator(".tr-diff .d-ln")).to_have_count(0)    # unnumbered: no gutter
     expect(first).to_contain_text("This agent’s diffs carry no line numbers")
     assert len(diffs) == 1, diffs
+
+
+def _assert_a_slow_read_from_an_earlier_open_is_dropped(page: Page) -> None:
+    """`seq` restarts at 0 on every open, so the first open's read and the
+    second open's both carry seq 1: the first's answer, held on the wire while
+    the panel is closed and opened again, must not be drawn in the second."""
+    stale = {**_FILES, "counts": {"additions": 1, "deletions": 0}, "files": [
+        {"path": "stale_first_open.py", "key": "stale-first-open-key", "status": "A",
+         "additions": 1, "deletions": 0, "steps": 1}]}
+    held: list = []
+
+    def answer(route) -> None:
+        if not held:
+            held.append(route)
+            return
+        route.fulfill(status=200, content_type="application/json", body=_json.dumps(_FILES))
+
+    page.route(
+        re.compile(r".*/api/claude-code/sessions/" + re.escape(_SID) + r"/changed-files(\?.*)?$"), answer)
+    _menu(page).get_by_role("menuitem", name="Changed files").click()
+    wait_until(page, lambda: held, "the first open's changed-files read")
+    page.locator("#changesClose").click()
+    expect(page.locator("#changesOverlay")).to_be_hidden()
+    _menu(page).get_by_role("menuitem", name="Changed files").click()
+    rows = page.locator("#changesList .chg-file")
+    expect(rows).to_have_count(3)
+
+    held[0].fulfill(status=200, content_type="application/json", body=_json.dumps(stale))
+    flush_requests(page)  # the sentinel is queued behind the held answer
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    expect(rows).to_have_count(3)
+    expect(page.locator("#changesList")).not_to_contain_text("stale_first_open")
+    page.locator("#changesClose").click()
+    expect(page.locator("#changesOverlay")).to_be_hidden()
 
 
 def _assert_partial_read_loads_older_in_chunks(page: Page, diffs: list) -> None:
