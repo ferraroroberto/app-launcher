@@ -72,6 +72,10 @@ def run(page: Page, fetched: dict, files: list) -> None:
     rows.first.locator(".chg-row-kebab").click()
     expect(open_row_menu(page).locator("[data-item=chg-discard]")).to_have_text("Discard changes")
     page.keyboard.press("Escape")
+    # The menu is gone before the next one opens: a click while it was still
+    # closing could land on the old menu's teardown under load (WebKit).
+    expect(open_row_menu(page)).to_have_count(0)
+    expect(page.locator("#changesOverlay")).to_be_visible()
     assert fetched["discard"] == []
 
     # A refused discard says so and leaves the panel as it was.
