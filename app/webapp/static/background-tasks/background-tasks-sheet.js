@@ -106,7 +106,10 @@ async function fillTaskBody(body, task) {
     body.appendChild(note(NO_OUTPUT));
     return;
   }
-  const seq = view && view.seq;
+  // `seq` restarts at 0 in every view, so the number alone cannot tell this
+  // view's read from the next one's: the view itself is compared too.
+  const target = view;
+  const seq = target && target.seq;
   const slot = note('Reading output…');
   body.appendChild(slot);
   let out = null;
@@ -115,7 +118,7 @@ async function fillTaskBody(body, task) {
   } catch (exc) {
     out = null;
   }
-  if (!view || view.seq !== seq) return;
+  if (view !== target || view.seq !== seq) return;
   if (!out || !out.available) {
     slot.textContent = out && out.reason === 'output_not_found' ? NO_OUTPUT : 'Couldn’t read the output';
     return;
@@ -158,7 +161,8 @@ function render(data) {
 }
 
 async function load() {
-  const seq = ++view.seq;
+  const target = view;
+  const seq = ++target.seq;
   els.bgTasksBody.replaceChildren();
   setAsyncState(els.bgTasksState, 'loading', { message: 'Reading background tasks…', glyph: 'hourglass' });
   let data = null;
@@ -168,7 +172,7 @@ async function load() {
     if (exc instanceof AuthRequiredError) return;
     data = null;
   }
-  if (!view || view.seq !== seq) return;
+  if (view !== target || view.seq !== seq) return;
   if (!data) {
     setAsyncState(els.bgTasksState, 'error', { message: 'Could not load background tasks.', retry: load });
   } else if (!data.available) {

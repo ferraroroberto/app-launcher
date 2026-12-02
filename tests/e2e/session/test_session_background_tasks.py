@@ -22,7 +22,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.fixtures.ui import open_row_menu
-from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, stable_read
+from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, flush_requests, stable_read, wait_until
 from tests.e2e.session.test_session_mode_toggle import (
     _mock_git_status,
     _mock_sessions_list,
@@ -169,6 +169,7 @@ def test_background_tasks_list_open_an_output_name_empty_states_and_open_from_th
     expect(authed_page.locator("#terminalOverlay")).to_be_visible()
 
     _assert_empty_and_unreadable_say_so(authed_page)
+    _assert_a_slow_read_from_an_earlier_open_is_dropped(authed_page)
     _assert_the_row_menu_opens_it_too(authed_page)
 
 
@@ -200,6 +201,39 @@ def _assert_empty_and_unreadable_say_so(page: Page) -> None:
     _serve_tasks(page, _UNREADABLE)
     _open_from_session_menu(page)
     expect(state).to_have_text("This session has no transcript to read yet")
+    page.locator("#bgTasksClose").click()
+    expect(page.locator("#bgTasksSheet")).to_be_hidden()
+
+
+def _assert_a_slow_read_from_an_earlier_open_is_dropped(page: Page) -> None:
+    """`seq` restarts at 0 on every open, so the first open's read and the
+    second open's both carry seq 1: the first's answer, held on the wire while
+    the sheet is closed and opened again, must not be drawn in the second."""
+    stale = {**_TASKS, "running": [_task("bSTALE", "Stale task", "running")], "finished": [],
+             "finished_total": 0}
+    held: list = []
+
+    def answer(route) -> None:
+        if not held:
+            held.append(route)
+            return
+        route.fulfill(status=200, content_type="application/json", body=_json.dumps(_TASKS))
+
+    page.unroute(_TASKS_ROUTE)
+    page.route(_TASKS_ROUTE, answer)
+    _open_from_session_menu(page)
+    wait_until(page, lambda: held, "the first open's tasks read")
+    page.locator("#bgTasksClose").click()
+    expect(page.locator("#bgTasksSheet")).to_be_hidden()
+    _open_from_session_menu(page)
+    titles = page.locator("#bgTasksSheet .bg-tasks-group-title")
+    expect(titles).to_have_text(["Running", "Finished 2"])
+
+    held[0].fulfill(status=200, content_type="application/json", body=_json.dumps(stale))
+    flush_requests(page)  # the sentinel is queued behind the held answer
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    expect(titles).to_have_text(["Running", "Finished 2"])
+    expect(page.locator("#bgTasksSheet")).not_to_contain_text("Stale task")
     page.locator("#bgTasksClose").click()
     expect(page.locator("#bgTasksSheet")).to_be_hidden()
 
