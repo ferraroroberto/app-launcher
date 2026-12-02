@@ -20,7 +20,7 @@ from tests.e2e.fixtures.ui import open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, wait_until
 
 _LIVE = {
-    "session_id": "s-live", "kind": "pty", "agent": "claude", "label": "", "project_dir": "E:\\automation\\alpha",
+    "session_id": "s-live", "kind": "pty", "agent": "claude", "label": "", "project_dir": "C:\\sample\\alpha",
     "name": "alpha", "flags": "", "started_at": 0, "alive": True, "rows": 40, "cols": 120,
     "live_title": "", "prompt_title": "", "manual_title": "Fix the parser", "output_chars": 10,
     "board_column": "claude_turn", "board_status": "working",

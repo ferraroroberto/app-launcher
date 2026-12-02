@@ -32,7 +32,7 @@ AGENTS = [
 ]
 
 CHANGES = {
-    "id": "alpha", "name": "alpha", "branch": "feat/977-wip", "dir": "E:/automation/alpha",
+    "id": "alpha", "name": "alpha", "branch": "feat/977-wip", "dir": "C:/sample/alpha",
     "files": [
         {"path": "app/webapp/static/apps-coding.js", "status": "M", "staged": False,
          "old_path": None, "additions": 12, "deletions": 3, "binary": False},
