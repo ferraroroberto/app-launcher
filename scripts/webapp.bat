@@ -24,6 +24,11 @@ REM tray uses; the literal is the fallback when the resolver cannot answer.
 set "PORT=8445"
 for /f "usebackq delims=" %%P in (`"%VENV_PY%" -m scripts.webapp_port`) do set "PORT=%%P"
 
+REM Windows lets a second server bind a port that is already in use, so a start
+REM from another checkout would share the live app's port. Refuse before binding.
+"%VENV_PY%" -m src.launching.port_guard --port %PORT%
+if errorlevel 1 exit /b 1
+
 set "CERT_DIR=%SCRIPT_DIR%webapp\certificates"
 set "CERT=%CERT_DIR%\cert.pem"
 set "KEY=%CERT_DIR%\key.pem"
