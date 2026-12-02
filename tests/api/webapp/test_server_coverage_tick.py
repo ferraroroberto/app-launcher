@@ -307,6 +307,30 @@ class TestLifespanGate:
         await self._run_lifespan(_app(), monkeypatch)
         assert lock_ticks() == []
 
+    async def test_the_startup_update_check_starts_on_the_canonical_checkout_only(self, monkeypatch):
+        """It fetches, and with Update automatically on it pulls, the primary checkout.
+
+        A gate webapp or a linked worktree must never do either, and the
+        check must start once per process: the lifespan is what starts it,
+        because the router's own startup handler does not run under one.
+        """
+        monkeypatch.delenv(SESSION_HOST_PORT_ENV, raising=False)
+        started: list = []
+        app = _app()
+        app.state.restart_startup_handlers = (lambda: started.append("check"),)
+        monkeypatch.setattr(
+            instance_role, "canonical_instance",
+            lambda project_root=None: (False, instance_role.REASON_LINKED_WORKTREE),
+        )
+        await self._run_lifespan(app, monkeypatch)
+        assert started == []
+        monkeypatch.setattr(
+            instance_role, "canonical_instance",
+            lambda project_root=None: (True, instance_role.REASON_CANONICAL),
+        )
+        await self._run_lifespan(app, monkeypatch)
+        assert started == ["check"]
+
     async def test_disposable_instance_never_starts_the_tick(
         self, monkeypatch
     ):

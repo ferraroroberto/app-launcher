@@ -28,9 +28,12 @@
 
 /* The footer reserves the whole upward growth in its own top margin, so the
    target cannot cover the control above whatever gap the app's column has.
-   `1.1em` is the readout's line box: the footer and its <p> share one font. */
+   `1.1em` is the readout's line box: the footer and its <p> share one font.
+   It reserves one pixel more than the reach: layout snaps a margin down to its
+   1/64px grid and the pseudo-element's inset is not snapped, so an equal value
+   leaves a subpixel overlap. */
 .page-foot:has(.page-foot-restart) {
-  margin-top: max(var(--space-md, 16px), calc(var(--hit-min, 44px) + 1px - 1.1em));
+  margin-top: max(var(--space-md, 16px), calc(var(--hit-min, 44px) + 2px - 1.1em));
 }
 
 .restart-sheet-note {

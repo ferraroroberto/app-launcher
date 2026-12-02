@@ -8,9 +8,16 @@
  * The session-host target's warning names how many live sessions the restart
  * ends. The vendored sheet re-reads the target list each time it opens, so the
  * count it shows is the one read then, not the one from page load.
+ *
+ * The startup toast and the "Update automatically" row ride the same two
+ * requests, so a pull, a restart and the setting all take the same passkey
+ * gate. The toast restarts only the target the server names (the app, never
+ * the session-host).
  */
 
+import { bindAutoUpdate } from '../_vendored/auto-update/auto-update.js';
 import { initRestartSheet } from '../_vendored/page-foot/restart-sheet.js';
+import { initStartupUpdate } from '../_vendored/page-foot/startup-update.js';
 import { AuthRequiredError, apiRaw, jsonApi } from '../api.js';
 import { ensureTerminalToken } from '../webauthn.js';
 
@@ -53,4 +60,29 @@ export function wireBuildRestart(readout) {
     if (!wired) wiring = null;
   });
   return wiring;
+}
+
+// boot() runs again after every sign-in, and a toast shown twice would stack. A boot
+// that showed nothing (up to date, a refused read) is forgotten so a later boot asks again.
+let startupWiring = null;
+
+export function wireStartupUpdate() {
+  startupWiring = startupWiring || initStartupUpdate({
+    fetchJson: jsonApi,
+    postJson: postRestart,
+  }).then(function (prompt) {
+    if (!prompt) startupWiring = null;
+  });
+  return startupWiring;
+}
+
+// The row binds its switch once; a second boot would add a second click handler.
+const boundRows = new WeakSet();
+
+export function wireAutoUpdate(row) {
+  if (!row || boundRows.has(row)) return Promise.resolve(false);
+  return bindAutoUpdate(row, { fetchJson: jsonApi, postJson: postRestart }).then(function (shown) {
+    if (shown) boundRows.add(row);
+    return shown;
+  });
 }

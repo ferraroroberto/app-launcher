@@ -31,6 +31,7 @@ _HAND_ROLLED_READER_OK = {
     "src/inspiration/ideas.py",
     "src/installer_declaration.py",  # vendored verbatim, stdlib only
     "src/google_oauth/token_store.py",  # vendored verbatim; a missing and an unreadable token differ
+    "src/self_restart.py",  # vendored verbatim, stdlib only
 }
 
 _JSON_READ_THEN_MISSING_RE = re.compile(

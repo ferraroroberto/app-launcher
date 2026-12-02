@@ -10,6 +10,12 @@ the run record. This module declares this app's two targets and the guard:
   It is a callable the vendored router runs on every ``GET /api/restart`` and
   the sheet re-reads each time it opens, so the count is current at open time.
 
+The startup update toast ("Pull and restart") names the **app** target, never
+the session-host: ``startup_target`` is pinned to :data:`APP_TARGET`, so a
+page can only ever ask for the webapp/tray restart. The once-per-start check
+itself is started by the app's lifespan (:func:`start_startup_check`), because
+a router's own startup handler does not run under a lifespan.
+
 Both targets sit behind one guard: a restart is a terminal-grade action (the
 session-host one ends every PTY), so the ``POST`` takes the same Tailscale +
 passkey gate as the routes that write into a live PTY, and the PC itself
@@ -114,5 +120,22 @@ def build_restart_router(app: FastAPI) -> APIRouter:
         status_dir=runtime_data_dir("app-launcher", create=True) / "restart",
         guard=restart_guard,
         spawn=_spawn_runner,
+        startup_target=APP_TARGET.id,
     )
+    # FastAPI copies a router's startup handlers onto the app, but the app runs
+    # under a lifespan, which ignores them. Keep them for start_startup_check.
+    app.state.restart_startup_handlers = tuple(router.on_startup)
     return router
+
+
+def start_startup_check(app: FastAPI) -> int:
+    """Start the once-per-process update check; the number of handlers started.
+
+    Called from the lifespan on the canonical checkout only: a disposable gate
+    webapp or a linked worktree must never fetch or pull the primary checkout.
+    The vendored handler is idempotent, so a second call starts nothing.
+    """
+    handlers = getattr(app.state, "restart_startup_handlers", ())
+    for handler in handlers:
+        handler()
+    return len(handlers)

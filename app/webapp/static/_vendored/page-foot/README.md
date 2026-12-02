@@ -10,6 +10,7 @@ The fleet's canonical **page-foot**: a centered, quiet footer line — `Build: <
 | `page-foot.js` | ESM — `fmtBuildTime(iso)` + `buildReadoutText(sha, builtAtIso)`, the one shared text formatter so the footer string can't drift between apps. |
 | `page-foot.html` | Markup skeleton to copy and adapt. |
 | `restart-sheet.js` / `restart-sheet.css` | Optional restart on a tap of the readout; see "Restart from the readout". |
+| `startup-update.js` | Optional startup toast, "Update available · Pull and restart"; see "Check for updates at startup". |
 
 ## How to vendor
 
@@ -109,7 +110,7 @@ The sheet needs the `modal`, `button`, `icon-button` and (with a picker) `select
 
 ### Check for an update
 
-The sheet also offers **Check for update** (`data-track="build.restart-check"`) when `GET /api/restart` answers `"update": true`, which `restart_router` does unless the app passes `update=False`. Nothing runs until the button is tapped: no fetch at page load, on open or on a timer, so an idle app pays nothing.
+The sheet also offers **Check for update** (`data-track="build.restart-check"`) when `GET /api/restart` answers `"update": true`, which `restart_router` does unless the app passes `update=False`. The sheet's check runs only when the button is tapped: no fetch at page load, on open or on a timer. The server's own once-per-start check is the next section.
 
 - **Check** (`POST /api/restart/check`, same guard and same-origin rule as the restart; a `POST` so a prefetch can never trigger it) fetches the remote default branch (`origin/HEAD`, else `main`) and answers one state, each with its own wording:
 
@@ -126,6 +127,39 @@ The sheet also offers **Check for update** (`data-track="build.restart-check"`) 
   An unknown answer, or one the page does not recognise, is never shown as in sync.
 - **Pull** (`POST /api/restart/pull`, `data-track="build.restart-pull"`) re-checks without fetching again and fast-forwards only a checkout that is `behind` (`git merge --ff-only`). It refuses, changing nothing, while a restart runs, while git's index lock is held (the lock is reported, never removed), and when the incoming range deletes or renames away a file that exists on disk and the remote's root `.gitignore` ignores: a live config the remote stops tracking would otherwise be deleted by the merge. A pull answers the new short SHA; the sheet then says "Restart to run it".
 - Every git call runs with `GIT_OPTIONAL_LOCKS=0`, no credential prompt, no console window and a timeout (30 s for the fetch, 60 s for the merge, 10 s otherwise). One check or pull runs at a time; a second gets `409`.
+
+### Check for updates at startup
+
+With `update` on, `restart_router` also checks the remote **once per process start**, so an app that sat behind `main` says so without a tap. The check is the same one the sheet runs; it starts on a background thread from a startup handler the router registers (never at import, never blocking boot, never on a timer), and its answer is cached for the life of the process.
+
+- **`GET /api/restart/startup-check`** serves that answer: the check's state and counts (the table above), plus `auto_update`, `checked_at` and `target`, the declared restart target the toast runs (the first target, or `startup_target=` on `restart_router`). Until the thread records one it reads `checking`; a router whose startup handlers never ran (mounted where the host fires no startup event) reads `not-started`. A check that crashed reads `unknown` with the reason. None of these is ever read as in sync.
+- **"Update automatically"** (`GET`/`POST /api/restart/auto-update`, the vendored [`auto-update`](https://github.com/ferraroroberto/project-scaffolding/blob/main/app/webapp/static/_vendored/auto-update/README.md) Settings row) is off by default. With it on and the startup check `behind`, the server runs the sheet's guarded pull at once and records its ending under `pull`: `pulled` (with the new SHA), `refused` with the reason (a restart running, the index lock held, a live file the range stops tracking) or `failed`. Any other state never pulls. **It never restarts**: only the owner's tap does.
+- **The toast.** `page-foot/startup-update.js` reads the answer at boot, asking again every 3 s for up to 60 s while it says `checking`, and shows at most one toast in build-watch's shape (`div#startupUpdatePrompt.toast.build-prompt`, `role="status"`, `data-surface="app.startup-update"`):
+
+  | Answer | Toast | Button |
+  | --- | --- | --- |
+  | `up-to-date`, `checking` past the wait, `not-started`, unreadable | nothing | |
+  | `behind` (setting off) | "Update available" | **Pull and restart** |
+  | `behind`, `pull.state` `pulled` | "Update downloaded" | **Restart** |
+  | `behind`, `pull.state` `refused` or `failed` | "Not updated automatically. Pull refused: …" / "Pull failed: …" | none |
+  | `ahead`, `diverged`, `dirty`, `wrong-branch`, `unknown`, setting **on** | "Not updated automatically." and the sheet's wording for that state | none |
+  | the same states, setting off | nothing (the sheet's Check for update says it on a tap) | |
+
+  The button (`data-track="build.startup-update"`) pulls if needed, then runs the declared target through the sheet's restart flow and its post-restart build check (`runRestart`, the outcomes below), reloading only on a confirmed restart. A target with a warning asks a second time ("Restart anyway"). A refused or failed pull is said as such and nothing restarts. The dismiss (`data-track="build.startup-dismiss"`) holds until the server checks again (a new process): the key is the answer's `checked_at` in `localStorage['fleet.startupUpdate.dismissed']`.
+- **Only the declared target runs.** The toast restarts the target the server names, never one the page picks; an app with several targets (a webapp and a session host) names its webapp with `startup_target=`.
+
+Client wiring, beside `initRestartSheet()`:
+
+```html
+<link rel="stylesheet" href="/static/_vendored/toast/toast.css">
+<link rel="stylesheet" href="/static/_vendored/build-watch/build-watch.css">
+```
+```js
+import { initStartupUpdate } from '/static/_vendored/page-foot/startup-update.js';
+initStartupUpdate();   // or initStartupUpdate({ fetchJson: jsonApi, postJson }) when calls carry a bearer
+```
+
+The toast is laid out by `build-watch.css` (and the `toast`, `button` and `icon-button` stylesheets), so link it even in an app that does not start the build watch. Add `app.startup-update` to the app's UX surface map, and the [`auto-update`](https://github.com/ferraroroberto/project-scaffolding/blob/main/app/webapp/static/_vendored/auto-update/README.md) row to its Settings.
 
 ### Outcomes
 
@@ -150,7 +184,7 @@ An unknown result is never shown as success. Pinned by `tests/vendored/test_rest
 With the restart on, the readout is a control, and an adopter's tests see it:
 
 - **The hit area grows upward only.** `restart-sheet.css` makes the 44px target with a `::after` that extends above the readout and never below it, so a footer flush at the window bottom (`margin-block-end: 0`) adds no page scroll and needs no `--hit-min` override. A tap-target helper that only reads a `::before` expansion does not see this `::after` one: read both (`tests/e2e/_geometry.py` `EFFECTIVE_RECT_JS` does).
-- **Space above a tappable readout.** While the readout is tappable the footer's top margin is `--hit-min` + 1px − 1.1em (about 32px at the default text size, never under `--space-md`), which holds the whole upward growth, so the target does not cover the control above even in a column with no gap. A footer with no restart route keeps `--space-md`. The rule is `.page-foot:has(.page-foot-restart)`, so it outranks an app's plain `.page-foot` margin; an app that added a top-margin override to clear the target drops it.
+- **Space above a tappable readout.** While the readout is tappable the footer's top margin is `--hit-min` + 2px − 1.1em (about 33px at the default text size, never under `--space-md`), which holds the whole upward growth and one pixel more, so the target does not cover the control above even flush, in a column with no gap. The extra pixel is for layout snapping the margin down to its 1/64px grid; an app that carries that pixel as a local rule drops it. A footer with no restart route keeps `--space-md`. The rule is `.page-foot:has(.page-foot-restart)`, so it outranks an app's plain `.page-foot` margin; an app that added a top-margin override to clear the target drops it.
 - **The readout is focusable and a button.** It carries `tabindex="0"` and `role="button"`, and the closed restart sheet is a `<dialog>` in the page. A generic locator such as `dialog .detail-save-btn` or `.detail-dialog h2` also matches the closed restart dialog (a strict-mode collision), and a count of all `dialog` elements is no longer zero. Scope such locators to the dialog under test (an id or `[open]`).
 
 ## Required design tokens

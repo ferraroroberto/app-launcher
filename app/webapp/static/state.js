@@ -620,6 +620,7 @@ export const els = {
   statusReadout: document.getElementById('statusReadout'),
   configError: document.getElementById('configError'),
   buildReadout: document.getElementById('buildReadout'),
+  autoUpdateRow: document.getElementById('autoUpdateRow'),
 
   scanDialog: document.getElementById('scanDialog'),
   scanResults: document.getElementById('scanResults'),
