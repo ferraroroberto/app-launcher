@@ -4,10 +4,10 @@
 // Invoked by tests/unit/board/test_owner_checks.py.
 
 import assert from 'node:assert/strict';
-import './_browser_stubs.mjs';
+import '../_browser_stubs.mjs';
 
 const { composeAnswers, picksAction, togglePicks } =
-  await import('../../app/webapp/static/board/board-answers.js');
+  await import('../../../app/webapp/static/board/board-answers.js');
 
 const rec = (label) => ({ label, recommended: true });
 const items = [

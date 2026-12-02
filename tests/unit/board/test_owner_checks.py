@@ -417,7 +417,7 @@ def test_answer_text_node_pin():
 
 
 def test_answer_picks_node_pin():
-    assert "OK answer picks" in _run_node_pin("answer_picks.test.mjs")
+    assert "OK answer picks" in _run_node_pin("board/answer_picks.test.mjs")
 
 
 def test_a_long_dictated_problem_reaches_github_whole(cli):
