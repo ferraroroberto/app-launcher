@@ -96,8 +96,10 @@ def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
     """#1464 — on the desktop Board the project filter's left and right edges
     line up with the Backlog column's, at every wide layout (700 and 1100px
     switch the pane's padding, so both sides of each are measured). The ↻
-    button stays beside it. Chromium only: the iPhone projection is a coarse
-    pointer, which the desktop block never applies to."""
+    button stays beside it. With every other lane empty the grid is one lane
+    wide, the whole line: the filter then gives way to Refresh and fold-all
+    instead of pushing them past the window. Chromium only: the iPhone
+    projection is a coarse pointer, which the desktop block never applies to."""
     if browser_name != "chromium":
         pytest.skip("desktop grid needs a fine pointer; the WebKit projection is the iPhone")
     _mock_board(authed_page)
@@ -123,15 +125,6 @@ def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
         )
         assert r["x"] >= f["x"] + f["w"], f"{width}px: ↻ not beside the filter: {boxes}"
 
-
-def test_desktop_toolbar_stays_in_the_window_with_one_lane(
-    authed_page: Page, base_url: str, browser_name: str
-) -> None:
-    """With every other lane empty (a project filter with nothing open does it),
-    the grid is one lane wide, so "one lane" is the whole line: the filter gives
-    way to Refresh and fold-all instead of pushing them past the window."""
-    if browser_name != "chromium":
-        pytest.skip("desktop grid needs a fine pointer; the WebKit projection is the iPhone")
     empty = _board_payload()
     empty["columns"] = {key: [] for key in empty["columns"]}
     _mock_board(authed_page, empty)
