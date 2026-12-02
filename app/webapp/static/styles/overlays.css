@@ -130,7 +130,7 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
-.chg-row-kebab { flex: none; margin: -8px -10px -8px -4px; }
+.chg-row-kebab { flex: none; margin: -8px 0; }
 .chg-add { color: var(--diff-add-fg); }
 .chg-del { color: var(--diff-del-fg); }
 .chg-body { padding: 0 0 10px; }

@@ -157,7 +157,7 @@ function discardAllItems(ctx, files, after) {
 }
 
 // The ⋮ at the end of a project file row. A tap on it opens its menu and
-// never folds the row it sits in. `.chg-row-kebab`'s negative margins lay its
+// never folds the row it sits in. `.chg-row-kebab`'s negative block margins lay its
 // 44px target over the row's padding, so the row keeps its height (the CSS
 // carries no comment: the first-load stylesheet budget has no bytes to spare).
 export function discardRowKebab(ctx, file, after) {
