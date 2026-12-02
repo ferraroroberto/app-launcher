@@ -18,6 +18,7 @@ from pathlib import Path
 
 import pytest
 
+from src import _json_io
 from src._json_io import atomic_write_json
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
@@ -98,3 +99,15 @@ def test_no_module_re_derives_the_private_temp_name():
         "these re-derive atomic_write_json's private temp-file name instead "
         "of letting the helper own it: " + ", ".join(offenders)
     )
+
+
+def test_a_locked_write_creates_its_folder_without_msvcrt(tmp_path, monkeypatch):
+    """The non-Windows path still gets the run folder the atomic write needs."""
+    from src.jobs.history import write_run_json
+
+    monkeypatch.setattr(_json_io, "msvcrt", None)
+    run_dir = tmp_path / "runs" / "backup" / "20260101T000010"
+
+    write_run_json(run_dir, run_id="20260101T000010", status="queued")
+
+    assert json.loads((run_dir / "run.json").read_text(encoding="utf-8"))["status"] == "queued"
