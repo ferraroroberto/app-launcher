@@ -49,10 +49,14 @@ capture. Import the hook into the conftest with one line:
 
     from tests.e2e._surface import pytest_collection_modifyitems  # noqa: F401
 
-While the env var is set it deselects every test whose own function source never
-mentions `surface(` — so call `surface(` directly in the test body, not from a
-helper the test delegates to. A test whose source cannot be read is kept (unknown
-is not "does not capture"). With the env var unset the hook changes nothing.
+While the env var is set it deselects every test that never reaches `surface(`:
+a direct call in the test body, or a call inside a helper the test calls (a
+function or method in the repo's own code, found by following the calls in the
+test's source, a few levels deep). A test whose source, or a helper's, cannot be
+read is kept (unknown is not "does not capture"). One log line per run counts the
+tests kept by direct call, kept through a helper, kept because unreadable, and
+deselected; an empty capture also logs a warning. With the env var unset the hook
+changes nothing.
 
 **Never run against a live app.** Capture a suite that boots its own disposable
 server (the `tests/e2e/_e2e_live_guard.py` rule), never one pointed at the app
@@ -65,16 +69,22 @@ Vendor-verbatim: consuming apps copy this file byte-identical into their own
 
 from __future__ import annotations
 
+import ast
 import inspect
 import json
+import logging
 import os
 import re
+import sysconfig
+import textwrap
 from pathlib import Path
 from typing import Any, Literal
 
 import pytest
 from playwright.sync_api import Error as PlaywrightError
 from playwright.sync_api import Page
+
+logger = logging.getLogger(__name__)
 
 CAPTURE_ENV = "DESIGN_SURFACE_CAPTURE"
 THEMES: tuple[Literal["light"], Literal["dark"]] = ("light", "dark")
@@ -84,6 +94,8 @@ THEMES: tuple[Literal["light"], Literal["dark"]] = ("light", "dark")
 _NAME_RE = re.compile(r"^[a-z0-9]+(?:[.-][a-z0-9]+)*$")
 # `surface(` as a call, not as the tail of `test_surface(`.
 _CALL_RE = re.compile(r"(?<!\w)surface\(")
+# How many helper calls deep the collection filter follows from a test; bounds the work per test.
+_MAX_HELPER_DEPTH = 4
 _PHONE_UA_RE = re.compile(r"Mobile|iPhone|Android")
 
 _SCRIPT_FILE = "script.js"
@@ -222,25 +234,97 @@ def _write_json(path: Path, payload: dict[str, Any]) -> None:
     path.write_bytes((json.dumps(payload, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode("utf-8"))
 
 
-def _mentions_surface(item: pytest.Item) -> bool | None:
-    """`True`/`False` for whether the test's source calls `surface(`; `None` when unreadable."""
-    function = getattr(item, "function", None)
-    if function is None:
-        return False
+def _is_repo_code(function: Any, root: Path) -> bool:
+    """Whether *function* is defined in the checkout's own code (not the stdlib or site-packages)."""
     try:
-        return bool(_CALL_RE.search(inspect.getsource(function)))
-    except (OSError, TypeError):
+        source_file = inspect.getsourcefile(function)
+    except TypeError:
+        return False
+    if not source_file:
+        return True  # defined in repo code but with no file behind it: let the caller see it is unreadable
+    path = Path(source_file).resolve()
+    installed = {Path(sysconfig.get_path(key)).resolve() for key in ("stdlib", "platstdlib", "purelib", "platlib")}
+    if any(path.is_relative_to(folder) for folder in installed):
+        return False
+    return path.is_relative_to(root)
+
+
+def _called_helpers(source: str, function: Any, owner: type | None) -> list[Any]:
+    """The functions a body calls that resolve through its module globals (or `self` / `cls`)."""
+    try:
+        tree = ast.parse(textwrap.dedent(source))
+    except SyntaxError:
+        return []
+    namespace = getattr(function, "__globals__", {})
+    found: list[Any] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        chain: list[str] = []
+        target = node.func
+        while isinstance(target, ast.Attribute):
+            chain.append(target.attr)
+            target = target.value
+        if not isinstance(target, ast.Name):
+            continue
+        base = owner if target.id in ("self", "cls") and owner is not None else namespace.get(target.id)
+        for attr in reversed(chain):
+            base = getattr(base, attr, None)
+        if inspect.isfunction(base) or inspect.ismethod(base):
+            found.append(inspect.unwrap(base))
+    return found
+
+
+def _reaches_surface(
+    function: Any, owner: type | None, root: Path, seen: set[Any], depth: int = 0
+) -> Literal["direct", "helper", "unreadable"] | None:
+    """How *function*'s source reaches `surface(`, or `None` when it provably does not."""
+    if function in seen:
         return None
+    seen.add(function)
+    try:
+        source = inspect.getsource(function)
+    except (OSError, TypeError):
+        return "unreadable"
+    if _CALL_RE.search(source):
+        return "direct"
+    if depth >= _MAX_HELPER_DEPTH:
+        return None
+    unknown = False
+    for helper in _called_helpers(source, function, owner):
+        if not _is_repo_code(helper, root):
+            continue
+        reached = _reaches_surface(helper, owner, root, seen, depth + 1)
+        if reached in ("direct", "helper"):
+            return "helper"
+        unknown = unknown or reached == "unreadable"
+    return "unreadable" if unknown else None
 
 
 def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
-    """In capture mode, deselect every test that never calls `surface(`."""
+    """In capture mode, deselect every test that never reaches `surface(`."""
     if not os.environ.get(CAPTURE_ENV):
         return
+    root = Path(getattr(config, "rootpath", None) or Path.cwd()).resolve()
     kept: list[pytest.Item] = []
     dropped: list[pytest.Item] = []
+    counts = {"direct": 0, "helper": 0, "unreadable": 0}
     for item in items:
-        (dropped if _mentions_surface(item) is False else kept).append(item)
+        function = getattr(item, "function", None)
+        reached = None if function is None else _reaches_surface(function, getattr(item, "cls", None), root, set())
+        if reached is None:
+            dropped.append(item)
+        else:
+            counts[reached] += 1
+            kept.append(item)
+    summary = (
+        f"surface capture: kept={len(kept)} (direct={counts['direct']} helper={counts['helper']} "
+        f"unreadable={counts['unreadable']}) deselected={len(dropped)}"
+    )
+    if kept:
+        logger.info("ℹ️ %s", summary)
+    else:
+        logger.warning("⚠️ %s — nothing will be captured", summary)
     if dropped:
         config.hook.pytest_deselected(items=dropped)
         items[:] = kept
