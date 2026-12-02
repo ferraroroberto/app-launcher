@@ -18,6 +18,11 @@ The one write is :func:`create_issue`, behind the Board's issue-filing route.
 Errors degrade, never break the board: a failed refresh keeps the previous
 snapshot's data and surfaces ``error`` so the UI can badge it.
 
+GitHub's secondary rate limits trip on bursts, so search calls run one at a
+time, :data:`SEARCH_GAP_SECONDS` apart. When one is refused anyway, the refresh
+stops asking, ``error`` says when the next read is, and
+:func:`backoff_seconds_left` holds the open Board's own refresh until then.
+
 The cache is process memory, so every webapp restart starts it empty with
 ``fetched_at: None`` — "never fetched", which is *not* "fetched, nothing
 open". Readers must consult ``fetched_at`` before counting the lists.
@@ -33,6 +38,7 @@ import subprocess
 import threading
 import urllib.parse
 from datetime import date, datetime, time, timedelta, timezone, tzinfo
+from time import monotonic, sleep
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from src.subprocess_flags import NO_WINDOW
@@ -51,12 +57,37 @@ _ISSUE_LIMIT = 100
 _OPEN_ISSUE_LIMIT = 1000
 _PR_LIMIT = 50
 
+#: The pause between one search call ending and the next one starting.
+SEARCH_GAP_SECONDS = 1.0
+#: How old the cache may get while a Board is open; also the shortest back-off.
+REFRESH_TTL_SECONDS = 300.0
+# The wait after a rate limit that names none: doubled while it keeps tripping.
+_BACKOFF_FIRST_SECONDS = 900.0
+_BACKOFF_MAX_SECONDS = 3600.0
+_SECONDARY_LIMIT = re.compile(r"secondary rate limit", re.IGNORECASE)
+# ``gh`` shows no response headers today; honoured if its text ever carries one.
+_RETRY_AFTER = re.compile(r"retry-after:?\s*(\d+)", re.IGNORECASE)
+_REQUEST_ID = re.compile(r"request ID\W+([0-9A-Fa-f]+(?::[0-9A-Fa-f]+)+)")
+
 # Fields common to issue and PR search rows.
 _SEARCH_FIELDS = "repository,number,title,url,updatedAt"
 
 
 class GhError(RuntimeError):
     """``gh`` missing, timed out, unauthenticated, or non-zero exit."""
+
+
+class GhRateLimited(GhError):
+    """GitHub refused a call for coming too fast (secondary limit or retry-after).
+
+    Its text is the short line a person reads; ``gh``'s own line is logged where
+    it is raised.
+    """
+
+    def __init__(self, retry_after: Optional[float], request_id: Optional[str]) -> None:
+        super().__init__("GitHub asked us to slow down")
+        self.retry_after = retry_after
+        self.request_id = request_id
 
 
 def _gh_argv() -> List[str]:
@@ -99,14 +130,46 @@ def _run_gh(
     except (OSError, subprocess.SubprocessError) as exc:
         raise GhError(f"gh {' '.join(args[:2])}: {exc}") from exc
     if proc.returncode != 0:
-        detail = (proc.stderr or proc.stdout or "").strip().splitlines()
+        output = (proc.stderr or proc.stdout or "").strip()
+        detail = output.splitlines()
         first = detail[0] if detail else "no output"
-        raise GhError(f"gh {' '.join(args[:2])} exited {proc.returncode}: {first}")
+        message = f"gh {' '.join(args[:2])} exited {proc.returncode}: {first}"
+        retry = _RETRY_AFTER.search(output)
+        if retry or _SECONDARY_LIMIT.search(output):
+            request = _REQUEST_ID.search(output)
+            logger.info("ℹ️ gh rate limited: %s", message)
+            raise GhRateLimited(
+                float(retry.group(1)) if retry else None, request.group(1) if request else None,
+            )
+        raise GhError(message)
     return proc.stdout
 
 
+_search_lock = threading.Lock()
+_last_search_ended: Optional[float] = None
+
+
+def _run_search(args: Sequence[str]) -> str:
+    """One search call at a time, each :data:`SEARCH_GAP_SECONDS` after the last.
+
+    A stand-in ``gh`` (:data:`GH_CMD_ENV`) never reaches GitHub, so it is not paced.
+    """
+    global _last_search_ended
+    if os.environ.get(GH_CMD_ENV, "").strip():
+        return _run_gh(args)
+    with _search_lock:
+        if _last_search_ended is not None:
+            wait = _last_search_ended + SEARCH_GAP_SECONDS - monotonic()
+            if wait > 0:
+                sleep(wait)
+        try:
+            return _run_gh(args)
+        finally:
+            _last_search_ended = monotonic()
+
+
 def _search_json(args: Sequence[str]) -> List[Dict[str, Any]]:
-    out = _run_gh(args)
+    out = _run_search(args)
     try:
         data = json.loads(out or "[]")
     except ValueError as exc:
@@ -383,6 +446,8 @@ def search_done_on(
     # proof state to claim either way.
     try:
         closers = search_merged_on(owner, day, tz)
+    except GhRateLimited:
+        raise
     except GhError as exc:
         logger.warning("⚠️ gh merged-PR search for %s failed: %s", day.isoformat(), exc)
         closers = {}
@@ -395,6 +460,8 @@ def search_done_on(
     ]
     try:
         extra = lookup_unpaired(owner, unpaired)
+    except GhRateLimited:
+        raise
     except GhError as exc:
         logger.warning("⚠️ gh PR lookup for %s failed: %s", day.isoformat(), exc)
         extra = {}
@@ -565,6 +632,40 @@ _cache: Dict[str, Any] = {
     "perf_closed": None,
     "error": None,
 }
+# ``monotonic`` time before which GitHub is not to be asked again, and the wait
+# this process last chose by itself (0 when the last read was not refused).
+_backoff_until = 0.0
+_backoff_step = 0.0
+
+
+def backoff_seconds_left() -> float:
+    """Seconds the open Board's own refresh still has to wait after a rate limit."""
+    with _lock:
+        return max(0.0, _backoff_until - monotonic())
+
+
+def _back_off(exc: GhRateLimited) -> str:
+    """Push the next read out and return the ``error`` line that says when it is."""
+    global _backoff_until, _backoff_step
+    with _lock:
+        if exc.retry_after is None:
+            _backoff_step = min(max(_backoff_step * 2, _BACKOFF_FIRST_SECONDS), _BACKOFF_MAX_SECONDS)
+            wait = _backoff_step
+        else:
+            wait = max(exc.retry_after, REFRESH_TTL_SECONDS)
+        _backoff_until = monotonic() + wait
+    next_read = f"{datetime.now().astimezone() + timedelta(seconds=wait):%H:%M}"
+    logger.info(
+        "ℹ️ gh rate limit: request id %s, backing off %d s (next read %s)",
+        exc.request_id or "unknown", wait, next_read,
+    )
+    return f"{exc}; next read at {next_read}"
+
+
+def _clear_back_off() -> None:
+    global _backoff_until, _backoff_step
+    with _lock:
+        _backoff_until = _backoff_step = 0.0
 
 
 def create_issue(owner: str, repo: str, title: str, body: str) -> str:
@@ -684,7 +785,7 @@ def snapshot() -> Dict[str, Any]:
 def refresh(owner: str) -> Dict[str, Any]:
     """Run the ``gh`` searches now and replace the cache.
 
-    Subprocess-heavy (three ``gh`` calls), so no poll waits on it. Two callers:
+    Subprocess-heavy (several paced ``gh`` calls), so no poll waits on it. Two callers:
     the Board's ↻ tap (``POST /api/board/github/refresh``) and the view refresh
     (:func:`src.board.view_refresh.refresh_all`), which a visible Board's
     ``GET /api/board`` poll starts in a background thread, TTL-gated. On
@@ -696,6 +797,7 @@ def refresh(owner: str) -> Dict[str, Any]:
     ``error: None`` behind, so the next reader saw no trace of it.
     """
     fetched_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
+    limited: Optional[GhRateLimited] = None
     try:
         # One search: the Board places the records in their own folded
         # bucket, counted in the Backlog total.
@@ -710,17 +812,26 @@ def refresh(owner: str) -> Dict[str, Any]:
         except GhError as exc:
             logger.warning("⚠️ gh perf-review search failed: %s", exc)
             perf_closed = None
+            # The last call: what was read stands, and the next read still waits.
+            limited = exc if isinstance(exc, GhRateLimited) else None
+    except GhRateLimited as exc:
+        return _record_error(_back_off(exc))
     except GhError as exc:
         logger.warning("⚠️ gh refresh failed: %s", exc)
         return _record_error(str(exc))
     except Exception as exc:
         logger.exception("❌ gh refresh failed unexpectedly")
         return _record_error(f"refresh failed unexpectedly: {type(exc).__name__}: {exc}")
+    error: Optional[str] = None
+    if limited:
+        error = _back_off(limited)
+    else:
+        _clear_back_off()
     with _lock:
         _cache.update(
             fetched_at=fetched_at, issues=issues, records=records,
             truncated=len(rows) >= _OPEN_ISSUE_LIMIT, prs=prs, done=done,
-            perf_closed=perf_closed, error=None,
+            perf_closed=perf_closed, error=error,
         )
         logger.info(
             "✅ gh refresh: %d open issues (%d records), %d PRs, %d done today",
@@ -737,7 +848,10 @@ def _record_error(error: str) -> Dict[str, Any]:
 
 
 def reset_cache() -> None:
-    """Test helper — restore the pristine empty cache."""
+    """Test helper — restore the pristine empty cache, with no back-off or pacing."""
+    global _last_search_ended
+    _clear_back_off()
+    _last_search_ended = None
     with _lock:
         _cache.update(
             fetched_at=None, issues=[], records=[], truncated=False, prs=[], done=[],

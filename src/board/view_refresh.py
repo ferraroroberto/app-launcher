@@ -12,7 +12,9 @@ no refresh runs while nobody looks.
 Single flight: a refresh already running starts no second one. One attempt
 per TTL: a failed refresh keeps the cache's older stamp (the Board labels it
 with the error), and the next attempt waits out the TTL instead of retrying
-on every 5 s poll.
+on every 5 s poll. After a GitHub rate limit it waits out the longer back-off
+(:func:`src.clients.github.backoff_seconds_left`). The searches start once the
+side sweeps are done, so the two are not one burst.
 """
 
 from __future__ import annotations
@@ -31,7 +33,9 @@ from src.clients import github as github_client
 logger = logging.getLogger(__name__)
 
 #: How old the GitHub cache may get while a Board is open.
-REFRESH_TTL_SECONDS = 300.0
+REFRESH_TTL_SECONDS = github_client.REFRESH_TTL_SECONDS
+#: The longest the searches wait for the side sweeps; a wedged one never starves the Board.
+SIDE_SWEEP_WAIT_SECONDS = 60.0
 #: The request header the Board's poll sends from a visible Board tab.
 VIEW_HEADER = "X-Board-View"
 
@@ -105,18 +109,30 @@ def start_side_sweeps(cfg: Any) -> None:
     )
 
 
+def _wait_for_side_sweeps() -> None:
+    deadline = time.monotonic() + SIDE_SWEEP_WAIT_SECONDS
+    for sweep in (owner_checks, ci_runs):
+        if not sweep.join_refresh(max(0.0, deadline - time.monotonic())):
+            logger.info("ℹ️ Board view refresh: %s still sweeping, searching anyway", sweep.__name__)
+
+
 def refresh_all(cfg: Any) -> None:
     """The open Board's refresh: the side sweeps, then the ``gh`` searches."""
     start_side_sweeps(cfg)
+    _wait_for_side_sweeps()
     github_client.refresh(cfg.github_owner)
 
 
 def on_view(state: Any, cfg: Any) -> bool:
     """A visible Board polled: start the refresh if due; ``True`` when it started.
 
+    Nothing is due while GitHub's rate-limit back-off runs.
+
     The gate lives on ``state`` (the app's ``app.state``), so each app
     instance, and so each test's app, has its own.
     """
+    if github_client.backoff_seconds_left() > 0:
+        return False
     gate = getattr(state, "board_view_refresh", None)
     if gate is None:
         gate = state.board_view_refresh = ViewRefresh()

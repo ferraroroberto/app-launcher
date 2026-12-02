@@ -113,6 +113,7 @@ _cache: Dict[str, Any] = {
     "refreshing": False,
 }
 _last_refresh_started: Optional[float] = None
+_refresh_thread: Optional[threading.Thread] = None
 # ref -> monotonic time it was cleared from here.
 _cleared: Dict[str, float] = {}
 # ref -> (monotonic time read, (section title, quoted lines) or None for "the issue has none").
@@ -368,7 +369,7 @@ def start_refresh(
     fleet_config_dir: str, github_owner: str = "", *, now: Optional[float] = None
 ) -> bool:
     """Refresh in a background thread unless one runs or ran within the cooldown."""
-    global _last_refresh_started
+    global _last_refresh_started, _refresh_thread
     tick = time.monotonic() if now is None else now
     with _lock:
         if _cache["refreshing"]:
@@ -377,10 +378,21 @@ def start_refresh(
             return False
         _cache["refreshing"] = True
         _last_refresh_started = tick
-    threading.Thread(
+    thread = threading.Thread(
         target=refresh, args=(fleet_config_dir, github_owner), name="owner-checks-refresh", daemon=True
-    ).start()
+    )
+    thread.start()
+    _refresh_thread = thread
     return True
+
+
+def join_refresh(timeout: float) -> bool:
+    """Wait for the background refresh; ``False`` when it still runs after ``timeout``."""
+    thread = _refresh_thread
+    if thread is None:
+        return True
+    thread.join(timeout)
+    return not thread.is_alive()
 
 
 def _recently_cleared(ref: str, tick: float) -> bool:
