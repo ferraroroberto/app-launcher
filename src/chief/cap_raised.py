@@ -8,7 +8,8 @@ for it like any pending event; nothing here rings it directly. The file format
 in fleet-config ``docs/chief-mailbox.md`` is the whole interface; nothing here
 imports from fleet-config.
 
-A lowered or unchanged save frees nothing and writes nothing. No chief-live
+A lowered or unchanged save frees nothing and writes nothing, and neither does
+a scope switch while the cap is 0. No chief-live
 check: an event written while no chief runs is dropped by the readers past
 their TTL. Non-canonical instances (a disposable gate webapp, a worktree)
 never write the real mailbox. Best-effort: a failed write is logged and
@@ -41,9 +42,10 @@ _SCOPE_CHIEF = "chief"
 def frees_slots(
     old_cap: int, new_cap: int, old_scope: str, new_scope: str
 ) -> bool:
-    """Whether the change leaves the chief more room than before."""
+    """Whether the change leaves the chief more room than before. A cap of 0
+    has no slot for a scope switch to free."""
     return new_cap > old_cap or (
-        old_scope == _SCOPE_ALL and new_scope == _SCOPE_CHIEF
+        new_cap > 0 and old_scope == _SCOPE_ALL and new_scope == _SCOPE_CHIEF
     )
 
 

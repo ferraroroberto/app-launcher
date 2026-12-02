@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from src.webapp_config import load_webapp_config
+
 
 class TestChiefAutoCompactThreshold:
     """#1298: the chief's auto-compact threshold (fleet-config#1052), set in
@@ -214,7 +216,7 @@ class TestChiefSettings:
     @pytest.mark.parametrize("bad", [
         {"model": "haiku"},
         {"model": "gpt5.6"},
-        {"worker_cap": 0},
+        {"worker_cap": -1},
         {"worker_cap": 99},
         {"worker_cap": "lots"},
         {"worker_cap_scope": "everyone"},
@@ -226,6 +228,19 @@ class TestChiefSettings:
         assert client.put(
             "/api/board/chief/settings", json=bad
         ).status_code == 400
+
+    def test_put_accepts_cap_zero_and_reads_it_back(self, webapp_client, _bypass_gate):
+        """0 is the ad-hoc chief: it survives the save, a reload from disk and
+        every read the Settings sheet and the /chief skill make."""
+        client, _, _ = webapp_client
+        resp = client.put("/api/board/chief/settings", json={"worker_cap": 0})
+        assert resp.status_code == 200
+        assert resp.json()["settings"]["worker_cap"] == 0
+        assert load_webapp_config().chief_worker_cap == 0
+        assert client.get(
+            "/api/board/chief/settings"
+        ).json()["settings"]["worker_cap"] == 0
+        assert client.get("/api/config").json()["chief_worker_cap"] == 0
 
     def test_put_accepts_raised_ceiling(self, webapp_client, _bypass_gate):
         """#547: the ceiling was raised 8 -> 10 on direct request; 10 must

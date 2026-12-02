@@ -489,7 +489,7 @@ class TestPatchConfig:
         body = client.get("/api/config").json()
         assert body["chief_model"] == app.state.webapp_config.chief_model
         assert body["chief_worker_cap"] == app.state.webapp_config.chief_worker_cap
-        assert (body["chief_worker_cap_min"], body["chief_worker_cap_max"]) == (1, 10)
+        assert (body["chief_worker_cap_min"], body["chief_worker_cap_max"]) == (0, 10)
 
         # What a PUT /api/board/chief/settings stores (that route is
         # passkey-gated, covered in tests/api/chief/).

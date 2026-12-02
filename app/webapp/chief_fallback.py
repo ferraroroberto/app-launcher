@@ -14,7 +14,7 @@ so it rings once with the doorbell's own line. It rings when either holds:
   worker cap minus the live worker sessions, counted as the chief's own rails
   count them (alive, not external, not the chief, not a Telegram channel
   session, and under the ``chief`` cap scope only the sessions in the
-  chief-managed registry).
+  chief-managed registry). A cap of 0 never has a free slot.
 
 It keeps the doorbell's safety: never while the chief is mid-turn, at a
 picker or with a half-typed message in its composer. One exception: a

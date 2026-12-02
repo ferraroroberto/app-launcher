@@ -280,7 +280,7 @@ def test_a_stopped_chief_row_offers_start_and_resume_in_its_menu(
         body = route.fetch().json()
         body.update(
             chief_model="fable", chief_worker_cap=2,
-            chief_worker_cap_min=1, chief_worker_cap_max=10,
+            chief_worker_cap_min=0, chief_worker_cap_max=10,
         )
         route.fulfill(
             status=200, content_type="application/json", body=_json.dumps(body),

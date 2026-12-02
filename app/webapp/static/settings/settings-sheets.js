@@ -250,8 +250,9 @@ export function renderSettingsValues() {
   Object.keys(AGENT_SUMMARY).forEach(function (id) {
     setValue('agent-' + id, cfg[id] ? AGENT_SUMMARY[id](cfg[id]) : '');
   });
-  const cap = Number(cfg.chief_worker_cap) || 0;
-  setValue('chief', joined([capitalise(cfg.chief_model), cap ? plural(cap, 'worker', 'workers') : '']));
+  // 0 is a real cap, so only a missing value leaves the count out.
+  const cap = cfg.chief_worker_cap;
+  setValue('chief', joined([capitalise(cfg.chief_model), cap != null ? plural(cap, 'worker', 'workers') : '']));
   const folders = [cfg.projects_dir, cfg.apps_scan_root, cfg.life_os_dir, cfg.fleet_config_dir]
     .filter(function (v) { return v && String(v).trim(); }).length;
   setValue('folders', folders + ' set');
@@ -498,7 +499,8 @@ function renderChiefFields(cfg) {
   if (cfg.chief_worker_cap_max != null) cap.max = cfg.chief_worker_cap_max;
   if (els.chiefWorkerCapHelp && cfg.chief_worker_cap_min != null && cfg.chief_worker_cap_max != null) {
     els.chiefWorkerCapHelp.textContent = 'The only limit on how many workers the chief runs at once, from '
-      + cfg.chief_worker_cap_min + ' to ' + cfg.chief_worker_cap_max + '.';
+      + cfg.chief_worker_cap_min + ' to ' + cfg.chief_worker_cap_max
+      + '. 0: the chief starts no lanes on its own.';
   }
   if (cap !== document.activeElement && cfg.chief_worker_cap != null) {
     cap.value = String(cfg.chief_worker_cap);

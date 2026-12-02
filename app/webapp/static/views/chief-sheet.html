@@ -30,7 +30,7 @@
             <span>Worker cap</span>
             <input id="chiefWorkerCap" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="chiefWorkerCapHelp">
           </label>
-          <p id="chiefWorkerCapHelp" class="field-help">The only limit on how many workers the chief runs at once.</p>
+          <p id="chiefWorkerCapHelp" class="field-help">The only limit on how many workers the chief runs at once. 0: the chief starts no lanes on its own.</p>
           <div class="row">
             <span>Count only chief-dispatched sessions</span>
             <button data-track="chief.worker-cap-scope" type="button" id="chiefWorkerCapScopeToggle" class="toggle" role="switch" aria-checked="true" aria-label="Count only chief-dispatched sessions" aria-describedby="chiefWorkerCapScopeHelp" title="Choose which sessions the worker cap counts"><span class="knob"></span><span class="toggle-label">ON</span></button>
@@ -126,7 +126,7 @@
             <li>It types only into a chief idle at its prompt with nothing half-typed, and its line carries no data. A chief that says it is working but has printed nothing for 10 minutes counts as idle.</li>
             <li>The fallback check looks every 30 seconds.</li>
             <li>A message sent to a worker is resent only when its conversation shows it never arrived, and never after every send failed, because a repeated message could run a merge twice.</li>
-            <li>One live session per repo. The chief itself never counts against the worker cap (1 to 10).</li>
+            <li>One live session per repo. The chief itself never counts against the worker cap (0 to 10).</li>
             <li>A yolo start needs an explicit confirmation.</li>
             <li>One session per Telegram bot.</li>
             <li>A chief restart waits up to 8 seconds for the old chief to quit, so two chiefs never run.</li>
