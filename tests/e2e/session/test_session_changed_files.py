@@ -302,7 +302,7 @@ def _assert_a_slow_read_from_an_earlier_open_is_dropped(page: Page) -> None:
     second open's both carry seq 1: the first's answer, held on the wire while
     the panel is closed and opened again, must not be drawn in the second."""
     stale = {**_FILES, "counts": {"additions": 1, "deletions": 0}, "files": [
-        {"path": "stale_first_open.py", "key": "E:/work/proj/stale.py", "status": "A",
+        {"path": "stale_first_open.py", "key": "stale-first-open-key", "status": "A",
          "additions": 1, "deletions": 0, "steps": 1}]}
     held: list = []
 
