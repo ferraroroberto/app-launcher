@@ -138,6 +138,15 @@ def test_free_slots_with_queued_rows_ring_once():
     assert Fallback().decide(full, 30, 0.0)[0] == "nothing waiting"
 
 
+def test_cap_zero_has_no_free_slot_to_ring_about(tmp_path):
+    for scope in ("chief", "all"):
+        slots = fb.free_slots(
+            _cfg(tmp_path, chief_worker_cap=0, chief_worker_cap_scope=scope), [], "chief-sid")
+        assert slots == 0
+        facts = Facts(oldest_age=None, queued=2, free_slots=slots, chief=_chief())
+        assert Fallback().decide(facts, 30, 0.0) == ("nothing waiting", None)
+
+
 def test_it_keeps_the_doorbell_safety():
     waiting = dict(oldest_age=40 * MIN, queued=0)
     assert Fallback().decide(Facts(**waiting, chief=_chief(status="working")), 30, 0.0)[0] \

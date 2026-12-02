@@ -83,7 +83,8 @@ MAX_LARGE_UPLOAD_MAX_MB = 10240
 # The standing conversational orchestrator the Board's chat mode talks to.
 # `chief_model` must be a dispatchable Claude tier; the worker cap is read
 # by the /chief skill over loopback as its dispatch rail — it caps how many
-# worker sessions the chief may have running at once. The
+# worker sessions the chief may have running at once; 0 means it starts none on
+# its own, for a machine with no planned batch. The
 # daily-respawn setting is retired: fleet-config shipped compact-and-continue
 # (chief hands its own handover log back to itself on every session start),
 # so an unattended daily respawn would now discard a live batch's context
@@ -93,7 +94,7 @@ MAX_LARGE_UPLOAD_MAX_MB = 10240
 VALID_CHIEF_MODELS = available_values(CLAUDE_MODEL_SPECS)
 DEFAULT_CHIEF_MODEL = "fable"
 DEFAULT_CHIEF_WORKER_CAP = 3
-MIN_CHIEF_WORKER_CAP = 1
+MIN_CHIEF_WORKER_CAP = 0
 MAX_CHIEF_WORKER_CAP = 10
 # What the worker cap counts: "chief" = only sessions the chief dispatched,
 # "all" = every live session but the chief's and the telegram: channels.

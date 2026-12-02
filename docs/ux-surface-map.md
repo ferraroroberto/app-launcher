@@ -2026,7 +2026,7 @@ flowchart LR
   - Settings › Agents › Chief
   - Chief settings in the chief's row menu
 - **Holds:**
-  - the chief's model and the worker cap
+  - the chief's model and the worker cap, 0 to 10 (0: the chief starts no lanes on its own)
   - Count only chief-dispatched sessions
   - Automations, one switch each: Doorbell, Auto-drain queue, Chief job failures, Chief CI failures, Job self-heal, Weekly proposals, Grok Bot and Grok auto-switch
   - Fallback check (minutes, 0 = off): the launcher's backup wake for the chief

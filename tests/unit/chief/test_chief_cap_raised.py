@@ -64,7 +64,20 @@ class TestPublish:
         cap_raised.publish_cap_raised(_cfg(inbox, 2), _cfg(inbox, 3))
         assert count_pending(inbox, int(time.time() * 1000)) == 1
 
-    @pytest.mark.parametrize("old,new", [(3, 2), (3, 3)])
+    def test_a_raise_from_zero_writes_one_event(self, tmp_path, canonical):
+        inbox = tmp_path / "chief-inbox"
+        cap_raised.publish_cap_raised(_cfg(inbox, 0), _cfg(inbox, 2))
+        (event,) = _events(inbox)
+        assert (event["old"], event["new"]) == (0, 2)
+
+    def test_a_scope_switch_at_cap_zero_writes_nothing(self, tmp_path, canonical):
+        inbox = tmp_path / "chief-inbox"
+        assert cap_raised.publish_cap_raised(
+            _cfg(inbox, 0, "all"), _cfg(inbox, 0, "chief")
+        ) is None
+        assert _events(inbox) == []
+
+    @pytest.mark.parametrize("old,new", [(3, 2), (3, 3), (3, 0)])
     def test_a_lowered_or_unchanged_cap_writes_nothing(
         self, tmp_path, canonical, old, new
     ):
