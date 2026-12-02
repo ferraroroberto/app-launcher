@@ -308,6 +308,10 @@
   border-color: var(--accent-border-soft);
   border-radius: var(--radius-md);
 }
+/* The tint lifts the background, so the muted description drops under 4.5:1
+   on it: there it takes the prompt bubble's text colour. */
+.tr-ask-opt[aria-pressed="true"] .tr-ask-desc,
+.tr-ask-opt--picked .tr-ask-desc { color: var(--fg); }
 .tr-ask-opt[aria-pressed="true"] .tr-ask-mark,
 .tr-ask-opt--picked .tr-ask-mark { visibility: visible; }
 .tr-ask-opt--picked .tr-ask-num,
