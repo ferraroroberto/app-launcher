@@ -2,7 +2,9 @@
 
 The session list and the Board paint what this device last saw before any
 request goes out (``static/shared/boot-snapshot.js``), so a server whose every
-read hangs still shows both lists. And a reload on the Board tab reads the
+read hangs still shows both lists. With nothing to paint, the Board says it is
+loading (never every lane at 0) and, past its read budget, that it did not
+load. And a reload on the Board tab reads the
 Board at boot rather than on its first 5 s poll.
 """
 
@@ -14,6 +16,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e import _fake_clock as fake_clock
 from tests.e2e.board._support import _board_payload, _mock_board
 
 pytestmark = pytest.mark.smoke
@@ -57,38 +60,67 @@ _SPY_FIRST_BOARD_READ = """(() => {
 })();"""
 
 
-def _seed(key: str, body: dict) -> str:
-    """Init script writing one last-known snapshot, stamped with the page clock."""
-    return (
-        "localStorage.setItem(" + _json.dumps("app-launcher.snapshot.v1." + key)
-        + ", JSON.stringify({at: Date.now(), body: " + _json.dumps(body) + "}));"
-    )
+def _seed_now(page: Page, key: str, body: dict) -> None:
+    """Write one last-known snapshot from inside the page, stamped with its clock."""
+    page.evaluate(
+        "([k, b]) => localStorage.setItem(k, JSON.stringify({at: Date.now(), body: b}))",
+        ["app-launcher.snapshot.v1." + key, body])
 
 
-def test_first_load_draws_last_known_lists_while_every_read_hangs(
+def test_first_load_shows_not_loaded_then_draws_last_known_lists_while_reads_hang(
     authed_page: Page, base_url: str
 ) -> None:
-    held = []
+    page = authed_page
+    fake_clock.install(page)
     # Stubs the gh-refresh POST so nothing reaches the real server's gh.
-    _mock_board(authed_page)
-    authed_page.route(_HUNG, lambda route: held.append(route))
-    authed_page.add_init_script("localStorage.setItem('app-launcher.tab', 'board');")
-    authed_page.add_init_script(_SPY_FIRST_BOARD_READ)
-    authed_page.add_init_script(_seed("sessions", {"sessions": [_SNAPSHOT_SESSION]}))
-    authed_page.add_init_script(
-        _seed("board", {"board": _board_payload(), "plan": {"state": "empty"}}))
+    _mock_board(page)
+    held: list = []
+    answer = {"hang": True}
+
+    def board_route(route) -> None:
+        if answer["hang"]:
+            held.append(route)
+        else:
+            route.fulfill(status=200, content_type="application/json",
+                          body=_json.dumps(_board_payload()))
+
+    page.route(re.compile(r".*/api/board(?:\?.*)?$"), board_route)
+    page.add_init_script("localStorage.setItem('app-launcher.tab', 'board');")
+    page.add_init_script(_SPY_FIRST_BOARD_READ)
     try:
-        authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
-        # Nothing has answered, so both lists came from their snapshots.
-        expect(authed_page.locator("#boardColumns")).to_be_visible()
-        expect(authed_page.locator("#boardColumns")).to_contain_text("chunk merge fix")
-        expect(authed_page.locator("#boardFetchState")).to_be_hidden()
-        expect(authed_page.locator('#sessionsList [data-session-id="s-snapshot"]')).to_contain_text(
+        # Nothing cached and the Board read hangs: the lanes' placeholder
+        # counts never show as zeros, and past the budget it says so.
+        page.goto(f"{base_url}/", wait_until="domcontentloaded")
+        state = page.locator("#boardFetchState")
+        expect(state).to_have_attribute("data-state", "loading")
+        expect(page.locator("#boardColumns")).to_be_hidden()
+        expect(page.locator(".board-count:visible")).to_have_count(0)
+        fake_clock.advance(page, 20_000)
+        expect(state).to_have_attribute("data-state", "error")
+        expect(state.locator(".empty-state-message")).to_have_text("Could not load the Board.")
+        expect(page.locator("#boardColumns")).to_be_hidden()
+
+        # A good read after the failure restores the real lanes (and saves
+        # the snapshot the reload below paints from).
+        answer["hang"] = False
+        state.locator(".async-retry").click()
+        expect(state).to_be_hidden()
+        expect(page.locator("#boardColumns")).to_contain_text("chunk merge fix")
+
+        # Every read hangs on reload: both lists come from their snapshots.
+        _seed_now(page, "sessions", {"sessions": [_SNAPSHOT_SESSION]})
+        page.route(_HUNG, lambda route: held.append(route))
+        count_before = len(held)
+        page.reload(wait_until="domcontentloaded")
+        expect(page.locator("#boardColumns")).to_be_visible()
+        expect(page.locator("#boardColumns")).to_contain_text("chunk merge fix")
+        expect(state).to_be_hidden()
+        expect(page.locator('#sessionsList [data-session-id="s-snapshot"]')).to_contain_text(
             "Last known session")
         # The live Board read went out at boot, not on the first poll tick.
-        authed_page.wait_for_function("() => window.__firstBoardReadByPoll !== null")
-        assert authed_page.evaluate("() => window.__firstBoardReadByPoll") is False
-        assert held, "the hung reads never went out"
+        page.wait_for_function("() => window.__firstBoardReadByPoll !== null")
+        assert page.evaluate("() => window.__firstBoardReadByPoll") is False
+        assert len(held) > count_before, "the hung reads never went out"
     finally:
         for route in held:
             try:

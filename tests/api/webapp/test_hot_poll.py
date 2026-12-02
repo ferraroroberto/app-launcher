@@ -205,3 +205,29 @@ def test_a_slow_step_is_named_in_the_breadcrumb(caplog, monkeypatch):
     with caplog.at_level(logging.INFO, logger=_SLOW_LOGGER):
         asyncio.run(poll.get(build))
     assert "slow step: GET /x read_thing took" in caplog.text
+
+
+def test_a_failed_build_is_logged_with_its_cause(caplog):
+    poll = hot_poll.HotPoll("GET /x", deadline_s=5.0)
+
+    async def bad(_steps):
+        raise RuntimeError("session-host read refused")
+
+    with caplog.at_level(logging.INFO, logger=_SLOW_LOGGER):
+        with pytest.raises(RuntimeError):
+            asyncio.run(poll.get(bad))
+    assert "GET /x build failed: RuntimeError: session-host read refused" in caplog.text
+
+
+def test_a_first_build_past_the_deadline_names_its_step(caplog):
+    poll = hot_poll.HotPoll("GET /x", deadline_s=0.05)
+
+    async def build(steps):
+        await steps.run("read_thing", time.sleep, 0.3)
+        return {"ok": 1}
+
+    with caplog.at_level(logging.INFO, logger=_SLOW_LOGGER):
+        body = asyncio.run(poll.get(build))
+    assert body["ok"] == 1, "the first caller still gets the build"
+    assert "GET /x has no payload yet: first build still running" in caplog.text
+    assert "read_thing" in caplog.text

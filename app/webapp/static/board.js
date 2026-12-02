@@ -84,6 +84,7 @@ import { pollIdeas, renderIdeas, wireIdeas } from './board/ideas-card.js';
 import { pollJournal, wireJournal } from './board/chief-journal.js';
 import { syncFoldAll, wireFoldAll } from './board/fold-all.js';
 import { singleFlight } from './_vendored/poll/poll.js';
+import { budgetedJsonApi } from './board/board-read.js';
 import {
   bucketChipEls, bucketNodes, hasBuckets, notPlannedCount,
 } from './board/backlog-buckets.js';
@@ -839,6 +840,8 @@ async function readBoard() {
   // open drawer's node instead, so a poll can't wipe a reply being typed.
   if (state.tab !== 'board') return;
   if (!state.board) setAsyncState(els.boardFetchState, 'loading', { message: 'Reading the Board…' });
+  // The lanes' markup counts read 0: hidden until a Board has been read.
+  if (!state.board && els.boardColumns) els.boardColumns.hidden = true;
   const editSeq = boardEditSeq;
   // The chief's plan rides the same poll. Its failure is the card's
   // own quiet note, never the Board's error.
@@ -847,8 +850,8 @@ async function readBoard() {
     // A visible page's poll is a view: the server keeps the GitHub cache
     // within its TTL for every open tab at once. A hidden page never asks.
     [board, plan] = await Promise.all([
-      jsonApi('/api/board', document.hidden ? undefined : { headers: { 'X-Board-View': '1' } }),
-      jsonApi('/api/board/chief-plan').catch(function () { return { state: 'unavailable' }; }),
+      budgetedJsonApi('/api/board', document.hidden ? undefined : { headers: { 'X-Board-View': '1' } }),
+      budgetedJsonApi('/api/board/chief-plan').catch(function () { return { state: 'unavailable' }; }),
     ]);
   } catch (exc) {
     // A failed first read replaces the lanes, which would only show zeros;
