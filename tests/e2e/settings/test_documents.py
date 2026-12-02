@@ -334,7 +334,8 @@ def test_documents_list_states_a_failed_read_github_and_the_chief_directive(
     """One page through the group's other states, each step leaving the next
     one's start: no documents hides the group and an unread list says so with
     Retry; a document that cannot be read says why and Retry works; Open on
-    GitHub opens the page and hides without a remote; and the Chief sheet
+    GitHub opens the page and hides without a remote; the list groups by
+    section with the Chief folded; and the Chief sheet
     opens the Grok Bot directive and copies the raw file."""
     page = authed_page
     # iOS and Playwright's WebKit gate the real clipboard; the contract here is
@@ -344,6 +345,8 @@ def test_documents_list_states_a_failed_read_github_and_the_chief_directive(
         "Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {"
         " writeText: t => { window.__copied.push(t); return Promise.resolve(); } } });"
     )
+    _assert_the_list_groups_by_section_with_the_chief_folded(page, base_url)
+    page.unroute_all()
     _assert_no_documents_hide_the_group_and_an_unread_list_says_so(page, base_url)
     _assert_a_document_that_cannot_be_read_says_why_and_retry_works(page)
     _assert_open_on_github_opens_the_page_and_hides_without_a_remote(page)
@@ -373,3 +376,35 @@ def test_changed_files_preview_draws_the_same_diagrams(authed_page: Page, base_u
     expect(viewer.locator(".md-diagram svg")).to_have_count(1)
     expect(viewer.locator(".md-diagram-note")).to_have_text("Diagram couldn't be drawn")
     expect(viewer.locator("h1")).to_have_text("Sample guide")
+
+
+def _assert_the_list_groups_by_section_with_the_chief_folded(page: Page, base_url: str) -> None:
+    """The server sends rows in section order; the page groups them under their
+    names, folds the Chief with its count, keeps a fold the owner opened across
+    the next read, and shows a row with no section under Other."""
+    _mock_documents(page, listing=[
+        {"id": "start", "title": "Start doc", "repo": "alpha-repo", "section": "Start here",
+         "updated": "2020-01-01T00:00:00+00:00"},
+        {"id": "c1", "title": "Chief one", "repo": "beta-repo", "section": "Chief",
+         "updated": "2020-01-01T00:00:00+00:00"},
+        {"id": "c2", "title": "Chief two", "repo": "beta-repo", "section": "Chief",
+         "updated": "2020-01-01T00:00:00+00:00"},
+        {"id": "loose", "title": "Loose doc", "repo": "beta-repo", "updated": None},
+    ])
+    page.goto(base_url, wait_until="domcontentloaded")
+    open_settings(page)
+    names = page.locator("#documentsGroup > .settings-overline, #documentsGroup .collapse-title")
+    expect(names).to_have_text(["Start here", "Chief", "Other"])
+    fold = page.locator("#documentsGroup details[data-section='Chief']")
+    expect(fold).not_to_have_attribute("open", "")
+    expect(fold.locator(".collapse-count")).to_have_text("2")
+    expect(page.locator("#documentsGroup [data-doc-id='c1']")).to_be_hidden()
+    expect(page.locator("#documentsGroup [data-doc-id='start']")).to_be_visible()
+    expect(page.locator("#documentsGroup [data-doc-id='loose']")).to_be_visible()
+
+    fold.locator("summary").click()
+    expect(page.locator("#documentsGroup [data-doc-id='c1']")).to_be_visible()
+    # Another visit to Settings reads the list again; the open fold stays open.
+    with page.expect_response(re.compile(r".*/api/documents$")):
+        page.evaluate("document.dispatchEvent(new CustomEvent('launcher:tab', {detail: {tab: 'settings'}}))")
+    expect(page.locator("#documentsGroup [data-doc-id='c1']")).to_be_visible()

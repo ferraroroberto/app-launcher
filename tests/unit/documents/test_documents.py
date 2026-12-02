@@ -93,6 +93,17 @@ class TestParse:
         rows = [_row(), _row(title="Other")]
         assert [d.title for d in documents.parse_documents(rows)] == ["Guide"]
 
+    def test_a_known_section_is_kept_and_a_missing_one_is_other(self):
+        rows = [_row(section="Chief"), _row(id="b", title="B"), _row(id="c", title="C", section=" Start here ")]
+        assert [d.section for d in documents.parse_documents(rows)] == ["Chief", "Other", "Start here"]
+
+    @pytest.mark.parametrize("bad", ["Nonsense", "", 7, ["Chief"]])
+    def test_a_bad_section_is_dropped_with_a_warning_and_the_row_stays(self, bad, caplog):
+        with caplog.at_level("WARNING"):
+            rows = documents.parse_documents([_row(section=bad)])
+        assert [(d.id, d.section) for d in rows] == [("guide", "Other")]
+        assert "section" in caplog.text
+
     def test_a_non_list_is_empty(self):
         assert documents.parse_documents(None) == []
         assert documents.parse_documents({"id": "guide"}) == []
@@ -211,12 +222,28 @@ class TestRead:
         assert exc.value.kind == "outside"
 
 
+def test_listing_is_in_section_order_and_keeps_the_configured_order_within_one(fleet):
+    rows = documents.parse_documents([
+        _row(id="o1", title="O1"),
+        _row(id="f1", title="F1", section="Fleet"),
+        _row(id="c1", title="C1", section="Chief"),
+        _row(id="s1", title="S1", section="Start here"),
+        _row(id="c2", title="C2", section="Chief"),
+        _row(id="t1", title="T1", section="This app"),
+    ])
+    listed = documents.list_documents(str(fleet), rows)
+    assert [(r["id"], r["section"]) for r in listed] == [
+        ("s1", "Start here"), ("t1", "This app"), ("c1", "Chief"), ("c2", "Chief"),
+        ("f1", "Fleet"), ("o1", "Other"),
+    ]
+
+
 def test_listing_marks_an_unreadable_file_without_dropping_the_row(fleet):
     docs = documents.parse_documents([_row(), _row(id="gone", title="Gone", path="docs/gone.md")])
     rows = documents.list_documents(str(fleet), docs)
     assert [r["id"] for r in rows] == ["guide", "gone"]
     assert rows[0]["updated"] and rows[1]["updated"] is None
-    assert set(rows[0]) == {"id", "title", "repo", "updated"}
+    assert set(rows[0]) == {"id", "title", "repo", "section", "updated"}
 
 
 def test_relative_links_resolve_to_listed_documents_only():

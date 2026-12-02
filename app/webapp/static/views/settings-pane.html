@@ -36,11 +36,12 @@
 
       <!-- Documents: the fleet's sources of truth, read here. documents.js
            clones one row per configured document from the template (so the
-           row carries one constant tracking id, not one per document) and
-           hides the whole group when none is configured. -->
+           row carries one constant tracking id, not one per document), groups
+           the rows under their section (the Chief's folded) and hides the
+           whole group when none is configured. -->
       <div id="documentsSection" hidden>
         <h2 class="settings-overline">Documents</h2>
-        <div id="documentsGroup" class="card settings-group"></div>
+        <div id="documentsGroup" class="documents-groups"></div>
         <div id="documentsError" class="card settings-group" hidden>
           <div class="settings-row">
             <span class="settings-row-label muted">Couldn't read the documents list</span>
