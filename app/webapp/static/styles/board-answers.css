@@ -1,7 +1,5 @@
-/* The chief's answer sheet: the modal shell, full-screen on the
-   phone. Each question borrows the transcript AskUserQuestion card's parts
-   (.tr-ask-*), so options, marks and the Other field look as they do in
-   Chat — but as a flat list row on the modal's top hairline (design.md
+/* The chief's answer sheet, full-screen on the phone. Each question reuses
+   Chat's AskUserQuestion parts (.tr-ask-*) as a flat list row (design.md
    list-row), never a card nested in the modal's card. */
 .chief-answers-list { display: flex; flex-direction: column; }
 .chief-answers-list .tr-ask.chief-answer {
@@ -53,7 +51,8 @@ a.chief-answer-ref::before {
   background: transparent;
 }
 .chief-answers-note { margin: 0; text-align: center; }
-.chief-answers-defaults { margin: 0 0 4px; }
+.chief-answers-defaults { margin: 0 0 8px; }
+.chief-answers-picks { display: block; margin-bottom: 12px; }
 @media (max-width: 520px) {
   .chief-answers-dialog, .idea-sheet-dialog {
     width: 100vw;

@@ -469,12 +469,45 @@ def open_sheet_with_answer(page: Page, base_url: str, tmp_path, length: int | No
     field.fill(("word " * (length // 5 + 1))[:length].strip() + "x")
 
 
+def _assert_picks_toggle_round_trip(dialog) -> None:
+    """Clear all empties every pick and holds Done; Pick all recommended brings the pre-picks back."""
+    toggle = dialog.locator("#chiefAnswersPicks")
+    picked = dialog.locator('.tr-ask-opt[aria-pressed="true"]')
+    expect(toggle).to_have_text("Clear all")
+    toggle.click()
+    expect(picked).to_have_count(0)
+    expect(dialog.locator("#chiefAnswersDone")).to_be_disabled()
+    expect(toggle).to_have_text("Pick all recommended")
+    toggle.click()
+    expect(picked).to_have_count(3)
+
+
+def _assert_one_pick_after_a_clear_is_sent_alone(page: Page, dialog, posts: list) -> None:
+    """Clear all, pick one option, Done: that answer alone is sent and the others stay open."""
+    dialog.locator("#chiefAnswersPicks").click()
+    dialog.locator(".chief-answer").nth(0).locator(".tr-ask-opt").nth(1).click()
+    expect(dialog.locator("#chiefAnswersPicks")).to_have_text("Clear all")
+    dialog.locator("#chiefAnswersDone").click()
+    expect(page.locator("#toast")).to_contain_text("Sent to chief")
+    assert posts[-1]["data"] == (
+        "Answers from the Board (1 of 4):\n"
+        "1. [fleet-config#959] Approve the four plans? → Only the first {id: q-plans}\n"
+        "Skipped: 2, 3, 4"
+    ), posts
+    rows = page.locator("#boardChiefPlan li.board-plan-waiting")
+    expect(rows.nth(0)).to_contain_text("answered, waiting for the chief")
+    expect(rows.nth(3)).not_to_contain_text("answered")
+
+
 def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
     authed_page: Page, base_url: str, tmp_path
 ) -> None:
     """#2382: a sheet the owner agrees with is one tap. Each recommended option starts picked
     (every recommended one on a multi-select, none where the recommendation marks no option), so
     Done straight after opening sends them all in one message; the rest go as skipped.
+
+    The sheet's one toggle clears every pick and picks the recommended ones again, so one answer
+    out of many is a clear, a tap and Done.
 
     A dictated answer is not cut at 500: 5,000 characters stay in the field and ride the one
     message whole, with no limit line far from the cap. Near the cap the field says how many
@@ -484,6 +517,7 @@ def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
     open_sheet_with_answer(authed_page, base_url, tmp_path, None)
     dialog = authed_page.locator("#chiefAnswersDialog")
     expect(dialog.locator(".chief-answer")).to_have_count(4)
+    _assert_picks_toggle_round_trip(dialog)
     dialog.locator("#chiefAnswersDone").click()
     expect(authed_page.locator("#toast")).to_contain_text("Sent to chief")
     assert posts == [{
@@ -511,3 +545,7 @@ def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
     authed_page.reload()
     open_sheet_with_answer(authed_page, base_url, tmp_path, 19500)
     expect(count).to_have_text("500 characters left")
+
+    authed_page.reload()
+    open_sheet_with_answer(authed_page, base_url, tmp_path, None)
+    _assert_one_pick_after_a_clear_is_sent_alone(authed_page, dialog, posts)
