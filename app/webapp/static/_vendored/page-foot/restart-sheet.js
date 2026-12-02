@@ -82,7 +82,7 @@ export function shaMatches(served, expected) {
   return served.startsWith(expected) || expected.startsWith(served);
 }
 
-async function defaultFetchJson(url) {
+export async function defaultFetchJson(url) {
   const res = await fetch(url, { cache: 'no-store', credentials: 'same-origin' });
   if (!res.ok) {
     const err = new Error('HTTP ' + res.status);
@@ -92,7 +92,7 @@ async function defaultFetchJson(url) {
   return res.json();
 }
 
-async function defaultPostJson(url, body) {
+export async function defaultPostJson(url, body) {
   const res = await fetch(url, {
     method: 'POST',
     cache: 'no-store',
@@ -234,7 +234,7 @@ function judgeBuild(ui, live, last, upd) {
 
 // Starts one restart and waits for its outcome; `ui.finish(text, tone, lines)`
 // ends a run that leaves the sheet open, `ui.done(text)` one that reloads.
-async function runRestart(deps, ui, target, upd) {
+export async function runRestart(deps, ui, target, upd) {
   let before = null;
   try { before = await deps.fetchJson(deps.versionEndpoint); } catch (_) { before = null; }
   let started;
@@ -329,7 +329,7 @@ function refusalText(answer, action) {
   return null;
 }
 
-function pullText(answer) {
+export function pullText(answer) {
   const refused = refusalText(answer, 'pull');
   if (refused) return refused;
   const body = answer.body || {};

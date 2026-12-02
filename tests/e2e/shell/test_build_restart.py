@@ -10,6 +10,11 @@ sheet must say so instead of reloading.
 The page also boots three times, through two sign-ins: the first boot's
 ``/api/restart`` is refused, so a later boot has to wire the readout, and the
 boot after that must not add a second sheet.
+
+The once-per-start update check rides the same boots: its answer is mocked as
+behind, so the toast offers Pull and restart exactly once however many boots
+ran (a dismissal holds), and the Update automatically row shows what the app
+kept. Nothing here fetches or pulls.
 """
 from __future__ import annotations
 
@@ -26,6 +31,8 @@ pytestmark = pytest.mark.smoke
 _RESTART = re.compile(r".*/api/restart$")
 _STATUS = re.compile(r".*/api/status$")
 _LOGIN = re.compile(r".*/api/login$")
+_STARTUP = re.compile(r".*/api/restart/startup-check$")
+_AUTO_UPDATE = re.compile(r".*/api/restart/auto-update$")
 
 
 def _sign_in(page: Page) -> None:
@@ -77,6 +84,11 @@ def test_the_session_host_restart_shows_the_live_count_and_runs_only_on_confirm(
 
     page.route(_RESTART, handle)
     page.route(_STATUS, handle_status)
+    page.route(_STARTUP, lambda route: route.fulfill(
+        status=200, content_type="application/json",
+        body=json.dumps({"state": "behind", "behind": 2, "ahead": 0, "target": "app", "checked_at": "t0"})))
+    page.route(_AUTO_UPDATE, lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps({"enabled": True})))
     page.route(_LOGIN, lambda route: route.fulfill(
         status=200, content_type="application/json", body=json.dumps({"token": "e2e-signed-in"})))
 
@@ -89,6 +101,17 @@ def test_the_session_host_restart_shows_the_live_count_and_runs_only_on_confirm(
     _sign_in(page)
     expect(readout).to_have_attribute("role", "button")
     _sign_in(page)
+
+    toast = page.locator("#startupUpdatePrompt")
+    expect(toast).to_have_count(1)
+    expect(toast).to_have_attribute("data-surface", "app.startup-update")
+    expect(toast).to_contain_text("Update available")
+    expect(toast.locator("[data-track='build.startup-update']")).to_have_text("Pull and restart")
+    toast.locator("[data-track='build.startup-dismiss']").click()
+    expect(toast).to_be_hidden()
+    auto_update = page.locator("#autoUpdateRow")
+    expect(auto_update).not_to_have_attribute("hidden", "")
+    expect(auto_update.locator("[data-auto-update-toggle]")).to_have_attribute("aria-checked", "true")
 
     live["count"] = 5
     with page.expect_response(_RESTART):

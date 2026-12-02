@@ -37,7 +37,7 @@ pytestmark = pytest.mark.smoke
 
 _GROUPS = [
     "Activity", "Data structure", "Appearance", "Agents", "Sessions", "Life OS", "Google Calendar", "Dictation",
-    "Connections", "This PC",
+    "Connections", "This PC", "Updates",
 ]
 _SHEETS = [
     "screenTimeSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet", "calendarsSheet",

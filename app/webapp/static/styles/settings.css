@@ -338,6 +338,18 @@ button.settings-row:active { background: var(--card-2); }
   flex-direction: column;
   gap: 2px;
 }
+/* The vendored Update automatically row's hint: the muted line under its label,
+   wrapping rather than clipping because it is a sentence. */
+.settings-row-hint {
+  font-size: var(--font-body-sm);
+  line-height: 1.4;
+  color: var(--muted);
+}
+.settings-row > .toggle { flex: none; }
+/* Until the route answers the row is hidden, and its group and heading go with it
+   rather than leaving an empty card. */
+.settings-group:has(> .auto-update-row[hidden]),
+.settings-overline:has(+ .settings-group > .auto-update-row[hidden]) { display: none; }
 .settings-row-sub {
   min-width: 0;
   overflow: hidden;

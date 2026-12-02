@@ -1,0 +1,21 @@
+<!-- Markup skeleton — copy into the app's Settings, inside a settings-group
+     card (link settings-group.css, switch.css and auto-update.css, with the
+     icons sprite on the page). The row ships `hidden`: auto-update.js's
+     bindAutoUpdate(row) shows it once the app answers
+     GET /api/restart/auto-update. Keep the data-auto-update-toggle and
+     data-auto-update-hint attributes; the labels may be translated. The binder
+     owns the switch's state. -->
+<label class="settings-row auto-update-row" id="autoUpdateRow" hidden>
+  <svg class="icon settings-row-icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+  <span class="settings-row-text">
+    <span class="settings-row-label">Update automatically</span>
+    <span class="settings-row-hint" aria-live="polite" data-auto-update-hint>Pulls a new version when the app starts. You still choose when to restart.</span>
+  </span>
+  <button type="button" class="toggle" role="switch" aria-checked="false" aria-label="Update automatically" data-auto-update-toggle data-track="settings.auto-update">
+    <span class="knob"></span><span class="toggle-label">OFF</span>
+  </button>
+</label>
+<script type="module">
+  import { bindAutoUpdate } from '/static/_vendored/auto-update/auto-update.js';
+  bindAutoUpdate(document.getElementById('autoUpdateRow'));
+</script>

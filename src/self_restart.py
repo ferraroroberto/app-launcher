@@ -39,14 +39,21 @@ default, so the routes cannot be mounted open. The POST also requires an
 ``Origin`` that matches the request's own host, so another site cannot post
 a restart from a signed-in browser.
 
-**Checking for an update runs only on a tap.** ``POST /api/restart/check``
-fetches the remote default branch and says where the checkout stands
-(up to date, behind, ahead, diverged, dirty, on another branch, or unknown
-with the reason); ``POST /api/restart/pull`` fast-forwards a clean checkout
-that is only behind, and refuses when the range would delete a live file it
-stops tracking. Nothing fetches at import, on a timer or on a ``GET``. Every
-git call runs with ``GIT_OPTIONAL_LOCKS=0``, no prompt, no console and a
-timeout; a held index lock is reported, never removed.
+**Checking for an update runs once per process start, and on a tap.**
+``POST /api/restart/check`` fetches the remote default branch and says where
+the checkout stands (up to date, behind, ahead, diverged, dirty, on another
+branch, or unknown with the reason); ``POST /api/restart/pull`` fast-forwards a
+clean checkout that is only behind, and refuses when the range would delete a
+live file it stops tracking. The same check also runs once on a background
+thread when the app starts (a startup handler on the router, so never at
+import and never blocking boot), and ``GET /api/restart/startup-check`` serves
+its cached result. When the app's "Update automatically" setting
+(``GET``/``POST /api/restart/auto-update``, off by default) is on and that
+check finds the checkout ``behind``, it runs the same guarded pull and records
+``pulled``, ``refused`` or ``failed``. It never restarts: the page offers the
+restart and the owner taps it. Nothing fetches on a timer or on a ``GET``.
+Every git call runs with ``GIT_OPTIONAL_LOCKS=0``, no prompt, no console and
+a timeout; a held index lock is reported, never removed.
 
 Wiring (in the app, not here):
 
@@ -466,6 +473,109 @@ def pull_update(root: Path, restart_running: bool = False) -> dict[str, Any]:
     return {"state": "pulled", "sha": sha.out if sha.ok else None, "pulled": check["behind"]}
 
 
+class AutoUpdateSetting:
+    """The app's "Update automatically" switch, off unless it was turned on.
+
+    Kept as ``{"auto_update": bool}`` in a JSON file the app names (by default
+    ``settings.json`` under the restart ``status_dir``, the app's own runtime
+    data). An app with a settings store of its own passes any object with the
+    same ``get``/``set`` pair to :func:`restart_router` instead.
+    """
+
+    def __init__(self, path: Path) -> None:
+        self.path = Path(path)
+
+    def get(self) -> bool:
+        try:
+            data = json.loads(self.path.read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return False
+        except (OSError, ValueError) as exc:
+            logger.warning("⚠️ auto-update setting unreadable, treated as off: %s", exc)
+            return False
+        return isinstance(data, dict) and data.get("auto_update") is True
+
+    def set(self, on: bool) -> None:
+        # runtime-write-exempt: the path comes from the app's runtime_data_dir
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        # runtime-write-exempt: beside the setting, under the app's runtime_data_dir
+        tmp.write_text(json.dumps({"auto_update": bool(on)}), encoding="utf-8")
+        os.replace(tmp, self.path)
+
+
+#: How long the startup check waits for a tapped check or pull to finish
+#: before it reads ``unknown``: a fetch is 30 s and a merge 60 s at most.
+_STARTUP_LOCK_WAIT_S = _FETCH_TIMEOUT_S + _MERGE_TIMEOUT_S
+
+
+class StartupCheck:
+    """The one update check per process start, and its cached answer.
+
+    :meth:`start` is idempotent: the router registers it as a startup handler
+    and the app may hold more than one copy of that handler. Until the thread
+    records an answer, :meth:`snapshot` reads ``checking``; a router whose
+    startup handlers never ran reads ``not-started``. Both are their own state,
+    never ``up-to-date``.
+    """
+
+    def __init__(
+        self, checkout: Path, store: RestartStore, busy: threading.Lock, setting: Any, target: str,
+    ) -> None:
+        self.checkout = checkout
+        self.store = store
+        self.busy = busy
+        self.setting = setting
+        self.target = target
+        self._started = False
+        self._result: Optional[dict[str, Any]] = None
+        self._guard = threading.Lock()
+
+    def start(self) -> None:
+        with self._guard:
+            if self._started:
+                return
+            self._started = True
+        threading.Thread(target=self._run, name="startup-update-check", daemon=True).start()
+
+    def snapshot(self) -> dict[str, Any]:
+        with self._guard:
+            if self._result is not None:
+                return dict(self._result, target=self.target)
+            return {"state": "checking" if self._started else "not-started", "target": self.target}
+
+    def _run(self) -> None:
+        try:
+            result = self.check()
+        except Exception as exc:
+            logger.exception("❌ startup update check crashed")
+            result = {"state": "unknown", "reason": f"the startup check crashed: {exc}", "checked_at": _now_iso()}
+        with self._guard:
+            self._result = result
+
+    def check(self) -> dict[str, Any]:
+        """Check once and, with the setting on and the checkout ``behind``, pull."""
+        auto = bool(self.setting.get())
+        if not self.busy.acquire(timeout=_STARTUP_LOCK_WAIT_S):
+            return {"state": "unknown", "reason": "another update check or pull did not finish",
+                    "auto_update": auto, "checked_at": _now_iso()}
+        try:
+            result = dict(inspect_update(self.checkout, fetch=True), auto_update=auto, checked_at=_now_iso())
+            if auto and result["state"] == "behind":
+                running = self.store.current()
+                result["pull"] = pull_update(
+                    self.checkout, restart_running=running is not None and running.get("state") == "running",
+                )
+        finally:
+            self.busy.release()
+        pull = result.get("pull") or {}
+        logger.info(
+            "ℹ️ startup update check: %s (behind %s, ahead %s, auto-update %s, pull %s)",
+            result["state"], result.get("behind"), result.get("ahead"), auto, pull.get("state", "none"),
+        )
+        return result
+
+
 def _same_origin(origin: Optional[str], host: Optional[str]) -> bool:
     if not origin or not host:
         return False
@@ -485,6 +595,21 @@ def _check_targets(targets: Sequence[RestartTarget]) -> dict[str, RestartTarget]
     return by_id
 
 
+def _public_record(store: RestartStore) -> Optional[dict[str, Any]]:
+    """The current run record as ``GET /api/restart`` shows it, with the log tail of a failed run."""
+    record = store.current()
+    if record is None:
+        return None
+    keys = ("id", "target", "state", "exit_code", "started_at", "finished_at")
+    shown = {key: record.get(key) for key in keys}
+    # Absent (no runner finished) differs from null (it could not be read).
+    if "head" in record:
+        shown["head"] = record["head"]
+    if shown["state"] in ("failed", "timeout", "error", "unknown"):
+        shown["log_tail"] = store.log_tail()
+    return shown
+
+
 def restart_router(
     *,
     targets: Sequence[RestartTarget],
@@ -493,37 +618,34 @@ def restart_router(
     root: Optional[Path] = None,
     spawn: Callable[[Path, Path], None] = spawn_detached,
     update: bool = True,
+    auto_update: Optional[Any] = None,
+    startup_target: Optional[str] = None,
 ) -> Any:
     """``GET``/``POST /api/restart`` behind ``guard``; see the module docstring.
 
     With ``update`` (the default) it also serves ``POST /api/restart/check``
-    and ``POST /api/restart/pull``, the sheet's on-demand update.
+    and ``POST /api/restart/pull``, the sheet's on-demand update, and runs the
+    startup check (``GET /api/restart/startup-check``) with its setting
+    (``GET``/``POST /api/restart/auto-update``). ``auto_update`` is the
+    setting's store, any object with ``get() -> bool`` and ``set(bool)``
+    (default: :class:`AutoUpdateSetting` in ``status_dir``). ``startup_target``
+    is the declared target the startup toast restarts (default: the first).
     """
     from fastapi import APIRouter, Depends, Request
     from fastapi.responses import JSONResponse
 
     by_id = _check_targets(targets)
+    if startup_target is not None and startup_target not in by_id:
+        raise ValueError(f"startup target {startup_target!r} is not a declared restart target")
     store = RestartStore(status_dir)
     checkout = root if root is not None else launch_root()
     router = APIRouter(dependencies=[Depends(guard)])
-
-    def public(record: Optional[dict[str, Any]]) -> Optional[dict[str, Any]]:
-        if record is None:
-            return None
-        keys = ("id", "target", "state", "exit_code", "started_at", "finished_at")
-        shown = {key: record.get(key) for key in keys}
-        # Absent (no runner finished) differs from null (it could not be read).
-        if "head" in record:
-            shown["head"] = record["head"]
-        if shown["state"] in ("failed", "timeout", "error", "unknown"):
-            shown["log_tail"] = store.log_tail()
-        return shown
 
     @router.get("/api/restart")
     def restart_status() -> dict[str, Any]:
         return {
             "targets": [{"id": t.id, "label": t.label, "warning": warning_text(t)} for t in targets],
-            "last": public(store.current()),
+            "last": _public_record(store),
             "update": update,
         }
 
@@ -568,8 +690,49 @@ def restart_router(
         )
 
     if update:
-        _mount_update_routes(router, checkout, store, threading.Lock())
+        busy = threading.Lock()
+        _mount_update_routes(router, checkout, store, busy)
+        # The startup toast restarts a declared target, so with none there is nothing to offer.
+        if targets:
+            setting = auto_update if auto_update is not None else AutoUpdateSetting(Path(status_dir) / "settings.json")
+            _mount_startup_routes(router, StartupCheck(checkout, store, busy, setting, startup_target or targets[0].id))
     return router
+
+
+def _mount_startup_routes(router: "APIRouter", startup: StartupCheck) -> None:
+    """The startup check (run from a startup handler), its answer and the setting."""
+    from fastapi import Request
+    from fastapi.responses import JSONResponse
+
+    setting = startup.setting
+    router.add_event_handler("startup", startup.start)
+
+    @router.get("/api/restart/startup-check")
+    def startup_check() -> dict[str, Any]:
+        return startup.snapshot()
+
+    @router.get("/api/restart/auto-update")
+    def auto_update_get() -> dict[str, Any]:
+        return {"enabled": bool(setting.get())}
+
+    @router.post("/api/restart/auto-update")
+    async def auto_update_set(request: Request) -> Any:
+        if not _same_origin(request.headers.get("origin"), request.headers.get("host")):
+            return JSONResponse({"error": "origin does not match this app"}, status_code=403)
+        try:
+            body = await request.json()
+        except ValueError:
+            body = None
+        enabled = body.get("enabled") if isinstance(body, dict) else None
+        if not isinstance(enabled, bool):
+            return JSONResponse({"error": "enabled must be true or false"}, status_code=400)
+        try:
+            setting.set(enabled)
+        except OSError as exc:
+            logger.error("❌ auto-update setting could not be saved: %s", exc)
+            return JSONResponse({"error": "the setting could not be saved"}, status_code=500)
+        logger.info("ℹ️ auto-update turned %s", "on" if enabled else "off")
+        return {"enabled": enabled}
 
 
 def _mount_update_routes(router: "APIRouter", checkout: Path, store: RestartStore, busy: threading.Lock) -> None:

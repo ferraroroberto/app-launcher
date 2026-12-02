@@ -287,6 +287,22 @@
       <p id="lidKeepAwakeStatus" class="field-error settings-footnote" role="status" aria-live="polite" hidden></p>
       <p id="preventLockHelp" class="field-help settings-footnote">Prevent lock keeps the PC from locking for being idle: every 15 seconds, while the app runs, it moves the pointer 1 px up and then down, and asks Windows to keep the screen and system on. It never clicks, skips a beat when you used the PC in the last 15 seconds, and changes no power or screen-saver setting.</p>
 
+      <!-- Updates: the vendored auto-update row. It stays hidden until
+           /api/restart/auto-update answers (build-restart.js binds it). -->
+      <h2 class="settings-overline">Updates</h2>
+      <div class="card settings-group" data-surface="settings.auto-update">
+        <label class="settings-row auto-update-row" id="autoUpdateRow" hidden>
+          <svg class="icon settings-row-icon" aria-hidden="true"><use href="#i-refresh-cw"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Update automatically</span>
+            <span class="settings-row-hint" aria-live="polite" data-auto-update-hint>Pulls a new version when the app starts. You still choose when to restart.</span>
+          </span>
+          <button type="button" class="toggle" role="switch" aria-checked="false" aria-label="Update automatically" data-auto-update-toggle data-track="settings.auto-update">
+            <span class="knob"></span><span class="toggle-label">OFF</span>
+          </button>
+        </label>
+      </div>
+
       <!-- Voice: one read-only line, last so its hidden elements leave the
            spacing above untouched; shown only while the PC's session is a
            Remote Desktop one (voice-remote.js fills and unhides them). -->

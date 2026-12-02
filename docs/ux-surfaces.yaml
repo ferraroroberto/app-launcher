@@ -219,6 +219,27 @@ surfaces:
     does:
       - a tap or Enter opens the restart sheet
 
+  - id: app.startup-update
+    area: chrome
+    title: Update available toast
+    root: data-surface
+    reach:
+      - appears at page load when the once-per-start update check found the checkout behind, or the Update automatically setting already pulled it
+    holds:
+      - Update available with Pull and restart, or Update downloaded with Restart
+      - a dismiss button
+    does:
+      - Pull and restart pulls the checkout, then restarts the webapp and reloads once the new build is confirmed; Restart skips the pull
+      - it restarts only the app, never the session-host
+      - nothing restarts without that tap
+      - a dismissed toast stays down until the app starts again
+    states:
+      - nothing when the checkout is up to date or the check has not finished
+      - with Update automatically on, a checkout that is ahead, diverged, dirty, on another branch or unreadable says why it was not updated
+      - a refused or failed pull says so and restarts nothing
+      - refused without the passkey (or the PC itself), a restart already running, failed, not confirmed, timed out
+    why: the fleet's vendored page-foot startup-update toast; the server half is src/self_restart.py, started by the app's lifespan on the primary checkout only
+
   - id: app.restart-sheet
     area: chrome
     title: Restart sheet
@@ -1978,6 +1999,21 @@ surfaces:
     states:
       - a declared link is solid; one inferred from a column name is dashed and says so
       - a database that could not be read says why
+
+  - id: settings.auto-update
+    area: settings
+    title: Update automatically row
+    root: data-surface
+    reach:
+      - Settings › Updates
+    holds:
+      - a switch, Update automatically, off by default
+    does:
+      - on, the app pulls a checkout that is only behind each time it starts, then offers Restart; it never restarts by itself
+      - the switch shows what the app kept, and saving takes the passkey or the PC itself
+    states:
+      - hidden until the app answers the setting
+      - a refused or failed save leaves the switch where it was and says why
 
   - id: settings.usage-shows
     area: settings

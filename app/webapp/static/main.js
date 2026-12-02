@@ -13,7 +13,7 @@ import { initPerfTiming } from './perf-timing.js';
 import { initBuildWatch } from './_vendored/build-watch/build-watch.js';
 import { bindTextSize } from './_vendored/text-size/text-size.js';
 import { buildReadoutText } from './_vendored/page-foot/page-foot.js';
-import { wireBuildRestart } from './shared/build-restart.js';
+import { wireAutoUpdate, wireBuildRestart, wireStartupUpdate } from './shared/build-restart.js';
 import { fetchConfig, wireClaudeOptions, wireConfigSwitch } from './settings/claude-options.js';
 import { fetchRateLimits, fetchSessions, openSessionAwaitsLink, paintLastKnownSessions, redrawSessions, renderSessions, wireSessions } from './sessions.js';
 import { wireChannelSessions } from './channel-sessions.js';
@@ -326,7 +326,13 @@ async function boot() {
   const running = safe(fetchRunningApps);
   const load = safe(fetchSystemLoad);
   // The readout's restart sheet reads /api/restart once; no targets, no button.
-  const others = [safe(fetchVersion), safe(function () { return wireBuildRestart(els.buildReadout); })];
+  // The startup toast and the auto-update row read the server's once-per-start check.
+  const others = [
+    safe(fetchVersion),
+    safe(function () { return wireBuildRestart(els.buildReadout); }),
+    safe(wireStartupUpdate),
+    safe(function () { return wireAutoUpdate(els.autoUpdateRow); }),
+  ];
   // The Board card link fetches the Board itself, so it needs none of these.
   if (boardSid) {
     loadView('board').then(function (v) { return v.board.openBoardCard(boardSid); })

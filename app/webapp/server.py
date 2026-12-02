@@ -37,7 +37,7 @@ from app.webapp.observability import (
     ensure_warning_log_handler,
     request_timing_options,
 )
-from app.webapp.restart_targets import build_restart_router
+from app.webapp.restart_targets import build_restart_router, start_startup_check
 from app.webapp.route_pools import (
     APP_PROBES,
     JOBS_FILES,
@@ -636,6 +636,10 @@ async def _lifespan(app: FastAPI):
         if _session_retention_days(cfg) > 0:
             tasks.append(asyncio.create_task(_session_retention_tick(app)))
         tasks.extend(_canonical_loops(app))
+        # One update check per process start (never on a timer); with the
+        # Update automatically setting on it also pulls a checkout that is only
+        # behind. It never restarts anything.
+        start_startup_check(app)
         if _autostart_channel_sessions_on(cfg):
             tasks.append(asyncio.create_task(_channel_autostart(app)))
         else:
