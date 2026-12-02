@@ -10,6 +10,8 @@
   --icon-btn-box: var(--hit-min);
 }
 .board-toolbar .board-repo-combo { flex: 1; min-width: 0; }
+/* The filter is the one thing on the row that gives way. */
+.board-toolbar > button { flex: none; }
 /* Project filter: a type-to-filter combobox, the vendored filter field
    (.action-row-filter: 44px, control-border on card) with the chevron kept as
    the cue that it opens a list. The live filter over the board's lanes; the
@@ -888,9 +890,10 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
   /* A full-bleed pane makes a full-width filter absurdly long: it is exactly
      one lane wide (the toolbar and the grid share the pane's content box and
      --board-lanes), so its edges line up with the first column's, ↻ beside
-     it. */
+     it. It still shrinks: a single lane is the whole line, which would leave
+     the buttons no room. */
   .board-toolbar .board-repo-combo {
-    flex: 0 0 calc((100% - (var(--board-lanes, 5) - 1) * var(--board-col-gap)) / var(--board-lanes, 5));
+    flex: 0 1 calc((100% - (var(--board-lanes, 5) - 1) * var(--board-col-gap)) / var(--board-lanes, 5));
   }
 }
 .lifeos-file-btn {

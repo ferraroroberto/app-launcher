@@ -124,6 +124,34 @@ def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
         assert r["x"] >= f["x"] + f["w"], f"{width}px: ↻ not beside the filter: {boxes}"
 
 
+def test_desktop_toolbar_stays_in_the_window_with_one_lane(
+    authed_page: Page, base_url: str, browser_name: str
+) -> None:
+    """With every other lane empty (a project filter with nothing open does it),
+    the grid is one lane wide, so "one lane" is the whole line: the filter gives
+    way to Refresh and fold-all instead of pushing them past the window."""
+    if browser_name != "chromium":
+        pytest.skip("desktop grid needs a fine pointer; the WebKit projection is the iPhone")
+    empty = _board_payload()
+    empty["columns"] = {key: [] for key in empty["columns"]}
+    _mock_board(authed_page, empty)
+    authed_page.set_viewport_size({"width": 1280, "height": 900})
+    _open_board(authed_page, base_url)
+    expect(authed_page.locator("#boardColBacklog")).to_have_class(re.compile(r"\bis-empty\b"))
+    widths = stable_eval(
+        authed_page.locator("#paneBoard"),
+        """pane => ({
+          lanes: pane.style.getPropertyValue('--board-lanes'),
+          page: document.documentElement.scrollWidth,
+          window: document.documentElement.clientWidth,
+          foldRight: pane.querySelector('#boardFoldAll').getBoundingClientRect().right,
+        })""",
+    )
+    assert widths["lanes"] == "1", widths
+    assert widths["page"] <= widths["window"], f"the Board scrolls sideways: {widths}"
+    assert widths["foldRight"] <= widths["window"], widths
+
+
 @pytest.mark.iphone
 def test_refresh_in_flight_spins_at_full_strength(
     authed_page: Page, base_url: str
