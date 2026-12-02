@@ -1,7 +1,7 @@
 """Where each project stands against its remote, and the safe fast-forward.
 
-Three parts, kept in one stdlib-only module so the lite launcher can take it
-whole:
+Three parts, kept in one stdlib-only package (with :mod:`.ref_memo`, which keeps
+the ref answers between polls) so the lite launcher can take it whole:
 
 * :func:`fetch` -- the one network call. It runs on the Projects refresh, on a
   slow cadence and inside Sync all, never inside the ~45 s git-status poll;
@@ -30,6 +30,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.git_upstream.ref_memo import memoized
 from src.git_utils import run_git, run_git_proc
 
 logger = logging.getLogger(__name__)
@@ -84,8 +85,22 @@ def _first_line(proc: Any) -> str:
     return lines[0] if lines else "?"
 
 
+def _probe_origin(project_dir: Path) -> Optional[bool]:
+    """Whether an ``origin`` remote is configured; ``None`` when git could not answer.
+
+    ``remote get-url`` exits 2 for a remote that does not exist, so a repo with
+    no ``origin`` is told apart from a timed-out or unrunnable git.
+    """
+    proc = run_git_proc(project_dir, ["remote", "get-url", "origin"], timeout=_LOCAL_TIMEOUT_S)
+    if proc is None:
+        return None
+    if proc.returncode == 0:
+        return True
+    return False if proc.returncode == 2 else None
+
+
 def has_origin(project_dir: Path) -> bool:
-    return run_git(project_dir, ["remote", "get-url", "origin"], timeout=_LOCAL_TIMEOUT_S) is not None
+    return bool(memoized(project_dir, "has_origin", lambda: _probe_origin(project_dir)))
 
 
 def fetch(project_dir: Path) -> FetchRecord:
@@ -119,6 +134,12 @@ class UpstreamState:
 
 def ahead_behind(project_dir: Path, default_branch: str) -> Optional[Tuple[int, int]]:
     """``(ahead, behind)`` of local ``<default>`` against ``origin/<default>``, or ``None``."""
+    return memoized(
+        project_dir, "ahead_behind", lambda: _count_ahead_behind(project_dir, default_branch), ref=default_branch
+    )
+
+
+def _count_ahead_behind(project_dir: Path, default_branch: str) -> Optional[Tuple[int, int]]:
     out = run_git(
         project_dir,
         ["rev-list", "--left-right", "--count",

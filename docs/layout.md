@@ -79,7 +79,7 @@ app-launcher/
 │   ├── data_structure/         # Settings › Data structure: which of the launcher's databases are shown (__init__.py)
 │   ├── documents/              # Settings › Documents: the allowlist's validation, the path jail and the read (__init__.py)
 │   ├── git_utils.py            # shared `git` subprocess runner — every git spawn goes through it
-│   ├── git_upstream/           # ahead/behind against origin, the fetch ledger, Sync all's guarded fast-forward
+│   ├── git_upstream/           # ahead/behind against origin, the fetch ledger, Sync all's guarded fast-forward, ref_memo.py (a ref answer kept until the ref files change)
 │   ├── notifications.py        # notify_on_failure dispatch
 │   ├── notify/                 # vendored provider package behind notifications.py (Telegram, …)
 │   ├── usage_log.py            # vendored: local view/tap log router + SQLite store

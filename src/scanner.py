@@ -33,6 +33,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import yaml
 
 from src._tunnel_config import read_tunnel_hostname
+from src.git_upstream.ref_memo import memoized
 from src.git_utils import resolve_default_ref, run_git
 
 logger = logging.getLogger(__name__)
@@ -422,10 +423,14 @@ def _default_branch(project_dir: Path) -> Optional[str]:
     :func:`src.git_utils.resolve_default_ref` that adapts the
     local ``refs/heads/*`` fallback shape to this module's bare-name return.
     """
-    ref = resolve_default_ref(
+    ref = memoized(
         project_dir,
-        fallback_refs=("refs/heads/main", "refs/heads/master"),
-        timeout=10,
+        "default_ref",
+        lambda: resolve_default_ref(
+            project_dir,
+            fallback_refs=("refs/heads/main", "refs/heads/master"),
+            timeout=10,
+        ),
     )
     if ref is None:
         return None
