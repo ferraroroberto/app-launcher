@@ -1,7 +1,8 @@
 """One server-side GitHub refresh for the open Board, however many tabs show it.
 
 A Board tab that is up in a foreground page marks its ``GET /api/board`` poll
-as a view (the ``X-Board-View`` header). On a view, :meth:`ViewRefresh.maybe_start`
+as a view (the ``X-Board-View`` header); a visible Apps tab marks one
+of its reads the same way, since its speed card reads the cache. On a view, :meth:`ViewRefresh.maybe_start`
 starts the GitHub refresh (the ``gh`` searches, the owner checks and the CI
 sweep) in one background thread when the cache is older than
 :data:`REFRESH_TTL_SECONDS` or was never filled. The decision lives here, not
