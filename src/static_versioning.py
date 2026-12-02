@@ -25,12 +25,15 @@ Functions are pure and easy to unit-test in isolation.
 from __future__ import annotations
 
 import hashlib
+import logging
 import posixpath
 import re
 from pathlib import Path
 from typing import Dict, Iterable, Optional
 
-from src.stylesheet_bundle import linked_stylesheets
+from src.stylesheet_bundle import build_bundle
+
+_log = logging.getLogger(__name__)
 
 _HASH_LEN = 8
 
@@ -103,13 +106,18 @@ def compute_asset_hashes(static_dir: Path) -> Dict[str, str]:
     if not per_file:
         return {}
     lines = [f"{name}:{per_file[name]}" for name in sorted(per_file)]
-    # The served stylesheet bundle is the sheets in index.html's link order, and
-    # index.html is not hashed: reordering the links must move the hash, or a
-    # device holding the immutable bundle would keep the old cascade.
-    index = static_dir / "index.html"
-    if index.is_file():
-        order = linked_stylesheets(index.read_text(encoding="utf-8"))
-        lines.append("stylesheets:" + ",".join(order))
+    # The served stylesheet bundle is built from the sheets in index.html's link
+    # order, and index.html is not hashed: its own bytes go in, so reordering the
+    # links or changing how the bundle is built moves the hash. Otherwise a
+    # device holding the immutable bundle would keep the old one.
+    try:
+        bundle = build_bundle(static_dir)
+    except OSError:
+        # The server then serves the separate sheets, each covered above.
+        _log.warning("⚠️ stylesheet bundle unreadable; left out of the asset hash", exc_info=True)
+        bundle = None
+    if bundle is not None:
+        lines.append("stylesheets:" + _short_hash(bundle.encode("utf-8")))
     fleet_input = "\n".join(lines).encode("utf-8")
     fleet_hash = _short_hash(fleet_input)
     return {name: fleet_hash for name in per_file}

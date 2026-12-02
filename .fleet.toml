@@ -811,6 +811,12 @@ label  = "webapp"
 # from CLAUDE.md at classify time on purpose -- a parse failure would narrow
 # routing silently. tests/unit/repo/test_classify_e2e.py walks that CLAUDE.md block and
 # fails when a declared path stops routing full.
+# Builds the one stylesheet every page loads, so a change to it is a CSS change.
+[[e2e.rule]]
+tier = "full"
+path = "src/stylesheet_bundle.py"
+label = "stylesheet-bundle"
+
 [[e2e.rule]]
 tier = "full"
 path = "src/clients/session.py"
