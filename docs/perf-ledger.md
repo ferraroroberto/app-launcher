@@ -22,6 +22,8 @@ The ledger is `perf-review/ledger.jsonl` under the hooks state dir (`~/.claude/h
 
 A registry row belongs to the ledger app named by the nearest folder above its bat that the ledger knows (`photo-ocr\tray.bat` → `photo-ocr`). Tunnel rows and Coding rows are never measured. `issues_url` is a search for the repo's open `perf-review` issues, built from a template and set only when the latest run is over budget, so a request makes no GitHub call.
 
+Whether an over-budget app's issue has closed since comes from the Board's cached GitHub view, a memory read. A read from a visible page carries the Board's view header, which asks the Board's single-flight, once-per-TTL refresh to fill that cache (`src/board/view_refresh.py`), so an Apps tab on its own fills it within one TTL and any number of open views cost one refresh.
+
 ## What the card shows
 
 The card is collapsed by default; its summary says how many apps are measured and how many are over budget. Open, it opens with two sentences on what is measured (the throttled phone-profile load, cold and warm, plus endpoint timing, against the budgets). Then one row per measured app, then the apps without a result.

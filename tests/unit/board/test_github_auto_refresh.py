@@ -165,3 +165,23 @@ def test_an_unset_origin_head_is_remembered_until_it_appears(tmp_path, monkeypat
     monkeypatch.setattr(ci_runs, "run_git", lambda *_a, **_k: (calls.append(1), "origin/trunk")[1])
     assert ci_runs.default_branch(repo, now=20.0) == "trunk"
     assert len(calls) == 2
+
+
+def test_a_visible_apps_tab_read_starts_the_same_single_flight_refresh(webapp_client, monkeypatch):
+    client, app, _overrides = webapp_client
+    clock, spawn = _Clock(), _HeldSpawn()
+    app.state.board_view_refresh = view_refresh.ViewRefresh(clock=clock, spawn=spawn)
+    refreshed: list = []
+    monkeypatch.setattr(view_refresh, "refresh_all", lambda cfg: refreshed.append(cfg))
+
+    assert client.get("/api/apps/perf").status_code == 200
+    assert spawn.pending == [], "a read without the view header (a hidden page) starts nothing"
+
+    headers = {view_refresh.VIEW_HEADER: "1"}
+    assert client.get("/api/apps/perf", headers=headers).status_code == 200
+    assert len(spawn.pending) == 1, "an Apps tab alone, with a cold cache, starts the refresh"
+    assert client.get("/api/apps/perf", headers=headers).status_code == 200
+    assert client.get("/api/board", headers=headers).status_code == 200  # a Board tab in the same TTL
+    assert len(spawn.pending) == 1, "the Apps tab and the Board share one refresh"
+    spawn.finish()
+    assert len(refreshed) == 1

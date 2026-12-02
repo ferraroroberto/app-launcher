@@ -5,17 +5,20 @@
 
 The ledger is fleet-config's; :mod:`src.perf_ledger` reads it, and the cached
 GitHub view (a memory read, never a ``gh`` call) says whether an over-budget
-app's issue has closed since. Nothing here writes, and nothing about it reaches the Board.
+app's issue has closed since. A read from a visible page carries the Board's view
+header, which asks the Board's single-flight, once-per-TTL refresh to fill that
+cache, so the card does not wait for a Board to be opened. Nothing here writes.
 """
 
 from __future__ import annotations
 
 from typing import Any, Dict
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Request
 from starlette.concurrency import run_in_threadpool
 
 from src import perf_ledger
+from src.board import view_refresh
 from src.clients import github as github_client
 from src.registry import load_registry
 from src.scanner import KIND_CLAUDE_CODE, KIND_TUNNEL
@@ -39,5 +42,7 @@ def _report() -> Dict[str, Any]:
 
 
 @router.get("/api/apps/perf")
-async def get_apps_perf() -> Dict[str, Any]:
+async def get_apps_perf(request: Request) -> Dict[str, Any]:
+    if request.headers.get(view_refresh.VIEW_HEADER) == "1":
+        view_refresh.on_view(request.app.state, request.app.state.webapp_config)
     return await run_in_threadpool(_report)
