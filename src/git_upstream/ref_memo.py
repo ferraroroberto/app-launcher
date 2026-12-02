@@ -138,9 +138,3 @@ def memoized(
         with _lock:
             _memo[key] = (fingerprint, value)
     return value
-
-
-def forget_all() -> None:
-    """Drop every kept answer (a test's clean slate)."""
-    with _lock:
-        _memo.clear()

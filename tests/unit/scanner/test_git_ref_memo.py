@@ -39,7 +39,7 @@ def _commit(repo: Path, name: str) -> None:
 def _settled(monkeypatch):
     """Treat every file as old enough to trust, and start with nothing kept."""
     monkeypatch.setattr(ref_memo, "_RACY_NS", 0)
-    ref_memo.forget_all()
+    monkeypatch.setattr(ref_memo, "_memo", {})
     monkeypatch.setattr(git_upstream, "_fetches", {})
 
 
