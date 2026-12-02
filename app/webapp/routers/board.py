@@ -532,14 +532,15 @@ async def refresh_github(request: Request) -> Dict[str, Any]:
     """Run the fleet-wide gh searches now: the ↻ tap, which always runs.
 
     The owner-check list (two ``gh`` calls per repo) and the CI sweep (one
-    per repo with a workflow, then the chief's ci-failed events) refresh
-    beside it in background threads, so the ↻ never waits on them; the poll
-    shows them landing. The open Board's own refresh is server-side, started
-    from its poll (see :func:`get_board`).
+    per repo with a workflow, then the chief's ci-failed events) start in
+    background threads once the searches are done, so the ↻ never waits on
+    them and the two are not one burst; the poll shows them landing. The open
+    Board's own refresh is server-side, started from its poll (see
+    :func:`get_board`).
     """
     cfg: WebappConfig = request.app.state.webapp_config
-    view_refresh.start_side_sweeps(cfg)
     snap = await run_on(OUTBOUND, github_client.refresh, cfg.github_owner)
+    view_refresh.start_side_sweeps(cfg)
     return _github_section(snap)
 
 

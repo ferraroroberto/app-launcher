@@ -457,6 +457,11 @@ def _isolated_chief_pointer(request, tmp_path, monkeypatch):
         owner_checks_mod, "MARKS_FILE", tmp_path / "owner-check-marks.json"
     )
     owner_checks_mod.reset_owner_cache()
+    # The GitHub cache and its rate-limit back-off are module memory too, and a
+    # stubbed search needs no pause between calls.
+    from src.clients import github as github_client_mod
+    github_client_mod.reset_cache()
+    monkeypatch.setattr(github_client_mod, "SEARCH_GAP_SECONDS", 0.0)
     # The lid keep-awake switch: its saved values go to tmp, and powercfg is
     # a plan with no lid, so no test reads or changes a real power plan.
     import subprocess as _subprocess

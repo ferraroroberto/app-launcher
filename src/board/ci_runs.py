@@ -63,6 +63,7 @@ DEFAULT_BRANCH_TTL_SECONDS = 3600
 _lock = threading.Lock()
 _cache: Dict[str, Any] = {"fetched_at": None, "repos": {}, "error": None, "refreshing": False}
 _last_refresh_started: Optional[float] = None
+_refresh_thread: Optional[threading.Thread] = None
 #: repo path -> (ref-file signature, monotonic time read, branch or None).
 _branch_cache: Dict[str, Tuple[Optional[int], float, Optional[str]]] = {}
 
@@ -290,7 +291,7 @@ def start_refresh(
     now: Optional[float] = None,
 ) -> bool:
     """Refresh in a background thread unless one runs or ran within the cooldown."""
-    global _last_refresh_started
+    global _last_refresh_started, _refresh_thread
     tick = time.monotonic() if now is None else now
     with _lock:
         if _cache["refreshing"]:
@@ -299,11 +300,22 @@ def start_refresh(
             return False
         _cache["refreshing"] = True
         _last_refresh_started = tick
-    threading.Thread(
+    thread = threading.Thread(
         target=refresh, args=(owner, fleet_config_dir, projects_dir, on_result),
         name="ci-runs-refresh", daemon=True,
-    ).start()
+    )
+    thread.start()
+    _refresh_thread = thread
     return True
+
+
+def join_refresh(timeout: float) -> bool:
+    """Wait for the background sweep; ``False`` when it still runs after ``timeout``."""
+    thread = _refresh_thread
+    if thread is None:
+        return True
+    thread.join(timeout)
+    return not thread.is_alive()
 
 
 def snapshot() -> Dict[str, Any]:
