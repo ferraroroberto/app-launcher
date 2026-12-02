@@ -8,7 +8,12 @@ from pathlib import Path
 import pytest
 
 from src.static_versioning import compute_asset_hashes
-from src.stylesheet_bundle import build_bundle, link_bundle, linked_stylesheets, strip_comments
+from src.stylesheet_bundle import (
+    build_bundle,
+    link_bundle,
+    linked_stylesheets,
+    strip_comments,
+)
 from tests._css import STATIC
 
 _INDEX = (
