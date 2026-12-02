@@ -15,6 +15,11 @@
  * A relative link to another listed document (the read's `links`, href to id)
  * opens it in this sheet, and Back returns to the one it was followed from.
  *
+ * The server returns the rows already in section order; the page groups them
+ * by first appearance. The Chief's section is a fold, closed until opened, so
+ * its long notes do not push the rest down. When no row names a section the
+ * list is one group with no sub-heading, as before.
+ *
  * The group is hidden when nothing is configured. A list that could not be
  * read is a muted row with Retry, never an empty group.
  */
@@ -56,8 +61,72 @@ function rowFor(doc) {
   return row;
 }
 
+const OTHER = 'Other';
+// Sections shown as a closed fold with a count; a fold the owner opened stays
+// open when the list is read again on the next visit to Settings.
+const FOLDED = new Set(['Chief']);
+const openFolds = new Set();
+
+function foldFor(name, rows) {
+  const fold = document.createElement('details');
+  fold.className = 'card card--collapsible settings-group document-fold';
+  fold.dataset.section = name;
+  fold.open = openFolds.has(name);
+  const summary = document.createElement('summary');
+  summary.className = 'collapse-summary';
+  summary.dataset.track = 'settings.documents-fold';
+  const main = document.createElement('span');
+  main.className = 'collapse-main';
+  const title = document.createElement('h3');
+  title.className = 'collapse-title';
+  title.textContent = name;
+  const count = document.createElement('span');
+  count.className = 'collapse-count';
+  count.textContent = String(rows.length);
+  main.append(title, count);
+  const chevron = document.createElement('span');
+  chevron.className = 'collapse-chevron';
+  chevron.setAttribute('aria-hidden', 'true');
+  chevron.textContent = '›';
+  summary.append(main, chevron);
+  const body = document.createElement('div');
+  body.className = 'collapse-body';
+  body.append(...rows);
+  fold.append(summary, body);
+  return fold;
+}
+
+function cardFor(name, rows, titled) {
+  const nodes = [];
+  if (titled) {
+    const heading = document.createElement('h3');
+    heading.className = 'settings-overline';
+    heading.textContent = name;
+    nodes.push(heading);
+  }
+  const card = document.createElement('div');
+  card.className = 'card settings-group';
+  card.dataset.section = name;
+  card.append(...rows);
+  nodes.push(card);
+  return nodes;
+}
+
 function renderList() {
-  els.documentsGroup.replaceChildren(...documents.map(rowFor));
+  const groups = new Map();
+  for (const doc of documents) {
+    const name = doc.section || OTHER;
+    if (!groups.has(name)) groups.set(name, []);
+    groups.get(name).push(rowFor(doc));
+  }
+  // A list with one section and no fold reads as it did before sections: no sub-heading.
+  const titled = groups.size > 1;
+  const nodes = [];
+  for (const [name, rows] of groups) {
+    if (FOLDED.has(name)) nodes.push(foldFor(name, rows));
+    else nodes.push(...cardFor(name, rows, titled));
+  }
+  els.documentsGroup.replaceChildren(...nodes);
   els.documentsSection.hidden = !documents.length;
 }
 
@@ -209,6 +278,14 @@ export function wireDocuments() {
     if (githubUrl) window.open(githubUrl, '_blank', 'noopener,noreferrer');
   });
   els.documentsRetry.addEventListener('click', function () { fetchList(false); });
+  // `toggle` does not bubble, so one capturing listener on the group keeps
+  // which folds the owner opened.
+  els.documentsGroup.addEventListener('toggle', function (ev) {
+    const fold = ev.target.closest('details[data-section]');
+    if (!fold) return;
+    if (fold.open) openFolds.add(fold.dataset.section);
+    else openFolds.delete(fold.dataset.section);
+  }, true);
   els.documentSheet.addEventListener('close', closeDocument);
   // Read on each visit to Settings, so a row's time is never older than the file.
   document.addEventListener('launcher:tab', function (e) {

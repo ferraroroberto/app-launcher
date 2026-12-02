@@ -1,7 +1,7 @@
 """Settings > Documents: the fleet's sources of truth, read from disk.
 
 The owner lists documents in ``webapp_config.json`` as ``{id, title, repo,
-path}`` rows. A browser never names a path: it asks for an ``id`` from this
+path}`` rows, each with an optional ``section`` that groups it in Settings. A browser never names a path: it asks for an ``id`` from this
 list, and this module is the only place an ``id`` becomes a file. Two layers
 keep the read inside the fleet:
 
@@ -46,6 +46,10 @@ _REPO_RE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,99}$")
 # that holds the merged document.
 _WORKTREE_RE = re.compile(r"-wt-\d+$")
 _MAX_TITLE = 120
+# The groups Settings shows, in the order it shows them. A row with no section,
+# or one not named here, falls under DEFAULT_SECTION, which is shown last.
+SECTIONS = ("Start here", "This app", "Chief", "Fleet")
+DEFAULT_SECTION = "Other"
 # The target of an inline Markdown link, ``[text](target)``.
 _LINK_RE = re.compile(r"\]\(([^()\s]+)\)")
 
@@ -58,6 +62,7 @@ class Document:
     title: str
     repo: str
     path: str
+    section: str = DEFAULT_SECTION
 
 
 class DocumentError(Exception):
@@ -91,6 +96,23 @@ def _path_problem(path: str) -> Optional[str]:
     return None
 
 
+def _section_of(index: int, value: Any) -> str:
+    """The row's section, or :data:`DEFAULT_SECTION` when absent or not a known one.
+
+    A bad value costs the row its grouping only: it is a label, not a path, so
+    the document still lists and opens.
+    """
+    if value is None:
+        return DEFAULT_SECTION
+    if isinstance(value, str) and value.strip() in (*SECTIONS, DEFAULT_SECTION):
+        return value.strip()
+    logger.warning(
+        "⚠️  documents[%d] section %r is not one of %s; listed under %s",
+        index, value, ", ".join(SECTIONS), DEFAULT_SECTION,
+    )
+    return DEFAULT_SECTION
+
+
 def parse_documents(raw: Any) -> List[Document]:
     """The allowlist from the config's ``documents`` value, bad rows dropped."""
     if not isinstance(raw, list):
@@ -122,7 +144,7 @@ def parse_documents(raw: Any) -> List[Document]:
             _reject(index, problem)
             continue
         seen.add(ident)
-        out.append(Document(ident, title, repo, path))
+        out.append(Document(ident, title, repo, path, _section_of(index, row.get("section"))))
     return out
 
 
@@ -170,16 +192,27 @@ def last_changed(projects_dir: str, doc: Document) -> Optional[str]:
         return None
 
 
+def _section_rank(doc: Document) -> int:
+    order = (*SECTIONS, DEFAULT_SECTION)
+    return order.index(doc.section)
+
+
 def list_documents(projects_dir: str, documents: Iterable[Document]) -> List[Dict[str, Any]]:
-    """One row per document for the Settings list; ``updated`` is ``None`` when unreadable."""
+    """One row per document for the Settings list, grouped in section order.
+
+    The order is the one place the sections are ranked, so the page just groups
+    by first appearance; within a section the configured order is kept.
+    ``updated`` is ``None`` when the file cannot be read.
+    """
     return [
         {
             "id": d.id,
             "title": d.title,
             "repo": d.repo,
+            "section": d.section,
             "updated": last_changed(projects_dir, d),
         }
-        for d in documents
+        for d in sorted(documents, key=_section_rank)
     ]
 
 

@@ -1825,7 +1825,7 @@ flowchart LR
 - **Reach:** the gear in any page header
 - **Holds:**
   - Activity: Screen time
-  - Documents: the list of documents, with Retry when it could not be read
+  - Documents: the list of documents under named sections (Start here, This app, Chief, Fleet, Other), the Chief section folded with its count, with Retry when it could not be read
   - Data structure: one row per launcher database
   - Appearance: Text size (Small, Default, Large) and Usage meter
   - Agents: Launch defaults and Chief

@@ -5,6 +5,7 @@ Settings › **Documents** lists the fleet's sources of truth (the fleet guide, 
 ## What the owner sees
 
 - One row per configured document: its title over the repo it comes from and when the file last changed ("fleet-config · Updated 26 h ago"). A file that cannot be read shows "Unavailable" in place of the time.
+- **Sections.** The rows sit under named sub-headings in a fixed order: Start here, This app, Chief, Fleet, then Other. The Chief section is a fold, closed until opened, headed by its name and how many documents it holds; one the owner opened stays open when Settings is visited again. A document with no section, or one the list does not know, is under Other. A list in which every document is under Other shows as one group with no sub-heading.
 - A tap opens the sheet: back chevron to Settings, ✕, the title, the "Updated … · repo" line with **Open on GitHub**, then the document. At phone width (520 px and under) the sheet is the whole screen, clear of the notch and home bar; on a wider screen it is a 900 px sheet. The header, the "Updated" line and the Done footer stay put while only the document scrolls. Tables scroll sideways inside their own box. A diagram is scaled to the sheet and scrolls sideways inside its box when it is still wider, so the page never does.
 - **Open on GitHub** opens the file's page on github.com in a new tab. It is hidden when the document's repo has no GitHub remote.
 - Settings › Chief also has a **Chief prompt** row, under How the chief works, which opens `chief-prompt` (the chief skill's `SKILL.md`) the same way. The notes that file loads on demand are listed documents of their own (`chief-*`).
@@ -20,13 +21,13 @@ Settings › **Documents** lists the fleet's sources of truth (the fleet guide, 
 
 ```json
 "documents": [
-  {"id": "fleet-guide", "title": "Fleet guide", "repo": "fleet-config", "path": "docs/fleet-guide.md"}
+  {"id": "fleet-guide", "title": "Fleet guide", "repo": "fleet-config", "path": "docs/fleet-guide.md", "section": "Fleet"}
 ]
 ```
 
-`id` is a short lowercase slug, unique in the list. `repo` is the folder name of a primary checkout under `projects_dir`. `path` is relative, uses forward slashes and ends in `.md`. An entry that fails these checks is dropped with a warning in the log and the rest still load.
+`id` is a short lowercase slug, unique in the list. `section` is optional and one of `Start here`, `This app`, `Chief`, `Fleet` or `Other`; any other value is dropped with a warning in the log and the document is listed under Other, since a label does not endanger the read. `GET /api/documents` returns the rows already in section order (the configured order within a section), each with its `section`, so the page groups by first appearance and the order lives in `src/documents/` only. The sample config opens with the two documents of this repo's own Start here section: [start-here.md](start-here.md), the numbered install and first-run steps a person or a coding agent follows, and [quick-reference.md](quick-reference.md), how the launcher works behind the screens. `repo` is the folder name of a primary checkout under `projects_dir`. `path` is relative, uses forward slashes and ends in `.md`. An entry that fails these checks is dropped with a warning in the log and the rest still load.
 
-The chief's entries are all files in the chief skill's folder in `fleet-config` (the full paths are in the sample config), and each gets its own row in the Documents group:
+The chief's entries are all files in the chief skill's folder in `fleet-config` (the full paths are in the sample config), and each gets its own row, under the Chief fold:
 
 | id | file |
 |---|---|

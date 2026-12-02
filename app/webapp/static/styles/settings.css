@@ -326,6 +326,11 @@ button.settings-row:active { background: var(--card-2); }
 /* A document row: the title over a muted line (repo, when it last changed).
    The label keeps the group's one-line ellipsis; the sub line does the same. */
 .settings-row--doc { padding-top: 8px; padding-bottom: 8px; }
+/* The sections are stacked cards under their own overline, the Chief's a fold
+   whose rows run edge to edge like the other groups'. */
+.documents-groups { display: flex; flex-direction: column; gap: 12px; }
+.documents-groups > .settings-overline { margin-bottom: -6px; }
+.document-fold > .collapse-body { padding: 0; }
 .settings-row-text {
   flex: 1 1 auto;
   min-width: 0;
