@@ -8,6 +8,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._contrast import contrast_ratio
 from tests.e2e._surface import surface
 from tests.e2e.board import _journal_support as journal
 from tests.e2e.board._chief_support import (
@@ -93,6 +94,19 @@ def _assert_answer_sheet_questions(dialog, blocks):
     expect(also.locator(".composer-send")).to_be_hidden()
     expect(also.locator(".composer-keys")).to_be_hidden()
     return first, second, options, also
+
+
+def _assert_option_description_readable(page: Page, option) -> None:
+    """The recommended option's description holds 4.5:1 in both themes, on the
+    picked tint and unpicked (WCAG 1.4.3); leaves it picked, in light."""
+    for theme in ("dark", "light"):
+        page.emulate_media(color_scheme=theme)
+        page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+        for pressed in ("true", "false"):
+            expect(option).to_have_attribute("aria-pressed", pressed)
+            ratio = stable_read(lambda: contrast_ratio(option.locator(".tr-ask-desc")))
+            assert ratio >= 4.5, f"{theme}, pressed={pressed}: description at {ratio:.2f}:1"
+            option.click()
 
 
 def _assert_prepick_is_an_answer(dialog, options):
@@ -194,6 +208,7 @@ def test_answer_sheet_renders_questions_and_done_sends_one_message(
 
     first, second, options, also = _assert_answer_sheet_questions(dialog, blocks)
 
+    _assert_option_description_readable(authed_page, options.nth(0))
     done = _assert_prepick_is_an_answer(dialog, options)
 
     # Single-select: typing Other then tapping an option keeps only the pick.
