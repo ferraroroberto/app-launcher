@@ -23,6 +23,7 @@ from tests.e2e.chat._support import (
     _plan,
     _pull,
     _question,
+    _row,
     _tick,
     _tool,
     _Transcript,
@@ -377,6 +378,35 @@ def _check_the_bar_follows_the_sessions_row(page: Page) -> None:
     expect(chip).to_have_text("Opus")
 
 
+def _check_a_late_first_page_is_dropped_after_another_session_opens(page: Page, tr) -> None:
+    """`seq` restarts at 0 in each session's view, so A's first read and B's
+    first read both carry seq 1: A's page, held on the wire while B opens,
+    must be dropped by the view it was read for, not by the number."""
+    other = _Transcript(page, _OTHER_SID)  # answers before the empty stub above
+    other.append(_turn("user", "question asked in session B", 100),
+                 _turn("assistant", "answer from session B", 200))
+    page.locator("#terminalBack").click()
+    expect(page.locator("#terminalOverlay")).to_be_hidden()
+    _mock_sessions_list(page)  # the bar check above left the list at one row
+    _fake_clock.advance(page, _SESSIONS_POLL_MS + 1)
+    expect(_row(page, _OTHER_SID)).to_have_count(1)
+    tr.hold_pages = True
+    _open_chat(page)
+    wait_until(page, lambda: tr.held_pages, "session A's first page read")
+
+    page.locator("#terminalBack").click()
+    expect(page.locator("#terminalOverlay")).to_be_hidden()
+    _open_chat(page, _OTHER_SID)
+    chat = page.locator("#transcriptList")
+    expect(chat).to_contain_text("answer from session B")
+
+    tr.release_pages()
+    flush_requests(page)  # the sentinel is queued behind A's answer
+    page.evaluate("() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    expect(chat).to_contain_text("answer from session B")
+    expect(chat).not_to_contain_text("opening conftest now")
+
+
 def test_live_polling_follows_the_visible_chat_only(
     authed_page: Page, base_url: str
 ) -> None:
@@ -429,6 +459,7 @@ def test_live_polling_follows_the_visible_chat_only(
         f"{tr.tail_calls() - settled} request(s) after the switch"
     )
     assert other_calls == [], "a session nobody opened was polled"
+    _check_a_late_first_page_is_dropped_after_another_session_opens(page, tr)
 
 
 # The app keeps a reader "following" within this far of the bottom
