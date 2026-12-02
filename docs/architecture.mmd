@@ -131,6 +131,7 @@ life-os.js + life-os/, screen/, settings/, voice.js"]
     SCANNER["scanner.py\nfs scan: project dirs + *.bat classify"]
     VSCODEWS["launching/vscode_workspace.py\n.code-workspace resolve + create,\ncode CLI spawn (#802)"]
     GITCHANGES["session_view/git_changes.py\nworking-tree list + per-file diff,\nexplorer spawn (#977)"]
+    GITDISCARD["session_view/git_discard.py\ndiscard to HEAD,\nnew files to the Recycle Bin"]
     SESSCHANGES["session_view/changes.py\na session's Changed files,\nfolded from its transcript (#1349)"]
     SESSOUTBOX["session_view/outbox.py\nfiles an agent sends to Chat:\nroot/type/size guards + runtime store (#1530)"]
     SESSAUTO["session_view/automatic_turns.py
@@ -216,6 +217,7 @@ one machine-critical chief mailbox event per incident"]
   R_APPS --> SCANNER
   R_CC --> VSCODEWS
   R_CC --> GITCHANGES
+  R_CC --> GITDISCARD
   R_TRANSCRIPT --> SESSCHANGES
   R_TRANSCRIPT --> SESSOUTBOX
   R_TRANSCRIPT --> SESSAUTO

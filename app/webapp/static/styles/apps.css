@@ -66,8 +66,10 @@
   color: var(--muted);
 }
 
-/* The confirm sheet (confirm-dialog.js): one muted line under the title. */
+/* confirm-dialog.js: muted text, line breaks kept. */
 .confirm-dialog-message {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   margin: 0 0 16px;
   font-size: var(--font-body);
   color: var(--muted);

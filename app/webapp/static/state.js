@@ -351,6 +351,7 @@ export const els = {
   changesOverlay: document.getElementById('changesOverlay'),
   changesClose: document.getElementById('changesClose'),
   changesRefresh: document.getElementById('changesRefresh'),
+  changesMore: document.getElementById('changesMore'),
   changesTitle: document.getElementById('changesTitle'),
   changesState: document.getElementById('changesState'),
   changesList: document.getElementById('changesList'),

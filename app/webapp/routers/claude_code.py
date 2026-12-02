@@ -1,7 +1,7 @@
 """Coding-tab endpoints that are about a *project row* rather than a session.
 
 Favorites, the per-project git status the tiles colour themselves from, and
-the row's ``⋯`` project menu — VS Code, the read-only changes viewer,
+the row's ``⋯`` project menu — VS Code, the changes panel and its discard,
 Explorer — none of which spawn or track a PTY session.
 """
 
@@ -35,6 +35,7 @@ from src.session_view.git_changes import (
     list_changes,
     open_folder,
 )
+from src.session_view.git_discard import discard_changes
 from src.webapp_config import WebappConfig, update_webapp_config
 
 router = APIRouter()
@@ -128,7 +129,9 @@ async def project_changes(project_id: str, request: Request) -> Dict[str, Any]:
     if not is_git_repo(project.project_dir):
         raise HTTPException(status_code=409, detail="not a git repository")
     changes = await run_on(OUTBOUND, list_changes, project.project_dir)
-    return {"id": project.id, "name": project.name, **changes.to_dict()}
+    # `dir` lets the panel name a live session working in this folder before
+    # a discard; the browser never sends it back.
+    return {"id": project.id, "name": project.name, "dir": str(project.project_dir), **changes.to_dict()}
 
 
 @router.get("/api/claude-code/changes/{project_id}/diff")
@@ -148,6 +151,36 @@ async def project_file_diff(project_id: str, request: Request, path: str = "") -
         raise HTTPException(status_code=400, detail=f"bad path: {exc}") from exc
     except OSError as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
+    return result.to_dict()
+
+
+# The most paths one discard takes: far more than a panel ever lists, low
+# enough that a malformed body can't queue an unbounded git run.
+_DISCARD_MAX_PATHS = 5000
+
+
+@router.post("/api/claude-code/changes/{project_id}/discard")
+async def project_discard(project_id: str, request: Request) -> Dict[str, Any]:
+    """Discard the changes of the files the panel's confirmation named.
+
+    Body: ``{"paths": ["a.txt", ...]}``, the exact list the owner confirmed
+    (never "everything", so a file that appeared after the panel was drawn is
+    left alone). Passkey-gated like the other working-tree writers. A bad
+    path is 400 and nothing is touched; a file git or the Recycle Bin refused
+    comes back in ``failed`` beside the ones that were done.
+    """
+    project = _project_or_404(request, project_id)
+    if not is_git_repo(project.project_dir):
+        raise HTTPException(status_code=409, detail="not a git repository")
+    body = await maybe_json(request)
+    paths = body.get("paths") if isinstance(body, dict) else None
+    if (not isinstance(paths, list) or not paths or len(paths) > _DISCARD_MAX_PATHS
+            or not all(isinstance(p, str) for p in paths)):
+        raise HTTPException(status_code=400, detail="paths must be a non-empty list of strings")
+    try:
+        result = await run_on(OUTBOUND, discard_changes, project.project_dir, paths)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=f"bad path: {exc}") from exc
     return result.to_dict()
 
 
