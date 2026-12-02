@@ -96,8 +96,10 @@ def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
     """#1464 — on the desktop Board the project filter's left and right edges
     line up with the Backlog column's, at every wide layout (700 and 1100px
     switch the pane's padding, so both sides of each are measured). The ↻
-    button stays beside it. Chromium only: the iPhone projection is a coarse
-    pointer, which the desktop block never applies to."""
+    button stays beside it. With every other lane empty the grid is one lane
+    wide, the whole line: the filter then gives way to Refresh and fold-all
+    instead of pushing them past the window. Chromium only: the iPhone
+    projection is a coarse pointer, which the desktop block never applies to."""
     if browser_name != "chromium":
         pytest.skip("desktop grid needs a fine pointer; the WebKit projection is the iPhone")
     _mock_board(authed_page)
@@ -122,6 +124,25 @@ def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
             f"{width}px: filter right edge {f} vs Backlog {b}"
         )
         assert r["x"] >= f["x"] + f["w"], f"{width}px: ↻ not beside the filter: {boxes}"
+
+    empty = _board_payload()
+    empty["columns"] = {key: [] for key in empty["columns"]}
+    _mock_board(authed_page, empty)
+    authed_page.set_viewport_size({"width": 1280, "height": 900})
+    _open_board(authed_page, base_url)
+    expect(authed_page.locator("#boardColBacklog")).to_have_class(re.compile(r"\bis-empty\b"))
+    widths = stable_eval(
+        authed_page.locator("#paneBoard"),
+        """pane => ({
+          lanes: pane.style.getPropertyValue('--board-lanes'),
+          page: document.documentElement.scrollWidth,
+          window: document.documentElement.clientWidth,
+          foldRight: pane.querySelector('#boardFoldAll').getBoundingClientRect().right,
+        })""",
+    )
+    assert widths["lanes"] == "1", widths
+    assert widths["page"] <= widths["window"], f"the Board scrolls sideways: {widths}"
+    assert widths["foldRight"] <= widths["window"], widths
 
 
 @pytest.mark.iphone
