@@ -39,6 +39,7 @@ from tests.e2e.fixtures.ui import (
     close_settings_sheets,
     open_agent_sheet,
     open_settings_sheet,
+    wait_view_wired,
 )
 from tests.e2e.fixtures.waits import settled
 from tests.e2e.shell.test_row_name_typography import _json_route, _mock
@@ -92,6 +93,9 @@ _SWEEP = """
 
 _SETTINGS = ".pane:not([hidden]) .settings-open-btn"
 _TABS = ("#tabClaude", "#tabApps", "#tabJobs", "#tabLifeOS", "#tabBoard", _SETTINGS)
+# Tabs whose view is imported on first open: the pane shows before its controls
+# have listeners, so each is swept and tapped only once it is wired.
+_LAZY_PANES = {"#tabJobs": "#paneJobs", "#tabBoard": "#paneBoard"}
 
 # Every Settings sheet, and the agents whose own sheet opens from Launch
 # defaults (#1435). A sheet's data-rendered control, where it has one, is
@@ -283,6 +287,8 @@ def test_every_control_meets_the_44px_floor(
 
     for tab in _TABS:
         page.locator(tab).click()
+        if tab in _LAZY_PANES:
+            wait_view_wired(page, _LAZY_PANES[tab])
         page.evaluate("document.querySelectorAll('details').forEach((d) => { d.open = true; })")
         if tab in _DATA_CONTROL:
             expect(page.locator(_DATA_CONTROL[tab])).to_be_visible()
