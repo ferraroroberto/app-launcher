@@ -60,6 +60,7 @@ def test_real_fleet_toml_declares_usable_e2e_table(cfg: E2EConfig) -> None:
         ("app/webapp/static/_vendored/nav/nav.css", Category.FULL),  # vendored CSS is layout
         ("app/webapp/server.py", Category.FULL),
         ("app/webapp/routers/board.py", Category.FULL),
+        ("src/stylesheet_bundle.py", Category.FULL),  # rewrites the CSS every page loads
         ("app/webapp/session_host/server.py", Category.FULL),
         ("src/session_host.py", Category.FULL),
         ("src/session_host_pty.py", Category.FULL),  # future split, not on disk yet
