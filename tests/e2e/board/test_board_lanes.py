@@ -41,6 +41,9 @@ def test_lane_toolbar_and_start_with_geometry(
     """
     _mock_board(authed_page)
     _open_board(authed_page, base_url)
+    # The pane shows before the lanes: they stay hidden, 0x0, until the first
+    # Board read lands.
+    expect(authed_page.locator("#boardColBacklog")).to_be_visible()
 
     # One browser task for every related box (#1346): the lanes re-render on
     # the poll.
@@ -106,6 +109,7 @@ def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
     for width in (1280, 1600, 1920, 1100, 1099, 700):
         authed_page.set_viewport_size({"width": width, "height": 900})
         _open_board(authed_page, base_url)
+        expect(authed_page.locator("#boardColBacklog")).to_be_visible()
         boxes = stable_eval(
             authed_page.locator("#paneBoard"),
             """pane => {
