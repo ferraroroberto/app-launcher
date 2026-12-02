@@ -22,7 +22,12 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.fixtures.ui import open_row_menu
-from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, flush_requests, stable_read, wait_until
+from tests.e2e.fixtures.waits import (
+    OVERLAY_OPEN_MS,
+    flush_requests,
+    stable_read,
+    wait_until,
+)
 from tests.e2e.session.test_session_mode_toggle import (
     _mock_git_status,
     _mock_sessions_list,
