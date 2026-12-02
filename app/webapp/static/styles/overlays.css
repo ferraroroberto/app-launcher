@@ -130,6 +130,12 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+/* A project row's ⋮ (Discard): last in the row, its 44px target overlapping
+   the row's own padding so the row keeps its height. */
+.chg-row-kebab {
+  flex: none;
+  margin: -8px -10px -8px -4px;
+}
 .chg-add { color: var(--diff-add-fg); }
 .chg-del { color: var(--diff-del-fg); }
 .chg-body { padding: 0 0 10px; }

@@ -160,6 +160,12 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "jailed to the session's own edited set: terminal-grade content.",
     ),
     (
+        lambda p: p.startswith("/api/claude-code/changes/") and p.endswith("/discard"),
+        "passkey",
+        "Show changes' discard: throws away working-tree edits and moves files to the "
+        "Recycle Bin, an owner-only write.",
+    ),
+    (
         lambda p: p.startswith("/api/claude-code/sessions/") and p.endswith("/changed-files/open"),
         "passkey",
         "Changed files' Open on PC (#1689): opens a changed file in the PC's editor. "

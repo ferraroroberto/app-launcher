@@ -1,6 +1,6 @@
-/* "Show changes" overlay: a read-only, phone-first view of one
- * project's working tree — what a red (dirty) Coding tile actually means,
- * without opening VS Code just to look. The same panel also
+/* "Show changes" overlay: a phone-first view of one project's working
+ * tree — what a red (dirty) Coding tile actually means, without opening
+ * VS Code just to look. The same panel also
  * shows a session's **Changed files** (the session ⋮ menu): every file that
  * session's edits touched, folded from its transcript rather than git, so it
  * still works once the work is committed or the worktree is gone.
@@ -9,8 +9,8 @@
  * (status badge · path · +N −N) whose diff loads lazily on first open. A
  * project's diff is git's unified text, tinted per line (`+` / `-` / `@@`)
  * by a tiny renderer below; a session's is each of its own edits in order,
- * drawn by diff-view.js. No library. A viewer only — nothing here stages,
- * commits or discards.
+ * drawn by diff-view.js. No library. A project's panel can also discard
+ * (changes-discard.js); nothing here stages or commits.
  *
  * A row reads name first, its folder as the hint (the row the
  * Chat pane's Edited N files card shares, edited-card.js), and a session's
@@ -23,8 +23,8 @@
  * a route that serves only files the session edited. Beside it, Download
  * and a ⋮ menu: Copy content in File view, Copy diff in Diff view, Preview
  * (an HTML or Markdown file, rendered in the viewer a sent file opens in),
- * Copy path, and on the PC itself Open on PC (VS Code, else Explorer). Still
- * read-only: nothing edits, stages or discards.
+ * Copy path, and on the PC itself Open on PC (VS Code, else Explorer).
+ * Read-only: nothing edits, stages or discards a session's files.
  */
 
 import { els } from '../state.js';
@@ -40,6 +40,7 @@ import { previewKind, renderFileView, windowsPath } from './file-view.js';
 import { openTextPreview } from '../lightbox.js';
 import { mergeOlder, olderLine } from './changes-merge.js';
 import { onThePc } from '../chat/transcript-render.js';
+import { attachDiscardAll, closeDiscardMenus, discardRowKebab } from './changes-discard.js';
 
 // Why a session's Changed files could not be read, in the panel's words.
 const SESSION_REASON = {
@@ -58,7 +59,7 @@ const FILE_REASON = {
 };
 
 // null while closed, else what is shown: a project ({kind: 'project', id,
-// name}) or a session ({kind: 'session', sid, name, project}). `seq` restarts at 0 in every
+// name, onDiscard}; `dir` once its list has loaded) or a session ({kind: 'session', sid, name, project}). `seq` restarts at 0 in every
 // view, so a load also compares the view it started for: a slow response from an
 // earlier open never lands in a newer one. A session opened
 // from an Edited card also carries `turn` (its files and how to draw a step),
@@ -405,6 +406,13 @@ const fileMenu = createRowMenu({
   placement: { against: function (kebab) { return kebab.parentElement; }, offset: 2, inset: 4 },
 });
 
+// After a discard: re-read the panel and refresh the Coding tiles' dirty state.
+function afterDiscard() {
+  const v = view;
+  load();
+  if (v && v.onDiscard) v.onDiscard();
+}
+
 // An opened session file: the tool row, the file's absolute path as text you
 // can select, then the Diff (the default) or the File, each loaded the first
 // time it is shown and kept, so switching back costs nothing.
@@ -532,6 +540,7 @@ function fileRow(file) {
     sum.appendChild(pip);
   }
   sum.appendChild(fileCounts(file.additions, file.deletions, file.binary));
+  if (view && view.kind === 'project') sum.appendChild(discardRowKebab(view, file, afterDiscard));
   det.appendChild(sum);
   const body = document.createElement('div');
   body.className = 'chg-body';
@@ -640,6 +649,7 @@ function renderProject(body) {
     return;
   }
   hideState();
+  attachDiscardAll(els.changesMore, view, body, afterDiscard);
   list.appendChild(summaryLine(files, body.counts || {}));
   const tracked = files.filter(function (f) { return f.status !== 'U'; });
   const untracked = files.filter(function (f) { return f.status === 'U'; });
@@ -831,6 +841,7 @@ function load() {
   view.session = null;
   view.since = null;
   fileMenu.close();   // the rows are rebuilt below
+  closeDiscardMenus(els.changesMore);   // its ⋮ shows again once a project's files are listed
   els.changesList.innerHTML = '';
   if (view.kind === 'session' && view.scope === 'turn') renderTurn();
   else if (view.kind === 'session') loadSession(seq);
@@ -846,9 +857,9 @@ function open(next, refreshLabel) {
   load();
 }
 
-// `a` is a Coding-tab app entry ({id, name}).
-export function openChanges(a) {
-  open({ kind: 'project', id: a.id, name: a.name, seq: 0 }, 'Re-read the working tree');
+// `a` is a Coding-tab app entry ({id, name}); `onDiscard` runs after a discard.
+export function openChanges(a, onDiscard) {
+  open({ kind: 'project', id: a.id, name: a.name, seq: 0, onDiscard: onDiscard || null }, 'Re-read the working tree');
 }
 
 // `s` is a session as the list knows it ({session_id, name, project_dir, …}); `title`
@@ -871,6 +882,7 @@ export function closeChanges() {
   if (view) view.seq += 1;   // any in-flight response lands nowhere
   view = null;
   fileMenu.close();
+  closeDiscardMenus(els.changesMore);
   if (!els.changesOverlay) return;
   els.changesOverlay.hidden = true;
   els.changesList.innerHTML = '';
@@ -882,6 +894,6 @@ export function wireChanges() {
   els.changesClose.addEventListener('click', closeChanges);
   els.changesRefresh.addEventListener('click', function () { load(); });
   document.addEventListener('keydown', function (ev) {
-    if (view && ev.key === 'Escape') closeChanges();
+    if (view && ev.key === 'Escape' && !document.querySelector('dialog[open]')) closeChanges();   // an open sheet's own
   });
 }

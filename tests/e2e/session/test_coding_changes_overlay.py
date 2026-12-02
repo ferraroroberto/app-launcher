@@ -6,6 +6,7 @@ files grouped Changes / Untracked, each a <details> row (status badge · path ·
 removed line tint. Reachable from the row's ⋯ menu and, as a shortcut, by
 tapping a red (dirty) or yellow (off-main) tile name; a clean on-default name
 stays inert. ✕ and Escape close it; a clean tree shows the empty state.
+The discard flow runs inside the main test (``_changes_discard_flow``).
 
 Every fetch the overlay makes is mocked before `goto()` (#510) so nothing
 here depends on the dev box's real repos, and the diff tint is asserted with
@@ -22,6 +23,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import open_row_menu
+from tests.e2e.session import _changes_discard_flow
 
 pytestmark = pytest.mark.smoke
 
@@ -30,7 +32,7 @@ AGENTS = [
 ]
 
 CHANGES = {
-    "id": "alpha", "name": "alpha", "branch": "feat/977-wip",
+    "id": "alpha", "name": "alpha", "branch": "feat/977-wip", "dir": "E:/automation/alpha",
     "files": [
         {"path": "app/webapp/static/apps-coding.js", "status": "M", "staged": False,
          "old_path": None, "additions": 12, "deletions": 3, "binary": False},
@@ -80,7 +82,7 @@ def _install_routes(page: Page, *, dirty: bool, files: dict = CHANGES) -> dict:
         ),
     )
     page.route(
-        re.compile(r".*/api/claude-code/git-status$"),
+        re.compile(r".*/api/claude-code/git-status(\?fresh=true)?$"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=json.dumps({"projects": [
@@ -129,6 +131,7 @@ def test_overlay_lists_files_and_expands_a_tinted_diff(
     name can no longer be its own tap target into Show changes (#977). The
     colour still flags the row; the ⋯ menu is the way in."""
     fetched = _install_routes(authed_page, dirty=True)
+    _changes_discard_flow.install(authed_page, fetched)
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
     _open_projects(authed_page)
 
@@ -207,6 +210,8 @@ def test_overlay_lists_files_and_expands_a_tinted_diff(
     first.locator("summary").click()
     first.locator("summary").click()
     assert len(fetched["diff"]) == 1
+
+    _changes_discard_flow.run(authed_page, fetched, CHANGES["files"])
 
     authed_page.locator("#changesClose").click()
     expect(overlay).to_be_hidden()

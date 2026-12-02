@@ -148,7 +148,7 @@ surfaces:
     title: Confirm dialog
     root: data-surface
     reach:
-      - "a destructive or sensitive action asks through it: removing an app, a job, a passkey or an inspiration entry, stopping a running app or a listener, killing a stuck run, deleting a conversation or a log, restarting a process, a bot or the chief, running a job that requires confirmation, pulling before launching on a repo that is behind, sending a message that is already queued"
+      - "a destructive or sensitive action asks through it: removing an app, a job, a passkey or an inspiration entry, stopping a running app or a listener, killing a stuck run, deleting a conversation or a log, restarting a process, a bot or the chief, running a job that requires confirmation, pulling before launching on a repo that is behind, sending a message that is already queued, discarding a project's changes (the sheet names the files and any live session in that folder)"
       - stopping an ordinary session does not ask; only the chief and a Telegram session do
     holds:
       - a title and message worded for the action
@@ -540,17 +540,49 @@ surfaces:
       - Project menu › Show changes
       - Session menu › Changed files
     holds:
-      - a bar with the title, Refresh and Close
+      - a bar with the title, Refresh and Close, and on a project with changes a Discard all kebab
       - a search field
       - the changed and untracked files with A, M and D badges and added and removed counts
+      - on a project, a kebab at the end of each file row
       - each file opens into its diff, with a switch between the diff and the whole file
     states:
       - empty and error states are lines in the body, not a separate screen
+      - after a discard the list is read again and the Coding rows' dirty state refreshes; a refused discard leaves the list as it was and says why in a toast
     links:
       - to: code.changes-empty
         via: nothing changed
       - to: code.changes-file-menu
         via: file kebab
+      - to: code.changes-row-menu
+        via: project file row kebab
+      - to: code.changes-discard-all-menu
+        via: bar kebab
+
+  - id: code.changes-row-menu
+    area: code
+    title: Project changed file menu
+    root: data-surface
+    reach:
+      - the kebab at the end of a file row in a project's Show changes
+    holds:
+      - Discard changes, for a tracked file (back to the last commit)
+      - Delete file, for an untracked or newly added file (to the Recycle Bin)
+    links:
+      - to: chrome.confirm
+        via: Discard changes or Delete file
+
+  - id: code.changes-discard-all-menu
+    area: code
+    title: Discard all menu
+    root: data-surface
+    reach:
+      - the kebab in the bar of a project's Show changes, while it lists files
+    holds:
+      - Discard tracked changes, shown when there are untracked files too
+      - Discard all, untracked files included
+    links:
+      - to: chrome.confirm
+        via: a Discard all choice
 
   - id: code.changes-empty
     area: code

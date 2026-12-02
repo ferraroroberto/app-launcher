@@ -66,8 +66,11 @@
   color: var(--muted);
 }
 
-/* The confirm sheet (confirm-dialog.js): one muted line under the title. */
+/* The confirm sheet (confirm-dialog.js): muted text under the title. A line
+   break in it is kept, so a sheet can list the files it acts on. */
 .confirm-dialog-message {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
   margin: 0 0 16px;
   font-size: var(--font-body);
   color: var(--muted);
