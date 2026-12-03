@@ -87,12 +87,12 @@ from src.jobs.schtasks import (
     list_known_tasks,
     query_next_run,
     registered_task_principals,
-    registration_script,
     schedule_argv_parts,
     sync_schtasks,
     task_names_for,
     task_run_command,
 )
+from src.jobs.session_less_registration import registration_script
 from src.jobs.spawn import resolve_venv_python, spawn_run_job_detached
 from src.jobs.stats import (
     consecutive_failed_runs,
