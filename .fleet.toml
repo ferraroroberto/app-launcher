@@ -231,6 +231,7 @@ copy = [
   "webapp/chief-pointer.json",
   "webapp/chief-answered.json",
   "webapp/chief-journal-look.json",
+  "webapp/board-digest-read.json",
   "webapp/jobs-dismissed.json",
   "webapp/ci-dismissed.json",
   "webapp/ci-failed-seen.json",
@@ -776,7 +777,10 @@ time_budget_s         = 1200
 # 2026-12-03: 669 -> 670, one node (one test, chromium only) for tests/e2e/board/test_board_worktrees.py: the
 # Leftover worktrees card has its own list, changes and decision routes, so no existing Board test shares its setup;
 # the row words, See changes, the Remove confirmation, Keep and the unavailable state all ride that one node.
-test_budget = 670
+# 2026-12-04: 670 -> 671, one node (one test, chromium only) for tests/e2e/board/test_board_digest.py: the morning
+# digest card has its own payload section and read route, so no existing Board test shares its setup; its counts,
+# their lists, Answer, the unread source and both ways of reading it ride that one node.
+test_budget = 671
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

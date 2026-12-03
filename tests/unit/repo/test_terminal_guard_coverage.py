@@ -109,6 +109,11 @@ DELIBERATELY_TOKEN_ONLY: Dict[str, str] = {
         "file. It reads nothing and injects nothing, and the Job dismiss it "
         "mirrors (/api/jobs/{id}/runs/{rid}/dismiss) rides the same token."
     ),
+    "/api/board/digest/read": (
+        "Writes the time the morning digest card was read to a machine-local "
+        "file, hiding it until the next morning. It reads nothing and injects "
+        "nothing, like the CI and Job dismissals."
+    ),
     "/api/board/worktrees": (
         "Leftover worktrees: repo, issue number, branch and counts, copied from "
         "the last sweep. Keep and Remove beside it carry their own passkey row."

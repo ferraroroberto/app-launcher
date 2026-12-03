@@ -81,6 +81,16 @@ export function shownOwnerItems(body, groupKey) {
     .concat(items.filter(function (it) { return !waiting(it); }).sort(newestFirst));
 }
 
+// Every item that waits on you, fleet-wide, in the groups' order and newest
+// first inside each: the morning digest's "For you" list.
+export function waitingOwnerItems(body) {
+  const sec = section(body);
+  const items = ((sec && sec.items) || []).filter(waiting).sort(newestFirst);
+  return [].concat.apply([], GROUPS.map(function (g) {
+    return items.filter(function (it) { return ownerGroup(it) === g.key; });
+  }));
+}
+
 export function groupLabel(key) {
   const g = GROUPS.find(function (x) { return x.key === key; });
   return g ? g.label : key;

@@ -1016,6 +1016,7 @@ surfaces:
       - the page header
       - a project filter, a refresh button and a collapse-all button
       - a status line and a fetch state line
+      - the Overnight since 22:00 card, when one is offered
       - the cards Backlog, Since you last looked, Chief's plan, Claude's turn, Ideas, Your turn, PRs and jobs and Done today
     does:
       - the cards are computed from GitHub, the sessions and the jobs; nothing is dragged
@@ -1026,6 +1027,8 @@ surfaces:
     why: one screen answering what needs me now, across everything
     desktop: on a wide window the Board spans everything to the right of the rail
     links:
+      - to: board.digest
+        via: the morning card
       - to: board.backlog
         via: Backlog
       - to: board.journal
@@ -1101,6 +1104,33 @@ surfaces:
       - Copy link
       - Open in Jobs, on a job's own row
 
+  - id: board.digest
+    area: board
+    title: Overnight since 22:00
+    root: data-surface
+    reach:
+      - the card at the top of the Board, from 05:00 local after a night with something in it, until it is read
+    holds:
+      - counts of merged and failed journal entries since 22:00, red CI rows and running sessions
+      - a For you list, one line per unanswered chief question and waiting owner check
+      - an Answer (n) button and a Dismiss button
+    does:
+      - tap merged or failed opens that group at the foot of Done today; tap red CI opens PRs and jobs; tap sessions opens Claude's turn; each tap clears the project filter
+      - Answer opens the answer sheet on the first waiting decision, counting what that sheet will ask
+      - Dismiss, or a submitted answer sheet, hides the card on every device until the next morning
+    states:
+      - "a source that could not be read shows ? in its count with the reason under the counts, never zero"
+      - "a night with nothing new: no card"
+    links:
+      - to: board.answer-sheet
+        via: Answer
+      - to: board.done
+        via: merged or failed
+      - to: board.prs-jobs
+        via: red CI
+      - to: board.claude-turn
+        via: sessions running
+
   - id: board.journal
     area: board
     title: Since you last looked
@@ -1151,6 +1181,7 @@ surfaces:
     root: data-surface
     reach:
       - tap a question in Chief's plan or in Your turn
+      - the Answer button of the Overnight since 22:00 card
     holds:
       - each question with its options and an Anything else field
       - a Clear all / Pick all recommended toggle, shown while a question has a recommended option
@@ -1307,6 +1338,7 @@ surfaces:
       - on a row too narrow for both, the PR and Proof buttons sit under the title
       - under a row with a stored proof, the proof judge's verdict, the screenshot count and matrix, the gate result and the diff size
       - a Show earlier button that reads one more local day per tap, up to seven
+      - Merged overnight and Failed overnight groups at the foot, once the morning card's count opens them
     does:
       - Open proof shows the proof report; Looks fine clears a judged doubt and remembers the owner's call
     states:

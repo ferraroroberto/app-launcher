@@ -9,7 +9,6 @@ from pathlib import Path
 
 import pytest
 
-from app.webapp.routers import board as board_router
 from src import board
 from src.board import active_issue_claims
 from tests.unit.board._support import (
@@ -386,7 +385,7 @@ def test_mark_active_backlog_three_claim_states():
         "app-launcher#3": "unknown",
         # #5 has a row but no verdict: unknown, never an unclaimed card.
     }
-    board_router._mark_active_backlog(columns, rows, claim_states)
+    active_issue_claims.mark_active_backlog(columns, rows, claim_states)
     seen = [(c["claim_state"], c["in_progress"]) for c in columns["backlog"]]
     assert seen == [
         ("live", True),

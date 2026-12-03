@@ -83,6 +83,7 @@ import { isDismissible, isFailing } from './board/attention-state.js';
 import { ClaimState, claimState } from './board/claim-state.js';
 import { pollIdeas, renderIdeas, wireIdeas } from './board/ideas-card.js';
 import { pollJournal, wireJournal } from './board/chief-journal.js';
+import { renderDigest, wireDigest } from './board/morning-digest.js';
 import { syncFoldAll, wireFoldAll } from './board/fold-all.js';
 import { pollWorktrees } from './board/worktrees-card.js';
 import { singleFlight } from './_vendored/poll/poll.js';
@@ -700,7 +701,7 @@ function revealDrawerSection(visible, expandedCard) {
 // The server flags a Claude's turn card `finished` (src/board/__init__.py): a
 // session with nothing left to do. A card without the flag, from an older
 // server, stays in the lane.
-function isFinishedCard(card) {
+export function isFinishedCard(card) {
   return card.finished === true;
 }
 
@@ -802,6 +803,7 @@ export function renderBoard() {
     renderLane(col, visible[col.key], openItem, body, ghLoaded, liveRead,
       col.key === 'your_turn' ? owner : 0);
   });
+  renderDigest(body, liveRead);
   sizeLaneGrid();
 
   // A card that changed column moved its kept <li> between lists, which
@@ -863,7 +865,8 @@ async function readBoard() {
   // Read before a rename landed: it would put the old title back.
   if (editSeq !== boardEditSeq) return;
   showBoard(board, plan, Date.now());
-  saveSnapshot('board', { board: board, plan: plan });
+  // The digest is read on the server: a saved copy would flash a dismissed card.
+  saveSnapshot('board', { board: Object.assign({}, board, { digest: null }), plan: plan });
   pollIdeas();
   pollJournal();
   pollWorktrees();
@@ -883,58 +886,8 @@ export function paintLastKnownBoard() {
   if (snap && snap.body.board) showBoard(snap.body.board, snap.body.plan || { state: 'unavailable' }, snap.at);
 }
 
-// ?board=<sid> deep-link: land on the Board with that card's drawer
-// open, its section unfolded and scrolled into view. Called from main.js at boot. `sid` may
-// be a card's own session_id OR its state_sid — a Slack ping only ever
-// knows the hook's transcript UUID, which is the card's
-// state_sid, not its session-host session_id.
-export async function openBoardCard(sid) {
-  setTab('board');
-  // Distinguish a failed fetch from a genuinely-missing sid: a transient
-  // fetchBoard() failure (auth flip, gh cache warming, backend restart) leaves
-  // columns empty, which must NOT read as "session gone". Retry once, then, if
-  // still failing, surface a distinct "refresh failed" toast.
-  let fetchOk = true;
-  try {
-    await fetchBoard();
-  } catch (_) {
-    try {
-      await fetchBoard();
-    } catch (_2) {
-      fetchOk = false;
-    }
-  }
-  if (!fetchOk) {
-    toast('Board refresh failed — tap Refresh to retry.', 'error');
-    return;
-  }
-  const columns = (state.board && state.board.columns) || {};
-  let matchedCard = null;
-  const colKey = Object.keys(columns).find(function (key) {
-    return (columns[key] || []).some(function (c) {
-      if (c.session_id === sid || c.state_sid === sid) {
-        matchedCard = c;
-        return true;
-      }
-      return false;
-    });
-  });
-  if (!colKey || !matchedCard) {
-    // Fetch succeeded but the sid isn't there — session genuinely gone
-    // (stopped between the ping and the tap). Leave the board browsable.
-    toast('Session not on the board any more.', 'error');
-    return;
-  }
-  // Expand by the card's real session_id — every other read of boardExpanded
-  // (the card-click toggle, the drawer-open check) compares against
-  // card.session_id, so expanding by a state_sid would never match.
-  state.boardExpanded = matchedCard.session_id;
-  renderBoard();
-  requestAnimationFrame(function () {
-    const item = els.boardColumns.querySelector('li.board-item.expanded');
-    if (item) item.scrollIntoView({ block: 'nearest' });
-  });
-}
+// main.js reaches the deep link through this view module.
+export { openBoardCard } from './board/deep-link.js';
 
 // Every control that starts the GitHub refresh (the header Refresh and the
 // empty Backlog/Done lanes' Refresh) shows the one in-flight state together:
@@ -994,6 +947,7 @@ export function wireBoard() {
   wireChiefAnswers();
   wireIdeas();
   wireJournal();
+  wireDigest();
   openDesktopColumns();
   wireFoldAll(els.boardFoldAll, els.boardColumns);
   els.boardRefresh.addEventListener('click', function () { refreshGithub(els.boardRefresh); });

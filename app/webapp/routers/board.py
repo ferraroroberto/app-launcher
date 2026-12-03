@@ -90,6 +90,7 @@ from src.board import (
     answer_jobs,
     backlog_buckets,
     ci_runs,
+    morning_digest,
     owner_checks,
     proof_judge,
     proof_reports,
@@ -184,36 +185,6 @@ def _refresh_codex_for_lines(
         if line.get("harness") == "codex":
             _maybe_refresh_codex(cfg, line)
             return
-
-
-def _mark_active_backlog(
-    columns: Dict[str, List[Dict[str, Any]]],
-    active_rows: Dict[str, Any],
-    claim_states: Dict[str, str],
-) -> None:
-    """Annotate each backlog card from the shared ``repo#number`` mapping.
-
-    ``claim_state`` is ``None`` (no claim) or the row owner's ``live`` /
-    ``dead`` / ``unknown`` verdict. A ``dead`` claim is a lane that
-    is provably gone, so the card is not ``in_progress``; ``unknown`` (an
-    owner-less row, or liveness that could not be read) stays
-    ``in_progress`` and the UI flags it unverified.
-    """
-    active_keys = {str(key).lower(): key for key in active_rows}
-    for card in columns.get("backlog", []):
-        repo = str(card.get("repo") or "").strip().lower()
-        number = card.get("number")
-        key = f"{repo}#{number}" if repo and isinstance(number, int) else ""
-        row_key = active_keys.get(key)
-        state = (
-            claim_states.get(row_key, active_issue_claims.CLAIM_UNKNOWN)
-            if row_key is not None
-            else None
-        )
-        card["claim_state"] = state
-        card["in_progress"] = state in (
-            active_issue_claims.CLAIM_LIVE, active_issue_claims.CLAIM_UNKNOWN
-        )
 
 
 @router.get("/api/board")
@@ -338,12 +309,15 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
     columns["other"].extend(ci_runs.board_cards(ci_snap))
     columns["done"] = await steps.run(
         "annotate_proof", proof_judge.annotate, columns["done"], cfg.projects_dir)
-    _mark_active_backlog(columns, active_issues["rows"], claim_states)
+    active_issue_claims.mark_active_backlog(columns, active_issues["rows"], claim_states)
     bucket_sources = await steps.run(
         "read_plan_index", _read_bucket_sources,
         Path(cfg.chief_plan_file), active_issues_file, cfg.fleet_config_dir)
     buckets, owner_section = _place_backlog(
         columns, github, bucket_sources, active_issues["available"])
+    digest = await steps.run(
+        "morning_digest", morning_digest.build,
+        Path(cfg.chief_plan_file), columns["other"], cfg.github_owner)
 
     return {
         "generated_at": datetime.now(timezone.utc)
@@ -367,6 +341,7 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
         "owner_checks": owner_section,
         # The sent answers' rows, from their file, so every device shows the same.
         "answer_jobs": sent_answers,
+        "digest": digest,
     }
 
 

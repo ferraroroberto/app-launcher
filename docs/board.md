@@ -45,6 +45,7 @@ All Board routes live in `app/webapp/routers/board.py`, except the `/api/board/c
 | --- | --- | --- |
 | `GET /api/board` | bearer-token | The five columns — the **5 s poll target**. Cheap only: runs the live session list, two small state-file reads, and one jobs-runs walk concurrently, plus a pure in-memory read of the GitHub cache. **No `gh` subprocess ever runs on this path.** |
 | `POST /api/board/github/refresh` | bearer-token | Runs the `gh` searches (open issues, open PRs, closed issues and the PRs that closed them, closed perf reviews) and replaces the cache: the ↻ tap. The only other caller is the server's own once-per-TTL refresh while a Board is viewed (see below). |
+| `POST /api/board/digest/read` | bearer-token | The morning digest card was read: hides it on every device until the next morning — see "The morning digest card". |
 | `GET /api/board/sessions/{sid}/exchange` | Tailscale + passkey | The last user↔assistant exchange from the agent-aware conversation-source hierarchy (drill-down drawer). |
 | `POST /api/board/issues/start` | Tailscale + passkey | One-tap `/issue-start` / `/issue-yolo <N>` on a Backlog card. |
 | `POST /api/board/chief/ensure` | Tailscale + passkey | Spawn the fleet chief if none is alive (`?fresh=1` kills + respawns — a manual operator action only) — see "The fleet chief" below. |
@@ -340,6 +341,25 @@ A lane builds in a `<repo>-wt-<N>` worktree, and that folder can outlive the lan
 - **Remove** asks again, naming the uncommitted files that are lost and the unpushed commits that stay only on the local branch. It is refused when the tree changed since it was drawn, when a session, marker or process holds it, when that cannot be established, and for a worktree not named `<repo>-wt-*` (the safe helper's own rule).
 
 The card reads `GET /api/board/worktrees` after a Board read, at most every 15 s; that only copies the last pass from memory. Keep and Remove are passkey-gated (`POST /api/board/worktrees/{id}/keep` and `/remove`); the list and a row's `changes` reads take the bearer token, like the Coding tab's. The routes live in `app/webapp/routers/worktrees/`.
+
+## The morning digest card
+
+**Overnight since 22:00**, at the top of the Board: what shipped, what broke, what is running and what waits on you, offered once a day.
+
+**When it shows.** From 05:00 on this host's clock, when something happened between 22:00 the evening before and 05:00: a `merged`, `failed`, `dispatched` or `asked` line in the chief's journal, or a CI workflow that went red. It stays until it is read. **Dismiss**, or a submitted answer sheet, stamps `webapp/board-digest-read.json` (`POST /api/board/digest/read`, token auth like the other Board dismissals; gitignored, machine-local, `{"at": <UTC seconds>}`), so every device drops it until the next morning. A night with nothing new shows no card. This stamp is separate from the journal card's last look.
+
+**The data.** `GET /api/board` carries `digest` (`src/board/morning_digest.py`): `{show, morning, journal: {state, reason, merged, failed}}`, the two lists holding the journal's entries since 22:00, one per `repo#N`. Every other number is drawn by `board/morning-digest.js` from the same payload and rules as the list it links to.
+
+| Shown | Counts | Tap opens |
+|---|---|---|
+| `N merged`, `N failed` | the journal's entries since 22:00 | its own group at the foot of Done today |
+| `N CI red (repos)`, or `nightly red` when every red run is a nightly | the red CI rows of PRs and jobs | PRs and jobs |
+| `N sessions running` | Claude's turn's count | Claude's turn |
+| **For you (n)** | the unanswered chief questions, then the owner checks waiting on you, one line each | **Answer n** |
+
+The merged and failed groups are the journal's own, since *Done today* holds the issues closed since midnight and so misses the evening's. The counts are fleet-wide, so a tap clears the project filter. **Answer n** opens the answer sheet on the first waiting decision: the chief's questions when there are any, else the first owner check's group; `n` is what that sheet will ask.
+
+A source that could not be read shows `?` in its count with the reason on a line below (an unreadable journal, CI not checked or a repo unread, the session-host unreachable, the plan or owner-check list not read), never zero. A zero that was read is left out.
 
 ## The "Since you last looked" card
 
