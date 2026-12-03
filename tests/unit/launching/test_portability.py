@@ -29,7 +29,8 @@ GIT_TIMEOUT_S = 60
 PS_TIMEOUT_S = 120
 
 # What a session, a tray run, a restart, an install and the gate write inside the
-# checkout, one file each. The tracked samples beside them must stay visible.
+# checkout, one file each, plus the owner's secrets files. The tracked samples
+# beside them must stay visible, and so must a secrets template.
 RUNTIME_FILES = (
     "config/config.json", "config/webapp_config.json", "config/apps.json", "config/jobs.json",
     "config/channel_profiles.json", "config/process_auto_restart.json", "config/app_password.json",
@@ -39,7 +40,7 @@ RUNTIME_FILES = (
     "webapp/briefs/x.md", "webapp/verify-progress.log", "webapp/spawned-apps.json", "webapp/chief-pointer.json",
     "webapp/restart-baseline.json", "webapp/terminal-themes.json", "webapp/e2e-autoboot-pids.jsonl",
     ".launcher-tmp/x.png", ".proof/x.png", "tmp/scratch.txt", "gate.log", ".tray.pid", ".pytest_cache/x",
-    ".ruff_cache/x", "app/__pycache__/x.pyc", "node_modules/x/index.js",
+    ".ruff_cache/x", "app/__pycache__/x.pyc", "node_modules/x/index.js", ".env", ".env.local",
 )
 SAMPLES = ("config/config.sample.json", "config/webapp_config.sample.json", "config/jobs.sample.json")
 
@@ -73,11 +74,12 @@ def test_every_runtime_file_and_a_junctioned_venv_leave_git_status_clean(tmp_pat
     venv = tmp_path / "real-venv"
     (venv / "Scripts").mkdir(parents=True)
     _link_dir(repo / ".venv", venv)
+    (repo / ".env.example").write_text("x", encoding="utf-8")
     for rel in RUNTIME_FILES:
         (repo / rel).parent.mkdir(parents=True, exist_ok=True)
         (repo / rel).write_text("x", encoding="utf-8")
     listed = _git(repo, "status", "--porcelain", "--untracked-files=all").splitlines()
-    assert sorted(listed) == sorted(["?? .gitignore", *(f"?? {rel}" for rel in SAMPLES)])
+    assert sorted(listed) == sorted(["?? .env.example", "?? .gitignore", *(f"?? {rel}" for rel in SAMPLES)])
 
 
 def test_the_gitignore_names_the_venv_without_a_trailing_slash() -> None:

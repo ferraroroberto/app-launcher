@@ -13,6 +13,12 @@ __pycache__/
 venv
 env/
 
+# --- Secrets --------------------------------------------------------------
+# .env holds this PC's secrets and is never committed; a template stays visible
+.env
+.env.*
+!.env.example
+
 # --- Node (Vitest harness) ------------------------------------------------
 node_modules/
 

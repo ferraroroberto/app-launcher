@@ -21,9 +21,14 @@ paste plus one carriage return still submits.  These test-only launch options
 neither persist a preference nor change hook trust.
 
 Timing (issue #493): the CR is sent only after the pasted text has visibly
-rendered in the composer, and the exit wait is a polled 15 s budget — a fixed
-3 s budget flaked ~2/20 under concurrent load (typical submit->exit is
-~870 ms, but the full pre-ship gate can push it past 3 s).
+rendered in the composer.
+
+Verdict: the proof of a submit is what the Enter itself starts, Codex painting
+"Shutting down..." (or already being gone), not the process finishing its exit.
+Codex flushes queued analytics to its service before it exits, one request
+after another with a 10 s timeout each, so while that endpoint is not
+answering, an Enter acknowledged within a second can be followed by a 20 s
+exit.  The probe kills what is left instead of waiting out the network.
 
 Trust: Codex asks "Trust this folder?" for a directory spelling that is not in
 its trust list, and nothing on the command line trusts one for a single
@@ -95,6 +100,9 @@ _SESSION_CONFIGURED = re.compile(r"model:\s+(?!loading\b)\S|Context \d+% used ·
 # second after the composer banner and covers it, so it is invisible to the
 # composer check and the session then never configures behind it.
 _TRUST_MODAL_MARKER = "Trust this folder?"
+# Replaces the composer line as soon as Codex accepts /quit, before any of the
+# network work its exit waits on.
+_SHUTDOWN_MARKER = "Shutting down"
 
 
 def _skip_if_folder_untrusted(frame: str) -> None:
@@ -159,6 +167,21 @@ async def _wait_for_session_configured(session: PtySession) -> bool:
             return True
         if not session.alive:
             return False
+        await asyncio.sleep(0.1)
+    return False
+
+
+async def _wait_for_submit(session: PtySession) -> bool:
+    """Poll until Codex shows it took the /quit: shutdown notice, or exited.
+
+    The 15 s ceiling covers a loaded host; a healthy run returns on one of the
+    first polls.
+    """
+    for _ in range(150):
+        if not session.alive:
+            return True
+        if _SHUTDOWN_MARKER in _rendered(session.snapshot_frame() or ""):
+            return True
         await asyncio.sleep(0.1)
     return False
 
@@ -229,21 +252,13 @@ async def test_bracketed_prompt_plus_one_enter_semantically_submits_to_codex(
             )
         session.write("\r")
 
-        # Typical submit->exit latency is ~870 ms (timing probe, #493); the
-        # old fixed 3 s budget was only ~3.5x that and was exceeded under the
-        # full pre-ship gate's load.  Polled, so healthy runs still finish in
-        # under a second.
-        for _ in range(150):  # 15 s ceiling
-            if not session.alive:
-                break
-            await asyncio.sleep(0.1)
-        final_frame = _rendered(session.snapshot_frame() or "")
-        assert not session.alive, (
-            "one Enter did not exit Codex within 15 s — "
+        submitted = await _wait_for_submit(session)
+        assert submitted, (
+            "one Enter did not submit /quit within 15 s — "
             + (
                 "/quit is still in the composer (Enter was swallowed)"
-                if "/quit" in final_frame
-                else "/quit left the composer (submitted, but exit overran the budget)"
+                if "/quit" in _rendered(session.snapshot_frame() or "")
+                else "/quit left the composer, but Codex showed no shutdown notice"
             )
         )
     finally:
