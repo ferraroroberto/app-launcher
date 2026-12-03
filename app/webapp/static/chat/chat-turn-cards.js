@@ -9,7 +9,8 @@ import { openSessionChanges } from '../changes/changes-overlay.js';
 import { markSilent } from './transcript-render.js';
 import { stepDiff } from './transcript-steps.js';
 import { fileParts } from './transcript-text.js';
-import { chipFiles, unchipFiles } from './transcript-chips.js';
+import { chipFiles, pathCandidates, unchipFiles } from './transcript-chips.js';
+import { endChipMenus, probeNames, wireChipMenu } from './chat-file-menu.js';
 import { loadOlder, view } from './session-transcript.js';
 
 // --- the Edited N files card -------------------------------------------
@@ -111,16 +112,16 @@ export function syncEditedCards() {
 
 // --- file chips -------------------------------------------------------
 //
-// transcript-render.js chips a reply's file names; which files count as
-// edited, and what a tap opens, are decided here. The edited set is folded
-// from every step the page holds, so a file a later tick edits, or an older
-// page shows was edited, links when it arrives. A reply's chips are undone
-// and redone only when that set changes, never on a tick that brought no new
-// file.
+// transcript-chips.js chips a reply's file names; which files count as
+// edited is decided here, and what a tap offers in chat-file-menu.js. The
+// edited set is folded from every step the page holds, so a file a later
+// tick edits, or an older page shows was edited, links when it arrives. A
+// reply's chips are undone and redone only when that set or the probe's
+// answers change, never on a tick that brought no new file.
 
-// A tap on a chip: if the chip's own turn edited the file, the panel on that
-// turn, focused on it, as the turn's card row opens it; otherwise the
-// whole session's list, focused on it.
+// Show changes on an edited file's chip: if the chip's own turn edited the
+// file, the panel on that turn, focused on it, as the turn's card row opens
+// it; otherwise the whole session's list, focused on it.
 function openFileChip(chip, file) {
   if (!view) return;
   const li = chip.closest('.tr-agent-item');
@@ -134,15 +135,31 @@ function openFileChip(chip, file) {
   openSessionChanges(s, sessionTitle(s), { focus: file.path });
 }
 
-// Every reply in the Chat list, against the files the loaded steps edited.
+// Every reply in the Chat list, against the files the loaded steps edited
+// and what the server said about the other names (chat-file-menu.js). A
+// reply's names are read once, before its first chips, and the ones not yet
+// asked about go to the probe, whose answer redoes the chips.
+let chipBodySeq = 0;
+
 export function syncFileChips() {
   if (!view) return;
   const files = foldEdits(view.entries || []);
-  const sig = files.map(function (f) { return f.key; }).sort().join('\n');
+  const sig = files.map(function (f) { return f.key; }).sort().join('\n') + '\u0001' + view.fileProbeRev;
+  const names = [];
   els.transcriptList.querySelectorAll('.tr-reply > .tr-md').forEach(function (body) {
+    if (!body._trNames) {
+      body._trNames = pathCandidates(body);
+      body._trChipId = ++chipBodySeq;
+    }
+    Array.prototype.push.apply(names, body._trNames);
     if (body._trChipSig === sig) return;
     if (body._trChipSig != null) unchipFiles(body);
     body._trChipSig = sig;
-    if (files.length) chipFiles(body, files, openFileChip);
+    let n = 0;
+    chipFiles(body, files, view.fileProbes, function (chip, hit) {
+      wireChipMenu(chip, hit, body._trChipId + ':' + (n++), openFileChip);
+    });
   });
+  endChipMenus();
+  probeNames(names, syncFileChips);
 }

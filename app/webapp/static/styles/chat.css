@@ -445,6 +445,14 @@
 @media (hover: hover) {
   .tr-md .tr-file-chip:hover { text-decoration: underline; }
 }
+/* A named file the app won't open (out of reach, or not there): the plain
+   code chip's fill on the file chip's shape, in secondary text, so it reads
+   as a file that is not available; its menu says why. */
+.tr-md .tr-file-chip.tr-file-chip-off {
+  border-color: transparent;
+  background: var(--neutral-soft);
+  color: var(--muted);
+}
 /* A fenced block: `markdown.js` wraps every fence in
    `.md-block` -- a `--card` frame on a hairline, a small header carrying the
    language and a copy button, then the listing. Unscoped, like the tables

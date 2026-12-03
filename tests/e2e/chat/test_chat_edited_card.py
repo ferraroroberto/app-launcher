@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import json as _json
 import re
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -130,6 +131,15 @@ class _Stub:
         page.route(re.compile(r".*/api/claude-code/sessions/" + _SID + r"/transcript(\?.*)?$"), self._read)
         page.route(re.compile(r".*/api/claude-code/sessions/" + _SID + r"/changed-files$"), self._files)
         page.route(re.compile(r".*/api/claude-code/sessions/" + _SID + r"/changed-files/diff\?.*"), self._files)
+        # A reply's named files: what the probe says (`probe`, by name; any
+        # other name has no answer and its span stays plain) and the bytes
+        # Open and Download fetch (`raw`, by path).
+        self.probe: dict = {}
+        self.raw: dict = {}
+        self.probes: list[list[str]] = []
+        self.raws: list[str] = []
+        page.route(re.compile(r".*/api/claude-code/sessions/" + _SID + r"/files/probe$"), self._probe)
+        page.route(re.compile(r".*/api/claude-code/sessions/" + _SID + r"/files/raw\?.*"), self._raw)
 
     def _read(self, route) -> None:
         url = route.request.url
@@ -150,6 +160,20 @@ class _Stub:
         self.changes.append(url)
         route.fulfill(status=200, content_type="application/json",
                       body=_json.dumps(_STEPS if "/diff?" in url else _SESSION_FILES))
+
+    def _probe(self, route) -> None:
+        paths = _json.loads(route.request.post_data or "{}").get("paths", [])
+        self.probes.append(paths)
+        files = {p: self.probe.get(p, {"ok": False, "reason": "unknown", "message": "no answer"}) for p in paths}
+        route.fulfill(status=200, content_type="application/json",
+                      body=_json.dumps({"session_id": _SID, "files": files}))
+
+    def _raw(self, route) -> None:
+        url = route.request.url
+        self.raws.append(url)
+        path = parse_qs(urlparse(url).query).get("path", [""])[0]
+        media, body = self.raw.get(path, ("text/plain", b""))
+        route.fulfill(status=200, content_type=media, body=body)
 
     def ticks(self) -> int:
         return sum(1 for u in self.calls if "after=" in u)

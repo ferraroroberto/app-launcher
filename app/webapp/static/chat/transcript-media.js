@@ -176,7 +176,7 @@ function blobType(kind, served) {
 
 // The bytes behind a card, once per URL while this session's Chat is open.
 // Throws an Error whose message is the server's own reason for a refusal.
-async function fetchFileBlob(sid, url, kind) {
+export async function fetchFileBlob(sid, url, kind) {
   const got = fileBlobs.get(url);
   if (got) return got;
   const tt = await ensureTerminalToken();

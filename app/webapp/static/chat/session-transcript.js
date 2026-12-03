@@ -897,6 +897,8 @@ export function openChatPane(s) {
     // The plan panel: the last screen read, its render signature,
     // and when an answer was sent from it.
     picker: null, pickerSig: null, pickerSent: null, pickerBusy: false,
+    // What the server said about each file a reply names (chat-file-menu.js).
+    fileProbes: new Map(), fileProbeRev: 0,
   };
   groupsHidden = false;
   syncGroups();

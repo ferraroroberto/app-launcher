@@ -75,7 +75,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 
 from app.webapp.hot_poll import BuildSteps, run_on_session_files, session_poll
 from app.webapp.route_pools import OUTBOUND, SESSION_FILES, run_on
-from app.webapp.routers import session_outbox_routes
+from app.webapp.routers import session_file_routes, session_outbox_routes
 from app.webapp.routers._helpers import attach_provider_web_urls, maybe_json
 from app.webapp.routers.board_spawn import SESSION_HOST_UNREACHABLE, read_live_sessions
 from src import board, instance_role
@@ -121,6 +121,9 @@ router = APIRouter()
 # Files an agent sends to the chat: their own routes, mounted here
 # because the transcript responses below carry the outbox alongside.
 router.include_router(session_outbox_routes.router)
+# A file a reply names, opened from its chip: its own routes, beside the outbox
+# whose guards it shares.
+router.include_router(session_file_routes.router)
 
 # Agents whose native history this reader understands. The values are the
 # line grammars in `src.session_view.transcript.FLAVORS`; the client's own
