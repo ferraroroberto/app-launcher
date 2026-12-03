@@ -21,12 +21,12 @@ import { view } from './session-transcript.js';
 
 const PROBE_BATCH = 64;
 
-// Ask about every name in `names` not asked about yet; `onDone()` runs once
-// the answers are in, to redo the chips.
+// Ask about every name in `names` not asked about yet, each once; `onDone()`
+// runs once the answers are in, to redo the chips.
 export function probeNames(names, onDone) {
   if (!view) return;
   const probes = view.fileProbes;
-  const ask = names.filter(function (n) { return !probes.has(n); });
+  const ask = Array.from(new Set(names)).filter(function (n) { return !probes.has(n); });
   if (!ask.length) return;
   ask.forEach(function (n) { probes.set(n, { pending: true, ok: false }); });
   const sid = view.session.session_id;
@@ -142,21 +142,23 @@ function copyPath(path) {
 export function wireChipMenu(chip, hit, ordinal, onChanges) {
   const probe = hit.probe;
   const shown = !!probe && probe.ok;
+  // A hit carries an answer that is not `ok` only when it is worth stating.
+  const refused = !!probe && !shown;
   const path = chip.dataset.path;
-  const why = !shown && probe ? probe.message : '';
+  const why = refused ? probe.message : '';
   if (shown && probe.size <= PREFETCH_MAX_BYTES) {
     chip.addEventListener('click', function () { bytesFor(probe).catch(function () {}); });
   }
   chipMenu.attach(path + '\u0000' + ordinal, chip, [
     {
       dataset: { item: 'chat-file-open' }, glyph: 'eye', label: 'Open',
-      hidden: !(shown && probe.kind !== 'archive') && !hit.off,
+      hidden: !(shown && probe.kind !== 'archive') && !refused,
       disabled: !shown, hint: why,
       onTap: function () { openFile(chip, probe); },
     },
     {
       dataset: { item: 'chat-file-download' }, glyph: 'download', label: 'Download',
-      hidden: !shown && !hit.off,
+      hidden: !shown && !refused,
       disabled: !shown, hint: why,
       onTap: function () { downloadFile(chip, probe); },
     },
