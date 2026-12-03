@@ -84,7 +84,7 @@ export function answeringRefs(jobs) {
   }).map(function (j) { return j.label; });
 }
 
-// One row's words: "demo#7: posting to GitHub", "chief: chief told".
+// One row's words: the item (an owner check's ref, or the chief), its state and why.
 export function jobText(job) {
   const s = STATES[job.state] || STATES.received;
   const what = job.reason || job.detail || '';
