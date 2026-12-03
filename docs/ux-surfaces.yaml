@@ -666,7 +666,7 @@ surfaces:
       - a note for a detached session that has no terminal
       - a chip counting queued messages, and the composer
     does:
-      - tap a file chip opens the file in the HTML viewer or the changes overlay
+      - tap a file chip opens its menu (Open, Download, Show changes for an edited file, Copy path)
       - tap an image opens the lightbox
     states:
       - empty, loading and failed transcript are one status line each
@@ -682,6 +682,8 @@ surfaces:
         via: queued chip
       - to: chat.lightbox
         via: tap an image
+      - to: chat.file-menu
+        via: tap a file chip
       - to: chat.html-viewer
         via: tap an HTML file
       - to: readback.summary-modal
@@ -861,6 +863,30 @@ surfaces:
       - the messages waiting for the agent, in order
     does:
       - Done closes
+
+  - id: chat.file-menu
+    area: terminal
+    title: File chip menu
+    root: data-surface
+    reach:
+      - tap a file chip in a reply, for a file the session edited or a path under the session's folder, a worktree of it, a scratch folder or the machine's temp folder
+    holds:
+      - the file's full path, or why it can't be opened, as the header
+      - Open, for an image, PDF, text, Markdown or HTML file
+      - Download
+      - Show changes, only for a file the session edited
+      - Copy path
+    does:
+      - read-only; nothing here writes, renames or deletes
+    states:
+      - a path out of reach or missing shows a muted chip; its menu greys Open and Download and says why
+    links:
+      - to: chat.lightbox
+        via: Open an image
+      - to: chat.html-viewer
+        via: Open a text, Markdown or HTML file
+      - to: code.changes-overlay
+        via: Show changes
 
   - id: chat.lightbox
     area: terminal

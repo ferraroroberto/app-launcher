@@ -119,9 +119,19 @@ A turn that edited files ends with an **Edited N files** card: a header with the
 
 ### File chips
 
-A reply that names a file this session edited, in a code span or as a bare path in its text, shows a **file chip** there: the code chip in the accent colour, with a file glyph and the file's name (plus a line reference such as `:12` when the reply gave one). A tap opens that file's diff in [Changed files](#changed-files): on **This turn** when the chip's own turn edited the file, as its Edited card row does, otherwise on the whole session, focused on the file either way.
+A reply that names a file, in a code span or as a bare path in its text, shows a **file chip** there when the file is one this session edited or one the launcher may show: the code chip in the accent colour, with a file glyph and the file's name (plus a line reference such as `:12` when the reply gave one). A tap opens the chip's menu, with the file's full path as its header:
 
-- **Only edited files link**, and only when the name is unambiguous: the reply's text must be the file's whole path, or its name with any of the folders above it (`styles.css`, `static/styles.css`), that no other edited file also ends with. A name two edited files share, and every other path, stays a plain code chip. In plain text a run links only if it looks like a path, with a folder or an extension.
+- **Open** shows the file in the app: an image in the lightbox, a PDF in a new tab, Markdown and HTML in the viewer (HTML without scripts, as a sent file is), and any other text file as one listing (cut at 200,000 characters; Download has the whole file).
+- **Download** saves it under its own name.
+- **Show changes**, only for a file this session edited, opens its diff in [Changed files](#changed-files): on **This turn** when the chip's own turn edited the file, as its Edited card row does, otherwise on the whole session, focused on the file either way.
+- **Copy path** copies the full path.
+
+The menu is read-only: nothing in it writes, renames or deletes.
+
+- **Where a file may come from.** The session's folder, a worktree of it (a sibling folder named `<project>-wt-<N>`), the `outbox_scratch_roots` folders ([config.md](config.md)), and the machine's top-level temp folder (`C:	mp` on Windows, `/tmp` elsewhere). A relative name is taken against the session's folder. The checks are the outbox's (*Files an agent sends to Chat* in [interactive-terminal.md](interactive-terminal.md)): the path is fully resolved, `..`, symlinks and junctions included, before it is compared with those folders, and a worktree folder counts only as it resolves, so a `<project>-wt-<N>` junction to another folder admits nothing. Images, PDF, Markdown, HTML and archives are typed by their bytes as a sent file is; any other extension opens only when its bytes are UTF-8 text. 15 MB at most, 25 MB for HTML.
+- **Out of reach or missing.** A code span holding a path with a folder that the launcher won't open (outside those folders, not there, a folder, too large, or a type it won't show) is a muted chip; its menu greys Open and Download and its header says why, and nothing is read. Any other name it can't open stays a plain code chip.
+- **How it is asked.** Each name is checked once per open Chat, in batches, by `POST /api/claude-code/sessions/<id>/files/probe` (a stat only, no read); the bytes come from `GET .../files/raw?path=…` (`&download=1` for an attachment) when a chip is tapped. Both are Tailscale + passkey, like the transcript. A chip's tap fetches the bytes ahead of the choice for a file up to 5 MB, because iOS drops a download or a new tab started after a wait.
+- **Edited files link by name**, and only when the name is unambiguous: the reply's text must be the file's whole path, or its name with any of the folders above it (`styles.css`, `static/styles.css`), that no other edited file also ends with. In plain text a run is a chip only if it looks like a path, with a folder or an extension.
 - **"Edited" means the steps Chat has loaded.** A file edited on an older page links once that page is loaded; a file edited after the reply named it links when the edit arrives.
 - Copy and read-aloud take the reply's own text, so chips change neither. The Life OS conversation viewer has no chips, for the same reason it has no Edited card.
 

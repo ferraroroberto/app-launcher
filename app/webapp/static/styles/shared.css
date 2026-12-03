@@ -542,12 +542,14 @@ textarea.input-native { height: auto; }
    terminal overlay at 300, and on the wide Code tab the fixed list column
    at 310, which covered every menu opened from it. One step over that
    column, still under the Changes panel (320), the lightbox (350) and the
-   toast (400). Each caller's className is the hook. */
+   toast (400). Each caller's className is the hook; the Chat file chip's
+   menu (tr-file-menu) opens inside the terminal overlay. */
 .row-menu.project-menu,
 .row-menu.session-menu,
 .row-menu.terminal-menu,
 .row-menu.composer-menu,
-.row-menu.usage-menu {
+.row-menu.usage-menu,
+.row-menu.tr-file-menu {
   z-index: 315;
 }
 /* The Changed files panel's ⋮ menu opens inside the Changes panel

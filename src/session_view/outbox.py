@@ -249,15 +249,41 @@ def max_bytes(kind: str) -> int:
 
 
 def read_source(
-    path: str, base_dir: Optional[str], roots: List[Path]
+    path: str, base_dir: Optional[str], roots: List[Path], *, any_text: bool = False
 ) -> Tuple[Path, bytes, str, str]:
     """``(resolved path, bytes, kind, media type)`` of a file the guards
     allow, else raises :class:`OutboxRefusal`.
 
     ``path`` may be relative: it is taken against ``base_dir`` (the agent's
     working folder). The checks run on the resolved path, in an order that
-    never reads a byte of a file outside the roots.
+    never reads a byte of a file outside the roots. ``any_text`` is
+    :func:`locate_source`'s.
     """
+    resolved, kind, _size = locate_source(path, base_dir, roots, any_text=any_text)
+    limit = max_bytes(kind)
+    limit_mb = limit // (1024 * 1024)
+    try:
+        with resolved.open("rb") as fh:
+            data = fh.read(limit + 1)
+    except OSError:
+        raise OutboxRefusal("not_found", "the file could not be read") from None
+    if len(data) > limit:
+        raise OutboxRefusal("too_large", f"the file is over the {limit_mb} MB limit")
+    media = sniff_media(kind, data, resolved.suffix)
+    if media is None:
+        raise OutboxRefusal("content_mismatch", f"the file's contents are not a valid {kind} file")
+    return resolved, data, kind, media
+
+
+def locate_source(
+    path: str, base_dir: Optional[str], roots: List[Path], *, any_text: bool = False
+) -> Tuple[Path, str, int]:
+    """``(resolved path, kind, size)`` of a file the guards allow, from its
+    path and a stat alone: no byte of it is read. Raises
+    :class:`OutboxRefusal` as :func:`read_source` does, for every reason but
+    ``content_mismatch``, which only the bytes can show. ``any_text`` takes a
+    file whose extension is off :data:`ALLOWED_TYPES` as text (source code,
+    JSON, a config file); its bytes must still prove UTF-8 when read."""
     text = str(path or "").strip()
     if not text:
         raise OutboxRefusal("bad_request", "no path given")
@@ -284,27 +310,20 @@ def read_source(
         )
     if not resolved.is_file():
         raise OutboxRefusal("not_a_file", "the path is not a regular file")
-    kind = kind_of(resolved.name)
+    kind = kind_of(resolved.name) or ("text" if any_text else None)
     if kind is None:
         raise OutboxRefusal(
             "type_not_allowed",
             "only images (png, jpg, gif, webp), PDF, text, markdown, HTML and zip/gzip/7z archive files can be sent",
         )
     limit = max_bytes(kind)
-    limit_mb = limit // (1024 * 1024)
     try:
-        if resolved.stat().st_size > limit:
-            raise OutboxRefusal("too_large", f"the file is over the {limit_mb} MB limit")
-        with resolved.open("rb") as fh:
-            data = fh.read(limit + 1)
+        size = resolved.stat().st_size
     except OSError:
         raise OutboxRefusal("not_found", "the file could not be read") from None
-    if len(data) > limit:
-        raise OutboxRefusal("too_large", f"the file is over the {limit_mb} MB limit")
-    media = sniff_media(kind, data, resolved.suffix)
-    if media is None:
-        raise OutboxRefusal("content_mismatch", f"the file's contents are not a valid {kind} file")
-    return resolved, data, kind, media
+    if size > limit:
+        raise OutboxRefusal("too_large", f"the file is over the {limit // (1024 * 1024)} MB limit")
+    return resolved, kind, size
 
 
 # ------------------------------------------------------------------- store
