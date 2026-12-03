@@ -13,10 +13,10 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.board._chief_support import (
-    _expect_received,
     _QUESTIONS,
     _board_payload,
     _capture_chief_input,
+    _expect_received,
     _mock_board,
     _mock_ensure,
     _open_board,

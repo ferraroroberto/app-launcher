@@ -374,6 +374,18 @@ export function openOwnerAnswersAt(ownerRef, kind) {
   openOwnerAnswers(state.chiefPlan, chiefRunState(body, liveRead), ownerRef, kind);
 }
 
+// The answers sent from the Board, until they land: here as well as in the
+// sheet, so a reload or another device sees them with no sheet open.
+function sentGroup(sent) {
+  return sent.length ? [foldGroup({
+    key: 'plan:sent',
+    track: 'board.plan-sent-fold',
+    heading: 'Sent answers (' + sent.length + ')',
+    rows: jobRows(sent, renderBoard),
+    cls: 'board-plan-group-sent',
+  })] : [];
+}
+
 export function renderChiefPlan(body, liveRead) {
   const host = els.boardColumns && els.boardColumns.querySelector('.board-plan-body');
   if (!host) return;
@@ -400,15 +412,7 @@ export function renderChiefPlan(body, liveRead) {
   if (host.dataset.sig === sig) return;
   host.dataset.sig = sig;
   host.dataset.state = plan.state;
-  // The answers sent from the Board, until they land: here as well as in
-  // the sheet, so a reload or another device sees them with no sheet open.
-  const nodes = sent.length ? [foldGroup({
-    key: 'plan:sent',
-    track: 'board.plan-sent-fold',
-    heading: 'Sent answers (' + sent.length + ')',
-    rows: jobRows(sent, renderBoard),
-    cls: 'board-plan-group-sent',
-  })] : [];
+  const nodes = sentGroup(sent);
   if (plan.state === 'unreadable') {
     nodes.push(planLine('board-plan-note', 'Plan unreadable.'));
   } else if (plan.state === 'unavailable') {

@@ -337,6 +337,38 @@ def test_a_long_owner_check_group_lists_every_row_with_no_more_row(
         assert box and box["y"] + box["height"] <= nbox["y"] + 1, (box, nbox)
 
 
+def _assert_a_failed_answer_turns_red_and_retries(page: Page, dialog, payload: dict, keys: dict) -> None:
+    """The next poll lands the sent answers: every row done but the one GitHub
+    refused, red with its reason and a Retry that resends it alone."""
+    retried: list = []
+
+    def _retry(route):
+        retried.append(route.request.url)
+        now = time.time()
+        route.fulfill(json={"job": {"key": keys["demo#139"], "kind": "owner_check", "label": "demo#139",
+                                    "state": "received", "reason": "", "detail": "", "attempts": 1,
+                                    "created_at": now, "updated_at": now}})
+
+    page.route(re.compile(r".*/api/board/answers/[^/]+/retry$"), _retry)
+    now = time.time()
+    payload["answer_jobs"] = [
+        {"key": key, "kind": "owner_check", "label": ref, "attempts": 1, "created_at": now, "updated_at": now,
+         **({"state": "failed", "reason": "demo#139: the clear did not land", "detail": ""}
+            if ref == "demo#139" else {"state": "done", "reason": "", "detail": "saved"})}
+        for ref, key in keys.items()
+    ]
+    # The open sheet is modal, so the poll is run as the Board's own button runs it.
+    page.locator("#boardRefresh").dispatch_event("click")
+    failed = dialog.locator('.answer-job[data-state="failed"]')
+    expect(failed).to_have_count(1)
+    expect(failed).to_contain_text("demo#139")
+    expect(failed).to_contain_text("did not land")
+    expect(dialog.locator('.answer-job[data-state="done"]')).to_have_count(39)
+    failed.locator(".answer-job-retry").click()
+    expect(dialog.locator('.answer-job[data-state="failed"]')).to_have_count(0)
+    assert len(retried) == 1 and keys["demo#139"] in retried[0], retried
+
+
 def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     authed_page: Page, base_url: str
 ) -> None:
@@ -364,16 +396,6 @@ def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     keys: dict = {}
     chief_posts = _capture_chief_input(authed_page, answers=posts, failing=("demo#139",), keys=keys)
     _route_voice(authed_page, False)
-    retried: list = []
-
-    def _retry(route):
-        retried.append(route.request.url)
-        now = time.time()
-        route.fulfill(json={"job": {"key": keys["demo#139"], "kind": "owner_check", "label": "demo#139",
-                                    "state": "received", "reason": "", "detail": "", "attempts": 1,
-                                    "created_at": now, "updated_at": now}})
-
-    authed_page.route(re.compile(r".*/api/board/answers/[^/]+/retry$"), _retry)
     _open_board(authed_page, base_url)
     authed_page.locator("#boardColYours .board-owner-answer-group").click()
     dialog = authed_page.locator("#chiefAnswersDialog")
@@ -419,25 +441,7 @@ def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     assert "[demo#105] Problem found validating Synthetic check 5: the button does nothing" in message, message
     assert "demo#139" not in message, message
 
-    # The next poll lands them: every row done but the one GitHub refused,
-    # red with its reason and a Retry that resends it alone.
-    now = time.time()
-    payload["answer_jobs"] = [
-        {"key": key, "kind": "owner_check", "label": ref, "attempts": 1, "created_at": now, "updated_at": now,
-         **({"state": "failed", "reason": "demo#139: the clear did not land", "detail": ""}
-            if ref == "demo#139" else {"state": "done", "reason": "", "detail": "saved"})}
-        for ref, key in keys.items()
-    ]
-    # The open sheet is modal, so the poll is run as the Board's own button runs it.
-    authed_page.locator("#boardRefresh").dispatch_event("click")
-    failed = dialog.locator('.answer-job[data-state="failed"]')
-    expect(failed).to_have_count(1)
-    expect(failed).to_contain_text("demo#139")
-    expect(failed).to_contain_text("did not land")
-    expect(dialog.locator('.answer-job[data-state="done"]')).to_have_count(39)
-    failed.locator(".answer-job-retry").click()
-    expect(dialog.locator('.answer-job[data-state="failed"]')).to_have_count(0)
-    assert len(retried) == 1 and keys["demo#139"] in retried[0], retried
+    _assert_a_failed_answer_turns_red_and_retries(authed_page, dialog, payload, keys)
 
 
 @pytest.mark.unbundled

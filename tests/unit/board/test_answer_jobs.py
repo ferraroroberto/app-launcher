@@ -130,3 +130,25 @@ def test_a_chief_message_with_nothing_left_to_say_sends_nothing(chief):
     asyncio.run(board_owner._run_jobs(app, ["chief-0003"]))
     assert sent == []
     assert answer_jobs.get("chief-0003")["state"] == "done"
+
+
+def test_the_chief_waits_for_owner_checks_another_request_is_still_applying(chief, monkeypatch):
+    app, _state, sent = chief
+
+    def slow_apply(_cfg, ans):
+        import time
+        time.sleep(0.2)
+        return {"ref": ans["ref"], "answer": ans["answer"], "ok": True}
+
+    monkeypatch.setattr(board_owner, "_apply", slow_apply)
+    answer_jobs.accept([_job("own-slow-1", payload={"answer": {"ref": "demo#7", "answer": "done"}}),
+                        _chief_job("chief-0004", ["own-slow-1"], head="")])
+
+    async def both():
+        # The chief's task starts first, as a later request's would while an earlier one still applies.
+        await asyncio.gather(board_owner._run_jobs(app, ["chief-0004"]), board_owner._run_jobs(app, ["own-slow-1"]))
+
+    asyncio.run(both())
+    assert [text for _sid, text, _submit in sent] == [
+        "Owner checks answered on the Board: Validate\n[own-slow-1] Validated"]
+    assert board_owner._SETTLED == {}

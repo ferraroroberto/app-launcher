@@ -55,7 +55,6 @@ _MAX_CHIEF_TEXT = 20000
 # chief message waits for its owner checks to finish: a GitHub write takes
 # seconds, and a stuck one never holds the message past this.
 _OWNER_WAIT_S = 300.0
-_OWNER_POLL_S = 0.5
 
 
 def _apply(cfg: WebappConfig, ans: Dict[str, Any]) -> Dict[str, Any]:
@@ -188,6 +187,8 @@ def _chief_job(raw: Any) -> Dict[str, Any]:
 
 # A task with no reference left can be collected mid-run.
 _TASKS: Set["asyncio.Task[None]"] = set()
+# Owner-check keys a chief message waits on, set when that job finishes.
+_SETTLED: Dict[str, asyncio.Event] = {}
 
 
 def _run_in_background(app: Any, keys: List[str]) -> None:
@@ -213,8 +214,15 @@ async def _run_jobs(app: Any, keys: List[str]) -> None:
             await _run_job(app, key)
         except Exception as exc:  # noqa: BLE001 — one answer's crash must not strand the rest
             logger.exception("❌ Board answer %s crashed", key[:8])
-            await run_on(BOARD_FILES, answer_jobs.update, key, answer_jobs.FAILED,
-                         reason=f"unexpected error: {exc}")
+            await _finish(key, answer_jobs.FAILED, reason=f"unexpected error: {exc}")
+
+
+async def _finish(key: str, state: str, *, reason: str = "", detail: str = "") -> None:
+    """Record job ``key``'s final state and wake a chief message waiting on it."""
+    await run_on(BOARD_FILES, answer_jobs.update, key, state, reason=reason, detail=detail)
+    settled = _SETTLED.get(key)
+    if settled is not None:
+        settled.set()
 
 
 # What a running row says it is doing, per kind.
@@ -236,7 +244,7 @@ async def _run_job(app: Any, key: str) -> None:
         )
     else:
         state, reason, detail = await _tell_chief(cfg, job["payload"])
-    await run_on(BOARD_FILES, answer_jobs.update, key, state, reason=reason, detail=detail)
+    await _finish(key, state, reason=reason, detail=detail)
     logger.info("ℹ️ Board answer %s (%s): %s%s", job["label"], key[:8], state, f": {reason}" if reason else "")
 
 
@@ -258,17 +266,32 @@ def _chief_message(payload: Dict[str, Any]) -> str:
 
 
 async def _await_owner_jobs(keys: List[str]) -> None:
-    """Return once none of ``keys`` is received or running, or after the wait cap."""
-    loop = asyncio.get_running_loop()
-    deadline = loop.time() + _OWNER_WAIT_S
+    """Return once none of ``keys`` is received or running, or after the wait cap.
+
+    Each waited key gets an event its job's task sets when it finishes
+    (:func:`_run_job`); a job that finished before its event existed is caught
+    by the second read, so no finish is missed and nothing polls.
+    """
     waiting = (answer_jobs.RECEIVED, answer_jobs.RUNNING)
-    while keys and loop.time() < deadline:
-        jobs = await run_on(BOARD_FILES, answer_jobs.snapshot)
-        if not any(j["key"] in keys and j["state"] in waiting for j in jobs):
-            return
-        await asyncio.sleep(_OWNER_POLL_S)
-    if keys:
-        logger.warning("⚠️ chief message sent before all its owner checks finished: %s", ", ".join(keys))
+
+    async def unfinished(among: List[str]) -> List[str]:
+        jobs = {j["key"]: j["state"] for j in await run_on(BOARD_FILES, answer_jobs.snapshot)}
+        return [k for k in among if jobs.get(k) in waiting]
+
+    pending = await unfinished(keys)
+    if not pending:
+        return
+    events = {k: _SETTLED.setdefault(k, asyncio.Event()) for k in pending}
+    try:
+        finished = set(pending) - set(await unfinished(pending))
+        for k in finished:
+            events[k].set()
+        await asyncio.wait_for(asyncio.gather(*(e.wait() for e in events.values())), _OWNER_WAIT_S)
+    except asyncio.TimeoutError:
+        logger.warning("⚠️ chief message sent before all its owner checks finished: %s", ", ".join(pending))
+    finally:
+        for k in pending:
+            _SETTLED.pop(k, None)
 
 
 async def _tell_chief(cfg: WebappConfig, payload: Dict[str, Any]) -> Tuple[str, str, str]:
@@ -306,6 +329,7 @@ async def _tell_chief(cfg: WebappConfig, payload: Dict[str, Any]) -> Tuple[str, 
     submit_state = verdict.get("submit_state")
     if submit_state == "confirmed":
         return answer_jobs.DONE, "", "chief told"
+    # state-literal-exempt: the session-host's own submit verdict, read here and never stored
     if submit_state == "pending":
         return (answer_jobs.UNCONFIRMED,
                 "typed into the chief; Enter waits for its turn to end: check the chief", "")

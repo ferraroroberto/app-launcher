@@ -1346,6 +1346,11 @@ record = "https://github.com/ferraroroberto/app-launcher/issues/2349"
 
 # Declared state machines: the state rules never report a module listed here.
 [[state_machines]]
+name   = "board-answer-job-ui"
+module = "app/webapp/static/board/answer-jobs.js"
+type   = "AnswerState"
+
+[[state_machines]]
 name   = "board-card-status"
 module = "src/board/card_status.py"
 type   = "CardState"

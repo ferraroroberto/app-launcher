@@ -23,6 +23,12 @@ import { el } from '../dom-utils.js';
 // Long enough to see a row tick over on the next poll or two.
 export const DONE_SHOWN_MS = 2 * 60 * 1000;
 
+// An answer job's lifecycle, as the webapp's src/board/answer_jobs.py names
+// it; the webapp alone moves a job between them.
+export const AnswerState = Object.freeze({
+  RECEIVED: 'received', RUNNING: 'running', DONE: 'done', UNCONFIRMED: 'unconfirmed', FAILED: 'failed',
+});
+
 const STATES = {
   received: { glyph: 'circle-check', text: 'Received' },
   running: { glyph: 'refresh-cw', text: 'Working' },
@@ -72,7 +78,7 @@ export function allJobs(polled, nowS) {
 export function shownJobs(jobs, nowMs) {
   const now = nowMs == null ? Date.now() : nowMs;
   return jobs.filter(function (j) {
-    return j.state !== 'done' || now - (j.updated_at || 0) * 1000 < DONE_SHOWN_MS;
+    return j.state !== AnswerState.DONE || now - (j.updated_at || 0) * 1000 < DONE_SHOWN_MS;
   });
 }
 
@@ -80,7 +86,8 @@ export function shownJobs(jobs, nowMs) {
 // does not ask them again meanwhile.
 export function answeringRefs(jobs) {
   return jobs.filter(function (j) {
-    return j.kind === 'owner_check' && (j.state === 'received' || j.state === 'running' || j.state === 'unconfirmed');
+    const waiting = [AnswerState.RECEIVED, AnswerState.RUNNING, AnswerState.UNCONFIRMED];
+    return j.kind === 'owner_check' && waiting.indexOf(j.state) !== -1;
   }).map(function (j) { return j.label; });
 }
 
@@ -105,7 +112,7 @@ function jobRow(job, onRetried) {
   body.appendChild(el('span', 'answer-job-label', words.label));
   body.appendChild(el('span', 'answer-job-status', words.status + (words.what ? ': ' + words.what : '')));
   li.appendChild(body);
-  if (job.state === 'failed') {
+  if (job.state === AnswerState.FAILED) {
     const retry = el('button', 'button-surface answer-job-retry', 'Retry');
     retry.type = 'button';
     retry.dataset.track = 'board.answer-retry';
