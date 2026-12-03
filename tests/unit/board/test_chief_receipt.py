@@ -123,3 +123,13 @@ def test_one_turn_never_vouches_for_an_earlier_identical_send(tmp_path):
     _append(chat, _turn("same words", ago_s=50))
     chief_receipt.recheck(None, "claude")
     assert [j["state"] for j in answer_jobs.snapshot()] == ["unconfirmed", "done"]
+
+
+def test_a_send_with_no_record_of_what_was_typed_says_so_and_can_be_dismissed():
+    from src.board import answer_jobs, chief_receipt
+    answer_jobs.accept([{"key": "old-send-0001", "kind": answer_jobs.CHIEF_SEND, "label": "chief", "payload": {}}])
+    sent_at = datetime.now(timezone.utc).timestamp() - chief_receipt.CHECK_WINDOW_S
+    answer_jobs.update("old-send-0001", answer_jobs.UNCONFIRMED, now=sent_at)
+    chief_receipt.recheck(None, "claude")
+    (job,) = answer_jobs.chief_sends()
+    assert job["state"] == "unconfirmed" and job["dismissible"] and "nothing was kept" in job["reason"]

@@ -36,6 +36,7 @@ _LINE_BYTES = 32 * 1024 * 1024
 
 _NO_SIGN = "no sign of it in the chief's chat yet: open the chief's chat to check, then dismiss this row"
 _UNREADABLE = "the chief's chat could not be read to check: open it yourself, then dismiss this row"
+_NO_RECORD = "nothing was kept to check it with: open the chief's chat yourself, then dismiss this row"
 
 
 def _norm(text: str) -> str:
@@ -162,8 +163,13 @@ def recheck(current: Optional[Path], flavor: str, now: Optional[float] = None) -
         changes: Dict[str, Any] = {"sent": sent} if sent else {}
         since = sent.get("at") or float(job.get("updated_at") or 0)
         if not job.get("dismissible") and caught_up and moment - since >= CHECK_WINDOW_S:
-            changes.update(dismissible=True, reason=_NO_SIGN if readable else _UNREADABLE)
-            logger.warning("⚠️ Board answer chief (%s): still unconfirmed, %s", job["key"][:8],
-                           "not in the chief's chat" if readable else "the chat could not be read")
+            if not sent.get("text"):
+                why, said = _NO_RECORD, "no record of what was typed"
+            elif readable:
+                why, said = _NO_SIGN, "not in the chief's chat"
+            else:
+                why, said = _UNREADABLE, "the chat could not be read"
+            changes.update(dismissible=True, reason=why)
+            logger.warning("⚠️ Board answer chief (%s): still unconfirmed, %s", job["key"][:8], said)
         if changes and any(job.get(name) != value for name, value in changes.items()):
             answer_jobs.settle_unconfirmed(job["key"], **changes)
