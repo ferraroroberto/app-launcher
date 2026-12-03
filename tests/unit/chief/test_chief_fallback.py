@@ -8,12 +8,17 @@ from __future__ import annotations
 
 import json
 import logging
+import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from app.webapp import chief_fallback as fb
 from app.webapp.chief_doorbell import CLAIM_STALE_MS, Observation, SkipLog
 from app.webapp.chief_fallback import Facts, Fallback
+from src.chief import startable
 
 NOW_MS = 1_800_000_000_000
 MIN = 60.0
@@ -30,6 +35,7 @@ def _cfg(tmp_path: Path, minutes: int = 30, **kw) -> SimpleNamespace:
         chief_fallback_minutes=minutes, chief_worker_cap=3, chief_worker_cap_scope="chief",
         chief_inbox_dir=str(tmp_path / "inbox"), chief_plan_file=str(tmp_path / "plan.json"),
         chief_managed_file=str(tmp_path / "managed.json"), session_host_port=1,
+        fleet_config_dir=str(tmp_path / "fleet"),
     )
     return SimpleNamespace(**{**base, **kw})
 
@@ -186,3 +192,165 @@ async def test_observe_reads_no_sessions_while_nothing_waits(tmp_path, monkeypat
     monkeypatch.setattr(fb.chief_doorbell, "read_chief", no_chief)
     facts = await fb.observe(_cfg(tmp_path))
     assert facts == Facts(oldest_age=None, queued=0)
+
+
+# --- free slots ring only when a queued row can start ------------------------
+
+
+def _queued_plan(cfg, *rows, asks=()):
+    Path(cfg.chief_plan_file).write_text(json.dumps(
+        {"version": 1, "queue": list(rows), "waiting_on_roberto": list(asks)}), encoding="utf-8")  # term-name-exempt: the plan format's own field name
+
+
+def _row(n, **kw):
+    return {"repo": "r", "ref": f"#{n}", "status": "queued", **kw}
+
+
+async def _tick_with_idle_chief(cfg, monkeypatch, check=None):
+    """One real observe-and-decide with an idle chief and no workers."""
+    async def read_chief(cfg, pending):
+        return _chief(), []
+
+    monkeypatch.setattr(fb.chief_doorbell, "read_chief", read_chief)
+    ring = _Ring()
+
+    async def observe(cfg):
+        return await (fb.observe(cfg, startable=check) if check else fb.observe(cfg))
+
+    decision = await fb.tick_once(cfg, Fallback(), SkipLog("fallback", fb.logger),
+                                  observe_fn=observe, ring_fn=ring)
+    return decision, ring.calls
+
+
+def _answer(monkeypatch, *result):
+    """Fake the probe subprocess; returns the list its calls land in."""
+    calls = []
+
+    def run(fleet_config_dir, plan_file, stdin):
+        calls.append(stdin)
+        if isinstance(result[0], BaseException):
+            raise result[0]
+        return result
+
+    monkeypatch.setattr(startable, "_run_probe", run)
+    return calls
+
+
+async def test_only_held_rows_do_not_ring_and_the_log_names_the_skip(tmp_path, monkeypatch, caplog):
+    cfg = _cfg(tmp_path, chief_worker_cap_scope="all")
+    _queued_plan(cfg, _row(1, after="r#9"))
+    _answer(monkeypatch, 0, "STARTABLE=no r#1 after r#9 (not merged)\n", "")
+    caplog.set_level(logging.INFO)
+
+    assert await _tick_with_idle_chief(cfg, monkeypatch) == ("no startable row", [])
+    assert "chief fallback skip: no startable row" in caplog.text
+    assert "r#1 after r#9 (not merged)" in caplog.text
+
+
+@pytest.mark.parametrize("result", [
+    (0, "STARTABLE=yes r#1\n", ""),
+    (0, "STARTABLE=unknown r#1 after r#9 (unreadable)\n", ""),
+    (1, "", "Traceback\nModuleNotFoundError: chief\n"),
+    (subprocess.TimeoutExpired("probe", 60),),
+    (FileNotFoundError("fleet-config's chief_ops.py or its .venv is missing"),),
+], ids=["startable", "github-unreadable", "crashed", "timed-out", "no-fleet-config"])
+async def test_a_startable_or_unknown_answer_rings_as_before(tmp_path, monkeypatch, result):
+    cfg = _cfg(tmp_path, chief_worker_cap_scope="all")
+    _queued_plan(cfg, _row(1))
+    _answer(monkeypatch, *result)
+
+    assert await _tick_with_idle_chief(cfg, monkeypatch) == (
+        "ring", ["fallback (3 free slot(s) while 1 plan row(s) queued)"])
+
+
+async def test_waited_mail_rings_without_asking_about_rows(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, chief_worker_cap_scope="all")
+    _queued_plan(cfg, _row(1))
+    _touch(Path(cfg.chief_inbox_dir) / "1000-a.json")
+    calls = _answer(monkeypatch, 0, "STARTABLE=no held\n", "")
+
+    decision, why = await _tick_with_idle_chief(cfg, monkeypatch)
+    assert decision == "ring" and "mailbox event waited" in why[0]
+    assert calls == []
+
+
+async def test_a_held_answer_is_reused_until_something_changes(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, chief_worker_cap_scope="all")
+    _queued_plan(cfg, _row(1, after="r#9"))
+    calls = _answer(monkeypatch, 0, "STARTABLE=no r#1 after r#9 (not merged)\n", "")
+    clock = _Clock()
+    check = startable.StartableCheck(clock)
+
+    async def asked():
+        await _tick_with_idle_chief(cfg, monkeypatch, check)
+        return len(calls)
+
+    assert await asked() == 1
+    clock.t += startable.RECHECK_SECONDS - 1
+    assert await asked() == 1
+    clock.t += 2
+    assert await asked() == 2  # a merge on GitHub changes nothing local
+    _queued_plan(cfg, _row(1, after="r#9"), _row(2))
+    assert await asked() == 3
+
+
+# --- the rule, as fleet-config's drain answers it ---------------------------
+
+_STUB_DRAIN = """
+def covering_ask(doc):
+    return next((r["id"] for r in doc["waiting_on_roberto"] if r["id"] == "slots-idle"), None)  # term-name-exempt: the plan format
+
+def queued_rows(doc):
+    return [r for r in doc["queue"] if r["status"] == "queued"]
+
+def unmet_after(after, doc, busy):
+    if after.startswith("no-lane:"):
+        return f"{after} (lane live)" if after[8:] in busy else None
+    return {"r#9": "r#9 (not merged)", "r#8": "r#8 (unreadable)", "r#7": None,
+            "r#6": "r#6 (new wording)"}[after]
+
+def live_state_skip(row):
+    return {"#3": "issue-closed", "#4": "label-needs-owner", "#5": "state-unknown"}.get(row["ref"])
+"""
+
+
+def _stub_fleet_lib(root: Path) -> Path:
+    lib = root / "skills" / "_lib"
+    (lib / "chief").mkdir(parents=True)
+    (lib / "chief" / "__init__.py").write_text("", encoding="utf-8")
+    (lib / "chief" / "drain.py").write_text(_STUB_DRAIN, encoding="utf-8")
+    (lib / "chief" / "rails.py").write_text(
+        "def repo_occupancy(columns, exclude_sid=None, managed=None):\n"
+        "    return {c['project']: c for c in columns['claude_turn']"
+        " if c['session_id'] != exclude_sid}\n", encoding="utf-8")
+    (lib / "chief_managed.py").write_text("def read_marks():\n    return {}, ''\n", encoding="utf-8")
+    (lib / "chief_plan.py").write_text(
+        "import json\n\ndef load(path):\n"
+        "    return json.loads(path.read_text(encoding='utf-8'))\n", encoding="utf-8")
+    return lib
+
+
+@pytest.mark.parametrize("rows, asks, answer", [
+    ([_row(1, after="r#9"), _row(2, after="no-lane:busy"), _row(3), _row(4)], [], False),
+    ([_row(1, after="r#9"), _row(2, after="r#7")], [], True),
+    ([_row(2, after="no-lane:fleet")], [], True),  # only the chief's own card is there
+    ([_row(1, after="r#9"), _row(2, after="r#8")], [], None),
+    ([_row(2, after="r#6")], [], None),
+    ([_row(5)], [], None),
+    ([_row(2)], [{"id": "slots-idle", "text": "t", "question": "q?"}], False),
+    ([{**_row(2), "repo": "busy"}], [], False),
+], ids=["all-held", "one-startable", "chief-holds-no-repo", "github-unreadable",
+        "unrecognised-answer", "state-unknown", "covered-by-ask", "repo-busy"])
+def test_the_script_answers_with_the_drain_rule(tmp_path, monkeypatch, rows, asks, answer):
+    """The real script in a real subprocess, over a stand-in fleet-config."""
+    lib = _stub_fleet_lib(tmp_path / "fleet")
+    monkeypatch.setattr(startable, "cli_argv", lambda _dir: [sys.executable, str(lib / "chief_ops.py")])
+    cfg = _cfg(tmp_path)
+    _queued_plan(cfg, *rows, asks=asks)
+    cards = [
+        {"session_id": "chief-sid", "project": "fleet", "alive": True, "kind": "pty"},
+        {"session_id": "w1", "project": "busy", "alive": True, "kind": "pty"},
+    ]
+    check = startable.StartableCheck()
+
+    assert check.check(cfg.fleet_config_dir, cfg.chief_plan_file, "chief-sid", cards) is answer

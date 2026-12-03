@@ -103,7 +103,7 @@ def _may_be_due(row: Mapping[str, str], now: datetime, runs: RunFacts) -> Tuple[
     return False, f"{unreadable} unreadable run record(s) for job {job_id}" if unreadable else ""
 
 
-def _cli_argv(fleet_config_dir: str) -> List[str]:
+def cli_argv(fleet_config_dir: str) -> List[str]:
     """fleet-config's venv python and ``chief_ops.py``, or ``FileNotFoundError``."""
     if fleet_config_dir.strip():
         root = Path(fleet_config_dir)
@@ -118,7 +118,7 @@ def _cli_argv(fleet_config_dir: str) -> List[str]:
 def _run_cli(fleet_config_dir: str, args: List[str], stdin: str) -> Tuple[int, str, str]:
     """One ``chief_ops.py`` call as ``(exit code, stdout, stderr)``. Tests replace this."""
     proc = subprocess.run(  # noqa: S603 — fleet-config's own script; args built here
-        _cli_argv(fleet_config_dir) + args,
+        cli_argv(fleet_config_dir) + args,
         input=stdin,
         capture_output=True,
         text=True,
