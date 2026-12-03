@@ -15,17 +15,16 @@
 import { apiFailToast, jsonApi, toast } from '../api.js';
 import { el } from '../dom-utils.js';
 import { icon } from '../_vendored/icons/icons.js';
+import { plural } from '../shared/format.js';
 import { terminalJsonApi } from '../webauthn.js';
 import { openProof } from './proof-chip.js';
 
 const TITLE_MAX = 256;
 
-function plural(n, word) { return n + ' ' + word + (n === 1 ? '' : 's'); }
-
 export function verdictFacts(v) {
   const facts = [];
   if (typeof v.shots === 'number') {
-    facts.push(plural(v.shots, 'shot') + (v.matrix ? ', ' + v.matrix : ''));
+    facts.push(plural(v.shots, 'shot', 'shots') + (v.matrix ? ', ' + v.matrix : ''));
   }
   if (v.gate) facts.push('gate ' + v.gate);
   if (typeof v.additions === 'number' && typeof v.deletions === 'number') {
@@ -39,9 +38,9 @@ export function verdictHead(v) {
   const doubts = (v.doubts || []).length;
   if (v.state === 'ok') return ['circle-check', 'success', 'Judge ok'];
   if (v.state === 'doubt' && v.accepted_at) {
-    return ['circle-check', 'neutral', 'Looks fine, your call (' + plural(doubts, 'doubt') + ' set aside)'];
+    return ['circle-check', 'neutral', 'Looks fine, your call (' + plural(doubts, 'doubt', 'doubts') + ' set aside)'];
   }
-  if (v.state === 'doubt') return ['triangle-alert', 'attention', 'Judge: ' + plural(doubts, 'doubt')];
+  if (v.state === 'doubt') return ['triangle-alert', 'attention', 'Judge: ' + plural(doubts, 'doubt', 'doubts')];
   return ['circle-help', 'neutral', 'Not judged'];
 }
 
