@@ -527,6 +527,8 @@ function openSheet(mode, plan, run, indices, owner, startKey, ownerKind) {
       itemFiles(draft, item.ref)));
   });
   els.chiefAnswersList.replaceChildren.apply(els.chiefAnswersList, blocks);
+  // With everything sent there is nothing for Anything else to ride with.
+  els.chiefAnswersAlso.closest('.chief-answers-also').hidden = !blocks.length;
   // Pre-picked answers are a send, not a suggestion: say so when a shown
   // question has a recommendation, and offer to drop or restore them all.
   const recommends = chief && indices.some(function (i) {
