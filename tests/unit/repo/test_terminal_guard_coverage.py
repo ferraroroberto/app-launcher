@@ -109,6 +109,18 @@ DELIBERATELY_TOKEN_ONLY: Dict[str, str] = {
         "file. It reads nothing and injects nothing, and the Job dismiss it "
         "mirrors (/api/jobs/{id}/runs/{rid}/dismiss) rides the same token."
     ),
+    "/api/board/worktrees": (
+        "Leftover worktrees: repo, issue number, branch and counts, copied from "
+        "the last sweep. Keep and Remove beside it carry their own passkey row."
+    ),
+    "/api/board/worktrees/{wid}/changes": (
+        "One leftover's changed file names, the Coding tab's Show changes "
+        "(/api/claude-code/changes/{id}) on a worktree, so the same token."
+    ),
+    "/api/board/worktrees/{wid}/changes/diff": (
+        "One file's diff of a leftover, as the Coding tab's project diff serves "
+        "it on the same token; a path is jailed to that worktree."
+    ),
     "/api/board/github/refresh": (
         "Forces a refresh of the cached GitHub issue/PR metadata the board "
         "already serves token-gated — no session or transcript access."

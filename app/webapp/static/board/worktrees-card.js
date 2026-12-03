@@ -1,0 +1,213 @@
+/* The Board's "Leftover worktrees" card: the lane worktrees that still hold
+ * work, or that the sweep could not judge, for the owner to decide.
+ *
+ * GET /api/board/worktrees follows a Board read, at most every POLL_MS, and
+ * the Board's ↻ asks for a re-read. Only `state: "ok"` makes the
+ * count mean anything: an unread, unavailable or failed sweep shows "—" and
+ * says why, never zero. Keep and Remove are passkey-gated and send the row's
+ * `mark`, so a tree that changed since it was drawn is refused, not removed.
+ * The card is absent on an instance that never sweeps (`state: "off"`).
+ */
+
+import { apiFailToast, jsonApi, toast } from '../api.js';
+import { terminalJsonApi } from '../webauthn.js';
+import { confirmDialog } from '../confirm-dialog.js';
+import { openChanges } from '../changes/changes-overlay.js';
+import { chip } from '../glance.js';
+import { el } from '../dom-utils.js';
+import { plural, shortDate } from '../shared/format.js';
+
+const POLL_MS = 15 * 1000;
+
+// The last list read; null before the first.
+let section = null;
+let readAt = 0;
+let inFlight = false;
+// Bumped by every Keep or Remove, so a read issued before one is dropped.
+let edits = 0;
+let wired = false;
+// Rows with a Keep or Remove still on its way.
+const busy = new Set();
+let drawn = '';
+
+function day(iso) {
+  const d = iso ? new Date(iso) : null;
+  if (!d || isNaN(d.getTime())) return '';
+  const two = function (n) { return String(n).padStart(2, '0'); };
+  return shortDate(d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()));
+}
+
+function label(item) {
+  return item.number == null ? item.name : item.repo + ', #' + item.number;
+}
+
+function holds(item) {
+  if (item.files == null) return 'Contents unknown';
+  const parts = [];
+  if (item.files > 0) parts.push(plural(item.files, 'file changed', 'files changed'));
+  if (item.unpushed > 0) parts.push(plural(item.unpushed, 'unpushed commit', 'unpushed commits'));
+  else if (item.ahead > 0) parts.push(plural(item.ahead, 'commit not merged', 'commits not merged'));
+  if (item.unpushed == null) parts.push('commits unknown');
+  return parts.join(', ') || 'No uncommitted or unpushed work';
+}
+
+function why(item) {
+  let issue = 'No issue';
+  if (item.number != null) {
+    if (item.issue === 'closed') issue = ('Issue closed ' + day(item.closed_at)).trim();
+    else issue = item.issue === 'open' ? 'Issue open' : 'Issue state unknown';
+  }
+  if (item.number == null) {
+    const touched = day(item.last_touched);
+    return issue + ', ' + (touched ? 'last touched ' + touched : 'last change unknown');
+  }
+  if (item.unpushed == null || item.ahead == null) return issue + ', push state unknown';
+  if (item.unpushed >= item.ahead) return issue + ', nothing pushed';
+  return issue + (item.unpushed === 0 ? ', pushed but not merged' : ', only partly pushed');
+}
+
+// What the second tap would destroy, said before it does.
+function lossText(item) {
+  if (item.files == null) return 'What this worktree holds could not be read. Everything in it is lost.';
+  const lines = [];
+  if (item.files > 0) lines.push('Lost for good: ' + plural(item.files, 'changed file', 'changed files') + ', never committed.');
+  const commits = plural(item.unpushed, 'unpushed commit', 'unpushed commits');
+  if (item.unpushed == null) lines.push('Unpushed commits could not be counted.');
+  else if (item.unpushed > 0 && item.branch) lines.push(commits + ' will then exist only on the local branch ' + item.branch + '.');
+  else if (item.unpushed > 0) lines.push('Lost: ' + commits + ' that no branch holds.');
+  if (!lines.length) lines.push('It has no uncommitted files or unpushed commits.');
+  lines.push('The folder is deleted, ignored files included.');
+  return lines.join('\n');
+}
+
+async function decide(item, action, failure, done) {
+  if (busy.has(item.id)) return;
+  busy.add(item.id);
+  paint();
+  try {
+    const res = await terminalJsonApi('/api/board/worktrees/' + encodeURIComponent(item.id) + '/' + action, {
+      method: 'POST', body: { mark: item.mark },
+    });
+    edits += 1;
+    section = res;
+    toast(done, 'good', { icon: 'circle-check' });
+  } catch (exc) {
+    apiFailToast(failure, exc);
+    readAt = 0;   // the row may have changed: the next read fetches it again
+  } finally {
+    busy.delete(item.id);
+    paint();
+  }
+}
+
+async function confirmRemove(item) {
+  const ok = await confirmDialog({
+    title: 'Remove ' + label(item) + '?', message: lossText(item), action: 'Remove worktree', tone: 'danger',
+  });
+  if (ok) decide(item, 'remove', 'Couldn’t remove', 'Worktree removed');
+}
+
+function button(cls, text, onTap) {
+  const b = el('button', cls, text);
+  b.type = 'button';
+  b.addEventListener('click', onTap);
+  return b;
+}
+
+function row(item) {
+  const li = el('li', 'board-worktree');
+  li.dataset.id = item.id;
+  const head = el('div', 'board-worktree-head');
+  head.appendChild(el('span', 'board-worktree-title', label(item)));
+  if (item.state === 'unknown') head.appendChild(chip('Unknown', 'attention', 'board-worktree-unknown'));
+  li.appendChild(head);
+  li.appendChild(el('p', 'board-worktree-holds', holds(item)));
+  li.appendChild(el('p', 'board-worktree-why muted small', why(item)));
+  if (item.why) li.appendChild(el('p', 'board-worktree-why muted small', item.why));
+
+  const actions = el('div', 'board-worktree-actions');
+  if (item.can_view) {
+    const see = button('button-tint', 'See changes', function () {
+      const base = '/api/board/worktrees/' + encodeURIComponent(item.id) + '/changes';
+      openChanges({ id: item.id, name: label(item), base: base });
+    });
+    see.dataset.track = 'board.worktree-changes';
+    actions.appendChild(see);
+  }
+  if (item.mark) {
+    const keep = button('button-surface', 'Keep', function () {
+      decide(item, 'keep', 'Couldn’t keep it', 'Kept. It returns if it changes');
+    });
+    keep.dataset.track = 'board.worktree-keep';
+    actions.appendChild(keep);
+  }
+  if (item.can_remove) {
+    const remove = button('button-tint danger', 'Remove', function () { confirmRemove(item); });
+    remove.dataset.track = 'board.worktree-remove';
+    actions.appendChild(remove);
+  }
+  if (busy.has(item.id)) {
+    actions.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+  }
+  li.appendChild(actions);
+  return li;
+}
+
+// The line under the rows: why the list cannot be trusted, or what it hides.
+function footText() {
+  if (section.state === 'unavailable') return 'Worktrees unavailable. ' + section.reason;
+  if (section.state === 'unknown') return 'Worktrees unknown. ' + section.reason;
+  if (section.state === 'unread') return 'Not checked yet.';
+  const kept = section.kept
+    ? plural(section.kept, 'kept one is', 'kept ones are') + ' hidden until it changes.' : '';
+  if (!section.items.length) return ('Nothing left to decide. ' + kept).trim();
+  return kept;
+}
+
+function paint() {
+  const root = document.getElementById('boardWorktrees');
+  if (!root) return;
+  root.hidden = !section || section.state === 'off';
+  if (root.hidden) return;
+  const signature = JSON.stringify([section.state, section.reason, section.items, section.kept, Array.from(busy)]);
+  if (signature === drawn) return;
+  drawn = signature;
+  const ok = section.state === 'ok';
+  root.dataset.state = section.state;
+  root.querySelector('.board-worktrees-count').textContent = ok ? String(section.items.length) : '—';
+  root.querySelector('.board-worktrees-list').replaceChildren.apply(
+    root.querySelector('.board-worktrees-list'), ok ? section.items.map(row) : []);
+  const line = root.querySelector('.board-worktrees-line');
+  line.textContent = footText();
+  line.hidden = !line.textContent;
+}
+
+async function read(refresh) {
+  const issued = edits;
+  inFlight = true;
+  readAt = Date.now();
+  let next;
+  try {
+    next = await jsonApi('/api/board/worktrees' + (refresh ? '?refresh=1' : ''));
+  } catch (_exc) {
+    // An instance known never to sweep stays without the card.
+    next = section && section.state === 'off' ? section
+      : { state: 'unknown', reason: 'The webapp did not answer.', items: [], kept: 0 };
+  } finally {
+    inFlight = false;
+  }
+  if (issued !== edits) return;
+  section = next;
+  paint();
+}
+
+// Called after each Board read; the first call also hears the Board's ↻.
+export function pollWorktrees() {
+  if (!wired) {
+    wired = true;
+    const refresh = document.getElementById('boardRefresh');
+    if (refresh) refresh.addEventListener('click', function () { read(true); });
+  }
+  if (inFlight || Date.now() - readAt < POLL_MS) return;
+  read(false);
+}

@@ -235,6 +235,7 @@ copy = [
   "webapp/ci-failed-seen.json",
   "webapp/machine-critical-open.json",
   "webapp/owner-check-marks.json",
+  "webapp/worktree-keeps.json",
   "webapp/board-answer-jobs.json",
   "webapp/life-os-skill-hashes.json",
   "webapp/progress-totals.json",
@@ -771,7 +772,10 @@ time_budget_s         = 1200
 # 2026-11-30: 667 -> 669, two nodes (one test, chromium + iphone) for tests/e2e/settings/test_data_structure.py: the
 # vendored sheet under the launcher's own settings-sheet rules, whose height and scroll differ from the scaffold's, on
 # the phone viewport as well as on desktop.
-test_budget = 669
+# 2026-12-03: 669 -> 670, one node (one test, chromium only) for tests/e2e/board/test_board_worktrees.py: the
+# Leftover worktrees card has its own list, changes and decision routes, so no existing Board test shares its setup;
+# the row words, See changes, the Remove confirmation, Keep and the unavailable state all ride that one node.
+test_budget = 670
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

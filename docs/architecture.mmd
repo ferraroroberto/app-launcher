@@ -49,6 +49,9 @@ health probes, bounded restart"]
     FALLBACK["chief_fallback.py\nrings the chief once per N minutes when mail or startable queued work waited\n(src/chief/startable.py) and fires due plan reminders (src/chief/reminders.py)"]
     RELAYIDLE["relay_idle_close.py\ncloses relay-reopened conversations after the bot's idle timeout"]
     CHANNELHEAL["channel_heal.py\nrestarts a bot whose plugin server is gone once, then flags the owner"]
+    WTSWEEP["worktree_sweep.py
+sweeps finished lane worktrees on lane end / issue closed, lists the rest
+(src/worktrees)"]
     subgraph routers["routers/"]
       R_MISC["misc.py — /, /healthz, /api/version, /api/request-stats, /api/system/load, /api/system/health, /api/system/restart
 request stats: src/request_timing.py (vendored), src/request_health"]
@@ -84,6 +87,7 @@ Settings > Life OS > Google Calendar: the connection row and the writable-calend
 (src/life_os/google_calendar.py on the vendored src/google_oauth)"]
       R_BOARD["board.py — /api/board (Board tab) + issue start\n+ board_chief.py (fleet-chief ensure/settings, #245)\n+ board_spawn.py (shared spawn-then-type)
 + board_owner.py (owner-check answers, red CI card dismiss, proof Looks fine)"]
+      R_WORKTREES["worktrees/ — /api/board/worktrees\nleftover worktrees: the list, changes, Keep, Remove (src/worktrees)"]
       R_WEBAUTHN["webauthn.py — passkey ceremonies"]
       R_RESTART["restart_targets.py + src/self_restart.py (vendored) — /api/restart
 the build readout's restart sheet: the app, or the session-host
@@ -283,6 +287,9 @@ one machine-critical chief mailbox event per incident"]
   FALLBACK -->|"drain's start rule, startable_rows.py\n(subprocess, only when free slots are the sole reason)"| FLEETCFG
   WSERVER -->|"lifespan 60 s idle-close tick, canonical only"| RELAYIDLE
   RELAYIDLE -->|"the relay's own stop, registry entries only"| R_LIFEOS
+  WSERVER -->|"lifespan 30 s lane-end watch, canonical only"| WTSWEEP
+  WTSWEEP -->|"chief_sweep.py + worktree_claim.remove_worktree
+(loaded from the checkout)"| FLEETCFG
   RELAYIDLE -->|"fixed notice line into the bot's session"| SESSCLIENT
   WSERVER -->|"lifespan 60 s health tick, canonical listener owner only"| CHANNELHEAL
   CHANNELHEAL -->|"the restart route's own restart, once per fault"| R_LIFEOS

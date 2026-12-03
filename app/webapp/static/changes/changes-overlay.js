@@ -58,8 +58,8 @@ const FILE_REASON = {
   read_failed: 'Couldn’t read this file',
 };
 
-// null while closed, else what is shown: a project ({kind: 'project', id,
-// name, onDiscard}; `dir` once its list has loaded) or a session ({kind: 'session', sid, name, project}). `seq` restarts at 0 in every
+// null while closed, else what is shown: a project or a read-only leftover
+// worktree ({kind, id, name, base, onDiscard}; `dir` once loaded) or a session ({kind: 'session', sid, name, project}). `seq` restarts at 0 in every
 // view, so a load also compares the view it started for: a slow response from an
 // earlier open never lands in a newer one. A session opened
 // from an Edited card also carries `turn` (its files and how to draw a step),
@@ -162,8 +162,7 @@ async function loadProjectDiff(file, body) {
   let res;
   try {
     res = await jsonApi(
-      '/api/claude-code/changes/' + encodeURIComponent(view.id) +
-        '/diff?path=' + encodeURIComponent(file.path)
+      view.base + '/diff?path=' + encodeURIComponent(file.path)
     );
   } catch (exc) {
     if (view !== target || view.seq !== seq) return;
@@ -649,7 +648,7 @@ function renderProject(body) {
     return;
   }
   hideState();
-  attachDiscardAll(els.changesMore, view, body, afterDiscard);
+  if (view.kind === 'project') attachDiscardAll(els.changesMore, view, body, afterDiscard);
   list.appendChild(summaryLine(files, body.counts || {}));
   const tracked = files.filter(function (f) { return f.status !== 'U'; });
   const untracked = files.filter(function (f) { return f.status === 'U'; });
@@ -803,7 +802,7 @@ async function loadProject(seq) {
   showState(icon('git-branch') + '<div>Reading working tree…</div>');
   let body;
   try {
-    body = await jsonApi('/api/claude-code/changes/' + encodeURIComponent(view.id));
+    body = await jsonApi(view.base);
   } catch (exc) {
     if (view !== target || view.seq !== seq) return;
     const status = exc && exc.status;
@@ -857,9 +856,10 @@ function open(next, refreshLabel) {
   load();
 }
 
-// `a` is a Coding-tab app entry ({id, name}); `onDiscard` runs after a discard.
+// `a`: a Coding-tab app ({id, name}), or a leftover worktree with its own `base`: read-only.
 export function openChanges(a, onDiscard) {
-  open({ kind: 'project', id: a.id, name: a.name, seq: 0, onDiscard: onDiscard || null }, 'Re-read the working tree');
+  const base = a.base || '/api/claude-code/changes/' + encodeURIComponent(a.id);
+  open({ kind: a.base ? 'worktree' : 'project', id: a.id, name: a.name, base: base, seq: 0, onDiscard: onDiscard || null }, 'Re-read the working tree');
 }
 
 // `s` is a session as the list knows it ({session_id, name, project_dir, …}); `title`

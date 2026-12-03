@@ -30,6 +30,8 @@ fills only the pool of its kind:
   transcription, photo OCR, TTS, the LLM hub, task-os), which can each take
   seconds to minutes, kept apart so a long transcription never starves the
   short subprocess and ``gh`` calls on :data:`OUTBOUND`;
+* :data:`SWEEP`: the worktree sweep's passes and removals, one at a time: a
+  pass spawns git, ``gh`` and a process-table read per leftover;
 * :data:`MISC_FILES`: the smaller views' own files (fleet scope, inspiration
   sources, the context filter's mode and log, Documents, the usage log and the
   Screen time export status).
@@ -69,6 +71,7 @@ LIFE_OS_FILES = TimedExecutor("life-os-files", max_workers=6)
 SERVICE_CALLS = TimedExecutor("service-calls", max_workers=6)
 # Settings and the smaller sheets read a file or two per open, never in bulk.
 MISC_FILES = TimedExecutor("misc-files", max_workers=4)
+SWEEP = TimedExecutor("worktree-sweep", max_workers=1)
 
 
 async def run_on(pool: TimedExecutor, fn: Callable[..., T], /, *args: Any, **kwargs: Any) -> T:

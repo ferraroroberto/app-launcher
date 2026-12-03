@@ -22,7 +22,8 @@ from pathlib import Path
 from types import ModuleType
 
 
-@lru_cache(maxsize=4)
+# Room for every contract the launcher loads, so no poll re-executes one.
+@lru_cache(maxsize=16)
 def load_fleet_contract(path_text: str, alias: str, label: str) -> ModuleType:
     """Import ``path_text`` as a module named ``alias``.
 
