@@ -32,7 +32,7 @@ from threading import Lock
 from typing import Any, Callable, Container, Dict, Iterable, List, Optional, Tuple
 
 from src.jobs.config import Job, Schedule, load_jobs
-from src.jobs.config_models import entry_names
+from src.jobs.naming import entry_names
 from src.jobs.spawn import launcher_py, launcher_python
 from src.subprocess_flags import NO_WINDOW
 
@@ -226,7 +226,7 @@ def task_action(job_id: str, *, visible: bool = False) -> Tuple[str, str]:
 
 def task_names_for(job: Job) -> List[str]:
     """The Task Scheduler task names ``job`` materialises into (full paths of
-    :func:`~src.jobs.config_models.entry_names`).
+    :func:`~src.jobs.naming.entry_names`).
     """
     return [TASK_FOLDER_PREFIX + name for name in entry_names(job.id, job.schedule)]
 

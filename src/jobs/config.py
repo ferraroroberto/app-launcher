@@ -88,10 +88,8 @@ from src.jobs.config_models import (
     _validate_no_output,
     env_from_dict,
     exit_outcomes_from_dict,
-    find_entry_name_clash,
     job_from_dict,
     kind_config_from_dict,
-    make_job_id,
     param_from_dict,
     params_from_dict,
     schedule_from_dict,
@@ -100,6 +98,7 @@ from src.jobs.config_models import (
     validate_rerun_safe,
     validate_rerun_safe_shape,
 )
+from src.jobs.naming import find_entry_name_clash, make_job_id
 from src.jobs.webhook import webhook_from_dict
 
 __all__ = [

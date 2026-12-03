@@ -18,7 +18,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from pathlib import Path
 from re import compile as _re_compile
-from typing import Any, Callable, Dict, Iterable, List, Optional, Set, Tuple, Union
+from typing import Any, Dict, List, Optional, Union
 
 from src.jobs.config_rules import (
     validate_principal_shape,
@@ -27,7 +27,6 @@ from src.jobs.config_rules import (
 )
 from src.jobs.outcome import DECLARABLE_OUTCOMES
 from src.jobs.webhook import WebhookConfig, webhook_from_dict
-from src.scanner import slugify
 
 # Bounded set of schedule types. Anything else fails validation.
 SCHEDULE_TYPES = frozenset(
@@ -75,7 +74,7 @@ MAX_MUTEX_GROUP_LEN = 32
 _MUTEX_GROUP_RE = _re_compile(r"^[a-z][a-z0-9_-]{0,31}$")
 
 # Job id shape — lowercase alnum segments joined by single hyphens, exactly
-# what make_job_id()/slugify() produce. Nothing downstream validated
+# what naming.make_job_id()/slugify() produce. Nothing downstream validated
 # a caller-supplied id: it became a raw path join for the job's run
 # directory (src/jobs/history.py's ``runs_dir``, which prune_runs'
 # ``shutil.rmtree`` can walk outside ``webapp/jobs/`` given a `../` id) and
@@ -870,66 +869,6 @@ def job_from_dict(raw: Dict[str, Any]) -> Job:
     if not job.name:
         raise ValueError("job name is required")
     return job
-
-
-def make_job_id(
-    name: str,
-    existing_ids: Optional[List[str]] = None,
-    *,
-    clashes: Optional[Callable[[str], object]] = None,
-) -> str:
-    """Slugify ``name`` into a job id, suffixing past a taken id and past any
-    candidate ``clashes`` is truthy for."""
-    base = slugify(name) or "job"
-    have = set(existing_ids or ())
-    candidate, n = base, 1
-    while candidate in have or (clashes is not None and clashes(candidate)):
-        n += 1
-        candidate = f"{base}-{n}"
-    return candidate
-
-
-# ----------------------------------------------------------- entry names
-
-
-def entry_names(job_id: str, schedule: Schedule) -> List[str]:
-    """The Task Scheduler entry names (folder aside) ``schedule`` registers.
-
-    ``daily_times`` is the only type with more than one: a numbered slot per time.
-    """
-    if schedule.type == "daily_times" and isinstance(schedule.at, list):
-        return [f"{job_id}-{i}" for i in range(1, len(schedule.at) + 1)]
-    return [job_id]
-
-
-def _claimed_names(job_id: str, schedules: Iterable[Optional[Schedule]]) -> Set[str]:
-    """Every entry name a job holds. The bare id counts with nothing registered
-    under it, because saving or deleting that job removes an entry of that name.
-    A paused schedule counts, because resume registers it again.
-    """
-    names = {job_id}
-    for schedule in schedules:
-        if schedule is not None:
-            names.update(entry_names(job_id, schedule))
-    return names
-
-
-def find_entry_name_clash(
-    job_id: str,
-    schedules: Iterable[Optional[Schedule]],
-    jobs: Iterable[Job],
-) -> Optional[Tuple[str, Job]]:
-    """``(name, other job)`` when a job with this id and these schedules would
-    share an entry name with another of ``jobs``, else ``None``.
-    """
-    mine = _claimed_names(job_id, schedules)
-    for other in jobs:
-        if other.id == job_id:
-            continue
-        shared = mine & _claimed_names(other.id, (other.schedule, other.paused_schedule))
-        if shared:
-            return min(shared), other
-    return None
 
 
 # ----------------------------------------------------------- JobsConfig
