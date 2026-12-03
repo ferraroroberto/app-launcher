@@ -92,7 +92,7 @@ Settings > Life OS > Google Calendar: the connection row and the writable-calend
       R_RESTART["restart_targets.py + src/self_restart.py (vendored) — /api/restart
 the build readout's restart sheet: the app, or the session-host
 (its warning counts the live sessions; POST is passkey or loopback)"]
-      R_USAGE["src/usage_log.py (vendored) — /api/usage\nlocal view/tap log, runtime-data SQLite (#1524)"]
+      R_USAGE["usage_origin/ — /api/usage/events, summary, time, origins\nevery event and read by origin (src/usage/origin*.py)\nover src/usage_log.py (vendored), runtime-data SQLite"]
       R_SCREENTIME["screen_time.py — /api/screen-time/export\nSend to task-os via src/usage/export.py\n(also the usage-export CLI + nightly Job, #1678)"]
       R_PERF["perf_timings.py — /api/perf/timings + /api/perf/summary
 real-device load + slow-API timings via src/usage/perf_timings.py

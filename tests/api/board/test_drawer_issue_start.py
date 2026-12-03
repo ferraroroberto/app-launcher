@@ -43,6 +43,32 @@ class TestIssueStart:
         assert _spawn["kind"] == "pty" and _spawn["agent"] == "claude"
         assert resp.json()["session"]["session_id"] == "spawned-1"
 
+    @pytest.mark.parametrize(
+        "headers, expected",
+        [({}, "lane"), ({"user-agent": "Mozilla/5.0", "sec-fetch-site": "same-origin"}, "owner")],
+    )
+    def test_the_session_open_is_counted_under_who_started_it(
+        self, webapp_client, _bypass_gate, _spawn, monkeypatch, headers, expected
+    ):
+        """A chief dispatch (a script, a chief alive) opens a lane; a page's tap is yours."""
+        from app.webapp.routers import _helpers, board_chief
+
+        async def chief_alive(*args):
+            return True
+
+        opened: list = []
+        monkeypatch.setattr(board_chief, "_mark_chief_managed", chief_alive)
+        monkeypatch.setattr(
+            _helpers, "record_session_open",
+            lambda db, origin, device: opened.append(origin))
+        client, _, overrides = webapp_client
+        (overrides["tmp_projects_dir"] / "myrepo").mkdir()
+        client.post(
+            "/api/board/issues/start", headers=headers,
+            json={"repo": "myrepo", "number": 3, "mode": "start", "in_page": bool(headers)},
+        )
+        assert opened == [expected]
+
     def test_yolo_mode(self, webapp_client, _bypass_gate, _spawn):
         client, _, overrides = webapp_client
         (overrides["tmp_projects_dir"] / "myrepo").mkdir()

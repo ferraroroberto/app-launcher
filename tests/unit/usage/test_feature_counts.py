@@ -93,6 +93,9 @@ def test_the_page_recorder_sends_only_listed_ids():
     assert "OK" in result.stdout
 
 
+_TOKEN = "invented-bearer"
+
+
 @pytest.fixture
 def usage_env(tmp_path, monkeypatch):
     """Point the runtime-data dir at a temp dir before the app is built."""
@@ -104,6 +107,13 @@ def usage_env(tmp_path, monkeypatch):
 def _post(client, device: str, events):
     body = {"session_id": _SESSION, "device_class": device, "os_class": "other", "events": events}
     assert SESSION_ID_PATTERN.fullmatch(_SESSION)
+    # A page with the owner's login: the counts default to your own uses.
+    client.app.state.webapp_config.auth_token = _TOKEN
+    client.headers.update({
+        "Authorization": f"Bearer {_TOKEN}",
+        "User-Agent": "Mozilla/5.0 (invented)",
+        "Sec-Fetch-Site": "same-origin",
+    })
     return client.post("/api/usage/events", json=body)
 
 

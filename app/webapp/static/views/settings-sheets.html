@@ -14,6 +14,11 @@
           </button>
         </div>
         <div class="settings-sheet-body screen-time">
+          <div id="screenTimeScope" class="segmented origin-tabs" role="group" aria-label="Whose use">
+            <button type="button" class="segmented-item" data-scope="you" data-track="screen-time.scope-you" aria-pressed="true">You</button>
+            <button type="button" class="segmented-item" data-scope="lanes" data-track="screen-time.scope-lanes" aria-pressed="false">Chief + lanes</button>
+            <button type="button" class="segmented-item" data-scope="scripted" data-track="screen-time.scope-scripted" aria-pressed="false">Jobs + tests</button>
+          </div>
           <div id="screenTimeRange" class="segmented" role="group" aria-label="Period">
             <button type="button" class="segmented-item" data-days="1" data-track="screen-time.today" aria-pressed="true">Today</button>
             <button type="button" class="segmented-item" data-days="7" data-track="screen-time.week" aria-pressed="false">7 days</button>
@@ -34,7 +39,7 @@
               <ul id="screenTimeFeatures" class="screen-time-features" aria-label="By feature, uses"></ul>
             </div>
           </div>
-          <p class="field-help screen-time-note">Counted while the launcher is on screen. On a PC, a stretch of more than 15 minutes with no taps or page changes counts as 15 minutes, so long typing in a terminal counts short. A minute on two devices at once counts once in the total and once on each device.</p>
+          <p class="field-help screen-time-note">Counted while the launcher is on screen. On a PC, a stretch of more than 15 minutes with no taps or page changes counts as 15 minutes, so long typing in a terminal counts short. A minute on two devices at once counts once in the total and once on each device. Send to task-os counts every origin, not only the one shown.</p>
           <!-- The last send to task-os (#1678 step 2/2): screen-time.js fills it
                from GET /api/screen-time/export. -->
           <p id="screenTimeSent" class="field-help screen-time-sent" role="status" aria-live="polite" hidden></p>
@@ -44,6 +49,39 @@
                outcome is shown by the sheet's own, anchored to this footer. -->
           <div id="screenTimeToast" class="sheet-toast" role="status" aria-live="polite" hidden></div>
           <button type="button" id="screenTimeSend" class="button-primary detail-save-btn" data-track="screen-time.send">Send to task-os</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Usage: who opened what over 30 days, one origin group per tab, never
+         summed. activity-usage.js fills it from GET /api/usage/origins. -->
+    <dialog id="activityUsageSheet" class="detail-dialog settings-sheet" data-surface="settings.usage" data-track-view="sheet.activity-usage" aria-labelledby="activityUsageSheetTitle">
+      <div class="detail-card">
+        <div class="detail-header settings-sheet-head">
+          <button data-track="activity-usage.back" type="button" class="icon-button settings-sheet-back" data-sheet-back aria-label="Back to Settings" title="Back to Settings"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg></button>
+          <h2 id="activityUsageSheetTitle" tabindex="-1" autofocus>Usage</h2>
+          <button data-track="activity-usage.close" type="button" class="icon-button detail-close" data-sheet-close aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="settings-sheet-body activity-usage">
+          <div id="activityUsageScope" class="segmented origin-tabs" role="group" aria-label="Whose use">
+            <button type="button" class="segmented-item" data-scope="you" data-track="activity-usage.you" aria-pressed="true">You</button>
+            <button type="button" class="segmented-item" data-scope="lanes" data-track="activity-usage.lanes" aria-pressed="false">Chief + lanes</button>
+            <button type="button" class="segmented-item" data-scope="scripted" data-track="activity-usage.scripted" aria-pressed="false">Jobs + tests</button>
+          </div>
+          <p id="activityUsageCaption" class="activity-usage-caption">Last 30 days</p>
+          <div id="activityUsageState" class="screen-time-state" role="status" aria-live="polite" hidden></div>
+          <div id="activityUsageReport" hidden>
+            <h3 id="activityUsageSessionsTitle" class="opt-group-title">Your sessions</h3>
+            <ul id="activityUsageSessions" class="activity-usage-figures" aria-labelledby="activityUsageSessionsTitle"></ul>
+            <h3 id="activityUsageMoreTitle" class="opt-group-title">Most used</h3>
+            <ul id="activityUsageMore" class="activity-usage-figures" aria-labelledby="activityUsageMoreTitle"></ul>
+          </div>
+          <p id="activityUsageNote" class="field-help activity-usage-note" hidden></p>
+        </div>
+        <div class="detail-actions">
+          <button type="button" class="button-primary detail-save-btn" data-sheet-close data-track="activity-usage.done">Done</button>
         </div>
       </div>
     </dialog>

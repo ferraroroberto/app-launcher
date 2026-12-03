@@ -113,16 +113,19 @@ def _assert_a_tracked_sheet_and_its_controls_reach_the_summary(
     expect(sheet).to_be_hidden()
     headers = {"Authorization": f"Bearer {auth_token}"} if auth_token else {}
 
-    def summary() -> dict:
+    def summary(scope: str = "scripted") -> dict:
         page.evaluate(
             "Object.defineProperty(document, 'visibilityState',"
             " { value: 'hidden', configurable: true });"
             " document.dispatchEvent(new Event('visibilitychange'));"
         )
-        return page.request.get(f"{base_url}/api/usage/summary?days=1", headers=headers).json()
+        return page.request.get(
+            f"{base_url}/api/usage/summary?days=1&scope={scope}", headers=headers).json()
 
     wait_until(page, lambda: "jobs-sort.done" in summary()["controls"], "the sheet taps in the summary",
                interval_ms=250)
     report = summary()
     assert report["views"].get("sheet.jobs-sort", 0) >= 1
     assert report["controls"].get("jobs-sort.name", 0) >= 1
+    # The harness's browser says it is automated, so none of this is yours.
+    assert "jobs-sort.done" not in summary("you")["controls"]

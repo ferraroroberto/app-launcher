@@ -115,6 +115,7 @@ app-launcher/
 │   │                           #   run_tracker.py is the in-memory progress of a watched run (Sync all and the refresh);
 │   │                           #   history.py/tokens.py/buckets.py answer GET /api/progress (the totals + the hub's token history, bucketed)
 │   ├── usage/                  # usage meter: providers.py, auto_switch.py (the Grok fallback for Sonnet lanes),
+│   │                           #   origin.py / origin_log.py / origin_report.py (who a usage-log event came from),
 │   │                           #   quota.py, export.py (Send to task-os)
 │   └── jobs/, jobs_kinds/      # Jobs backend: the facade (__init__.py), config chain, scheduling/trigger/queue/reap,
 │                               #   history/stats/coverage/outcome, webhooks, secrets, per-kind executors

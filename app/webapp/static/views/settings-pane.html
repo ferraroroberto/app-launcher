@@ -22,14 +22,21 @@
            their save-as-you-change fields. Text size (#1134) and Start at
            log on are inline. -->
       <!-- Activity (#1678): time spent in the launcher, the phone's Screen
-           Time for this app. The row reads today's total; screen-time.js
-           owns its sheet. Not "Usage": that word is the quota meter's. -->
+           Time for this app, and what was used. Screen time's row reads your
+           total for today (screen-time.js owns its sheet); Usage opens who
+           opened what (activity-usage.js). "Usage meter" below is the agent
+           quota, not this. -->
       <h2 class="settings-overline">Activity</h2>
       <div class="card settings-group">
         <button type="button" class="settings-row" data-sheet="screenTimeSheet" data-track="settings.screen-time" aria-haspopup="dialog">
           <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg>
           <span class="settings-row-label">Screen time</span>
           <span class="settings-row-value" data-settings-value="screen-time"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <button type="button" class="settings-row" data-sheet="activityUsageSheet" data-track="settings.usage" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-activity"></use></svg>
+          <span class="settings-row-label">Usage</span>
           <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
         </button>
       </div>

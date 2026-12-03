@@ -75,6 +75,7 @@ from app.webapp.routers import (
     session_transcript,
     sessions,
     tokens,
+    usage_origin,
     webauthn,
     worktrees,
 )
@@ -717,10 +718,12 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(webauthn.router)
     # Local-only view/tap log. Behind the bearer-token middleware like
     # every /api route; static/usage.js hands the vendored client the bearer
-    # header through its `headers` option.
-    app.include_router(usage_router(
-        runtime_db_path("app-launcher", "usage.sqlite3", create=True),
-    ))
+    # header through its `headers` option. The launcher's own routes come
+    # first, so they answer the vendored router's paths with an origin on
+    # every event and read.
+    usage_db = runtime_db_path("app-launcher", "usage.sqlite3", create=True)
+    app.include_router(usage_origin.usage_origin_router(usage_db))
+    app.include_router(usage_router(usage_db))
     # The Screen time sheet's Send to task-os: drives the same
     # src/usage/export.py the usage-export CLI and the nightly Job run.
     app.include_router(screen_time.router)

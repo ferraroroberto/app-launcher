@@ -15,7 +15,11 @@
  *
  * The sheet asks three times per period, by=device, by=view and the feature
  * counts: the time route keeps one breakdown per answer. A failed feature
- * read hides only that block. No poll: it reads on open and on a period change.
+ * read hides only that block. No poll: it reads on open and on a change.
+ *
+ * Each read is one origin scope (src/usage/origin.py): yours by default and
+ * on every open, the others one tap away and never added to yours. The row's
+ * total is yours.
  *
  * The sheet's primary, Send to task-os, sends the last 7 completed
  * days now (POST /api/screen-time/export, the same code as the nightly
@@ -65,7 +69,11 @@ const SECTIONS = [
 ];
 
 let days = 1;
+let scope = 'you';
 let request = 0;
+
+// What the empty state calls each scope other than yours.
+const SCOPE_NAMES = { lanes: 'the chief or lanes', scripted: 'Jobs or tests' };
 
 // "0 m", "<1 m", "45 m", "2 h", "2 h 5 m".
 export function formatMinutes(minutes) {
@@ -79,15 +87,15 @@ export function formatMinutes(minutes) {
   return rest ? h + ' h ' + rest + ' m' : h + ' h';
 }
 
-function timeReport(n, by) {
-  return jsonApi('/api/usage/time?days=' + n + '&by=' + by);
+function timeReport(n, by, whose) {
+  return jsonApi('/api/usage/time?days=' + n + '&by=' + by + '&scope=' + whose);
 }
 
 // The feature counts, or null when they could not be read: that hides the
 // By feature block and leaves the minutes standing.
-async function featureReport(n) {
+async function featureReport(n, whose) {
   try {
-    return await jsonApi('/api/usage/features?days=' + n);
+    return await jsonApi('/api/usage/features?days=' + n + '&scope=' + whose);
   } catch (exc) {
     logPollFailure('screen time features', exc);
     return null;
@@ -98,7 +106,7 @@ async function featureReport(n) {
 // total, or blank when it could not be read.
 export async function fetchScreenTimeToday() {
   try {
-    const report = await timeReport(1, 'day');
+    const report = await timeReport(1, 'day', 'you');
     state.screenTimeToday = report.total_minutes;
   } catch (exc) {
     logPollFailure('screen time today', exc);
@@ -273,21 +281,22 @@ function caption(n, total) {
   return 'Last ' + n + ' days · ' + formatMinutes(total / n) + ' a day on average';
 }
 
-function emptyMessage(n) {
-  return n === 1 ? 'No screen time today yet.' : 'No screen time in the last ' + n + ' days.';
+function emptyMessage(n, whose) {
+  const from = SCOPE_NAMES[whose] ? ' from ' + SCOPE_NAMES[whose] : '';
+  return 'No screen time' + from + (n === 1 ? ' today yet.' : ' in the last ' + n + ' days.');
 }
 
-function renderReport(n, byDevice, byView, features) {
+function renderReport(n, whose, byDevice, byView, features) {
   const host = document.getElementById('screenTimeState');
   const report = document.getElementById('screenTimeReport');
   const total = byDevice.total_minutes;
-  if (n === 1) {
+  if (n === 1 && whose === 'you') {
     state.screenTimeToday = total;
     renderSettingsValues();
   }
   if (!byDevice.log_exists || total <= 0) {
     report.hidden = true;
-    setAsyncState(host, 'empty', { message: emptyMessage(n) });
+    setAsyncState(host, 'empty', { message: emptyMessage(n, whose) });
     return;
   }
   document.getElementById('screenTimeTotal').textContent = formatMinutes(total);
@@ -302,22 +311,25 @@ function renderReport(n, byDevice, byView, features) {
 
 async function loadSheet() {
   const n = days;
+  const whose = scope;
   const ticket = ++request;
   const host = document.getElementById('screenTimeState');
   document.getElementById('screenTimeReport').hidden = true;
   setAsyncState(host, 'loading', { message: 'Reading screen time…' });
   let answers;
   try {
-    answers = await Promise.all([timeReport(n, 'device'), timeReport(n, 'view'), featureReport(n)]);
+    answers = await Promise.all([
+      timeReport(n, 'device', whose), timeReport(n, 'view', whose), featureReport(n, whose),
+    ]);
   } catch (exc) {
     logPollFailure('screen time', exc);
     if (ticket !== request) return;
     setAsyncState(host, 'error', { message: 'Could not load screen time.', retry: loadSheet });
     return;
   }
-  // A later period tap or reopen has asked again: its answer wins.
+  // A later tap or reopen has asked again: its answer wins.
   if (ticket !== request) return;
-  renderReport(n, answers[0], answers[1], answers[2]);
+  renderReport(n, whose, answers[0], answers[1], answers[2]);
 }
 
 // "today 03:10", "yesterday 03:10", "Mon 12 Oct 03:10".
@@ -389,15 +401,25 @@ function selectDays(n) {
   loadSheet();
 }
 
+function pressScope(next) {
+  scope = next;
+  document.querySelectorAll('#screenTimeScope [data-scope]').forEach(function (btn) {
+    btn.setAttribute('aria-pressed', String(btn.dataset.scope === next));
+  });
+}
+
 export function wireScreenTime() {
   const row = document.querySelector('#paneSettings [data-sheet="screenTimeSheet"]');
   if (row) {
-    row.addEventListener('click', loadSheet);
+    row.addEventListener('click', function () { pressScope('you'); loadSheet(); });
     row.addEventListener('click', loadSent);
   }
   document.getElementById('screenTimeSend').addEventListener('click', sendNow);
   document.querySelectorAll('#screenTimeRange [data-days]').forEach(function (btn) {
     btn.addEventListener('click', function () { selectDays(Number(btn.dataset.days)); });
+  });
+  document.querySelectorAll('#screenTimeScope [data-scope]').forEach(function (btn) {
+    btn.addEventListener('click', function () { pressScope(btn.dataset.scope); loadSheet(); });
   });
   document.addEventListener('launcher:tab', function (e) {
     if (e.detail && e.detail.tab === 'settings') fetchScreenTimeToday();

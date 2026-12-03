@@ -44,7 +44,7 @@ from tests.e2e.fixtures.waits import (
 pytestmark = pytest.mark.smoke
 
 _SHEETS = [
-    "screenTimeSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet",
+    "screenTimeSheet", "activityUsageSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet",
     "channelsSheet", "contextFilterSheet", "tokensSheet", "foldersSheet",
     "passkeysSheet", "terminalSheet",
 ]

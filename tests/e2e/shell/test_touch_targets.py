@@ -101,7 +101,7 @@ _LAZY_PANES = {"#tabJobs": "#paneJobs", "#tabBoard": "#paneBoard"}
 # defaults (#1435). A sheet's data-rendered control, where it has one, is
 # waited for before its sweep.
 _SHEETS = (
-    "screenTimeSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet",
+    "screenTimeSheet", "activityUsageSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet",
     "channelsSheet", "contextFilterSheet", "tokensSheet", "foldersSheet",
     "passkeysSheet", "terminalSheet", "pcLoadSheet", "hubSheet",
 )
