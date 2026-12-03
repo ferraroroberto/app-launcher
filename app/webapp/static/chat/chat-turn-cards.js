@@ -136,9 +136,10 @@ function openFileChip(chip, file) {
 }
 
 // Every reply in the Chat list, against the files the loaded steps edited
-// and what the server said about the other names (chat-file-menu.js). A
-// reply's names are read once, before its first chips, and the ones not yet
-// asked about go to the probe, whose answer redoes the chips.
+// and what the server said about each path (chat-file-menu.js). A reply's
+// names are read once, before its first chips; they and the paths of the
+// edited files it chips go to the probe if not yet asked about, and the
+// answer redoes the chips.
 let chipBodySeq = 0;
 
 export function syncFileChips() {
@@ -157,6 +158,7 @@ export function syncFileChips() {
     body._trChipSig = sig;
     let n = 0;
     chipFiles(body, files, view.fileProbes, function (chip, hit) {
+      if (hit.edited) names.push(hit.edited.path);
       wireChipMenu(chip, hit, body._trChipId + ':' + (n++), openFileChip);
     });
   });

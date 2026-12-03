@@ -17,6 +17,9 @@ synthetic):
   or downloads it; a path the probe refused is a muted chip whose menu says
   why and never fetches it;
 * a file edited after the reply named it links on the tick the edit arrives;
+* an edited file named by a short name is probed by its own path, so its menu
+  opens and downloads it, not another file of that short name, and a refused
+  one greys Open and Download and says why;
 * the Life OS conversation viewer, which shares the renderer, has no chips
   (``test_chat_edited_card.py``'s Life OS test, one viewer for both).
 """
@@ -31,6 +34,7 @@ from playwright.sync_api import Page, expect
 from tests.e2e import _fake_clock
 from tests.e2e.chat.test_chat_edited_card import (
     _POLL_MS,
+    _ROOT,
     _SID,
     _boot,
     _edit,
@@ -62,11 +66,13 @@ _NEWEST = [
 ]
 
 _MD = b"# Weekly report\n\nAll green.\n"
+_QUEUE = _ROOT + "/src/net/queue.ts"   # the edited file `queue.ts` names
 
 
 class _ProbeStub(_Stub):
-    """The base stub, whose probe answers for the third reply's names: two
-    the launcher may show, one out of reach."""
+    """The base stub, whose probe answers for the third reply's names (two the
+    launcher may show, one out of reach) and, by full path, for two edited
+    files: one shown, one gone. An unedited `queue.ts` also sits at the root."""
 
     def __init__(self, *args, **kw) -> None:
         super().__init__(*args, **kw)
@@ -77,8 +83,14 @@ class _ProbeStub(_Stub):
                               "kind": "markdown", "size": 6},
             "out/keys.txt": {"ok": False, "reason": "out_of_root",
                              "message": "the file is outside the session's folder and every declared scratch root"},
+            _QUEUE: {"ok": True, "path": _QUEUE, "name": "queue.ts", "kind": "text", "size": 12},
+            "queue.ts": {"ok": True, "path": _ROOT + "/queue.ts", "name": "queue.ts",
+                         "kind": "text", "size": 10},
+            _ROOT + "/README.md": {"ok": False, "reason": "not_found", "message": "no file at that path"},
         }
-        self.raw = {"C:/tmp/report.md": ("text/plain", _MD)}
+        self.raw = {"C:/tmp/report.md": ("text/plain", _MD),
+                    _QUEUE: ("text/plain", b"edited queue"),
+                    _ROOT + "/queue.ts": ("text/plain", b"root queue")}
 
 
 def _replies(page: Page):
@@ -149,7 +161,38 @@ def test_a_reply_links_named_files_and_each_chip_menu_offers_what_it_can(
     assert any(u.endswith("/changed-files") for u in stub.changes), stub.changes
     page.locator("#changesClose").click()
     expect(page.locator("#changesOverlay")).to_be_hidden()
+    _edited_chips_open_the_edited_file(page, stub)
     _probed_chips_open_download_or_say_why(page, stub)
+
+
+def _edited_chips_open_the_edited_file(page: Page, stub: _ProbeStub) -> None:
+    """The first reply's edited names, probed by the edited files' paths."""
+    chips = _replies(page).first.locator(".tr-file-chip")
+    menu = page.locator('[data-surface="chat.file-menu"]')
+    chips.first.click()
+    expect(menu.get_by_role("menuitem")).to_have_text(["Open", "Download", "Show changes", "Copy path"])
+    menu.get_by_role("menuitem", name="Open").click()
+    viewer = page.locator("#htmlViewer")
+    expect(viewer).to_contain_text("edited queue")
+    page.locator("#htmlViewerClose").click()
+    expect(viewer).to_be_hidden()
+    chips.first.click()
+    with page.expect_download() as got:
+        menu.get_by_role("menuitem", name="Download").click()
+    assert got.value.suggested_filename == "queue.ts"
+    assert stub.raws and all("src%2Fnet%2Fqueue.ts" in u for u in stub.raws), stub.raws
+
+    # An edited file the probe refuses: greyed, and the header says why.
+    gone = chips.nth(3)
+    expect(gone).not_to_have_class(re.compile(r"tr-file-chip-off"))
+    gone.click()
+    expect(menu).to_contain_text("no file at that path")
+    expect(menu.get_by_role("menuitem", name="Open")).to_have_attribute("aria-disabled", "true")
+    expect(menu.get_by_role("menuitem", name="Download")).to_have_attribute("aria-disabled", "true")
+    expect(menu.get_by_role("menuitem", name="Show changes")).to_have_count(1)
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    stub.raws.clear()
 
 
 def _probed_chips_open_download_or_say_why(page: Page, stub: _ProbeStub) -> None:
@@ -158,7 +201,8 @@ def _probed_chips_open_download_or_say_why(page: Page, stub: _ProbeStub) -> None
     chips = reply.locator(".tr-file-chip")
     # Every name went in one probe, asked once.
     expect(chips.locator(".tr-file-chip-name")).to_have_text(["report.md", "keys.txt", "notes.md:3"])
-    assert len(stub.probes) == 1 and set(stub.probes[0]) >= {"C:/tmp/report.md", "out/keys.txt", "docs/notes.md"}
+    asked = {"C:/tmp/report.md", "out/keys.txt", "docs/notes.md", _QUEUE}
+    assert len(stub.probes) == 1 and set(stub.probes[0]) >= asked, stub.probes
 
     # Out of reach: muted, its menu says why, and nothing is fetched.
     off = chips.nth(1)

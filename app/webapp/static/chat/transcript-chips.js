@@ -69,12 +69,15 @@ function resolveChip(text, files, probes, bare) {
   const p = pathName(text, bare);
   if (!p) return null;
   const edited = files.length ? editedFile(p.name, files) : null;
-  const probe = probes.get(p.name) || null;
-  const shown = probe && probe.ok;
-  if (edited || shown) return { name: p.name, ref: p.ref, edited: edited, probe: shown ? probe : null, off: false };
-  if (!bare && p.folder && probe && !probe.ok && SAYS_WHY.has(probe.reason)) {
-    return { name: p.name, ref: p.ref, edited: null, probe: probe, off: true };
+  // An edited file's answer is kept under its own path: the reply's name may
+  // be short, and the server takes a short name as a file at the folder's top.
+  const probe = probes.get(edited ? edited.path : p.name) || null;
+  const shown = !!probe && probe.ok;
+  const refused = !!probe && !probe.ok && SAYS_WHY.has(probe.reason);
+  if (edited || shown) {
+    return { name: p.name, ref: p.ref, edited: edited, probe: shown || refused ? probe : null, off: false };
   }
+  if (!bare && p.folder && refused) return { name: p.name, ref: p.ref, edited: null, probe: probe, off: true };
   return null;
 }
 
@@ -139,7 +142,7 @@ function textNodes(body) {
 
 // Chip every name in reply `body` that resolves to one of `files` (as
 // edited-card.js's foldEdits names them) or to a `probes` answer (a Map of
-// name to the server's probe result).
+// asked path to the server's probe result; an edited file's is its `path`).
 export function chipFiles(body, files, probes, onChip) {
   body.querySelectorAll('code').forEach(function (code) {
     if (code.closest('pre, a, button')) return;

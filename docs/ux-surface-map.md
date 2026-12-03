@@ -871,7 +871,9 @@ flowchart LR
   - Show changes, only for a file the session edited
   - Copy path
 - **Does:** read-only; nothing here writes, renames or deletes
-- **States:** a path out of reach or missing shows a muted chip; its menu greys Open and Download and says why
+- **States:**
+  - a path out of reach or missing shows a muted chip; its menu greys Open and Download and says why
+  - an edited file out of reach or missing keeps its chip; its menu greys Open and Download and says why
 - **Leads to:**
   - [Image lightbox](#chatlightbox-image-lightbox) (Open an image)
   - [HTML viewer](#chathtml-viewer-html-viewer) (Open a text, Markdown or HTML file)
