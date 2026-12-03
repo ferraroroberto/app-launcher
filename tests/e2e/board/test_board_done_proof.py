@@ -84,6 +84,9 @@ def _check_verdicts(page: Page, payload: dict) -> None:
     expect(page.locator("#proofFixTitle")).to_have_value(
         "Fix: Faint fragment beside the button on the phone shot")
     expect(page.locator("#proofFixBody")).to_have_value(re.compile(r"PR #42, which closed #32"))
+    # The body is as tall as its text, so the sheet is the one thing that scrolls.
+    hidden = page.locator("#proofFixBody").evaluate("el => el.scrollHeight - el.clientHeight")
+    assert hidden <= 1, f"{hidden}px of the body scroll inside their own box"
     assert filed == []
     page.locator("#proofFixFile").click()
     expect(sheet).not_to_be_visible()
@@ -166,4 +169,10 @@ def test_done_rows_show_proof_no_proof_or_nothing_and_the_judges_verdict(
                                 ".getAttribute('sandbox')") == ""
     authed_page.locator("#htmlViewerClose").click()
     expect(viewer).not_to_be_visible()
+    # The title keeps a readable stretch of its one line; PR and Proof give way.
+    for width in (390, 1440):
+        authed_page.set_viewport_size({"width": width, "height": 844})
+        title = stable_eval(with_report, "li => li.querySelector('.action-row-title').clientWidth")
+        assert title >= 200, f"title is {title}px wide at {width}px"
+    authed_page.set_viewport_size({"width": 390, "height": 844})
     _check_verdicts(authed_page, payload)

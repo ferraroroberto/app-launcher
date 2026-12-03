@@ -545,7 +545,11 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
 .board-done-actions {
   display: flex;
   align-items: center;
+  padding-left: 6px;
 }
+/* The title outranks the actions: a row too narrow for both wraps them onto
+   their own line instead of cutting the title to a few letters. */
+.board-item-done > .action-row-main { flex-basis: 220px; }
 .board-done-action {
   display: inline-flex;
   align-items: center;
