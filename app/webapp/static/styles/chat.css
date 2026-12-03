@@ -445,12 +445,13 @@
 @media (hover: hover) {
   .tr-md .tr-file-chip:hover { text-decoration: underline; }
 }
-/* A named file the app won't open (out of reach, or not there): the plain
-   code chip's fill on the file chip's shape, in secondary text, so it reads
-   as a file that is not available; its menu says why. */
+/* A named file the app won't open (out of reach, or not there): the file
+   chip's shape as a dashed hairline on the canvas, in secondary text, so it
+   reads as a file that is not available; its menu says why. No fill: the
+   secondary text keeps AA contrast only on the canvas itself. */
 .tr-md .tr-file-chip.tr-file-chip-off {
-  border-color: transparent;
-  background: var(--neutral-soft);
+  border: 1px dashed var(--line);
+  background: transparent;
   color: var(--muted);
 }
 /* A fenced block: `markdown.js` wraps every fence in
