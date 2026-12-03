@@ -24,10 +24,10 @@ from app.webapp.routers._helpers import (
     audit_session_start_and_maybe_mirror,
     client_ip,
     maybe_json,
+    note_session_open,
     requested_launch_context,
     requested_launch_effort,
     safe_int,
-    note_session_open,
     spawn_launcher_session,
     spawn_session_or_400,
 )

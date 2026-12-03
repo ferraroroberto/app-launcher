@@ -126,7 +126,7 @@ def _tail(cfg, *, body, host="100.64.0.5") -> list:
     """Run the shared launch tail once; return the URLs it asked to mirror."""
     opened: list = []
     audit_mod = MagicMock()
-    req = SimpleNamespace(client=SimpleNamespace(host=host))
+    req = SimpleNamespace(client=SimpleNamespace(host=host), headers={}, query_params={})
 
     async def _run() -> None:
         await _helpers.audit_session_start_and_maybe_mirror(
@@ -153,8 +153,9 @@ def _tail(cfg, *, body, host="100.64.0.5") -> list:
 )
 def test_toggle_off_opens_no_window_whoever_asks(monkeypatch, host, body) -> None:
     monkeypatch.setattr(_helpers, "mirror_url", lambda *a: "https://127.0.0.1/?terminal=s1")
-    on = SimpleNamespace(claude_show_local_window=True, open_sessions_in_window=True)
-    off = SimpleNamespace(claude_show_local_window=True, open_sessions_in_window=False)
+    cfg = dict(claude_show_local_window=True, auth_token="")
+    on = SimpleNamespace(**cfg, open_sessions_in_window=True)
+    off = SimpleNamespace(**cfg, open_sessions_in_window=False)
     assert _tail(on, body=body, host=host) == [("https://127.0.0.1/?terminal=s1", "s1")]
     assert _tail(off, body=body, host=host) == []
 

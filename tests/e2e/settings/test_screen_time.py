@@ -15,11 +15,13 @@ chart's legend) and the time per section. Contract:
   * a bar's segments are the devices' minutes, and it names its exact
     value; the device fills differ by pattern as well as tone;
   * no data and a failed read are their own states, never a blank sheet;
-  * nothing spills sideways at 390px or 320px, in either theme.
+  * nothing spills sideways at 390px or 320px, in either theme;
+  * both this sheet and Activity's Usage sheet open on You; each tab reads or
+    shows only its own origin group.
 
-Hermetic: ``/api/usage/time`` and ``/api/screen-time/export`` are answered
-by routes set before ``goto()`` with synthetic data; the real usage log and
-task-os are never touched.
+Hermetic: ``/api/usage/time``, ``/api/usage/origins`` and
+``/api/screen-time/export`` are answered by routes set before ``goto()``
+with synthetic data; the real usage log and task-os are never touched.
 """
 
 from __future__ import annotations
@@ -100,6 +102,57 @@ def _route_usage(page: Page, *, status: int = 200, empty: bool = False) -> list[
     return seen
 
 
+def _origin_scope(total: int, by_origin: dict) -> dict:
+    return {
+        "sessions": {"total": total, "per_day": total / 30, "phone_share": 0.75 if total else None,
+                     "peak_hours": [9, 14] if total else [], "by_origin": by_origin},
+        "most_used": [{"id": "chat", "total": 360, "per_day": 12.0},
+                      {"id": "apps", "total": 15, "per_day": 0.5}],
+        "activity": {"visits": 0, "views": 0, "taps": 0, "events": total},
+    }
+
+
+_ORIGINS_RE = re.compile(r".*/api/usage/origins\?.*")
+_ORIGINS = {
+    "days": 30, "covered_days": 30, "counting_since": "2026-10-01", "log_exists": True,
+    "scopes": {
+        "you": _origin_scope(60, {"owner": 60}),
+        "lanes": _origin_scope(45, {"chief": 3, "lane": 42}),
+        "scripted": _origin_scope(0, {}),
+    },
+    "unknown": {"events": 1200, "sessions_opened": 1},
+}
+
+
+def _assert_the_usage_sheet_shows_one_group_per_tab(page: Page) -> None:
+    open_settings_sheet(page, "activityUsageSheet")
+    sheet = page.locator("#activityUsageSheet")
+    pressed = sheet.locator('#activityUsageScope [aria-pressed="true"]')
+    values = sheet.locator("#activityUsageSessions .activity-usage-figure-value")
+    more = sheet.locator("#activityUsageMore .activity-usage-figure-value")
+
+    expect(pressed).to_have_text("You")
+    expect(values).to_have_text(["60", "2", "75%", "09:00, 14:00"])
+    expect(more).to_have_text(["12 a day", "0.5 a day"])
+    expect(page.locator("#activityUsageNote")).to_contain_text("1200 events and 1 session")
+    expect(sheet.locator(".detail-actions .button-primary")).to_have_text("Done")
+
+    sheet.locator('[data-scope="lanes"]').click()
+    expect(values).to_have_text(["45", "1.5", "09:00, 14:00"])
+    expect(more).to_have_text(["3", "42"])
+    spill = stable_eval(sheet.locator(".detail-card"), "c => c.scrollWidth - c.clientWidth")
+    assert spill <= 1, spill
+
+    sheet.locator('[data-scope="scripted"]').click()
+    expect(page.locator("#activityUsageState")).to_contain_text("Nothing from Jobs or tests")
+    expect(page.locator("#activityUsageReport")).to_be_hidden()
+
+    # A reopen starts on your own figures again.
+    sheet.locator(".detail-actions .button-primary").click()
+    open_settings_sheet(page, "activityUsageSheet")
+    expect(pressed).to_have_text("You")
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
@@ -142,6 +195,8 @@ def test_row_and_sheet_draw_each_period(authed_page: Page, base_url: str) -> Non
     page.set_viewport_size({"width": 390, "height": 844})
     seen = _route_usage(page)
     _route_export(page, {"configured": True, "last_ok": None, "last_error": None})
+    page.route(_ORIGINS_RE, lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps(_ORIGINS)))
     page.goto(base_url, wait_until="domcontentloaded")
     open_settings(page)
 
@@ -220,6 +275,7 @@ def test_row_and_sheet_draw_each_period(authed_page: Page, base_url: str) -> Non
 
     sheet.locator(".detail-header .detail-close").click()
     expect(sheet).to_be_hidden()
+    _assert_the_usage_sheet_shows_one_group_per_tab(page)
 
 
 def test_no_data_and_a_failed_read_are_their_own_states(authed_page: Page, base_url: str) -> None:
