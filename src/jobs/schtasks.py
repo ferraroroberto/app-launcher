@@ -357,13 +357,16 @@ def _own_task_names(
 def delete_schtasks(
     job_id: str,
     runner: Optional[Callable[[List[str]], subprocess.CompletedProcess]] = None,
+    *,
+    keep: Container[str] = (),
 ) -> List[str]:
     """Delete ``\\AppLauncher\\<job_id>`` and its ``-N`` slots, never another Job's.
 
     Tries a directed query first; on query failure, falls back to a
     blind delete of the bare name plus ``-1..-N`` so a transient query
-    failure can't leave stale tasks behind. Returns the list of task
-    names actually deleted; each one is logged.
+    failure can't leave stale tasks behind. Names in ``keep`` are left
+    alone. Returns the list of task names actually deleted; each one is
+    logged.
     """
     runner = runner or _run_schtasks
     candidates = list_known_tasks(runner=runner)
@@ -377,6 +380,8 @@ def delete_schtasks(
     other_ids = {job.id for job in load_jobs().jobs} - {job_id}
     deleted: List[str] = []
     for name in _own_task_names(job_id, candidates, other_ids):
+        if name in keep:
+            continue
         proc = runner(["schtasks", "/Delete", "/F", "/TN", name])
         if proc.returncode == 0:
             deleted.append(name)
@@ -427,6 +432,39 @@ def _create_entries(
     return created
 
 
+def _hand_registered(
+    job: Job, runner: Callable[[List[str]], subprocess.CompletedProcess]
+) -> List[str]:
+    """The entries of an ``elevated`` job that a save must leave alone.
+
+    Only an already-elevated shell can recreate one, so a scheduled name is
+    removed only when its entry is established as un-elevated (left over from
+    before the job was). With no schedule there is nothing to recreate.
+    """
+    if job.schedule.type == "none":
+        return []
+    # Local import: src.jobs.schtasks_xml imports this module.
+    from src.jobs.schtasks_xml import registered_task_elevations
+
+    invalidate_next_run_cache()
+    elevations = registered_task_elevations(runner)
+    names = task_names_for(job)
+    if elevations is None:
+        logger.warning(
+            "⚠️  could not read job %s's entries — left untouched: %s", job.id, names
+        )
+        return names
+    kept = [name for name in names if elevations.get(name, True)]
+    for name in kept:
+        if name in elevations:
+            logger.info(
+                "🔒 Task Scheduler entry kept: %s (job %s is elevated; only an "
+                "elevated shell can register it)",
+                name, job.id,
+            )
+    return kept
+
+
 def sync_schtasks(
     job: Job,
     runner: Optional[Callable[[List[str]], subprocess.CompletedProcess]] = None,
@@ -465,13 +503,12 @@ def sync_schtasks(
     missed-fire half for the slot that moved) instead of destroying state to
     stay tidy.
 
-    ``job.elevated`` jobs are skipped entirely: their real
-    ``/RL HIGHEST`` entry can only be created by an already-elevated
-    caller, which this webapp process never is. Deleting-then-failing-to
-    recreate on every edit/pause/resume silently strands a job that the
-    Jobs tab still shows as scheduled — so an elevated job's Task
-    Scheduler entry is treated as externally-managed and never touched
-    here; it must be registered/updated by hand from an elevated shell.
+    ``job.elevated`` jobs are never created here: their real
+    ``/RL HIGHEST`` entry can only be registered by an already-elevated
+    caller, which this webapp process never is, and a non-elevated delete of
+    it *succeeds* — so a save removes only what :func:`_hand_registered`
+    does not claim. Registering and rescheduling it is a hand step from an
+    elevated shell.
     """
     runner = runner or _run_schtasks
     if job.session_less:
@@ -484,11 +521,9 @@ def sync_schtasks(
         )
         return []
     if job.elevated:
-        # Still delete any stale entry from a prior non-elevated schedule
-        # — otherwise it keeps firing un-elevated on its old
-        # schedule indefinitely. We just never *create* the elevated entry
-        # ourselves (see docstring): that still needs an elevated shell.
-        delete_schtasks(job.id, runner=runner)
+        # A stale un-elevated entry would keep firing, so it still goes; the
+        # hand-registered one stays (see docstring).
+        delete_schtasks(job.id, runner=runner, keep=_hand_registered(job, runner))
         return []
     removed = delete_schtasks(job.id, runner=runner)
     if job.schedule.type == "none":
