@@ -158,7 +158,7 @@ class WorktreeSweep:
         linked = (path / ".git").is_file()
         facts = self._facts(path) if linked else Facts()
         repo, number = contract.parse_name(path.name)
-        removable = linked and number is not None
+        removable = linked and contract.removable(path.name)
         if repo is None:
             common = run_git(path, ["rev-parse", "--path-format=absolute", "--git-common-dir"]) if linked else None
             repo = Path(common).parent.name if common else path.name
@@ -237,7 +237,7 @@ class WorktreeSweep:
                 raise NotListed(wid)
             row, path = entry
             if not row["can_remove"]:
-                raise Refused("Not a <repo>-wt-<N> worktree; remove it by hand.")
+                raise Refused("Not a <repo>-wt-* worktree; remove it by hand.")
             try:
                 contract = self._load(settings.fleet_config_dir)
             except SweepUnavailable as exc:

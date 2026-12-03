@@ -24,7 +24,7 @@ Cards = Optional[Sequence[Dict[str, Any]]]
 _NEEDED = {
     "chief/chief_sweep.py": (
         "scan", "classify_worktree", "apply_findings", "process_table", "github_pr_lookup",
-        "live_dirs", "live_session_ids", "WORKTREE_RE", "FINISHED", "HAS_WORK", "UNKNOWN",
+        "live_dirs", "live_session_ids", "WORKTREE_RE", "WT_SEP", "FINISHED", "HAS_WORK", "UNKNOWN",
         "IN_USE", "state_rows", "active_issue", "dir_holders",
     ),
     "worktree_claim.py": ("remove_worktree",),
@@ -123,6 +123,11 @@ class SweepContract:
     def remove(self, path: Path) -> int:
         """fleet-config's safe teardown; 0 only when the tree went."""
         return int(self._claim.remove_worktree(Path(path)))
+
+    def removable(self, name: str) -> bool:
+        """The safe helper's own name rule, ``<repo>-wt-<anything>``."""
+        repo, separator, tail = name.rpartition(self.sweep.WT_SEP)
+        return bool(repo and separator and tail)
 
     def parse_name(self, name: str) -> Tuple[Optional[str], Optional[int]]:
         """``(repo, issue)`` from a ``<repo>-wt-<N>`` folder name, else ``(None, None)``."""
