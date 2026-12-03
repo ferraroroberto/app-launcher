@@ -422,6 +422,13 @@ def _isolated_jobs_registry(request, tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolated_answer_jobs(tmp_path, monkeypatch):
+    """Never read or write the real Board answer jobs from a test."""
+    from src.board import answer_jobs as answer_jobs_mod
+    monkeypatch.setattr(answer_jobs_mod, "ANSWER_JOBS_FILE", tmp_path / "isolated-answer-jobs.json")
+
+
+@pytest.fixture(autouse=True)
 def _isolated_chief_pointer(request, tmp_path, monkeypatch):
     """Never read or write the real chief pointer from a test (issue #675).
 

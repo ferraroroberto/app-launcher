@@ -71,3 +71,29 @@ a.chief-answer-ref::before {
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
   }
 }
+/* The sent answers (answer-jobs.js): one flat row each, a status glyph, the
+   item and its state in words, a Retry on a failed one. */
+.chief-answers-jobs[hidden] { display: none; }
+.answer-jobs { list-style: none; margin: 0 0 8px; padding: 0; }
+.answer-job {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: var(--hit-min);
+  padding: 6px 0;
+  border-top: 1px solid var(--line);
+}
+.answer-job-glyph { flex: none; display: inline-flex; color: var(--muted); }
+.answer-job[data-state="done"] .answer-job-glyph { color: var(--success); }
+.answer-job[data-state="unconfirmed"] .answer-job-glyph { color: var(--attention); }
+.answer-job[data-state="failed"] .answer-job-glyph { color: var(--danger); }
+.answer-job[data-state="running"] .answer-job-glyph .icon { animation: button-busy-spin 1.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .answer-job[data-state="running"] .answer-job-glyph .icon { animation: none; }
+}
+.answer-job-body { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.answer-job-label { font-weight: 600; overflow-wrap: anywhere; }
+.answer-job-status { font-size: var(--font-body-sm); color: var(--muted); overflow-wrap: anywhere; }
+.answer-job[data-state="unconfirmed"] .answer-job-status { color: var(--attention-text); }
+.answer-job[data-state="failed"] .answer-job-status { color: var(--danger-text); }
+.answer-job-retry { flex: none; }

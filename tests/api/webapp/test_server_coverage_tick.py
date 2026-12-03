@@ -179,6 +179,10 @@ class TestLifespanGate:
                     "src.board.state_reconcile", "src.desktop.prevent_lock"):
                 self.doorbell_ticks.append(task)
                 self.canonical_modules.append(module)
+            elif coro.__qualname__ == "resume_answer_jobs":
+                # The Board answers a restart left waiting: run once, canonical only.
+                self.doorbell_ticks.append(task)
+                self.canonical_modules.append(module)
             elif coro.__qualname__ == "fetch_tick_forever":
                 self.fetch_ticks.append(task)
             else:

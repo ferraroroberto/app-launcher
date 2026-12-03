@@ -18,6 +18,7 @@ from tests.e2e.board._chief_support import (
     _assert_ref_link_targets,
     _board_payload,
     _capture_chief_input,
+    _expect_received,
     _mock_board,
     _mock_chief_upload,
     _mock_ensure,
@@ -183,9 +184,10 @@ def test_answer_sheet_renders_questions_and_done_sends_one_message(
     no option keeps it as one quiet line. Anything else is the shared
     composer (mic + image, no Send of its own), and a pasted image uploads to
     the chief's session and rides the message as its path, as a Chat send
-    carries it. Done sends exactly one message, composed from every answer,
-    through the chat bar's ensure → input path; the sheet closes, a toast
-    says so, and the card marks what this viewer answered. A web address in a
+    carries it. Done hands the webapp exactly one message, composed from
+    every answer, to type into the running chief; the sheet shows its
+    Received row at once, a toast says so, and the card marks what this
+    viewer answered. A web address in a
     question or its detail is a link that opens in a new tab."""
     _mock_board(authed_page, _board_payload(with_chief=True))
     _route_plan_from(authed_page, {"plan": _plan_with(tmp_path, _LINKED_QUESTIONS)})
@@ -235,11 +237,11 @@ def test_answer_sheet_renders_questions_and_done_sends_one_message(
     _assert_urls_are_tappable_links(authed_page, dialog)
 
     done.click()
-    expect(authed_page.locator("#toast")).to_contain_text("Sent to chief")
-    expect(dialog).to_be_hidden()
-    assert ensured.get("body", {}).get("fresh") is not True, "answers must never restart the chief"
-    # #1351: answers must keep the live chief that asked.
-    assert ensured["body"].get("restart") is not True, "answers must keep a live chief"
+    expect(authed_page.locator("#toast")).to_contain_text("Received")
+    _expect_received(dialog, 1)
+    # #1351: answers keep the live chief that asked: the page never ensures
+    # (so never restarts) it, the webapp types into the running one.
+    assert ensured == {}, "answers must never ensure or restart the chief"
     assert posts == [{
         "data": (
             "Answers from the Board (2 of 3):\n"
@@ -450,7 +452,7 @@ def test_answer_sheet_other_fields_dictate_into_the_draft(
     done = dialog.locator("#chiefAnswersDone")
     expect(done).to_be_enabled()
     done.click()
-    expect(authed_page.locator("#toast")).to_contain_text("Sent to chief")
+    expect(authed_page.locator("#toast")).to_contain_text("Received")
     assert posts == [{
         "data": (
             "Answers from the Board (2 of 3):\n"
@@ -503,7 +505,7 @@ def _assert_one_pick_after_a_clear_is_sent_alone(page: Page, dialog, posts: list
     dialog.locator(".chief-answer").nth(0).locator(".tr-ask-opt").nth(1).click()
     expect(dialog.locator("#chiefAnswersPicks")).to_have_text("Clear all")
     dialog.locator("#chiefAnswersDone").click()
-    expect(page.locator("#toast")).to_contain_text("Sent to chief")
+    expect(page.locator("#toast")).to_contain_text("Received")
     assert posts[-1]["data"] == (
         "Answers from the Board (1 of 4):\n"
         "1. [fleet-config#959] Approve the four plans? → Only the first {id: q-plans}\n"
@@ -534,7 +536,7 @@ def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
     expect(dialog.locator(".chief-answer")).to_have_count(4)
     _assert_picks_toggle_round_trip(dialog)
     dialog.locator("#chiefAnswersDone").click()
-    expect(authed_page.locator("#toast")).to_contain_text("Sent to chief")
+    expect(authed_page.locator("#toast")).to_contain_text("Received")
     assert posts == [{
         "data": (
             "Answers from the Board (2 of 4):\n"
@@ -553,7 +555,7 @@ def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
     expect(count).to_be_hidden()
 
     dialog.locator("#chiefAnswersDone").click()
-    expect(authed_page.locator("#toast")).to_contain_text("Sent to chief")
+    expect(authed_page.locator("#toast")).to_contain_text("Received")
     sent = posts[1]["data"]
     assert ("word " * 1001)[:4999].strip() + "x" in sent, "the 5,000-character answer must arrive whole"
 

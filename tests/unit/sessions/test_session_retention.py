@@ -293,9 +293,9 @@ class TestRetentionTick:
         def _spy(coro, *a, **k):
             task = real_create_task(coro, *a, **k)
             # The ungated snapshot ticks (jobs, /api/version, the channel list)
-            # are pinned in test_server_coverage_tick; only the gated ticks
-            # count here.
-            if not coro.__qualname__.endswith("tick_forever"):
+            # and the one-shot Board answer resume are pinned in
+            # test_server_coverage_tick; only the gated ticks count here.
+            if not coro.__qualname__.endswith(("tick_forever", "resume_answer_jobs")):
                 created.append(task)
             return task
 

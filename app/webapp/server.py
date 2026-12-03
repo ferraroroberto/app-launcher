@@ -52,6 +52,7 @@ from app.webapp.routers import (
     apps_perf,
     auth,
     board,
+    board_owner,
     claude_code,
     config,
     context_filter,
@@ -565,6 +566,9 @@ def _canonical_loops(app: FastAPI) -> List[asyncio.Task]:
     # Always started, independent of the doorbell switch: it reads
     # chief_fallback_minutes every check and does nothing at 0.
     tasks.append(asyncio.create_task(chief_fallback.tick_forever(app)))
+    # Board answers a restart left waiting run once, at start. Canonical
+    # instance only, so a disposable gate webapp never posts to GitHub.
+    tasks.append(asyncio.create_task(board_owner.resume_answer_jobs(app)))
     # Always started: it reads the night auto-restart switch every tick and does
     # nothing while it is off. Canonical instance only, so a disposable gate
     # webapp never restarts a real process.

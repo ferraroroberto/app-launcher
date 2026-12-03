@@ -234,6 +234,7 @@ copy = [
   "webapp/ci-failed-seen.json",
   "webapp/machine-critical-open.json",
   "webapp/owner-check-marks.json",
+  "webapp/board-answer-jobs.json",
   "webapp/life-os-skill-hashes.json",
   "webapp/progress-totals.json",
   "webapp/lid-keep-awake.json",
@@ -1344,6 +1345,11 @@ reason = "the sheet's header carries the square x close; the Cancel buttons are 
 record = "https://github.com/ferraroroberto/app-launcher/issues/2349"
 
 # Declared state machines: the state rules never report a module listed here.
+[[state_machines]]
+name   = "board-answer-job-ui"
+module = "app/webapp/static/board/answer-jobs.js"
+type   = "AnswerState"
+
 [[state_machines]]
 name   = "board-card-status"
 module = "src/board/card_status.py"

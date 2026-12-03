@@ -25,7 +25,6 @@ import { chip } from '../glance.js';
 import { actionRow } from '../action-rows.js';
 import { el } from '../dom-utils.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { terminalJsonApi } from '../webauthn.js';
 import { boardRepoFilter, matchesRepoFilter } from './board-dispatch.js';
 import { foldGroup } from './chief-plan.js';
 import { agoText, calendarDaysFromToday, newestDateFirst, plural, shortDate } from '../shared/format.js';
@@ -370,10 +369,9 @@ const OPTION_LABEL = Object.fromEntries(
   Object.values(OPTIONS).flat().map(function (o) { return [o.answer, o.label]; }));
 
 export function emptyOwnerDraft() {
-  // `other`: the Other field's text. `error`: why the last Done could not apply
-  // this answer, shown in its block. `files`: [{ name, path }] stored on the
+  // `other`: the Other field's text. `files`: [{ name, path }] stored on the
   // chief's session; never posted to GitHub.
-  return { pick: null, other: '', error: '', files: emptyFiles() };
+  return { pick: null, other: '', files: emptyFiles() };
 }
 
 export function ownerSheetKey(item) {
@@ -491,13 +489,7 @@ export function ownerSheetBlock(item, draft, onChange, mic, files) {
     meaning.hidden = !text;
     meaning.textContent = text;
   };
-  // Why the last Done could not apply this answer; any edit clears it.
-  const error = el('p', 'tr-ask-hint owner-answer-error', draft.error ? 'Not saved: ' + draft.error : '');
-  error.setAttribute('role', 'status');
-  error.hidden = !draft.error;
   const changed = function () {
-    draft.error = '';
-    error.hidden = true;
     explain();
     onChange();
   };
@@ -529,39 +521,7 @@ export function ownerSheetBlock(item, draft, onChange, mic, files) {
   block.appendChild(other.count);
   block.appendChild(files.extra);
   block.appendChild(meaning);
-  block.appendChild(error);
   explain();
   paint();
   return block;
-}
-
-// Answers per request: well under the route's own cap, so one request's
-// GitHub writes (a gh call each, seconds apiece) finish within a phone's
-// patience.
-export const OWNER_ANSWERS_PER_REQUEST = 10;
-
-// POST the sheet's owner-check answers (passkey-gated: GitHub writes), one
-// request per OWNER_ANSWERS_PER_REQUEST, one after another. Never rejects: it
-// resolves to `{results: [{ref, ok, error?}], owner_checks}` with a result per
-// answer, a request that failed outright failing each of its answers with its
-// reason. `owner_checks` is the last list a request returned, else null.
-export async function postOwnerAnswers(answers) {
-  const results = [];
-  let ownerChecks = null;
-  for (let at = 0; at < answers.length; at += OWNER_ANSWERS_PER_REQUEST) {
-    const chunk = answers.slice(at, at + OWNER_ANSWERS_PER_REQUEST);
-    try {
-      const res = await terminalJsonApi('/api/board/owner-checks/answer', { method: 'POST', body: { answers: chunk } });
-      const got = (res && res.results) || [];
-      chunk.forEach(function (a) {
-        const r = got.find(function (y) { return y.ref === a.ref; });
-        results.push(r || { ref: a.ref, ok: false, error: 'no result came back' });
-      });
-      if (res && res.owner_checks) ownerChecks = res.owner_checks;
-    } catch (exc) {
-      const why = (exc && exc.message) || String(exc);
-      chunk.forEach(function (a) { results.push({ ref: a.ref, ok: false, error: why }); });
-    }
-  }
-  return { results: results, owner_checks: ownerChecks };
 }

@@ -13,8 +13,8 @@
     POST /api/board/github/refresh        → run the gh searches now, and start the
                                             owner-check list's and the CI sweep's
                                             refresh (token-gated)
-    POST /api/board/owner-checks/answer   → answer owner checks (board_owner.py;
-                                            Tailscale + passkey)
+    POST /api/board/answers               → store the answer sheet's answers, apply them
+                                            after (board_owner.py; Tailscale + passkey)
     POST /api/board/issues/file           → file a GitHub issue, nothing spawned
                                             (token-gated; the delegate token's one write)
     GET  /api/board/sessions/{sid}/exchange → last user↔assistant exchange
@@ -87,6 +87,7 @@ from app.webapp.routers.board_spawn import (
 from src import agents, audit, board, fleet_scope
 from src.board import (
     active_issue_claims,
+    answer_jobs,
     backlog_buckets,
     ci_runs,
     owner_checks,
@@ -293,11 +294,12 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
     active_issues_file = Path(cfg.sessions_state_file).with_name("active-issues.json")
     # No quota here: both tabs' usage meters read ``/api/rate-limits``,
     # one endpoint, so the two can never show different readings.
-    live_read, state, active_issues, job_cards = await asyncio.gather(
+    live_read, state, active_issues, job_cards, sent_answers = await asyncio.gather(
         steps.run("read_live_sessions", read_live_sessions, cfg.session_host_port),
         steps.run("read_sessions_state", board.read_sessions_state, Path(cfg.sessions_state_file)),
         steps.run("read_active_issues", board.read_active_issues, active_issues_file),
         steps.run("jobs_attention", board.jobs_attention),
+        steps.run("read_answer_jobs", answer_jobs.snapshot),
     )
     github = github_client.snapshot()
     live, live_error = live_read
@@ -349,23 +351,7 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
         "github": _github_section(github),
         # Red CI per fleet repo; ``available: false`` means CI is unknown, not green.
         "ci": ci_runs.section(ci_snap),
-        # ``available: false`` means the session-host could not be read, so
-        # Claude's turn and Your turn are unknown, not empty — the
-        # same contract as ``github.available``.
-        "live_sessions": {
-            "available": live_error is None,
-            "error": live_error,
-        },
-        "sessions_state": {
-            "available": state["available"],
-            "stale": state["stale"],
-            "updated_at": state["updated_at"],
-        },
-        "active_issues": {
-            "available": active_issues["available"],
-            "updated_at": active_issues["updated_at"],
-            "count": len(active_issues["rows"]),
-        },
+        **_source_sections(live_error, state, active_issues),
         # Age of the jobs runtime snapshot the job cards came from,
         # so a stale one can never pass for current.
         "jobs_snapshot": jobs_snapshot.latest_description(),
@@ -377,6 +363,28 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
         # cache: ``available: false`` until a list has landed, never "none".
         # Each item carries its backlog ``bucket`` and whether it is ``counted``.
         "owner_checks": owner_section,
+        # The sent answers' rows, from their file, so every device shows the same.
+        "answer_jobs": sent_answers,
+    }
+
+
+def _source_sections(
+    live_error: Optional[str], state: Dict[str, Any], active_issues: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Whether each card source could be read, and how fresh it is.
+
+    ``live_sessions.available: false``: Claude's turn and Your turn are unknown, not empty.
+    """
+    return {
+        "live_sessions": {"available": live_error is None, "error": live_error},
+        "sessions_state": {
+            "available": state["available"], "stale": state["stale"], "updated_at": state["updated_at"],
+        },
+        "active_issues": {
+            "available": active_issues["available"],
+            "updated_at": active_issues["updated_at"],
+            "count": len(active_issues["rows"]),
+        },
     }
 
 

@@ -20,12 +20,11 @@
  *
  * The app never writes the plan file: the chief removes the items it has
  * taken. Until the plan's `updated_at` moves, the items sent are marked
- * "answered, waiting for the chief" on every device: Done records
- * them with the webapp (POST /api/board/chief/answered), and the plan the
- * Board polls carries them back as `answered`. This page also remembers what
- * it sent, in memory, so its own marks show at once and survive a record
- * that failed. The card's "Answer N questions" and the sheet skip answered
- * items.
+ * "answered, waiting for the chief" on every device: once the message is
+ * typed into the chief, the webapp records them, and the plan the Board
+ * polls carries them back as `answered`. This page also remembers what it
+ * sent, in memory, so its own marks show at once. The card's "Answer N
+ * questions" and the sheet skip answered items.
  *
  * The sheet is built when it opens and never by the 5 s poll, so a poll
  * can't wipe an answer being typed; the poll only re-gates Done
@@ -41,10 +40,16 @@
  * `owner` mode, its items drawn from the same option and Other parts as a chief
  * question (answer-item.js) and Anything else under them: the chief's
  * questions unblock work in flight, an owner check waits on the owner's own
- * schedule, so neither sheet lists the other's items. Done applies their
- * answers first, each on its own (GitHub, or the launcher's own mark), then
- * tells the chief what landed in one message. Validated, Done and Pending need
- * no chief; a Problem, a Pause or a Close does, since the chief acts on it.
+ * schedule, so neither sheet lists the other's items. Validated, Done and
+ * Pending need no chief; a Problem, a Pause or a Close does, since the chief
+ * acts on it.
+ *
+ * Done stores everything with the webapp in one request (POST
+ * /api/board/answers) and the sheet takes the next answer at once: the webapp
+ * applies each owner-check answer on its own (GitHub, or the launcher's own
+ * mark), then tells the chief what landed in one message. Each answer is a
+ * row at the top of the sheet (answer-jobs.js) that ticks as it lands, or
+ * turns red with its reason and a Retry.
  */
 
 import { els, state } from '../state.js';
@@ -52,7 +57,7 @@ import { apiFailToast, toast } from '../api.js';
 import { terminalJsonApi } from '../webauthn.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { el } from '../dom-utils.js';
-import { createDictation, startWorkTimer, voiceDictationAvailable } from '../voice.js';
+import { createDictation, voiceDictationAvailable } from '../voice.js';
 import { growTextarea, mountComposer } from '../composer.js';
 import { uploadSessionFile } from '../terminal/terminal-compose.js';
 import { linkify } from '../chat/transcript-text.js';
@@ -66,10 +71,10 @@ import { renderBoard } from '../board.js';
 import { itemKey, markSent } from './chief-keys.js';
 import {
   emptyOwnerDraft, groupLabel, ownerAnswerOf, ownerMessageLine, ownerNeedsChief, ownerSheetBlock,
-  ownerSheetKey, postOwnerAnswers, shownOwnerItems,
+  ownerSheetKey, shownOwnerItems,
 } from './owner-checks.js';
+import { allJobs, answeringRefs, jobList, newAnswerKey, rememberJobs, shownJobs } from './answer-jobs.js';
 
-const DONE_LABEL = 'Done';
 const PICKS_LABEL = { clear: 'Clear all', recommend: 'Pick all recommended' };
 // Question and answer are joined by an arrow in the message the chief
 // parses. It is message text, never a rendered glyph, so it is spelled as an
@@ -157,30 +162,6 @@ function onPicksToggle() {
   syncDone();
 }
 
-// ------------------------------------------------------ answered marks
-
-// The keys, and this page's own marks, live in chief-keys.js, shared
-// with the Board's counts.
-
-// Share the marks with every device. The webapp records them only while
-// this is still the plan on disk; whatever it answers is the current marks,
-// so the card shows them without waiting for the next poll.
-async function recordAnswered(plan, keys) {
-  try {
-    const res = await terminalJsonApi('/api/board/chief/answered', {
-      method: 'POST',
-      body: { updated_at: plan.updated_at || '', ids: keys },
-    });
-    const now = state.chiefPlan;
-    if (now && now.state === 'ok' && (now.updated_at || '') === res.updated_at) {
-      now.answered = res.answered;
-      renderBoard();
-    }
-  } catch (exc) {
-    apiFailToast('Sent, but other devices still show these questions open', exc);
-  }
-}
-
 // ------------------------------------------------------------ compose
 
 function oneLine(text) {
@@ -237,13 +218,17 @@ export function composeAnswers(items, drafts, extra, shown, ownerLines, ownerGro
     ? ['Answers from the Board (' + answered + ' of ' + indices.length + '):'].concat(lines)
     : [];
   if (skipped.length) out.push('Skipped: ' + skipped.join(', '));
-  // The group the answers came from, after the colon, so the heading itself
-  // stays the one the chief already reads.
-  if (owner.length) out.push('Owner checks answered on the Board:' + (ownerGroup ? ' ' + ownerGroup : ''));
+  if (owner.length) out.push(ownerHeading(ownerGroup));
   owner.forEach(function (line) { out.push(line); });
   const also = String(extra || '').trim();
   if (also) out.push('Also: ' + also);
   return out.join('\n');
+}
+
+// The line the chief reads owner-check answers under; the group they came
+// from after the colon, so the heading itself stays the one the chief reads.
+function ownerHeading(group) {
+  return 'Owner checks answered on the Board:' + (group ? ' ' + group : '');
 }
 
 // Anything else, in either sheet: the owner's word to the chief beyond the items.
@@ -435,7 +420,9 @@ function syncDone() {
   const forChief = answeredCount() > 0 || !!alsoText().trim()
     || owner.some(function (x) { return ownerNeedsChief(x.ans, x.files); });
   let why = '';
-  if (!forChief && !owner.length) {
+  if (!sheet.shown.length && !sheet.owner.length) {
+    why = 'All sent. Each answer above ticks when it lands.';
+  } else if (!forChief && !owner.length) {
     why = sheet.mode === 'owner'
       ? 'Pick an answer or type one in Other first.'
       : 'Pick or type an answer first. Unanswered questions are sent as skipped.';
@@ -455,6 +442,23 @@ export function syncChiefAnswers(run) {
   chiefRun = run || '';
   syncAnswerFiles();
   syncDone();
+  paintSheetJobs();
+}
+
+// The sent answers' rows at the top of an open sheet, from the poll and this
+// page's own requests.
+function paintSheetJobs() {
+  const host = els.chiefAnswersJobs;
+  if (!host || !sheet) return;
+  const jobs = shownJobs(allJobs());
+  const sig = JSON.stringify(jobs);
+  if (host.dataset.sig === sig) return;
+  host.dataset.sig = sig;
+  host.hidden = !jobs.length;
+  host.replaceChildren(jobList(jobs, function () {
+    paintSheetJobs();
+    renderBoard();
+  }));
 }
 
 // The chief sheet. `shown` is the plan positions to ask: the Board's repo
@@ -475,9 +479,15 @@ export function openChiefAnswers(plan, run, shown, startAt) {
 // It needs no plan; one that is there only keeps the chief sheet's drafts
 // through the open.
 export function openOwnerAnswers(plan, run, startRef, kind) {
-  const owner = shownOwnerItems(state.board, kind);
+  const owner = unansweredOwnerItems(kind);
   if (!owner.length) return;
   openSheet('owner', plan, run, [], owner, startRef ? ownerSheetKey({ ref: startRef }) : null, kind || null);
+}
+
+// The group's owner checks, less those whose answer is with the webapp now.
+function unansweredOwnerItems(kind) {
+  const answering = answeringRefs(allJobs());
+  return shownOwnerItems(state.board, kind).filter(function (it) { return answering.indexOf(it.ref) === -1; });
 }
 
 function openSheet(mode, plan, run, indices, owner, startKey, ownerKind) {
@@ -517,6 +527,8 @@ function openSheet(mode, plan, run, indices, owner, startKey, ownerKind) {
       itemFiles(draft, item.ref)));
   });
   els.chiefAnswersList.replaceChildren.apply(els.chiefAnswersList, blocks);
+  // With everything sent there is nothing for Anything else to ride with.
+  els.chiefAnswersAlso.closest('.chief-answers-also').hidden = !blocks.length;
   // Pre-picked answers are a send, not a suggestion: say so when a shown
   // question has a recommendation, and offer to drop or restore them all.
   const recommends = chief && indices.some(function (i) {
@@ -541,35 +553,56 @@ function openSheet(mode, plan, run, indices, owner, startKey, ownerKind) {
   }
 }
 
-// The owner-check answers go to GitHub first, each applied on its own.
-// One that landed drops its draft and becomes a line for the chief; one that
-// failed keeps its draft, with the reason its block shows, and is listed for
-// the toast. Never rejects: postOwnerAnswers reports a failed request per answer.
-async function applyOwnerAnswers(answered) {
-  if (!answered.length) return { lines: [], failed: [] };
-  // Only the answer goes to GitHub, and in it only a file count (ownerAnswerOf).
-  const res = await postOwnerAnswers(answered.map(function (x) { return x.ans; }));
-  const lines = [];
-  const failed = [];
-  answered.forEach(function (x) {
-    const r = res.results.find(function (y) { return y.ref === x.ans.ref; });
-    if (r && r.ok) {
-      delete ownerDrafts[x.item.ref];
-      const line = ownerMessageLine(x.item, x.ans, x.files);
-      if (line) lines.push(line);
-    } else {
-      ownerDraft(x.item).error = (r && r.error) || 'no result came back';
-      failed.push(x.item.ref);
-    }
-  });
-  if (res.owner_checks && state.board) state.board.owner_checks = res.owner_checks;
-  return { lines: lines, failed: failed };
+// The request Done sends: each owner-check answer with its own key, and the
+// message to the chief, which the webapp completes with the owner checks that
+// landed. `tell` is false when nothing in it is for the chief.
+function answersBody(owner, keys, tell) {
+  const ownerBody = owner.map(function (x) { return Object.assign({ key: x.key }, x.ans); });
+  if (!tell) return { owner: ownerBody, chief: null };
+  const lines = owner.map(function (x) {
+    return { key: x.key, line: ownerMessageLine(x.item, x.ans, x.files) };
+  }).filter(function (x) { return !!x.line; });
+  const plan = sheet.plan;
+  return {
+    owner: ownerBody,
+    chief: {
+      key: newAnswerKey(),
+      head: sheet.shown.length ? composeAnswers(sheet.items, sheet.drafts, '', sheet.shown, [], '') : '',
+      owner_heading: ownerHeading(sheet.ownerKind ? groupLabel(sheet.ownerKind) : ''),
+      owner_lines: lines,
+      also: alsoText(),
+      plan_updated_at: plan ? plan.updated_at || '' : '',
+      answered_ids: keys,
+    },
+  };
 }
 
-// The refs a toast names: the first three, then "and N more".
-function refList(refs) {
-  const shown = refs.slice(0, 3).join(', ');
-  return refs.length > 3 ? shown + ' and ' + (refs.length - 3) + ' more' : shown;
+// Owner-check answers per request: under the route's cap of 30, so a long
+// group goes in several requests, the chief message with the last one.
+export const ANSWERS_PER_REQUEST = 20;
+
+// POST `body` in requests of ANSWERS_PER_REQUEST, one after another, stopping
+// at the first that fails. Resolves to `{keys, chief, failed}`: the keys the
+// webapp stored, whether the chief message was among them, and the error that
+// stopped the rest (null when all went).
+async function storeAnswers(body) {
+  const stored = { keys: [], chief: false, failed: null };
+  for (let at = 0; at === 0 || at < body.owner.length; at += ANSWERS_PER_REQUEST) {
+    const last = at + ANSWERS_PER_REQUEST >= body.owner.length;
+    const part = { owner: body.owner.slice(at, at + ANSWERS_PER_REQUEST), chief: last ? body.chief : null };
+    try {
+      const res = await terminalJsonApi('/api/board/answers', { method: 'POST', body: part });
+      const jobs = (res && res.jobs) || [];
+      rememberJobs(jobs);
+      jobs.forEach(function (j) { stored.keys.push(j.key); });
+      stored.chief = stored.chief || (!!part.chief && stored.keys.indexOf(part.chief.key) !== -1);
+    } catch (exc) {
+      stored.failed = exc;
+      if (!stored.keys.length) apiFailToast('Answers not sent', exc);
+      break;
+    }
+  }
+  return stored;
 }
 
 async function submitAnswers() {
@@ -584,53 +617,51 @@ async function submitAnswers() {
     toast('Still uploading — wait for the files, then tap Done', 'error', { icon: 'paperclip' });
     return;
   }
-  const done = els.chiefAnswersDone;
-  // A failed owner check rebuilds the sheet below; keep this one's plan.
   const plan = sheet.plan;
+  const owner = ownerAnswers().map(function (x) { return Object.assign({ key: newAnswerKey() }, x); });
+  const keys = sheet.shown
+    .filter(function (i) { return hasAnswer(sheet.items[i], sheet.drafts[i]); })
+    .map(function (i) { return itemKey(sheet.items[i], i); });
+  const forChief = keys.length > 0 || !!alsoText().trim()
+    || owner.some(function (x) { return !!ownerMessageLine(x.item, x.ans, x.files); });
+  // With no chief running only Validated / Done / Later get this far
+  // (syncDone): GitHub holds them, and the chief reads them there.
+  const tell = forChief && chiefRun === 'running';
+  // Locked only while the answers are stored: the webapp replies before any slow work.
   sending = true;
   syncDone();
-  const stopTimer = startWorkTimer(done, DONE_LABEL);
-  let owner = { lines: [], failed: [] };
-  try {
-    owner = await applyOwnerAnswers(ownerAnswers());
-    const keys = sheet.shown
-      .filter(function (i) { return hasAnswer(sheet.items[i], sheet.drafts[i]); })
-      .map(function (i) { return itemKey(sheet.items[i], i); });
-    const forChief = keys.length > 0 || !!alsoText().trim() || owner.lines.length > 0;
-    // With no chief running only Validated / Done / Later get this far
-    // (syncDone): GitHub holds them, and the chief reads them there.
-    const tell = forChief && chiefRun === 'running';
-    if (tell) {
-      await sendToChief(composeAnswers(sheet.items, sheet.drafts, alsoText(), sheet.shown, owner.lines,
-        sheet.ownerKind ? groupLabel(sheet.ownerKind) : ''));
-      if (plan) markSent(plan, keys);
-      // Sent: the drafts it carried are done with, so the next open starts
-      // clean. One typed for an item the filter hid was not sent, and stays.
-      // The close handler saves the box into `sheet.also`, so empty the box.
-      sheet.shown.forEach(function (i) { sheet.drafts[i] = emptyChiefDraft(sheet.items[i]); });
-      also.textarea.value = '';
-      sheet.also = '';
-    }
-    // Submitting answers is a look at the Board, with the chief running or not.
-    markLooked();
-    renderBoard();
-    if (owner.failed.length) {
-      // The failed ones keep their drafts; the rebuilt sheet shows each one's reason.
-      toast('Not saved on GitHub: ' + refList(owner.failed) + '. Each says why; Done tries again.', 'error');
-      openOwnerAnswers(plan, chiefRun, null, sheet.ownerKind);
-    } else {
-      els.chiefAnswersDialog.close();
-      toast(tell ? 'Sent to chief' : 'Saved on GitHub', 'good', { icon: tell ? 'crown' : 'circle-check' });
-    }
-    if (tell && plan && keys.length) recordAnswered(plan, keys);
-  } catch (exc) {
-    // The sheet stays open with every answer not yet applied, to send again.
-    apiFailToast(owner.lines.length ? 'Owner checks saved, but the chief was not told' : 'Answers not sent', exc);
-  } finally {
-    stopTimer();
-    sending = false;
+  const stored = await storeAnswers(answersBody(owner, keys, tell));
+  sending = false;
+  owner.forEach(function (x) { if (stored.keys.indexOf(x.key) !== -1) delete ownerDrafts[x.item.ref]; });
+  if (!stored.keys.length) {
+    // Nothing was stored: the sheet keeps every answer, to send again.
     syncDone();
+    return;
   }
+  const told = tell && stored.chief;
+  if (told) {
+    if (plan) markSent(plan, keys);
+    // Sent: the drafts it carried are done with, so the next open starts
+    // clean. One typed for an item the filter hid was not sent, and stays.
+    // The close handler saves the box into `sheet.also`, so empty the box.
+    sheet.shown.forEach(function (i) { sheet.drafts[i] = emptyChiefDraft(sheet.items[i]); });
+    also.textarea.value = '';
+    sheet.also = '';
+  }
+  // Submitting answers is a look at the Board, with the chief running or not.
+  markLooked();
+  renderBoard();
+  if (stored.failed) {
+    apiFailToast('Some answers not sent: they stay in the sheet to send again', stored.failed);
+  } else {
+    toast('Received: each answer ticks when it lands', 'good', { icon: 'circle-check' });
+  }
+  // The sheet stays open on its rows, asking only what is still unanswered.
+  const left = told
+    ? sheet.shown.filter(function (i) { return keys.indexOf(itemKey(sheet.items[i], i)) === -1; })
+    : sheet.shown;
+  const ownerLeft = sheet.mode === 'owner' ? unansweredOwnerItems(sheet.ownerKind) : [];
+  openSheet(sheet.mode, plan, chiefRun, left, ownerLeft, null, sheet.ownerKind);
 }
 
 // An attachment is stored on the running chief's session, as Chat stores one

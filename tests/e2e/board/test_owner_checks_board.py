@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import re
+import time
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -14,7 +15,9 @@ from tests.e2e.board._chief_support import (
     _assert_ref_link_targets,
     _board_payload,
     _capture_chief_input,
+    _expect_received,
     _mock_board,
+    _mock_board_side_routes,
     _mock_ensure,
     _open_board,
     _plan_with,
@@ -70,17 +73,9 @@ def _open_owner_board(authed_page: Page, base_url: str) -> tuple[list, list]:
     to apply every answer; returns the posts it saw and the chief's input."""
     _mock_board(authed_page, _payload())
     _mock_ensure(authed_page, {})
-    chief_posts = _capture_chief_input(authed_page)
-    _route_voice(authed_page, False)
     answers: list = []
-
-    def _answer(route):
-        answers.append(route.request.post_data_json)
-        results = [{"ref": a["ref"], "answer": a["answer"], "ok": True}
-                   for a in route.request.post_data_json["answers"]]
-        route.fulfill(json={"results": results, "owner_checks": _payload()["owner_checks"]})
-
-    authed_page.route(re.compile(r".*/api/board/owner-checks/answer$"), _answer)
+    chief_posts = _capture_chief_input(authed_page, answers=answers)
+    _route_voice(authed_page, False)
     _open_board(authed_page, base_url)
     return answers, chief_posts
 
@@ -94,8 +89,8 @@ def test_owner_checks_show_in_your_turn_and_answer_through_the_sheet(
     try and the links (the artifact opens the artifact). A label without a
     readable block is listed as "no note", never hidden, and an
     unreadable repo is said. The sheet answers them: Validated and a typed
-    Problem go to the owner-check route as one batch, then the chief
-    hears what landed in one message."""
+    Problem go to the answers route as one batch with the chief's message,
+    and the sheet shows a Received row for each at once."""
     answers, chief_posts = _open_owner_board(authed_page, base_url)
 
     lane = authed_page.locator("#boardColYours")
@@ -137,11 +132,11 @@ def test_owner_checks_show_in_your_turn_and_answer_through_the_sheet(
     blocks.nth(1).locator(".tr-ask-input").fill("the swipe  does nothing")
     expect(done).to_be_enabled()
     done.click()
-    expect(dialog).to_be_hidden()
-    assert answers == [{"answers": [
+    _expect_received(dialog, 3)
+    assert answers == [[
         {"ref": "demo#9", "kind": "validate-after", "answer": "validated"},
         {"ref": "demo#11", "kind": "validate-after", "answer": "problem", "text": "the swipe does nothing"},
-    ]}], answers
+    ]], answers
     # The chief hears which group the answers came from.
     assert chief_posts == [{"data": (
         "Owner checks answered on the Board: Validate to close\n"
@@ -158,8 +153,9 @@ def test_owner_checks_show_in_your_turn_and_answer_through_the_sheet(
     expect(dialog.locator(".owner-answer")).to_have_count(1)
     dialog.locator('.tr-ask-opt[data-answer="pending"]').click()
     dialog.locator("#chiefAnswersDone").click()
-    expect(dialog).to_be_hidden()
-    assert answers == [{"answers": [{"ref": "demo#7", "kind": "before-start", "answer": "pending"}]}], answers
+    # The first sheet's three rows are still on show beside this one's two.
+    _expect_received(dialog, 5)
+    assert answers == [[{"ref": "demo#7", "kind": "before-start", "answer": "pending"}]], answers
     assert chief_posts == [{"data": (
         "Owner checks answered on the Board: Before start\n"
         "[demo#7] Before-start: pending - Pair the kitchen speaker"
@@ -207,13 +203,6 @@ def test_chief_and_owner_checks_open_separate_sheets(
     _mock_ensure(authed_page, {})
     chief_posts = _capture_chief_input(authed_page)
     _route_voice(authed_page, False)
-
-    def _answer(route):
-        results = [{"ref": a["ref"], "answer": a["answer"], "ok": True}
-                   for a in route.request.post_data_json["answers"]]
-        route.fulfill(json={"results": results, "owner_checks": _payload()["owner_checks"]})
-
-    authed_page.route(re.compile(r".*/api/board/owner-checks/answer$"), _answer)
     with authed_page.expect_response(re.compile(r".*/api/status$")):
         _open_board(authed_page, base_url)
 
@@ -258,7 +247,7 @@ def test_chief_and_owner_checks_open_separate_sheets(
     expect(dialog.locator('[data-key="owner:demo#11"]')).to_be_in_viewport()
     dialog.locator('[data-key="owner:demo#11"] .tr-ask-input').fill("the swipe does nothing")
     dialog.locator("#chiefAnswersDone").click()
-    expect(dialog).to_be_hidden()
+    _expect_received(dialog, 2)
     assert chief_posts == [{"data": (
         "Owner checks answered on the Board: Validate to close\n"
         "[demo#11] Problem found validating Swipe to archive: the swipe does nothing (please file a fix)"
@@ -348,6 +337,38 @@ def test_a_long_owner_check_group_lists_every_row_with_no_more_row(
         assert box and box["y"] + box["height"] <= nbox["y"] + 1, (box, nbox)
 
 
+def _assert_a_failed_answer_turns_red_and_retries(page: Page, dialog, payload: dict, keys: dict) -> None:
+    """The next poll lands the sent answers: every row done but the one GitHub
+    refused, red with its reason and a Retry that resends it alone."""
+    retried: list = []
+
+    def _retry(route):
+        retried.append(route.request.url)
+        now = time.time()
+        route.fulfill(json={"job": {"key": keys["demo#139"], "kind": "owner_check", "label": "demo#139",
+                                    "state": "received", "reason": "", "detail": "", "attempts": 1,
+                                    "created_at": now, "updated_at": now}})
+
+    page.route(re.compile(r".*/api/board/answers/[^/]+/retry$"), _retry)
+    now = time.time()
+    payload["answer_jobs"] = [
+        {"key": key, "kind": "owner_check", "label": ref, "attempts": 1, "created_at": now, "updated_at": now,
+         **({"state": "failed", "reason": "demo#139: the clear did not land", "detail": ""}
+            if ref == "demo#139" else {"state": "done", "reason": "", "detail": "saved"})}
+        for ref, key in keys.items()
+    ]
+    # The open sheet is modal, so the poll is run as the Board's own button runs it.
+    page.locator("#boardRefresh").dispatch_event("click")
+    failed = dialog.locator('.answer-job[data-state="failed"]')
+    expect(failed).to_have_count(1)
+    expect(failed).to_contain_text("demo#139")
+    expect(failed).to_contain_text("did not land")
+    expect(dialog.locator('.answer-job[data-state="done"]')).to_have_count(39)
+    failed.locator(".answer-job-retry").click()
+    expect(dialog.locator('.answer-job[data-state="failed"]')).to_have_count(0)
+    assert len(retried) == 1 and keys["demo#139"] in retried[0], retried
+
+
 def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     authed_page: Page, base_url: str
 ) -> None:
@@ -355,8 +376,9 @@ def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     posts them in requests the server's own per-request cap accepts. Typed
     text that only says it works validates the item and keeps the text as a
     note; any other typed text is a problem report, and the field says which
-    before Done. An answer the server could not apply keeps its draft and
-    shows why in its own block; Done again sends only that one."""
+    before Done. The sheet shows a row per answer at once; one the webapp
+    could not apply turns red on the next poll with its reason, the chief
+    hears only what landed, and Retry resends that one answer alone."""
     from app.webapp.routers.board_owner import _MAX_ANSWERS
 
     # One group per sheet: the whole batch is Validate's.
@@ -366,26 +388,14 @@ def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
         "available": True, "fetched_at": payload["github"]["fetched_at"], "error": None,
         "refreshing": False, "unknown": [], "items": items,
     }
-    _mock_board(authed_page, payload)
+    # Served from `payload` on every poll, so the test can land the answers.
+    authed_page.route(re.compile(r".*/api/board(?:\?.*)?$"), lambda route: route.fulfill(json=payload))
+    _mock_board_side_routes(authed_page)
     _mock_ensure(authed_page, {})
-    chief_posts = _capture_chief_input(authed_page)
-    _route_voice(authed_page, False)
     posts: list = []
-    failing = {"demo#139"}
-
-    def _answer(route):
-        answers = route.request.post_data_json["answers"]
-        posts.append(answers)
-        # The real route's refusal: a request over its cap writes nothing.
-        if len(answers) > _MAX_ANSWERS:
-            route.fulfill(status=400, json={"detail": f"answers must be a list of 1 to {_MAX_ANSWERS}"})
-            return
-        results = [{"ref": a["ref"], "answer": a["answer"], "ok": a["ref"] not in failing,
-                    **({"error": "demo#139: the clear did not land"} if a["ref"] in failing else {})}
-                   for a in answers]
-        route.fulfill(json={"results": results, "owner_checks": payload["owner_checks"]})
-
-    authed_page.route(re.compile(r".*/api/board/owner-checks/answer$"), _answer)
+    keys: dict = {}
+    chief_posts = _capture_chief_input(authed_page, answers=posts, failing=("demo#139",), keys=keys)
+    _route_voice(authed_page, False)
     _open_board(authed_page, base_url)
     authed_page.locator("#boardColYours .board-owner-answer-group").click()
     dialog = authed_page.locator("#chiefAnswersDialog")
@@ -418,10 +428,11 @@ def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     done = dialog.locator("#chiefAnswersDone")
     expect(done).to_be_enabled()
     done.click()
-    failed_block = dialog.locator('[data-key="owner:demo#139"]')
-    expect(failed_block.locator(".owner-answer-error")).to_contain_text("did not land")
-    expect(dialog).to_be_visible()
-    assert all(len(p) <= _MAX_ANSWERS for p in posts), [len(p) for p in posts]
+    rows = dialog.locator(".answer-job")
+    # Forty answers and the chief's message, each Received before any lands.
+    expect(rows).to_have_count(41)
+    expect(dialog.locator('.answer-job[data-state="received"]')).to_have_count(41)
+    assert len(posts) > 1 and all(len(p) <= _MAX_ANSWERS for p in posts), [len(p) for p in posts]
     sent = {a["ref"]: a for p in posts for a in p}
     assert sent == expected, sent
     assert len(chief_posts) == 1, chief_posts
@@ -430,13 +441,7 @@ def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     assert "[demo#105] Problem found validating Synthetic check 5: the button does nothing" in message, message
     assert "demo#139" not in message, message
 
-    # Done again carries only the answer that did not land.
-    failing.clear()
-    posts.clear()
-    expect(done).to_be_enabled()
-    done.click()
-    expect(dialog).to_be_hidden()
-    assert posts == [[expected["demo#139"]]], posts
+    _assert_a_failed_answer_turns_red_and_retries(authed_page, dialog, payload, keys)
 
 
 @pytest.mark.unbundled
@@ -453,16 +458,8 @@ def test_owner_checks_use_the_chief_answer_form_at_phone_width(
     _route_voice(authed_page, True)
     _mock_board(authed_page, _payload())
     _mock_ensure(authed_page, {})
-    chief_posts = _capture_chief_input(authed_page)
     answers: list = []
-
-    def _answer(route):
-        answers.append(route.request.post_data_json["answers"])
-        results = [{"ref": a["ref"], "answer": a["answer"], "ok": True}
-                   for a in route.request.post_data_json["answers"]]
-        route.fulfill(json={"results": results, "owner_checks": _payload()["owner_checks"]})
-
-    authed_page.route(re.compile(r".*/api/board/owner-checks/answer$"), _answer)
+    chief_posts = _capture_chief_input(authed_page, answers=answers)
     _open_board(authed_page, base_url)
     # The sheet reads dictation availability when it opens.
     authed_page.evaluate("async () => { window.__e2eVoice = await import('/static/voice.js'); }")
@@ -489,7 +486,7 @@ def test_owner_checks_use_the_chief_answer_form_at_phone_width(
     expect(step.locator(".owner-answer-meaning")).to_have_text("Sends Pause, with this as a note.")
     dialog.locator("#chiefAnswersAlso .composer-input").fill("thanks")
     done.click()
-    expect(dialog).to_be_hidden()
+    _expect_received(dialog, 2)
     assert answers == [[{"ref": "demo#7", "kind": "before-start", "answer": "pause", "text": "after the move"}]]
     assert chief_posts == [{"data": (
         "Owner checks answered on the Board: Before start\n"
@@ -510,7 +507,7 @@ def test_owner_checks_use_the_chief_answer_form_at_phone_width(
     check.locator(".tr-ask-input").fill("it stops after a minute")
     expect(done).to_be_enabled()
     done.click()
-    expect(dialog).to_be_hidden()
+    _expect_received(dialog, 4)
     assert answers == [[{"ref": "demo#9", "kind": "validate-after", "answer": "problem",
                          "text": "it stops after a minute"}]]
     assert chief_posts == [{"data": (
