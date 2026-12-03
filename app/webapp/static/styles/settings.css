@@ -158,6 +158,11 @@ button.settings-row:active { background: var(--card-2); }
 /* Screen time (screen-time.js): the period, the total, daily bars by
    device and two lists of share rows (by device, by section). */
 .screen-time .segmented { margin-top: 4px; }
+/* Whose use sits above the period. */
+.screen-time #screenTimeScope { margin-bottom: 8px; }
+/* Its labels differ widely in length: equal columns while they all fit, and
+   none narrower than its own label on a 320px phone. */
+.settings-sheet .origin-tabs { grid-auto-columns: minmax(max-content, 1fr); }
 .screen-time-state.empty-state { padding-inline: 0; }
 .screen-time-total {
   display: flex;
@@ -267,6 +272,25 @@ button.settings-row:active { background: var(--card-2); }
 .screen-time-features .screen-time-share-fill { flex: none; border-radius: 0; }
 .screen-time-features .screen-time-share-fill:last-child { border-radius: 0 var(--radius-pill) var(--radius-pill) 0; }
 .settings-sheet .screen-time-note { margin: 16px 0 10px; }
+/* Usage (activity-usage.js): label and value rows under two headings. */
+.activity-usage .segmented { margin-top: 4px; }
+.activity-usage-caption { margin: 12px 0 0; font-size: var(--font-body-sm); color: var(--muted); }
+.activity-usage-figures { list-style: none; margin: 0 0 4px; padding: 0; }
+.activity-usage-figure {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: var(--row-sm);
+}
+.activity-usage-figure + .activity-usage-figure { border-top: 1px solid var(--line-muted); }
+.activity-usage-figure-label { font-weight: 600; min-width: 0; }
+.activity-usage-figure-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.settings-sheet .activity-usage-note { margin: 16px 0 10px; }
 /* The last send to task-os, just above Send. */
 .settings-sheet .screen-time-sent { margin: 0 0 4px; color: var(--fg); }
 

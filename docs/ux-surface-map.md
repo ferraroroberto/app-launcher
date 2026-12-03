@@ -42,7 +42,7 @@ Walked 2026-11-18 against build `e6da4359`, at widths 390, 1280, themes light, d
 | [Jobs tab](#jobs-tab) | 11 |
 | [Apps tab](#apps-tab) | 13 |
 | [Life tab](#life-tab) | 14 |
-| [Settings](#settings) | 29 |
+| [Settings](#settings) | 30 |
 | [Gestures and keys](#gestures-and-keys) | 6 |
 
 ## Chrome
@@ -85,7 +85,7 @@ flowchart LR
   s101(["Skill row menu · Life tab"])
   s105(["Conversation sheet · Life tab"])
   s110(["File viewer · Life tab"])
-  s131(["Inspiration entry menu · Settings"])
+  s132(["Inspiration entry menu · Settings"])
   s0 -->|"Board"| s54
   s0 -->|"Code"| s11
   s0 -->|"Life"| s98
@@ -111,7 +111,7 @@ flowchart LR
   s101 -->|"Restart Telegram session"| s3
   s105 -->|"Delete"| s3
   s110 -->|"Delete log"| s3
-  s131 -->|"Remove"| s3
+  s132 -->|"Remove"| s3
 ```
 
 ### `chrome.nav` Nav
@@ -300,10 +300,10 @@ flowchart LR
   s36(["Background tasks sheet · Session view"])
   s37(["Links sheet · Session view"])
   s34(["Rename session · Session view"])
-  s122(["Chief sheet · Settings"])
+  s123(["Chief sheet · Settings"])
   s3(["Confirm dialog · Chrome"])
-  s133(["Folders sheet · Settings"])
-  s119(["Launch defaults sheet · Settings"])
+  s134(["Folders sheet · Settings"])
+  s120(["Launch defaults sheet · Settings"])
   s33(["Session actions menu · Session view"])
   s45(["File chip menu · Session view"])
   s65(["Leftover worktrees card · Board tab"])
@@ -325,15 +325,15 @@ flowchart LR
   s17 -->|"Background tasks"| s36
   s17 -->|"Links"| s37
   s17 -->|"Rename"| s34
-  s18 -->|"Chief settings"| s122
+  s18 -->|"Chief settings"| s123
   s18 -->|"Restart or Stop"| s3
   s20 -->|"model picker"| s21
   s20 -->|"row kebab"| s23
   s20 -->|"Sync all"| s24
   s20 -->|"launching on a repo that is behind"| s3
-  s20 -->|"Open Settings"| s133
+  s20 -->|"Open Settings"| s134
   s21 -->|"preset picker"| s22
-  s21 -->|"models and presets come from here"| s119
+  s21 -->|"models and presets come from here"| s120
   s23 -->|"Show changes"| s25
   s25 -->|"nothing changed"| s28
   s25 -->|"file kebab"| s29
@@ -921,12 +921,12 @@ flowchart LR
   s52["Quality sheet"]
   s53["Readout"]
   s2(["PC load sheet · Chrome"])
-  s143(["Screen control gestures · Gestures and keys"])
+  s144(["Screen control gestures · Gestures and keys"])
   s2 -->|"Screen"| s49
   s49 -->|"keyboard"| s50
   s49 -->|"quality"| s52
   s49 -->|"Paste to PC"| s51
-  s49 -->|"touch in Control"| s143
+  s49 -->|"touch in Control"| s144
   s52 -->|"Readout on"| s53
 ```
 
@@ -1705,8 +1705,8 @@ flowchart LR
   s110["File viewer"]
   s111["Weekly recap card"]
   s0(["Nav · Chrome"])
-  s141(["Skill row swipe · Gestures and keys"])
-  s133(["Folders sheet · Settings"])
+  s142(["Skill row swipe · Gestures and keys"])
+  s134(["Folders sheet · Settings"])
   s3(["Confirm dialog · Chrome"])
   s0 -->|"Life"| s98
   s98 -->|"Skills"| s99
@@ -1714,8 +1714,8 @@ flowchart LR
   s98 -->|"Weekly recap"| s111
   s99 -->|"model picker"| s100
   s99 -->|"row kebab"| s101
-  s99 -->|"swipe a row"| s141
-  s99 -->|"Open Settings"| s133
+  s99 -->|"swipe a row"| s142
+  s99 -->|"Open Settings"| s134
   s101 -->|"Read"| s109
   s101 -->|"Conversations"| s102
   s101 -->|"Restart Telegram session"| s3
@@ -1902,33 +1902,34 @@ flowchart LR
 flowchart LR
   s112["Settings pane"]
   s113["Screen time sheet"]
-  s114["Document sheet"]
-  s115["Data structure group"]
-  s116["Data structure sheet"]
-  s117["Update automatically row"]
-  s118["Usage meter sheet"]
-  s119["Launch defaults sheet"]
-  s120["Launch preset menu"]
-  s121["Agent sheet"]
-  s122["Chief sheet"]
-  s123["Telegram sheet"]
-  s124["Bot sheet"]
-  s125["Context filter sheet"]
-  s126["Google connection group"]
-  s127["Google connection sheet"]
-  s128["Writable calendars sheet"]
-  s129["Fleet scope sheet"]
-  s130["Inspiration sheet"]
-  s131["Inspiration entry menu"]
-  s132["API tokens sheet"]
-  s133["Folders sheet"]
-  s134["Chat file folder menu"]
-  s135["Passkeys sheet"]
-  s136["Terminal sheet"]
-  s137["PC load sheet"]
-  s138["PC load, night restart on"]
-  s139["Local hub sheet"]
-  s140["Admin rights needed sheet"]
+  s114["Usage sheet"]
+  s115["Document sheet"]
+  s116["Data structure group"]
+  s117["Data structure sheet"]
+  s118["Update automatically row"]
+  s119["Usage meter sheet"]
+  s120["Launch defaults sheet"]
+  s121["Launch preset menu"]
+  s122["Agent sheet"]
+  s123["Chief sheet"]
+  s124["Telegram sheet"]
+  s125["Bot sheet"]
+  s126["Context filter sheet"]
+  s127["Google connection group"]
+  s128["Google connection sheet"]
+  s129["Writable calendars sheet"]
+  s130["Fleet scope sheet"]
+  s131["Inspiration sheet"]
+  s132["Inspiration entry menu"]
+  s133["API tokens sheet"]
+  s134["Folders sheet"]
+  s135["Chat file folder menu"]
+  s136["Passkeys sheet"]
+  s137["Terminal sheet"]
+  s138["PC load sheet"]
+  s139["PC load, night restart on"]
+  s140["Local hub sheet"]
+  s141["Admin rights needed sheet"]
   s1(["Page header · Chrome"])
   s18(["Chief row menu · Code tab"])
   s20(["Projects card · Code tab"])
@@ -1936,38 +1937,39 @@ flowchart LR
   s99(["Skills card · Life tab"])
   s3(["Confirm dialog · Chrome"])
   s1 -->|"gear"| s112
-  s18 -->|"Chief settings"| s122
-  s20 -->|"Open Settings"| s133
-  s21 -->|"models and presets come from here"| s119
-  s99 -->|"Open Settings"| s133
+  s18 -->|"Chief settings"| s123
+  s20 -->|"Open Settings"| s134
+  s21 -->|"models and presets come from here"| s120
+  s99 -->|"Open Settings"| s134
   s112 -->|"Screen time"| s113
-  s112 -->|"a document"| s114
-  s112 -->|"the Data structure group"| s115
-  s112 -->|"Usage meter"| s118
-  s112 -->|"Launch defaults"| s119
-  s112 -->|"Chief"| s122
-  s112 -->|"the Google Calendar group"| s126
-  s112 -->|"Writable calendars"| s128
-  s112 -->|"Telegram"| s123
-  s112 -->|"Context filter"| s125
-  s112 -->|"Fleet scope"| s129
-  s112 -->|"Inspiration"| s130
-  s112 -->|"API tokens"| s132
-  s112 -->|"Folders"| s133
-  s112 -->|"Passkeys"| s135
-  s112 -->|"Terminal"| s136
-  s112 -->|"PC load"| s137
-  s112 -->|"Local hub"| s139
-  s112 -->|"Hide shut down remotely, when Windows needs administrator rights"| s140
-  s115 -->|"a database row"| s116
-  s119 -->|"an agent"| s121
-  s119 -->|"preset kebab"| s120
-  s122 -->|"Open on Grok Bot directive or Chief prompt"| s114
-  s123 -->|"a bot"| s124
-  s126 -->|"the connection row"| s127
-  s130 -->|"entry kebab"| s131
-  s131 -->|"Remove"| s3
-  s137 -->|"switch on"| s138
+  s112 -->|"Usage"| s114
+  s112 -->|"a document"| s115
+  s112 -->|"the Data structure group"| s116
+  s112 -->|"Usage meter"| s119
+  s112 -->|"Launch defaults"| s120
+  s112 -->|"Chief"| s123
+  s112 -->|"the Google Calendar group"| s127
+  s112 -->|"Writable calendars"| s129
+  s112 -->|"Telegram"| s124
+  s112 -->|"Context filter"| s126
+  s112 -->|"Fleet scope"| s130
+  s112 -->|"Inspiration"| s131
+  s112 -->|"API tokens"| s133
+  s112 -->|"Folders"| s134
+  s112 -->|"Passkeys"| s136
+  s112 -->|"Terminal"| s137
+  s112 -->|"PC load"| s138
+  s112 -->|"Local hub"| s140
+  s112 -->|"Hide shut down remotely, when Windows needs administrator rights"| s141
+  s116 -->|"a database row"| s117
+  s120 -->|"an agent"| s122
+  s120 -->|"preset kebab"| s121
+  s123 -->|"Open on Grok Bot directive or Chief prompt"| s115
+  s124 -->|"a bot"| s125
+  s127 -->|"the connection row"| s128
+  s131 -->|"entry kebab"| s132
+  s132 -->|"Remove"| s3
+  s138 -->|"switch on"| s139
 ```
 
 ### `settings.pane` Settings pane
@@ -1975,7 +1977,7 @@ flowchart LR
 - **Root:** `data-surface`
 - **Reach:** the gear in any page header
 - **Holds:**
-  - Activity: Screen time
+  - Activity: Screen time and Usage
   - Documents: the list of documents under named sections (Start here, This app, Chief, Fleet, Other), the Chief section folded with its count, with Retry when it could not be read
   - Data structure: one row per launcher database
   - Appearance: Text size (Small, Default, Large) and Usage meter
@@ -1995,6 +1997,7 @@ flowchart LR
   - the lid and shut-down switches show a status line saying what Windows reported
 - **Leads to:**
   - [Screen time sheet](#settingsscreen-time-screen-time-sheet) (Screen time)
+  - [Usage sheet](#settingsusage-usage-sheet) (Usage)
   - [Document sheet](#settingsdocument-document-sheet) (a document)
   - [Data structure group](#settingsdata-structure-data-structure-group) (the Data structure group)
   - [Usage meter sheet](#settingsusage-shows-usage-meter-sheet) (Usage meter)
@@ -2019,11 +2022,27 @@ flowchart LR
 - **Root:** `data-surface`
 - **Reach:** Settings › Activity › Screen time
 - **Holds:**
+  - You, Chief + lanes and Jobs + tests; it opens on You
   - Today, 7 days and 30 days
   - time by section and by feature
   - a note on how time is counted, an idle stretch of more than 15 minutes counts as 15
-  - a Send to task-os button
+  - a Send to task-os button, which sends every origin
 - **Does:** the back arrow returns to Settings
+
+### `settings.usage` Usage sheet
+
+- **Root:** `data-surface`
+- **Reach:** Settings › Activity › Usage
+- **Holds:**
+  - You, Chief + lanes and Jobs + tests over the last 30 days; it opens on You
+  - sessions opened: total, a day on average and the busiest hours, with the phone's share on You
+  - You: most used (Board answers sent, chat messages sent, Apps tab opened), each a day
+  - Chief + lanes: how many the chief opened and how many lanes opened
+  - Jobs + tests: how many Jobs and tests opened, then page visits, views and taps
+  - a note with the date origins were first recorded and what has no known origin
+  - a Done button
+- **Does:** the back arrow returns to Settings
+- **States:** a tab with nothing says so; a failed read offers Retry
 
 ### `settings.document` Document sheet
 
@@ -2319,16 +2338,16 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s141["Skill row swipe"]
-  s142["Long-press hint"]
-  s143["Screen control gestures"]
-  s144["Hardware keyboard in Control"]
-  s145["Escape and arrow keys"]
-  s146["Composer send key"]
+  s142["Skill row swipe"]
+  s143["Long-press hint"]
+  s144["Screen control gestures"]
+  s145["Hardware keyboard in Control"]
+  s146["Escape and arrow keys"]
+  s147["Composer send key"]
   s49(["Screen view · Screen view"])
   s99(["Skills card · Life tab"])
-  s49 -->|"touch in Control"| s143
-  s99 -->|"swipe a row"| s141
+  s49 -->|"touch in Control"| s144
+  s99 -->|"swipe a row"| s142
 ```
 
 ### `input.swipe-row` Skill row swipe
@@ -2536,6 +2555,7 @@ flowchart LR
 | [Skill browser](#lifeosbrowser-skill-browser) | a file | [File viewer](#lifeosdoc-file-viewer) |
 | [File viewer](#lifeosdoc-file-viewer) | Delete log | [Confirm dialog](#chromeconfirm-confirm-dialog) |
 | [Settings pane](#settingspane-settings-pane) | Screen time | [Screen time sheet](#settingsscreen-time-screen-time-sheet) |
+| [Settings pane](#settingspane-settings-pane) | Usage | [Usage sheet](#settingsusage-usage-sheet) |
 | [Settings pane](#settingspane-settings-pane) | a document | [Document sheet](#settingsdocument-document-sheet) |
 | [Settings pane](#settingspane-settings-pane) | the Data structure group | [Data structure group](#settingsdata-structure-data-structure-group) |
 | [Settings pane](#settingspane-settings-pane) | Usage meter | [Usage meter sheet](#settingsusage-shows-usage-meter-sheet) |

@@ -40,6 +40,7 @@ import { wireRemotePowerGuard } from './settings/remote-power-guard.js';
 import { wireLidKeepAwake } from './settings/lid-keep-awake.js';
 import { wireTelegramBots } from './settings/telegram-bots.js';
 import { wireScreenTime } from './screen/screen-time.js';
+import { wireActivityUsage } from './settings/activity-usage.js';
 import { openTerminal, wireTerminal } from './terminal.js';
 import { wireChatPane } from './chat/session-transcript.js';
 import { wireQuoteCopy } from './quote-copy.js';
@@ -93,6 +94,7 @@ function wireSettings() {
   // Every other Settings field saves as it changes: settings-sheets.js.
   wireSettingsSheets();
   wireScreenTime();
+  wireActivityUsage();
 }
 
 // The Board repaints under a new setting only once its tab has loaded it.

@@ -34,7 +34,7 @@ _STEPS = (16, 18, 20, 24)
 
 _SETTINGS = ".pane:not([hidden]) .settings-open-btn"
 _SHEETS = (
-    "screenTimeSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet",
+    "screenTimeSheet", "activityUsageSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet",
     "channelsSheet", "contextFilterSheet", "tokensSheet", "foldersSheet",
     "passkeysSheet", "terminalSheet", "pcLoadSheet",
 )

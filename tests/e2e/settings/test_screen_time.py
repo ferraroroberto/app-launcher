@@ -127,6 +127,11 @@ def _no_sideways_spill(page: Page) -> None:
       return { spill: card.scrollWidth - card.clientWidth, past: past };
     }""")
     assert spill["spill"] <= 1 and not spill["past"], spill
+    # A segment's label stays inside it: text running into the next one spills
+    # no further than the card, so the check above cannot see it.
+    cramped = stable_eval(page.locator("#screenTimeScope"), """track => Array.from(track.children)
+      .filter((s) => s.scrollWidth > s.clientWidth + 1).map((s) => s.textContent)""")
+    assert not cramped, cramped
 
 
 @pytest.mark.iphone
@@ -166,6 +171,14 @@ def test_row_and_sheet_draw_each_period(authed_page: Page, base_url: str) -> Non
     # The two sheet views fold into one Sheets row.
     expect(page.locator("#screenTimeSections .screen-time-row-value").nth(6)).to_have_text("6 m")
     _no_sideways_spill(page)
+
+    # It opens on your own time; another origin group is one tap and its own read.
+    scope = sheet.locator('#screenTimeScope [aria-pressed="true"]')
+    expect(scope).to_have_text("You")
+    for name in ("lanes", "you"):
+        with page.expect_request(re.compile(rf".*/api/usage/time\?.*scope={name}$")):
+            sheet.locator(f'#screenTimeScope [data-scope="{name}"]').click()
+    expect(scope).to_have_text("You")
 
     # A week: seven bars, one label each; a bar names its exact value.
     sheet.locator('#screenTimeRange [data-days="7"]').click()

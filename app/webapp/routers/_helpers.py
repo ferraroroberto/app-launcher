@@ -15,7 +15,7 @@ from urllib.parse import urlencode
 
 from fastapi import HTTPException, Request, WebSocket
 
-from app.webapp.route_pools import AUDIT, OUTBOUND, SESSION_HOST, run_on
+from app.webapp.route_pools import AUDIT, MISC_FILES, OUTBOUND, SESSION_HOST, run_on
 from src import audit, instance_role
 from src import jobs as jobs_mod
 from src.auth.webauthn_gate import WebAuthnGate
@@ -29,6 +29,9 @@ from src.session_view.transcript_locate import (
     copilot_session_folder,
     copilot_task_id,
 )
+from src.usage.export import default_db_path as usage_db_path
+from src.usage.origin import launch_origin, request_device_class
+from src.usage.origin_log import record_session_open
 from src.webapp_config import (
     ALWAYS_ON_CLAUDE_FLAGS,
     VALID_CLAUDE_EFFORTS,
@@ -658,6 +661,20 @@ async def spawn_launcher_session(
     return session, str(session.get("session_id") or "")
 
 
+async def note_session_open(
+    cfg: WebappConfig, request: Optional[Request], *, chief_dispatch: bool = False
+) -> None:
+    """Count one spawned session in the usage log under whoever opened it.
+    Every launch path calls this once; a failed write never fails the launch."""
+    await run_on(
+        MISC_FILES,
+        record_session_open,
+        usage_db_path(),
+        launch_origin(request, cfg.auth_token, chief_dispatch=chief_dispatch),
+        request_device_class(request),
+    )
+
+
 async def audit_session_start_and_maybe_mirror(
     cfg: WebappConfig,
     request: Optional[Request],
@@ -675,6 +692,7 @@ async def audit_session_start_and_maybe_mirror(
     resume_sid: Optional[str] = None,
     brief_chars: Optional[int] = None,
     mirror: bool = True,
+    chief_dispatch: bool = False,
 ) -> None:
     """Audit a freshly spawned PTY session, then mirror it to a PC terminal
     window if appropriate — the shared tail every PTY-launch
@@ -729,6 +747,7 @@ async def audit_session_start_and_maybe_mirror(
         audit_mod.session_log,
         sid, "start", agent=agent, skill=skill, name=name, project=project,
     )
+    await note_session_open(cfg, request, chief_dispatch=chief_dispatch)
     # Mirror the session into a dedicated interactive terminal window on the
     # PC — the default for every caller; only
     # an explicit in-page loopback browser skips it (see should_mirror_to_pc),

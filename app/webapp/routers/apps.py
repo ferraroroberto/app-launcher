@@ -27,6 +27,7 @@ from app.webapp.routers._helpers import (
     requested_launch_context,
     requested_launch_effort,
     safe_int,
+    note_session_open,
     spawn_launcher_session,
     spawn_session_or_400,
 )
@@ -448,6 +449,7 @@ async def _launch_coding(entry: AppEntry, cfg: WebappConfig, request: Request) -
             project=entry.project_dir,
             client=client_ip(request),
         )
+        await note_session_open(cfg, request)
         return {
             "launched": entry.id,
             "name": entry.name,

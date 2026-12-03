@@ -786,6 +786,7 @@ async def start_issue(request: Request) -> Dict[str, Any]:
         skill=prompt, audit_mod=audit, mirror_fn=open_local_terminal_window,
         brief_chars=len(brief) if brief is not None else None,
         mirror=_opens_pc_window(chief_dispatch, body),
+        chief_dispatch=chief_dispatch,
     )
     # Auto-name the session after the issue title: a Board-started
     # session is then recognizable in the Coding tab immediately, instead of

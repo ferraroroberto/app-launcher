@@ -2001,7 +2001,7 @@ surfaces:
     reach:
       - the gear in any page header
     holds:
-      - "Activity: Screen time"
+      - "Activity: Screen time and Usage"
       - "Documents: the list of documents under named sections (Start here, This app, Chief, Fleet, Other), the Chief section folded with its count, with Retry when it could not be read"
       - "Data structure: one row per launcher database"
       - "Appearance: Text size (Small, Default, Large) and Usage meter"
@@ -2022,6 +2022,8 @@ surfaces:
     links:
       - to: settings.screen-time
         via: Screen time
+      - to: settings.usage
+        via: Usage
       - to: settings.document
         via: a document
       - to: settings.data-structure
@@ -2066,12 +2068,32 @@ surfaces:
     reach:
       - Settings › Activity › Screen time
     holds:
+      - You, Chief + lanes and Jobs + tests; it opens on You
       - Today, 7 days and 30 days
       - time by section and by feature
       - a note on how time is counted, an idle stretch of more than 15 minutes counts as 15
-      - a Send to task-os button
+      - a Send to task-os button, which sends every origin
     does:
       - the back arrow returns to Settings
+
+  - id: settings.usage
+    area: settings
+    title: Usage sheet
+    root: data-surface
+    reach:
+      - Settings › Activity › Usage
+    holds:
+      - You, Chief + lanes and Jobs + tests over the last 30 days; it opens on You
+      - "sessions opened: total, a day on average and the busiest hours, with the phone's share on You"
+      - "You: most used (Board answers sent, chat messages sent, Apps tab opened), each a day"
+      - "Chief + lanes: how many the chief opened and how many lanes opened"
+      - "Jobs + tests: how many Jobs and tests opened, then page visits, views and taps"
+      - a note with the date origins were first recorded and what has no known origin
+      - a Done button
+    does:
+      - the back arrow returns to Settings
+    states:
+      - a tab with nothing says so; a failed read offers Retry
 
   - id: settings.document
     area: settings

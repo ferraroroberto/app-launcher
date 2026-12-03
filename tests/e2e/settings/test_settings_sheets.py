@@ -40,13 +40,13 @@ _GROUPS = [
     "Connections", "This PC", "Updates",
 ]
 _SHEETS = [
-    "screenTimeSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet", "calendarsSheet",
+    "screenTimeSheet", "activityUsageSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet", "calendarsSheet",
     "channelsSheet", "contextFilterSheet", "fleetScopeSheet", "inspirationSheet", "tokensSheet", "foldersSheet",
     "passkeysSheet", "terminalSheet", "pcLoadSheet", "hubSheet",
 ]
 # The design inventory's name for each sheet (surface() wants lowercase).
 _SURFACE_NAMES = {
-    "screenTimeSheet": "screen-time", "usageShowsSheet": "usage-shows",
+    "screenTimeSheet": "screen-time", "activityUsageSheet": "usage", "usageShowsSheet": "usage-shows",
     "launchDefaultsSheet": "launch-defaults", "chiefSheet": "chief",
     "channelsSheet": "channels", "contextFilterSheet": "context-filter", "calendarsSheet": "calendars",
     "fleetScopeSheet": "fleet-scope", "inspirationSheet": "inspiration",

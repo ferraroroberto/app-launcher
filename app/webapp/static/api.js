@@ -32,6 +32,14 @@ export function consumeUrlParam(name) {
 export function readToken() { return localStorage.getItem(TOKEN_KEY) || ''; }
 export function writeToken(t) { if (t) localStorage.setItem(TOKEN_KEY, t); }
 
+// A browser driven by automation (a test, a scripted sweep) says so on every
+// request, so its use is never counted as the owner's. The header can only
+// take a request out of the owner's figures: the server accepts no "owner"
+// from it (src/usage/origin.py).
+function declareOrigin(set) {
+  if (typeof navigator !== 'undefined' && navigator.webdriver) set('X-Launcher-Origin', 'test');
+}
+
 // Build request headers: bearer token (always, when present) plus the
 // passkey terminal token, when the caller passes one — callers own how they
 // obtained it (readTerminalToken() for the cached value, or an awaited
@@ -46,6 +54,7 @@ export function authHeaders({ terminalToken, contentType } = {}) {
   if (bearer) h['Authorization'] = 'Bearer ' + bearer;
   if (terminalToken) h['X-Terminal-Token'] = terminalToken;
   if (contentType) h['Content-Type'] = contentType;
+  declareOrigin(function (name, value) { h[name] = value; });
   return h;
 }
 
@@ -111,6 +120,7 @@ export async function api(path, opts) {
   const headers = new Headers(opts.headers || {});
   const token = readToken();
   if (token) headers.set('Authorization', 'Bearer ' + token);
+  declareOrigin(function (name, value) { headers.set(name, value); });
   const res = await fetch(path, Object.assign({}, opts, { headers }));
   if (res.status === 401) {
     showLogin();
