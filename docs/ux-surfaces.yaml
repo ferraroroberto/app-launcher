@@ -879,8 +879,8 @@ surfaces:
     does:
       - read-only; nothing here writes, renames or deletes
     states:
-      - a path out of reach or missing shows a muted chip; its menu greys Open and Download and says why
-      - an edited file out of reach or missing keeps its chip; its menu greys Open and Download and says why
+      - a path out of reach, missing or secret shows a muted chip; its menu greys Open and Download and says why
+      - an edited file out of reach, missing or secret keeps its chip; its menu greys Open and Download and says why
       - open, it stays open while the Chat refreshes live, and closes if its chip leaves the page
     links:
       - to: chat.lightbox

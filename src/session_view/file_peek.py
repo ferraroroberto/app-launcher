@@ -21,6 +21,10 @@ before any filesystem call. A worktree root is taken from the already
 resolved path, never resolved again, so a worktree folder that is itself a
 junction cannot carry the root somewhere else.
 
+**Secret files** are refused by name (:func:`is_secret_name`), whatever
+root they sit under. app-launcher-lite refuses the same names: change the
+two together.
+
 :func:`probe` answers from a stat alone and never reads a byte, so the chips
 of a long reply cost no file reads; :func:`read` reads only on a tap.
 
@@ -30,6 +34,7 @@ Webapp-only: not on the session-host import closure.
 from __future__ import annotations
 
 import logging
+import os
 import re
 import sys
 from pathlib import Path
@@ -43,6 +48,29 @@ logger = logging.getLogger(__name__)
 # asked for in batches of this size.
 MAX_PROBE_PATHS = 64
 MAX_PATH_CHARS = 1024
+
+# A "credentials" name is a secret only as a data file: source code that
+# handles credentials stays readable.
+_CREDENTIAL_SUFFIXES = ("", ".csv", ".ini", ".json", ".toml", ".txt", ".xml", ".yaml", ".yml")
+
+
+def is_secret_name(name: str) -> bool:
+    """Is ``name`` a secret-bearing file's: ``.env*``, ``*.key``, ``*.pem``,
+    or a credentials file?"""
+    low = name.lower()
+    stem, suffix = os.path.splitext(low)
+    return (
+        low.startswith(".env")
+        or suffix in (".key", ".pem")
+        or ("credentials" in stem and suffix in _CREDENTIAL_SUFFIXES)
+    )
+
+
+def _refuse_secret(resolved: Path) -> None:
+    """Judged on the resolved name, so a link or an alternate spelling of a
+    secret file is still that file."""
+    if is_secret_name(resolved.name):
+        raise outbox.OutboxRefusal("secret_file", "secret files (keys, .env, credentials) are not opened here")
 
 
 def machine_tmp_root() -> str:
@@ -102,7 +130,8 @@ def probe(path: str, project_dir: Optional[str], roots: List[Path]) -> Dict[str,
         return {"ok": False, "reason": "bad_request", "message": "not a path"}
     try:
         resolved, kind, size = outbox.locate_source(
-            text, project_dir, _roots_with_worktree(text, project_dir, roots), any_text=True,
+            text, project_dir, _roots_with_worktree(text, project_dir, roots),
+            any_text=True, check=_refuse_secret,
         )
     except outbox.OutboxRefusal as exc:
         return {"ok": False, "reason": exc.reason, "message": exc.message}
@@ -116,7 +145,8 @@ def read(path: str, project_dir: Optional[str], roots: List[Path]) -> Tuple[Path
     if len(str(path or "")) > MAX_PATH_CHARS:
         raise outbox.OutboxRefusal("bad_request", "not a path")
     return outbox.read_source(
-        path, project_dir, _roots_with_worktree(path, project_dir, roots), any_text=True,
+        path, project_dir, _roots_with_worktree(path, project_dir, roots),
+        any_text=True, check=_refuse_secret,
     )
 
 

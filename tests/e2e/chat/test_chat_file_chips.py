@@ -14,8 +14,8 @@ synthetic):
   the file, opens Changed files on This turn, focused on it, with no request;
   in a later turn it opens the whole session's list, focused on it;
 * a name the probe says may be shown (not edited) is a chip whose menu opens
-  or downloads it; a path the probe refused is a muted chip whose menu says
-  why and never fetches it;
+  or downloads it; a path the probe refused, a secret file among them, is a
+  muted chip whose menu says why and never fetches it;
 * a file edited after the reply named it links on the tick the edit arrives;
 * an open chip menu stays open through ticks that redraw no chip, or redraw
   its chip in place, and closes once its chip has left the page;
@@ -64,7 +64,7 @@ _NEWEST = [
     _turn("user", "and the queue?", 70),
     _turn("assistant", "Still in `queue.ts`.", 80),
     _turn("user", "write the report", 90),
-    _turn("assistant", "Wrote C:/tmp/report.md and left `out/keys.txt` alone; see `docs/notes.md:3`.", 100),
+    _turn("assistant", "Wrote C:/tmp/report.md and left `out/keys.txt` alone; see `docs/notes.md:3` and `app/.env`.", 100),
 ]
 
 _MD = b"# Weekly report\n\nAll green.\n"
@@ -89,6 +89,8 @@ class _ProbeStub(_Stub):
             "queue.ts": {"ok": True, "path": _ROOT + "/queue.ts", "name": "queue.ts",
                          "kind": "text", "size": 10},
             _ROOT + "/README.md": {"ok": False, "reason": "not_found", "message": "no file at that path"},
+            "app/.env": {"ok": False, "reason": "secret_file",
+                         "message": "secret files (keys, .env, credentials) are not opened here"},
         }
         self.raw = {"C:/tmp/report.md": ("text/plain", _MD),
                     _QUEUE: ("text/plain", b"edited queue"),
@@ -202,7 +204,7 @@ def _probed_chips_open_download_or_say_why(page: Page, stub: _ProbeStub) -> None
     reply = _replies(page).nth(2)
     chips = reply.locator(".tr-file-chip")
     # Every name went in one probe, asked once.
-    expect(chips.locator(".tr-file-chip-name")).to_have_text(["report.md", "keys.txt", "notes.md:3"])
+    expect(chips.locator(".tr-file-chip-name")).to_have_text(["report.md", "keys.txt", "notes.md:3", ".env"])
     asked = {"C:/tmp/report.md", "out/keys.txt", "docs/notes.md", _QUEUE}
     assert len(stub.probes) == 1 and set(stub.probes[0]) >= asked, stub.probes
 
@@ -215,6 +217,16 @@ def _probed_chips_open_download_or_say_why(page: Page, stub: _ProbeStub) -> None
     expect(menu.get_by_role("menuitem", name="Open")).to_have_attribute("aria-disabled", "true")
     expect(menu.get_by_role("menuitem", name="Download")).to_have_attribute("aria-disabled", "true")
     expect(menu.get_by_role("menuitem", name="Show changes")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+
+    # A secret file: muted too, and its menu says why.
+    secret = chips.nth(3)
+    expect(secret).to_have_class(re.compile(r"tr-file-chip-off"))
+    secret.click()
+    expect(menu).to_contain_text("secret files")
+    expect(menu.get_by_role("menuitem", name="Open")).to_have_attribute("aria-disabled", "true")
+    expect(menu.get_by_role("menuitem", name="Download")).to_have_attribute("aria-disabled", "true")
     page.keyboard.press("Escape")
     expect(menu).to_have_count(0)
     assert stub.raws == [], "a refused path is never fetched"

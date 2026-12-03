@@ -54,6 +54,7 @@ _REFUSAL_STATUS = {
     "not_found": 404,
     "not_a_file": 422,
     "out_of_root": 403,
+    "secret_file": 403,
     "too_large": 413,
     "type_not_allowed": 415,
     "content_mismatch": 415,
