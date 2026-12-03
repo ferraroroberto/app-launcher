@@ -131,26 +131,28 @@ function discardFileItem(ctx, file, after) {
   };
 }
 
-// The header ⋮'s two Discard all choices over the panel's `files`.
-function discardAllItems(ctx, files, after) {
-  const tracked = files.filter(function (f) { return f.status !== 'U'; });
-  const untracked = files.length - tracked.length;
+// The header ⋮'s two Discard all choices. Each reads `listed` when the menu
+// opens or an item is tapped, so they follow the list on show.
+function discardAllItems() {
+  const tracked = function () { return listed.files.filter(function (f) { return f.status !== 'U'; }); };
+  const untracked = function () { return listed.files.length - tracked().length; };
   return [
     {
       dataset: { item: 'chg-discard-tracked' }, glyph: 'rotate-ccw', danger: true,
       label: 'Discard tracked changes…',
-      hidden: !tracked.length || !untracked,
+      hidden: function () { return !tracked().length || !untracked(); },
       onTap: function () {
-        discard(ctx, tracked, 'Discard ' + plural(tracked.length, 'tracked change', 'tracked changes') + '?',
-          'Discard changes', after);
+        const files = tracked();
+        discard(listed.ctx, files, 'Discard ' + plural(files.length, 'tracked change', 'tracked changes') + '?',
+          'Discard changes', listed.after);
       },
     },
     {
       dataset: { item: 'chg-discard-all' }, glyph: 'trash-2', danger: true,
-      label: untracked ? 'Discard all, untracked too…' : 'Discard all changes…',
+      label: function () { return untracked() ? 'Discard all, untracked too…' : 'Discard all changes…'; },
       onTap: function () {
-        discard(ctx, files, 'Discard all ' + plural(files.length, 'file', 'files') + '?',
-          'Discard all', after);
+        discard(listed.ctx, listed.files, 'Discard all ' + plural(listed.files.length, 'file', 'files') + '?',
+          'Discard all', listed.after);
       },
     },
   ];
@@ -173,12 +175,22 @@ export function discardRowKebab(ctx, file, after) {
   return kebab;
 }
 
+// What the bar's ⋮ acts on: the project list drawn last ({ctx, files, after}).
+let listed = null;
+let barWired = false;
+
 // Show the bar's ⋮ with the Discard all choices over the files a project's
 // changes payload lists; its folder is kept on `ctx` for the live-session check.
+// The button outlives every list drawn under it and each `attach` adds a click
+// handler, so it is wired once: two handlers would open and shut the menu in
+// the same tap.
 export function attachDiscardAll(anchor, ctx, body, after) {
   ctx.dir = body.dir || null;
+  listed = { ctx: ctx, files: body.files || [], after: after };
   anchor.hidden = false;
-  menu.attach('all', anchor, discardAllItems(ctx, body.files || [], after))
+  if (barWired) return;
+  barWired = true;
+  menu.attach('all', anchor, discardAllItems())
     .dataset.surface = 'code.changes-discard-all-menu';
 }
 

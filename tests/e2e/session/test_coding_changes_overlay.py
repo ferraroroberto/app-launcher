@@ -147,6 +147,9 @@ def test_overlay_lists_files_and_expands_a_tinted_diff(
     _open_via_menu(authed_page)
     expect(authed_page.locator("#changesOverlay")).to_be_visible()
     assert len(fetched["changes"]) == 1
+    # Let this open draw its list: the header ⋮ outlives the panel, so the
+    # reopen below must still give one menu per tap.
+    expect(authed_page.locator("#changesList .chg-file")).to_have_count(3)
     authed_page.keyboard.press("Escape")
     expect(authed_page.locator("#changesOverlay")).to_be_hidden()
 
