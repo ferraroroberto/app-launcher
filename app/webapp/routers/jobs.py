@@ -53,6 +53,7 @@ from src.jobs.argv import compose_argv
 from src.jobs.config import (
     Job,
     add_job,
+    find_entry_name_clash,
     get_by_id,
     job_from_dict,
     kind_config_from_dict,
@@ -346,7 +347,9 @@ async def create_job(request: Request) -> Dict[str, Any]:
 
     cfg = load_jobs()
     job_id = str(body.get("id") or "").strip() or make_job_id(
-        name, existing_ids=[j.id for j in cfg.jobs]
+        name,
+        existing_ids=[j.id for j in cfg.jobs],
+        clashes=lambda candidate: find_entry_name_clash(candidate, (schedule,), cfg.jobs),
     )
     try:
         job = job_from_dict(

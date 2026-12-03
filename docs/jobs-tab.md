@@ -507,7 +507,11 @@ All Jobs-tab schtasks entries live under the `\AppLauncher\` Task Scheduler fold
 
 Sync is idempotent: on every create/edit, the launcher deletes the job's own entries first, then re-creates from the current schedule. Edits never leave stale entries behind. Delete-via-API removes both the registry row and every one of the job's entries.
 
-A job's own entries are `\AppLauncher\<job_id>` and `<job_id>-<number>`, never everything sharing the prefix: `<job_id>-retry` is a different job, and so is `<job_id>-2` when a job carries that id (a duplicate name is suffixed that way). Each entry created, replaced or removed is logged to `webapp/jobs-scheduler.log` ([run troubleshooting](run-troubleshooting.md)).
+A job's own entries are `\AppLauncher\<job_id>` and `<job_id>-<number>`, never everything sharing the prefix: `<job_id>-retry` is a different job, and so is `<job_id>-2` when a job carries that id (a duplicate name is suffixed that way).
+
+No two jobs may claim one entry name, because `schtasks /Create /F` would overwrite the other job's entry without a word. A job claims its id (with or without an entry, since saving or deleting it removes that name) and every slot of its live or paused schedule. A new job's generated id skips past a clash; an explicit `id`, or an edit, that would clash is refused with a message naming the other job.
+
+Each entry created, replaced or removed is logged to `webapp/jobs-scheduler.log` ([run troubleshooting](run-troubleshooting.md)).
 
 The `/TR` (task run) command stored in Task Scheduler is quoted so paths containing spaces survive Task Scheduler's own tokenisation:
 
