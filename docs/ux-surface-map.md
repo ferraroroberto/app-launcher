@@ -1366,6 +1366,7 @@ flowchart LR
   - the job's details and flags
   - Kill stuck run, when a live run is stuck
   - recent runs, each with its output, that can be pinned and re-run
+  - a run that started more than 15 minutes after its fire says how long it waited, and behind which job
   - a Run now button
 - **Does:** Run now runs the job, or opens the run dialog when it takes parameters
 - **Desktop:** docks beside the list instead of covering it

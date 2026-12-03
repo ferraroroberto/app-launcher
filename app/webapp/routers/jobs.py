@@ -66,6 +66,7 @@ from src.jobs.config import (
     update_job,
     validate_kind_shape,
 )
+from src.jobs.coverage_runs import queue_wait_seconds
 from src.jobs.outcome import OUTCOME_DEFERRED
 from src.jobs.preflight import has_errors, preflight
 from src.jobs.run_status import RunStatus, is_active, run_status
@@ -714,6 +715,10 @@ async def get_job_runs(job_id: str) -> Dict[str, Any]:
     if get_by_id(cfg, job_id) is None:
         raise HTTPException(status_code=404, detail=f"unknown job {job_id}")
     runs = await run_on(JOBS_FILES, jobs_mod.list_runs, job_id)
+    for run in runs:
+        waited = queue_wait_seconds(run)
+        if waited is not None:
+            run["wait_seconds"] = waited
     return {"runs": runs}
 
 

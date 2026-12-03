@@ -51,6 +51,23 @@ def parse_stamp(value: Any) -> Optional[datetime]:
         return None
 
 
+def fired_at(record: Dict[str, Any]) -> Optional[datetime]:
+    """When the fire that created this run record happened, or ``None`` without a record.
+
+    The run dir is created at the fire, so its id carries the fire's time;
+    ``started_at`` is restamped when a queued or handed-off run stops waiting,
+    and stands in only for an id that is not a stamp.
+    """
+    started = parse_stamp(record.get("started_at"))
+    if started is None:
+        return None
+    try:
+        # The first 15 characters: a same-second collision appends ``-2``.
+        return datetime.strptime(str(record.get("run_id"))[:15], "%Y%m%dT%H%M%S")
+    except ValueError:
+        return started
+
+
 def runs_dir(job_id: str) -> Path:
     """Where this job's run history lives."""
     return JOBS_RUNS_DIR / job_id

@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import logging
 from datetime import datetime, timedelta
-from typing import List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.jobs import history as jobs_history
 from src.jobs.config import Job
@@ -29,7 +29,7 @@ COVERAGE_WINDOW_DAYS = 3
 # machine waking from sleep can be minutes late.
 MISSED_FIRE_GRACE_SECONDS = 900.0
 # A run may legitimately be stamped slightly *before* its nominal slot
-# (schtasks fires, the executor stamps started_at, clocks round differently).
+# (schtasks fires, the executor stamps the run, clocks round differently).
 MISSED_FIRE_EARLY_TOLERANCE_SECONDS = 90.0
 # A ``minutes`` / ``hourly`` job is silent once this many intervals passed with
 # no run: one is routinely lost to a reboot or a wake from sleep.
@@ -62,6 +62,17 @@ def _no_history_detail() -> str:
             "history are indistinguishable"
         )
     return f"no run history at all under {store} — coverage not established"
+
+
+def queue_wait_seconds(record: Dict[str, Any]) -> Optional[int]:
+    """How long a run waited between its fire and its start, once that wait
+    exceeds :data:`MISSED_FIRE_GRACE_SECONDS`; ``None`` otherwise."""
+    fired = jobs_history.fired_at(record)
+    if fired is None:
+        return None
+    started = jobs_history.parse_stamp(record.get("started_at"))
+    waited = (started - fired).total_seconds()
+    return int(waited) if waited > MISSED_FIRE_GRACE_SECONDS else None
 
 
 def behavioural_coverage(
@@ -98,15 +109,14 @@ def behavioural_coverage(
         window_start = added
 
     runs = jobs_history.list_runs(job.id)  # newest first
-    starts: List[datetime] = []
-    for record in runs:
-        started = jobs_history.parse_stamp(record.get("started_at"))
-        if started is not None:
-            starts.append(started)
+    fired = sorted(
+        stamp for record in runs
+        if (stamp := jobs_history.fired_at(record)) is not None
+    )
     # History is capped, so an absent record older than the oldest retained
     # run proves nothing — it may simply have been pruned.
-    if len(runs) >= jobs_history.MAX_RUNS_PER_JOB and starts:
-        oldest = min(starts)
+    if len(runs) >= jobs_history.MAX_RUNS_PER_JOB and fired:
+        oldest = fired[0]
         if oldest > window_start:
             window_start = oldest
 
@@ -124,12 +134,11 @@ def behavioural_coverage(
         logger.debug(f"coverage for {job.id} not established: {detail}")
         return [], detail
 
-    starts.sort()
     early = timedelta(seconds=MISSED_FIRE_EARLY_TOLERANCE_SECONDS)
     late = timedelta(seconds=grace_seconds)
     missed: List[datetime] = []
     for fire in fires:
-        covered = any(fire - early <= s <= fire + late for s in starts)
+        covered = any(fire - early <= s <= fire + late for s in fired)
         if not covered:
             missed.append(fire)
     return missed, None

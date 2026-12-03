@@ -57,6 +57,7 @@ from src.jobs import (
     new_run_dir,
     new_run_id,
     prune_runs,
+    read_run,
     runs_dir,
     seed_run_meta,
     write_run_json,
@@ -811,10 +812,18 @@ def _write_running_record(
     # The flag is stamped so history shows the 🧪 chip.
     if dry_run:
         run_meta["dry_run"] = True
+    # Read before the write below restamps ``started_at``.
+    admitted = read_run(run_dir)
     write_run_json(run_dir, **run_meta)
     logger.info(
         f"🚀 run-job {job.id} → {run_dir.name} (trigger={args.trigger})"
     )
+    if admitted.get("mutex_blocked_by"):
+        logger.info(
+            f"⏳ run-job {job.id}/{run_dir.name} was held from its fire to {started_at}: "
+            f"Exclusive group {admitted.get('mutex_group')!r} was busy with "
+            f"{admitted['mutex_blocked_by']}"
+        )
 
 
 def _child_env(

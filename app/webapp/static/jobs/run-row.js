@@ -1,5 +1,5 @@
 /* One row of the job sheet's Recent runs list: the run's outcome glyph and
- * its meta line (outcome, age, who fired it, exit code, dry run, who ended
+ * its meta line (outcome, age, a long wait to start, who fired it, exit code, dry run, who ended
  * it, its params), then Pin and, for a job that declares params, Re-run.
  *
  * The sheet (jobs.js) owns what a tap does; it passes `handlers` in, so this
@@ -9,7 +9,7 @@
 import { state } from '../state.js';
 import { escapeHtml } from '../api.js';
 import { fmtAgo } from '../sessions.js';
-import { runOutcome, statusIcon, toEpoch } from './jobs-row.js';
+import { formatDuration, runOutcome, statusIcon, toEpoch } from './jobs-row.js';
 import { icon } from '../_vendored/icons/icons.js';
 
 /* Provenance chip: compact "who fired this" label from the
@@ -61,6 +61,14 @@ function formatRunParams(params) {
   }).join(' ');
 }
 
+// A start that waited past the coverage grace, and what held it. The server
+// sends `wait_seconds` only for such a run.
+function waitedText(r) {
+  if (!r.wait_seconds) return '';
+  return ' · waited ' + formatDuration(r.wait_seconds) +
+    (r.mutex_blocked_by ? ' behind ' + r.mutex_blocked_by : '');
+}
+
 // The run's button: its outcome glyph and meta line; a tap shows its log.
 function runButton(jobId, r, onSelect) {
   const btn = document.createElement('button');
@@ -89,6 +97,7 @@ function runButton(jobId, r, onSelect) {
     outcome === 'unconfirmed' ? 'not confirmed' : (outcome || '?')
   ) +
     (ago ? ' · ' + escapeHtml(ago) + ' ago' : '') +
+    escapeHtml(waitedText(r)) +
     ' · ' + triggerChip(r) + escapeHtml(exitText) +
     (r.dry_run ? ' · ' + icon('flask-conical') + ' dry' : '') +
     endedChip(r) +

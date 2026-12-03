@@ -114,6 +114,14 @@ _JOBS = [
 ]
 
 
+# A run that sat in its Exclusive group before starting.
+_WAITED_RUN = {
+    "run_id": "20260911T030001", "status": "success", "outcome": "success",
+    "started_at": "2026-09-11T03:43:06", "exit_code": 0, "trigger": "scheduled",
+    "wait_seconds": 2585, "mutex_blocked_by": "clean",
+}
+
+
 def _wire(page: Page) -> None:
     page.route(
         re.compile(r".*/api/jobs(\?.*)?$"),
@@ -129,7 +137,7 @@ def _open_jobs(page: Page, base_url: str) -> None:
     page.route(
         re.compile(r".*/api/jobs/[^/]+/runs$"),
         lambda route: route.fulfill(
-            status=200, content_type="application/json", body=_json.dumps({"runs": []})),
+            status=200, content_type="application/json", body=_json.dumps({"runs": [_WAITED_RUN]})),
     )
     page.goto(f"{base_url}/", wait_until="domcontentloaded")
     page.locator("#tabJobs").click()
@@ -254,3 +262,5 @@ def test_terminal_outcomes_render_distinctly(
     meta = authed_page.locator("#jobSheetBody [data-role='job-details']")
     expect(meta).to_contain_text("not confirmed")
     expect(meta).not_to_contain_text("failed")
+    expect(authed_page.locator("#jobSheetBody .jobs-run-meta")).to_contain_text(
+        "waited 43m 5s behind clean")
