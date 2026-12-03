@@ -3,6 +3,7 @@
 /app/tray/watchdog.py
 /app/webapp/serve.py
 /app/webapp/static/_vendored/action-row
+/app/webapp/static/_vendored/auto-update
 /app/webapp/static/_vendored/base
 /app/webapp/static/_vendored/build-watch
 /app/webapp/static/_vendored/button
@@ -23,6 +24,7 @@
 /app/webapp/static/_vendored/row-menu
 /app/webapp/static/_vendored/segmented
 /app/webapp/static/_vendored/select-native
+/app/webapp/static/_vendored/settings-group
 /app/webapp/static/_vendored/sign-in
 /app/webapp/static/_vendored/switch
 /app/webapp/static/_vendored/text-size

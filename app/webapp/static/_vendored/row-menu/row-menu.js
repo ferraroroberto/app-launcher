@@ -49,6 +49,10 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 
 let nextId = 1;
 
+// anchor → what its listeners open. Shared by every controller: an anchor has
+// one menu, and a second pair of listeners would toggle it shut again.
+const wired = new WeakMap();
+
 // The vertical band [lo, hi] (viewport px) an open menu may occupy. The vendored
 // nav's bottom pill (`nav.tabs`, fixed on the phone) caps it from below while
 // it shows. The desktop bar and the wide rail are not fixed to the bottom
@@ -470,20 +474,41 @@ function buildMenu(ctl, rowItems, header) {
   return menu;
 }
 
+// Listen on `anchor` once. The handlers read `wire` when they fire, so a later
+// attach changes what they open without adding a second pair.
+function bindAnchor(anchor, wire) {
+  anchor.addEventListener('click', function () {
+    if (wire.ctl.openKey === wire.key) close(wire.ctl, true);
+    else show(wire.ctl, wire.key, anchor, wire.menu, 0);
+  });
+  anchor.addEventListener('keydown', function (ev) {
+    if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+    ev.preventDefault();
+    show(wire.ctl, wire.key, anchor, wire.menu, ev.key === 'ArrowDown' ? 0 : -1);
+  });
+}
+
+// Point `anchor`'s one pair of listeners at this controller, row and menu.
+function wireAnchor(ctl, key, anchor, menu) {
+  let wire = wired.get(anchor);
+  if (!wire) {
+    wire = {};
+    wired.set(anchor, wire);
+    bindAnchor(anchor, wire);
+  } else if (wire.ctl !== ctl && wire.ctl.openAnchor === anchor) {
+    // The new controller can't see, so would never close, the old one's menu.
+    close(wire.ctl, false);
+  }
+  Object.assign(wire, { ctl: ctl, key: key, menu: menu });
+}
+
 function attach(ctl, key, anchor, rowItems, attachOpts) {
   const menu = buildMenu(ctl, rowItems, attachOpts && attachOpts.header);
+  wireAnchor(ctl, key, anchor, menu);
   anchor.classList.add('row-menu-anchor');
   anchor.setAttribute('aria-haspopup', 'menu');
   anchor.setAttribute('aria-expanded', 'false');
   anchor.setAttribute('aria-controls', menu.id);
-  anchor.addEventListener('click', function () {
-    if (ctl.openKey === key) close(ctl, true);
-    else show(ctl, key, anchor, menu, 0);
-  });
-  anchor.addEventListener('keydown', function (ev) {
-    if (ev.key === 'ArrowDown') { ev.preventDefault(); show(ctl, key, anchor, menu, 0); }
-    else if (ev.key === 'ArrowUp') { ev.preventDefault(); show(ctl, key, anchor, menu, -1); }
-  });
   if (ctl.openKey === key) {
     // The old menu's focus index, kept only if focus was inside it.
     const had = ctl.openMenu ? items(ctl).indexOf(document.activeElement) : -1;

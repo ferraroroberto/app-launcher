@@ -27,7 +27,8 @@ A **Settings row with a switch** that lets an app pull a new version by itself w
 ## Contract
 
 - **Off by default.** The server answers `{"enabled": false}` until it is turned on. Its default store is `settings.json` under the restart `status_dir` (the app's runtime data); an app with its own settings store passes `auto_update=` (any object with `get() -> bool` and `set(bool)`) to `restart_router`. An unreadable setting reads off.
-- **The switch shows what the server kept.** A tap posts `{"enabled": <next>}`; only a `200` with a boolean `enabled` moves the switch. A refused or failed save leaves it where it was and the hint says why ("sign in" for `401`/`403`, otherwise "the app did not accept the change"). The `POST` needs the app's auth and a same-origin `Origin`, like the restart.
+- **The switch shows what the server kept.** A tap posts `{"enabled": <next>}`; only a `200` with a boolean `enabled` moves the switch. A refused or failed save leaves it where it was and the hint says why ("sign in first" for `401`/`403`, otherwise "the app refused it"). The `POST` needs the app's auth and a same-origin `Origin`, like the restart.
+- **A hint is one line.** `.settings-row-hint` ellipsizes, and the text column is about 232px wide at 390px (roughly 38 characters), so every text the row shows stays short: a translation must too.
 - **Hidden without the route.** A failed read (no route, `401`, network) keeps the row hidden, so an app that has not mounted the server half shows nothing.
 - **What it changes.** Only the startup check: with the setting on and the checkout `behind`, the server pulls once at startup and the toast says "Update downloaded · Restart". A dirty, ahead, diverged, other-branch or unknown checkout is never pulled; the toast says why.
 
