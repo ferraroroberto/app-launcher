@@ -114,13 +114,15 @@ def _migration() -> installer_declaration.Migration:
 def test_every_ignored_config_and_state_path_is_carried_over_or_left_behind_by_name() -> None:
     """A state file missing from [install.migrate] is lost by a migration."""
     ignored = [line.strip().rstrip("/") for line in (REPO_ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()]
-    # The gate's own scratch files are never part of an install.
-    paths = [e for e in ignored if e.startswith(("config/", "webapp/")) and not e.startswith("webapp/e2e-")]
+    # The gate's own scratch files are never part of an install. ``.env`` is the one root file that holds state.
+    paths = [e for e in ignored
+             if e == ".env" or (e.startswith(("config/", "webapp/")) and not e.startswith("webapp/e2e-"))]
     mig = _migration()
     assert [p for p in paths if p not in mig.copy and p not in LEFT_BEHIND] == []
+    assert ".env" in mig.secrets
     assert set(mig.secrets) <= set(mig.copy) | {"webapp/certificates/key.pem"}
     playbook = (REPO_ROOT / "docs" / "install.md").read_text(encoding="utf-8")
-    assert [p for p in paths if p.split("/", 1)[1] not in playbook] == []
+    assert [p for p in paths if p.split("/", 1)[-1] not in playbook] == []
 
 
 def test_migration_verify_asks_the_port_this_pc_serves(tmp_path: Path) -> None:
