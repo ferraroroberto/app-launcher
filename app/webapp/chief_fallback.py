@@ -10,11 +10,14 @@ so it rings once with the doorbell's own line. It rings when either holds:
 * a **mailbox event has waited** longer than N minutes, judged by the publish
   time in its file name (a stale claim by its claim time), per fleet-config
   ``docs/chief-mailbox.md``;
-* **worker slots are free while plan rows are queued**: the free count is the
-  worker cap minus the live worker sessions, counted as the chief's own rails
-  count them (alive, not external, not the chief, not a Telegram channel
+* **worker slots are free and a queued plan row could start**: the free count
+  is the worker cap minus the live worker sessions, counted as the chief's own
+  rails count them (alive, not external, not the chief, not a Telegram channel
   session, and under the ``chief`` cap scope only the sessions in the
-  chief-managed registry). A cap of 0 never has a free slot.
+  chief-managed registry). A cap of 0 never has a free slot. Whether a row
+  could start is the chief drain's rule (:mod:`src.chief.startable`): no ring
+  when every row is held or an open ``slots-idle`` ask covers the slot, and a
+  ring when that cannot be established.
 
 It keeps the doorbell's safety: never while the chief is mid-turn, at a
 picker or with a half-typed message in its composer. One exception: a
@@ -53,6 +56,7 @@ from src._json_io import read_json_or
 from src.chief.plan import read_plan_index
 from src.chief.queue_status import QueueStatus, queue_status
 from src.chief.reminders import ReminderCheck
+from src.chief.startable import StartableCheck
 
 logger = logging.getLogger(f"{chief_doorbell.__name__}.fallback")
 
@@ -155,6 +159,8 @@ class Facts:
     free_slots: Optional[int] = None
     #: The chief, read only when a reason to ring exists.
     chief: Optional[Observation] = None
+    #: ``False`` when no queued row can start; ``None`` unknown or not asked.
+    startable: Optional[bool] = None
 
 
 def free_slots(cfg: Any, cards: List[Dict[str, Any]], chief_sid: Optional[str]) -> Optional[int]:
@@ -168,9 +174,12 @@ def free_slots(cfg: Any, cards: List[Dict[str, Any]], chief_sid: Optional[str]) 
     return max(0, int(cfg.chief_worker_cap) - busy_workers(cards, chief_sid, managed))
 
 
-async def observe(cfg: Any, plan: Optional[Dict[str, Any]] = None) -> Facts:
+async def observe(cfg: Any, plan: Optional[Dict[str, Any]] = None,
+                  startable: Optional[StartableCheck] = None) -> Facts:
     """Read the mailbox and the plan, and the chief only when one of them
-    gives a reason to ring, so the steady state reads no sessions."""
+    gives a reason to ring, so the steady state reads no sessions. Whether a
+    queued row can start is asked only when free slots are the sole reason and
+    the chief could be rung."""
     oldest, queued = await asyncio.gather(
         run_on(BOARD_FILES, oldest_pending_age, Path(cfg.chief_inbox_dir),
                int(time.time() * 1000), chief_doorbell.claim_stale_ms(cfg)),
@@ -181,15 +190,22 @@ async def observe(cfg: Any, plan: Optional[Dict[str, Any]] = None) -> Facts:
         return Facts(oldest_age=oldest, queued=queued)
     obs, cards = await chief_doorbell.read_chief(cfg, None)
     slots = None
+    can_start = None
     if obs.blocked is None:
         slots = await run_on(BOARD_FILES, free_slots, cfg, cards, obs.chief_sid)
-    return Facts(oldest_age=oldest, queued=queued, free_slots=slots, chief=obs)
+        mail_waited = oldest is not None and oldest >= period
+        if slots and queued and not mail_waited and obs.idle is True and obs.dirty is not True:
+            check = startable or StartableCheck()
+            can_start = await run_on(OUTBOUND, check.check, str(cfg.fleet_config_dir),
+                                     str(cfg.chief_plan_file), obs.chief_sid, cards)
+    return Facts(oldest_age=oldest, queued=queued, free_slots=slots, chief=obs,
+                 startable=can_start)
 
 
 def _reason(facts: Facts, period: float) -> Optional[str]:
     if facts.oldest_age is not None and facts.oldest_age >= period:
         return f"mailbox event waited {facts.oldest_age / 60:.0f} min"
-    if facts.free_slots and facts.queued:
+    if facts.free_slots and facts.queued and facts.startable is not False:
         return f"{facts.free_slots} free slot(s) while {facts.queued} plan row(s) queued"
     return None
 
@@ -215,7 +231,7 @@ class Fallback:
         obs = facts.chief
         if reason is None or obs is None:
             self._unknown_since = None
-            return "nothing waiting", None
+            return ("no startable row" if facts.startable is False else "nothing waiting"), None
         if obs.blocked:
             return obs.blocked, None
         if obs.idle is not True:
@@ -271,6 +287,7 @@ async def tick_pass(
     skips: Any,
     reminders: ReminderCheck,
     *,
+    startable: Optional[StartableCheck] = None,
     utc_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
 ) -> None:
     """One pass of the loop: one plan read, the fallback ring, then the due
@@ -279,7 +296,8 @@ async def tick_pass(
     if cfg is not None:
         plan = await run_on(BOARD_FILES, read_plan_index, Path(cfg.chief_plan_file))
     try:
-        await tick_once(cfg, check, skips, observe_fn=functools.partial(observe, plan=plan))
+        await tick_once(cfg, check, skips,
+                        observe_fn=functools.partial(observe, plan=plan, startable=startable))
     except Exception:  # noqa: BLE001 — never take the lifespan down
         logger.exception("❌ chief fallback tick failed")
     if plan is None:
@@ -296,9 +314,11 @@ async def tick_forever(app: Any) -> None:
     check = Fallback()
     skips = chief_doorbell.SkipLog("fallback", logger)
     reminders = ReminderCheck()
+    startable = StartableCheck()
     while True:
         try:
-            await tick_pass(getattr(app.state, "webapp_config", None), check, skips, reminders)
+            await tick_pass(getattr(app.state, "webapp_config", None), check, skips, reminders,
+                            startable=startable)
         except Exception:  # noqa: BLE001 — never take the lifespan down
             logger.exception("❌ chief tick failed")
         await asyncio.sleep(30.0)  # TICK_SECONDS, a literal for the request-budget scan
