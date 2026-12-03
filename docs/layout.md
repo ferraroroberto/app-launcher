@@ -97,6 +97,7 @@ app-launcher/
 │   │                           #   live-session enumeration (sessions.py), the drawer's last exchange (exchange.py),
 │   │                           #   the transcript overlay (transcript.py, dispatch_ids.py, transcript_exchange.py)
 │   │                           #   the Done lane's proof reports (proof_reports.py: a read-only view of each repo's `.proof/` store)
+│   │                           #   the check of an unconfirmed message to the chief against its transcript (chief_receipt.py)
 │   │                           #   the owner checks (owner_checks.py: fleet-config's owner_check list, cached, and the Pending / Pause / Close / Problem marks; owner_try.py: an old check's Try quoted from its issue)
 │   │                           #   red GitHub CI per fleet repo (ci_runs.py: one Actions call per repo, cached; ci_nightly.py: the Mac nightly's adopter reds); the viewed Board's single-flight refresh (view_refresh.py)
 │   ├── chief/                  # the fleet chief: identity.py (which live session is the chief), the plan card, its pointer,

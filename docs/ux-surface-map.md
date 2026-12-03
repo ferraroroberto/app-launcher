@@ -1117,7 +1117,10 @@ flowchart LR
   - tap a row's note glyph opens its plan note
   - tap a question opens the answer sheet
   - Retry on a failed sent answer resends that answer alone
-- **States:** a plan with nothing waiting folds to one line
+  - Dismiss removes a message to the chief that never showed up in the chief's chat
+- **States:**
+  - a plan with nothing waiting folds to one line
+  - a message to the chief not confirmed turns done once the chief's chat shows it, else offers Dismiss after ten minutes
 - **Leads to:**
   - [Plan note sheet](#boardplan-note-sheet-plan-note-sheet) (a row's note)
   - [Chief answer sheet](#boardanswer-sheet-chief-answer-sheet) (a question)
@@ -1143,11 +1146,13 @@ flowchart LR
 - **Does:**
   - Done stores the answers at once and the sheet stays open on their rows, asking only what is unanswered; an answer is sent when it is complete
   - Retry on a failed row resends that answer alone, never a second time once it landed
+  - Dismiss removes a message to the chief that never showed up in the chief's chat, and sends nothing
   - Clear all drops every option pick; Pick all recommended puts the recommended ones back
   - Copy puts an owner step's lines on the clipboard, with this PC's fleet root in place of <root>
   - tap a web address in a question or its detail opens it in a new tab
 - **States:**
   - a sent answer is received, working, done, not confirmed or failed with its reason
+  - a message to the chief not confirmed turns done once the chief's chat shows it, else offers Dismiss after ten minutes
   - the card locks only while Done stores the answers
 
 ### `board.claude-turn` Claude's turn card

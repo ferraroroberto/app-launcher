@@ -72,7 +72,8 @@ a.chief-answer-ref::before {
   }
 }
 /* The sent answers (answer-jobs.js): one flat row each, a status glyph, the
-   item and its state in words, a Retry on a failed one. */
+   item and its state in words, a Retry on a failed one, a Dismiss on one that
+   never showed up. */
 .chief-answers-jobs[hidden] { display: none; }
 .answer-jobs { list-style: none; margin: 0 0 8px; padding: 0; }
 .answer-job {
@@ -96,4 +97,4 @@ a.chief-answer-ref::before {
 .answer-job-status { font-size: var(--font-body-sm); color: var(--muted); overflow-wrap: anywhere; }
 .answer-job[data-state="unconfirmed"] .answer-job-status { color: var(--attention-text); }
 .answer-job[data-state="failed"] .answer-job-status { color: var(--danger-text); }
-.answer-job-retry { flex: none; }
+.answer-job-action { flex: none; }

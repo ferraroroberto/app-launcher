@@ -12,7 +12,9 @@ A job's ``state`` is one of:
 * ``done``: the write landed, or the chief's terminal confirmed the message;
 * ``unconfirmed``: sent, but nothing confirmed it landed (the chief's terminal
   did not confirm the submit, or the launcher restarted mid-write); it is
-  never shown as done and never retried, since it may well have landed;
+  never retried, since it may well have landed. A chief send becomes ``done``
+  only once the message is found in the chief's chat
+  (:mod:`src.board.chief_receipt`), and one with no sign of it can be dismissed;
 * ``failed``: the work did not happen; ``reason`` says why, and Retry runs it
   again.
 
@@ -193,6 +195,63 @@ def retry(key: str, path: Optional[Path] = None,
     return dict(job)
 
 
+def note_sent(key: str, sent: Dict[str, Any], path: Optional[Path] = None) -> None:
+    """Keep what job ``key`` is about to send and where to look for it."""
+    target = _target(path)
+    with _lock:
+        jobs = _read(target)
+        job = next((j for j in jobs if j["key"] == key), None)
+        if job is None:
+            return
+        job["sent"] = sent
+        _write(target, jobs, time.time())
+
+
+def settle_unconfirmed(key: str, path: Optional[Path] = None, now: Optional[float] = None,
+                       **changes: Any) -> None:
+    """Apply ``changes`` to job ``key`` while it is still ``unconfirmed``.
+
+    ``updated_at`` moves only with the state, so a check that finds nothing
+    does not keep an old row from expiring.
+    """
+    moment = time.time() if now is None else now
+    target = _target(path)
+    with _lock:
+        jobs = _read(target)
+        job = next((j for j in jobs if j["key"] == key), None)
+        if job is None or job["state"] != UNCONFIRMED:
+            return
+        if changes.get("state", UNCONFIRMED) != UNCONFIRMED:
+            job.pop("dismissible", None)
+            changes["updated_at"] = moment
+        job.update(changes)
+        _write(target, jobs, moment)
+
+
+def dismiss(key: str, path: Optional[Path] = None,
+            now: Optional[float] = None) -> Optional[Dict[str, Any]]:
+    """Drop job ``key`` when its row offers a dismiss; the job as it was, else as it is.
+
+    ``None`` when ``key`` is not on file. A job still on file after this call
+    was not dismissible.
+    """
+    moment = time.time() if now is None else now
+    target = _target(path)
+    with _lock:
+        jobs = _read(target)
+        job = next((j for j in jobs if j["key"] == key), None)
+        if job is None:
+            return None
+        if job["state"] == UNCONFIRMED and job.get("dismissible"):
+            _write(target, [j for j in jobs if j["key"] != key], moment)
+    return dict(job)
+
+
+def chief_sends(path: Optional[Path] = None) -> List[Dict[str, Any]]:
+    """Every chief send on file, with what it sent, oldest first."""
+    return [dict(j) for j in _read(_target(path)) if j["kind"] == CHIEF_SEND]
+
+
 def get(key: str, path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
     """Job ``key`` as on file, or ``None``."""
     return next((dict(j) for j in _read(_target(path)) if j["key"] == key), None)
@@ -222,8 +281,8 @@ def recover(path: Optional[Path] = None, now: Optional[float] = None) -> List[st
 
 
 def public(job: Dict[str, Any]) -> Dict[str, Any]:
-    """A job as the page reads it: everything but its payload."""
-    return {k: v for k, v in job.items() if k != "payload"}
+    """A job as the page reads it: everything but what it sends."""
+    return {k: v for k, v in job.items() if k not in ("payload", "sent")}
 
 
 def snapshot(path: Optional[Path] = None) -> List[Dict[str, Any]]:

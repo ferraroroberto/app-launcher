@@ -6,6 +6,8 @@
                               its message to the chief, reply at once and do
                               the slow work after (Tailscale + passkey)
     POST /api/board/answers/{key}/retry → run a failed answer again
+    POST /api/board/answers/{key}/dismiss → drop the row of a chief message
+                              that never showed up in the chief's chat
 
 The list itself rides ``GET /api/board`` as its ``owner_checks`` section, read
 from :mod:`src.board.owner_checks`'s cache, and the sent answers as its
@@ -19,7 +21,9 @@ through fleet-config's ``owner_check clear``, a Problem as a plain comment.
 Pending, Pause and Close write no GitHub state: a launcher mark, and the sheet's
 message tells the chief.
 Each answer is a job of its own, applied and reported on its own, so one failed
-write never hides the ones that landed.
+write never hides the ones that landed. A chief message its terminal did not
+confirm is looked for in the chief's chat on later Board reads
+(:func:`recheck_chief_sends`).
 """
 
 from __future__ import annotations
@@ -28,15 +32,22 @@ import asyncio
 import logging
 from collections import Counter
 from pathlib import Path
-from typing import Any, Dict, List, Set, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.webapp.route_pools import BOARD_FILES, OUTBOUND, SESSION_HOST, run_on
+from app.webapp.route_pools import (
+    BOARD_FILES,
+    OUTBOUND,
+    SESSION_FILES,
+    SESSION_HOST,
+    run_on,
+)
 from app.webapp.routers._helpers import audit_off_loop, maybe_json
 from app.webapp.routers.board_chief import _live_sessions_with_chief_label
+from app.webapp.routers.session_transcript import history_path
 from src import audit
-from src.board import answer_jobs, ci_dismissed, ci_runs, owner_checks
+from src.board import answer_jobs, chief_receipt, ci_dismissed, ci_runs, owner_checks
 from src.chief import answers as chief_answers
 from src.chief import identity as chief_identity
 from src.clients import github as github_client
@@ -116,6 +127,18 @@ async def post_answer_retry(key: str, request: Request) -> Dict[str, Any]:
         logger.info("ℹ️ Board answer %s (%s) retried", job["label"], key[:8])
         _run_in_background(request.app, [key])
     return {"job": answer_jobs.public(job)}
+
+
+@router.post("/api/board/answers/{key}/dismiss")
+async def post_answer_dismiss(key: str) -> Dict[str, Any]:
+    """Drop the row of a chief message that never showed up (404 unknown, 409 not yet)."""
+    job = await run_on(BOARD_FILES, answer_jobs.dismiss, key)
+    if job is None:
+        raise HTTPException(status_code=404, detail="no such answer")
+    if not (job["state"] == answer_jobs.UNCONFIRMED and job.get("dismissible")):
+        raise HTTPException(status_code=409, detail="that answer cannot be dismissed")
+    logger.info("ℹ️ Board answer %s (%s) dismissed unconfirmed", job["label"], key[:8])
+    return {"dismissed": True, "key": key}
 
 
 def _validated_jobs(body: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -243,7 +266,7 @@ async def _run_job(app: Any, key: str) -> None:
             (answer_jobs.DONE, "", "saved") if result["ok"] else (answer_jobs.FAILED, result["error"], "")
         )
     else:
-        state, reason, detail = await _tell_chief(cfg, job["payload"])
+        state, reason, detail = await _tell_chief(cfg, key, job["payload"])
     await _finish(key, state, reason=reason, detail=detail)
     logger.info("ℹ️ Board answer %s (%s): %s%s", job["label"], key[:8], state, f": {reason}" if reason else "")
 
@@ -294,23 +317,62 @@ async def _await_owner_jobs(keys: List[str]) -> None:
             _SETTLED.pop(k, None)
 
 
-async def _tell_chief(cfg: WebappConfig, payload: Dict[str, Any]) -> Tuple[str, str, str]:
+def _chief_history(
+    live: List[Dict[str, Any]], rows: Dict[str, Any]
+) -> Tuple[Optional[Path], str]:
+    """The running chief's transcript and its flavor; ``None`` when unknown.
+
+    Never raises: not knowing where to look must not stop a send.
+    """
+    chief = chief_identity.find_chief(live)
+    if not chief:
+        return None, "claude"
+    try:
+        path, flavor, _why = history_path(chief, rows, live)
+    except OSError as exc:
+        logger.warning("⚠️ chief chat not located: %s", exc.__class__.__name__)
+        return None, "claude"
+    return path, flavor or "claude"
+
+
+def recheck_chief_sends(
+    live: List[Dict[str, Any]], rows: Dict[str, Any], jobs: List[Dict[str, Any]]
+) -> List[Dict[str, Any]]:
+    """The Board read's jobs, after looking for any unconfirmed chief message.
+
+    Reads nothing when none is waiting. A check that fails leaves the jobs as
+    they were: unconfirmed, never done.
+    """
+    if not chief_receipt.waiting(jobs):
+        return jobs
+    try:
+        chief_receipt.recheck(*_chief_history(live, rows))
+    except Exception:  # noqa: BLE001 — the Board still loads without the check
+        logger.exception("❌ checking unconfirmed chief messages failed")
+        return jobs
+    return answer_jobs.snapshot()
+
+
+async def _tell_chief(cfg: WebappConfig, key: str, payload: Dict[str, Any]) -> Tuple[str, str, str]:
     """Type the message into the running chief; ``(state, reason, detail)``.
 
     Done only when the chief's terminal confirmed the submit; a message typed
-    but not confirmed is ``unconfirmed``, never done and never sent again.
+    but not confirmed is ``unconfirmed``, never sent again, and done only once
+    :mod:`src.board.chief_receipt` finds it in the chief's chat.
     """
     await _await_owner_jobs([line["key"] for line in payload["owner_lines"]])
     text = await run_on(BOARD_FILES, _chief_message, payload)
     if not text:
         return answer_jobs.DONE, "", "nothing to tell the chief: no owner check landed"
-    live, _state, host_error = await _live_sessions_with_chief_label(cfg)
+    live, state, host_error = await _live_sessions_with_chief_label(cfg)
     if host_error:
         return answer_jobs.FAILED, "the session host is unreachable, so the chief was not told", ""
     chief = chief_identity.find_chief(live)
     if not chief:
         return answer_jobs.FAILED, "the chief is not running: start it, then Retry", ""
     sid = str(chief.get("session_id") or "")
+    path, flavor = await run_on(SESSION_FILES, _chief_history, live, state.get("rows") or {})
+    await run_on(BOARD_FILES, chief_receipt.note_sending, key, text, path, flavor)
     try:
         verdict = await run_on(
             SESSION_HOST, session_client.send_input, cfg.session_host_port, sid, text, True,
