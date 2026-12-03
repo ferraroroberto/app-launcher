@@ -141,6 +141,17 @@ let wired = false;
 
 function byId(id) { return document.getElementById(id); }
 
+// The body is as tall as its text, so the sheet is the one thing that scrolls.
+// Collapsing it to measure would move the sheet, so its position is put back.
+function fitBody() {
+  const dialog = byId('proofFixDialog');
+  const text = byId('proofFixBody');
+  const top = dialog.scrollTop;
+  text.style.height = 'auto';
+  text.style.height = (text.scrollHeight + text.offsetHeight - text.clientHeight) + 'px';
+  dialog.scrollTop = top;
+}
+
 async function fileFix(btn) {
   const title = byId('proofFixTitle').value.trim();
   const body = byId('proofFixBody').value.trim();
@@ -166,6 +177,7 @@ function wire() {
   byId('proofFixClose').addEventListener('click', function () { dialog.close(); });
   dialog.addEventListener('click', function (ev) { if (ev.target === dialog) dialog.close(); });
   byId('proofFixFile').addEventListener('click', function () { fileFix(byId('proofFixFile')); });
+  byId('proofFixBody').addEventListener('input', fitBody);
   wired = true;
 }
 
@@ -179,4 +191,5 @@ export function openFixSheet(card) {
   byId('proofFixTitle').value = draft.title;
   byId('proofFixBody').value = draft.body;
   if (!dialog.open) dialog.showModal();
+  fitBody();
 }

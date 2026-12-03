@@ -1237,6 +1237,7 @@ flowchart LR
 - **Reach:** the Done today card on the Board
 - **Holds:**
   - issues closed since local midnight, latest first, each with a PR link and its proof
+  - on a row too narrow for both, the PR and Proof buttons sit under the title
   - under a row with a stored proof, the proof judge's verdict, the screenshot count and matrix, the gate result and the diff size
   - a Show earlier button that reads one more local day per tap, up to seven
 - **Does:** Open proof shows the proof report; Looks fine clears a judged doubt and remembers the owner's call
@@ -1255,6 +1256,7 @@ flowchart LR
 - **Holds:**
   - the repo it files in
   - the issue's title and body, pre-filled from the doubts, to edit
+  - the body box grows with its text, so the sheet is what scrolls
   - a File the issue button, the only way it files
 
 ### `board.drawer` Session drawer

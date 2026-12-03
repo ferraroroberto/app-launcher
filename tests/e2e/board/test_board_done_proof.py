@@ -167,3 +167,32 @@ def test_done_rows_show_proof_no_proof_or_nothing_and_the_judges_verdict(
     authed_page.locator("#htmlViewerClose").click()
     expect(viewer).not_to_be_visible()
     _check_verdicts(authed_page, payload)
+
+
+@pytest.mark.iphone
+@pytest.mark.parametrize("width", [390, 1440])
+def test_done_title_stays_readable_beside_its_chips_and_the_fix_sheet_scrolls_as_one(
+    authed_page: Page, base_url: str, width: int
+) -> None:
+    payload = _board_payload()
+    doubts = [f"{DOUBT}, and again in the long form a judge writes, number {n}" for n in range(6)]
+    payload["columns"]["done"] = [
+        _closed(32, "a long title that names what was changed and why it matters",
+                datetime.now(timezone.utc), proof="available", proof_pr=42, pr=42,
+                pr_url="https://example.invalid/pull/42", verdict=_verdict("doubt", doubts=doubts)),
+    ]
+    _mock_board(authed_page, payload)
+    authed_page.set_viewport_size({"width": width, "height": 844})
+    _open_board(authed_page, base_url)
+    _unfold(authed_page, "boardColDone")
+    row = authed_page.locator("#boardColDone li.board-item")
+    # The title keeps a readable stretch of its one line; the buttons give way.
+    title = stable_eval(row, "li => li.querySelector('.action-row-title').clientWidth")
+    assert title >= 160, f"title is {title}px wide"
+
+    row.locator(".board-verdict-btn", has_text="File a fix").click()
+    text = authed_page.locator("#proofFixBody")
+    expect(text).to_be_visible()
+    # The body is as tall as its text, so the sheet is the one thing that scrolls.
+    hidden = text.evaluate("el => el.scrollHeight - el.clientHeight")
+    assert hidden <= 1, f"{hidden}px of the body scroll inside their own box"
