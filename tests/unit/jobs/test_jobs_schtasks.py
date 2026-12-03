@@ -7,12 +7,16 @@ import subprocess
 from typing import List
 from unittest.mock import MagicMock
 
+import pytest
+
 from src import jobs as jobs_mod
 from src.jobs import schtasks as jobs_schtasks_mod
 from src.jobs import spawn as jobs_spawn_mod
 from src.jobs.config import (
     Job,
+    JobsConfig,
     Schedule,
+    save_jobs,
 )
 
 
@@ -351,6 +355,37 @@ class TestDeleteSchtasks:
         result = jobs_mod.delete_schtasks("ls", runner=runner)
         # Blind fallback: bare task + every daily_times slot variant.
         assert "\\AppLauncher\\ls" in result
+
+    @pytest.mark.parametrize("listing_rc", [0, 1], ids=["listed", "blind"])
+    def test_another_job_sharing_the_prefix_keeps_its_entry(self, listing_rc, caplog):
+        # Saving `nightly` removed `nightly-retry`'s entry, which nothing then
+        # recreated. `nightly-2` is also a Job here, not a slot of `nightly`.
+        save_jobs(JobsConfig(jobs=[Job(id="nightly-2", name="n", script_path="C:\\stub\\n.py")]))
+        base = "\\AppLauncher\\nightly"
+        listing = "".join(f'"{base}{s}","ready","..."\n' for s in ("", "-1", "-2", "-retry"))
+        deletes: List[str] = []
+
+        def runner(argv):
+            if argv[:2] == ["schtasks", "/Query"]:
+                return _mk_completed(stdout=listing, rc=listing_rc)
+            deletes.append(argv[4])
+            return _mk_completed(rc=0)
+
+        with caplog.at_level("INFO", logger=jobs_schtasks_mod.logger.name):
+            jobs_mod.delete_schtasks("nightly", runner=runner)
+        assert {base, f"{base}-1"} <= set(deletes)
+        assert not {f"{base}-2", f"{base}-retry"} & set(deletes)
+        assert f"Task Scheduler entry removed: {base} (job nightly)" in caplog.text
+
+    def test_next_run_ignores_another_jobs_entry(self):
+        listing = (
+            "TaskName: \\AppLauncher\\nightly\nNext Run Time: 2026-06-02 06:00:00\n\n"
+            "TaskName: \\AppLauncher\\nightly-retry\nNext Run Time: 2026-06-01 12:00:00\n\n"
+        )
+        jobs_schtasks_mod.invalidate_next_run_cache()
+        got = jobs_mod.query_next_run("nightly", runner=lambda argv: _mk_completed(stdout=listing))
+        jobs_schtasks_mod.invalidate_next_run_cache()
+        assert got == "2026-06-02 06:00:00"
 
 
 class TestBulkParser:

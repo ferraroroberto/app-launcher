@@ -42,6 +42,10 @@ _DOORBELL_LOG_PATH = (
     Path(__file__).resolve().parent.parent.parent / "webapp" / "chief-doorbell.log"
 )
 
+_SCHEDULER_LOG_PATH = (
+    Path(__file__).resolve().parent.parent.parent / "webapp" / "jobs-scheduler.log"
+)
+
 _WARNINGS_LOG_PATH = (
     Path(__file__).resolve().parent.parent.parent / "webapp" / "webapp-warnings.log"
 )
@@ -122,6 +126,14 @@ def ensure_doorbell_log_handler(target: logging.Logger) -> None:
     ``webapp/chief-doorbell.log`` at INFO, for the same reason as the
     autostart log: under the tray's ``pythonw`` they would otherwise vanish."""
     ensure_file_log_handler(_DOORBELL_LOG_PATH, target)
+
+
+def ensure_scheduler_log_handler() -> None:
+    """Persist every Task Scheduler entry created, replaced or removed to
+    ``webapp/jobs-scheduler.log``, from the webapp's saves and the executor's
+    one-shot cleanup alike. A lost entry shows only when its Job stops firing,
+    so the line has to outlive the process and Windows' own event log."""
+    ensure_file_log_handler(_SCHEDULER_LOG_PATH, logging.getLogger("src.jobs.schtasks"))
 
 
 def ensure_warning_log_handler() -> None:
