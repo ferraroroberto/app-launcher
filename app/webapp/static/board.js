@@ -84,19 +84,19 @@ import { ClaimState, claimState } from './board/claim-state.js';
 import { pollIdeas, renderIdeas, wireIdeas } from './board/ideas-card.js';
 import { pollJournal, wireJournal } from './board/chief-journal.js';
 import { syncFoldAll, wireFoldAll } from './board/fold-all.js';
+import { pollWorktrees } from './board/worktrees-card.js';
 import { singleFlight } from './_vendored/poll/poll.js';
 import { budgetedJsonApi } from './board/board-read.js';
 import {
   bucketChipEls, bucketNodes, hasBuckets, notPlannedCount,
 } from './board/backlog-buckets.js';
 
-// `gh` marks where a column's cards come from: 'all' columns are
-// GitHub-only, so before the cache is loaded their count is unknown, never
-// zero; 'part' (PRs and jobs) mixes open PRs with job cards, whose count
-// stays real. `live` columns are built from the session-host list, so an
-// unreachable session-host makes them unknown too. Lane order:
-// Backlog, (the chief's plan,) Claude's turn, Your turn, PRs and jobs, Done
-// today. Each empty-state glyph is the lane's own icon.
+// `gh` marks where a column's cards come from: 'all' columns are GitHub-only,
+// so before the cache is loaded their count is unknown, never zero; 'part'
+// (PRs and jobs) mixes open PRs with job cards, whose count stays real.
+// `live` columns come from the session-host list, unknown when it is
+// unreachable. Lanes: Backlog, (the chief's plan,) Claude's turn, Your turn,
+// PRs and jobs, Done today. Each empty-state glyph is the lane's own icon.
 const COLUMNS = [
   // Each empty lane says why, and its empty state carries the one control
   // that fills it (as a button): Refresh for the
@@ -866,6 +866,7 @@ async function readBoard() {
   saveSnapshot('board', { board: board, plan: plan });
   pollIdeas();
   pollJournal();
+  pollWorktrees();
 }
 
 function showBoard(board, plan, fetchedAt) {

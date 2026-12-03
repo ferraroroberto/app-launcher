@@ -148,7 +148,7 @@ surfaces:
     title: Confirm dialog
     root: data-surface
     reach:
-      - "a destructive or sensitive action asks through it: removing an app, a job, a passkey or an inspiration entry, stopping a running app or a listener, killing a stuck run, deleting a conversation or a log, restarting a process, a bot or the chief, running a job that requires confirmation, pulling before launching on a repo that is behind, sending a message that is already queued, discarding a project's changes (the sheet names the files and any live session in that folder)"
+      - "a destructive or sensitive action asks through it: removing an app, a job, a passkey or an inspiration entry, stopping a running app or a listener, killing a stuck run, deleting a conversation or a log, restarting a process, a bot or the chief, running a job that requires confirmation, pulling before launching on a repo that is behind, sending a message that is already queued, discarding a project's changes (the sheet names the files and any live session in that folder), removing a leftover worktree (the sheet names what is lost)"
       - stopping an ordinary session does not ask; only the chief and a Telegram session do
     holds:
       - a title and message worded for the action
@@ -539,6 +539,7 @@ surfaces:
     reach:
       - Project menu › Show changes
       - Session menu › Changed files
+      - Board › Leftover worktrees › See changes
     holds:
       - a bar with the title, Refresh and Close, and on a project with changes a Discard all kebab
       - a search field
@@ -1035,6 +1036,8 @@ surfaces:
         via: Claude's turn
       - to: board.ideas
         via: Ideas
+      - to: board.worktrees
+        via: Leftover worktrees
       - to: board.your-turn
         via: Your turn
       - to: board.prs-jobs
@@ -1200,6 +1203,29 @@ surfaces:
     links:
       - to: board.drawer
         via: row tap
+
+  - id: board.worktrees
+    area: board
+    title: Leftover worktrees card
+    root: data-surface
+    reach:
+      - the card is on the installed launcher's Board; a worktree or gate instance never sweeps and has none
+    holds:
+      - a count, and a line saying finished ones are removed automatically when a lane closes
+      - each leftover with its repo and issue, what it holds and why it is still there, an Unknown chip when the sweep could not judge it
+      - See changes, Keep and Remove on each row
+    does:
+      - See changes opens its changed files, read-only
+      - Keep hides the row until the worktree changes
+      - Remove asks again, naming what is lost, then removes it through fleet-config's safe helper
+    states:
+      - not checked yet, unavailable and unknown show a dash and say why, never zero
+      - a tree that changed or is in use is not removed, and a toast says why
+    links:
+      - to: code.changes-overlay
+        via: See changes
+      - to: chrome.confirm
+        via: Remove
 
   - id: board.ideas
     area: board

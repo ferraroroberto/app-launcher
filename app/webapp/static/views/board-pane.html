@@ -169,6 +169,23 @@
               <p class="board-ideas-line muted small" hidden></p>
             </div>
           </details>
+          <!-- Leftover worktrees (board/worktrees-card.js): lane trees that
+               still hold work. Hidden on an instance that never sweeps. -->
+          <details id="boardWorktrees" class="card card--collapsible board-worktrees" data-surface="board.worktrees" hidden>
+            <summary data-track="board.fold-worktrees" class="collapse-summary">
+              <span class="collapse-main">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"></use></svg>
+                <h3 class="collapse-title">Leftover worktrees</h3>
+                <span class="collapse-count board-worktrees-count"></span>
+              </span>
+              <span class="collapse-chevron" aria-hidden="true">›</span>
+            </summary>
+            <div class="collapse-body">
+              <p class="board-worktrees-note muted small">Finished ones are removed automatically when a lane closes.</p>
+              <ul class="board-worktrees-list"></ul>
+              <p class="board-worktrees-line muted small" hidden></p>
+            </div>
+          </details>
         </div>
         <details id="boardColYours" class="card card--collapsible board-col" data-surface="board.your-turn" data-col="your_turn" open>
           <summary data-track="board.fold-your-turn" class="collapse-summary">

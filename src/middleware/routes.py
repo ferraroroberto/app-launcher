@@ -229,6 +229,12 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "the owner's own gh account, and types into the chief's PTY.",
     ),
     (
+        lambda p: p.startswith("/api/board/worktrees/") and p.endswith(("/keep", "/remove")),
+        "passkey",
+        "Board leftover worktrees: Remove deletes a working tree and its "
+        "uncommitted work, Keep hides it from that decision.",
+    ),
+    (
         lambda p: p.startswith("/api/board/chief/") or p == "/api/board/chief-plan/prune",
         "passkey",
         "Fleet chief (#245): ensure spawns + types into a PTY, settings steer "

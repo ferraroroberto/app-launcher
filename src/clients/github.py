@@ -697,6 +697,17 @@ def issue_body(owner: str, repo: str, number: int) -> str:
     return str(data.get("body") or "")
 
 
+def issue_state(owner: str, repo: str, number: int) -> Tuple[str, Optional[str]]:
+    """``(open|closed, closedAt)`` of ``owner/repo#number``; :class:`GhError` when unread."""
+    out = _run_gh(["issue", "view", str(number), "--repo", f"{owner}/{repo}", "--json", "state,closedAt"])
+    try:
+        data = json.loads(out or "{}")
+        state = str(data["state"]).lower()
+    except (ValueError, KeyError, TypeError) as exc:
+        raise GhError(f"gh issue view printed no state: {exc}") from exc
+    return state, data.get("closedAt")
+
+
 def pr_facts(owner: str, repo: str, number: int) -> Dict[str, Any]:
     """``additions``, ``deletions`` and ``body`` of PR ``owner/repo#number``; :class:`GhError` when it did not read."""
     out = _run_gh(["pr", "view", str(number), "--repo", f"{owner}/{repo}",

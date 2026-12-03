@@ -29,6 +29,7 @@ from app.webapp import (
     loop_lag,
     quota_cache,
     relay_idle_close,
+    worktree_sweep,
 )
 from app.webapp.observability import (
     ensure_autostart_log_handler,
@@ -74,6 +75,7 @@ from app.webapp.routers import (
     sessions,
     tokens,
     webauthn,
+    worktrees,
 )
 from app.webapp.routers._helpers import PROJECT_ROOT, STATIC_DIR
 from app.webapp.static_trim import trim_js
@@ -589,6 +591,9 @@ def _canonical_loops(app: FastAPI) -> List[asyncio.Task]:
     # Always started: it reads each bot's idle_close_minutes every tick and
     # touches only what the relay reopened, so a settings save applies live.
     tasks.append(asyncio.create_task(relay_idle_close.tick_forever(app)))
+    # A lane that ended or an issue that closed removes its finished worktree.
+    # Canonical only: a gate or worktree webapp never touches a real tree.
+    tasks.append(asyncio.create_task(worktree_sweep.tick_forever(app)))
     # A running bot whose plugin server is gone is restarted once, then
     # flagged for the owner. Touches only sessions that are already running.
     # Listener-owner only, like the autostart: two webapp processes must not
@@ -695,6 +700,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(progress.router)
     app.include_router(documents.router)
     app.include_router(data_structure.router)
+    app.include_router(worktrees.router)
     app.include_router(tokens.router)
     app.include_router(apps_perf.router)
     app.include_router(apps.router)
