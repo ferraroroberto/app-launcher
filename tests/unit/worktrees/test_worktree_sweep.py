@@ -8,6 +8,7 @@ a throwaway repository.
 from __future__ import annotations
 
 import logging
+import re
 import subprocess
 from pathlib import Path
 from types import SimpleNamespace
@@ -54,6 +55,9 @@ class _Contract:
         (path / ".git").unlink()
         path.rmdir()
         return 0
+
+    def removable(self, name):
+        return "-wt-" in name
 
     def parse_name(self, name):
         repo, _, number = name.rpartition("-wt-")
@@ -111,6 +115,21 @@ def test_a_pass_that_cannot_run_is_never_zero_leftovers(rig, error, state):
     sweep.run_pass(SETTINGS, lambda: [], apply=True)
     assert sweep.section()["state"] == state
     assert sweep.section()["reason"]
+
+
+def test_any_sibling_worktree_name_can_be_removed(tmp_path):
+    """The safe helper takes ``<repo>-wt-<anything>``, not only an issue number."""
+    contract = SweepContract(SimpleNamespace(
+        WORKTREE_RE=re.compile(r"^(?P<repo>.+)-wt-(?P<number>\d+)$"), WT_SEP="-wt-",
+        HAS_WORK="has-work", UNKNOWN="unknown",
+    ), None, None)
+    findings = [_finding(tmp_path, n, "has-work") for n in ("demo-wt-revendor-abc", "scratch")]
+    contract.scan = lambda root, cards: findings
+    sweep = WorktreeSweep(
+        load=lambda _dir: contract, facts=lambda _path: _FACTS, keeps_file=tmp_path / "keeps.json")
+    sweep.run_pass(SETTINGS, lambda: [], apply=False)
+    assert [(r["name"], r["can_remove"]) for r in sweep.section()["items"]] == [
+        ("demo-wt-revendor-abc", True), ("scratch", False)]
 
 
 def test_a_missing_fleet_config_is_unavailable(tmp_path):

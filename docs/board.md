@@ -337,7 +337,7 @@ A lane builds in a `<repo>-wt-<N>` worktree, and that folder can outlive the lan
 
 - **See changes** opens the Changed files overlay on that tree, read-only. It lists uncommitted changes; commits are counted on the card, not shown there.
 - **Keep** hides the row until the tree changes: its HEAD, branch, status list or a changed file's size or time (`webapp/worktree-keeps.json`).
-- **Remove** asks again, naming the uncommitted files that are lost and the unpushed commits that stay only on the local branch. It is refused when the tree changed since it was drawn, when a session, marker or process holds it, when that cannot be established, and for a worktree not named `<repo>-wt-<N>`.
+- **Remove** asks again, naming the uncommitted files that are lost and the unpushed commits that stay only on the local branch. It is refused when the tree changed since it was drawn, when a session, marker or process holds it, when that cannot be established, and for a worktree not named `<repo>-wt-*` (the safe helper's own rule).
 
 The card reads `GET /api/board/worktrees` after a Board read, at most every 15 s; that only copies the last pass from memory. Keep and Remove are passkey-gated (`POST /api/board/worktrees/{id}/keep` and `/remove`); the list and a row's `changes` reads take the bearer token, like the Coding tab's. The routes live in `app/webapp/routers/worktrees/`.
 
