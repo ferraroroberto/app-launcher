@@ -600,6 +600,10 @@ def _cleanup_once_schedule(job: Job, args: argparse.Namespace) -> None:
     ):
         return
     try:
+        # The executor runs under pythonw, so the removal needs its own file.
+        from app.webapp.observability import ensure_scheduler_log_handler
+
+        ensure_scheduler_log_handler()
         delete_schtasks(job.id)
         # Mutate the registry so the row stops showing "once …"
         # and surfaces as a plain manual job. Under the shared

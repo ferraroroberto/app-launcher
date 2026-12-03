@@ -191,7 +191,7 @@ A job opts out with `"session_less": true`:
 
 Capability is not in question: a probe ran a real S4U token on this host and got 12/12 — same SID, `SessionId=0`, both backup destinations writable, loopback hub and outbound HTTPS reachable, `gh`'s Credential-Manager token still resolving, and headless `claude -p` working. The one measured delta is a shorter `PATH` (1429 vs 1701 chars), harmless while every job invokes absolute interpreter paths per the fleet convention — but worth a glance for a job that depends on a tool only present on the interactive `PATH`.
 
-The registration command is generated for you: `GET /api/jobs` returns it as `registration_command` on any session-less row (`null` on every other job), built from the job's own schedule by `src.jobs.schtasks.registration_script`. Paste it into an **elevated** PowerShell. It fans out `daily_times` into the same `…-1`/`…-2` task names the rest of the app expects, and re-applies the fleet-wide on-battery/`StartWhenAvailable` settings, because `Register-ScheduledTask` replaces the whole settings object instead of merging into it. Each trigger's `StartBoundary` is rewritten as an offset-free local timestamp before registering, because `New-ScheduledTaskTrigger` stamps an absolute UTC instant that would otherwise leave the job an hour off after a daylight-saving change.
+The registration command is generated for you: `GET /api/jobs` returns it as `registration_command` on any session-less row (`null` on every other job), built from the job's own schedule by `src.jobs.session_less_registration.registration_script`. Paste it into an **elevated** PowerShell. It fans out `daily_times` into the same `…-1`/`…-2` task names the rest of the app expects, and re-applies the fleet-wide on-battery/`StartWhenAvailable` settings, because `Register-ScheduledTask` replaces the whole settings object instead of merging into it. Each trigger's `StartBoundary` is rewritten as an offset-free local timestamp before registering, because `New-ScheduledTaskTrigger` stamps an absolute UTC instant that would otherwise leave the job an hour off after a daylight-saving change.
 
 **Whether the entry actually carries that principal is checked, not assumed.** The missed-fire coverage scan reads `Logon Mode` out of the bulk `schtasks /Query /FO LIST /V` it already pays for, and reports a `principal_interactive` problem for a session-less job whose entry is still `Interactive only` — the failure mode where everything looks healthy (entry present, enabled, next-run populated) and nothing runs while logged out. An unreadable `Logon Mode` yields `unknown`, never a confident pass.
 
@@ -505,7 +505,9 @@ All Jobs-tab schtasks entries live under the `\AppLauncher\` Task Scheduler fold
 - Single-task schedules → `\AppLauncher\<job_id>`
 - `daily_times` → `\AppLauncher\<job_id>-1`, `-2`, … (one per HH:MM)
 
-Sync is idempotent: on every create/edit, the launcher deletes every existing `\AppLauncher\<job_id>*` task first, then re-creates from the current schedule. Edits never leave stale entries behind. Delete-via-API removes both the registry row and every matching schtasks entry.
+Sync is idempotent: on every create/edit, the launcher deletes the job's own entries first, then re-creates from the current schedule. Edits never leave stale entries behind. Delete-via-API removes both the registry row and every one of the job's entries.
+
+A job's own entries are `\AppLauncher\<job_id>` and `<job_id>-<number>`, never everything sharing the prefix: `<job_id>-retry` is a different job, and so is `<job_id>-2` when a job carries that id (a duplicate name is suffixed that way). Each entry created, replaced or removed is logged to `webapp/jobs-scheduler.log` ([run troubleshooting](run-troubleshooting.md)).
 
 The `/TR` (task run) command stored in Task Scheduler is quoted so paths containing spaces survive Task Scheduler's own tokenisation:
 

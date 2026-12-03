@@ -19,7 +19,7 @@ import pytest
 from src import jobs as jobs_mod
 from src.jobs import coverage as jobs_coverage
 from src.jobs import schtasks as jobs_schtasks
-from src.jobs import schtasks_xml
+from src.jobs import schtasks_xml, session_less_registration
 from src.jobs.config import Job, Schedule
 
 _TASK = "\\AppLauncher\\backup"
@@ -56,10 +56,10 @@ def test_every_registered_trigger_is_normalised_to_local_time(schedule):
     for i in registrations:
         # The offset-free assignment sits directly between building the
         # trigger and registering it, and the registration reuses that object.
-        assert lines[i - 1] == jobs_schtasks._PS_LOCAL_START_BOUNDARY
+        assert lines[i - 1] == session_less_registration._PS_LOCAL_START_BOUNDARY
         assert lines[i - 2].startswith("$trigger = New-ScheduledTaskTrigger")
         assert "-Trigger $trigger " in lines[i]
-    assert "'yyyy-MM-ddTHH:mm:ss'" in jobs_schtasks._PS_LOCAL_START_BOUNDARY
+    assert "'yyyy-MM-ddTHH:mm:ss'" in session_less_registration._PS_LOCAL_START_BOUNDARY
 
 
 _XML = """\

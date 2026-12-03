@@ -438,7 +438,7 @@ class Job:
     # (proven non-elevated — every route to an S4U principal returns
     # ``Access is denied``, including the create-then-``Set-ScheduledTask``
     # patch that works for *Settings*). See
-    # ``src.jobs.schtasks.registration_script`` for the command that registers
+    # ``src.jobs.session_less_registration`` for the command that registers
     # it and ``sync_schtasks`` for the hands-off rule.
     #
     # Mutually exclusive with ``visible``: an S4U task runs in session 0 with
