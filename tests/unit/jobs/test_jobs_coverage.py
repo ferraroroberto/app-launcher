@@ -20,10 +20,10 @@ import pytest
 
 from src import jobs as jobs_mod
 from src.jobs import coverage as cov
+from src.jobs import coverage_runs
 from src.jobs import history as jobs_history_mod
 from src.jobs import schtasks as jobs_schtasks_mod
 from src.jobs.config import Job, Schedule
-from src.jobs import coverage_runs
 
 NOW = datetime(2026, 8, 1, 12, 0, 0)
 

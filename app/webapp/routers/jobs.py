@@ -46,7 +46,6 @@ from app.webapp.routers.jobs_run import (
 )
 from src import jobs as jobs_mod
 from src.diagnostics import kill_process_tree
-from src.jobs.coverage_runs import queue_wait_seconds
 from src.jobs import dismissed as jobs_dismissed
 from src.jobs import index as jobs_index
 from src.jobs import snapshot as jobs_snapshot
@@ -67,6 +66,7 @@ from src.jobs.config import (
     update_job,
     validate_kind_shape,
 )
+from src.jobs.coverage_runs import queue_wait_seconds
 from src.jobs.outcome import OUTCOME_DEFERRED
 from src.jobs.preflight import has_errors, preflight
 from src.jobs.run_status import RunStatus, is_active, run_status

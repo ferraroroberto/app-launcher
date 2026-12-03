@@ -114,7 +114,7 @@ _JOBS = [
 ]
 
 
-# A run that sat in its Exclusive group before starting (#2833).
+# A run that sat in its Exclusive group before starting.
 _WAITED_RUN = {
     "run_id": "20260911T030001", "status": "success", "outcome": "success",
     "started_at": "2026-09-11T03:43:06", "exit_code": 0, "trigger": "scheduled",
