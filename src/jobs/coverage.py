@@ -38,7 +38,9 @@ normal week"), all enforced in :func:`behavioural_coverage` /
   counts: no run for :data:`~src.jobs.coverage_runs.FREQUENT_MISSED_INTERVALS` intervals plus the
   grace, and no run still in progress.
 * A slot only counts as missed once it is ``MISSED_FIRE_GRACE_SECONDS`` past
-  — Task Scheduler starts late, and a run that started is a run that fired.
+  — Task Scheduler starts late. A run record is created at the fire, so its
+  creation time (the run id) is what covers the slot, however long the run
+  then waited before starting.
 * **Any** run record near the slot counts as a fire, whatever its status —
   including ``skipped`` (a cooldown no-op *did* fire, it just declined to do
   work) and a manual run that happened to cover the slot.

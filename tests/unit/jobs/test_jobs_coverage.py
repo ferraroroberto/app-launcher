@@ -23,6 +23,7 @@ from src.jobs import coverage as cov
 from src.jobs import history as jobs_history_mod
 from src.jobs import schtasks as jobs_schtasks_mod
 from src.jobs.config import Job, Schedule
+from src.jobs import coverage_runs
 
 NOW = datetime(2026, 8, 1, 12, 0, 0)
 
@@ -190,6 +191,37 @@ class TestMissedFires:
                 started_at=f"2026-0{month}-{day:02d}T09:12:00", status="success",
             )
         assert cov.behavioural_coverage(job, now=NOW)[0] == []
+
+    def test_run_that_waited_before_starting_covers_its_slot(self, runs_root):
+        """The record is created at the fire; a queued run is stamped
+        ``started_at`` only when it leaves the queue."""
+        job = _daily_job()
+        for stamp in ("2026-07-30", "2026-07-31", "2026-08-01"):
+            _seed_run(
+                runs_root, "demo", stamp.replace("-", "") + "T090002",
+                started_at=f"{stamp}T09:40:00", status="success",
+            )
+        assert cov.behavioural_coverage(job, now=NOW)[0] == []
+
+    def test_only_a_wait_past_the_grace_is_reported(self):
+        record = {"run_id": "20260801T090002-2", "started_at": "2026-08-01T09:40:02"}
+        assert coverage_runs.queue_wait_seconds(record) == 2400
+        assert coverage_runs.queue_wait_seconds({**record, "started_at": "2026-08-01T09:10:00"}) is None
+        assert coverage_runs.queue_wait_seconds({"run_id": "20260801T090002"}) is None
+
+    def test_slot_with_only_an_unreadable_record_is_missed(self, runs_root):
+        """A run directory with no ``run.json`` is not a run record."""
+        job = _daily_job()
+        for stamp in ("2026-07-30", "2026-07-31"):
+            _seed_run(
+                runs_root, "demo", stamp.replace("-", "") + "T090001",
+                started_at=f"{stamp}T09:00:01", status="success",
+            )
+        (runs_root / "demo" / "20260801T090001").mkdir()
+        missed = cov.behavioural_coverage(job, now=NOW)[0]
+        assert [m.isoformat(timespec="minutes") for m in missed] == [
+            "2026-08-01T09:00",
+        ]
 
     def test_skipped_run_counts_as_fired(self, runs_root):
         """A cooldown-skipped run *did* fire; it just declined to do work."""
