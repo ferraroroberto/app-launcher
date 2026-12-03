@@ -697,6 +697,23 @@ def issue_body(owner: str, repo: str, number: int) -> str:
     return str(data.get("body") or "")
 
 
+def pr_facts(owner: str, repo: str, number: int) -> Dict[str, Any]:
+    """``additions``, ``deletions`` and ``body`` of PR ``owner/repo#number``; :class:`GhError` when it did not read."""
+    out = _run_gh(["pr", "view", str(number), "--repo", f"{owner}/{repo}",
+                   "--json", "additions,deletions,body"])
+    try:
+        data = json.loads(out or "{}")
+    except ValueError as exc:
+        raise GhError(f"gh returned unparseable JSON: {exc}") from exc
+    if not isinstance(data, dict):
+        raise GhError("gh pr view printed no object")
+    return {
+        "additions": data.get("additions") if isinstance(data.get("additions"), int) else None,
+        "deletions": data.get("deletions") if isinstance(data.get("deletions"), int) else None,
+        "body": str(data.get("body") or ""),
+    }
+
+
 def issue_title(owner: str, repo: str, number: int, *, timeout: float = 4.0) -> str:
     """The title of issue or pull request ``owner/repo#number`` (the API serves a
     PR under its issue number); :class:`GhError` when it did not read."""

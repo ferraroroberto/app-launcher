@@ -214,7 +214,8 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         lambda p: p.startswith("/api/board/proof/"),
         "passkey",
         "Board Done proof chip: a merged UI PR's walkthrough, real-app screenshots "
-        "read from the machine-local store: the transcript's own sensitivity.",
+        "read from the machine-local store: the transcript's own sensitivity; "
+        "and the owner's Looks fine on the proof judge's doubt.",
     ),
     (
         lambda p: p == "/api/board/issues/start",

@@ -1,7 +1,8 @@
-"""Done lane actions: the per-repo .proof store, the closing-PR link and GET /api/board/proof."""
+"""Done lane actions: the per-repo .proof store, the closing-PR link, GET /api/board/proof and the proof judge."""
 
 from __future__ import annotations
 
+import base64
 import json
 import subprocess
 from datetime import date
@@ -9,8 +10,9 @@ from pathlib import Path
 
 import pytest
 
-from src.board import proof_reports
+from src.board import proof_judge, proof_reports, proof_verdicts, view_refresh
 from src.clients import github as github_client
+from src.clients import llm
 
 REPORT = "<!doctype html><html><body><h1>walkthrough</h1></body></html>"
 
@@ -297,3 +299,190 @@ def test_a_failed_lookup_leaves_the_pr_slot_empty(monkeypatch):
     _gh_with_lookup(monkeypatch, issues=[_issue(5)], graphql=None)
     (card,) = github_client.search_done_on("o", date(2026, 7, 1))
     assert (card["pr"], card["pr_url"], card["not_planned"]) == (None, "", False)
+
+
+# --- The proof judge and its verdicts -----------------------------------------
+
+PNG = base64.b64encode(b"\x89PNG\r\n\x1a\nfake").decode()
+JUDGED_ISSUE = "## What\n\n- [ ] not a criterion\n\n## Acceptance criteria\n\n- [ ] Toast shows\n- [x] Row has a button\n"
+
+
+def _page(legs=("phone · light", "desktop · dark")):
+    """A report shaped like fleet-config's ui_proof page: one criterion section, before/after per leg."""
+    pairs = "".join(
+        f'<h3>{leg}</h3><div class="pair"><figure><img alt="before" src="data:image/png;base64,{PNG}">'
+        f'</figure><figure><img alt="after" src="data:image/png;base64,{PNG}"></figure></div>'
+        for leg in legs)
+    return (f"<!doctype html><html><body><main><h1>Toast change</h1><p class=\"ok\">Layout lint: clean</p>"
+            f"<section><h2>The toast shows</h2>{pairs}</section></main></body></html>")
+
+
+@pytest.fixture
+def judged_store(store, monkeypatch):
+    """demo-app#21 holds a two-leg report; gh answers the PR and the issue."""
+    _write_proof(Path(store), "demo-app", 21, _page())
+    monkeypatch.setattr(github_client, "pr_facts", lambda owner, repo, pr: {
+        "additions": 188, "deletions": 4, "body": "x\n`GATE-RESULT: PASS`\nCloses #5"})
+    monkeypatch.setattr(github_client, "issue_body", lambda owner, repo, n: JUDGED_ISSUE)
+    return store
+
+
+def _ask(reply):
+    calls = []
+
+    def ask(*args, **kwargs):
+        calls.append((args, kwargs))
+        if isinstance(reply, Exception):
+            raise reply
+        return reply
+    return ask, calls
+
+
+def _judge(store, ask):
+    return proof_judge.judge("me", store, "http://hub", "demo-app", 5, 21, ask=ask)
+
+
+def test_the_report_parser_reads_screenshots_and_their_legs():
+    report = proof_judge.parse_report(_page())
+    assert report.title == "Toast change"
+    assert [(s.phase, s.leg) for s in report.shots] == [
+        ("before", "phone light"), ("after", "phone light"),
+        ("before", "desktop dark"), ("after", "desktop dark")]
+    assert {s.section for s in report.shots} == {"The toast shows"}
+    assert proof_judge.matrix(report.shots) == "phone and desktop, light and dark"
+
+
+def test_criteria_come_from_the_acceptance_checklist_and_gate_from_the_pr_body():
+    assert proof_judge.acceptance_criteria(JUDGED_ISSUE) == ["Toast shows", "Row has a button"]
+    assert proof_judge.acceptance_criteria("- [ ] only one") == ["only one"]
+    assert proof_judge.gate_result("GATE-RESULT: fail") == "FAIL"
+    assert proof_judge.gate_result("no line") is None
+
+
+def test_a_clean_reply_is_ok_with_the_facts_read(judged_store):
+    ask, calls = _ask('```json\n{"criteria": [{"criterion": "Toast shows", "met": true},'
+                      ' {"criterion": "docs", "met": null}], "doubts": [], "summary": "Matches."}\n```')
+    verdict = _judge(judged_store, ask)
+    assert verdict["state"] == "ok"
+    assert (verdict["criteria_met"], verdict["criteria_total"], verdict["summary"]) == (1, 1, "Matches.")
+    assert (verdict["shots"], verdict["gate"], verdict["additions"], verdict["deletions"]) == (4, "PASS", 188, 4)
+    (args, kwargs), = calls
+    # Only the after screenshots go to the model, through the image-capable route.
+    assert args[1] == proof_judge.JUDGE_MODEL and args[4] == [PNG, PNG]
+    assert "- Toast shows" in args[3] and "not a criterion" not in args[3]
+
+
+def test_a_doubt_or_an_unmet_criterion_is_a_doubt(judged_store):
+    ask, _ = _ask('{"criteria": [{"criterion": "Toast shows", "met": false, "note": "absent"}],'
+                  ' "doubts": ["Faint fragment on the phone shot"], "summary": "s"}')
+    verdict = _judge(judged_store, ask)
+    assert verdict["state"] == "doubt"
+    assert verdict["doubts"] == ["Faint fragment on the phone shot", "Not met: Toast shows (absent)"]
+
+
+@pytest.mark.parametrize("reply, reason", [
+    (llm.LlmError("local-llm-hub unreachable", status=503), "the model hub did not answer (unreachable)"),
+    ("I think it looks great!", "the model's reply was not a verdict"),
+])
+def test_a_judge_that_cannot_judge_is_not_judged(judged_store, reply, reason):
+    verdict = _judge(judged_store, _ask(reply)[0])
+    assert verdict["state"] == "not_judged" and verdict["reason"].startswith(reason)
+    assert verdict["shots"] == 4
+
+
+def test_no_report_no_screenshots_or_no_github_is_not_judged(judged_store, monkeypatch):
+    ask, calls = _ask("{}")
+    assert proof_judge.judge("me", judged_store, "h", "demo-app", 5, 99, ask=ask)["reason"] == (
+        "the proof report could not be found")
+    _write_proof(Path(judged_store), "demo-app", 21, "<html><h1>no shots</h1></html>")
+    assert _judge(judged_store, ask)["reason"] == "the proof report holds no after screenshots"
+
+    def gh_down(*_a):
+        raise github_client.GhError("offline")
+    monkeypatch.setattr(github_client, "issue_body", gh_down)
+    assert _judge(judged_store, ask)["reason"].startswith("GitHub could not be read")
+    assert calls == []
+
+
+@pytest.fixture
+def inline_worker(monkeypatch):
+    """The judge's worker runs each pass in the calling thread."""
+    monkeypatch.setattr(proof_judge, "_worker", proof_judge._Worker(spawn=lambda target: target()))
+
+
+def test_judging_writes_nothing_under_the_proof_folder(judged_store, inline_worker, monkeypatch):
+    monkeypatch.setattr(llm, "ask_with_images", _ask('{"criteria": [], "doubts": ["d"]}')[0])
+    folder = Path(judged_store) / "demo-app" / ".proof"
+    before = {p: p.stat().st_mtime_ns for p in folder.rglob("*")}
+    proof_judge.start(_cfg(judged_store), [_card(5, pr=21)])
+    assert proof_verdicts.get("demo-app", 21)["state"] == "doubt"
+    assert {p: p.stat().st_mtime_ns for p in folder.rglob("*")} == before
+
+
+def _cfg(projects):
+    return type("Cfg", (), {"projects_dir": projects, "github_owner": "me", "llm_hub_url": "http://hub"})()
+
+
+def test_start_judges_each_stored_proof_once(judged_store, inline_worker, monkeypatch):
+    ask, calls = _ask('{"criteria": [], "doubts": [], "summary": "fine"}')
+    monkeypatch.setattr(llm, "ask_with_images", ask)
+    cards = [_card(5, pr=21), _card(6, pr=22), _card(7)]
+    proof_judge.start(_cfg(judged_store), cards)
+    assert proof_verdicts.get("demo-app", 21)["state"] == "ok"
+    assert proof_verdicts.get("demo-app", 22) is None
+    proof_judge.start(_cfg(judged_store), cards)
+    assert len(calls) == 1
+
+
+def test_cards_handed_in_while_the_worker_runs_wait_for_its_next_pass():
+    spawned, passes = [], []
+    worker = proof_judge._Worker(spawn=spawned.append)
+    assert worker.submit([_card(5, pr=21)], passes.append) is True
+    assert worker.submit([_card(5, pr=21), _card(6, pr=22)], passes.append) is False
+    spawned[0]()
+    assert [[c["pr"] for c in batch] for batch in passes] == [[21, 22]]
+
+
+def test_a_not_judged_verdict_is_retried_after_an_hour_at_most_three_times():
+    row = {"state": "not_judged", "attempts": 1, "judged_ts": 1000.0}
+    assert not proof_verdicts.is_due(row, now=1000.0 + proof_verdicts.RETRY_AFTER_S - 1)
+    assert proof_verdicts.is_due(row, now=1000.0 + proof_verdicts.RETRY_AFTER_S)
+    assert not proof_verdicts.is_due({**row, "attempts": 3}, now=1e12)
+    assert not proof_verdicts.is_due({"state": "ok"}) and proof_verdicts.is_due(None)
+
+
+def test_the_refresh_starts_the_judge_with_todays_done(monkeypatch):
+    seen = []
+    monkeypatch.setattr(view_refresh, "start_side_sweeps", lambda cfg: None)
+    monkeypatch.setattr(view_refresh, "_wait_for_side_sweeps", lambda: None)
+    monkeypatch.setattr(github_client, "refresh", lambda owner: {"done": [_card(5, pr=21)]})
+    monkeypatch.setattr(proof_judge, "start", lambda cfg, cards: seen.append(cards))
+    view_refresh.refresh_all(_cfg("p"))
+    assert seen == [[_card(5, pr=21)]]
+
+
+def test_the_board_poll_shows_verdicts_and_never_starts_a_judge(webapp_client, store, monkeypatch):
+    client, _app, _overrides = webapp_client
+    proof_verdicts.put("demo-app", 21, {"state": "doubt", "doubts": ["d"], "shots": 8})
+    started = []
+    monkeypatch.setattr(proof_judge, "start", lambda *a: started.append(a))
+    monkeypatch.setitem(github_client._cache, "done", [{**_card(5, pr=21), "title": "t", "url": "u"}])
+    done = client.get("/api/board").json()["columns"]["done"]
+    assert done[0]["verdict"] == {"state": "doubt", "doubts": ["d"], "shots": 8}
+    assert started == []
+
+
+def test_looks_fine_is_remembered_and_only_on_a_doubt(webapp_client, _bypass_gate, store):
+    client, _app, _overrides = webapp_client
+    assert client.post("/api/board/proof/demo-app/21/accept").status_code == 404
+    proof_verdicts.put("demo-app", 21, {"state": "doubt", "doubts": ["d"]})
+    res = client.post("/api/board/proof/demo-app/21/accept")
+    assert res.status_code == 200 and res.json()["verdict"]["accepted_at"]
+    assert proof_verdicts.get("demo-app", 21)["accepted_at"] == res.json()["verdict"]["accepted_at"]
+    proof_verdicts.put("demo-app", 22, {"state": "ok"})
+    assert client.post("/api/board/proof/demo-app/22/accept").status_code == 404
+
+
+def test_looks_fine_is_a_passkey_route():
+    from src import middleware
+    assert middleware._terminal_guard_level("/api/board/proof/demo-app/21/accept") == "passkey"

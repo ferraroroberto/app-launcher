@@ -1278,9 +1278,30 @@ surfaces:
       - the Done today card on the Board
     holds:
       - issues closed since local midnight, latest first, each with a PR link and its proof
+      - under a row with a stored proof, the proof judge's verdict, the screenshot count and matrix, the gate result and the diff size
       - a Show earlier button that reads one more local day per tap, up to seven
+    does:
+      - Open proof shows the proof report; Looks fine clears a judged doubt and remembers the owner's call
     states:
       - "empty: a line saying nothing is closed yet"
+      - "judge ok: a check mark and the judge's one sentence"
+      - "doubt: each doubt quoted, with Open proof, Looks fine and File a fix"
+      - "looks fine: a doubt the owner set aside, no buttons"
+      - "not judged: the reason the judge could not run or read the report, never shown as ok"
+    links:
+      - to: board.proof-fix-sheet
+        via: File a fix
+
+  - id: board.proof-fix-sheet
+    area: board
+    title: File a fix sheet
+    root: data-surface
+    reach:
+      - File a fix on a Done row's judged doubt
+    holds:
+      - the repo it files in
+      - the issue's title and body, pre-filled from the doubts, to edit
+      - a File the issue button, the only way it files
 
   - id: board.drawer
     area: board

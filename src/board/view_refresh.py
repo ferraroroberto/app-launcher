@@ -24,9 +24,9 @@ import logging
 import threading
 import time
 from datetime import datetime, timezone
-from typing import Any, Callable, Optional
+from typing import Any, Callable, Dict, Optional
 
-from src.board import ci_runs, owner_checks
+from src.board import ci_runs, owner_checks, proof_judge
 from src.chief import ci_failed
 from src.clients import github as github_client
 
@@ -109,6 +109,12 @@ def start_side_sweeps(cfg: Any) -> None:
     )
 
 
+def start_after_search(cfg: Any, snap: Dict[str, Any]) -> None:
+    """After the ↻ tap's searches: the side sweeps, and the proof judge for today's Done."""
+    start_side_sweeps(cfg)
+    proof_judge.start(cfg, snap.get("done") or [])
+
+
 def _wait_for_side_sweeps() -> None:
     deadline = time.monotonic() + SIDE_SWEEP_WAIT_SECONDS
     for sweep in (owner_checks, ci_runs):
@@ -117,10 +123,11 @@ def _wait_for_side_sweeps() -> None:
 
 
 def refresh_all(cfg: Any) -> None:
-    """The open Board's refresh: the side sweeps, then the ``gh`` searches."""
+    """The open Board's refresh: the side sweeps, the ``gh`` searches, then the proof judge."""
     start_side_sweeps(cfg)
     _wait_for_side_sweeps()
-    github_client.refresh(cfg.github_owner)
+    snap = github_client.refresh(cfg.github_owner)
+    proof_judge.start(cfg, snap.get("done") or [])
 
 
 def on_view(state: Any, cfg: Any) -> bool:
