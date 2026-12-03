@@ -604,3 +604,52 @@ def test_an_owner_row_detail_fits_the_card_at_phone_width(
     expect(plan_btn).to_be_visible()
     assert stable_eval(plan_btn, edges) == stable_eval(group_btn, edges)
     _assert_the_exact_step(authed_page)
+
+
+def _answer_job(ref: str, state: str) -> dict:
+    now = time.time()
+    return {"key": "job-" + ref.replace("#", "-"), "kind": "owner_check", "label": ref, "state": state,
+            "reason": "", "detail": "", "attempts": 1, "created_at": now, "updated_at": now}
+
+
+def test_a_group_whose_answers_are_sending_offers_nothing_to_tap(authed_page: Page, base_url: str) -> None:
+    """While every check of a group has its answer with the webapp, the group's
+    button and each row's Answer say so and take no tap, never an "Answer (n)"
+    that opens nothing. A check still unanswered is what the button
+    counts and opens, a failed answer gives the button back, and an unconfirmed
+    one is never shown as still sending."""
+    payload = _payload()
+    payload["answer_jobs"] = [_answer_job("demo#9", "running"), _answer_job("demo#11", "received")]
+    authed_page.route(re.compile(r".*/api/board(?:\?.*)?$"), lambda route: route.fulfill(json=payload))
+    _mock_board_side_routes(authed_page)
+    _mock_ensure(authed_page, {})
+    _route_voice(authed_page, False)
+    _open_board(authed_page, base_url)
+
+    owner = authed_page.locator("#boardColYours .board-owner")
+    button = owner.locator('.board-owner-group[data-group="validate_to_close"] .board-owner-answer-group')
+    expect(button).to_have_text("Sending (2)")
+    expect(button).to_have_attribute("aria-busy", "true")
+    expect(button).to_have_css("pointer-events", "none")
+    # The other group has nothing in flight.
+    expect(owner.locator('[data-group="before_start"] .board-owner-answer-group')).to_have_text("Answer (1)")
+    row = owner.locator('.board-owner-row[data-ref="demo#9"]')
+    row.locator(".action-row-main").click()
+    expect(row.locator(".board-owner-answer")).to_have_text("Sending")
+    expect(row.locator(".board-owner-answer")).to_have_attribute("aria-busy", "true")
+
+    def _land(*states: str) -> None:
+        payload["answer_jobs"] = [_answer_job(r, s) for r, s in zip(("demo#9", "demo#11"), states)]
+        authed_page.locator("#boardRefresh").click()
+
+    _land("unconfirmed", "unconfirmed")
+    expect(button).to_have_text("Not confirmed (2)")
+    expect(button).to_be_disabled()
+
+    _land("failed", "running")
+    expect(button).to_have_text("Answer (1)")
+    expect(button).not_to_have_attribute("aria-busy", "true")
+    button.click()
+    dialog = authed_page.locator("#chiefAnswersDialog")
+    expect(dialog.locator(".owner-answer")).to_have_count(1)
+    expect(dialog.locator('[data-key="owner:demo#9"]')).to_be_visible()

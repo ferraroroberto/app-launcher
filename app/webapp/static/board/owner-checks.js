@@ -33,6 +33,7 @@ import {
   BEFORE_START_GROUP, TRY_SHIPPED, VALIDATE_TO_CLOSE, ownerGroup, ownerItemWaiting, ownerNeedsCount,
   ownerSection,
 } from './owner-needs.js';
+import { allJobs, answeringRefs, sendingRefs } from './answer-jobs.js';
 import { bucketName } from './plan-buckets.js';
 import { attachedLines, emptyFiles } from './answer-files.js';
 import { optionList, otherRow, paintOptions } from './answer-item.js';
@@ -187,7 +188,27 @@ function labelled(cls, label, text) {
 
 // ---------------------------------------------------------------- the lane
 
-function itemRow(item, onAnswer) {
+// A button for checks whose answers are all with the webapp would open
+// nothing, so it takes no tap and says where they are: busy while any is being
+// sent, else off, since nothing is working on an unconfirmed one. Returns the
+// words for it and how many checks they speak of.
+function holdAnswer(btn, items, sent) {
+  const sending = items.filter(function (it) { return sent.sending.indexOf(it.ref) !== -1; }).length;
+  if (sending) {
+    btn.setAttribute('aria-busy', 'true');
+    return { words: 'Sending', count: sending };
+  }
+  btn.disabled = true;
+  return { words: 'Not confirmed', count: items.length };
+}
+
+// The checks among `items` the sheet would still ask: none of them means a tap
+// would open nothing.
+function askable(items, sent) {
+  return items.filter(function (it) { return sent.answering.indexOf(it.ref) === -1; });
+}
+
+function itemRow(item, onAnswer, sent) {
   const expanded = expandedRef === item.ref;
   const title = item.title || item.ref;
   const meta = [item.ref, unblocksText(item)].filter(Boolean).join(' · ');
@@ -216,7 +237,11 @@ function itemRow(item, onAnswer) {
   detail.appendChild(links(item));
   const answer = el('button', 'button-tint board-owner-answer', 'Answer');
   answer.type = 'button';
-  answer.addEventListener('click', function () { onAnswer(item.ref, ownerGroup(item)); });
+  if (askable([item], sent).length) {
+    answer.addEventListener('click', function () { onAnswer(item.ref, ownerGroup(item)); });
+  } else {
+    answer.textContent = holdAnswer(answer, [item], sent).words;
+  }
   detail.appendChild(answer);
   row.li.appendChild(detail);
   return row.li;
@@ -225,9 +250,10 @@ function itemRow(item, onAnswer) {
 // One group's fold: its rows, then its own answer button (inside the fold, so
 // a folded group carries nothing but its heading and count). Open by default.
 // The count is what the badge counts; a row that is shown but not counted (set
-// aside, or its issue in progress) is said, never folded into the number.
-function group(g, items, onAnswer) {
-  const rows = items.map(function (it) { return itemRow(it, onAnswer); });
+// aside, or its issue in progress) is said, never folded into the number. The
+// button counts only what its sheet would ask.
+function group(g, items, onAnswer, sent) {
+  const rows = items.map(function (it) { return itemRow(it, onAnswer, sent); });
   const waitingItems = items.filter(waiting);
   const aside = items.length - waitingItems.length;
   const count = waitingItems.length + (aside ? ' · ' + aside + ' not counted' : '');
@@ -236,12 +262,15 @@ function group(g, items, onAnswer) {
     const btn = el('button', 'button-tint board-plan-answer board-owner-answer-group');
     btn.type = 'button';
     btn.innerHTML = icon('messages-square') + ' ';
-    // The heading above names the group; repeating it wraps the label on a desktop column.
-    btn.appendChild(document.createTextNode('Answer (' + waitingItems.length + ')'));
     if (g.key === BEFORE_START_GROUP) btn.dataset.track = 'board.owner-answer-before-start';
     else if (g.key === VALIDATE_TO_CLOSE) btn.dataset.track = 'board.owner-answer-validate';
     else btn.dataset.track = 'board.owner-answer-try';
-    btn.addEventListener('click', function () { onAnswer(waitingItems[0].ref, g.key); });
+    const open = askable(waitingItems, sent);
+    let label = { words: 'Answer', count: open.length };
+    if (open.length) btn.addEventListener('click', function () { onAnswer(open[0].ref, g.key); });
+    else label = holdAnswer(btn, waitingItems, sent);
+    // The heading above names the group; repeating it wraps the label on a desktop column.
+    btn.appendChild(document.createTextNode(label.words + ' (' + label.count + ')'));
     after.push(btn);
   }
   const fold = { key: 'owner:' + g.key, heading: g.heading + ' (' + count + ')', rows: rows,
@@ -332,10 +361,12 @@ export function renderOwnerChecks(body, onAnswer) {
   }
   const items = shownOwnerItems(body);
   const waitingCount = items.filter(waiting).length;
+  const jobs = allJobs(body && body.answer_jobs);
+  const sent = { answering: answeringRefs(jobs), sending: sendingRefs(jobs) };
   const sig = JSON.stringify([sec && sec.available, sec && sec.fetched_at, sec && sec.error,
     sec && sec.refreshing, sec && sec.unknown, items, expandedRef,
     body && body.backlog_buckets && body.backlog_buckets.your_turn,
-    agoText(sec && sec.fetched_at), boardRepoFilter()]);
+    agoText(sec && sec.fetched_at), boardRepoFilter(), sent]);
   if (host.dataset.sig === sig) return waitingCount;
   host.dataset.sig = sig;
   // The state line leads, where the Chief's plan card puts its age line.
@@ -344,7 +375,7 @@ export function renderOwnerChecks(body, onAnswer) {
   const nodes = [line];
   GROUPS.forEach(function (g) {
     const mine = items.filter(function (it) { return ownerGroup(it) === g.key; });
-    if (mine.length) nodes.push(group(g, mine, onAnswer));
+    if (mine.length) nodes.push(group(g, mine, onAnswer, sent));
   });
   host.replaceChildren.apply(host, nodes);
   return waitingCount;
