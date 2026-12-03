@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 import pytest
 
 from app.webapp import worktree_sweep
@@ -28,3 +30,9 @@ def test_the_list_is_off_here_and_refusals_say_why(webapp_client, _bypass_gate, 
     refused = client.post("/api/board/worktrees/abc/keep", json={"mark": "m"})
     assert (refused.status_code, refused.json()["detail"]) == (409, "It changed since you looked.")
     assert client.get("/api/board/worktrees/gone/changes").status_code == 404
+
+
+def test_the_sweeps_removal_lines_reach_a_file(webapp_client):
+    """The tray discards stderr, so a logger with no file of its own leaves no trace."""
+    handlers = logging.getLogger("src.worktrees.service").handlers
+    assert any(h.baseFilename.endswith("worktree-sweep.log") for h in handlers if isinstance(h, logging.FileHandler))
