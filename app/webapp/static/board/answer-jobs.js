@@ -82,13 +82,21 @@ export function shownJobs(jobs, nowMs) {
   });
 }
 
-// Owner-check refs whose answer is with the webapp and not failed: the sheet
-// does not ask them again meanwhile.
-export function answeringRefs(jobs) {
+function ownerRefsIn(jobs, states) {
   return jobs.filter(function (j) {
-    const waiting = [AnswerState.RECEIVED, AnswerState.RUNNING, AnswerState.UNCONFIRMED];
-    return j.kind === 'owner_check' && waiting.indexOf(j.state) !== -1;
+    return j.kind === 'owner_check' && states.indexOf(j.state) !== -1;
   }).map(function (j) { return j.label; });
+}
+
+// Owner-check refs the webapp is still working on.
+export function sendingRefs(jobs) {
+  return ownerRefsIn(jobs, [AnswerState.RECEIVED, AnswerState.RUNNING]);
+}
+
+// Owner-check refs whose answer is with the webapp and not failed: the sheet
+// does not ask them again meanwhile. An unconfirmed one may have landed.
+export function answeringRefs(jobs) {
+  return ownerRefsIn(jobs, [AnswerState.RECEIVED, AnswerState.RUNNING, AnswerState.UNCONFIRMED]);
 }
 
 // One row's words: the item (an owner check's ref, or the chief), its state and why.

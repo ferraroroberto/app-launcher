@@ -364,9 +364,48 @@ def _assert_a_failed_answer_turns_red_and_retries(page: Page, dialog, payload: d
     expect(failed).to_contain_text("demo#139")
     expect(failed).to_contain_text("did not land")
     expect(dialog.locator('.answer-job[data-state="done"]')).to_have_count(39)
+    # Landed or failed, nothing is in flight: the group's button is back.
+    button = page.locator("#boardColYours .board-owner-answer-group")
+    expect(button).to_have_text("Answer (40)")
+    expect(button).not_to_have_attribute("aria-busy", "true")
     failed.locator(".answer-job-retry").click()
     expect(dialog.locator('.answer-job[data-state="failed"]')).to_have_count(0)
+    # The resent one is in flight again, so the sheet would ask one fewer.
+    expect(button).to_have_text("Answer (39)")
     assert len(retried) == 1 and keys["demo#139"] in retried[0], retried
+
+
+def _poll_every_answer_as(payload: dict, keys: dict, state: str) -> None:
+    """Have the next Board poll report each sent answer in `state`, newer than the page's own copy."""
+    later = time.time() + 1
+    payload["answer_jobs"] = [
+        {"key": key, "kind": "owner_check", "label": ref, "state": state, "reason": "", "detail": "",
+         "attempts": 1, "created_at": later, "updated_at": later}
+        for ref, key in keys.items()
+    ]
+
+
+def _assert_a_group_with_nothing_left_to_ask_takes_no_tap(page: Page, payload: dict, keys: dict) -> None:
+    """The group's button and a row's Answer while every check's answer is with
+    the webapp: busy while it is being sent, off once it is only unconfirmed, and
+    a tap opens no sheet either way."""
+    group = page.locator('#boardColYours .board-owner-group[data-group="validate_to_close"]')
+    button = group.locator(".board-owner-answer-group")
+    dialog = page.locator("#chiefAnswersDialog")
+    expect(button).to_have_text("Sending (40)")
+    expect(button).to_have_attribute("aria-busy", "true")
+    dialog.locator("#chiefAnswersClose").click()
+    row = group.locator('.board-owner-row[data-ref="demo#139"]')
+    row.locator(".action-row-main").click()
+    expect(row.locator(".board-owner-answer")).to_have_text("Sending")
+    for held in (button, row.locator(".board-owner-answer")):
+        held.dispatch_event("click")
+        expect(dialog).to_be_hidden()
+
+    _poll_every_answer_as(payload, keys, "unconfirmed")
+    page.locator("#boardRefresh").click()
+    expect(button).to_have_text("Not confirmed (40)")
+    expect(button).to_be_disabled()
 
 
 def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
@@ -378,7 +417,9 @@ def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     note; any other typed text is a problem report, and the field says which
     before Done. The sheet shows a row per answer at once; one the webapp
     could not apply turns red on the next poll with its reason, the chief
-    hears only what landed, and Retry resends that one answer alone."""
+    hears only what landed, and Retry resends that one answer alone. The
+    group's button counts only what its sheet would ask, and takes no tap
+    while that is nothing."""
     from app.webapp.routers.board_owner import _MAX_ANSWERS
 
     # One group per sheet: the whole batch is Validate's.
@@ -442,6 +483,10 @@ def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     assert "demo#139" not in message, message
 
     _assert_a_failed_answer_turns_red_and_retries(authed_page, dialog, payload, keys)
+    # A second device's view of the same checks: every answer on its way.
+    _poll_every_answer_as(payload, keys, "running")
+    authed_page.locator("#boardRefresh").dispatch_event("click")
+    _assert_a_group_with_nothing_left_to_ask_takes_no_tap(authed_page, payload, keys)
 
 
 @pytest.mark.unbundled

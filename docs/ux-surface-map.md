@@ -1202,10 +1202,12 @@ flowchart LR
   - tap a session opens its drawer
   - an owner check folds open to say what it needs, with its exact step and what to expect
   - Copy puts a step's lines on the clipboard, with this PC's fleet root in place of <root>
-  - each owner group has an Answer (n) button that opens its answer sheet
+  - each owner group has an Answer (n) button that opens its answer sheet, counting what the sheet will ask
 - **States:**
   - empty: a line saying nothing needs you
   - an owner check with no recorded command or expected result says so
+  - answers being sent: a group with none left to ask shows a busy Sending (n), a row a busy Sending; neither takes a tap
+  - answers not confirmed: the same buttons read Not confirmed and are disabled
 - **Why:** the owner checks are grouped as Before start, Validate to close and Try what shipped
 - **Leads to:**
   - [Session drawer](#boarddrawer-session-drawer) (tap a session)
