@@ -74,8 +74,8 @@ export async function bindAutoUpdate(row, opts) {
       if (hint) hint.textContent = usual;
     } else if (hint) {
       hint.textContent = answer && (answer.status === 401 || answer.status === 403)
-        ? 'Not saved: sign in to this app first.'
-        : 'Not saved: the app did not accept the change.';
+        ? 'Not saved: sign in first.'
+        : 'Not saved: the app refused it.';
     }
     setSwitch(toggle, on);
     toggle.disabled = false;
