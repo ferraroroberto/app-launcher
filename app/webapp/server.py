@@ -37,6 +37,7 @@ from app.webapp.observability import (
     ensure_scheduler_log_handler,
     ensure_slow_log_handler,
     ensure_warning_log_handler,
+    ensure_worktree_sweep_log_handler,
     request_timing_options,
 )
 from app.webapp.restart_targets import build_restart_router, start_startup_check
@@ -737,6 +738,7 @@ def create_app() -> FastAPI:
     ensure_slow_log_handler()
     ensure_autostart_log_handler(_autostart_log, life_os_channels.logger, relay_idle_close.logger)
     ensure_doorbell_log_handler(chief_doorbell.logger)
+    ensure_worktree_sweep_log_handler(logging.getLogger("src.worktrees.service"), worktree_sweep.logger)
     ensure_scheduler_log_handler()
     ensure_warning_log_handler()
 
