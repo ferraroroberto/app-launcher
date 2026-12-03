@@ -159,7 +159,7 @@ def test_done_rows_show_the_proof_judges_verdict(authed_page: Page, base_url: st
     expect(sheet).to_be_visible()
     expect(authed_page.locator("#proofFixTitle")).to_have_value(
         "Fix: Faint fragment beside the button on the phone shot")
-    expect(authed_page.locator("#proofFixBody")).to_contain_text("PR #42, which closed #32")
+    expect(authed_page.locator("#proofFixBody")).to_have_value(re.compile(r"PR #42, which closed #32"))
     assert filed == []
     authed_page.locator("#proofFixFile").click()
     expect(sheet).not_to_be_visible()
