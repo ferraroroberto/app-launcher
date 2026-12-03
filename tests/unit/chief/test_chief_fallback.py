@@ -199,7 +199,7 @@ async def test_observe_reads_no_sessions_while_nothing_waits(tmp_path, monkeypat
 
 def _queued_plan(cfg, *rows, asks=()):
     Path(cfg.chief_plan_file).write_text(json.dumps(
-        {"version": 1, "queue": list(rows), "waiting_on_roberto": list(asks)}), encoding="utf-8")
+        {"version": 1, "queue": list(rows), "waiting_on_roberto": list(asks)}), encoding="utf-8")  # term-name-exempt: the plan format's own field name
 
 
 def _row(n, **kw):
@@ -298,7 +298,7 @@ async def test_a_held_answer_is_reused_until_something_changes(tmp_path, monkeyp
 
 _STUB_DRAIN = """
 def covering_ask(doc):
-    return next((r["id"] for r in doc["waiting_on_roberto"] if r["id"] == "slots-idle"), None)
+    return next((r["id"] for r in doc["waiting_on_roberto"] if r["id"] == "slots-idle"), None)  # term-name-exempt: the plan format
 
 def queued_rows(doc):
     return [r for r in doc["queue"] if r["status"] == "queued"]
