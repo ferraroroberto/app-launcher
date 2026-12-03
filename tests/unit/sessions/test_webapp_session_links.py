@@ -188,12 +188,12 @@ async def test_board_cards_carry_the_same_provider_link_as_the_coding_tab(
         app=SimpleNamespace(
             state=SimpleNamespace(
                 webapp_config=SimpleNamespace(
+                    github_owner="",
                     sessions_state_file=str(tmp_path / "sessions-state.json"),
                     session_host_port=8446,
                     fleet_config_dir=str(tmp_path / "fleet-config"),
                     projects_dir="",
                     chief_plan_file=str(tmp_path / "chief-plan.json"),
-                    github_owner="",
                     copilot_web_url_prefix="",
                 )
             )
