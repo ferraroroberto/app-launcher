@@ -4,10 +4,12 @@
  * which replies at once and does the slow part after: an owner check's GitHub
  * write, the message to the chief. Each answer is a job with its own state:
  * received, running, done, unconfirmed (sent, nothing confirmed it landed) or
- * failed (with its reason and a Retry). The Board poll carries every job as
- * `answer_jobs`, read from the webapp's file, so a reload or a second device
- * shows the same rows; this page also keeps the jobs its own requests
- * returned, so a row shows before the next poll.
+ * failed (with its reason and a Retry). The webapp later turns an unconfirmed
+ * message to the chief into done once it finds it in the chief's chat, or
+ * marks it `dismissible`, which puts a Dismiss on the row. The Board poll
+ * carries every job as `answer_jobs`, read from the webapp's file, so a reload
+ * or a second device shows the same rows; this page also keeps the jobs its
+ * own requests returned, so a row shows before the next poll.
  *
  * The rows show in the answer sheet and on the Chief's plan card, while a job
  * is unfinished and for DONE_SHOWN_MS after it lands, so a reload or another
@@ -106,7 +108,18 @@ export function jobText(job) {
   return { label: job.label === 'chief' ? 'Message to the chief' : job.label, status: s.text, what: what };
 }
 
-function jobRow(job, onRetried) {
+function rowAction(name, words, job, run, onChanged) {
+  const button = el('button', 'button-surface answer-job-action answer-job-' + name.toLowerCase(), name);
+  button.type = 'button';
+  button.setAttribute('aria-label', name + ' ' + words.label);
+  button.addEventListener('click', function () {
+    button.disabled = true;
+    run(job.key).then(onChanged, onChanged);
+  });
+  return button;
+}
+
+function jobRow(job, onChanged) {
   const s = STATES[job.state] || STATES.received;
   const words = jobText(job);
   const li = el('li', 'answer-job');
@@ -121,30 +134,29 @@ function jobRow(job, onRetried) {
   body.appendChild(el('span', 'answer-job-status', words.status + (words.what ? ': ' + words.what : '')));
   li.appendChild(body);
   if (job.state === AnswerState.FAILED) {
-    const retry = el('button', 'button-surface answer-job-retry', 'Retry');
-    retry.type = 'button';
+    const retry = rowAction('Retry', words, job, retryAnswer, onChanged);
     retry.dataset.track = 'board.answer-retry';
-    retry.setAttribute('aria-label', 'Retry ' + words.label);
-    retry.addEventListener('click', function () {
-      retry.disabled = true;
-      retryAnswer(job.key).then(onRetried, onRetried);
-    });
     li.appendChild(retry);
+  }
+  if (job.state === AnswerState.UNCONFIRMED && job.dismissible) {
+    const dismiss = rowAction('Dismiss', words, job, dismissAnswer, onChanged);
+    dismiss.dataset.track = 'board.answer-dismiss';
+    li.appendChild(dismiss);
   }
   return li;
 }
 
-// One row per job; `onRetried` runs after a Retry's request settles.
-export function jobRows(jobs, onRetried) {
-  return jobs.map(function (j) { return jobRow(j, onRetried); });
+// One row per job; `onChanged` runs after a Retry's or Dismiss's request settles.
+export function jobRows(jobs, onChanged) {
+  return jobs.map(function (j) { return jobRow(j, onChanged); });
 }
 
 // The rows as their own list, for the answer sheet.
-export function jobList(jobs, onRetried) {
+export function jobList(jobs, onChanged) {
   const ul = el('ul', 'answer-jobs');
   ul.setAttribute('aria-label', 'Sent answers');
   ul.setAttribute('aria-live', 'polite');
-  jobRows(jobs, onRetried).forEach(function (li) { ul.appendChild(li); });
+  jobRows(jobs, onChanged).forEach(function (li) { ul.appendChild(li); });
   return ul;
 }
 
@@ -154,5 +166,18 @@ async function retryAnswer(key) {
     if (res && res.job) rememberJobs([res.job]);
   } catch (exc) {
     apiFailToast('Retry not sent', exc);
+  }
+}
+
+// The row leaves at once, without waiting for the next poll.
+async function dismissAnswer(key) {
+  try {
+    await terminalJsonApi('/api/board/answers/' + encodeURIComponent(key) + '/dismiss', { method: 'POST' });
+    delete own[key];
+    if (state.board && state.board.answer_jobs) {
+      state.board.answer_jobs = state.board.answer_jobs.filter(function (j) { return j.key !== key; });
+    }
+  } catch (exc) {
+    apiFailToast('Not dismissed', exc);
   }
 }

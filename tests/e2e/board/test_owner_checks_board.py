@@ -339,8 +339,14 @@ def test_a_long_owner_check_group_lists_every_row_with_no_more_row(
 
 def _assert_a_failed_answer_turns_red_and_retries(page: Page, dialog, payload: dict, keys: dict) -> None:
     """The next poll lands the sent answers: every row done but the one GitHub
-    refused, red with its reason and a Retry that resends it alone."""
+    refused, red with its reason and a Retry that resends it alone. A message
+    the chief never showed offers a Dismiss that drops its row and sends nothing."""
     retried: list = []
+    dismissed: list = []
+
+    def _dismiss(route):
+        dismissed.append((route.request.method, route.request.url))
+        route.fulfill(json={"dismissed": True})
 
     def _retry(route):
         retried.append(route.request.url)
@@ -350,13 +356,16 @@ def _assert_a_failed_answer_turns_red_and_retries(page: Page, dialog, payload: d
                                     "created_at": now, "updated_at": now}})
 
     page.route(re.compile(r".*/api/board/answers/[^/]+/retry$"), _retry)
+    page.route(re.compile(r".*/api/board/answers/[^/]+/dismiss$"), _dismiss)
     now = time.time()
     payload["answer_jobs"] = [
         {"key": key, "kind": "owner_check", "label": ref, "attempts": 1, "created_at": now, "updated_at": now,
          **({"state": "failed", "reason": "demo#139: the clear did not land", "detail": ""}
             if ref == "demo#139" else {"state": "done", "reason": "", "detail": "saved"})}
         for ref, key in keys.items()
-    ]
+    ] + [{"key": "chief-key-lost", "kind": "chief_send", "label": "chief", "attempts": 1, "created_at": now,
+          "updated_at": now, "state": "unconfirmed", "reason": "no sign of it yet", "detail": "",
+          "dismissible": True}]
     # The open sheet is modal, so the poll is run as the Board's own button runs it.
     page.locator("#boardRefresh").dispatch_event("click")
     failed = dialog.locator('.answer-job[data-state="failed"]')
@@ -373,6 +382,11 @@ def _assert_a_failed_answer_turns_red_and_retries(page: Page, dialog, payload: d
     # The resent one is in flight again, so the sheet would ask one fewer.
     expect(button).to_have_text("Answer (39)")
     assert len(retried) == 1 and keys["demo#139"] in retried[0], retried
+    lost = dialog.locator('.answer-job[data-key="chief-key-lost"]')
+    expect(dialog.locator(".answer-job-dismiss")).to_have_count(1)
+    lost.locator(".answer-job-dismiss").click()
+    expect(lost).to_have_count(0)
+    assert len(dismissed) == 1 and dismissed[0][0] == "POST" and "chief-key-lost" in dismissed[0][1], dismissed
 
 
 def _poll_every_answer_as(payload: dict, keys: dict, state: str) -> None:

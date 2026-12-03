@@ -219,6 +219,28 @@ def _resolve_path(
     return resolve_claude_transcript(linked, live)
 
 
+def history_path(
+    session: Dict[str, Any], rows: Dict[str, Any], live: List[Dict[str, Any]]
+) -> Tuple[Optional[Path], Optional[str], str]:
+    """``(path, flavor, why)`` for one live session's history file.
+
+    ``flavor`` is ``None`` for an agent with no reader; ``path`` is ``None``
+    when no file on disk is known (:func:`_resolve_path` says ``why``).
+    """
+    agent = str(session.get("agent") or "claude").lower()
+    flavor = _FLAVOR_BY_AGENT.get(agent)
+    if flavor is None:
+        return None, None, ""
+    sid = str(session.get("session_id"))
+    row = board.state_row_for_session(live, rows, sid)
+    # Pi's row identifies its history file by its own key rather than by a
+    # `transcript_path`, so that flavour alone needs the second lookup —
+    # the same in-memory claim walk, resolved to the same row.
+    state_sid = board.state_sid_for_session(live, rows, sid) if flavor == "pi" else None
+    found, why = _resolve_path(session, row, state_sid, flavor, live)
+    return (found if found is not None and found.is_file() else None), flavor, why
+
+
 async def resolve_source(
     sid: str, cfg: WebappConfig, steps: Optional[BuildSteps] = None
 ) -> Tuple[Optional[str], Optional[str], Optional[Path], str, str, Optional[Dict[str, Any]]]:
@@ -254,20 +276,8 @@ async def resolve_source(
     if agent not in _FLAVOR_BY_AGENT:
         return "unsupported_agent", None, None, agent, "", session
 
-    flavor = _FLAVOR_BY_AGENT[agent]
-    row = board.state_row_for_session(live, state["rows"], sid)
-    # Pi's row identifies its history file by its own key rather than by a
-    # `transcript_path`, so that flavour alone needs the second lookup —
-    # the same in-memory claim walk, resolved to the same row.
-    state_sid = (
-        board.state_sid_for_session(live, state["rows"], sid) if flavor == "pi" else None
-    )
-    def resolve() -> Tuple[Optional[Path], str]:
-        # The existence check is a stat too, so it stays off the loop.
-        found, how = _resolve_path(session, row, state_sid, flavor, live)
-        return (found if found is not None and found.is_file() else None), how
-
-    path, why = await run("resolve_path", resolve)
+    # The lookup stats files, so it stays off the loop.
+    path, flavor, why = await run("resolve_path", history_path, session, state["rows"], live)
     if path is None:
         return "no_transcript", None, None, agent, why, session
     return None, flavor, path, agent, why, session
