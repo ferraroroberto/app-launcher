@@ -91,6 +91,7 @@ from src.board import (
     backlog_buckets,
     ci_runs,
     owner_checks,
+    proof_judge,
     proof_reports,
     view_refresh,
 )
@@ -240,15 +241,13 @@ _DONE_DAYS_BACK_MAX = 7
 async def get_board_done(request: Request, days_back: int = 1) -> Dict[str, Any]:
     """Issues closed on one earlier local day, for the Done lane's "Show earlier".
 
-    ``days_back=1`` is yesterday on this host's clock. One ``gh`` search per
-    request, run only when the user taps, so it never rides the 5 s poll. The
-    day is a local calendar day (see :func:`github_client.local_day_window`).
+    ``days_back=1`` is yesterday on this host's clock, a local calendar day (see
+    :func:`github_client.local_day_window`). One ``gh`` search per tap, never on
+    the 5 s poll; the day's stored proofs then go to the proof judge.
     """
     if not 1 <= days_back <= _DONE_DAYS_BACK_MAX:
         raise HTTPException(
-            status_code=400,
-            detail=f"days_back must be between 1 and {_DONE_DAYS_BACK_MAX}",
-        )
+            status_code=400, detail=f"days_back must be between 1 and {_DONE_DAYS_BACK_MAX}")
     cfg: WebappConfig = request.app.state.webapp_config
     day = date.today() - timedelta(days=days_back)
     try:
@@ -256,7 +255,8 @@ async def get_board_done(request: Request, days_back: int = 1) -> Dict[str, Any]
     except github_client.GhError as exc:
         logger.warning(f"⚠️ gh done search for {day.isoformat()} failed: {exc}")
         raise HTTPException(status_code=502, detail=f"gh could not read that day: {exc}")
-    items = await run_on(BOARD_FILES, proof_reports.annotate, items, cfg.projects_dir)
+    items = await run_on(BOARD_FILES, proof_judge.annotate, items, cfg.projects_dir)
+    proof_judge.start(cfg, items)
     return {"days_back": days_back, "day": day.isoformat(), "items": items}
 
 
@@ -337,7 +337,7 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
     ci_snap = ci_runs.snapshot()
     columns["other"].extend(ci_runs.board_cards(ci_snap))
     columns["done"] = await steps.run(
-        "annotate_proof", proof_reports.annotate, columns["done"], cfg.projects_dir)
+        "annotate_proof", proof_judge.annotate, columns["done"], cfg.projects_dir)
     _mark_active_backlog(columns, active_issues["rows"], claim_states)
     bucket_sources = await steps.run(
         "read_plan_index", _read_bucket_sources,
@@ -541,16 +541,15 @@ async def get_rate_limits(request: Request) -> Dict[str, Any]:
 async def refresh_github(request: Request) -> Dict[str, Any]:
     """Run the fleet-wide gh searches now: the ↻ tap, which always runs.
 
-    The owner-check list (two ``gh`` calls per repo) and the CI sweep (one
-    per repo with a workflow, then the chief's ci-failed events) start in
-    background threads once the searches are done, so the ↻ never waits on
-    them and the two are not one burst; the poll shows them landing. The open
-    Board's own refresh is server-side, started from its poll (see
-    :func:`get_board`).
+    The owner-check list, the CI sweep and the proof judge then start in
+    background threads (:func:`view_refresh.start_after_search`), so the ↻
+    never waits on them and they are not one burst with the searches; the poll
+    shows them landing. The open Board's own refresh is server-side, started
+    from its poll (see :func:`get_board`).
     """
     cfg: WebappConfig = request.app.state.webapp_config
     snap = await run_on(OUTBOUND, github_client.refresh, cfg.github_owner)
-    view_refresh.start_side_sweeps(cfg)
+    view_refresh.start_after_search(cfg, snap)
     return _github_section(snap)
 
 

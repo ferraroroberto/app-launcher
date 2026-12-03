@@ -1,0 +1,21 @@
+    <!-- File a fix for a Done row's judged doubt (board/proof-verdict.js): the
+         repo, then the pre-filled title and body to edit. Nothing is filed
+         until File the issue, the one primary action. -->
+    <dialog id="proofFixDialog" class="detail-dialog proof-fix-dialog" data-surface="board.proof-fix-sheet" data-track-view="sheet.board-proof-fix" aria-labelledby="proofFixHeading">
+      <div class="detail-card">
+        <div class="detail-header">
+          <h2 id="proofFixHeading"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-triangle-alert"></use></svg> <span>File a fix</span></h2>
+          <button data-track="proof-fix.close" type="button" id="proofFixClose" class="icon-button detail-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="proof-fix-body">
+          <p class="muted small">Files in <strong id="proofFixRepo"></strong></p>
+          <input id="proofFixTitle" class="input-native" type="text" maxlength="256" aria-label="Issue title">
+          <textarea id="proofFixBody" class="input-native proof-fix-text" rows="9" maxlength="20000" aria-label="Issue body"></textarea>
+        </div>
+        <div class="detail-actions">
+          <button data-track="proof-fix.file" type="button" id="proofFixFile" class="button-primary detail-save-btn">File the issue</button>
+        </div>
+      </div>
+    </dialog>

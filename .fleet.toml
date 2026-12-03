@@ -492,6 +492,7 @@ builders = [
   "app/webapp/static/board/drawer.js:drawerAction",
   "app/webapp/static/board/plan-prune.js:boardClearButton",
   "app/webapp/static/board/proof-chip.js:actionButton",
+  "app/webapp/static/board/proof-verdict.js:verdictButton",
   "app/webapp/static/changes/changes-overlay.js:toolButton",
   "app/webapp/static/chat/ask-option.js:askOption",
   "app/webapp/static/shared/model-choices.js:modelPickRow",

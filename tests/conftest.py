@@ -429,6 +429,14 @@ def _isolated_answer_jobs(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _isolated_proof_judge(tmp_path, monkeypatch):
+    """Never read or write the real proof verdicts, and never start a real judge, from a test."""
+    from src.board import proof_judge, proof_verdicts
+    monkeypatch.setattr(proof_verdicts, "STORE_FILE", tmp_path / "isolated-proof-verdicts.json")
+    monkeypatch.setattr(proof_judge, "_worker", proof_judge._Worker(spawn=lambda target: None))
+
+
+@pytest.fixture(autouse=True)
 def _isolated_chief_pointer(request, tmp_path, monkeypatch):
     """Never read or write the real chief pointer from a test (issue #675).
 

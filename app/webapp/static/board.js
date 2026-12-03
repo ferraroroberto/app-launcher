@@ -77,6 +77,7 @@ import { openOwnerAnswersAt, renderChiefPlan } from './board/chief-plan.js';
 import { ownerNeedsCount, renderOwnerChecks } from './board/owner-checks.js';
 import { doneEarlierLoaded, renderDoneEarlier } from './board/done-earlier.js';
 import { doneActions, proofGapChips } from './board/proof-chip.js';
+import { withVerdict } from './board/proof-verdict.js';
 import { renderCiCard } from './board/ci-card.js';
 import { isDismissible, isFailing } from './board/attention-state.js';
 import { ClaimState, claimState } from './board/claim-state.js';
@@ -483,15 +484,13 @@ function renderJobCard(card) {
 // `stampRef` is the "now" the stamp is read against: the earlier days pass the
 // row's own close time, so under a day header the stamp is the clock time.
 export function renderDoneCard(card, stampRef) {
-  // Done holds closed issues only — a merged PR that closed one is
-  // already reflected here by the issue itself, so there's no PR/pairing
-  // branch to render. Its PR / Proof actions ride the issue's row
-  // (board/proof-chip.js).
-  return laneRow('board-item-done', card.title || '',
+  // Done holds closed issues only: the PR that closed one rides the issue's row with its
+  // Proof (board/proof-chip.js) and the proof judge's verdict (board/proof-verdict.js).
+  return withVerdict(laneRow('board-item-done', card.title || '',
     [[card.repo, '#' + card.number].join(' '), card.state].filter(Boolean).join(' · '),
     fmtCardStamp(card.closed_at || card.updated_at, stampRef),
     proofGapChips(card),
-    'Open issue #' + card.number + ' on GitHub', openUrl(card.url), doneActions(card)).li;
+    'Open issue #' + card.number + ' on GitHub', openUrl(card.url), doneActions(card)).li, card);
 }
 
 function renderCard(colKey, card, openItem) {

@@ -21,7 +21,7 @@ export function proofGapChips(card) {
   return chips;
 }
 
-async function openProof(card, btn) {
+export async function openProof(card, btn) {
   btn.disabled = true;
   try {
     const tt = await ensureTerminalToken();

@@ -8,6 +8,8 @@
     POST /api/board/answers/{key}/retry → run a failed answer again
     POST /api/board/answers/{key}/dismiss → drop the row of a chief message
                               that never showed up in the chief's chat
+    POST /api/board/proof/{repo}/{pr}/accept → the owner's "Looks fine" on the
+                              proof judge's doubt on a Done row
 
 The list itself rides ``GET /api/board`` as its ``owner_checks`` section, read
 from :mod:`src.board.owner_checks`'s cache, and the sent answers as its
@@ -47,7 +49,14 @@ from app.webapp.routers._helpers import audit_off_loop, maybe_json
 from app.webapp.routers.board_chief import _live_sessions_with_chief_label
 from app.webapp.routers.session_transcript import history_path
 from src import audit
-from src.board import answer_jobs, chief_receipt, ci_dismissed, ci_runs, owner_checks
+from src.board import (
+    answer_jobs,
+    chief_receipt,
+    ci_dismissed,
+    ci_runs,
+    owner_checks,
+    proof_verdicts,
+)
 from src.chief import answers as chief_answers
 from src.chief import identity as chief_identity
 from src.clients import github as github_client
@@ -440,3 +449,20 @@ async def post_ci_dismiss(request: Request) -> Dict[str, Any]:
         logger.warning("⚠️ CI alert dismissal not written: %s", exc)
         raise HTTPException(status_code=500, detail="dismissal not written")
     return {"dismissed": True, "repo": repo, "workflow": workflow, "run_id": run_id}
+
+
+@router.post("/api/board/proof/{repo}/{pr}/accept")
+async def accept_proof_doubt(repo: str, pr: int) -> Dict[str, Any]:
+    """The owner's "Looks fine" on the proof judge's doubt: remembered, and the row stops asking.
+
+    404 when there is no doubt on file for that PR (no verdict, or an ``ok`` or
+    ``not_judged`` one), so a stale tap changes nothing.
+    """
+    try:
+        row = await run_on(BOARD_FILES, proof_verdicts.accept, repo, pr)
+    except OSError as exc:
+        logger.warning("⚠️ proof verdict %s#%s not saved: %s", repo, pr, exc)
+        raise HTTPException(status_code=500, detail="the owner's call could not be saved")
+    if row is None:
+        raise HTTPException(status_code=404, detail="no judged doubt for that PR")
+    return {"repo": repo, "pr": pr, "verdict": proof_verdicts.public(row)}
