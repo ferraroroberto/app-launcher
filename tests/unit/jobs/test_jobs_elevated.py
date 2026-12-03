@@ -1,11 +1,9 @@
-"""`elevated` job flag (issue #350) and the Task Scheduler skip (issue #352).
+"""`elevated` job flag and what a save may do to its Task Scheduler entry.
 
-An elevated job's real Task Scheduler entry needs ``/RL HIGHEST``, which can
-only be created by an already-elevated caller — this webapp process never is.
-So `sync_schtasks()` treats an elevated job's schedule entry as
-externally-managed and never touches Task Scheduler for it at all; the entry
-must be registered/updated by hand from an elevated shell. These tests cover
-the schema round-trip and the skip behaviour.
+An elevated job's real entry needs ``/RL HIGHEST``, which only an
+already-elevated caller can create — this webapp process never is. So
+`sync_schtasks()` creates nothing for it, and removes only an entry that
+cannot be the hand-registered one.
 """
 
 from __future__ import annotations
@@ -59,23 +57,44 @@ class TestElevatedRoundTrip:
         assert jc.get_by_id(cfg, "j").elevated is False
 
 
-class TestSyncSchtasksSkipsElevated:
-    """Issue #352: sync_schtasks() must never *create* a Task Scheduler entry
-    for an elevated job — the delete-then-recreate pattern silently strands
-    the job (delete needs no elevation, recreate does) on every edit/pause/
-    resume. Issue #409: it must still *delete* any stale entry left behind
-    by a prior non-elevated schedule, otherwise that old un-elevated task
-    keeps firing on its old schedule indefinitely."""
+_ENTRY = "\\AppLauncher\\hwinfo"
 
-    # pause() parks the schedule as "none" before calling sync_schtasks — the
-    # create-skip must win regardless of the schedule shape, and the stale-entry
-    # delete still runs either way.
+
+def _scheduler(run_level: str, calls: List[List[str]], xml_rc: int = 0):
+    """One registered entry for ``hwinfo``, its XML carrying ``run_level``."""
+    xml = f"<!-- {_ENTRY} -->\n<Task><Principals>{run_level}</Principals></Task>\n"
+
+    def runner(argv):
+        calls.append(argv)
+        if argv[:2] == ["schtasks", "/Query"]:
+            if "/XML" in argv:
+                return _mk_completed(stdout=xml, rc=xml_rc)
+            return _mk_completed(stdout=f'"{_ENTRY}","ready","..."\n')
+        return _mk_completed()
+
+    return runner
+
+
+class TestSyncSchtasksSkipsElevated:
+    """Delete needs no elevation, recreate does: any save of an elevated job
+    that removed its entry left it silently unscheduled."""
+
+    _HIGHEST = "<RunLevel>HighestAvailable</RunLevel>"
+
     @pytest.mark.parametrize(
-        "schedule",
-        [Schedule(type="hourly", every=8), Schedule(type="none")],
-        ids=["hourly", "paused"],
+        ("schedule", "run_level", "xml_rc", "deleted"),
+        [
+            (Schedule(type="hourly", every=8), _HIGHEST, 0, False),
+            # Not established as un-elevated, so not removed.
+            (Schedule(type="hourly", every=8), _HIGHEST, 1, False),
+            # Left over from before the job was elevated: it would keep firing.
+            (Schedule(type="hourly", every=8), "", 0, True),
+            # No schedule any more: nothing has to be recreated.
+            (Schedule(type="none"), _HIGHEST, 0, True),
+        ],
+        ids=["hand-registered", "unreadable", "stale-unelevated", "unscheduled"],
     )
-    def test_elevated_job_deletes_stale_entry_but_never_creates(self, schedule):
+    def test_save_keeps_the_hand_registered_entry(self, schedule, run_level, xml_rc, deleted):
         job = Job(
             id="hwinfo",
             name="HWiNFO restart",
@@ -85,15 +104,10 @@ class TestSyncSchtasksSkipsElevated:
         )
         calls: List[List[str]] = []
 
-        def runner(argv):
-            calls.append(argv)
-            if argv[:2] == ["schtasks", "/Query"]:
-                return _mk_completed(stdout="", rc=0)
-            return _mk_completed(rc=0)
+        created = jobs_mod.sync_schtasks(job, runner=_scheduler(run_level, calls, xml_rc))
 
-        created = jobs_mod.sync_schtasks(job, runner=runner)
         assert created == []
-        assert calls  # delete_schtasks still runs (issue #409)
+        assert any(c[:2] == ["schtasks", "/Delete"] for c in calls) is deleted
         assert not any(c[:2] == ["schtasks", "/Create"] for c in calls)
 
     def test_default_job_still_syncs_normally(self):

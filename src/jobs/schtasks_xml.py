@@ -2,14 +2,16 @@
 
 ``schtasks /Query /FO LIST /V`` omits ``StartBoundary`` and renders the action
 as one lossy line, so this reads the ``/XML`` dump of the folder, which opens
-each task with ``<!-- \\AppLauncher\\<id> -->``. Two facts come from it:
+each task with ``<!-- \\AppLauncher\\<id> -->``. Three facts come from it:
 
 * **Offset pins.** A trigger whose ``StartBoundary`` ends in ``Z`` or
   ``±HH:MM`` is an absolute instant: Task Scheduler honours it, so the task
   runs an hour off the wall clock after every daylight-saving change.
 * **Actions.** The command and arguments each entry runs.
+* **Elevation.** Whether its principal runs with highest privileges.
 
-Consumed by :mod:`src.jobs.coverage`.
+Consumed by :mod:`src.jobs.coverage`; elevation by
+:func:`src.jobs.schtasks.sync_schtasks`.
 """
 
 from __future__ import annotations
@@ -29,6 +31,7 @@ logger = logging.getLogger(__name__)
 _XML_TASK_COMMENT_RE = re.compile(r"<!--\s*(\\AppLauncher\\.*?)\s*-->")
 _XML_START_BOUNDARY_RE = re.compile(r"<StartBoundary>\s*([^<]*?)\s*</StartBoundary>")
 _UTC_OFFSET_SUFFIX_RE = re.compile(r"(?:Z|[+-]\d{2}:\d{2})$")
+_XML_HIGHEST_RE = re.compile(r"<RunLevel>\s*HighestAvailable\s*</RunLevel>")
 _XML_EXEC_RE = re.compile(r"<Exec\b[^>]*>(.*?)</Exec>", re.DOTALL)
 _XML_COMMAND_RE = re.compile(r"<Command>(.*?)</Command>", re.DOTALL)
 _XML_ARGUMENTS_RE = re.compile(r"<Arguments>(.*?)</Arguments>", re.DOTALL)
@@ -141,6 +144,21 @@ def registered_task_actions(
     if bodies is None:
         return None
     return {name: _exec_actions(body) for name, body in bodies.items()}
+
+
+def registered_task_elevations(
+    runner: Optional[Callable[[List[str]], subprocess.CompletedProcess]] = None,
+) -> Optional[Dict[str, bool]]:
+    """``{task_name: registered to run with highest privileges}``.
+
+    Same contract as :func:`registered_task_offset_pins`, off the same cached
+    query: ``None`` = not established. An un-elevated principal carries no
+    ``RunLevel`` element.
+    """
+    bodies = _task_bodies(runner)
+    if bodies is None:
+        return None
+    return {name: bool(_XML_HIGHEST_RE.search(body)) for name, body in bodies.items()}
 
 
 def invalidate_task_xml_cache() -> None:
