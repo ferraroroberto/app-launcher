@@ -213,41 +213,89 @@ def _bypass_gate(monkeypatch):
     )
 
 
-def test_answer_route_is_passkey_gated(webapp_client):
+def _key(n):
+    return f"answer-key-{n:04d}"
+
+
+def _landed(client, app, keys):
+    """Run ``keys``' jobs to the end, then the Board poll's jobs.
+
+    The test client runs each request on a loop of its own, which ends with
+    the request, so the background task the route starts is run here instead;
+    a job runs once whichever task claims it.
+    """
+    import asyncio
+
+    from app.webapp.routers import board_owner
+    asyncio.run(board_owner._run_jobs(app, keys))
+    return {j["key"]: j for j in client.get("/api/board").json()["answer_jobs"]}
+
+
+def test_answer_routes_are_passkey_gated(webapp_client):
     from src.middleware import _terminal_guard_level
-    assert _terminal_guard_level("/api/board/owner-checks/answer") == "passkey"
+    assert _terminal_guard_level("/api/board/answers") == "passkey"
+    assert _terminal_guard_level(f"/api/board/answers/{_key(1)}/retry") == "passkey"
     client, _, _ = webapp_client
-    resp = client.post("/api/board/owner-checks/answer",
-                       json={"answers": [{"ref": "demo#7", "kind": "before-start", "answer": "pending"}]})
+    resp = client.post("/api/board/answers", json={"owner": [
+        {"key": _key(1), "ref": "demo#7", "kind": "before-start", "answer": "pending"}]})
     assert resp.status_code == 403
 
 
-def test_answer_route_reports_each_answer(webapp_client, _bypass_gate, cli, monkeypatch):
+def test_answer_route_receives_at_once_and_each_answer_lands_on_its_own(webapp_client, _bypass_gate, cli):
     responses, _ = cli
     responses["clear"] = (3, "CLEARED=unknown reason=gh: 502\n")
     owner_checks.refresh("fleet")
-    client, _, _ = webapp_client
-    resp = client.post("/api/board/owner-checks/answer", json={"answers": [
-        {"ref": "demo#9", "kind": "validate-after", "answer": "validated"},
-        {"ref": "demo#7", "kind": "before-start", "answer": "pending"},
+    client, app, _ = webapp_client
+    resp = client.post("/api/board/answers", json={"owner": [
+        {"key": _key(9), "ref": "demo#9", "kind": "validate-after", "answer": "validated"},
+        {"key": _key(7), "ref": "demo#7", "kind": "before-start", "answer": "pending"},
     ]})
     assert resp.status_code == 200
-    body = resp.json()
-    assert [(r["ref"], r["ok"]) for r in body["results"]] == [("demo#9", False), ("demo#7", True)]
-    marks = {it["ref"]: it["mark"] for it in body["owner_checks"]["items"]}
+    assert [(j["label"], j["state"]) for j in resp.json()["jobs"]] == [
+        ("demo#9", "received"), ("demo#7", "received")]
+    jobs = _landed(client, app, [_key(9), _key(7)])
+    assert jobs[_key(9)]["state"] == "failed" and "502" in jobs[_key(9)]["reason"]
+    assert jobs[_key(7)]["state"] == "done"
+    assert "payload" not in jobs[_key(7)]
+    marks = {it["ref"]: it["mark"] for it in client.get("/api/board").json()["owner_checks"]["items"]}
     assert marks == {"demo#7": "later", "demo#9": None}
 
 
-def test_answer_route_refuses_a_malformed_batch_before_any_write(webapp_client, _bypass_gate, cli):
+def test_a_retry_runs_only_a_failed_answer(webapp_client, _bypass_gate, cli, monkeypatch):
+    owner_checks.refresh("fleet")
+    posted: list = []
+    monkeypatch.setattr(
+        "app.webapp.routers.board_owner.github_client.comment_issue",
+        lambda owner, repo, number, body: posted.append(body),
+    )
+    client, app, _ = webapp_client
+    problem = {"key": _key(3), "ref": "demo#9", "kind": "validate-after", "answer": "problem", "text": "blank"}
+    client.post("/api/board/answers", json={"owner": [problem]})
+    assert _landed(client, app, [_key(3)])[_key(3)]["state"] == "done"
+    # A Retry, or the same Done sent again, of a landed answer posts nothing more.
+    assert client.post(f"/api/board/answers/{_key(3)}/retry").json()["job"]["state"] == "done"
+    client.post("/api/board/answers", json={"owner": [problem]})
+    _landed(client, app, [_key(3)])
+    assert len(posted) == 1
+    assert client.post(f"/api/board/answers/{_key(99)}/retry").status_code == 404
+
+
+def test_answer_route_refuses_a_malformed_batch_before_anything_is_stored(webapp_client, _bypass_gate, cli):
+    from src.board import answer_jobs
     _, calls = cli
     client, _, _ = webapp_client
-    resp = client.post("/api/board/owner-checks/answer", json={"answers": [
-        {"ref": "demo#7", "kind": "before-start", "answer": "pending"},
-        {"ref": "demo#7", "kind": "before-start", "answer": "validated"},
-    ]})
-    assert resp.status_code == 400
+    for owner in (
+        [{"key": _key(1), "ref": "demo#7", "kind": "before-start", "answer": "pending"},
+         {"key": _key(2), "ref": "demo#7", "kind": "before-start", "answer": "validated"}],
+        [{"key": "short", "ref": "demo#7", "kind": "before-start", "answer": "pending"}],
+        [{"key": _key(1), "ref": "demo#7", "kind": "before-start", "answer": "pending"},
+         {"key": _key(1), "ref": "demo#9", "kind": "validate-after", "answer": "validated"}],
+    ):
+        assert client.post("/api/board/answers", json={"owner": owner}).status_code == 400
+    assert client.post("/api/board/answers", json={"owner": []}).status_code == 400
     assert calls == []
     assert not owner_checks.MARKS_FILE.exists()
+    assert not answer_jobs.ANSWER_JOBS_FILE.exists()
 
 
 def test_board_payload_carries_the_owner_section(webapp_client):
@@ -303,27 +351,31 @@ def test_validated_with_a_typed_note_keeps_it_in_the_clear(cli):
     assert ["clear", "demo#9", "--answer", "validated by owner: works fine"] in calls
 
 
-def test_answer_route_logs_each_request(webapp_client, _bypass_gate, cli, caplog):
+def test_answer_route_logs_each_request_and_each_landing(webapp_client, _bypass_gate, cli, caplog):
     owner_checks.refresh("fleet")
-    client, _, _ = webapp_client
+    client, app, _ = webapp_client
     with caplog.at_level("INFO", logger="app.webapp.routers.board_owner"):
-        resp = client.post("/api/board/owner-checks/answer", json={"answers": [
-            {"ref": "demo#7", "kind": "before-start", "answer": "pending"},
+        resp = client.post("/api/board/answers", json={"owner": [
+            {"key": _key(7), "ref": "demo#7", "kind": "before-start", "answer": "pending"},
         ]})
+        _landed(client, app, [_key(7)])
     assert resp.status_code == 200
-    assert "owner-check answers: 1 received (pending 1), 1 applied, 0 failed" in caplog.text
+    assert "Board answers received: 1 owner checks (pending 1), chief message no; 1 new" in caplog.text
+    assert "Board answer demo#7 (answer-k): done" in caplog.text
 
 
 def test_answer_route_refuses_and_logs_a_request_over_its_cap(webapp_client, _bypass_gate, cli, caplog):
     from app.webapp.routers.board_owner import _MAX_ANSWERS
     _, calls = cli
     client, _, _ = webapp_client
-    over = [{"ref": f"demo#{n}", "kind": "before-start", "answer": "pending"} for n in range(_MAX_ANSWERS + 1)]
+    over = [{"key": _key(n), "ref": f"demo#{n}", "kind": "before-start", "answer": "pending"}
+            for n in range(_MAX_ANSWERS + 1)]
     with caplog.at_level("WARNING", logger="app.webapp.routers.board_owner"):
-        resp = client.post("/api/board/owner-checks/answer", json={"answers": over})
+        resp = client.post("/api/board/answers", json={"owner": over})
     assert resp.status_code == 400
     assert calls == []
-    assert f"{_MAX_ANSWERS + 1} answers, the cap is {_MAX_ANSWERS}" in caplog.text
+    assert f"{_MAX_ANSWERS + 1} owner answers, the cap is {_MAX_ANSWERS}" in caplog.text
+
 
 
 def test_the_sheet_sends_fewer_answers_per_request_than_the_route_accepts():
@@ -331,10 +383,9 @@ def test_the_sheet_sends_fewer_answers_per_request_than_the_route_accepts():
     from pathlib import Path
 
     from app.webapp.routers.board_owner import _MAX_ANSWERS
-    src = (Path(__file__).resolve().parents[3] / "app/webapp/static/board/owner-checks.js").read_text(encoding="utf-8")
-    per = int(re.search(r"OWNER_ANSWERS_PER_REQUEST = (\d+);", src).group(1))
+    src = (Path(__file__).resolve().parents[3] / "app/webapp/static/board/board-answers.js").read_text(encoding="utf-8")
+    per = int(re.search(r"ANSWERS_PER_REQUEST = (\d+);", src).group(1))
     assert 0 < per <= _MAX_ANSWERS
-
 
 # --- files on an owner answer: a count goes to GitHub, never a path -----------
 
@@ -372,13 +423,13 @@ def test_the_route_writes_a_fixed_line_even_when_the_body_carries_paths(webapp_c
         "app.webapp.routers.board_owner.github_client.comment_issue",
         lambda owner, repo, number, body: posted.append(body),
     )
-    client, _, _ = webapp_client
-    resp = client.post("/api/board/owner-checks/answer", json={"answers": [{
-        "ref": "demo#9", "kind": "validate-after", "answer": "problem", "text": "blank tab", "attachments": 1,
-        "files": [_PATHLIKE], "paths": [_PATHLIKE], "attached": _PATHLIKE,
+    client, app, _ = webapp_client
+    resp = client.post("/api/board/answers", json={"owner": [{
+        "key": _key(9), "ref": "demo#9", "kind": "validate-after", "answer": "problem", "text": "blank tab",
+        "attachments": 1, "files": [_PATHLIKE], "paths": [_PATHLIKE], "attached": _PATHLIKE,
     }]})
     assert resp.status_code == 200
-    assert [r["ok"] for r in resp.json()["results"]] == [True]
+    assert _landed(client, app, [_key(9)])[_key(9)]["state"] == "done"
     assert len(posted) == 1 and posted[0].endswith("\nblank tab\n\n1 attachment kept locally\n")
     assert "tmp" not in posted[0] and "png" not in posted[0]
 
@@ -418,6 +469,10 @@ def test_answer_text_node_pin():
 
 def test_answer_picks_node_pin():
     assert "OK answer picks" in _run_node_pin("board/answer_picks.test.mjs")
+
+
+def test_answer_jobs_node_pin():
+    assert "OK answer jobs" in _run_node_pin("board/answer_jobs.test.mjs")
 
 
 def test_a_long_dictated_problem_reaches_github_whole(cli):

@@ -234,6 +234,7 @@ copy = [
   "webapp/ci-failed-seen.json",
   "webapp/machine-critical-open.json",
   "webapp/owner-check-marks.json",
+  "webapp/board-answer-jobs.json",
   "webapp/life-os-skill-hashes.json",
   "webapp/progress-totals.json",
   "webapp/lid-keep-awake.json",

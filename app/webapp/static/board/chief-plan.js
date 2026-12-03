@@ -14,6 +14,7 @@ import { answeredKeys, itemKey } from './chief-keys.js';
 import { boardRepoFilter, isChiefCard, matchesRepoFilter } from './board-dispatch.js';
 import { DESKTOP_BOARD, renderBoard, setLaneException } from '../board.js';
 import { clearMergedButton, mergedCount } from './plan-prune.js';
+import { allJobs, jobRows, shownJobs } from './answer-jobs.js';
 import { CLOSED, NOT_LOADED, bucketIndex, bucketName, groupPlanRows } from './plan-buckets.js';
 import { openPlanNoteSheet } from './plan-note-sheet.js';
 
@@ -393,12 +394,21 @@ export function renderChiefPlan(body, liveRead) {
   const backlog = (body && body.columns && body.columns.backlog) || [];
   const index = backlog.some(function (c) { return typeof c.bucket === 'string'; })
     ? bucketIndex(backlog) : null;
+  const sent = shownJobs(allJobs(body && body.answer_jobs));
   // Rebuilt only when what it shows changes, not on every 5 s poll.
-  const sig = JSON.stringify([plan, run, age, answered, filter, index]);
+  const sig = JSON.stringify([plan, run, age, answered, filter, index, sent]);
   if (host.dataset.sig === sig) return;
   host.dataset.sig = sig;
   host.dataset.state = plan.state;
-  const nodes = [];
+  // The answers sent from the Board, until they land: here as well as in
+  // the sheet, so a reload or another device sees them with no sheet open.
+  const nodes = sent.length ? [foldGroup({
+    key: 'plan:sent',
+    track: 'board.plan-sent-fold',
+    heading: 'Sent answers (' + sent.length + ')',
+    rows: jobRows(sent, renderBoard),
+    cls: 'board-plan-group-sent',
+  })] : [];
   if (plan.state === 'unreadable') {
     nodes.push(planLine('board-plan-note', 'Plan unreadable.'));
   } else if (plan.state === 'unavailable') {

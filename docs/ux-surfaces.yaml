@@ -1089,9 +1089,11 @@ surfaces:
       - a notice when the chief is not running and how old the plan is
       - the plan as Questions, Lanes, Queued, In progress and Parked groups of issue rows, each foldable
       - the questions the chief waits on you for, counted in the Board header and the nav badge
+      - a Sent answers group, a row per answer sent from the Board until it lands, the same on every device
     does:
       - tap a row's note glyph opens its plan note
       - tap a question opens the answer sheet
+      - Retry on a failed sent answer resends that answer alone
     states:
       - a plan with nothing waiting folds to one line
     links:
@@ -1121,13 +1123,16 @@ surfaces:
       - a Clear all / Pick all recommended toggle, shown while a question has a recommended option
       - an attach button that puts a file or image into the answer
       - an owner check's exact step in copyable blocks, with what to expect
+      - a row per sent answer at the top, its state in words, a Retry on a failed one
     does:
-      - Done closes; an answer is sent when it is complete
+      - Done stores the answers at once and the sheet stays open on their rows, asking only what is unanswered; an answer is sent when it is complete
+      - Retry on a failed row resends that answer alone, never a second time once it landed
       - Clear all drops every option pick; Pick all recommended puts the recommended ones back
       - Copy puts an owner step's lines on the clipboard, with this PC's fleet root in place of <root>
       - tap a web address in a question or its detail opens it in a new tab
     states:
-      - an answer in flight locks the card
+      - a sent answer is received, working, done, not confirmed or failed with its reason
+      - the card locks only while Done stores the answers
 
   - id: board.claude-turn
     area: board

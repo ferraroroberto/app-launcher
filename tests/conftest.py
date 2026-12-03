@@ -497,6 +497,8 @@ def _isolated_chief_pointer(request, tmp_path, monkeypatch):
     machine_critical_mod.reset()
     from src.board import ci_dismissed as ci_dismissed_mod
     monkeypatch.setattr(ci_dismissed_mod, "CI_DISMISSED_FILE", tmp_path / "isolated-ci-dismissed.json")
+    from src.board import answer_jobs as answer_jobs_mod
+    monkeypatch.setattr(answer_jobs_mod, "ANSWER_JOBS_FILE", tmp_path / "isolated-answer-jobs.json")
     ci_runs_mod.reset_ci_cache()
     # A sweep thread would outlive the test and its patches, so a refresh in
     # a test never starts one: the cooldown reads as just used.

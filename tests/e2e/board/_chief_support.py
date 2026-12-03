@@ -8,7 +8,7 @@ import json as _json
 import re
 from datetime import datetime, timezone
 
-from playwright.sync_api import Locator, Page
+from playwright.sync_api import Locator, Page, expect
 
 from src.chief import answers as chief_answers
 from src.chief import plan as chief_plan
@@ -265,8 +265,22 @@ def _paste_image(page: Page, target: str) -> bool:
     )
 
 
-def _capture_chief_input(page: Page) -> list:
+def _capture_chief_input(
+    page: Page, *, answers: list | None = None, failing: tuple = (), on_chief=None,
+    keys: dict | None = None,
+) -> list:
+    """What the chief is told: a direct input, or an answer sheet's message.
+
+    The sheet's Done goes to ``POST /api/board/answers``, stubbed here as the
+    webapp answers it: every answer ``received`` at once. Each request's
+    owner-check answers, keys dropped, go to ``answers``; the chief message is
+    recorded as the webapp's worker types it, with the owner checks not in
+    ``failing`` (refs) under their heading (the worker's own rule, pinned in
+    tests/unit/board/test_answer_jobs.py), and handed to ``on_chief``. Each
+    owner check's key goes to ``keys`` by its ref.
+    """
     posts: list = []
+    refs: dict = {}
 
     def _capture(route):
         posts.append(route.request.post_data_json)
@@ -275,8 +289,44 @@ def _capture_chief_input(page: Page) -> list:
             body=_json.dumps({"ok": True, "bytes": 8, "submit": True}),
         )
 
+    def _answers(route):
+        body = route.request.post_data_json
+        owner = body.get("owner") or []
+        refs.update({a["key"]: a["ref"] for a in owner})
+        if keys is not None:
+            keys.update({a["ref"]: a["key"] for a in owner})
+        if answers is not None:
+            answers.append([{k: v for k, v in a.items() if k != "key"} for a in owner])
+        jobs = [{"key": a["key"], "kind": "owner_check", "label": a["ref"]} for a in owner]
+        chief = body.get("chief")
+        if chief:
+            jobs.append({"key": chief["key"], "kind": "chief_send", "label": "chief"})
+            landed = [x["line"] for x in chief["owner_lines"] if refs.get(x["key"]) not in failing]
+            parts = ([chief["head"]] if chief["head"] else []) + (
+                [chief["owner_heading"], *landed] if landed else []
+            ) + (["Also: " + chief["also"].strip()] if chief["also"].strip() else [])
+            if parts:
+                posts.append({"data": "\n".join(parts), "submit": True})
+            if on_chief:
+                on_chief(chief)
+        now = datetime.now(timezone.utc).timestamp()
+        route.fulfill(json={"jobs": [
+            {**j, "state": "received", "reason": "", "detail": "", "attempts": 0,
+             "created_at": now, "updated_at": now} for j in jobs
+        ]})
+
     page.route(re.compile(r".*/api/claude-code/sessions/s-chief/input$"), _capture)
+    page.route(re.compile(r".*/api/board/answers$"), _answers)
     return posts
+
+
+def _expect_received(dialog: Locator, count: int) -> None:
+    """After Done: the sheet stays open on one Received row per answer; close it."""
+    rows = dialog.locator(".answer-job")
+    expect(rows).to_have_count(count)
+    expect(rows.first).to_contain_text("Received")
+    dialog.locator("#chiefAnswersClose").click()
+    expect(dialog).to_be_hidden()
 
 
 def _route_voice(page: Page, on: bool) -> None:
@@ -326,6 +376,13 @@ class _SharedPlanServer:
             "recorded": recorded, "updated_at": self.plan["updated_at"],
             "answered": self._answered(),
         })
+
+    def record_chief(self, chief: dict) -> None:
+        """The webapp marks what a chief message answered once it is typed in."""
+        body = {"updated_at": chief["plan_updated_at"], "ids": chief["answered_ids"]}
+        self.records.append(body)
+        if body["updated_at"] == self.plan["updated_at"]:
+            chief_answers.record_answered(body["updated_at"], body["ids"], self.store)
 
     def route(self, page: Page) -> None:
         page.route(re.compile(r".*/api/board/chief-plan$"), self._serve_plan)

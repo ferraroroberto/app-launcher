@@ -14,6 +14,7 @@ from tests.e2e.board._chief_support import (
     _QUESTIONS,
     _board_payload,
     _capture_chief_input,
+    _expect_received,
     _mock_board,
     _mock_ensure,
     _open_board,
@@ -221,7 +222,7 @@ def test_repo_filter_narrows_the_plan_and_its_questions(
     expect(blocks.nth(1).locator(".chief-answer-num")).to_have_text("4")
     blocks.nth(0).locator(".tr-ask-input").fill("yes")
     dialog.locator("#chiefAnswersDone").click()
-    expect(dialog).to_be_hidden()
+    _expect_received(dialog, 1)
     assert posts == [{
         "data": (
             "Answers from the Board (1 of 2):\n"
@@ -237,7 +238,8 @@ def test_repo_filter_narrows_the_plan_and_its_questions(
     expect(waiting).to_have_count(4)
     expect(button).to_have_text("Answer 3 questions")
     expect(hidden_note).to_have_count(0)
-    expect(headings).to_have_text(["Questions", "Lanes (2)", "Queue (2)"])
+    # The message just sent leads the card as its own row until it lands.
+    expect(headings).to_have_text(["Sent answers (1)", "Questions", "Lanes (2)", "Queue (2)"])
     expect(waiting.nth(2)).to_contain_text("answered, waiting for the chief")
     expect(waiting.nth(0)).not_to_contain_text("answered")
 
@@ -263,8 +265,8 @@ def test_answered_marks_show_on_every_device_until_the_plan_moves(
             _mock_board(page, _board_payload(with_chief=True))
             server.route(page)
         _mock_ensure(authed_page, {})
-        posts = _capture_chief_input(authed_page)
-        posts_b = _capture_chief_input(page_b)
+        posts = _capture_chief_input(authed_page, on_chief=server.record_chief)
+        posts_b = _capture_chief_input(page_b, on_chief=server.record_chief)
         for page in pages:
             _open_board(page, base_url)
             expect(page.locator("#boardChiefPlan .board-plan-answer")).to_have_text("Answer 3 questions")
@@ -277,7 +279,7 @@ def test_answered_marks_show_on_every_device_until_the_plan_moves(
         expect(blocks.nth(0).locator(".tr-ask-opt").nth(0)).to_have_attribute("aria-pressed", "true")
         blocks.nth(2).locator(".tr-ask-input").fill("yes")
         authed_page.locator("#chiefAnswersDone").click()
-        expect(authed_page.locator("#chiefAnswersDialog")).to_be_hidden()
+        _expect_received(authed_page.locator("#chiefAnswersDialog"), 1)
         wait_until(authed_page, lambda: len(server.records) == 1, "the answered marks recorded")
         assert len(posts) == 1 and server.records == [{
             "updated_at": "2026-09-27T09:00:00Z", "ids": ["q-plans", "2"],

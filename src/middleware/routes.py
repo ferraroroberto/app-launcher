@@ -213,10 +213,10 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "Board drill-down (#301): issue-start spawns a coding session.",
     ),
     (
-        lambda p: p == "/api/board/owner-checks/answer",
+        lambda p: p == "/api/board/answers" or p.startswith("/api/board/answers/"),
         "passkey",
-        "Board owner checks: removes labels and posts comments on GitHub with "
-        "the owner's own gh account.",
+        "Board answers: removes labels and posts comments on GitHub with "
+        "the owner's own gh account, and types into the chief's PTY.",
     ),
     (
         lambda p: p.startswith("/api/board/chief/") or p == "/api/board/chief-plan/prune",

@@ -13,6 +13,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.board._chief_support import (
+    _expect_received,
     _QUESTIONS,
     _board_payload,
     _capture_chief_input,
@@ -89,7 +90,7 @@ def test_chief_answer_carries_each_files_path_under_its_line(
     assert len(uploads) == 3, uploads
 
     dialog.locator("#chiefAnswersDone").click()
-    expect(dialog).to_be_hidden()
+    _expect_received(dialog, 1)
     assert posts == [{
         "data": (
             "Answers from the Board (2 of 3):\n"
@@ -109,18 +110,10 @@ def test_owner_check_files_stay_off_github_and_reach_the_chief(
     _mock_board(authed_page, _payload())
     _route_plan_from(authed_page, {"plan": _plan_with(tmp_path, _QUESTIONS)})
     _mock_ensure(authed_page, {})
-    chief_posts = _capture_chief_input(authed_page)
+    answers: list = []
+    chief_posts = _capture_chief_input(authed_page, answers=answers)
     _numbered_uploads(authed_page)
     _route_voice(authed_page, False)
-    bodies: list = []
-
-    def _answer(route):
-        bodies.append(route.request.post_data)
-        results = [{"ref": a["ref"], "answer": a["answer"], "ok": True}
-                   for a in route.request.post_data_json["answers"]]
-        route.fulfill(json={"results": results, "owner_checks": _payload()["owner_checks"]})
-
-    authed_page.route(re.compile(r".*/api/board/owner-checks/answer$"), _answer)
     with authed_page.expect_response(re.compile(r".*/api/status$")):
         _open_board(authed_page, base_url)
 
@@ -139,7 +132,7 @@ def test_owner_check_files_stay_off_github_and_reach_the_chief(
     expect(dialog.locator("#chiefAnswersDone")).to_be_disabled()
     before.locator('.tr-ask-opt[data-answer="done"]').click()
     dialog.locator("#chiefAnswersDone").click()
-    expect(dialog).to_be_hidden()
+    _expect_received(dialog, 2)
 
     owner.locator('.board-owner-group[data-group="validate_to_close"] .board-owner-answer-group').click()
     validate = dialog.locator('[data-key="owner:demo#9"]')
@@ -147,11 +140,12 @@ def test_owner_check_files_stay_off_github_and_reach_the_chief(
     _attach(validate, "e2e-stub-b.png")
     expect(validate.locator(".tr-ask-file")).to_have_count(1)
     dialog.locator("#chiefAnswersDone").click()
-    expect(dialog).to_be_hidden()
+    # The first sheet's two rows are still on show beside this one's two.
+    _expect_received(dialog, 4)
 
-    assert len(bodies) == 2
-    assert all("e2e-stub" not in b and "launcher-tmp" not in b for b in bodies), bodies
-    assert [authed_page.evaluate("(b) => JSON.parse(b).answers", b) for b in bodies] == [
+    # The owner-check answers carry a file count; only the chief message has paths.
+    assert "e2e-stub" not in str(answers) and "launcher-tmp" not in str(answers), answers
+    assert answers == [
         [{"ref": "demo#7", "kind": "before-start", "answer": "done", "attachments": 1}],
         [{"ref": "demo#9", "kind": "validate-after", "answer": "problem", "text": "blank tab",
           "attachments": 1}],
