@@ -90,7 +90,6 @@ from src.jobs.config_models import (
     exit_outcomes_from_dict,
     job_from_dict,
     kind_config_from_dict,
-    make_job_id,
     param_from_dict,
     params_from_dict,
     schedule_from_dict,
@@ -99,6 +98,7 @@ from src.jobs.config_models import (
     validate_rerun_safe,
     validate_rerun_safe_shape,
 )
+from src.jobs.naming import find_entry_name_clash, make_job_id
 from src.jobs.webhook import webhook_from_dict
 
 __all__ = [
@@ -119,6 +119,7 @@ __all__ = [
     "exit_outcomes_from_dict",
     "job_from_dict",
     "make_job_id",
+    "find_entry_name_clash",
     "kind_config_from_dict",
     "validate_kind_shape",
     "validate_principal_shape",
@@ -272,9 +273,25 @@ def get_by_id(cfg: JobsConfig, job_id: str) -> Optional[Job]:
     return next((j for j in cfg.jobs if j.id == job_id), None)
 
 
+def _refuse_entry_name_clash(
+    job_id: str, schedules: Tuple[Optional[Schedule], ...], jobs: List[Job]
+) -> None:
+    """``schtasks /Create /F`` overwrites a same-named entry without a word, so
+    the registry never holds two jobs claiming one name.
+    """
+    clash = find_entry_name_clash(job_id, schedules, jobs)
+    if clash is None:
+        return
+    name, other = clash
+    raise ValueError(
+        f"Task Scheduler entry name {name!r} clashes with job {other.name!r} "
+        f"(id {other.id}); change the daily times or the schedule type"
+    )
+
+
 def add_job(cfg: JobsConfig, job: Job) -> Job:
-    """Append ``job`` and persist. Raises ``ValueError`` on duplicate id
-    or on chain inconsistency (unknown downstream / cycle) — the cycle
+    """Append ``job`` and persist. Raises ``ValueError`` on duplicate id,
+    on a Task Scheduler entry-name clash, or on chain inconsistency (unknown downstream / cycle) — the cycle
     check sees the post-add registry, so adding the last edge of a cycle
     is rejected before the file is touched.
 
@@ -291,6 +308,7 @@ def add_job(cfg: JobsConfig, job: Job) -> Job:
         fresh = load_jobs()
         if any(j.id == job.id for j in fresh.jobs):
             raise ValueError(f"job id already exists: {job.id}")
+        _refuse_entry_name_clash(job.id, (job.schedule, job.paused_schedule), fresh.jobs)
         fresh.jobs.append(job)
         try:
             _validate_chain_consistency(fresh)
@@ -380,6 +398,10 @@ def update_job(cfg: JobsConfig, job_id: str, **fields: Any) -> Optional[Job]:
             )
 
         _check_rerun_safe_edit(job, fields)
+        schedule = (
+            schedule_from_dict(fields["schedule"]) if "schedule" in fields else job.schedule
+        )
+        _refuse_entry_name_clash(job.id, (schedule, job.paused_schedule), fresh.jobs)
 
         for attr, transform, only_if_truthy in _SIMPLE_UPDATE_FIELDS:
             if attr not in fields:

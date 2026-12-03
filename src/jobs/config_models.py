@@ -27,7 +27,6 @@ from src.jobs.config_rules import (
 )
 from src.jobs.outcome import DECLARABLE_OUTCOMES
 from src.jobs.webhook import WebhookConfig, webhook_from_dict
-from src.scanner import slugify
 
 # Bounded set of schedule types. Anything else fails validation.
 SCHEDULE_TYPES = frozenset(
@@ -75,7 +74,7 @@ MAX_MUTEX_GROUP_LEN = 32
 _MUTEX_GROUP_RE = _re_compile(r"^[a-z][a-z0-9_-]{0,31}$")
 
 # Job id shape — lowercase alnum segments joined by single hyphens, exactly
-# what make_job_id()/slugify() produce. Nothing downstream validated
+# what naming.make_job_id()/slugify() produce. Nothing downstream validated
 # a caller-supplied id: it became a raw path join for the job's run
 # directory (src/jobs/history.py's ``runs_dir``, which prune_runs'
 # ``shutil.rmtree`` can walk outside ``webapp/jobs/`` given a `../` id) and
@@ -870,20 +869,6 @@ def job_from_dict(raw: Dict[str, Any]) -> Job:
     if not job.name:
         raise ValueError("job name is required")
     return job
-
-
-def make_job_id(name: str, existing_ids: Optional[List[str]] = None) -> str:
-    """Slugify ``name`` into a job id, suffixing to avoid collisions."""
-    base = slugify(name) or "job"
-    if not existing_ids:
-        return base
-    have = set(existing_ids)
-    if base not in have:
-        return base
-    n = 2
-    while f"{base}-{n}" in have:
-        n += 1
-    return f"{base}-{n}"
 
 
 # ----------------------------------------------------------- JobsConfig
