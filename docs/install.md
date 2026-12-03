@@ -72,6 +72,7 @@ What moves is declared in `[install.migrate]` of `.fleet.toml`. All of it is git
 
 | Carried over | What it holds |
 | --- | --- |
+| `.env` | This PC's secrets, such as the sign-in token scheduled jobs use |
 | `config\config.json`, `config\webapp_config.json` | Settings, the access token, API tokens, notification keys |
 | `config\app_password.json` | The sign-in password hash |
 | `config\webauthn_devices.json` | Enrolled passkeys |

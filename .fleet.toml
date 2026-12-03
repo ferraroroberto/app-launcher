@@ -206,11 +206,12 @@ self_signed  = true
 port_config  = "config/config.json"
 port_key     = "webapp.port"
 
-# This PC's own configs, state and certificates: everything gitignored under
-# config/ and webapp/ that the app cannot remake. `start` is the default,
-# `tray.bat --restart`.
+# This PC's own configs, state, secrets and certificates: the root .env and
+# everything gitignored under config/ and webapp/ that the app cannot remake.
+# `start` is the default, `tray.bat --restart`.
 [install.migrate]
 copy = [
+  ".env",
   "config/config.json",
   "config/webapp_config.json",
   "config/app_password.json",
@@ -241,6 +242,7 @@ copy = [
   "webapp/spawned-apps.json",
 ]
 secrets = [
+  ".env",
   "config/webapp_config.json",
   "config/app_password.json",
   "config/webauthn_devices.json",
