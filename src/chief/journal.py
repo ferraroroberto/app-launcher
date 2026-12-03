@@ -23,7 +23,7 @@ import re
 import threading
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from src import runtime_files
 from src._json_io import atomic_write_json, read_json_or
@@ -42,6 +42,10 @@ MAX_ENTRIES = 200
 MAX_TEXT = 200
 _TS = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
 _KIND = re.compile(r"[a-z][a-z-]{0,23}")
+
+OK = "ok"
+EMPTY = "empty"
+UNREADABLE = "unreadable"
 
 _lock = threading.Lock()
 
@@ -89,13 +93,9 @@ def record_look(now: Optional[datetime] = None, path: Optional[Path] = None) -> 
     return at
 
 
-def read_journal(
-    path: Path, github_owner: str = "", look_path: Optional[Path] = None
-) -> Dict[str, Any]:
-    """The journal as ``{"state": "ok", "entries": [...], "new_count": n,
-    "last_look": ...}``, newest entry first, each flagged ``new`` when it is
-    later than the last look; or ``{"state": "empty"}`` / ``{"state":
-    "unreadable"}``.
+def read_entries(path: Path, github_owner: str = "") -> Tuple[str, List[Dict[str, Any]]]:
+    """Every trustworthy entry, newest first, with the state they were read in:
+    :data:`OK`, :data:`EMPTY` or :data:`UNREADABLE` (no entries for the last two).
 
     ``empty`` is no file or a file with no lines. ``unreadable`` is a file
     that can't be read, or one whose lines are all untrustworthy.
@@ -103,13 +103,13 @@ def read_journal(
     try:
         raw = Path(path).read_text(encoding="utf-8")
     except FileNotFoundError:
-        return {"state": "empty"}
+        return EMPTY, []
     except (OSError, UnicodeDecodeError) as exc:
         logger.warning("⚠️ chief journal unreadable: %s", exc.__class__.__name__)
-        return {"state": "unreadable"}
+        return UNREADABLE, []
     lines = [line for line in raw.splitlines() if line.strip()]
     if not lines:
-        return {"state": "empty"}
+        return EMPTY, []
     entries: List[Dict[str, Any]] = []
     for line in lines:
         try:
@@ -120,10 +120,24 @@ def read_journal(
             entries.append(entry)
     if not entries:
         logger.warning("⚠️ chief journal holds no readable line")
-        return {"state": "unreadable"}
+        return UNREADABLE, []
     # The file is oldest first and sorted stable, so a tie keeps the later write first.
     entries.reverse()
     entries.sort(key=lambda e: e["ts"], reverse=True)
+    return OK, entries
+
+
+def read_journal(
+    path: Path, github_owner: str = "", look_path: Optional[Path] = None
+) -> Dict[str, Any]:
+    """The journal as ``{"state": "ok", "entries": [...], "new_count": n,
+    "last_look": ...}``, newest entry first, each flagged ``new`` when it is
+    later than the last look; or ``{"state": "empty"}`` / ``{"state":
+    "unreadable"}`` (see :func:`read_entries`).
+    """
+    state, entries = read_entries(path, github_owner)
+    if state != OK:
+        return {"state": state}
     entries = entries[:MAX_ENTRIES]
     last_look = read_last_look(look_path)
     for entry in entries:

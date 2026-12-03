@@ -307,6 +307,13 @@ export function boardRepoFilter() {
   return els.boardDispatchRepo ? els.boardDispatchRepo.value : '';
 }
 
+// Back to All projects, for a tap whose list must show every row it counted.
+export function clearBoardRepoFilter() {
+  if (!boardRepoFilter()) return;
+  els.boardDispatchRepo.value = '';
+  syncRepoField();
+}
+
 export function matchesRepoFilter(card, filter) {
   if (!filter) return true;
   const repo = cardRepoOf(card);

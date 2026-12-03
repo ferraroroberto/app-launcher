@@ -2,6 +2,8 @@
 
     POST /api/board/ci/dismiss → record a red CI run the owner dealt with, so its
                                  card leaves the Board (Tailscale + passkey)
+    POST /api/board/digest/read → the morning digest card was read: it leaves
+                                 every device until the next morning (token-gated)
     POST /api/board/answers → store the answer sheet's owner-check answers and
                               its message to the chief, reply at once and do
                               the slow work after (Tailscale + passkey)
@@ -54,6 +56,7 @@ from src.board import (
     chief_receipt,
     ci_dismissed,
     ci_runs,
+    morning_digest,
     owner_checks,
     proof_verdicts,
 )
@@ -466,3 +469,16 @@ async def accept_proof_doubt(repo: str, pr: int) -> Dict[str, Any]:
     if row is None:
         raise HTTPException(status_code=404, detail="no judged doubt for that PR")
     return {"repo": repo, "pr": pr, "verdict": proof_verdicts.public(row)}
+
+@router.post("/api/board/digest/read")
+async def post_digest_read() -> Dict[str, Any]:
+    """The morning digest was read: Dismiss, or the answer sheet submitted.
+
+    Token-gated: it only hides a card until the next morning, on every device.
+    """
+    try:
+        at = await run_on(BOARD_FILES, morning_digest.record_read)
+    except OSError as exc:
+        logger.warning("⚠️ Board digest read stamp not written: %s", exc)
+        raise HTTPException(status_code=500, detail="digest not marked read")
+    return {"read_at": at}

@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import logging
 from types import ModuleType
-from typing import AbstractSet, Any, Dict, Optional
+from typing import AbstractSet, Any, Dict, List, Optional
 
 from src._fleet_contract import load_fleet_contract
 from src._log_once import log_once
@@ -87,3 +87,33 @@ def classify_claims(
             state = CLAIM_UNKNOWN
         states[key] = state if state in _CLAIM_STATES else CLAIM_UNKNOWN
     return states
+
+
+def mark_active_backlog(
+    columns: Dict[str, List[Dict[str, Any]]],
+    active_rows: Dict[str, Any],
+    claim_states: Dict[str, str],
+) -> None:
+    """Annotate each backlog card from the shared ``repo#number`` mapping.
+
+    ``claim_state`` is ``None`` (no claim) or the row owner's ``live`` /
+    ``dead`` / ``unknown`` verdict. A ``dead`` claim is a lane that
+    is provably gone, so the card is not ``in_progress``; ``unknown`` (an
+    owner-less row, or liveness that could not be read) stays
+    ``in_progress`` and the UI flags it unverified.
+    """
+    active_keys = {str(key).lower(): key for key in active_rows}
+    for card in columns.get("backlog", []):
+        repo = str(card.get("repo") or "").strip().lower()
+        number = card.get("number")
+        key = f"{repo}#{number}" if repo and isinstance(number, int) else ""
+        row_key = active_keys.get(key)
+        state = (
+            claim_states.get(row_key, CLAIM_UNKNOWN)
+            if row_key is not None
+            else None
+        )
+        card["claim_state"] = state
+        card["in_progress"] = state in (
+            CLAIM_LIVE, CLAIM_UNKNOWN
+        )

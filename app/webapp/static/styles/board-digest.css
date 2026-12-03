@@ -1,0 +1,49 @@
+/* The Board's morning digest card (board/morning-digest.js): the night's
+   counts as buttons that open their lists, what waits on you one line each,
+   then Answer and Dismiss. */
+
+.board-digest[hidden],
+.board-digest [hidden] { display: none; }
+.board-digest-title { margin: 0 0 var(--space-sm); }
+
+/* A count with repo names can be long: it wraps inside the card, and the row
+   gap keeps the buttons' 44px targets apart. */
+.board-digest-counts { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.board-digest-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: auto;
+  min-height: var(--control-h);
+  text-align: left;
+}
+.board-digest-count .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); }
+.board-digest-count[data-tone="danger"] { color: var(--danger-text); }
+.board-digest-count[data-tone="attention"] { color: var(--attention-text); }
+.board-digest-unknown { margin: var(--space-sm) 0 0; }
+
+.board-digest-head {
+  margin: var(--space-md) 0 4px;
+  color: var(--attention-text);
+  font-size: var(--font-body);
+  font-weight: 600;
+}
+.board-digest-list { list-style: none; margin: 0; padding: 0; }
+.board-digest-line {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  line-height: 1.8;
+}
+.board-digest-line.is-gap { color: var(--muted); white-space: normal; }
+
+.board-digest-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-sm);
+  margin-top: var(--space-md);
+}
+.board-digest-answer { flex: 1; }
+.board-digest-dismiss { flex: none; height: 48px; }

@@ -51,6 +51,26 @@
            first read with Retry in place of the lanes, or a stale line over
            the last good lanes. -->
       <div id="boardFetchState" class="empty-state" role="status" hidden></div>
+      <!-- The morning digest (board/morning-digest.js): offered once a day
+           from 05:00 after a night with something in it, until it is read. -->
+      <section id="boardDigest" class="card board-digest" data-surface="board.digest" aria-labelledby="boardDigestTitle" hidden>
+        <h3 id="boardDigestTitle" class="card-title board-digest-title">Overnight since 22:00</h3>
+        <div class="board-digest-counts">
+          <button data-track="board.digest-merged" type="button" class="button-surface board-digest-count" data-count="merged"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-circle-check"></use></svg><span></span></button>
+          <button data-track="board.digest-failed" type="button" class="button-surface board-digest-count" data-count="failed"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-octagon-x"></use></svg><span></span></button>
+          <button data-track="board.digest-ci" type="button" class="button-surface board-digest-count" data-count="ci"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-git-pull-request"></use></svg><span></span></button>
+          <button data-track="board.digest-sessions" type="button" class="button-surface board-digest-count" data-count="sessions"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg><span></span></button>
+        </div>
+        <p class="board-digest-unknown muted small" hidden></p>
+        <div class="board-digest-waiting" hidden>
+          <h4 class="board-digest-head"></h4>
+          <ul class="board-digest-list"></ul>
+        </div>
+        <div class="board-digest-actions">
+          <button data-track="board.digest-answer" type="button" class="button-tint board-digest-answer" hidden>Answer</button>
+          <button data-track="board.digest-dismiss" type="button" class="button-surface board-digest-dismiss">Dismiss</button>
+        </div>
+      </section>
       <!-- Each lane is a section card like every other tab's (#1198):
            stacked on the phone, side by side in the desktop grid, in the
            order Backlog, Chief's plan, Claude's turn, Your turn, PRs and
@@ -237,6 +257,8 @@
             <div class="board-empty" data-col="done" hidden></div>
             <div class="board-done-earlier"></div>
             <button data-track="board.show-earlier" type="button" class="button-tint board-done-more" hidden>Show earlier</button>
+            <!-- The morning digest's merged and failed counts open here. -->
+            <div class="board-done-overnight"></div>
           </div>
         </details>
       </div>
