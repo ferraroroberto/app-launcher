@@ -63,6 +63,8 @@ export function probeNames(names, onDone) {
 
 // A chip sits inline in a line of prose, so its menu lines up with its left edge.
 const chipMenu = createRowMenu({ className: 'tr-file-menu', placement: { align: 'start' } });
+// The chip each menu key hangs from.
+const chipsByKey = new Map();
 
 // Above this the chip's tap does not fetch ahead; Open or Download fetch then.
 const PREFETCH_MAX_BYTES = 5 * 1024 * 1024;
@@ -149,7 +151,9 @@ export function wireChipMenu(chip, hit, ordinal, onChanges) {
   if (shown && probe.size <= PREFETCH_MAX_BYTES) {
     chip.addEventListener('click', function () { bytesFor(probe).catch(function () {}); });
   }
-  chipMenu.attach(path + '\u0000' + ordinal, chip, [
+  const key = path + '\u0000' + ordinal;
+  chipsByKey.set(key, chip);
+  chipMenu.attach(key, chip, [
     {
       dataset: { item: 'chat-file-open' }, glyph: 'eye', label: 'Open',
       hidden: !(shown && probe.kind !== 'archive') && !refused,
@@ -174,7 +178,14 @@ export function wireChipMenu(chip, hit, ordinal, onChanges) {
   ], { header: why || path }).dataset.surface = 'chat.file-menu';
 }
 
-// After a pass over the list's chips: drop the state of a menu whose chip is gone.
+// After a pass over the list's chips: close the menu whose chip left the page.
+// A pass redraws only the replies that changed, so a chip it did not wire
+// again is still there; the row menu's `endRender()` expects a full rebuild
+// and would close that chip's open menu.
 export function endChipMenus() {
-  chipMenu.endRender();
+  chipsByKey.forEach(function (chip, key) {
+    if (chip.isConnected) return;
+    if (chipMenu.isOpen(key)) chipMenu.close();
+    chipsByKey.delete(key);
+  });
 }

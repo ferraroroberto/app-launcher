@@ -17,6 +17,8 @@ synthetic):
   or downloads it; a path the probe refused is a muted chip whose menu says
   why and never fetches it;
 * a file edited after the reply named it links on the tick the edit arrives;
+* an open chip menu stays open through ticks that redraw no chip, or redraw
+  its chip in place, and closes once its chip has left the page;
 * an edited file named by a short name is probed by its own path, so its menu
   opens and downloads it, not another file of that short name, and a refused
   one greys Open and Download and says why;
@@ -261,6 +263,16 @@ class _LiveStub(_Stub):
         }))
 
 
+def _next_tick(page: Page, stub: _Stub) -> None:
+    """Jump the fake clock until one more live poll has gone out."""
+    before = stub.ticks()
+    for _ in range(5):
+        _fake_clock.advance(page, _POLL_MS + 1)
+        if stub.ticks() > before:
+            break
+    assert stub.ticks() > before, "the live poll never fired on the fake clock"
+
+
 def test_a_file_edited_after_the_reply_named_it_links_when_the_edit_arrives(
     authed_page: Page, base_url: str
 ) -> None:
@@ -278,12 +290,25 @@ def test_a_file_edited_after_the_reply_named_it_links_when_the_edit_arrives(
     expect(reply.locator(".tr-file-chip")).to_have_count(0)
 
     stub.tick = [_edit(40, "src/late.ts", 1, 0)]
-    before = stub.ticks()
-    for _ in range(5):
-        _fake_clock.advance(page, _POLL_MS + 1)
-        if stub.ticks() > before:
-            break
-    assert stub.ticks() > before, "the live poll never fired on the fake clock"
+    _next_tick(page, stub)
     expect(reply.locator(".tr-file-chip-name")).to_have_text("late.ts")
     expect(reply.locator("code")).to_have_count(0)
+
+    # Two ticks that redraw no chip leave its open menu alone.
+    reply.locator(".tr-file-chip").click()
+    menu = page.locator('[data-surface="chat.file-menu"]')
+    expect(menu).to_be_visible()
+    for _ in range(2):
+        _next_tick(page, stub)
+    expect(menu).to_be_visible()
+    # Nor does one that redraws the chip under the same key.
+    stub.tick = [_edit(50, "src/other.ts", 1, 0)]
+    _next_tick(page, stub)
+    expect(page.locator("#transcriptList")).to_contain_text("other.ts")
+    expect(menu).to_be_visible()
+
+    # The chip leaving the page takes its menu with it, on the next tick.
+    reply.evaluate("r => r.querySelector('.tr-file-chip').remove()")
+    _next_tick(page, stub)
+    expect(menu).to_have_count(0)
 

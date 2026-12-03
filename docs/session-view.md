@@ -126,7 +126,7 @@ A reply that names a file, in a code span or as a bare path in its text, shows a
 - **Show changes**, only for a file this session edited, opens its diff in [Changed files](#changed-files): on **This turn** when the chip's own turn edited the file, as its Edited card row does, otherwise on the whole session, focused on the file either way.
 - **Copy path** copies the full path.
 
-The menu is read-only: nothing in it writes, renames or deletes.
+The menu is read-only: nothing in it writes, renames or deletes. It stays open while the Chat refreshes live, and closes only if its chip leaves the page.
 
 - **Where a file may come from.** The session's folder, a worktree of it (a sibling folder named `<project>-wt-<N>`), the `outbox_scratch_roots` folders ([config.md](config.md)), and the machine's top-level temp folder (`C:\tmp` on Windows, `/tmp` elsewhere). A relative name is taken against the session's folder. The checks are the outbox's (*Files an agent sends to Chat* in [interactive-terminal.md](interactive-terminal.md)): the path is fully resolved, `..`, symlinks and junctions included, before it is compared with those folders, and a worktree folder counts only as it resolves, so a `<project>-wt-<N>` junction to another folder admits nothing. Images, PDF, Markdown, HTML and archives are typed by their bytes as a sent file is; any other extension opens only when its bytes are UTF-8 text. 15 MB at most, 25 MB for HTML.
 - **Out of reach or missing.** A code span holding a path with a folder that the launcher won't open (outside those folders, not there, a folder, too large, or a type it won't show) is a muted chip; its menu greys Open and Download and its header says why, and nothing is read. Any other name it can't open stays a plain code chip.
