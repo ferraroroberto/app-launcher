@@ -88,6 +88,7 @@ What moves is declared in `[install.migrate]` of `.fleet.toml`. All of it is git
 | `webapp\jobs-dismissed.json`, `webapp\ci-dismissed.json`, `webapp\ci-failed-seen.json`, `webapp\machine-critical-open.json` | Which alerts were already seen or dismissed |
 | `webapp\owner-check-marks.json`, `webapp\life-os-skill-hashes.json`, `webapp\progress-totals.json` | Owner-check marks, Life OS fingerprints, GitHub totals |
 | `webapp\board-answer-jobs.json` | The Board answers still being applied, so a move finishes them |
+| `webapp\worktree-keeps.json` | The leftover worktrees you chose to keep |
 | `webapp\lid-keep-awake.json` | The power plan values to restore when the lid keep-awake switch goes off |
 | `webapp\spawned-apps.json` | The apps the launcher started |
 

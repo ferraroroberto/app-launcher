@@ -138,18 +138,25 @@ async def tick_forever(app: Any) -> None:
     """The lifespan loop. Waits one tick before its first look."""
     RUNNER.armed = True
     watch = LaneWatch()
-    while True:
-        await asyncio.sleep(30.0)  # a literal for the request-budget scan
-        try:
-            cfg = getattr(app.state, "webapp_config", None)
-            if cfg is None:
-                continue
-            cards = await run_on(SESSION_HOST, live_cards, cfg.session_host_port)
-            sessions = None if cards is None else {
-                str(s.get("session_id")) for s in cards if s.get("alive", True)
-            }
-            closed = await run_on(BOARD_FILES, _closed_with_tree, cfg.projects_dir)
-            if watch.observe(sessions, closed, time.monotonic()):
-                RUNNER.request(cfg, apply=True)
-        except Exception:  # noqa: BLE001 — never take the lifespan down
-            logger.exception("❌ worktree sweep watch failed")
+    try:
+        while True:
+            await asyncio.sleep(30.0)  # a literal for the request-budget scan
+            try:
+                await _look(app, watch)
+            except Exception:  # noqa: BLE001 — never take the lifespan down
+                logger.exception("❌ worktree sweep watch failed")
+    finally:
+        RUNNER.armed = False
+
+
+async def _look(app: Any, watch: LaneWatch) -> None:
+    cfg = getattr(app.state, "webapp_config", None)
+    if cfg is None:
+        return
+    cards = await run_on(SESSION_HOST, live_cards, cfg.session_host_port)
+    sessions = None if cards is None else {
+        str(s.get("session_id")) for s in cards if s.get("alive", True)
+    }
+    closed = await run_on(BOARD_FILES, _closed_with_tree, cfg.projects_dir)
+    if watch.observe(sessions, closed, time.monotonic()):
+        RUNNER.request(cfg, apply=True)
