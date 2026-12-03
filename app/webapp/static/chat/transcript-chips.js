@@ -16,7 +16,7 @@ import { baseName } from './transcript-text.js';
 // its folders and name (`styles.css`, `static/styles.css`, the full path)
 // that no other edited file ends with. A code span holding a path with a
 // folder that the probe refused becomes a muted chip whose menu says why, so
-// an out-of-reach or missing file is never read and never silently plain.
+// an out-of-reach, secret or missing file is never read and never silently plain.
 // Everything else stays the plain code chip. A post-render DOM pass, like
 // linkify(), so the markdown renderer stays string-only; the Life OS viewer
 // has no session to open a panel against and never runs it. Which files count
@@ -32,9 +32,9 @@ const PATH_TRAIL_RE = /[.,;:!?]+$/;
 // An extension: a letter first, so `1.5` or `v2.0` is not a file name.
 const EXT_RE = /[^.\\/]\.[a-z][a-z0-9]{0,7}$/i;
 const MAX_NAME = 1024;
-// Probe refusals worth a muted chip: the file is out of reach or not there.
+// Probe refusals worth a muted chip: the file is out of reach, secret or not there.
 // Any other (the session ended, the probe failed) leaves the span plain.
-const SAYS_WHY = new Set(['out_of_root', 'not_found', 'not_a_file', 'too_large', 'type_not_allowed']);
+const SAYS_WHY = new Set(['out_of_root', 'not_found', 'not_a_file', 'secret_file', 'too_large', 'type_not_allowed']);
 
 // `text` without its line reference: `{name, ref}`, or null when it cannot
 // be a path (empty, spaced, a URL, too long). `bare` (prose, not a code span)

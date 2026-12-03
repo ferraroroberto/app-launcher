@@ -2,8 +2,8 @@
 
 The guards are the outbox's (test_session_outbox.py covers them in depth);
 these pin what this feature adds: the worktree and machine-temp roots, the
-text fallback for unlisted extensions, a probe that never reads, and the
-two routes behind the passkey gate.
+text fallback for unlisted extensions, the refusal of secret files, a probe
+that never reads, and the two routes behind the passkey gate.
 """
 
 from __future__ import annotations
@@ -177,6 +177,52 @@ def test_an_unlisted_extension_is_text_when_its_bytes_are(proj: Path, machine_tm
     assert _read_refusal("blob.bin", proj) == "content_mismatch"
 
 
+# ----------------------------------------------------------- secret files
+
+
+# The same names app-launcher-lite refuses, so the two apps stay identical.
+_SECRET_NAMES = [
+    ".env", ".env.local", "server.key", "cert.PEM", "credentials", "credentials.json",
+    ".credentials.json", "client_credentials.yaml", ".git-credentials",
+]
+
+
+@pytest.mark.parametrize("name", _SECRET_NAMES)
+def test_a_secret_file_is_refused_without_a_read(proj: Path, machine_tmp: Path, monkeypatch, name: str):
+    (proj / name).write_text("TOKEN=x", encoding="utf-8")
+
+    def _no_open(*_a, **_k):
+        raise AssertionError("a secret file was opened")
+
+    monkeypatch.setattr(Path, "open", _no_open)
+    got = _probe(name, proj)
+    assert (got["ok"], got.get("reason")) == (False, "secret_file") and got["message"]
+    assert _read_refusal(name, proj) == "secret_file"
+
+
+@pytest.mark.parametrize("name", ["env.md", "keys.txt", "monkey.py", "credentials.py", "pem.log"])
+def test_a_name_that_only_resembles_a_secret_is_shown(proj: Path, machine_tmp: Path, name: str):
+    (proj / name).write_text("x", encoding="utf-8")
+    assert _probe(name, proj)["ok"]
+    assert file_peek.read(name, str(proj), _roots(proj))[1] == b"x"
+
+
+def test_a_link_to_a_secret_file_is_still_that_file(proj: Path, machine_tmp: Path):
+    (proj / ".env").write_text("TOKEN=x", encoding="utf-8")
+    try:
+        os.symlink(proj / ".env", proj / "notes.txt")
+    except (OSError, NotImplementedError) as exc:
+        pytest.skip(f"cannot create a symlink here: {exc}")
+    assert _read_refusal("notes.txt", proj) == "secret_file"
+
+
+@pytest.mark.windows_only
+@pytest.mark.parametrize("spelling", [".ENV", ".env.", ".env::$DATA"])
+def test_a_windows_alias_of_a_secret_file_is_refused(proj: Path, machine_tmp: Path, spelling: str):
+    (proj / ".env").write_text("TOKEN=x", encoding="utf-8")
+    assert _read_refusal(spelling, proj) == "secret_file"
+
+
 # ---------------------------------------------------------------- routes
 
 
@@ -241,6 +287,20 @@ def test_a_refused_read_names_its_reason(webapp_client, _bypass_gate, tmp_path: 
     (tmp_path / "secret.txt").write_text("no", encoding="utf-8")
     got = client.get("/api/claude-code/sessions/s1/files/raw", params={"path": "../secret.txt"})
     assert got.status_code == 403 and got.json()["detail"]["reason"] == "out_of_root"
+
+
+def test_a_secret_file_is_neither_opened_nor_downloaded(
+    webapp_client, _bypass_gate, proj: Path, machine_tmp: Path
+):
+    client, _, overrides = webapp_client
+    overrides["session"].list_sessions.return_value = [_live(proj)]
+    (proj / ".env").write_text("TOKEN=x", encoding="utf-8")
+    probed = client.post("/api/claude-code/sessions/s1/files/probe", json={"paths": [".env"]})
+    assert probed.json()["files"][".env"].get("reason") == "secret_file"
+    for extra in ({}, {"download": "1"}):
+        got = client.get("/api/claude-code/sessions/s1/files/raw", params={"path": ".env", **extra})
+        assert got.status_code == 403 and got.json()["detail"]["reason"] == "secret_file", extra
+        assert b"TOKEN" not in got.content
 
 
 @pytest.mark.parametrize("body", [{}, {"paths": "a.txt"}, {"paths": [1]}, {"paths": ["a"] * 65}])

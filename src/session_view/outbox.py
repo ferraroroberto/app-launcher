@@ -249,17 +249,18 @@ def max_bytes(kind: str) -> int:
 
 
 def read_source(
-    path: str, base_dir: Optional[str], roots: List[Path], *, any_text: bool = False
+    path: str, base_dir: Optional[str], roots: List[Path], *, any_text: bool = False,
+    check: Optional[Callable[[Path], None]] = None,
 ) -> Tuple[Path, bytes, str, str]:
     """``(resolved path, bytes, kind, media type)`` of a file the guards
     allow, else raises :class:`OutboxRefusal`.
 
     ``path`` may be relative: it is taken against ``base_dir`` (the agent's
     working folder). The checks run on the resolved path, in an order that
-    never reads a byte of a file outside the roots. ``any_text`` is
-    :func:`locate_source`'s.
+    never reads a byte of a file outside the roots. ``any_text`` and
+    ``check`` are :func:`locate_source`'s.
     """
-    resolved, kind, _size = locate_source(path, base_dir, roots, any_text=any_text)
+    resolved, kind, _size = locate_source(path, base_dir, roots, any_text=any_text, check=check)
     limit = max_bytes(kind)
     limit_mb = limit // (1024 * 1024)
     try:
@@ -276,14 +277,18 @@ def read_source(
 
 
 def locate_source(
-    path: str, base_dir: Optional[str], roots: List[Path], *, any_text: bool = False
+    path: str, base_dir: Optional[str], roots: List[Path], *, any_text: bool = False,
+    check: Optional[Callable[[Path], None]] = None,
 ) -> Tuple[Path, str, int]:
     """``(resolved path, kind, size)`` of a file the guards allow, from its
     path and a stat alone: no byte of it is read. Raises
     :class:`OutboxRefusal` as :func:`read_source` does, for every reason but
     ``content_mismatch``, which only the bytes can show. ``any_text`` takes a
     file whose extension is off :data:`ALLOWED_TYPES` as text (source code,
-    JSON, a config file); its bytes must still prove UTF-8 when read."""
+    JSON, a config file); its bytes must still prove UTF-8 when read.
+    ``check`` is a caller's own refusal rule: it gets the resolved path of a
+    regular file inside the roots, before any byte is read, and raises
+    :class:`OutboxRefusal` to refuse it."""
     text = str(path or "").strip()
     if not text:
         raise OutboxRefusal("bad_request", "no path given")
@@ -310,6 +315,8 @@ def locate_source(
         )
     if not resolved.is_file():
         raise OutboxRefusal("not_a_file", "the path is not a regular file")
+    if check is not None:
+        check(resolved)
     kind = kind_of(resolved.name) or ("text" if any_text else None)
     if kind is None:
         raise OutboxRefusal(
