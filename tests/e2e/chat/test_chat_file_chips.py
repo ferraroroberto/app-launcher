@@ -57,7 +57,28 @@ _NEWEST = [
     _turn("assistant", _REPLY, 60),
     _turn("user", "and the queue?", 70),
     _turn("assistant", "Still in `queue.ts`.", 80),
+    _turn("user", "write the report", 90),
+    _turn("assistant", "Wrote C:/tmp/report.md and left `out/keys.txt` alone; see `docs/notes.md:3`.", 100),
 ]
+
+_MD = b"# Weekly report\n\nAll green.\n"
+
+
+class _ProbeStub(_Stub):
+    """The base stub, whose probe answers for the third reply's names: two
+    the launcher may show, one out of reach."""
+
+    def __init__(self, *args, **kw) -> None:
+        super().__init__(*args, **kw)
+        self.probe = {
+            "C:/tmp/report.md": {"ok": True, "path": "C:/tmp/report.md", "name": "report.md",
+                                 "kind": "markdown", "size": len(_MD)},
+            "docs/notes.md": {"ok": True, "path": "/proj/docs/notes.md", "name": "notes.md",
+                              "kind": "markdown", "size": 6},
+            "out/keys.txt": {"ok": False, "reason": "out_of_root",
+                             "message": "the file is outside the session's folder and every declared scratch root"},
+        }
+        self.raw = {"C:/tmp/report.md": ("text/plain", _MD)}
 
 
 def _replies(page: Page):
@@ -65,9 +86,11 @@ def _replies(page: Page):
 
 
 @pytest.mark.iphone
-def test_a_reply_links_the_files_the_session_edited(authed_page: Page, base_url: str) -> None:
+def test_a_reply_links_named_files_and_each_chip_menu_offers_what_it_can(
+    authed_page: Page, base_url: str
+) -> None:
     page = authed_page
-    stub = _boot(page, base_url, _NEWEST, cursor=None)
+    stub = _boot(page, base_url, _NEWEST, cursor=None, stub_cls=_ProbeStub)
     first = _replies(page).first
     chips = first.locator(".tr-file-chip")
     expect(chips.locator(".tr-file-chip-name")).to_have_text(["queue.ts", "a.ts:12", "queue.ts", "README.md"])
@@ -124,6 +147,51 @@ def test_a_reply_links_the_files_the_session_edited(authed_page: Page, base_url:
     expect(focus.locator(".chg-base")).to_have_text("queue.ts")
     expect(focus).to_have_js_property("open", True)
     assert any(u.endswith("/changed-files") for u in stub.changes), stub.changes
+    page.locator("#changesClose").click()
+    expect(page.locator("#changesOverlay")).to_be_hidden()
+    _probed_chips_open_download_or_say_why(page, stub)
+
+
+def _probed_chips_open_download_or_say_why(page: Page, stub: _ProbeStub) -> None:
+    """The third reply: names the session did not edit, as the probe answered."""
+    reply = _replies(page).nth(2)
+    chips = reply.locator(".tr-file-chip")
+    # Every name went in one probe, asked once.
+    expect(chips.locator(".tr-file-chip-name")).to_have_text(["report.md", "keys.txt", "notes.md:3"])
+    assert len(stub.probes) == 1 and set(stub.probes[0]) >= {"C:/tmp/report.md", "out/keys.txt", "docs/notes.md"}
+
+    # Out of reach: muted, its menu says why, and nothing is fetched.
+    off = chips.nth(1)
+    expect(off).to_have_class(re.compile(r"tr-file-chip-off"))
+    off.click()
+    menu = page.locator('[data-surface="chat.file-menu"]')
+    expect(menu).to_contain_text("outside the session's folder")
+    expect(menu.get_by_role("menuitem", name="Open")).to_have_attribute("aria-disabled", "true")
+    expect(menu.get_by_role("menuitem", name="Download")).to_have_attribute("aria-disabled", "true")
+    expect(menu.get_by_role("menuitem", name="Show changes")).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    assert stub.raws == [], "a refused path is never fetched"
+
+    # In reach: the menu is on screen at phone width, Open shows the file.
+    chips.first.click()
+    expect(menu.get_by_role("menuitem")).to_have_text(["Open", "Download", "Copy path"])
+    box = stable_eval(menu, "m => { const r = m.getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom]; }")
+    vw, vh = page.viewport_size["width"], page.viewport_size["height"]
+    assert box[0] >= 0 and box[1] <= vw and box[2] >= 0 and box[3] <= vh, f"menu off screen: {box}"
+    menu.get_by_role("menuitem", name="Open").click()
+    viewer = page.locator("#htmlViewer")
+    expect(viewer).to_be_visible()
+    expect(viewer).to_contain_text("Weekly report")
+    page.locator("#htmlViewerClose").click()
+    expect(viewer).to_be_hidden()
+
+    # Download saves the same bytes under the file's name.
+    chips.first.click()
+    with page.expect_download() as got:
+        menu.get_by_role("menuitem", name="Download").click()
+    assert got.value.suggested_filename == "report.md"
+    assert all("path=C%3A%2Ftmp%2Freport.md" in u for u in stub.raws), stub.raws
 
 
 class _LiveStub(_Stub):
@@ -175,67 +243,3 @@ def test_a_file_edited_after_the_reply_named_it_links_when_the_edit_arrives(
     expect(reply.locator(".tr-file-chip-name")).to_have_text("late.ts")
     expect(reply.locator("code")).to_have_count(0)
 
-
-_MD = b"# Weekly report\n\nAll green.\n"
-
-
-@pytest.mark.iphone
-def test_a_named_file_opens_downloads_or_says_why_it_cannot(authed_page: Page, base_url: str) -> None:
-    page = authed_page
-    newest = [
-        _turn("user", "write the report", 10),
-        _turn("assistant", "Wrote C:/tmp/report.md and left `out/keys.txt` alone; see `docs/notes.md:3`.", 20),
-    ]
-
-    def _boot_with_probe(stub_page, *args, **kw):
-        stub = _Stub(stub_page, *args, **kw)
-        stub.probe = {
-            "C:/tmp/report.md": {"ok": True, "path": "C:/tmp/report.md", "name": "report.md",
-                                 "kind": "markdown", "size": len(_MD)},
-            "docs/notes.md": {"ok": True, "path": "/proj/docs/notes.md", "name": "notes.md",
-                              "kind": "markdown", "size": 6},
-            "out/keys.txt": {"ok": False, "reason": "out_of_root",
-                             "message": "the file is outside the session's folder and every declared scratch root"},
-        }
-        stub.raw = {"C:/tmp/report.md": ("text/plain", _MD)}
-        return stub
-
-    stub = _boot(page, base_url, newest, cursor=None, stub_cls=_boot_with_probe)
-    reply = _replies(page).first
-    chips = reply.locator(".tr-file-chip")
-    expect(chips.locator(".tr-file-chip-name")).to_have_text(["report.md", "keys.txt", "notes.md:3"])
-    # Every name went in one probe, asked once.
-    assert len(stub.probes) == 1 and set(stub.probes[0]) >= {"C:/tmp/report.md", "out/keys.txt", "docs/notes.md"}
-
-    # Out of reach: muted, its menu says why, and nothing is fetched.
-    off = chips.nth(1)
-    expect(off).to_have_class(re.compile(r"tr-file-chip-off"))
-    off.click()
-    menu = page.locator('[data-surface="chat.file-menu"]')
-    expect(menu).to_contain_text("outside the session's folder")
-    expect(menu.get_by_role("menuitem", name="Open")).to_have_attribute("aria-disabled", "true")
-    expect(menu.get_by_role("menuitem", name="Download")).to_have_attribute("aria-disabled", "true")
-    expect(menu.get_by_role("menuitem", name="Show changes")).to_have_count(0)
-    page.keyboard.press("Escape")
-    expect(menu).to_have_count(0)
-    assert stub.raws == [], "a refused path is never fetched"
-
-    # In reach: the menu is on screen at phone width, Open shows the file.
-    chips.first.click()
-    expect(menu.get_by_role("menuitem")).to_have_text(["Open", "Download", "Copy path"])
-    box = stable_eval(menu, "m => { const r = m.getBoundingClientRect(); return [r.left, r.right, r.top, r.bottom]; }")
-    vw, vh = page.viewport_size["width"], page.viewport_size["height"]
-    assert box[0] >= 0 and box[1] <= vw and box[2] >= 0 and box[3] <= vh, f"menu off screen: {box}"
-    menu.get_by_role("menuitem", name="Open").click()
-    viewer = page.locator("#htmlViewer")
-    expect(viewer).to_be_visible()
-    expect(viewer).to_contain_text("Weekly report")
-    page.locator("#htmlViewerClose").click()
-    expect(viewer).to_be_hidden()
-
-    # Download saves the same bytes under the file's name.
-    chips.first.click()
-    with page.expect_download() as got:
-        menu.get_by_role("menuitem", name="Download").click()
-    assert got.value.suggested_filename == "report.md"
-    assert all("path=C%3A%2Ftmp%2Freport.md" in u for u in stub.raws), stub.raws
