@@ -37,9 +37,9 @@ from src.life_os.delete import (
     live_conversations,
 )
 from src.life_os.history import read_captures
+from src.life_os.layout import LifeOsLayout
 from src.life_os.links import is_link
 from src.life_os.zombie_backup import Stash, backup_root, purge_old_backups
-from src.life_os.layout import LifeOsLayout
 from src.scanner import Skill
 from src.webapp_config import WebappConfig
 

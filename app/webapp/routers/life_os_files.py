@@ -38,8 +38,8 @@ from src.life_os import capture as life_os_capture
 from src.life_os import delete as life_os_delete
 from src.life_os import index as life_os_index
 from src.life_os.history import read_captures
-from src.life_os.stat_cache import DirListingCache
 from src.life_os.layout import LifeOsLayout
+from src.life_os.stat_cache import DirListingCache
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)

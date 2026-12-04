@@ -82,11 +82,11 @@ from src.life_os.history import (
     read_captures,
     write_handoff,
 )
+from src.life_os.layout import LifeOsLayout, skill_file
 from src.life_os.skill_refresh import plan_refresh, record_refresh
 from src.life_os.title import run_title_cli as _run_title_cli
 from src.life_os.title_sync import TitleSync, title_sync
 from src.middleware import is_pc_itself, terminal_http_gate
-from src.life_os.layout import LifeOsLayout, skill_file
 from src.scanner import Skill
 from src.session_view.conversation_model import recorded_model
 from src.webapp_config import LEGACY_CLAUDE_MODELS, VALID_CODEX_MODELS, WebappConfig
