@@ -40,7 +40,7 @@ _GONE = {"available": True, "showing": False, "answerable": False, "reason": "no
 
 def _lane(sid: str, kind: str) -> dict:
     return {"session_id": sid, "kind": kind, "agent": "claude",
-            "project_dir": "E:/automation/demo-repo", "name": "demo-repo", "alive": True,
+            "project_dir": "<root>/demo-repo", "name": "demo-repo", "alive": True,
             "started_at": "2026-07-02T11:30:00Z", "live_title": f"demo lane {sid}",
             "prompt_title": "", "project": "demo-repo", "status": "awaiting-decision",
             "decision": "plan", "model": "sonnet", "age_seconds": 240}
