@@ -368,17 +368,17 @@ def _assert_a_failed_answer_turns_red_and_retries(page: Page, dialog, payload: d
           "dismissible": True}]
     # The open sheet is modal, so the poll is run as the Board's own button runs it.
     page.locator("#boardRefresh").dispatch_event("click")
-    failed = dialog.locator('.answer-job[data-state="failed"]')
+    failed = dialog.locator('.answer-job[data-delivery="failed"]')
     expect(failed).to_have_count(1)
     expect(failed).to_contain_text("demo#139")
     expect(failed).to_contain_text("did not land")
-    expect(dialog.locator('.answer-job[data-state="done"]')).to_have_count(39)
+    expect(dialog.locator('.answer-job[data-delivery="done"]')).to_have_count(39)
     # Landed or failed, nothing is in flight: the group's button is back.
     button = page.locator("#boardColYours .board-owner-answer-group")
     expect(button).to_have_text("Answer (40)")
     expect(button).not_to_have_attribute("aria-busy", "true")
     failed.locator(".answer-job-retry").click()
-    expect(dialog.locator('.answer-job[data-state="failed"]')).to_have_count(0)
+    expect(dialog.locator('.answer-job[data-delivery="failed"]')).to_have_count(0)
     # The resent one is in flight again, so the sheet would ask one fewer.
     expect(button).to_have_text("Answer (39)")
     assert len(retried) == 1 and keys["demo#139"] in retried[0], retried
@@ -486,7 +486,7 @@ def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     rows = dialog.locator(".answer-job")
     # Forty answers and the chief's message, each Received before any lands.
     expect(rows).to_have_count(41)
-    expect(dialog.locator('.answer-job[data-state="received"]')).to_have_count(41)
+    expect(dialog.locator('.answer-job[data-delivery="received"]')).to_have_count(41)
     assert len(posts) > 1 and all(len(p) <= _MAX_ANSWERS for p in posts), [len(p) for p in posts]
     sent = {a["ref"]: a for p in posts for a in p}
     assert sent == expected, sent

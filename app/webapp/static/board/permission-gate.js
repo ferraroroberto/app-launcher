@@ -152,7 +152,7 @@ function statusText(now) {
 function build(card, title, g, now) {
   const root = el('div', 'board-plan-gate board-permission-gate');
   root.dataset.surface = 'board.permission-gate';
-  root.dataset.state = now.state;
+  root.dataset.delivery = now.state;
   root.appendChild(headEl(card, title));
   promptEls(g.body).forEach(function (n) { root.appendChild(n); });
   const ready = now.state === PlanGateState.READY;

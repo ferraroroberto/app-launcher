@@ -44,5 +44,5 @@ def test_a_plan_card_offers_answers_only_on_an_answerable_picker() -> None:
     lines = result.stdout.splitlines()
     assert lines[-1] == "OK"
     states = json.loads(next(x for x in lines if x.startswith("STATES "))[len("STATES "):])
-    styled = set(re.findall(r'\.board-plan-gate\[data-state="([a-z]+)"\]', _CSS.read_text(encoding="utf-8")))
+    styled = set(re.findall(r'\.board-plan-gate\[data-delivery="([a-z]+)"\]', _CSS.read_text(encoding="utf-8")))
     assert styled and styled <= set(states)

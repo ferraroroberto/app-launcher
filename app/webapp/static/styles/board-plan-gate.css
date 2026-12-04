@@ -78,9 +78,9 @@
   font-size: var(--font-body-sm);
   overflow-wrap: anywhere;
 }
-.board-plan-gate[data-state="confirmed"] .board-plan-gate-status { color: var(--success-text); }
-.board-plan-gate[data-state="failed"] .board-plan-gate-status,
-.board-plan-gate[data-state="unconfirmed"] .board-plan-gate-status { color: var(--danger-text); }
+.board-plan-gate[data-delivery="confirmed"] .board-plan-gate-status { color: var(--success-text); }
+.board-plan-gate[data-delivery="failed"] .board-plan-gate-status,
+.board-plan-gate[data-delivery="unconfirmed"] .board-plan-gate-status { color: var(--danger-text); }
 
 /* The Refine… sheet's note field. */
 .plan-refine-body { display: flex; flex-direction: column; gap: 8px; }
