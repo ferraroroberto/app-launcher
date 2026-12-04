@@ -17,7 +17,7 @@
  * Where a card stands is one declared type, board/plan-gate-state.js.
  */
 
-import { AuthRequiredError, sessionRoute } from '../api.js';
+import { sessionRoute } from '../api.js';
 import { el } from '../dom-utils.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { openTextPreview } from '../lightbox.js';
@@ -25,6 +25,7 @@ import { agoFromSeconds, plural } from '../shared/format.js';
 import { terminalJsonApi, terminalTokenAtHand } from '../webauthn.js';
 import { renderBoard } from '../board.js';
 import { PlanGateState, answerOptions, readState } from './plan-gate-state.js';
+import { gateStore, readGate, sendGate } from './gate-steps.js';
 import { planSteps } from './plan-steps.js';
 import { openPlanRefineSheet } from './plan-refine-sheet.js';
 
@@ -33,14 +34,6 @@ const STEPS_SHOWN = 3;
 // How stale a read may get while the card is drawn: the route is a hot poll
 // on the server, so a read is cheap, and the Board poll draws the card anyway.
 const READ_EVERY_MS = 10000;
-// After a send, how often the screen is read for the picker leaving it, and
-// for how long before the send counts as unconfirmed.
-const CONFIRM_POLL_MS = 2000;
-const CONFIRM_WAIT_MS = 20000;
-// How long "Approved, lane building" stays on this device after the
-// confirmation, once the Board no longer lists the lane as waiting.
-const CONFIRMED_SHOW_MS = 8000;
-
 const STOP_NOTE = 'Do not proceed with this plan. Stop here, change nothing, and wait for further instructions.';
 
 const SENT_TEXT = {
@@ -54,19 +47,10 @@ const CONFIRMED_TEXT = {
   stop: 'Stopped: the lane was told not to proceed.',
 };
 
-// session id -> { body, readAt, reading, phase, reason, answer, at, node, sig }
-const gates = new Map();
+// session id -> { body, readAt, reading, phase, reason, at, node, sig }
+const { gates, gate } = gateStore();
 // The labels the card needs when drawn from a timer.
 const titles = new Map();
-
-function gate(sid) {
-  let g = gates.get(sid);
-  if (!g) {
-    g = { body: null, readAt: 0, reading: false, phase: null, reason: '', answer: '', at: 0, node: null, sig: '' };
-    gates.set(sid, g);
-  }
-  return g;
-}
 
 // A send phase outranks what the last read said.
 function current(card, g) {
@@ -83,20 +67,10 @@ async function readPicker(sid, unlock) {
   return terminalJsonApi(sessionRoute(sid, '/plan-picker'));
 }
 
-async function refresh(card, unlock) {
+function refresh(card, unlock) {
   const g = gate(card.session_id);
   if (g.reading || card.kind === 'remote') return;
-  g.reading = true;
-  try {
-    const body = await readPicker(card.session_id, unlock);
-    if (body) [g.body, g.readAt] = [body, Date.now()];
-  } catch (exc) {
-    // A failed read confirms nothing, so nothing is offered: the card says why.
-    g.body = { showing: false, reason: exc instanceof AuthRequiredError ? 'signed_out' : 'read_failed' };
-    g.readAt = Date.now();
-  }
-  g.reading = false;
-  renderBoard();
+  readGate(g, function () { return readPicker(card.session_id, unlock); });
 }
 
 function due(card, g) {
@@ -105,62 +79,22 @@ function due(card, g) {
 
 // ------------------------------------------------------------- sending
 
-async function send(card, option, feedback, answer) {
+function send(card, option, feedback, answer) {
   const sid = card.session_id;
-  const g = gate(sid);
-  Object.assign(g, { phase: PlanGateState.SENDING, reason: '', answer: answer, at: Date.now() });
-  renderBoard();
-  try {
-    await terminalJsonApi(sessionRoute(sid, '/plan-answer'), {
-      method: 'POST', body: { option: option.n, label: option.label, feedback: feedback },
-    });
-  } catch (exc) {
-    // Nothing is assumed sent: the reason stays on the card until Retry.
-    console.info('ℹ️ plan card', sid.slice(0, 8), 'answer refused:', exc && exc.message);
-    Object.assign(g, {
-      phase: PlanGateState.FAILED,
-      reason: (exc && exc.message && !(exc instanceof AuthRequiredError)) ? exc.message : 'Answer not sent.',
-    });
-    renderBoard();
-    return;
-  }
-  Object.assign(g, { phase: PlanGateState.SENT, reason: SENT_TEXT[answer], at: Date.now() });
-  renderBoard();
-  window.setTimeout(function () { awaitPickup(sid, g); }, CONFIRM_POLL_MS);
-}
-
-// The picker gone from the screen is the lane taking the answer.
-async function awaitPickup(sid, g) {
-  if (gates.get(sid) !== g || g.phase !== PlanGateState.SENT) return;
-  let body = null;
-  try {
-    body = await readPicker(sid, false);
-  } catch (exc) {
-    body = null;
-  }
-  if (gates.get(sid) !== g || g.phase !== PlanGateState.SENT) return;
-  if (body && !body.showing && body.reason === 'not_showing' && !body.stale) {
-    Object.assign(g, { phase: PlanGateState.CONFIRMED, reason: CONFIRMED_TEXT[g.answer], at: Date.now() });
-    console.info('ℹ️ plan card', sid.slice(0, 8), g.answer, 'confirmed: picker left the screen');
-    renderBoard();
-    window.setTimeout(function () {
-      if (gates.get(sid) === g) gates.delete(sid);
-      renderBoard();
-    }, CONFIRMED_SHOW_MS);
-    return;
-  }
-  if (Date.now() - g.at >= CONFIRM_WAIT_MS) {
-    Object.assign(g, {
-      phase: PlanGateState.UNCONFIRMED,
-      reason: body && body.showing
-        ? 'Not confirmed: the plan is still waiting on the terminal.'
-        : 'Not confirmed: the terminal could not be read to check.',
-    });
-    console.info('ℹ️ plan card', sid.slice(0, 8), g.answer, 'unconfirmed after', CONFIRM_WAIT_MS, 'ms');
-    renderBoard();
-    return;
-  }
-  window.setTimeout(function () { awaitPickup(sid, g); }, CONFIRM_POLL_MS);
+  sendGate({
+    gates: gates, sid: sid, g: gate(sid), label: 'plan card ' + answer,
+    post: function () {
+      return terminalJsonApi(sessionRoute(sid, '/plan-answer'), {
+        method: 'POST', body: { option: option.n, label: option.label, feedback: feedback },
+      });
+    },
+    read: function () { return readPicker(sid, false); },
+    // The picker gone from the screen is the lane taking the answer.
+    left: function (body) { return !!body && !body.showing && body.reason === 'not_showing' && !body.stale; },
+    sentText: SENT_TEXT[answer],
+    confirmedText: CONFIRMED_TEXT[answer],
+    stillUpText: 'Not confirmed: the plan is still waiting on the terminal.',
+  });
 }
 
 function retry(card) {

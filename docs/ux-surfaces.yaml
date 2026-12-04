@@ -1198,6 +1198,29 @@ surfaces:
       - "not confirmed after 20 s, or a refused send with its reason, each with Retry"
       - "answered: the card leaves the Board on every device"
 
+  - id: board.permission-gate
+    area: board
+    title: Permission card
+    root: data-surface
+    reach:
+      - under the row of a Claude session you started, on the Board, while it is stopped on a permission prompt; never a chief lane, the chief or a channel session
+    holds:
+      - the session's name with "permission", a Your session tag and how long ago
+      - the prompt's title, its body word for word in a monospace block, and its question
+      - Allow once, Deny and Open session, and one line saying where the answer stands
+    does:
+      - Allow once sends the prompt's Yes option; Deny sends its No option; neither allows anything for later
+      - it re-reads the screen before typing and sends nothing unless the same prompt is up and the option still carries its label
+      - Open session opens the session's drawer
+      - Retry reads the screen again and offers the buttons afresh, never resending
+    states:
+      - "reading: the prompt is being read from the terminal"
+      - "no passkey token at hand: a Show prompt button unlocks first"
+      - "a prompt the launcher can't read: needs you, with Open session only"
+      - "a detached session, an unreadable screen or no prompt on it: Allow once and Deny disabled with the reason"
+      - "sending, then waiting for the session; confirmed only once the prompt has left the screen"
+      - "not confirmed after 20 s, or a refused send with its reason, each with Retry; it clears once the prompt is gone"
+
   - id: board.plan-refine-sheet
     area: board
     title: Refine plan sheet

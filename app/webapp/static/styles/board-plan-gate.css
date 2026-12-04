@@ -80,3 +80,39 @@
 .plan-refine-body { display: flex; flex-direction: column; gap: 8px; }
 .plan-refine-body p { margin: 0; }
 .plan-refine-text { min-height: 7em; resize: none; font: inherit; }
+
+/* The permission card (board/permission-gate.js) shares the plan card's
+   frame, head, actions and status line; these are its own parts: the "Your
+   session" tag and the prompt shown word for word. */
+.board-permission-gate-tag {
+  flex: none;
+  padding: 0 6px;
+  border: 1px solid var(--line-muted);
+  border-radius: var(--radius-pill);
+  color: var(--muted);
+  font-size: var(--font-body-sm);
+}
+.board-permission-gate-kind,
+.board-permission-gate-question { margin: 0; font-size: var(--font-body-sm); }
+.board-permission-gate-kind { color: var(--muted); }
+.board-permission-gate-text {
+  margin: 0;
+  padding: 6px 8px;
+  max-height: 12em;
+  overflow: auto;
+  border: 1px solid var(--line-muted);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--font-body-sm);
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.board-permission-gate-allow { flex: 1 1 auto; }
+.board-permission-gate-deny,
+.board-permission-gate-open { flex: none; }
+@container (max-width: 280px) {
+  .board-permission-gate-allow { flex-basis: 100%; }
+  .board-permission-gate-deny,
+  .board-permission-gate-open { flex: 1 1 0; }
+}

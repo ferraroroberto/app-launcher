@@ -40,7 +40,7 @@ from src.board.transcript import (
     pending_decision_in,
 )
 from src.session_model import session_model_label
-from src.session_view import plan_picker
+from src.session_view import permission_prompt, plan_picker
 
 logger = logging.getLogger(__name__)
 
@@ -108,26 +108,35 @@ _SUPPRESSED_LOG_CAP = 512
 # (:data:`src.board.card_status.SCREEN_CHECKED`) get the screen check — the
 # same read Chat's plan card does (``src.session_view.plan_picker``).
 
-# session id -> ((capture size, mtime_ns, rows, cols), picker showing). The
-# render is the cost (~55 ms for the 96 KB tail on the dev box, per card), and
+# A permission prompt on screen. The transcript can't tell a tool call
+# waiting on the owner's Allow from one still running (both are a pending
+# ``tool_use``), so the same screen read also looks for Claude Code's
+# permission prompt (``src.session_view.permission_prompt``); one up makes
+# the card ``awaiting-decision`` with ``decision: "permission"``.
+
+# session id -> ((capture size, mtime_ns, rows, cols), (plan picker showing,
+# permission prompt or None)). The render is the cost (~55 ms for the 96 KB tail on the dev box, per card), and
 # a session sitting on a picker or at its prompt doesn't write to its capture
 # (probed: no change in 40 s and 60 s), so an unchanged file is answered from
 # this and a card renders once per change, not once per 5 s poll. Pruned to
 # the live list on each merge.
-_PICKER_SCREEN_CACHE: Dict[str, Tuple[Tuple[int, int, int, int], bool]] = {}
+_ScreenPickers = Tuple[bool, Optional[Dict[str, Any]]]
+_PICKER_SCREEN_CACHE: Dict[str, Tuple[Tuple[int, int, int, int], _ScreenPickers]] = {}
+_NO_PICKERS: _ScreenPickers = (False, None)
 
 # A card's ``decision`` by the pending tool it waits on (``_decision_kind``):
 # the Board answers a plan from its own card; a question is answered in Chat.
 _DECISION_KINDS = {"ExitPlanMode": "plan", "AskUserQuestion": "question"}
 
 
-def _plan_picker_on_screen(sess: Dict[str, Any]) -> bool:
-    """Whether a live launcher PTY running Claude shows the plan picker now.
+def _screen_pickers(sess: Dict[str, Any]) -> _ScreenPickers:
+    """``(plan picker showing, permission prompt)`` on a live launcher PTY
+    running Claude, from one cached render of its screen.
 
-    ``False`` whenever it can't be read — a detached (``remote``) session has
-    no screen here, a dead one's last frame proves nothing, and an unreadable
-    capture is not a picker — so the caller keeps its transcript answer and
-    this check never forces one.
+    Nothing (``(False, None)``) whenever it can't be read — a detached
+    (``remote``) session has no screen here, a dead one's last frame proves
+    nothing, and an unreadable capture is no picker — so the caller keeps its
+    transcript answer and this check never forces one.
     """
     sid = str(sess.get("session_id") or "")
     if (
@@ -136,29 +145,50 @@ def _plan_picker_on_screen(sess: Dict[str, Any]) -> bool:
         or str(sess.get("agent") or "claude").lower() != "claude"
         or not sess.get("alive", True)
     ):
-        return False
+        return _NO_PICKERS
     path = audit.transcript_path(sid)
     rows = int(sess.get("rows") or 40)
     cols = int(sess.get("cols") or 120)
     try:
         st = os.stat(path)
     except OSError:
-        return False
+        return _NO_PICKERS
     key = (st.st_size, st.st_mtime_ns, rows, cols)
     cached = _PICKER_SCREEN_CACHE.get(sid)
     if cached is not None and cached[0] == key:
         return cached[1]
     text = plan_picker.read_capture_tail(path)
     if text is None:
-        return False
-    showing = plan_picker.parse_picker(plan_picker.screen_lines(text, rows, cols)) is not None
-    if showing != (cached[1] if cached is not None else False):
+        return _NO_PICKERS
+    lines = plan_picker.screen_lines(text, rows, cols)
+    plan = plan_picker.parse_picker(lines) is not None
+    prompt = None if plan else permission_prompt.parse_permission_prompt(lines)
+    before = cached[1] if cached is not None else _NO_PICKERS
+    if plan != before[0]:
         logger.info(
             "ℹ️ Board: plan picker %s on screen for %s",
-            "showing" if showing else "no longer", sid[:8],
+            "showing" if plan else "no longer", sid[:8],
         )
-    _PICKER_SCREEN_CACHE[sid] = (key, showing)
-    return showing
+    if (prompt is None) != (before[1] is None):
+        logger.info(
+            "ℹ️ Board: permission prompt %s on screen for %s%s",
+            "showing" if prompt else "no longer", sid[:8],
+            "" if prompt is None else (" (recognised)" if prompt["recognised"] else " (not recognised)"),
+        )
+    _PICKER_SCREEN_CACHE[sid] = (key, (plan, prompt))
+    return plan, prompt
+
+
+def _plan_picker_on_screen(sess: Dict[str, Any]) -> bool:
+    """Whether a live launcher PTY running Claude shows the plan picker now."""
+    return _screen_pickers(sess)[0]
+
+
+def _permission_prompt_on_screen(sess: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """The permission prompt a live launcher PTY running Claude shows now, as
+    :func:`src.session_view.permission_prompt.parse_permission_prompt` reads
+    it, or ``None``."""
+    return _screen_pickers(sess)[1]
 
 
 def _normalize_dir(raw: Any) -> str:
@@ -587,7 +617,9 @@ def _live_card(
         row, anchor, now=now, project=project, active_repos=active_repos,
         live_title=sess.get("live_title"),
         last_output_at=sess.get("last_output_at"),
-        picker_on_screen=lambda: _plan_picker_on_screen(sess),
+        picker_on_screen=lambda: (
+            _plan_picker_on_screen(sess) or _permission_prompt_on_screen(sess) is not None
+        ),
         tail=tail,
     )
     return {
@@ -615,9 +647,10 @@ def _live_card(
 
 def _decision_kind(sess: Dict[str, Any], status: str, tail: _ExchangeTail) -> Optional[str]:
     """What an ``awaiting-decision`` Claude card waits on: ``"plan"`` (the
-    plan picker, offered on the Board as a plan card) or ``"question"``
-    (``AskUserQuestion``); ``None`` for any other card, or when it can't be
-    told. The screen is asked first (cached, and Claude can keep the
+    plan picker, offered on the Board as a plan card), ``"permission"`` (a
+    permission prompt on screen, offered as a permission card to the owner's
+    own sessions only) or ``"question"`` (``AskUserQuestion``); ``None`` for
+    any other card, or when it can't be told. The screen is asked first (cached, and Claude can keep the
     ``ExitPlanMode`` call off disk while its picker is up); a detached
     session has no screen here, so its transcript decides."""
     if status != card_status.AWAITING_DECISION:
@@ -626,6 +659,8 @@ def _decision_kind(sess: Dict[str, Any], status: str, tail: _ExchangeTail) -> Op
         return None
     if _plan_picker_on_screen(sess):
         return "plan"
+    if _permission_prompt_on_screen(sess) is not None:
+        return "permission"
     call = pending_decision_in(tail)
     return _DECISION_KINDS.get(call["name"]) if call else None
 

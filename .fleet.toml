@@ -495,6 +495,7 @@ builders = [
   "app/webapp/static/board/chief-plan.js:foldGroup",
   "app/webapp/static/board/chief-plan.js:planBucketGroup",
   "app/webapp/static/board/drawer.js:drawerAction",
+  "app/webapp/static/board/permission-gate.js:permissionButton",
   "app/webapp/static/board/plan-gate.js:gateButton",
   "app/webapp/static/board/plan-prune.js:boardClearButton",
   "app/webapp/static/board/proof-chip.js:actionButton",
@@ -785,7 +786,11 @@ time_budget_s         = 1200
 # card reads and answers through its own picker routes on a jumped clock, which no existing Board test shares; the
 # steps, Read in full, the detached card, Approve's confirmation, Stop left unconfirmed with Retry and a refused
 # Refine all ride that one node.
-test_budget = 672
+# 2026-12-04: 672 -> 673, one node (one test, chromium only) for tests/e2e/board/test_board_permission_gate.py: the
+# permission card reads and answers through its own prompt routes on a jumped clock; the prompt word for word, the
+# unreadable prompt's Open session only, Allow once's confirmation, a refused Deny with Retry and Open session all
+# ride that one node.
+test_budget = 673
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

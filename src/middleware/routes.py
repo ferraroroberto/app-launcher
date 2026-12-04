@@ -92,6 +92,18 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "write power as /input.",
     ),
     (
+        lambda p: p.startswith("/api/claude-code/sessions/") and p.endswith("/permission-prompt"),
+        "passkey",
+        "Board permission card: reads a permission prompt's command off a live "
+        "terminal screen, terminal-grade content.",
+    ),
+    (
+        lambda p: p.startswith("/api/claude-code/sessions/") and p.endswith("/permission-answer"),
+        "passkey",
+        "Board permission card: types Allow once or Deny into a live PTY, the same "
+        "write power as /input.",
+    ),
+    (
         lambda p: p.startswith("/api/claude-code/sessions/") and p.endswith("/resume-sessions"),
         "passkey",
         "Chat resume card (#1300): lists the project's conversations by title "

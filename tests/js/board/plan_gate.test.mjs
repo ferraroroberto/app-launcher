@@ -8,7 +8,7 @@
 import assert from 'node:assert/strict';
 
 const { planSteps } = await import('../../../app/webapp/static/board/plan-steps.js');
-const { PlanGateState, readState, answerOptions } =
+const { PlanGateState, readState, answerOptions, readPermissionState } =
   await import('../../../app/webapp/static/board/plan-gate-state.js');
 
 // Numbered headings win over the lists under them.
@@ -51,6 +51,18 @@ for (const reason of ['not_showing', 'no_screen', 'session_not_found', 'read_fai
 // Approve is the first "Yes"; Refine and Stop share the feedback field.
 assert.deepEqual(answerOptions(picker), { approve: picker.options[0], feedback: picker.options[2] });
 assert.deepEqual(answerOptions(null), { approve: null, feedback: null });
+
+// The permission card: READY only on a prompt the launcher read whole, with
+// both answers; an unfamiliar one is BLOCKED and says it needs you.
+const prompt = { showing: true, recognised: true, allow: { n: 1, label: 'Yes' }, deny: { n: 2, label: 'No' } };
+assert.equal(readPermissionState(pty, null).state, PlanGateState.READING);
+assert.equal(readPermissionState(pty, prompt).state, PlanGateState.READY);
+assert.match(readPermissionState(pty, Object.assign({}, prompt, { recognised: false })).reason, /Needs you/);
+assert.equal(readPermissionState(pty, Object.assign({}, prompt, { deny: null })).state, PlanGateState.BLOCKED);
+assert.match(readPermissionState({ kind: 'remote' }, prompt).reason, /PC console/);
+assert.match(readPermissionState(pty, { showing: false, reason: 'not_owner' }).reason, /your own/);
+assert.equal(readPermissionState(pty, { showing: false, reason: 'x', detail: 'This is a chief lane' }).reason,
+  'This is a chief lane');
 
 console.log('STATES ' + JSON.stringify(Object.values(PlanGateState).sort()));
 console.log('OK');
