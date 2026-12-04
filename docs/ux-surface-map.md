@@ -1157,6 +1157,7 @@ flowchart LR
   - a notice when the chief is not running and how old the plan is
   - the plan as Questions, Lanes, Queued, In progress and Parked groups of issue rows, each foldable
   - the questions the chief waits on you for, counted in the Board header and the nav badge
+  - a question row's text, with its issue ref and the day it was asked on the line under it
   - a Sent answers group, a row per answer sent from the Board until it lands, the same on every device
 - **Does:**
   - tap a row's note glyph opens its plan note

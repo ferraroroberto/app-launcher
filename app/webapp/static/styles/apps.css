@@ -192,41 +192,9 @@
 }
 
 /* actionRow's optional variants (action-rows.js), app-side so the
-   vendored action-row.css stays verbatim. One-line: the meta runs after the
-   title on the same line at rows.md, the title ellipsizing first; small is
-   the same at rows.sm. Inert: a row that reports and does nothing on tap,
-   so no pointer and no pressed fill. Trailing: the row's one other trailing
-   item keeps its own width. */
-.action-row.action-row--one-line,
-.action-row.action-row--one-line:has(.action-row-meta) { min-height: var(--row-md); }
-.action-row.action-row--small,
-.action-row.action-row--small:has(.action-row-meta) { min-height: var(--row-sm); }
-.action-row--one-line .action-row-main,
-.action-row--small .action-row-main {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 8px;
-}
-.action-row--small .action-row-main { padding-block: 2px; }
-.action-row--one-line .action-row-title,
-.action-row--small .action-row-title { flex: 0 1 auto; min-width: 0; }
-.action-row--one-line .action-row-meta,
-.action-row--small .action-row-meta { flex: 0 1 auto; min-width: 0; max-width: 50%; }
-/* The scaffold's meta wraps to two lines; these
-   densities are single-line by contract, so they put the one-line ellipsis
-   back (the same scoped override the scaffold's day-row uses). */
-.action-row--one-line .action-row-meta:not(.has-chips),
-.action-row--small .action-row-meta:not(.has-chips) {
-  display: block;
-  -webkit-line-clamp: none;
-  line-clamp: none;
-  white-space: nowrap;
-}
-/* A split meta keeps the vendored flex line, so its words truncate and its
-   tail (a date, a count) stays whole beside them. */
-.action-row--one-line .action-row-meta:not(.has-chips):has(> .action-row-meta-text),
-.action-row--small .action-row-meta:not(.has-chips):has(> .action-row-meta-text) { display: flex; }
+   vendored action-row.css stays verbatim. Inert: a row that reports and does
+   nothing on tap, so no pointer and no pressed fill. Trailing: the row's one
+   other trailing item keeps its own width. */
 .action-row-main.is-inert { cursor: default; }
 .action-row-main.is-inert:active { background: transparent; }
 .action-row > .action-row-trailing { flex: none; }

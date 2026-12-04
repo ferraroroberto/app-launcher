@@ -320,13 +320,15 @@ def test_answered_marks_show_on_every_device_until_the_plan_moves(
 
 
 @pytest.mark.iphone
-def test_questions_are_one_line_rows_all_shown_then_one_answer(
+def test_question_rows_keep_the_whole_ref_then_one_answer(
     authed_page: Page, base_url: str, tmp_path
 ) -> None:
     """#1502 (decision 2 of #1500): each waiting question is one shared
-    action-row, its text on one line with the ref as meta and a chevron, no
-    amber bar. Every question shows (the group starts open), then the one Answer button. A tap on a row opens the
-    answer sheet on that question."""
+    action-row, its text as a one-line title with the ref as meta and a
+    chevron, no amber bar. The meta has its own line, so a long question never
+    squeezes the issue number out of its ref. Every question shows (the group
+    starts open), then the one Answer button. A tap on a row opens the answer
+    sheet on that question."""
     waiting = [
         {"id": f"q-{i}", "ref": f"demo-repo#{i}",
          "text": f"Question {i}: should the sprocket keep a deliberately long name "
@@ -337,8 +339,10 @@ def test_questions_are_one_line_rows_all_shown_then_one_answer(
     ]
     # The first one is dated, so it sorts first and carries a date tail beside
     # a ref too long for the row.
-    long_ref = "a-repository-name-" + "far-too-long-" * 6 + "for-one-line#1"
+    long_ref = "a-repository-name-" + "far-too-long-" * 20 + "for-one-line#1"
     waiting[0].update(ref=long_ref, asked_at="2020-03-02")
+    # An ordinary dated ref, as long as the fleet's longest, shows whole.
+    waiting[1].update(ref="project-scaffolding#1169", asked_at="2020-03-01")
     _mock_board(authed_page, _board_payload(with_chief=True))
     _route_plan_from(authed_page, {"plan": _plan_with(tmp_path, waiting)})
     _fake_clock.install(authed_page)
@@ -366,9 +370,14 @@ def test_questions_are_one_line_rows_all_shown_then_one_answer(
     }""")
     assert not d["metaCut"] and d["tailInside"], f"the date is cut: {d}"
     assert d["textCut"], f"the long ref should be the part that ellipsizes: {d}"
+    second = rows.nth(1)
+    expect(second.locator(".action-row-meta-text")).to_have_text("project-scaffolding#1169")
+    ref = stable_eval(second.locator(".action-row-meta-text"),
+                      "el => el.scrollWidth ? { w: el.clientWidth, full: el.scrollWidth } : null")
+    assert ref["full"] <= ref["w"], f"the issue number is cut off the ref: {ref}"
     # No amber bar or stripe left on the row.
     expect(first).to_have_css("box-shadow", "none")
-    # One line at the rows.md height, the text clipped by its ellipsis.
+    # A one-line title over the meta at the rows.lg height, clipped by its ellipsis.
     m = stable_eval(first, (
         "el => { const t = el.querySelector('.action-row-title');"
         " if (!t || !t.clientWidth) return null;"
@@ -377,7 +386,7 @@ def test_questions_are_one_line_rows_all_shown_then_one_answer(
         " th: t.getBoundingClientRect().height,"
         " lh: parseFloat(getComputedStyle(t).lineHeight)}; }"))
     assert m is not None
-    assert abs(m["h"] - 52) <= 1, f"question row is not rows.md tall: {m}"
+    assert abs(m["h"] - 60) <= 1, f"question row is not rows.lg tall: {m}"
     assert m["th"] <= m["lh"] + 1, f"question title wraps: {m}"
     assert m["clipped"], f"a long question should ellipsize: {m}"
 
