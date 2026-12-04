@@ -226,14 +226,25 @@ console.log('markdown link attribute: OK');
 }
 console.log('markdown wrapped list items: OK');
 
-// docLinks turns only the links it names into in-reader links.
+// docLinks turns the links it names into in-reader links; any other relative
+// link shows only its label.
 {
-  const src = 'see [the notes](notes.md) and [elsewhere](other.md) and [away](../x/y.md)';
-  const html = renderMarkdown(src, { docLinks: { 'notes.md': 'demo-notes' } });
+  const src = 'see [the notes](notes.md) and [elsewhere](other.md) and [away](../x/y.md#z)';
+  const docLinks = { 'notes.md': 'demo-notes' };
+  const html = renderMarkdown(src, { docLinks });
   assert.ok(html.includes('data-doc-link="demo-notes">the notes</a>'), html);
-  assert.ok(html.includes('[elsewhere](other.md)') && html.includes('[away](../x/y.md)'), html);
+  assert.ok(html.endsWith(' and elsewhere and away</p>'), html);
   assert.equal(renderMarkdown(src), '<p>' + src + '</p>');
-  assert.ok(!renderMarkdown('[a](toString)', { docLinks: {} }).includes('<a '));
+  assert.equal(
+    renderMarkdown('[a](toString) [part](#part) [note](E:/repo/note.md)', { docLinks: {} }),
+    '<p>a part note</p>',
+  );
+  assert.equal(renderMarkdown('[`gone.md`](gone.md)', { docLinks }), '<p><code>gone.md</code></p>');
+  // Not links to a document: a code span, an image and an address stay as written.
+  assert.equal(
+    renderMarkdown('`run[name](arg)` ![shot](a.png) [mail](mailto:a@example.com)', { docLinks }),
+    '<p><code>run[name](arg)</code> ![shot](a.png) [mail](mailto:a@example.com)</p>',
+  );
 }
 console.log('markdown docLinks: OK');
 

@@ -9,7 +9,7 @@ Settings › **Documents** lists the fleet's sources of truth (the fleet guide, 
 - A tap opens the sheet: back chevron to Settings, ✕, the title, the "Updated … · repo" line with **Open on GitHub**, then the document. At phone width (520 px and under) the sheet is the whole screen, clear of the notch and home bar; on a wider screen it is a 900 px sheet. The header, the "Updated" line and the Done footer stay put while only the document scrolls. Tables scroll sideways inside their own box. A diagram is scaled to the sheet and scrolls sideways inside its box when it is still wider, so the page never does.
 - **Open on GitHub** opens the file's page on github.com in a new tab. It is hidden when the document's repo has no GitHub remote.
 - Settings › Chief also has a **Chief prompt** row, under How the chief works, which opens `chief-prompt` (the chief skill's `SKILL.md`) the same way. The notes that file loads on demand are listed documents of their own (`chief-*`).
-- **A link to another listed document** is tappable and opens it in this sheet. Back (and Escape) returns to the document it was followed from, at the same reading position, and only then leaves the sheet; ✕ and Done close it at once. A link to anything that is not on the list stays plain text.
+- **A link to another listed document** is tappable and opens it in this sheet. Back (and Escape) returns to the document it was followed from, at the same reading position, and only then leaves the sheet; ✕ and Done close it at once. A relative link, heading anchor or drive path that is not on the list shows only its label, as plain text; an `http(s)://` link stays live, and any other address (`mailto:`) stays as written.
 - **Copy Markdown** (beside Open on GitHub, shown once the text has loaded) puts the document's raw file text on the clipboard, byte for byte as the file reads, not the rendered page.
 - Settings › Chief has a **Grok Bot directive** row whose Open button shows the `grok-bot-skill-pack` document in this same sheet, stacked on the Chief sheet so Back returns there. The owner reads the directive's updated time and copies the Markdown into Grok Bot when it is newer than the pasted copy. Any control carrying `data-open-document="<id>"` opens that document the same way; an id missing from the configured list shows "no such document" with Retry.
 - No document configured: the group is hidden. The list cannot be read: one muted row with Retry, never an empty group.
@@ -75,7 +75,7 @@ The sheet body is `renderMarkdown()` in a `.tr-md` box, the same renderer as the
 - **Theme.** Mermaid's `base` theme fed from the app's colour tokens at draw time; a theme change redraws each diagram from its kept source.
 - **Failure.** A block that will not parse, or a script that will not load, keeps its code listing and gains the note "Diagram couldn't be drawn".
 
-Known limits of the shared renderer: no nested lists or images; outside this reader's `links`, only `http(s)://` links are live and relative links stay plain text; bold that wraps across two lines of a blockquote shows its asterisks, since a quote keeps its line breaks; and only a comment that fills a whole line is hidden.
+Known limits of the shared renderer: no nested lists or images; outside this reader's `links`, only `http(s)://` links are live, and a relative link stays as written except in this reader, which shows its label; bold that wraps across two lines of a blockquote shows its asterisks, since a quote keeps its line breaks; and only a comment that fills a whole line is hidden.
 
 ## Usage log
 
