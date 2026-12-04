@@ -16,14 +16,6 @@ function byId(id) {
   return document.getElementById(id);
 }
 
-function button(text, className) {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = className;
-  b.textContent = text;
-  return b;
-}
-
 function listItem(child) {
   const li = document.createElement('li');
   li.append(child);
@@ -43,8 +35,11 @@ function renderLoop(steps) {
     });
   }
   list.replaceChildren.apply(list, steps.map(function (step) {
-    const b = button(step.label, 'button-ghost');
+    const b = document.createElement('button');
     b.dataset.track = 'chief.explain-step';
+    b.type = 'button';
+    b.className = 'button-ghost';
+    b.textContent = step.label;
     b.dataset.step = step.id;
     b.setAttribute('aria-controls', detail.id);
     b.addEventListener('click', function () {
@@ -60,8 +55,11 @@ function renderLoop(steps) {
 function renderNow(items) {
   const list = byId('chiefNow');
   list.replaceChildren.apply(list, items.map(function (item) {
-    const b = button(item.text, 'chief-now-link');
+    const b = document.createElement('button');
     b.dataset.track = 'chief.explain-value';
+    b.type = 'button';
+    b.className = 'chief-now-link';
+    b.textContent = item.text;
     b.dataset.key = item.key;
     b.title = 'Go to this setting';
     b.addEventListener('click', function () { revealInCard(byId(item.setting)); });
