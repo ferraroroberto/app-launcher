@@ -48,7 +48,7 @@ export function answerCountText(length) {
 // the paperclip (`files`, from answer-files.js). `onInput(input)` runs on each
 // keystroke or transcript, so it reads the field's text. `count` is the hint to
 // append under the row: it fills in near ANSWER_TEXT_MAX, so a limit is seen
-// before Done.
+// before Send.
 export function otherRow({ value, placeholder, ariaLabel, files, mic, onInput }) {
   const input = el('input', 'tr-ask-input');
   input.type = 'text';

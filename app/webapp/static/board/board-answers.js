@@ -13,7 +13,7 @@
  * recommended ones again.
  * Anything else is the shared composer (composer.js, as a field): dictation
  * and image paste as in Chat, an attachment stored on the chief's session
- * and appended as its path, exactly as a Chat send carries it. Done composes
+ * and appended as its path, exactly as a Chat send carries it. Send composes
  * one plain-text message and sends it through the path the chat bar already
  * uses (board-dispatch.js::sendToChief), so the sheet adds no second way into
  * the chief's PTY.
@@ -27,7 +27,7 @@
  * questions" and the sheet skip answered items.
  *
  * The sheet is built when it opens and never by the 5 s poll, so a poll
- * can't wipe an answer being typed; the poll only re-gates Done
+ * can't wipe an answer being typed; the poll only re-gates Send
  * (syncChiefAnswers) on whether the chief is running.
  *
  * Every item, in both sheets, also takes files (answer-files.js): a paperclip
@@ -44,12 +44,13 @@
  * Pending need no chief; a Problem, a Pause or a Close does, since the chief
  * acts on it.
  *
- * Done stores everything with the webapp in one request (POST
+ * Send stores everything with the webapp in one request (POST
  * /api/board/answers) and the sheet takes the next answer at once: the webapp
  * applies each owner-check answer on its own (GitHub, or the launcher's own
  * mark), then tells the chief what landed in one message. Each answer is a
  * row at the top of the sheet (answer-jobs.js) that ticks as it lands, or
- * turns red with its reason and a Retry.
+ * turns red with its reason and a Retry. With nothing left to ask, the same
+ * button reads Close.
  */
 
 import { els, state } from '../state.js';
@@ -101,7 +102,7 @@ const ownerDrafts = {};
 
 // A fresh draft starts on the chief's recommendation: the recommended option
 // is already picked (every recommended one on a multi-select), so a sheet the
-// owner agrees with is one tap on Done. A pick is still a tap to change.
+// owner agrees with is one tap on Send. A pick is still a tap to change.
 function emptyChiefDraft(item) {
   return { picks: recommendedPicks(item), other: '', files: emptyFiles() };
 }
@@ -180,7 +181,7 @@ function answerText(item, draft) {
   return parts.join('; ');
 }
 
-// The one message Done sends. One line per answered item, numbered by its
+// The one message Send sends. One line per answered item, numbered by its
 // position in the plan, tagged with its ref (or repo) and — when the chief
 // gave it one — its id, so the chief can find the item to remove:
 //   Answers from the Board (2 of 3):
@@ -306,7 +307,7 @@ function renderItem(item, index) {
   // Other, on every item; an item with no options is answered here alone. The
   // field's text, typed or dictated, is the draft (the dictation is the one
   // Anything else and the chat bar use, its transcript landing in the field for
-  // review before Done).
+  // review before Send).
   const other = otherRow({
     value: draft.other,
     placeholder: options.length ? 'Other' : 'Your answer',
@@ -408,7 +409,14 @@ function disposeOtherDictations() {
   otherDictations = [];
 }
 
-// Done is live with something to say and, when any of it is for the chief
+// Nothing left to ask: every answer is with the webapp, which tracks it with
+// the sheet open or shut, so the one thing left to do here is close.
+function nothingLeft() {
+  return !sheet.shown.length && !sheet.owner.length;
+}
+
+// The main button reads Close once nothing is left to ask. Before that it is
+// Send, live with something to say and, when any of it is for the chief
 // (its questions, Anything else, a Problem), the chief running; the note
 // says why when it isn't, never a silent grey button.
 function syncDone() {
@@ -420,25 +428,25 @@ function syncDone() {
   const owner = ownerAnswers();
   const forChief = answeredCount() > 0 || !!alsoText().trim()
     || owner.some(function (x) { return ownerNeedsChief(x.ans, x.files); });
+  const finished = nothingLeft();
   let why = '';
-  if (!sheet.shown.length && !sheet.owner.length) {
-    why = 'All sent. Each answer above ticks when it lands.';
-  } else if (!forChief && !owner.length) {
+  if (!finished && !forChief && !owner.length) {
     why = sheet.mode === 'owner'
       ? 'Pick an answer or type one in Other first.'
       : 'Pick or type an answer first. Unanswered questions are sent as skipped.';
   } else if (forChief && chiefRun !== 'running') {
     why = chiefRun === 'unknown' ? 'Chief status unknown — session-host unreachable.' : 'Chief not running.';
   }
-  done.disabled = sending || !!why;
-  note.textContent = why;
-  note.hidden = !why;
+  done.textContent = finished ? 'Close' : 'Send';
+  done.disabled = !finished && (sending || !!why);
+  note.textContent = finished ? 'All sent. Each answer above ticks when it lands.' : why;
+  note.hidden = !note.textContent;
 }
 
 // ---------------------------------------------------------------- public
 
 // The Board's poll reports whether the chief runs ('running' | 'stopped' |
-// 'unknown'); an open sheet re-gates Done on it.
+// 'unknown'); an open sheet re-gates Send on it.
 export function syncChiefAnswers(run) {
   chiefRun = run || '';
   syncAnswerFiles();
@@ -554,7 +562,7 @@ function openSheet(mode, plan, run, indices, owner, startKey, ownerKind) {
   }
 }
 
-// The request Done sends: each owner-check answer with its own key, and the
+// The request Send makes: each owner-check answer with its own key, and the
 // message to the chief, which the webapp completes with the owner checks that
 // landed. `tell` is false when nothing in it is for the chief.
 function answersBody(owner, keys, tell) {
@@ -611,11 +619,11 @@ async function submitAnswers() {
   // A stopped dictation is still settling into the box: wait for it,
   // as the composer's own Send does.
   if (also.isBusy() || otherDictations.some(function (d) { return d.isBusy(); })) {
-    toast('Still transcribing — wait for the transcript, then tap Done', 'error', { icon: 'mic' });
+    toast('Still transcribing — wait for the transcript, then tap Send', 'error', { icon: 'mic' });
     return;
   }
   if (filesUploading()) {
-    toast('Still uploading — wait for the files, then tap Done', 'error', { icon: 'paperclip' });
+    toast('Still uploading — wait for the files, then tap Send', 'error', { icon: 'paperclip' });
     return;
   }
   const plan = sheet.plan;
@@ -674,6 +682,11 @@ export function uploadToChief(file, signal, kind) {
   return uploadSessionFile(sid, file, signal, kind);
 }
 
+function onMainButton() {
+  if (sheet && nothingLeft()) els.chiefAnswersDialog.close();
+  else submitAnswers();
+}
+
 export function wireChiefAnswers() {
   if (!els.chiefAnswersDialog) return;
   also = mountComposer(els.chiefAnswersAlso, {
@@ -686,7 +699,7 @@ export function wireChiefAnswers() {
   els.chiefAnswersClose.addEventListener('click', function () {
     els.chiefAnswersDialog.close();
   });
-  // However it closes (the X, Esc, a send): keep the text for a reopen of
+  // However it closes (either Close, Esc): keep the text for a reopen of
   // the same plan, then reset the composer so a recording or a staged
   // screenshot never outlives the sheet.
   els.chiefAnswersDialog.addEventListener('close', function () {
@@ -696,5 +709,5 @@ export function wireChiefAnswers() {
     disposeAnswerFiles();
   });
   els.chiefAnswersPicks.addEventListener('click', onPicksToggle);
-  els.chiefAnswersDone.addEventListener('click', submitAnswers);
+  els.chiefAnswersDone.addEventListener('click', onMainButton);
 }

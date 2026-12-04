@@ -466,7 +466,7 @@ export function ownerNeedsChief(ans, files) {
   return ans.answer === 'problem' || ans.answer === 'pause' || ans.answer === 'close' || files.length > 0;
 }
 
-// What Done will send for the item, said under its Other field; '' when there is
+// What Send will carry for the item, said under its Other field; '' when there is
 // nothing to say yet.
 export function ownerMeaning(item, draft) {
   const text = otherText(draft);
@@ -522,7 +522,7 @@ export function ownerSheetBlock(item, draft, onChange, mic, files) {
   block.appendChild(links(item));
 
   const options = OPTIONS[item.kind];
-  // What Done will send, said before Done.
+  // What the item will send, said before Send.
   const meaning = el('p', 'tr-ask-hint owner-answer-meaning');
   meaning.setAttribute('aria-live', 'polite');
   const explain = function () {
