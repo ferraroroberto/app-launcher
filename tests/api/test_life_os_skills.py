@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from app.webapp.routers.life_os import _recap_staleness
-from app.webapp.routers.life_os_files import resolve_within
+from src.life_os.layout import LifeOsLayout
 
 
 # --------------------------------------------------------------- path jail
@@ -15,23 +15,22 @@ class TestResolveWithin:
     def test_accepts_simple_relative_path(self, tmp_path: Path):
         (tmp_path / "a").mkdir()
         (tmp_path / "a" / "f.md").write_text("hi", encoding="utf-8")
-        out = resolve_within(tmp_path, "a/f.md")
+        out = LifeOsLayout(engine=tmp_path).resolve("a/f.md")
         assert out is not None and out.name == "f.md"
 
     def test_rejects_parent_traversal(self, tmp_path: Path):
         root = tmp_path / "life-os"
         root.mkdir()
         (tmp_path / "secret.txt").write_text("nope", encoding="utf-8")
-        assert resolve_within(root, "../secret.txt") is None
+        assert LifeOsLayout(engine=root).resolve("../secret.txt") is None
 
     def test_rejects_absolute_path(self, tmp_path: Path):
         root = tmp_path / "life-os"
         root.mkdir()
-        # An absolute path joined under the root resolves outside it.
-        assert resolve_within(root, str(tmp_path / "secret.txt")) is None
+        assert LifeOsLayout(engine=root).resolve(str(tmp_path / "secret.txt")) is None
 
     def test_rejects_empty(self, tmp_path: Path):
-        assert resolve_within(tmp_path, "") is None
+        assert LifeOsLayout(engine=tmp_path).resolve("") is None
 
 
 # ------------------------------------------------------- recap staleness (#167)

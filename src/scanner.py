@@ -35,6 +35,7 @@ import yaml
 from src._tunnel_config import read_tunnel_hostname
 from src.git_upstream.ref_memo import memoized
 from src.git_utils import resolve_default_ref, run_git
+from src.life_os.links import is_link
 
 logger = logging.getLogger(__name__)
 
@@ -232,6 +233,10 @@ def _first_paragraph(path: Path) -> str:
     return ""
 
 
+# Linked skill folders already logged, so a skills poll logs each one once.
+_LINKED_SKILLS_LOGGED: set = set()
+
+
 def skills_dir_for(life_os_dir: Path) -> Path:
     """The skills root inside a life-os checkout (``.claude/skills``)."""
     return life_os_dir / ".claude" / "skills"
@@ -258,6 +263,14 @@ def scan_skills(life_os_dir: Path) -> List[Skill]:
     for child in skills_root.iterdir():
         try:
             if not child.is_dir():
+                continue
+            # A linked skill is read from its own home (a skill pack in
+            # `life_os_packs`), never through the link.
+            if is_link(child):
+                if str(child) not in _LINKED_SKILLS_LOGGED:
+                    _LINKED_SKILLS_LOGGED.add(str(child))
+                    logger.info(f"ℹ️ life-os skill {child.name!r} is a link, not read: "
+                                "list its skill pack in life_os_packs")
                 continue
         except OSError:  # broken junction / permission error
             continue

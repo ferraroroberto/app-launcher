@@ -110,6 +110,7 @@ from src.launching.channel_profiles import (
 from src.launching.flags import build_claude_flags
 from src.life_os import relay_registry
 from src.life_os.bot_titles import bot_conversation_ids, bot_rule
+from src.life_os.layout import LifeOsLayout
 from src.life_os.relay_state import RelayState, steer_state
 from src.middleware import is_pc_itself
 from src.scanner import Skill
@@ -737,7 +738,7 @@ async def stop_conversation(caller: _Caller, sid: str, reason: str) -> Dict[str,
     # A ``new`` session still unbound has no capture to compare: not confirmed,
     # and never the Life OS folder's own mtime from an empty relative path.
     captured = await run_on(
-        LIFE_OS_FILES, _capture_mtime, Path(caller.cfg.life_os_dir), conversation) if conversation else 0.0
+        LIFE_OS_FILES, _capture_mtime, LifeOsLayout.from_config(caller.cfg), conversation) if conversation else 0.0
     last_turn = facts.get("last_turn_at")
     if not captured or last_turn is None or captured < last_turn:
         logger.info(f"ℹ️ relay {caller.profile.id}: stop of {sid[:8]} waits, capture at "

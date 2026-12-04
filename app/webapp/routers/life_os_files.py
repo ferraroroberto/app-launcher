@@ -9,16 +9,16 @@
 Split off ``app/webapp/routers/life_os.py`` and mounted on ``life_os.router`` via
 ``include_router``, so ``app/webapp/server.py`` still registers one
 ``life_os.router``. A leaf: it imports no other Life OS module. ``life_os.py``
-lists a skill's tree through :func:`walk_files`, and the conversations router
-jails its capture paths through :func:`resolve_within`.
+lists a skill's tree through :func:`walk_files`. Every path, here and in the
+conversations router, resolves through :class:`src.life_os.layout.LifeOsLayout`.
 
 The content endpoints surface private, gitignored knowledge
 (``context/`` ``memory/`` ``examples/`` ``conversations/`` + the shared
 ``identity/``). They are gated like the live terminal — refused over the
 Cloudflare tunnel, Tailscale-only, passkey-required (see
 ``src/middleware/``) — and the file-content endpoint is
-**path-jailed** to ``life_os_dir`` (the jail is the whole security story
-for an endpoint that reads arbitrary files under a root).
+**path-jailed** to ``life_os_dir`` and the configured skill packs (the jail is
+the whole security story for an endpoint that reads arbitrary files under a root).
 """
 
 from __future__ import annotations
@@ -39,7 +39,7 @@ from src.life_os import delete as life_os_delete
 from src.life_os import index as life_os_index
 from src.life_os.history import read_captures
 from src.life_os.stat_cache import DirListingCache
-from src.scanner import skills_dir_for
+from src.life_os.layout import LifeOsLayout
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -62,30 +62,6 @@ _BROWSE_SKIP_DIRS = frozenset({".git", "__pycache__", ".venv", "node_modules"})
 
 
 
-# ------------------------------------------------------------- path jail
-
-
-def resolve_within(root: Path, rel: str) -> Optional[Path]:
-    """Resolve ``rel`` under ``root``, or ``None`` if it escapes the root.
-
-    The whole security story for the file-content endpoint: reject any
-    absolute path, drive-letter, or ``..`` traversal that would resolve
-    outside ``root``. Returns the resolved, existing file path on success.
-    """
-    if not rel:
-        return None
-    try:
-        root_resolved = root.resolve()
-        candidate = (root_resolved / rel).resolve()
-    except (OSError, ValueError):
-        return None
-    try:
-        candidate.relative_to(root_resolved)
-    except ValueError:
-        return None
-    return candidate
-
-
 @router.get("/api/life-os/file")
 async def get_file(request: Request) -> Dict[str, Any]:
     """Return a single file's text content (Tailscale + passkey, path-jailed).
@@ -96,7 +72,8 @@ async def get_file(request: Request) -> Dict[str, Any]:
     """
     cfg: WebappConfig = request.app.state.webapp_config
     rel = request.query_params.get("path", "")
-    resolved = resolve_within(Path(cfg.life_os_dir), rel)
+    layout = LifeOsLayout.from_config(cfg)
+    resolved = layout.resolve(rel)
     if resolved is None:
         raise HTTPException(status_code=400, detail="path escapes life_os_dir")
     if not resolved.is_file():
@@ -128,12 +105,13 @@ async def get_file_transcript(request: Request) -> Dict[str, Any]:
     """
     cfg: WebappConfig = request.app.state.webapp_config
     rel = request.query_params.get("path", "")
-    resolved = resolve_within(Path(cfg.life_os_dir), rel)
+    layout = LifeOsLayout.from_config(cfg)
+    resolved = layout.resolve(rel)
     if resolved is None:
         raise HTTPException(status_code=400, detail="path escapes life_os_dir")
     if not resolved.is_file():
         raise HTTPException(status_code=404, detail="file not found")
-    if not _is_conversation_file(Path(cfg.life_os_dir), resolved):
+    if not _is_conversation_file(layout, resolved):
         raise HTTPException(
             status_code=403, detail="only conversation logs have a transcript view"
         )
@@ -181,17 +159,18 @@ async def delete_file(request: Request) -> Dict[str, Any]:
     """
     cfg: WebappConfig = request.app.state.webapp_config
     rel = request.query_params.get("path", "")
-    resolved = resolve_within(Path(cfg.life_os_dir), rel)
+    layout = LifeOsLayout.from_config(cfg)
+    resolved = layout.resolve(rel)
     if resolved is None:
         raise HTTPException(status_code=400, detail="path escapes life_os_dir")
     if not resolved.is_file():
         raise HTTPException(status_code=404, detail="file not found")
-    if not _is_conversation_file(Path(cfg.life_os_dir), resolved):
+    if not _is_conversation_file(layout, resolved):
         raise HTTPException(
             status_code=403,
             detail="only conversation logs can be deleted",
         )
-    skill_id = resolved.relative_to(skills_dir_for(Path(cfg.life_os_dir)).resolve()).parts[0]
+    skill_id = Path(layout.rel(resolved)).parts[2]
     source = (await run_on(LIFE_OS_FILES, read_captures, Path(cfg.fleet_config_dir), [resolved]))[0]
     if "revision" not in source:
         raise HTTPException(
@@ -252,12 +231,9 @@ def _renamed(old_name: str, slug: str) -> str:
     return f"{prefix}{slug}{ext}"
 
 
-def _rel_to_root(life_os_dir: Path, path: Path) -> str:
-    """Path relative to ``life_os_dir`` (the shape the file endpoints use)."""
-    try:
-        return str(path.resolve().relative_to(life_os_dir.resolve()))
-    except (OSError, ValueError):
-        return path.name
+def _rel_to_root(layout: LifeOsLayout, path: Path) -> str:
+    """The page path of ``path`` (the shape the file endpoints use), else its name."""
+    return layout.rel(path) or path.name
 
 
 @router.post("/api/life-os/file/rename")
@@ -276,12 +252,13 @@ async def rename_file(request: Request) -> Dict[str, Any]:
     rel = str(body.get("path") or "")
     slug = _sanitize_slug(body.get("slug") or "")
 
-    resolved = resolve_within(Path(cfg.life_os_dir), rel)
+    layout = LifeOsLayout.from_config(cfg)
+    resolved = layout.resolve(rel)
     if resolved is None:
         raise HTTPException(status_code=400, detail="path escapes life_os_dir")
     if not resolved.is_file():
         raise HTTPException(status_code=404, detail="file not found")
-    if not _is_conversation_file(Path(cfg.life_os_dir), resolved):
+    if not _is_conversation_file(layout, resolved):
         raise HTTPException(
             status_code=403, detail="only conversation logs can be renamed"
         )
@@ -289,7 +266,7 @@ async def rename_file(request: Request) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="name cannot be empty")
 
     target = resolved.with_name(_renamed(resolved.name, slug))
-    new_rel = _rel_to_root(Path(cfg.life_os_dir), target)
+    new_rel = _rel_to_root(layout, target)
     if target == resolved:
         # Same slug — a no-op; report success without touching disk.
         return {"renamed": rel, "to": new_rel, "name": target.name}
@@ -309,7 +286,7 @@ async def rename_file(request: Request) -> Dict[str, Any]:
     return {"renamed": rel, "to": new_rel, "name": target.name}
 
 
-def _is_conversation_file(life_os_dir: Path, resolved: Path) -> bool:
+def _is_conversation_file(layout: LifeOsLayout, resolved: Path) -> bool:
     """True only for a real log under ``.claude/skills/<skill>/conversations/``.
 
     The delete/rename guard — anything else (source files, other private
@@ -319,13 +296,9 @@ def _is_conversation_file(life_os_dir: Path, resolved: Path) -> bool:
     """
     if resolved.name == ".gitkeep":
         return False
-    try:
-        skills_root = skills_dir_for(life_os_dir).resolve()
-        parts = resolved.relative_to(skills_root).parts
-    except (OSError, ValueError):
-        return False
-    # parts == (<skill>, "conversations", <file…>)
-    return len(parts) >= 3 and parts[1] == "conversations"
+    parts = Path(layout.rel(resolved)).parts
+    # parts == (".claude", "skills", <skill>, "conversations", <file…>)
+    return len(parts) >= 5 and parts[:2] == (".claude", "skills") and parts[3] == "conversations"
 
 
 # --------------------------------------------------------------- walk
@@ -335,7 +308,7 @@ _walk_cache = DirListingCache()
 
 
 def walk_files(
-    root: Path, life_os_root: Path, category: Optional[str]
+    root: Path, layout: LifeOsLayout, category: Optional[str]
 ) -> List[Dict[str, str]]:
     """The tree listing of :func:`_walk_files`, kept while no folder in it changed.
 
@@ -345,8 +318,8 @@ def walk_files(
     """
     rows = _walk_cache.get(
         root,
-        (str(life_os_root), category),
-        lambda: _walk_files(root, life_os_root, category),
+        (str(layout.engine), layout.packs, category),
+        lambda: _walk_files(root, layout, category),
         recursive=True,
         skip=_BROWSE_SKIP_DIRS,
     )
@@ -354,12 +327,12 @@ def walk_files(
 
 
 def _walk_files(
-    root: Path, life_os_root: Path, category: Optional[str]
+    root: Path, layout: LifeOsLayout, category: Optional[str]
 ) -> List[Dict[str, str]]:
     """List text files under ``root`` as ``{path, name, category}`` dicts.
 
-    ``path`` is relative to ``life_os_root`` (what the file endpoint
-    accepts); ``name`` is a readable row label; ``category`` is the
+    ``path`` is the page path (:meth:`LifeOsLayout.rel`, what the file
+    endpoint accepts); ``name`` is a readable row label; ``category`` is the
     caller's label, or — when ``None`` — the first path component under
     ``root`` (so a skill's ``memory/observations.md`` lands under category
     ``memory`` and a top-level ``SKILL.md`` under ``skill``). When the
@@ -379,11 +352,10 @@ def _walk_files(
             continue
         if path.suffix.lower() not in _TEXT_SUFFIXES:
             continue
-        try:
-            rel_root = path.resolve().relative_to(life_os_root)
-            rel_name = path.relative_to(root)
-        except (OSError, ValueError):
+        rel_root = layout.rel(path)
+        if not rel_root:
             continue
+        rel_name = path.relative_to(root)
         if category is not None:
             cat = category
             name = str(rel_name)

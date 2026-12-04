@@ -24,6 +24,7 @@ from typing import Any, Dict, Iterable, List, Set
 
 from src.launching.channel_profiles import label_profile_id
 from src.life_os.index import read_index_entry
+from src.life_os.layout import LifeOsLayout
 from src.life_os.title import run_title_cli
 from src.webapp_config import WebappConfig
 
@@ -134,11 +135,12 @@ def apply_bot_titles(
     its digest topic. Returns the number of rows titled.
     """
     titled = 0
+    layout = LifeOsLayout.from_config(cfg)
     for row in pending_bot_rows(rows, bot_ids):
-        path = Path(cfg.life_os_dir) / row["path"]
+        path = layout.resolve(str(row["path"]))
         title = bot_title(row["skill"])
         try:
-            if _has_owner_title(path):
+            if path is None or _has_owner_title(path):
                 continue
             proc = run_title_cli(cfg, row["skill"], row["file"], title)
         except (OSError, subprocess.SubprocessError) as exc:

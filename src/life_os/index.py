@@ -208,10 +208,7 @@ def search_cli(cfg: WebappConfig) -> Optional[List[str]]:
     half is missing — a machine without fleet-config still gets a working
     Life OS tab, minus search.
 
-    The single copy. ``life_os_conversations`` used to carry a
-    byte-identical body and its own ``_SEARCH_SCRIPT_REL``; it already
-    imports :func:`resolve_within` from here, so the import edge ran in the
-    right direction and this module stays the leaf its docstring describes.
+    The single copy, so this module stays the leaf its docstring describes.
     """
     return _fleet_cli(cfg, _SEARCH_SCRIPT_REL)
 

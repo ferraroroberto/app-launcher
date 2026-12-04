@@ -236,6 +236,10 @@ class WebappConfig:
     # identity at `identity`. Without the skills dir the tab shows disabled, as Coding
     # does without `projects_dir`.
     life_os_dir: str = field(default_factory=_default_life_os_dir)
+    # Skill packs: folders holding more Life OS skills under their own `.claude/skills`
+    # (marked by a `skill-pack.toml`), read at their real path. A pack skill wins over an
+    # engine skill of the same id; an unusable folder is reported `unknown`, never empty.
+    life_os_packs: list = field(default_factory=list)
     # A resumed Life OS conversation re-reads its skill's instructions when
     # they changed since it last loaded them (src/life_os/skill_refresh.py).
     life_os_refresh_skill_instructions: bool = True

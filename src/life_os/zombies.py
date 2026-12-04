@@ -39,7 +39,8 @@ from src.life_os.delete import (
 from src.life_os.history import read_captures
 from src.life_os.links import is_link
 from src.life_os.zombie_backup import Stash, backup_root, purge_old_backups
-from src.scanner import Skill, scan_skills, skills_dir_for
+from src.life_os.layout import LifeOsLayout
+from src.scanner import Skill
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -152,9 +153,9 @@ class _Candidate:
     revision: str
 
 
-def _skill_captures(root: Path, skill: Skill) -> List[Path]:
-    """The flat ``.md`` captures in one skill's ``conversations/`` folder."""
-    folder = skills_dir_for(root) / skill.id / "conversations"
+def _skill_captures(skill: Skill) -> List[Path]:
+    """The flat ``.md`` captures in one skill's ``conversations/`` folder, at its real home."""
+    folder = skill.skill_dir / "conversations"
     try:
         if not folder.is_dir() or is_link(folder):
             return []
@@ -207,10 +208,10 @@ def _sweep(
         logger.warning("⚠️ Zombie cleanup: session host unavailable (%s); nothing was touched", exc)
         result.unconfirmed = True
         return
-    root, fleet_dir = Path(cfg.life_os_dir), Path(cfg.fleet_config_dir)
+    fleet_dir = Path(cfg.fleet_config_dir)
     candidates: List[_Candidate] = []
-    for skill in scan_skills(root):
-        paths = _skill_captures(root, skill)
+    for skill in LifeOsLayout.from_config(cfg).skills():
+        paths = _skill_captures(skill)
         for start in range(0, len(paths), _READ_CHUNK):
             chunk = paths[start:start + _READ_CHUNK]
             for path, source in zip(chunk, read_captures(fleet_dir, list(chunk))):

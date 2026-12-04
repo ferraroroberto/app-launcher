@@ -14,6 +14,7 @@ import pytest
 
 from app.webapp.routers import life_os_files
 from src.life_os import stat_cache
+from src.life_os.layout import LifeOsLayout
 from src.life_os.stat_cache import DirListingCache
 
 
@@ -161,21 +162,21 @@ def test_walk_files_reads_an_unchanged_tree_once_and_hands_out_copies(
     reads: List[Path] = []
     real = life_os_files._walk_files
 
-    def counting(root, life_os_root, category):
+    def counting(root, layout, category):
         reads.append(root)
-        return real(root, life_os_root, category)
+        return real(root, layout, category)
 
     monkeypatch.setattr(life_os_files, "_walk_files", counting)
 
-    first = life_os_files.walk_files(skill, tmp_path.resolve(), None)
+    first = life_os_files.walk_files(skill, LifeOsLayout(engine=tmp_path), None)
     first[0]["name"] = "mutated"
-    second = life_os_files.walk_files(skill, tmp_path.resolve(), None)
+    second = life_os_files.walk_files(skill, LifeOsLayout(engine=tmp_path), None)
 
     assert len(reads) == 1
     assert [f["name"] for f in second] != [f["name"] for f in first]
     assert {f["category"] for f in second} == {"memory", "skill"}
 
     (skill / "memory" / "new.md").write_text("n", encoding="utf-8")
-    third = life_os_files.walk_files(skill, tmp_path.resolve(), None)
+    third = life_os_files.walk_files(skill, LifeOsLayout(engine=tmp_path), None)
     assert len(reads) == 2
     assert "new.md" in {f["name"] for f in third}

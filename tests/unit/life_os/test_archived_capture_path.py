@@ -12,6 +12,7 @@ from app.webapp.routers.life_os_conversations import (
     _conversation_rows,
 )
 from src.life_os import history
+from src.life_os.layout import LifeOsLayout
 
 
 @pytest.fixture
@@ -26,20 +27,20 @@ def tree(tmp_path):
     (root / ".claude" / "skills" / "other" / "conversations").mkdir(parents=True)
     (root / ".claude" / "skills" / "other" / "conversations" / "a.md").write_text("x", encoding="utf-8")
     skill = SimpleNamespace(id="demo", skill_dir=root / ".claude" / "skills" / "demo")
-    return root, skill
+    return LifeOsLayout(engine=root), skill
 
 
 BASE = ".claude/skills/demo/conversations"
 
 
 def test_flat_capture_still_accepted(tree):
-    root, skill = tree
-    assert _conversation_path(root, skill, f"{BASE}/2026-01-01-0900-flat.md") is not None
+    layout, skill = tree
+    assert _conversation_path(layout, skill, f"{BASE}/2026-01-01-0900-flat.md") is not None
 
 
 def test_archived_capture_accepted(tree):
-    root, skill = tree
-    got = _conversation_path(root, skill, f"{BASE}/archive/2026-01-01-0900-old.md")
+    layout, skill = tree
+    got = _conversation_path(layout, skill, f"{BASE}/archive/2026-01-01-0900-old.md")
     assert got is not None and got.parent.name == "archive"
 
 
@@ -51,13 +52,14 @@ def test_archived_capture_accepted(tree):
     "C:/Windows/win.md",
 ])
 def test_everything_else_refused(tree, rel):
-    root, skill = tree
-    assert _conversation_path(root, skill, rel) is None
+    layout, skill = tree
+    assert _conversation_path(layout, skill, rel) is None
 
 
 def test_row_for_archived_file_resolves_through_archive(tree):
-    root, skill = tree
-    cfg = SimpleNamespace(life_os_dir=str(root), fleet_config_dir=str(root / "nofleet"))
+    layout, skill = tree
+    root = layout.engine
+    cfg = SimpleNamespace(life_os_dir=str(root), life_os_packs=[], fleet_config_dir=str(root / "nofleet"))
     rows = _conversation_rows(cfg, [{"file": "2026-01-01-0900-old.md"}], skill=skill)
     assert rows[0]["resume_reason"] not in (
         "Capture path is outside this skill.", "Capture is missing.")
@@ -73,8 +75,8 @@ def test_row_for_archived_file_resolves_through_archive(tree):
     (f"{BASE}/notes.txt", history.REFUSAL_NOT_CAPTURE),
 ])
 def test_each_refusal_names_its_own_condition(tree, rel, reason):
-    root, skill = tree
-    assert _conversation_check(root, skill, rel) == (None, reason)
+    layout, skill = tree
+    assert _conversation_check(layout, skill, rel) == (None, reason)
 
 
 def test_refusal_reasons_are_all_distinct():
@@ -84,8 +86,9 @@ def test_refusal_reasons_are_all_distinct():
 
 
 def test_missing_file_has_its_own_reason(tree):
-    root, skill = tree
-    cfg = SimpleNamespace(life_os_dir=str(root), fleet_config_dir=str(root / "nofleet"))
+    layout, skill = tree
+    root = layout.engine
+    cfg = SimpleNamespace(life_os_dir=str(root), life_os_packs=[], fleet_config_dir=str(root / "nofleet"))
     rows = _conversation_rows(cfg, [{"file": "2026-01-01-0900-gone.md"}], skill=skill)
     assert rows[0]["resume_reason"] == "Capture is missing."
 

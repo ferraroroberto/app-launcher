@@ -45,6 +45,7 @@ from typing import Dict, List, Optional
 from src import runtime_files
 from src._json_io import atomic_write_json, read_json_or
 from src.git_utils import run_git
+from src.life_os.layout import LifeOsLayout
 from src.scanner import skills_dir_for
 from src.webapp_config import WebappConfig
 
@@ -91,9 +92,15 @@ def refresh_prompt(skill_id: str) -> str:
             "the current version over anything earlier in this conversation.")
 
 
-def instruction_files(skills_dir: Path, skill_id: str) -> Optional[List[Path]]:
-    """The files the fingerprint covers, sorted, or ``None`` without a readable ``SKILL.md``."""
-    skill_dir = skills_dir / skill_id
+def instruction_files(
+    skills_dir: Path, skill_id: str, home: Optional[Path] = None,
+) -> Optional[List[Path]]:
+    """The files the fingerprint covers, sorted, or ``None`` without a readable ``SKILL.md``.
+
+    ``home`` is the skill's real folder when it lives in a skill pack; the
+    shared guides stay in the engine's ``skills_dir``.
+    """
+    skill_dir = home or skills_dir / skill_id
     try:
         text = (skill_dir / "SKILL.md").read_text(encoding="utf-8")
     except (OSError, UnicodeError):
@@ -110,15 +117,25 @@ def instruction_files(skills_dir: Path, skill_id: str) -> Optional[List[Path]]:
     return sorted(set(files), key=lambda p: p.as_posix())
 
 
-def skill_fingerprint(skills_dir: Path, files: List[Path]) -> Optional[str]:
-    """sha256 over each file's path (relative to ``skills_dir``) and content; ``None`` if one can't be read."""
+def skill_fingerprint(
+    skills_dir: Path, files: List[Path], home: Optional[Path] = None, skill_id: str = "",
+) -> Optional[str]:
+    """sha256 over each file's path (relative to ``skills_dir``) and content; ``None`` if one can't be read.
+
+    A file in a pack skill's ``home`` is named as ``<skill_id>/…``, as it would
+    be in the engine, so the fingerprint does not depend on where the skill lives.
+    """
     digest = hashlib.sha256()
     for path in files:
         try:
             content = path.read_bytes()
         except OSError:
             return None
-        digest.update(path.relative_to(skills_dir).as_posix().encode("utf-8") + b"\0")
+        if home is not None and path.is_relative_to(home):
+            name = (Path(skill_id) / path.relative_to(home)).as_posix()
+        else:
+            name = path.relative_to(skills_dir).as_posix()
+        digest.update(name.encode("utf-8") + b"\0")
         digest.update(hashlib.sha256(content).digest())
     return digest.hexdigest()
 
@@ -135,12 +152,25 @@ def capture_created(capture_name: str) -> Optional[datetime]:
         return None
 
 
-def committed_since(repo: Path, files: List[Path], since: datetime) -> Optional[bool]:
-    """Whether git has a commit to ``files`` at or after ``since``; ``None`` when git can't say."""
-    try:
-        rels = [p.relative_to(repo).as_posix() for p in files]
-    except ValueError:
+def committed_since(repos: List[Path], files: List[Path], since: datetime) -> Optional[bool]:
+    """Whether git has a commit to ``files`` at or after ``since``; ``None`` when git can't say.
+
+    ``repos`` are the engine and, for a pack skill, the pack: each file is asked
+    of the repo it sits in, and one that sits in none makes the answer ``None``.
+    """
+    by_repo: Dict[Path, List[str]] = {}
+    for path in files:
+        repo = next((r for r in repos if path.is_relative_to(r)), None)
+        if repo is None:
+            return None
+        by_repo.setdefault(repo, []).append(path.relative_to(repo).as_posix())
+    answers = [_committed_since(repo, rels, since) for repo, rels in by_repo.items()]
+    if any(a is None for a in answers):
         return None
+    return any(answers)
+
+
+def _committed_since(repo: Path, rels: List[str], since: datetime) -> Optional[bool]:
     out = run_git(repo, ["log", "-1", "--format=%ct", "--", *rels])
     if out is None:
         return None
@@ -167,10 +197,11 @@ def plan_refresh(
     if not cfg.life_os_refresh_skill_instructions:
         return RefreshPlan("off")
     key = f"{skill_id}:{sid.lower()}"
-    root = Path(cfg.life_os_dir)
-    skills_dir = skills_dir_for(root)
-    files = instruction_files(skills_dir, skill_id) if _SAFE_SKILL_ID.fullmatch(skill_id) else None
-    fingerprint = skill_fingerprint(skills_dir, files) if files else None
+    skills_dir = skills_dir_for(Path(cfg.life_os_dir))
+    skill = LifeOsLayout.from_config(cfg).skill(skill_id) if _SAFE_SKILL_ID.fullmatch(skill_id) else None
+    home = skill.skill_dir if skill else None
+    files = instruction_files(skills_dir, skill_id, home) if home else None
+    fingerprint = skill_fingerprint(skills_dir, files, home, skill_id) if files else None
     if fingerprint is None:
         logger.info("ℹ️ Life OS resume skill=%s instructions=unknown "
                     "(fingerprint unreadable), resuming without the re-read prompt", skill_id)
@@ -180,7 +211,8 @@ def plan_refresh(
         changed: Optional[bool] = recorded != fingerprint
     else:
         created = capture_created(capture_name)
-        changed = committed_since(root, files, created) if created else None
+        repos = [Path(cfg.life_os_dir)] + ([home.parents[2]] if home and len(home.parents) > 2 else [])
+        changed = committed_since(repos, files, created) if created else None
     if changed is None:
         logger.info("ℹ️ Life OS resume skill=%s instructions=unknown "
                     "(no recorded fingerprint, git history unreadable), resuming without "

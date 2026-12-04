@@ -84,8 +84,9 @@ from src.launching.flags import (
     build_codex_flags,
     build_resume_flags,
 )
+from src.life_os.layout import LifeOsLayout
 from src.life_os.stat_cache import DirListingCache
-from src.scanner import Skill, scan_skills, skills_dir_for
+from src.scanner import Skill, skills_dir_for
 from src.webapp_config import WebappConfig, update_webapp_config
 
 router = APIRouter()
@@ -166,16 +167,11 @@ def _recap_staleness(age_days: Optional[float]) -> str:
 
 
 def _skill_to_api(
-    skill: Skill, life_os_root: Path, favorites: frozenset = frozenset()
+    skill: Skill, layout: LifeOsLayout, favorites: frozenset = frozenset()
 ) -> Dict[str, Any]:
     """API shape for one skill tile."""
     skill_md = skill.skill_dir / "SKILL.md"
-    skill_md_rel = None
-    if skill_md.is_file():
-        try:
-            skill_md_rel = str(skill_md.resolve().relative_to(life_os_root))
-        except (OSError, ValueError):
-            skill_md_rel = None
+    skill_md_rel = (layout.rel(skill_md) or None) if skill_md.is_file() else None
     return {
         "id": skill.id,
         "name": skill.name,
@@ -197,9 +193,11 @@ def _skill_to_api(
 async def list_skills(request: Request) -> Dict[str, Any]:
     """List the life-os skills, live and alphabetical (public, token-gated).
 
-    ``available`` is ``False`` when the skills dir doesn't exist (life-os
-    not checked out, or ``life_os_dir`` mis-set) — the tab then shows
-    disabled, the same way the Coding tab handles a missing projects_dir.
+    ``available`` is ``False`` when neither the engine's skills dir nor a
+    usable skill pack exists (life-os not checked out, or ``life_os_dir``
+    mis-set) — the tab then shows disabled, the same way the Coding tab
+    handles a missing projects_dir. ``packs`` reports each configured
+    ``life_os_packs`` folder as ``ok`` or ``unknown`` with its reason.
     """
     cfg: WebappConfig = request.app.state.webapp_config
     # A boot read that walks every skill folder and conversation index: off
@@ -208,25 +206,22 @@ async def list_skills(request: Request) -> Dict[str, Any]:
 
 
 def _skills_payload(cfg: WebappConfig) -> Dict[str, Any]:
-    life_os_dir = Path(cfg.life_os_dir)
-    available = skills_dir_for(life_os_dir).is_dir()
-    try:
-        life_os_root = life_os_dir.resolve()
-    except (OSError, ValueError):
-        life_os_root = life_os_dir
+    layout = LifeOsLayout.from_config(cfg)
+    available = layout.available()
     favorites = frozenset(cfg.life_os_favorites)
     skills = []
-    for s in (scan_skills(life_os_dir) if available else []):
-        entry = _skill_to_api(s, life_os_root, favorites)
+    for s in (layout.skills() if available else []):
+        entry = _skill_to_api(s, layout, favorites)
         # When the skill was last used: the row's meta, its place in
         # the order and the fold. From the conversation index, never a capture.
-        last_used, has_conversations = skill_last_used(life_os_dir, s)
+        last_used, has_conversations = skill_last_used(s)
         entry.update(last_used=last_used, has_conversations=has_conversations)
         skills.append(entry)
     return {
         "skills": skills,
         "life_os_dir": cfg.life_os_dir,
         "available": available,
+        "packs": [dict(r) for r in layout.pack_report],
     }
 
 
@@ -441,19 +436,15 @@ async def list_skill_files(skill_id: str, request: Request) -> Dict[str, Any]:
     the only thing the file-content endpoint accepts.
     """
     cfg: WebappConfig = request.app.state.webapp_config
-    life_os_dir = Path(cfg.life_os_dir)
-    try:
-        life_os_root = life_os_dir.resolve()
-    except (OSError, ValueError):
-        raise HTTPException(status_code=400, detail="life_os_dir invalid")
+    layout = LifeOsLayout.from_config(cfg)
     skill = resolve_skill(cfg, skill_id)
 
     files: List[Dict[str, str]] = []
-    files.extend(walk_files(skill.skill_dir, life_os_root, category=None))
+    files.extend(walk_files(skill.skill_dir, layout, category=None))
     files.extend(
-        walk_files(life_os_dir / "identity", life_os_root, category="identity")
+        walk_files(layout.engine / "identity", layout, category="identity")
     )
     return {
-        "skill": _skill_to_api(skill, life_os_root),
+        "skill": _skill_to_api(skill, layout),
         "files": files,
     }
