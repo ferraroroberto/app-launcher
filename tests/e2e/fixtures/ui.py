@@ -68,6 +68,8 @@ def open_session_row(page: Page, row, mode: str | None = None) -> None:
 # Record every resize frame the page sends, before any app script runs.
 RECORD_RESIZE_FRAMES = r"""
 (() => {
+  // A page can be given this twice; a second wrapper would count each frame twice.
+  if (window.__resizeFrames) return;
   window.__resizeFrames = [];
   const send = WebSocket.prototype.send;
   WebSocket.prototype.send = function (data) {
