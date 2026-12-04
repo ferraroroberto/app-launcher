@@ -69,6 +69,7 @@ def _tick_until(page: Page, reads: list, card, text: str) -> None:
     expect(card).to_contain_text(text)
 
 
+@pytest.mark.iphone
 def test_permission_card_allows_once_and_waits_for_the_prompt_to_go(
     authed_page: Page, base_url: str
 ) -> None:
@@ -90,6 +91,17 @@ def test_permission_card_allows_once_and_waits_for_the_prompt_to_go(
     expect(card).to_contain_text("Your session")
     expect(card.locator(".board-permission-gate-text")).to_have_text(_TEXT)
     expect(card).to_contain_text("Do you want to proceed?")
+
+    # Every action keeps its label on one line: at the projection's own width,
+    # then in the narrow lanes of a desktop grid.
+    for width in (page.viewport_size["width"], 1100, 1280):
+        page.set_viewport_size({"width": width, "height": 900})
+        wrapped = card.locator(".board-plan-gate-actions button").evaluate_all(
+            "els => els.filter(b => { const r = document.createRange(); r.selectNodeContents(b);"
+            " return r.getClientRects().length !== 1 || b.scrollWidth > b.clientWidth; })"
+            ".map(b => b.textContent)"
+        )
+        assert wrapped == [], f"at {width}px these buttons do not fit: {wrapped}"
 
     # A prompt the launcher can't read: it needs you, with Open session only.
     odd = lanes.locator('li[data-session-id="s-odd"] [data-surface="board.permission-gate"]')

@@ -116,6 +116,8 @@
 .board-permission-gate-open { flex: none; }
 @container (max-width: 280px) {
   .board-permission-gate-allow { flex-basis: 100%; }
+  /* Each starts at its label's width, not at an equal half: "Open session"
+     is wider than half a lane, so it takes more room or its own line. */
   .board-permission-gate-deny,
-  .board-permission-gate-open { flex: 1 1 0; }
+  .board-permission-gate-open { flex: 1 1 auto; }
 }
