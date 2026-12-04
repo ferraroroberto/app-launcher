@@ -4,6 +4,8 @@ The Screen time sheet (step 1) draws foreground minutes from the vendored
 usage log (:func:`src.usage_log.foreground_time`). This module sends the same
 numbers to task-os as one duration-only Time entry per completed local day:
 
+- **Scripted use is left out.** Rows from the chief, its lanes, Jobs and
+  tests are not counted. Rows with no known origin are.
 - **One entry per day, all devices merged.** The day's total is the union
   across devices (phone and PC at once count once); the device split goes in
   the entry's note. One entry per device would double-count in task-os.
@@ -52,7 +54,9 @@ from src import runtime_files
 from src._json_io import atomic_write_json, read_json_or
 from src.clients import _loopback_http
 from src.runtime_data import runtime_data_dir, runtime_db_path
-from src.usage_log import foreground_time, open_read_only
+from src.usage.origin import SCOPES, UNKNOWN
+from src.usage.origin_log import open_origins
+from src.usage_log import foreground_time
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -61,6 +65,10 @@ APP = "app-launcher"
 SOURCE_PREFIX = f"usage:{APP}:"
 DEFAULT_DAYS = 7
 STATUS_FILE = "screen-time-export.json"
+
+# An allow-list that keeps ``unknown``: rows written before origins existed read
+# as unknown, so older days must keep their totals.
+_SENT_ORIGINS = SCOPES["you"] + SCOPES[UNKNOWN]
 
 # task-os serves a self-signed loopback cert, like the other sibling apps.
 _VERIFY = False
@@ -471,7 +479,7 @@ def run_export(
         if not db_path.is_file():
             raise UsageLogMissing("no usage log yet: nothing to send")
         target = None if dry_run else _target(cfg)
-        conn = open_read_only(db_path)
+        conn = open_origins(db_path, _SENT_ORIGINS)
         try:
             entries = day_entries(conn, days)
         finally:

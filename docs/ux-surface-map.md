@@ -2112,7 +2112,7 @@ flowchart LR
   - Today, 7 days and 30 days
   - time by section and by feature
   - a note on how time is counted, an idle stretch of more than 15 minutes counts as 15
-  - a Send to task-os button, which sends every origin
+  - a Send to task-os button, which leaves out the chief, lanes, Jobs and tests
 - **Does:** the back arrow returns to Settings
 
 ### `settings.usage` Usage sheet

@@ -7,6 +7,7 @@ touched. Pinned:
 
   * the last 7 completed days plus today by default;
   * one entry per day, devices merged, the device split in the note;
+  * chief, lane, Job and test rows are not counted, rows with no origin are;
   * a day that has not changed since the last send makes no request, and a
     changed day is PUT again (idempotent by ``usage:app-launcher:<day>``);
   * a day that rounds to 0 is a DELETE, and a 404 there is fine;
@@ -34,6 +35,7 @@ from fastapi.testclient import TestClient
 from app.cli.commands.usage_export_cmd import UsageExportCommand
 from app.webapp.routers import screen_time
 from src.usage import export as usage_export
+from src.usage.origin_log import OriginUsageLog
 from src.usage_log import UsageLog, format_ts
 from src.webapp_config import WebappConfig
 
@@ -192,6 +194,22 @@ def test_dry_run_counts_each_day_and_sends_nothing(task_os: FakeTaskOs, usage_db
 def test_dry_run_needs_no_task_os_config(usage_db: Path, tmp_path: Path) -> None:
     result = _run(WebappConfig(task_os_person=""), usage_db, tmp_path, dry_run=True)
     assert result.total_minutes == 105
+
+
+@pytest.mark.parametrize("origin, sent", [
+    (None, 20), ("owner", 20), ("unknown", 20), ("chief", 0), ("lane", 0), ("job", 0), ("test", 0),
+])
+def test_only_rows_known_to_be_scripted_are_left_out(tmp_path: Path, origin: Optional[str], sent: int) -> None:
+    """``None`` is a row written with no origin, in a file that has other origins."""
+    db = tmp_path / "usage.sqlite3"
+    now = datetime.combine(TODAY, time(23, 0)).astimezone(timezone.utc)
+    OriginUsageLog(db, "job").insert_rows(_visit("v-job", "phone", D3, (9, 0), (9, 30)), now=now)
+    log = UsageLog(db) if origin is None else OriginUsageLog(db, origin)
+    log.insert_rows(_visit("v-case", "phone", D1, (9, 0), (9, 20)), now=now)
+
+    result = _run(WebappConfig(), db, tmp_path, dry_run=True)
+
+    assert {e.day: e.minutes for e in result.entries} == {D1: sent, D2: 0, D3: 0, TODAY: 0}
 
 
 def _put(day: date, minutes: int, note: str) -> tuple:
