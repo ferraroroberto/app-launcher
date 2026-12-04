@@ -821,18 +821,25 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
   }
   /* `start`, not the grid's default stretch: a folded section keeps its
      52px summary height instead of growing an empty card to the row. */
-  /* One column per lane that holds rows (board.js sizeLaneGrid sets
-     --board-lanes on the pane); an empty lane spans the grid as a
-     strip, and `dense` keeps the lanes with rows side by side above the
-     strips, each set in lane order. */
+  /* One column per lane that holds rows, as many as fit at the minimum
+     width; the rest wrap (board/lane-grid.js sets --board-lanes on the
+     pane). Under that width a row's ref, status and chips are cut. An empty
+     lane spans the grid as a strip, ordered after the lanes with rows, each
+     set in lane order. */
   .board-columns {
+    --board-lane-min: 340px;
     display: grid;
     grid-template-columns: repeat(var(--board-lanes, 5), minmax(0, 1fr));
-    grid-auto-flow: row dense;
     align-items: start;
     gap: var(--board-col-gap);
   }
-  .board-columns > .board-col.is-empty { grid-column: 1 / -1; }
+  /* Wrapped: the Backlog runs down the first column by itself, and the last
+     row takes up its extra height, so the other lanes stay close. */
+  .board-columns.is-wrapped {
+    grid-template-rows: repeat(var(--board-wrap-fixed-rows), max-content) 1fr;
+  }
+  .board-columns.is-wrapped > [data-col="backlog"] { grid-column: 1; grid-row: 1 / -1; }
+  .board-columns > .board-col.is-empty { grid-column: 1 / -1; order: 1; }
   /* The strip: title and count, then the empty sentence and its one
      action inline, on one line; the sentence ellipsizes first. */
   .board-columns > .board-col.is-empty[open] {

@@ -99,35 +99,55 @@ def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
     """#1464 — on the desktop Board the project filter's left and right edges
     line up with the Backlog column's, at every wide layout (700 and 1100px
     switch the pane's padding, so both sides of each are measured). The ↻
-    button stays beside it. With every other lane empty the grid is one lane
-    wide, the whole line: the filter then gives way to Refresh and fold-all
-    instead of pushing them past the window. Chromium only: the iPhone
-    projection is a coarse pointer, which the desktop block never applies to."""
+    button stays beside it.
+
+    #2900 — no lane is squeezed under 340px: the grid draws as many of the five
+    columns as fit and wraps the rest, the Backlog keeping the first column to
+    itself, and a resize re-fits them. With one column, or with every other
+    lane empty, the lane is the whole line: the filter then gives way to
+    Refresh and fold-all instead of pushing them past the window. Chromium
+    only: the iPhone projection is a coarse pointer, which the desktop block
+    never applies to."""
     if browser_name != "chromium":
         pytest.skip("desktop grid needs a fine pointer; the WebKit projection is the iPhone")
     _mock_board(authed_page)
-    for width in (1280, 1600, 1920, 1100, 1099, 700):
+    measure = """pane => {
+      const box = el => {
+        const r = el.getBoundingClientRect();
+        return {x: r.x, y: r.y, w: r.width, h: r.height};
+      };
+      const q = sel => box(pane.querySelector(sel));
+      return {filter: q('.board-repo-combo'), refresh: q('#boardRefresh'),
+              backlog: q('#boardColBacklog'),
+              lanes: [...pane.querySelector('#boardColumns').children].map(box),
+              page: document.documentElement.scrollWidth,
+              window: document.documentElement.clientWidth};
+    }"""
+    for width, columns in ((1920, 5), (1600, 4), (1440, 3), (1280, 3), (1100, 2),
+                           (1099, 2), (1024, 2), (700, 1)):
         authed_page.set_viewport_size({"width": width, "height": 900})
         _open_board(authed_page, base_url)
         expect(authed_page.locator("#boardColBacklog")).to_be_visible()
-        boxes = stable_eval(
-            authed_page.locator("#paneBoard"),
-            """pane => {
-              const box = sel => {
-                const r = pane.querySelector(sel).getBoundingClientRect();
-                return {x: r.x, w: r.width};
-              };
-              return {filter: box('.board-repo-combo'),
-                      refresh: box('#boardRefresh'),
-                      backlog: box('#boardColBacklog')};
-            }""",
-        )
+        boxes = stable_eval(authed_page.locator("#paneBoard"), measure)
         f, b, r = boxes["filter"], boxes["backlog"], boxes["refresh"]
+        lanes = boxes["lanes"]
+        assert len({round(lane["x"]) for lane in lanes}) == columns, f"{width}px: {lanes}"
+        assert min(lane["w"] for lane in lanes) >= 340, f"{width}px: a lane is squeezed: {lanes}"
+        assert boxes["page"] <= boxes["window"], f"{width}px: sideways scroll: {boxes}"
+        if 1 < columns < 5:
+            beside = [lane for lane in lanes[1:] if abs(lane["x"] - b["x"]) <= 1]
+            assert not beside, f"{width}px: a lane is buried under the Backlog: {lanes}"
         assert abs(f["x"] - b["x"]) <= 1, f"{width}px: filter left {f} vs Backlog {b}"
-        assert abs((f["x"] + f["w"]) - (b["x"] + b["w"])) <= 1, (
-            f"{width}px: filter right edge {f} vs Backlog {b}"
-        )
+        if columns > 1:
+            assert abs((f["x"] + f["w"]) - (b["x"] + b["w"])) <= 1, (
+                f"{width}px: filter right edge {f} vs Backlog {b}"
+            )
         assert r["x"] >= f["x"] + f["w"], f"{width}px: ↻ not beside the filter: {boxes}"
+
+    # No reload: the grid re-fits when the window is resized.
+    authed_page.set_viewport_size({"width": 1920, "height": 900})
+    expect(authed_page.locator("#paneBoard")).to_have_attribute(
+        "style", re.compile(r"--board-lanes:\s*5\b"))
 
     empty = _board_payload()
     empty["columns"] = {key: [] for key in empty["columns"]}

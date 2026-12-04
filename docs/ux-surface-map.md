@@ -1066,7 +1066,7 @@ flowchart LR
 - **States:**
   - while a refresh runs every Refresh shows a spinner and ignores taps, a toast says it started, and a second toast says Up to date or why it failed
   - when GitHub asks the launcher to slow down, the status line says so and when the next read is
-- **Desktop:** on a wide window the Board spans everything to the right of the rail
+- **Desktop:** on a wide window the Board spans everything to the right of the rail; the cards sit in columns at least 340px wide, and the ones that do not fit wrap, Backlog keeping the first column
 - **Why:** one screen answering what needs me now, across everything
 - **Leads to:**
   - [Overnight since 22:00](#boarddigest-overnight-since-2200) (the morning card)
