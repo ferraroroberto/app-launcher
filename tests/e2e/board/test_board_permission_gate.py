@@ -103,6 +103,11 @@ def test_permission_card_allows_once_and_waits_for_the_prompt_to_go(
         )
         assert wrapped == [], f"at {width}px these buttons do not fit: {wrapped}"
 
+    # On a phone the answers share a row rather than stacking at full width.
+    page.set_viewport_size({"width": 390, "height": 844})
+    tops = [card.get_by_role("button", name=n).bounding_box()["y"] for n in ("Allow once", "Deny")]
+    assert abs(tops[0] - tops[1]) < 1, f"Allow once and Deny stacked: {tops}"
+
     # A prompt the launcher can't read: it needs you, with Open session only.
     odd = lanes.locator('li[data-session-id="s-odd"] [data-surface="board.permission-gate"]')
     expect(odd).to_contain_text("Needs you")

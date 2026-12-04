@@ -72,8 +72,27 @@ def _tick_until(page: Page, reads: list, card, text: str) -> None:
     expect(card).to_contain_text(text)
 
 
-def test_plan_card_answers_a_lane_and_waits_for_the_pickup(authed_page: Page, base_url: str) -> None:
+def _assert_readable_in_a_narrow_lane(card, detached) -> None:
+    """A live button never wears the disabled look, and no footer label wraps."""
+    look = "b => [getComputedStyle(b).color, getComputedStyle(b).backgroundColor].join()"
+    for name in ("Refine…", "Stop"):
+        live = card.get_by_role("button", name=name).evaluate(look)
+        assert live != detached.get_by_role("button", name=name).evaluate(look), f"{name} looks disabled"
+    wrapped = card.locator(".board-plan-gate-foot > *").evaluate_all(
+        "els => els.filter(n => { const r = document.createRange(); r.selectNodeContents(n);"
+        " return new Set([...r.getClientRects()].map(c => Math.round(c.top))).size !== 1"
+        " || n.scrollWidth > n.clientWidth; }).map(n => n.textContent)"
+    )
+    assert wrapped == [], f"footer labels wrapped: {wrapped}"
+
+
+def test_plan_card_answers_a_lane_and_waits_for_the_pickup(
+    authed_page: Page, base_url: str, browser_name: str
+) -> None:
+    if browser_name != "chromium":
+        pytest.skip("measures the desktop grid's narrow lane; the WebKit projection is the iPhone")
     page = authed_page
+    page.set_viewport_size({"width": 1280, "height": 900})
     payload = _board_payload()
     payload["columns"]["your_turn"] = [_lane("s-plan", "pty"), _lane("s-det", "remote")]
     current = {"picker": dict(_SHOWING), "answer": (200, {"ok": True, "delivered": "unconfirmed"})}
@@ -100,6 +119,7 @@ def test_plan_card_answers_a_lane_and_waits_for_the_pickup(authed_page: Page, ba
     expect(detached).to_contain_text("PC console")
     for name in ("Approve", "Refine…", "Stop"):
         expect(detached.get_by_role("button", name=name)).to_be_disabled()
+    _assert_readable_in_a_narrow_lane(card, detached)
 
     # Read in full opens the whole plan in the viewer.
     card.get_by_role("button", name="Read in full").click()

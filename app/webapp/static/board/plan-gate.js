@@ -171,7 +171,7 @@ function build(card, g, now) {
       send(card, opts.approve, null, 'approve');
     },
   }));
-  actions.appendChild(gateButton('button-surface board-plan-gate-refine', 'Refine…', {
+  actions.appendChild(gateButton('button-tint board-plan-gate-refine', 'Refine…', {
     track: 'board.plan-gate-refine', enabled: ready && !!opts.feedback,
     onClick: function () {
       openPlanRefineSheet(titles.get(card.session_id) || 'this lane', function (text) {
@@ -179,7 +179,7 @@ function build(card, g, now) {
       });
     },
   }));
-  actions.appendChild(gateButton('button-surface board-plan-gate-stop', 'Stop', {
+  actions.appendChild(gateButton('button-tint board-plan-gate-stop', 'Stop', {
     track: 'board.plan-gate-stop', enabled: ready && !!opts.feedback,
     onClick: function () {
       send(card, opts.feedback, STOP_NOTE, 'stop');

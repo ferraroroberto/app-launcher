@@ -167,14 +167,14 @@ function build(card, title, g, now) {
         send(card, 'allow');
       },
     }));
-    actions.appendChild(permissionButton('button-surface board-permission-gate-deny', 'Deny', {
+    actions.appendChild(permissionButton('button-tint board-permission-gate-deny', 'Deny', {
       track: 'board.permission-gate-deny', enabled: ready,
       onClick: function () {
         send(card, 'deny');
       },
     }));
   }
-  actions.appendChild(permissionButton('button-surface board-permission-gate-open', 'Open session', {
+  actions.appendChild(permissionButton('button-tint board-permission-gate-open', 'Open session', {
     track: 'board.permission-gate-open', enabled: true,
     onClick: function () {
       openSession(card);
