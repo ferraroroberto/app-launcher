@@ -22,7 +22,7 @@ import logging
 import sqlite3
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 
 from src.usage.origin import ORIGINS, SCOPES, UNKNOWN
 from src.usage_log import DEFAULT_MAX_AGE_DAYS, UsageLog, format_ts, open_read_only
@@ -105,12 +105,17 @@ def has_table(conn: sqlite3.Connection, name: str) -> bool:
 
 
 def open_scoped(db_path: Path, scope: str) -> sqlite3.Connection:
-    """A read-only connection whose ``events`` are only ``scope``'s rows.
+    """:func:`open_origins` for one scope's origins."""
+    return open_origins(db_path, SCOPES[scope])
+
+
+def open_origins(db_path: Path, wanted: Tuple[str, ...]) -> sqlite3.Connection:
+    """A read-only connection whose ``events`` are only rows of ``wanted``
+    origins; a row with no stored origin counts as ``unknown``.
 
     Raises ``FileNotFoundError`` when there is no log, as the vendored opener
     does. The temp view shadows ``main.events`` for unqualified names.
     """
-    wanted = SCOPES[scope]
     conn = open_read_only(db_path)
     try:
         conn.create_function("in_scope", 1, lambda origin: (origin or UNKNOWN) in wanted)
