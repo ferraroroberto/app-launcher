@@ -342,8 +342,9 @@ function pendingQuestions(plan, answered, filter) {
   }).length;
 }
 
-// One waiting question: its one-line text (the sheet asks the full
-// question), its ref as the meta, a chevron; a tap opens the answer sheet on
+// One waiting question: its text as a one-line title (the sheet asks the full
+// question), its ref and date on the meta line under it, so a long title never
+// squeezes the issue number out of the ref; a tap opens the answer sheet on
 // it. One already answered says so and does nothing on tap: the sheet skips
 // it.
 function questionRow(plan, run, open, i, answered) {
@@ -357,7 +358,6 @@ function questionRow(plan, run, open, i, answered) {
     title: title,
     meta: [ref, sent ? 'answered, waiting for the chief' : ''].filter(Boolean).join(' · '),
     tail: shortDate(w.asked_at),
-    density: 'one-line',
     label: 'Answer: ' + title,
     onMain: openSheet,
     inert: sent,
