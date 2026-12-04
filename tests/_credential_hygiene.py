@@ -141,7 +141,7 @@ HOST_STATE_KEYS = {
     # A synthetic Life OS folder written per run: the default is the owner's
     # real sibling checkout, whose skills (and their layout at Large text)
     # would change what the Life tab shows from one host or day to the next.
-    "life_os_dir": "life-os",
+    "life_os_dir": "synthetic-life",
 }
 
 _SYNTHETIC_SEVEN_DAY_PCT = 12
