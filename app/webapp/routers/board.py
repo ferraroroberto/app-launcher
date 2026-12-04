@@ -537,9 +537,6 @@ async def refresh_github(request: Request) -> Dict[str, Any]:
 # GitHub's own title limit is 256; the body cap keeps a filed issue a work
 # request, well under GitHub's 65,536, rather than a document dump.
 _FILE_TITLE_MAX = 256
-# A fix filed from a Done row follows the fleet's issue-title style.
-_FIX_TITLE_MAX = 72
-_FIX_LABELS = ("bug",)
 _FILE_BODY_MAX = 20_000
 # Appended server-side, so a delegate-filed issue always says where it came from.
 _DELEGATE_FOOTER = (
@@ -558,20 +555,17 @@ async def file_issue(request: Request) -> Dict[str, Any]:
     make (:mod:`src.auth.delegate_token`); an issue it files carries a footer
     saying so.
 
-    ``proof`` names the Done row whose proof doubt this fix answers (File a
-    fix): the title is held to the fleet's 72 characters, the issue is
-    labelled ``bug``, and once it exists the doubt is marked filed and the
-    chief's mailbox gets a ``fix-filed`` event
-    (:func:`board_owner.answer_doubt_with_fix`). A failed filing changes
-    nothing, so the doubt stays open.
+    ``proof`` names the Done row whose doubt this fix answers: see
+    :func:`board_owner.proof_source` and :func:`board_owner.answer_doubt_with_fix`.
+    A failed filing changes nothing, so the doubt stays open.
     """
     cfg: WebappConfig = request.app.state.webapp_config
     body = await maybe_json(request)
     title = str(body.get("title") or "").strip()
     text = str(body.get("body") or "").strip()
     delegate = bool(getattr(request.state, "delegate", False))
-    proof = _proof_source(body.get("proof"), delegate)
-    title_max = _FIX_TITLE_MAX if proof else _FILE_TITLE_MAX
+    proof = board_owner.proof_source(body.get("proof"), delegate)
+    title_max = board_owner.FIX_TITLE_MAX if proof else _FILE_TITLE_MAX
     if not title:
         raise HTTPException(status_code=400, detail="title is required")
     if len(title) > title_max:
@@ -584,7 +578,7 @@ async def file_issue(request: Request) -> Dict[str, Any]:
     try:
         url = await run_on(OUTBOUND,
             github_client.create_issue, cfg.github_owner, entry.name, title, text,
-            _FIX_LABELS if proof else (),
+            board_owner.FIX_LABELS if proof else (),
         )
     except github_client.GhError as exc:
         logger.warning(f"⚠️ filing an issue on {entry.name} failed: {exc}")
@@ -595,19 +589,6 @@ async def file_issue(request: Request) -> Dict[str, Any]:
     answered = await run_on(BOARD_FILES,
         board_owner.answer_doubt_with_fix, cfg, entry.name, proof, url, title)
     return {"repo": entry.name, "url": url, **answered}
-
-
-def _proof_source(raw: Any, delegate: bool) -> Optional[Dict[str, int]]:
-    """``{"pr", "issue"}`` of the Done row a fix answers, or ``None`` for a plain filing."""
-    if raw is None:
-        return None
-    if delegate:
-        raise HTTPException(status_code=403, detail="the delegate token cannot answer a Done row")
-    if not isinstance(raw, dict) or not all(
-        isinstance(raw.get(k), int) and not isinstance(raw.get(k), bool) for k in ("pr", "issue")
-    ):
-        raise HTTPException(status_code=400, detail="proof must carry integer pr and issue")
-    return {"pr": raw["pr"], "issue": raw["issue"]}
 
 
 @router.get("/api/board/sessions/{sid}/exchange")

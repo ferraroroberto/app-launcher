@@ -473,6 +473,29 @@ async def accept_proof_doubt(repo: str, pr: int) -> Dict[str, Any]:
         raise HTTPException(status_code=404, detail="no judged doubt for that PR")
     return {"repo": repo, "pr": pr, "verdict": proof_verdicts.public(row)}
 
+# A fix filed from a Done row follows the fleet's issue-title style and type label.
+FIX_TITLE_MAX = 72
+FIX_LABELS = ("bug",)
+
+
+def proof_source(raw: Any, delegate: bool) -> Optional[Dict[str, int]]:
+    """``{"pr", "issue"}`` of the Done row a File a fix answers, or ``None`` for a plain filing.
+
+    With one, ``POST /api/board/issues/file`` holds the title to
+    :data:`FIX_TITLE_MAX` and labels the issue :data:`FIX_LABELS`. The
+    delegate token may file but never answer a Done row.
+    """
+    if raw is None:
+        return None
+    if delegate:
+        raise HTTPException(status_code=403, detail="the delegate token cannot answer a Done row")
+    if not isinstance(raw, dict) or not all(
+        isinstance(raw.get(k), int) and not isinstance(raw.get(k), bool) for k in ("pr", "issue")
+    ):
+        raise HTTPException(status_code=400, detail="proof must carry integer pr and issue")
+    return {"pr": raw["pr"], "issue": raw["issue"]}
+
+
 def answer_doubt_with_fix(cfg: WebappConfig, repo: str, proof: Dict[str, int],
                           url: str, title: str) -> Dict[str, Any]:
     """After File a fix filed ``url``: mark the doubt answered and tell the chief.
