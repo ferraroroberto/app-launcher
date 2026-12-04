@@ -38,7 +38,7 @@ def _append(path, line):
 
 
 @pytest.fixture
-def sent_unverified(webapp_client, monkeypatch, tmp_path):
+def sent_unverified(webapp_client, monkeypatch, tmp_path, held_answer_jobs):
     """A chief message typed but not confirmed; yields the client, its transcript and the sends."""
     from src import middleware
     monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient", "127.0.0.1", "::1"}))
@@ -59,7 +59,7 @@ def sent_unverified(webapp_client, monkeypatch, tmp_path):
     monkeypatch.setattr(session_transcript, "_resolve_path", lambda *_a: (chat, "row"))
     client, app, _ = webapp_client
     assert client.post("/api/board/answers", json={"chief": {"key": KEY, "head": HEAD}}).status_code == 200
-    asyncio.run(board_owner._run_jobs(app, [KEY]))
+    asyncio.run(board_owner._run_jobs(app, held_answer_jobs))
     return SimpleNamespace(client=client, chat=chat, sends=sends)
 
 
