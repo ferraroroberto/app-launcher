@@ -217,16 +217,12 @@ def _key(n):
     return f"answer-key-{n:04d}"
 
 
-def _landed(client, app, keys):
-    """Run ``keys``' jobs to the end, then the Board poll's jobs.
-
-    The test client runs each request on a loop of its own, which ends with
-    the request, so the background task the route starts is run here instead;
-    a job runs once whichever task claims it.
-    """
+def _landed(client, app, held):
+    """Run the jobs the route held back to the end, then the Board poll's jobs."""
     import asyncio
 
     from app.webapp.routers import board_owner
+    keys, held[:] = list(held), []
     asyncio.run(board_owner._run_jobs(app, keys))
     return {j["key"]: j for j in client.get("/api/board").json()["answer_jobs"]}
 
@@ -241,7 +237,9 @@ def test_answer_routes_are_passkey_gated(webapp_client):
     assert resp.status_code == 403
 
 
-def test_answer_route_receives_at_once_and_each_answer_lands_on_its_own(webapp_client, _bypass_gate, cli):
+def test_answer_route_receives_at_once_and_each_answer_lands_on_its_own(
+    webapp_client, _bypass_gate, cli, held_answer_jobs,
+):
     responses, _ = cli
     responses["clear"] = (3, "CLEARED=unknown reason=gh: 502\n")
     owner_checks.refresh("fleet")
@@ -253,7 +251,8 @@ def test_answer_route_receives_at_once_and_each_answer_lands_on_its_own(webapp_c
     assert resp.status_code == 200
     assert [(j["label"], j["state"]) for j in resp.json()["jobs"]] == [
         ("demo#9", "received"), ("demo#7", "received")]
-    jobs = _landed(client, app, [_key(9), _key(7)])
+    assert held_answer_jobs == [_key(9), _key(7)]
+    jobs = _landed(client, app, held_answer_jobs)
     assert jobs[_key(9)]["state"] == "failed" and "502" in jobs[_key(9)]["reason"]
     assert jobs[_key(7)]["state"] == "done"
     assert "payload" not in jobs[_key(7)]
@@ -261,7 +260,7 @@ def test_answer_route_receives_at_once_and_each_answer_lands_on_its_own(webapp_c
     assert marks == {"demo#7": "later", "demo#9": None}
 
 
-def test_a_retry_runs_only_a_failed_answer(webapp_client, _bypass_gate, cli, monkeypatch):
+def test_a_retry_runs_only_a_failed_answer(webapp_client, _bypass_gate, cli, monkeypatch, held_answer_jobs):
     owner_checks.refresh("fleet")
     posted: list = []
     monkeypatch.setattr(
@@ -271,13 +270,49 @@ def test_a_retry_runs_only_a_failed_answer(webapp_client, _bypass_gate, cli, mon
     client, app, _ = webapp_client
     problem = {"key": _key(3), "ref": "demo#9", "kind": "validate-after", "answer": "problem", "text": "blank"}
     client.post("/api/board/answers", json={"owner": [problem]})
-    assert _landed(client, app, [_key(3)])[_key(3)]["state"] == "done"
+    assert _landed(client, app, held_answer_jobs)[_key(3)]["state"] == "done"
     # A Retry, or the same Done sent again, of a landed answer posts nothing more.
     assert client.post(f"/api/board/answers/{_key(3)}/retry").json()["job"]["state"] == "done"
     client.post("/api/board/answers", json={"owner": [problem]})
-    _landed(client, app, [_key(3)])
-    assert len(posted) == 1
+    assert held_answer_jobs == [] and len(posted) == 1
     assert client.post(f"/api/board/answers/{_key(99)}/retry").status_code == 404
+
+
+def test_a_slow_runner_leaves_no_answer_half_run(
+    webapp_client, _bypass_gate, cli, monkeypatch, held_answer_jobs,
+):
+    import asyncio
+    import threading
+
+    from fastapi.testclient import TestClient
+
+    from app.webapp.routers import board_owner
+
+    entered, release = threading.Event(), threading.Event()
+    real_apply = board_owner._apply
+
+    def slow_apply(cfg, ans):
+        entered.set()
+        assert release.wait(10)
+        return real_apply(cfg, ans)
+
+    monkeypatch.setattr(board_owner, "_apply", slow_apply)
+    monkeypatch.setattr(board_owner, "_TASKS", set())
+    owner_checks.refresh("fleet")
+    client, app, _ = webapp_client
+
+    async def slow_to_close(scope, receive, send):
+        # The request's loop outlives the reply until any task the route started
+        # is inside its write, the worst moment for that loop to end.
+        await app(scope, receive, send)
+        while board_owner._TASKS and not entered.is_set():
+            await asyncio.sleep(0.001)
+
+    resp = TestClient(slow_to_close).post("/api/board/answers", json={"owner": [
+        {"key": _key(7), "ref": "demo#7", "kind": "before-start", "answer": "pending"}]})
+    assert resp.status_code == 200
+    release.set()
+    assert _landed(client, app, held_answer_jobs)[_key(7)]["state"] == "done"
 
 
 def test_answer_route_refuses_a_malformed_batch_before_anything_is_stored(webapp_client, _bypass_gate, cli):
@@ -351,14 +386,16 @@ def test_validated_with_a_typed_note_keeps_it_in_the_clear(cli):
     assert ["clear", "demo#9", "--answer", "validated by owner: works fine"] in calls
 
 
-def test_answer_route_logs_each_request_and_each_landing(webapp_client, _bypass_gate, cli, caplog):
+def test_answer_route_logs_each_request_and_each_landing(
+    webapp_client, _bypass_gate, cli, caplog, held_answer_jobs,
+):
     owner_checks.refresh("fleet")
     client, app, _ = webapp_client
     with caplog.at_level("INFO", logger="app.webapp.routers.board_owner"):
         resp = client.post("/api/board/answers", json={"owner": [
             {"key": _key(7), "ref": "demo#7", "kind": "before-start", "answer": "pending"},
         ]})
-        _landed(client, app, [_key(7)])
+        _landed(client, app, held_answer_jobs)
     assert resp.status_code == 200
     assert "Board answers received: 1 owner checks (pending 1), chief message no; 1 new" in caplog.text
     assert "Board answer demo#7 (answer-k): done" in caplog.text
@@ -416,7 +453,9 @@ def test_validated_with_files_adds_only_the_fixed_line_to_the_clear(cli):
     assert ["clear", "demo#9", "--answer", "validated by owner: works (2 attachments kept locally)"] in calls
 
 
-def test_the_route_writes_a_fixed_line_even_when_the_body_carries_paths(webapp_client, _bypass_gate, cli, monkeypatch):
+def test_the_route_writes_a_fixed_line_even_when_the_body_carries_paths(
+    webapp_client, _bypass_gate, cli, monkeypatch, held_answer_jobs,
+):
     owner_checks.refresh("fleet")
     posted: list = []
     monkeypatch.setattr(
@@ -429,7 +468,7 @@ def test_the_route_writes_a_fixed_line_even_when_the_body_carries_paths(webapp_c
         "attachments": 1, "files": [_PATHLIKE], "paths": [_PATHLIKE], "attached": _PATHLIKE,
     }]})
     assert resp.status_code == 200
-    assert _landed(client, app, [_key(9)])[_key(9)]["state"] == "done"
+    assert _landed(client, app, held_answer_jobs)[_key(9)]["state"] == "done"
     assert len(posted) == 1 and posted[0].endswith("\nblank tab\n\n1 attachment kept locally\n")
     assert "tmp" not in posted[0] and "png" not in posted[0]
 
