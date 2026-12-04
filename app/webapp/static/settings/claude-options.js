@@ -21,6 +21,7 @@ import { renderLaunchPresetsEditor, wireLaunchPresets } from './launch-presets-s
 import { setSwitch, switchEl } from '../_vendored/switch/switch.js';
 import { setUsageShows } from '../usage-meter.js';
 import { CHIEF_TIMING_FIELDS, renderSettingsValues } from './settings-sheets.js';
+import { refreshChiefExplainer } from './chief-explainer.js';
 import { renderRemotePowerGuard } from './remote-power-guard.js';
 import { renderLidKeepAwake } from './lid-keep-awake.js';
 import { renderDictationAutoStop } from './dictation-autostop.js';
@@ -296,6 +297,8 @@ export async function fetchConfig(shouldApply) {
   renderChannelModel(body.channel_model);
   renderClaudeOptions();
   renderSettingsValues();
+  // A saved setting re-reads the config, so an open Chief sheet follows it.
+  refreshChiefExplainer();
   return true;
 }
 

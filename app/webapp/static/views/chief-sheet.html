@@ -1,6 +1,6 @@
     <!-- The chief: model and worker cap (PUT /api/board/chief/settings,
          passkey-gated); the automations and timings are config fields saved
-         through POST /api/config; then a read-only list of the fixed rules. -->
+         through POST /api/config; then a read-only account of how the chief works. -->
     <dialog id="chiefSheet" class="detail-dialog settings-sheet" data-surface="settings.chief" data-track-view="sheet.chief" aria-labelledby="chiefSheetTitle">
       <div class="detail-card">
         <div class="detail-header settings-sheet-head">
@@ -120,20 +120,21 @@
           </label>
           <p id="chiefStallMinutesHelp" class="field-help">An unattended run that prints nothing for this long is stopped as stuck. Long enough for a slow test run. 15 to 240, default 45.</p>
           <h3 class="opt-group-title" id="chiefRulesTitle">How the chief works</h3>
-          <p class="opt-hint">Fixed safety rules. They are shown here so you know what to expect, and cannot be changed.</p>
-          <ul class="channel-steps chief-rules" aria-labelledby="chiefRulesTitle">
-            <li>The doorbell looks every 3 seconds and rings only after the reason has held for 3 seconds, so workers that finish together cause one ring.</li>
-            <li>It types only into a chief idle at its prompt with nothing half-typed, and its line carries no data. A chief that says it is working but has printed nothing for 10 minutes counts as idle.</li>
-            <li>The fallback check looks every 30 seconds.</li>
-            <li>A message sent to a worker is resent only when its conversation shows it never arrived, and never after every send failed, because a repeated message could run a merge twice.</li>
-            <li>One live session per repo. The chief itself never counts against the worker cap (0 to 10).</li>
-            <li>A yolo start needs an explicit confirmation.</li>
-            <li>One session per Telegram bot.</li>
-            <li>A chief restart waits up to 8 seconds for the old chief to quit, so two chiefs never run.</li>
-            <li>The chief compacts itself only when its handover notes and plan were written in the last 10 minutes, so nothing is lost.</li>
-            <li>Mail older than 24 hours is dropped. A worker start still pending after 30 minutes shows as stalled on the Board.</li>
-            <li>Resume offers a chief conversation up to 7 days old.</li>
-          </ul>
+          <!-- Drawn by settings/chief-explainer.js from GET /api/config/chief-explainer. -->
+          <p id="chiefExplainerError" class="field-error" role="alert" hidden>The launcher could not be read, so how the chief works right now is unknown.</p>
+          <div id="chiefExplainer" class="chief-explainer" hidden>
+            <ol id="chiefLoop" class="chief-loop" aria-label="The chief's loop"></ol>
+            <p id="chiefLoopDetail" class="opt-hint" aria-live="polite" hidden></p>
+            <h4 id="chiefNowTitle" class="chief-explainer-title">Right now</h4>
+            <ul id="chiefNow" class="chief-now" aria-labelledby="chiefNowTitle"></ul>
+            <h4 id="chiefAsksTitle" class="chief-explainer-title">Asks you when</h4>
+            <ul id="chiefAsks" class="channel-steps" aria-labelledby="chiefAsksTitle"></ul>
+            <h4 id="chiefNeverTitle" class="chief-explainer-title">Never does</h4>
+            <ul id="chiefNever" class="channel-steps" aria-labelledby="chiefNeverTitle"></ul>
+            <h4 id="chiefFixedTitle" class="chief-explainer-title">Fixed rules</h4>
+            <p class="opt-hint">Safety rules, shown so you know what to expect. They cannot be changed.</p>
+            <ul id="chiefRules" class="channel-steps chief-rules" aria-labelledby="chiefFixedTitle"></ul>
+          </div>
           <div class="row">
             <span>Chief prompt</span>
             <button data-track="chief.prompt" type="button" class="button-ghost" data-open-document="chief-prompt" aria-haspopup="dialog" aria-describedby="chiefPromptHelp">Open</button>

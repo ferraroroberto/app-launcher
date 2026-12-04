@@ -2212,12 +2212,18 @@ flowchart LR
   - Fallback check (minutes, 0 = off): the launcher's backup wake for the chief
   - Timings, one number each: Re-ring after, Re-offer mail after, Hold turn end once per and Stall watchdog
   - a one-line explanation under every control
-  - How the chief works: a read-only list of the fixed safety rules and values
+  - How the chief works, read-only: the loop strip (Lane ends, Doorbell, Inbox, Verify, Stop and plan, Drain next)
+  - Right now: the live values (worker cap, doorbell, fallback ring, auto-drain, compact and the four timings), each a button to its setting
+  - Asks you when, Never does and the fixed safety rules with their numbers
   - Grok Bot directive and Chief prompt, each with an Open button
 - **Does:**
   - each switch saves when tapped and needs no restart
   - the fallback minutes save on change and are read by the next 30 s check
   - each timing saves on change, and a value outside its range is refused with its range named
+  - tapping a loop step shows one sentence about it, and tapping it again hides it
+  - tapping a Right now value scrolls to its setting and focuses it
+  - a saved setting updates Right now without a reload
+- **States:** a setting that cannot be read says unknown, and a failed read says the whole account is unknown
 - **Leads to:** [Document sheet](#settingsdocument-document-sheet) (Open on Grok Bot directive or Chief prompt)
 
 ### `settings.channels` Telegram sheet

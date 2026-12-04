@@ -320,3 +320,17 @@ class TestChiefCapRaisedEvent:
         assert resp.status_code == 200
         assert resp.json()["settings"]["worker_cap"] == 6
         assert app.state.webapp_config.chief_worker_cap == 6
+
+
+def test_the_explainer_follows_a_saved_setting_without_a_restart(webapp_client):
+    """#2843: Settings > Chief > How the chief works reads what was just saved."""
+    client, _, _ = webapp_client
+
+    def right_now() -> dict:
+        resp = client.get("/api/config/chief-explainer")
+        assert resp.status_code == 200, resp.text
+        return {row["key"]: row["value"] for row in resp.json()["now"]}
+
+    assert right_now()["chief_stall_minutes"] == 45
+    assert client.post("/api/config", json={"chief_stall_minutes": 60}).status_code == 200
+    assert right_now()["chief_stall_minutes"] == 60
