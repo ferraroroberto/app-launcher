@@ -75,6 +75,7 @@ import {
 } from './board/drawer.js';
 import { openOwnerAnswersAt, renderChiefPlan } from './board/chief-plan.js';
 import { ownerNeedsCount, renderOwnerChecks } from './board/owner-checks.js';
+import { placePlanGate, planGateEl, prunePlanGates } from './board/plan-gate.js';
 import { doneEarlierLoaded, renderDoneEarlier } from './board/done-earlier.js';
 import { doneActions, proofGapChips } from './board/proof-chip.js';
 import { withVerdict } from './board/proof-verdict.js';
@@ -226,24 +227,26 @@ function renderSessionCard(card, openItem) {
   if (isChannelSession(card)) li.classList.add('board-item-channel');
   if (!card.session_id) return li;
   li.dataset.sessionId = card.session_id;
+  // A lane waiting on its plan gate carries the plan under its row.
+  const plan = planGateEl(card, title);
   // The main button is a disclosure for the drawer (WAI-ARIA
   // disclosure pattern): every render rebuilds it, so its state is set here,
   // and a kept drawer's fresh button below carries it too.
   const expanded = state.boardExpanded === card.session_id;
   row.main.setAttribute('aria-expanded', expanded ? 'true' : 'false');
-  if (!expanded) return li;
+  if (!expanded) return placePlanGate(li, plan);
   row.main.setAttribute('aria-controls', drawerId(card));
   if (openItem) {
     // A kept drawer: only the row's main button is replaced; the
     // drawer after it, with its draft, focus and mic, stays.
     openItem.className = li.className + ' expanded';
     openItem.replaceChild(row.main, openItem.querySelector(':scope > .action-row-main'));
-    return openItem;
+    return placePlanGate(openItem, plan);
   }
   li.classList.add('expanded');
   li.dataset.drawerShape = drawerShape(card);
   li.appendChild(buildDrawer(card));
-  return li;
+  return placePlanGate(li, plan);
 }
 
 // ---------------------------------------------------- one-tap issue start
@@ -798,6 +801,7 @@ export function renderBoard() {
   const liveRead = liveSessionsRead(body);
 
   revealDrawerSection(visible, expandedCard);
+  prunePlanGates(visible.your_turn.concat(visible.claude_turn));
   const owner = renderOwnerChecks(body, openOwnerAnswersAt);
   COLUMNS.forEach(function (col) {
     renderLane(col, visible[col.key], openItem, body, ghLoaded, liveRead,

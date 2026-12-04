@@ -783,9 +783,15 @@ def pending_decision_call(transcript_path: Any) -> Optional[Dict[str, Any]]:
     """
     if not transcript_path:
         return None
+    return pending_decision_in(_ExchangeTail(transcript_path))
+
+
+def pending_decision_in(tail: _ExchangeTail) -> Optional[Dict[str, Any]]:
+    """:func:`pending_decision_call` over a tail already in hand, so a Board
+    card that read its tail for its status pays no second read."""
     launched: List[Dict[str, Any]] = []
     completed: "set[str]" = set()
-    for obj in _ExchangeTail(transcript_path).objects():
+    for obj in tail.objects():
         if obj.get("isSidechain") or obj.get("type") not in ("assistant", "user"):
             continue
         msg = obj.get("message")

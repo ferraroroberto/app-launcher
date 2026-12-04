@@ -1,0 +1,82 @@
+/* A lane's waiting plan under its Board row (board/plan-gate.js): "Plan
+   ready" with model and age, the first steps, Read in full, then Approve,
+   Refine… and Stop, and one status line saying where the answer stands. */
+
+/* Its own line under the row, never wider than the lane: min-width 0 lets the
+   lane's width win over the buttons' natural width. */
+.board-list .action-row.board-item > .board-plan-gate { flex: 0 0 100%; min-width: 0; }
+.board-plan-gate {
+  margin: 6px 0 4px;
+  padding: 10px 12px;
+  /* A hairline on the card itself, not the --card-2 fill: muted text on that
+     fill is under 4.5:1 in dark, and the card's steps and status are muted. */
+  border: 1px solid var(--line-muted);
+  border-radius: var(--radius-md);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+/* A narrow desktop lane wraps the model and age under the title rather than
+   cutting them: both are short, and neither may be lost to an ellipsis. */
+.board-plan-gate-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 6px;
+  min-width: 0;
+}
+.board-plan-gate-head .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); color: var(--attention-text); }
+.board-plan-gate-title { flex: none; font-size: var(--font-body); }
+.board-plan-gate-meta {
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--font-body-sm);
+}
+
+.board-plan-gate-steps {
+  margin: 0;
+  padding-left: 1.4em;
+  font-size: var(--font-body-sm);
+  line-height: 1.5;
+}
+.board-plan-gate-steps li { overflow-wrap: anywhere; }
+
+.board-plan-gate-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+}
+.board-plan-gate-more { color: var(--muted); font-size: var(--font-body-sm); }
+.board-plan-gate-read { margin-left: auto; }
+
+/* Approve takes the room; Refine… and Stop keep their own width, and in a
+   lane too narrow for all three they wrap under it. */
+.board-plan-gate-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
+.board-plan-gate-approve { flex: 1 1 auto; }
+.board-plan-gate-refine,
+.board-plan-gate-stop { flex: none; }
+/* A desktop lane is too narrow for one row: Approve takes the first line
+   whole, and Refine… and Stop share the second. */
+.board-plan-gate { container-type: inline-size; }
+@container (max-width: 280px) {
+  .board-plan-gate-approve { flex-basis: 100%; }
+  .board-plan-gate-refine,
+  .board-plan-gate-stop { flex: 1 1 0; }
+}
+
+.board-plan-gate-status {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-body-sm);
+  overflow-wrap: anywhere;
+}
+.board-plan-gate[data-state="confirmed"] .board-plan-gate-status { color: var(--success-text); }
+.board-plan-gate[data-state="failed"] .board-plan-gate-status,
+.board-plan-gate[data-state="unconfirmed"] .board-plan-gate-status { color: var(--danger-text); }
+
+/* The Refine… sheet's note field. */
+.plan-refine-body { display: flex; flex-direction: column; gap: 8px; }
+.plan-refine-body p { margin: 0; }
+.plan-refine-text { min-height: 7em; resize: none; font: inherit; }

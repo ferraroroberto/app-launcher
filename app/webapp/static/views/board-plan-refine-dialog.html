@@ -1,0 +1,20 @@
+    <!-- Refine a lane's waiting plan from its Board card (board/plan-refine-sheet.js):
+         the lane's title, then the note to send back. Nothing is sent until
+         Send back, the one primary action. -->
+    <dialog id="planRefineDialog" class="detail-dialog plan-refine-dialog" data-surface="board.plan-refine-sheet" data-track-view="sheet.board-plan-refine" aria-labelledby="planRefineHeading">
+      <div class="detail-card">
+        <div class="detail-header">
+          <h2 id="planRefineHeading"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-file-text"></use></svg> <span>Refine the plan</span></h2>
+          <button data-track="plan-refine.close" type="button" id="planRefineClose" class="icon-button detail-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="plan-refine-body">
+          <p class="muted small">To <strong id="planRefineLane"></strong></p>
+          <textarea id="planRefineText" class="input-native plan-refine-text" rows="5" maxlength="500" aria-label="What should change?" placeholder="What should change?"></textarea>
+        </div>
+        <div class="detail-actions">
+          <button data-track="plan-refine.send" type="button" id="planRefineSend" class="button-primary detail-save-btn" disabled>Send back</button>
+        </div>
+      </div>
+    </dialog>

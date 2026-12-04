@@ -37,6 +37,7 @@ from src.board.transcript import (
     _refine_waiting_status,
     _transcript_overlay,
     last_transcript_model,
+    pending_decision_in,
 )
 from src.session_model import session_model_label
 from src.session_view import plan_picker
@@ -114,6 +115,10 @@ _SUPPRESSED_LOG_CAP = 512
 # this and a card renders once per change, not once per 5 s poll. Pruned to
 # the live list on each merge.
 _PICKER_SCREEN_CACHE: Dict[str, Tuple[Tuple[int, int, int, int], bool]] = {}
+
+# A card's ``decision`` by the pending tool it waits on (``_decision_kind``):
+# the Board answers a plan from its own card; a question is answered in Chat.
+_DECISION_KINDS = {"ExitPlanMode": "plan", "AskUserQuestion": "question"}
 
 
 def _plan_picker_on_screen(sess: Dict[str, Any]) -> bool:
@@ -524,6 +529,7 @@ def derive_card_status(
     live_title: Optional[str] = None,
     last_output_at: Optional[float] = None,
     picker_on_screen: Optional[Callable[[], bool]] = None,
+    tail: Optional[_ExchangeTail] = None,
 ) -> Tuple[str, Optional[datetime]]:
     """A card's ``(status, age-anchor)`` from its claimed state row, if any.
 
@@ -542,11 +548,14 @@ def derive_card_status(
        ``awaiting-input``: a clean stop is only an absence of evidence.
 
     An external card passes ``process_confirmed=False`` (no process evidence,
-    so no ``stalled``) and no live title or screen.
+    so no ``stalled``) and no live title or screen. ``tail``, when given, is
+    the row's transcript tail, so the caller can scan it again with no
+    second read.
     """
     raw_status = (row or {}).get("status")
     status = raw_status if raw_status in card_status.HOOK_STAMPS else card_status.UNKNOWN
-    tail = _ExchangeTail((row or {}).get("transcript_path"))
+    if tail is None:
+        tail = _ExchangeTail((row or {}).get("transcript_path"))
     status, anchor = _transcript_overlay(
         row, status, anchor, now=now, live_title=live_title,
         last_output_at=last_output_at, tail=tail, process_confirmed=process_confirmed,
@@ -573,11 +582,13 @@ def _live_card(
     anchor = (parse_iso(row.get("updated_at")) if row else None) or (
         parse_iso(sess.get("started_at"))
     )
+    tail = _ExchangeTail((row or {}).get("transcript_path"))
     status, anchor = derive_card_status(
         row, anchor, now=now, project=project, active_repos=active_repos,
         live_title=sess.get("live_title"),
         last_output_at=sess.get("last_output_at"),
         picker_on_screen=lambda: _plan_picker_on_screen(sess),
+        tail=tail,
     )
     return {
         "session_id": sess.get("session_id"),
@@ -597,8 +608,26 @@ def _live_card(
         "shared_name_source": (row or {}).get("name_source"),
         "project": project,
         "status": status,
+        "decision": _decision_kind(sess, status, tail),
         "age_seconds": age_seconds(anchor, now),
     }
+
+
+def _decision_kind(sess: Dict[str, Any], status: str, tail: _ExchangeTail) -> Optional[str]:
+    """What an ``awaiting-decision`` Claude card waits on: ``"plan"`` (the
+    plan picker, offered on the Board as a plan card) or ``"question"``
+    (``AskUserQuestion``); ``None`` for any other card, or when it can't be
+    told. The screen is asked first (cached, and Claude can keep the
+    ``ExitPlanMode`` call off disk while its picker is up); a detached
+    session has no screen here, so its transcript decides."""
+    if status != card_status.AWAITING_DECISION:
+        return None
+    if str(sess.get("agent") or "claude").lower() != "claude":
+        return None
+    if _plan_picker_on_screen(sess):
+        return "plan"
+    call = pending_decision_in(tail)
+    return _DECISION_KINDS.get(call["name"]) if call else None
 
 
 def _external_card(

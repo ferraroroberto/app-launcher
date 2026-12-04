@@ -1175,6 +1175,41 @@ surfaces:
       - the row's note in full
       - an Open on GitHub button
 
+  - id: board.plan-gate
+    area: board
+    title: Plan card
+    root: data-surface
+    reach:
+      - under a Claude session's row on the Board while it waits on its plan picker, a chief lane or one you started
+    holds:
+      - Plan ready with the model and how long ago, the plan's first three steps and how many more
+      - a Read in full button that opens the whole plan in the file viewer
+      - Approve, Refine… and Stop, and one line saying where the answer stands
+    does:
+      - Approve sends the picker's first Yes option
+      - Refine… opens the refine sheet; Stop sends the lane a fixed do-not-proceed note
+      - it re-reads the screen before typing and sends nothing if the option number no longer carries its label
+      - Retry reads the screen again and offers the buttons afresh, never resending
+    states:
+      - "reading: the plan is being read from the terminal"
+      - "no passkey token at hand: a Show plan button unlocks first"
+      - "a detached session, an unreadable screen, no picker on it or the terminal mid-answer: buttons disabled with the reason"
+      - "sending, then waiting for the lane; Approved, lane building only once the picker has left the screen"
+      - "not confirmed after 20 s, or a refused send with its reason, each with Retry"
+      - "answered: the card leaves the Board on every device"
+
+  - id: board.plan-refine-sheet
+    area: board
+    title: Refine plan sheet
+    root: data-surface
+    reach:
+      - the Refine… button of a plan card
+    holds:
+      - the lane's title and a note field saying what should change
+      - a Send back button
+    does:
+      - Send back closes the sheet and sends the note to the lane through the plan picker's feedback option; the card shows how it goes
+
   - id: board.answer-sheet
     area: board
     title: Chief answer sheet
