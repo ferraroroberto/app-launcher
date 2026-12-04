@@ -269,7 +269,7 @@ def scan_skills(life_os_dir: Path) -> List[Skill]:
             if is_link(child):
                 if str(child) not in _LINKED_SKILLS_LOGGED:
                     _LINKED_SKILLS_LOGGED.add(str(child))
-                    logger.info(f"ℹ️ life-os skill {child.name!r} is a link, not read: "
+                    logger.info(f"ℹ️ Life OS skill {child.name!r} is a link, not read: "
                                 "list its skill pack in life_os_packs")
                 continue
         except OSError:  # broken junction / permission error

@@ -128,6 +128,7 @@
     {"key": "tests/api/test_life_os_delete_rename.py", "counts": {"term-app": 8}},
     {"key": "tests/api/test_life_os_recap_resume.py", "counts": {"term-app": 23}},
     {"key": "tests/api/test_life_os_search_history.py", "counts": {"user-path": 1, "handle-default": 1, "term-handle": 1, "term-app": 25}},
+    {"key": "tests/api/test_life_os_skill_packs.py", "counts": {"term-app": 9}},
     {"key": "tests/api/test_life_os_skill_refresh_resume.py", "counts": {"term-app": 3}},
     {"key": "tests/api/test_life_os_skills.py", "counts": {"term-app": 21}},
     {"key": "tests/api/webapp/test_demand_cache.py", "counts": {"term-app": 2}},

@@ -1,4 +1,4 @@
-"""Where each life-os skill really lives: the engine checkout or a skill pack.
+"""Where each Life OS skill really lives: the engine checkout or a skill pack.
 
 The engine (``life_os_dir``) keeps its own skills under ``.claude/skills``;
 each folder in ``life_os_packs`` is a skill pack holding more skills under its
@@ -8,7 +8,7 @@ pack skill is never read: the pack is the skill's home.
 The page addresses every file by one path shape, relative to the engine:
 ``.claude/skills/<id>/…`` for a skill's files and ``identity/…`` and the like
 for the engine's own. :meth:`LifeOsLayout.resolve` turns that path into the
-real file and is the jail for every life-os route: a path resolves only inside
+real file and is the jail for every Life OS route: a path resolves only inside
 the engine or a configured pack, never through ``..``, an absolute path or a
 link out. :meth:`LifeOsLayout.rel` is its inverse.
 """
@@ -24,7 +24,7 @@ from src.scanner import Skill, scan_skills, skills_dir_for
 
 logger = logging.getLogger(__name__)
 
-# The marker file that makes a folder a skill pack (life-os's pack contract).
+# The marker file that makes a folder a skill pack.
 PACK_MARKER = "skill-pack.toml"
 SKILLS_REL = (".claude", "skills")
 
