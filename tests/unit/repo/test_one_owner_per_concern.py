@@ -44,7 +44,7 @@ _STATIC = _ROOT / "app" / "webapp" / "static"
 _JS_EXPORT_RE = re.compile(r"^export\s+(?:async\s+)?function\s+(\w+)", re.MULTILINE)
 _TIMER_POLL_RE = re.compile(r"setTimeout\([^;]*POLL[A-Z_]*_MS")
 # Loops that predate this gate. The set only shrinks.
-_TIMER_POLL_OK = {"channel-sessions.js", "progress/progress-sheet.js", "settings/inspiration.js"}
+_TIMER_POLL_OK = {"channel-sessions.js"}
 _RUN_TRACKER_OWNER = "src/progress/run_tracker.py"
 
 

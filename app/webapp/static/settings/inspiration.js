@@ -10,7 +10,8 @@
  * came with, so a key the sheet does not show survives an edit.
  *
  * The X login is a window on the PC, started by POST /api/inspiration/login-x.
- * The button polls its state while the window is open and says when it closed.
+ * The button polls its state while the window is open and says when it closed;
+ * a hidden tab asks nothing and reads once on the way back.
  */
 
 import { els } from '../state.js';
@@ -18,6 +19,7 @@ import { apiFailToast, jsonApi, toast } from '../api.js';
 import { ACTION_ROW_MENU, actionRow } from '../action-rows.js';
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
 import { confirmDialog } from '../confirm-dialog.js';
+import { startPoll } from '../_vendored/poll/poll.js';
 import { LoginState, isOpen, loginState } from './login-state.js';
 
 const LOGIN_POLL_MS = 2000;
@@ -28,7 +30,7 @@ const rowMenu = createRowMenu({ className: 'project-menu', placement: ACTION_ROW
 
 let current = null;       // the last server state
 let editing = null;       // { kind, index } of the open form; index null = adding
-let loginTimer = 0;
+let loginPoll = null;
 
 function body() { return els.inspirationBody; }
 function byId(id) { return document.getElementById(id); }
@@ -234,19 +236,29 @@ function loginText(s) {
   }
 }
 
+function stopLoginPoll() {
+  if (loginPoll) loginPoll.stop();
+  loginPoll = null;
+}
+
+// Only while the sheet is up: a read that lands after it closed starts nothing.
+function startLoginPoll() {
+  if (!loginPoll && byId('inspirationSheet').open) loginPoll = startPoll(pollLogin, LOGIN_POLL_MS);
+}
+
 function drawLogin(s) {
   const btn = byId('inspirationLoginBtn');
   btn.disabled = isOpen(s);
   byId('inspirationLoginStatus').textContent = loginText(s);
-  window.clearTimeout(loginTimer);
-  if (isOpen(s)) loginTimer = window.setTimeout(pollLogin, LOGIN_POLL_MS);
+  if (isOpen(s)) startLoginPoll();
+  else stopLoginPoll();
 }
 
 async function pollLogin() {
   try {
     drawLogin(await jsonApi('/api/inspiration/login-x'));
   } catch (_) {
-    loginTimer = window.setTimeout(pollLogin, LOGIN_POLL_MS);
+    startLoginPoll(); // a failed read is asked again
   }
 }
 
@@ -285,7 +297,7 @@ export function wireInspiration() {
     btn.addEventListener('click', function () { closeForm(); load(false); pollLogin(); });
   });
   byId('inspirationSheet').addEventListener('close', function () {
-    window.clearTimeout(loginTimer);
+    stopLoginPoll();
     closeForm();
   });
   document.addEventListener('launcher:tab', function (e) {

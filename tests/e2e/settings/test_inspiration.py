@@ -18,7 +18,9 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.fixtures.ui import open_row_menu, open_settings_sheet
+from tests.e2e import _fake_clock
+from tests.e2e.fixtures.ui import open_row_menu, open_settings_sheet, set_page_hidden
+from tests.e2e.fixtures.waits import flush_requests
 
 pytestmark = pytest.mark.smoke
 
@@ -39,8 +41,8 @@ def _state(s: dict) -> dict:
 
 
 def _mock(page: Page, s: dict) -> dict:
-    """Route-mock the inspiration routes from ``s``; returns the PUT bodies and login POSTs seen."""
-    seen: dict = {"puts": [], "logins": 0}
+    """Route-mock the inspiration routes from ``s``; returns the PUT bodies and login calls seen."""
+    seen: dict = {"puts": [], "logins": 0, "login_reads": 0}
 
     def _sources(route):
         req = route.request
@@ -65,6 +67,8 @@ def _mock(page: Page, s: dict) -> dict:
         if route.request.method == "POST":
             seen["logins"] += 1
             s["login"] = "running"
+        else:
+            seen["login_reads"] += 1
         route.fulfill(status=200, content_type="application/json", body=json.dumps(
             {"state": s["login"], "detail": "", "started_at": 1, "ended_at": None}))
 
@@ -83,13 +87,19 @@ def _group(page: Page, kind: str):
 
 
 def _login_flow(page: Page, s: dict, seen: dict) -> None:
-    """Log into X opens the window and says so; closing it is reported."""
+    """Log into X opens the window and says so; closing it is reported. A hidden tab asks nothing."""
     page.locator("#inspirationLoginBtn").click()
     expect(page.locator("#inspirationLoginStatus")).to_contain_text("Chrome window is open")
     expect(page.locator("#inspirationLoginBtn")).to_be_disabled()
     assert seen["logins"] == 1
+    set_page_hidden(page, True)
+    flush_requests(page)
+    hidden_at = seen["login_reads"]
+    _fake_clock.advance(page, 10_000)
+    assert seen["login_reads"] == hidden_at, "the login window was polled while hidden"
     s["login"] = "closed"
-    expect(page.locator("#inspirationLoginStatus")).to_contain_text("login window was closed", timeout=6000)
+    set_page_hidden(page, False)
+    expect(page.locator("#inspirationLoginStatus")).to_contain_text("login window was closed")
     expect(page.locator("#inspirationLoginBtn")).to_be_enabled()
 
 
@@ -110,6 +120,7 @@ def test_inspiration_lists_edits_refuses_removes_and_logs_into_x(authed_page: Pa
                "youtube": [{"name": "Channel One", "channel_id": CHANNEL}],
                "x": [{"handle": "someone"}]}
     seen = _mock(page, s)
+    _fake_clock.install(page)
     page.goto(base_url, wait_until="domcontentloaded")
     open_settings_sheet(page, "inspirationSheet")
 
