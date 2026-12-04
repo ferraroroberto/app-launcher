@@ -12,7 +12,8 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.webapp.route_pools import OUTBOUND, run_on
+from app.webapp.chief_explainer import explainer_payload
+from app.webapp.route_pools import BOARD_FILES, OUTBOUND, run_on
 from app.webapp.routers._helpers import (
     PROJECT_ROOT,
     cert_present,
@@ -156,6 +157,13 @@ async def get_config(request: Request) -> Dict[str, Any]:
         "boot_autostart_enabled": boot_autostart.is_enabled(),
         **await _power_payloads(),
     }
+
+
+@router.get("/api/config/chief-explainer")
+async def get_chief_explainer(request: Request) -> Dict[str, Any]:
+    """Settings > Chief > How the chief works. Read-only, and token-gated like
+    ``GET /api/config``: words and numbers, no session or terminal content."""
+    return await run_on(BOARD_FILES, explainer_payload, request.app.state.webapp_config)
 
 
 async def _power_payloads() -> Dict[str, Any]:

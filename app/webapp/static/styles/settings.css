@@ -520,3 +520,50 @@ button.settings-row:active { background: var(--card-2); }
 .inspiration-lines li { padding: 2px 0; overflow-wrap: anywhere; }
 .inspiration-lines li[data-tone="attention"] { color: var(--attention-text); }
 .inspiration-form { margin: 8px 0 0; }
+
+/* Settings > Chief > How the chief works: the loop as one wrapping strip with an
+   arrow after each step, then the live values as one wrapping row of links, each
+   to its setting. Both keep the 44px touch target. */
+.chief-loop,
+.chief-now {
+  list-style: none;
+  margin: 0 0 var(--space-sm);
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.chief-now {
+  column-gap: var(--space-md);
+  row-gap: 0;
+}
+.chief-loop li:not(:last-child)::after {
+  content: "\2192";
+  margin-left: var(--space-sm);
+  color: var(--muted);
+}
+.chief-loop button {
+  min-height: 44px;
+  padding: 0 var(--space-sm);
+  font-size: var(--font-body-sm);
+}
+.chief-now-link {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-text);
+  font: inherit;
+  font-size: var(--font-body-sm);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.chief-loop button[aria-expanded="true"] { color: var(--fg); }
+.chief-explainer-title {
+  font-size: var(--font-body-sm);
+  font-weight: 600;
+  margin: var(--space-md) 0 var(--space-sm);
+}

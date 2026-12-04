@@ -129,7 +129,7 @@ _UNKNOWN_TITLE_GLYPH_LOG_CAP = 64
 # *string* itself changes. 10s is a ~10x margin over that worst observed
 # gap: generous enough to absorb a slow disk flush or scheduler hiccup
 # without crying wolf, while still being an order of magnitude tighter than
-# :data:`_STALLED_DISPATCH_AFTER` (a *background-dispatch* staleness check,
+# :data:`STALLED_DISPATCH_AFTER` (a *background-dispatch* staleness check,
 # not a PTY-heartbeat one — the two measure different things at different
 # timescales). A ``last_output_at`` past this age means the PTY has gone
 # genuinely quiet, so the busy glyph is stale chrome, not proof of a live
@@ -237,7 +237,7 @@ _EXCHANGE_TAIL_BYTES = 256 * 1024
 # trades a slower alert for not crying wolf — "a stalled that is right 60% of
 # the time is worse than useless" than one that is occasionally a few minutes
 # late.
-_STALLED_DISPATCH_AFTER = timedelta(minutes=30)
+STALLED_DISPATCH_AFTER = timedelta(minutes=30)
 
 # The sentinel :func:`_pending_background_dispatch_launched_at` returns when
 # something is genuinely outstanding but its launch line carried no
@@ -485,7 +485,7 @@ def _transcript_overlay(
     pre-filter above would otherwise skip, since nothing is written to this
     transcript past the stamp until the background work's own completion
     notice lands. A dispatch outstanding past
-    :data:`_STALLED_DISPATCH_AFTER` is no longer healthy waiting but a real
+    :data:`STALLED_DISPATCH_AFTER` is no longer healthy waiting but a real
     anomaly, so it renders ``stalled`` instead of :data:`~src.board.card_status.WAITING_ON_TASK` — but only when
     the launch line's own timestamp actually resolved
     (:data:`_UNKNOWN_LAUNCH_STAMP` means "genuinely outstanding, age
@@ -528,7 +528,7 @@ def _transcript_overlay(
             process_confirmed
             and status == cs.NEEDS_YOU_STAMP
             and pending_since != _UNKNOWN_LAUNCH_STAMP
-            and now - pending_since > _STALLED_DISPATCH_AFTER
+            and now - pending_since > STALLED_DISPATCH_AFTER
         ):
             return cs.STALLED, anchor
         return cs.WAITING_ON_TASK, anchor

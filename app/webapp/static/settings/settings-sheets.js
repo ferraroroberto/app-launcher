@@ -27,6 +27,7 @@ import { apiFailToast, jsonApi, toast } from '../api.js';
 import { revealInCard } from '../dom-utils.js';
 import { wireModelCombo } from '../shared/model-combo.js';
 import { fetchConfig, patchConfig, USAGE_PROVIDER_LABELS, wireConfigSwitch } from './claude-options.js';
+import { refreshChiefExplainer } from './chief-explainer.js';
 import { wireDictationAutoStop } from './dictation-autostop.js';
 import { wireHubUrl } from './hub-url.js';
 import { wireMirrorBrowser } from './mirror-browser.js';
@@ -62,6 +63,7 @@ export function showPath(ids) {
   stack.splice(0, stack.length, ...ids);
   const d = sheet(target);
   if (d && !d.open) d.showModal();
+  if (target === 'chiefSheet') refreshChiefExplainer();
 }
 
 // A sheet with steps of its own (the document reader's followed links) takes

@@ -16,6 +16,7 @@ Done, except Screen time's Send to task-os (#1678). Contract:
 
 from __future__ import annotations
 
+import json
 import re
 
 import pytest
@@ -117,10 +118,68 @@ def _assert_groups_render_with_values_matching_the_saved_config(authed_page: Pag
     expect(toggle).to_have_class("toggle" if toggle.get_attribute("aria-checked") != "true" else "toggle on")
 
 
+def _mock_explainer_and_save(page: Page) -> None:
+    """A chief explainer whose stall value is whatever the last config save stored."""
+    stored = {"chief_stall_minutes": 45}
+
+    def _explainer(route):
+        minutes = stored["chief_stall_minutes"]
+        route.fulfill(content_type="application/json", body=json.dumps({
+            "steps": [{"id": "doorbell", "label": "Doorbell", "text": "It rings."}],
+            "now": [{"key": "chief_stall_minutes", "value": minutes,
+                     "text": f"Stall watchdog {minutes} min", "setting": "chiefStallMinutes"}],
+            "asks": ["A decision is yours to make."],
+            "never": ["Approves a permission prompt."],
+            "rules": ["One session per Telegram bot."],
+        }))
+
+    def _config(route):
+        if route.request.method != "POST":
+            route.continue_()
+            return
+        stored.update(route.request.post_data_json)
+        route.fulfill(content_type="application/json", body=json.dumps({"ok": True}))
+
+    page.route("**/api/config/chief-explainer", _explainer)
+    page.route("**/api/config", _config)
+
+
+def _assert_chief_explainer_expands_links_and_follows_a_save(page: Page) -> None:
+    """Settings > Chief > How the chief works (#2843): a loop step opens its
+    sentence, a live value lands on its setting, and a save updates it."""
+    _mock_explainer_and_save(page)
+    open_settings_sheet(page, "chiefSheet")
+
+    step = page.locator("#chiefLoop button")
+    detail = page.locator("#chiefLoopDetail")
+    # The sheet was open earlier in the test: wait for this read to replace it.
+    expect(step).to_have_count(1)
+    expect(detail).to_be_hidden()
+    step.click()
+    expect(detail).to_have_text("It rings.")
+    expect(step).to_have_attribute("aria-expanded", "true")
+    step.click()
+    expect(detail).to_be_hidden()
+
+    value = page.locator("#chiefNow button")
+    expect(value).to_have_text("Stall watchdog 45 min")
+    expect(value).to_have_css("min-height", "44px")
+    value.click()
+    field = page.locator("#chiefStallMinutes")
+    expect(field).to_be_focused()
+    expect(field).to_be_in_viewport()
+
+    field.fill("60")
+    field.blur()
+    expect(value).to_have_text("Stall watchdog 60 min")
+    close_settings_sheets(page)
+
+
 @pytest.mark.iphone
 def test_every_sheet_opens_and_closes(authed_page: Page, base_url: str, auth_token: str) -> None:
     """The groups and rows render with the saved config's values, then every
-    sheet opens and closes on the same page."""
+    sheet opens and closes on the same page, then the Chief sheet's account of
+    the loop is used."""
     cfg = _config(base_url, auth_token)
     # The Voice group shows only in a Remote Desktop session; pin this PC's
     # session so the group list does not depend on how the box is reached.
@@ -168,6 +227,8 @@ def test_every_sheet_opens_and_closes(authed_page: Page, base_url: str, auth_tok
     authed_page.keyboard.press("Escape")
     expect(authed_page.locator("dialog.settings-sheet[open]")).to_have_count(0)
     expect(authed_page.locator("#paneSettings")).to_be_visible()
+
+    _assert_chief_explainer_expands_links_and_follows_a_save(authed_page)
 
 
 _OPEN_SETTINGS_AT_CALLERS = [
