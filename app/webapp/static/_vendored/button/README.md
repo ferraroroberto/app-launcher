@@ -111,9 +111,9 @@ The design-review rule `INV-03` (button) lists every `<button>` that no vendored
 
 | Bespoke shape | Moves to |
 | --- | --- |
-| A labelled utility or toolbar action (`Choose file`, `Re-check`, `Pause`, `Start <service>`, `All on`, `All off`, `Show hidden`, `Redo transcription`, a drawer's `Open the chat view`) | `.button-surface` |
+| A labelled utility or toolbar action (`Choose file`, `Re-check`, `Pause`, `Start <service>`, `All on`, `All off`, `Show hidden`, `Redo transcription`, a drawer's `Open the chat view`, a message's `Summarize`, `Send to <app>` or `Play summary aloud`) | `.button-surface` |
 | A drawer or sheet's one main verb beside those | `.button-tint` |
-| A footer link-style control that switches to another view (`All activity`) | `.button-ghost` |
+| A link-style control that switches to another view or mode (a footer's `All activity`, a section head's `Select`) | `.button-ghost` |
 | A danger row in a sheet (`Reboot`, `Shut down`, `Force stop`) | `.button-tint.danger` |
 | `Clear` of an unsaved form value (a chosen attachment, a draft) | `.button-ghost`: nothing is deleted, so it backs out like a cancel; `.button-tint.danger` only when stored data goes |
 
@@ -121,10 +121,10 @@ The design-review rule `INV-03` (button) lists every `<button>` that no vendored
 
 | Bespoke shape | Moves to |
 | --- | --- |
-| A whole-row tap target with a title and one context line (a session row, a type row, a search hit) | [`action-row`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/action-row) |
-| A single-choice filter of 2–5 peers drawn as pills (`All`, `Needs checking`, `Checked`) | [`segmented`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/segmented) |
+| A whole-row tap target with a title and at most one context line (a session row, a type row, a file in a list, a filtered-out run with its reason) | [`action-row`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/action-row) |
+| A single choice of 2–5 peers drawn as pills or toggles (`All`, `Needs checking`, `Checked`; a list's sort or grouping pair) | [`segmented`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/segmented) |
 | A native choice of 6+ options | [`select-native`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/select-native) |
-| A toggle chip: a pill with `aria-pressed` that joins or leaves a filter or a day set, count or label inside (store pills, weekday pills, a zone strip) | [`chip`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/chip) |
+| A toggle chip: a pill with `aria-pressed` that joins or leaves a filter or a day set, count or label inside (store pills, weekday pills, a zone strip, search facets) | [`chip`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/chip) |
 
 A row that carries a trailing chevron keeps it as it is: the chevron is not part of this mapping.
 
@@ -133,10 +133,14 @@ A row that carries a trailing chevron keeps it as it is: the chevron is not part
 | Shape | Decision |
 | --- | --- |
 | A stat tile that is a button (a summary tile that navigates, a metric tile that selects a trend) | Two apps but two jobs (navigate vs select): app-owned. A third app with the same job reopens this. |
-| A data row with a share bar, a snippet or a selected state (a folder tree node, a contents row, a search result `role="option"`) | One app: app-owned |
-| A readout that opens a sheet (a CPU reading, a usage meter), a combobox trigger with per-option notes, a floating "jump to latest" pill, a hero record toggle, a date quick-pick tile | One app each: app-owned |
+| A data row that carries more than a title and one context line: a share bar, a snippet, a selected state, a signal reading or several cells (a folder tree node, a search result `role="option"`, a history take, a run record, a network device's name, a picker or answer option, a property's key and value) | Several apps, each with its own row content and job: app-owned |
+| A push-to-record control (a hero record toggle, a row's push-to-talk) | Two apps but two jobs: app-owned. A third app with either job reopens this. |
+| A readout that opens a sheet (a CPU reading, a usage meter), a combobox trigger with per-option notes and its options, a floating "jump to latest" pill, a date quick-pick tile, an on-screen key pad | One app each: app-owned |
+| A removable filter pill (a chip with its ×), a status chip that is a row's trailing link, a breadcrumb trail that opens a move picker | One app each: app-owned |
 
-An app-owned shape still draws from the design tokens and keeps its 44px hit target; it is the one place a local button class is allowed. Re-run `/design-review <app>` after a move: the shapes left on the list must all be in bucket 3.
+A row or card heading that is app-owned only because of its chevron (a drill row) stays as it is too.
+
+An app-owned shape still draws from the design tokens and keeps its 44px hit target; it is the one place a local button class is allowed. `INV-03` reports it as exempt only when the rule's exception list names its app and control key: the list is in `fleet-config`'s [design-review core](https://github.com/ferraroroberto/fleet-config/blob/main/docs/skills/design-review-core.md), so a new bucket-3 shape needs an entry there. Re-run `/design-review <app>` after a move: the shapes left on the list must all be in bucket 3.
 
 ## Legacy-class migration
 
