@@ -8,7 +8,8 @@ import threading
 import pytest
 
 from app.webapp.demand_cache import DemandCache
-from app.webapp.routers import life_os_channels, misc
+from app.webapp.routers import misc
+from src.life_os import layout as life_os_layout
 
 
 class Clock:
@@ -232,13 +233,13 @@ def test_version_staleness_check_does_not_run_on_the_event_loop(webapp_client, m
 def test_channel_list_is_read_from_the_snapshot(webapp_client, monkeypatch):
     client, _, _ = webapp_client
     scans = {"n": 0}
-    real = life_os_channels.scan_skills
+    real = life_os_layout.scan_skills
 
     def counting(path):
         scans["n"] += 1
         return real(path)
 
-    monkeypatch.setattr(life_os_channels, "scan_skills", counting)
+    monkeypatch.setattr(life_os_layout, "scan_skills", counting)
     first = client.get("/api/life-os/channels").json()
     second = client.get("/api/life-os/channels").json()
     assert scans["n"] <= 1

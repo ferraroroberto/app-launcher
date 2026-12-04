@@ -52,7 +52,6 @@ from app.webapp.route_pools import (
     run_on,
 )
 from app.webapp.routers._helpers import audit_off_loop, client_ip, maybe_json
-from app.webapp.routers.life_os_files import resolve_within
 from app.webapp.routers.life_os_spawn import (
     _resolve_launch_choice,
     _spawn_skill_session,
@@ -83,11 +82,12 @@ from src.life_os.history import (
     read_captures,
     write_handoff,
 )
+from src.life_os.layout import LifeOsLayout, skill_file
 from src.life_os.skill_refresh import plan_refresh, record_refresh
 from src.life_os.title import run_title_cli as _run_title_cli
 from src.life_os.title_sync import TitleSync, title_sync
 from src.middleware import is_pc_itself, terminal_http_gate
-from src.scanner import Skill, scan_skills, skills_dir_for
+from src.scanner import Skill
 from src.session_view.conversation_model import recorded_model
 from src.webapp_config import LEGACY_CLAUDE_MODELS, VALID_CODEX_MODELS, WebappConfig
 
@@ -121,8 +121,8 @@ _SESSION_ID_RE = re.compile(
 # ------------------------------------------------- conversations
 
 
-def _capture_rel(life_os_dir: Path, capture: Path) -> str:
-    """``capture`` relative to ``life_os_dir``, or ``""`` when it escapes it.
+def _capture_rel(layout: LifeOsLayout, capture: Path) -> str:
+    """``capture`` as a page path (:meth:`LifeOsLayout.rel`), or ``""`` when it escapes.
 
     The shape ``/api/life-os/file`` accepts, so a conversation row can open
     its own raw capture through the existing (path-jailed) viewer instead of
@@ -131,43 +131,42 @@ def _capture_rel(life_os_dir: Path, capture: Path) -> str:
     has no viewable path at all, and saying ``""`` lets the UI hide the
     control rather than offer one that 404s.
     """
-    try:
-        return str(capture.resolve().relative_to(life_os_dir.resolve()))
-    except (OSError, ValueError):
-        return ""
+    return layout.rel(capture)
 
 
-def _conversation_check(root: Path, skill: Skill, rel: str) -> Tuple[Optional[Path], str]:
+def _conversation_check(
+    layout: LifeOsLayout, skill: Skill, rel: str,
+) -> Tuple[Optional[Path], str]:
     """Resolve one capture path, or return ``(None, reason)`` naming why it is refused."""
     relative = Path(rel)
     if ".." in relative.parts:
         return None, REFUSAL_PARENT_DIR
     if relative.is_absolute() or relative.drive:
         return None, REFUSAL_OUTSIDE
-    expected = skills_dir_for(root.resolve()) / skill.id / _CONVERSATIONS_DIR
-    candidate = resolve_within(root, rel)
+    candidate = layout.resolve(rel)
     if candidate is None:
         return None, REFUSAL_OUTSIDE
-    if candidate.parent not in (expected, expected / _ARCHIVE_DIR):
+    expected = skill_file(skill, _CONVERSATIONS_DIR)
+    if expected is None or candidate.parent not in (expected, expected / _ARCHIVE_DIR):
         return None, REFUSAL_WRONG_FOLDER
     if candidate.suffix.lower() != ".md" or candidate.name == "index.md":
         return None, REFUSAL_NOT_CAPTURE
     return candidate, ""
 
 
-def _conversation_path(root: Path, skill: Skill, rel: str) -> Optional[Path]:
+def _conversation_path(layout: LifeOsLayout, skill: Skill, rel: str) -> Optional[Path]:
     """Accept one markdown capture in this skill's ``conversations/`` or its
     ``conversations/archive/`` (no deeper), including reparse checks."""
-    return _conversation_check(root, skill, rel)[0]
+    return _conversation_check(layout, skill, rel)[0]
 
 
-def _capture_rel_for_file(root: Path, skill: Skill, filename: str) -> str:
+def _capture_rel_for_file(layout: LifeOsLayout, skill: Skill, filename: str) -> str:
     """Relative path of ``filename`` in the skill's conversations, falling back
     to ``archive/`` when the flat file is absent (an index row carries a name only)."""
     base = skill.skill_dir / _CONVERSATIONS_DIR
     if not (base / filename).exists() and (base / _ARCHIVE_DIR / filename).exists():
         base = base / _ARCHIVE_DIR
-    return str((base / filename).relative_to(root))
+    return layout.rel(base / filename)
 
 
 def _last_interaction(path: Optional[Path], created: str) -> str:
@@ -195,7 +194,7 @@ def _conversation_rows(
     cfg: WebappConfig, rows: List[Dict[str, Any]], *, skill: Optional[Skill] = None,
 ) -> List[Dict[str, Any]]:
     """Treat index/search fields as display data; headers own launch identity."""
-    root = Path(cfg.life_os_dir)
+    layout = LifeOsLayout.from_config(cfg)
     paths = []
     skills = []
     refusals: List[str] = []
@@ -209,9 +208,9 @@ def _conversation_rows(
         refusal = ""
         if owner and Path(filename).name == filename:
             raw_path = row.get("path") if skill is None else None
-            rel = (_capture_rel(root, Path(str(raw_path))) if raw_path else
-                   _capture_rel_for_file(root, owner, filename))
-            path, refusal = _conversation_check(root, owner, rel)
+            rel = (_capture_rel(layout, Path(str(raw_path))) if raw_path else
+                   _capture_rel_for_file(layout, owner, filename))
+            path, refusal = _conversation_check(layout, owner, rel)
             if path and path.name != filename:
                 path = None
         paths.append(path)
@@ -226,7 +225,7 @@ def _conversation_rows(
             reason = f"{agent.title()} CLI is unavailable on this computer."
         result.append({
             "skill": owner, "file": str(row.get("file") or ""),
-            "path": _capture_rel(root, path) if path and source["readable"] else "",
+            "path": _capture_rel(layout, path) if path and source["readable"] else "",
             **{key: str(row.get(key) or "") for key in
                ("date", "slug", "title", "topic", "summary", "decisions",
                 "open_loops")},
@@ -269,7 +268,7 @@ async def _launch_conversation(
     mirror: bool = True, label: str = "",
 ) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
-    root = Path(cfg.life_os_dir)
+    layout = LifeOsLayout.from_config(cfg)
     action = body.get("action", "resume")
     if action not in ("resume", "handoff"):
         raise HTTPException(400, "unknown conversation action")
@@ -282,9 +281,9 @@ async def _launch_conversation(
         body, extra_claude=LEGACY_CLAUDE_MODELS if action == "resume" else ())
     selection = body.get("capture")
     if not isinstance(selection, dict):
-        selection = await _legacy_selection(cfg, root, skill, body, agent, action, legacy)
+        selection = await _legacy_selection(cfg, skill, body, agent, action, legacy)
     rel = str(selection.get("path") or "")
-    path = _conversation_path(root, skill, rel)
+    path = _conversation_path(layout, skill, rel)
     source = (await run_on(LIFE_OS_FILES, read_captures, Path(cfg.fleet_config_dir), [path]))[0]
     # `revision` marks a capture whose header was verified; an oversized one has
     # no `body` but still resumes.
@@ -325,7 +324,7 @@ async def _launch_conversation(
     kind = "remote" if body.get("mode") == "remote" else "pty"
     try:
         result = await _spawn_skill_session(
-            cfg, request, root, flags=flags, name=skill.name, kind=kind,
+            cfg, request, layout.engine, flags=flags, name=skill.name, kind=kind,
             agent=agent, model=model, resume=action == "resume", audit_skill=skill.id,
             body=body, resume_sid=resume_sid, label=label, mirror=mirror,
         )
@@ -351,7 +350,7 @@ async def _launch_conversation(
 
 
 async def _legacy_selection(
-    cfg: WebappConfig, root: Path, skill: Skill, body: Dict[str, Any], agent: str, action: str,
+    cfg: WebappConfig, skill: Skill, body: Dict[str, Any], agent: str, action: str,
     legacy: bool,
 ) -> Dict[str, Any]:
     """The capture an old Claude UI names by ``resume_sid`` alone.
@@ -363,7 +362,7 @@ async def _legacy_selection(
         raise HTTPException(400, "select a capture from history")
     if agent != "claude" or action != "resume":
         raise HTTPException(400, "legacy conversation selections can only resume with Claude")
-    index = _safe_conversation_index(root, skill)
+    index = _safe_conversation_index(skill)
     rows = _read_conversation_index(index) if index else None
     candidates = await run_on(LIFE_OS_FILES, _conversation_rows, cfg, rows or [], skill=skill)
     matches = [r for r in candidates if r["agent"] == "claude" and r["sid"] == sid]
@@ -411,7 +410,7 @@ async def _name_resumed_session(
     conversation has no title. A session that refuses the name does not undo the
     launch: it is logged and returned.
     """
-    index = _safe_conversation_index(Path(cfg.life_os_dir), skill)
+    index = _safe_conversation_index(skill)
     rows = (_read_conversation_index(index) if index else None) or []
     title = next((str(r.get("title") or "") for r in rows if r.get("file") == path.name), "")
     session_id = str((session or {}).get("session_id") or "")
@@ -446,9 +445,9 @@ async def _kept_model(cfg: WebappConfig, agent: str, sid: str) -> tuple[str, boo
     return cfg.codex_model, False
 
 
-def _safe_conversation_index(root: Path, skill: Skill) -> Optional[Path]:
-    expected = skills_dir_for(root.resolve()) / skill.id / _CONVERSATIONS_DIR / _CONVERSATIONS_INDEX
-    return expected if resolve_within(root, str(expected)) == expected else None
+def _safe_conversation_index(skill: Skill) -> Optional[Path]:
+    """The skill's ``conversations/index.json`` at its real home, or ``None`` behind a link."""
+    return skill_file(skill, _CONVERSATIONS_DIR, _CONVERSATIONS_INDEX)
 
 
 def _read_conversation_index(path: Path) -> Optional[List[Dict[str, Any]]]:
@@ -487,10 +486,9 @@ async def list_skill_conversations(skill_id: str, request: Request) -> Dict[str,
     ``path`` to the raw capture for the existing file viewer.
     """
     cfg: WebappConfig = request.app.state.webapp_config
-    life_os_dir = Path(cfg.life_os_dir)
     skill = resolve_skill(cfg, skill_id)
 
-    index = _safe_conversation_index(life_os_dir, skill)
+    index = _safe_conversation_index(skill)
     rows = _read_conversation_index(index) if index else None
     if rows is None:
         return {"skill": skill.id, "available": False, "conversations": []}
@@ -574,9 +572,10 @@ async def _live_conversations(cfg: WebappConfig) -> Dict[str, Dict[str, Any]]:
 # resumed yesterday beats one merely created later.
 
 
-def _capture_mtime(root: Path, rel: str) -> float:
+def _capture_mtime(layout: LifeOsLayout, rel: str) -> float:
+    path = layout.resolve(rel)
     try:
-        return (root / rel).stat().st_mtime
+        return path.stat().st_mtime if path else 0.0
     except OSError:
         return 0.0
 
@@ -615,13 +614,13 @@ async def skill_conversations(cfg: WebappConfig, skill: Skill) -> List[Dict[str,
     """One skill's conversation rows, the most recently touched first (by
     capture mtime: life-os rewrites a capture when a resumed session adds
     turns). ``[]`` with no usable index. Shared with the relay."""
-    root = Path(cfg.life_os_dir)
-    index = _safe_conversation_index(root, skill)
+    layout = LifeOsLayout.from_config(cfg)
+    index = _safe_conversation_index(skill)
     rows = _read_conversation_index(index) if index else None
     if not rows:
         return []
     candidates = await run_on(LIFE_OS_FILES, _conversation_rows, cfg, rows, skill=skill)
-    return sorted(candidates, key=lambda r: _capture_mtime(root, r["path"]) if r["path"] else 0.0,
+    return sorted(candidates, key=lambda r: _capture_mtime(layout, r["path"]) if r["path"] else 0.0,
                   reverse=True)
 
 
@@ -669,7 +668,7 @@ async def resume_or_open(
 _last_used_cache: Dict[str, tuple[int, str, bool]] = {}
 
 
-def skill_last_used(root: Path, skill: Skill) -> tuple[str, bool]:
+def skill_last_used(skill: Skill) -> tuple[str, bool]:
     """``(last_used, has_conversations)`` for one skill.
 
     ``last_used`` is the newest listed capture's mtime as a local
@@ -677,7 +676,7 @@ def skill_last_used(root: Path, skill: Skill) -> tuple[str, bool]:
     with no index or no rows. That is the last *captured* conversation: a
     launch that never produced a capture does not count.
     """
-    index = _safe_conversation_index(root, skill)
+    index = _safe_conversation_index(skill)
     if index is None:
         return "", False
     try:
@@ -722,10 +721,9 @@ async def delete_conversation(skill_id: str, request: Request) -> Dict[str, Any]
     reply says ``transcript: "not_found"``.
     """
     cfg: WebappConfig = request.app.state.webapp_config
-    root = Path(cfg.life_os_dir)
     skill = resolve_skill(cfg, skill_id)
     rel = request.query_params.get("path", "")
-    path = _conversation_path(root, skill, rel)
+    path = _conversation_path(LifeOsLayout.from_config(cfg), skill, rel)
     if path is None:
         raise HTTPException(400, "path is not a conversation capture of this skill")
     if not path.is_file():
@@ -780,10 +778,9 @@ async def rename_conversation(skill_id: str, request: Request) -> Dict[str, Any]
     only validates, serialises and maps its exit codes to HTTP errors.
     """
     cfg: WebappConfig = request.app.state.webapp_config
-    root = Path(cfg.life_os_dir)
     skill = resolve_skill(cfg, skill_id)
     rel = request.query_params.get("path", "")
-    path = _conversation_path(root, skill, rel)
+    path = _conversation_path(LifeOsLayout.from_config(cfg), skill, rel)
     if path is None:
         raise HTTPException(400, "path is not a conversation capture of this skill")
     if not path.is_file():
@@ -921,15 +918,15 @@ def _captures_with_sessions(
     confirms the header's own ``sid`` exactly, the same identity rule Delete and
     Resume use.
     """
-    root = Path(cfg.life_os_dir)
+    layout = LifeOsLayout.from_config(cfg)
     candidates: List[tuple[Skill, Path]] = []
-    for skill in scan_skills(root):
-        index = _safe_conversation_index(root, skill)
+    for skill in layout.skills():
+        index = _safe_conversation_index(skill)
         for row in (_read_conversation_index(index) if index else None) or []:
             filename = str(row.get("file") or "")
             if Path(filename).name != filename:
                 continue
-            path = _conversation_path(root, skill, _capture_rel_for_file(root, skill, filename))
+            path = _conversation_path(layout, skill, _capture_rel_for_file(layout, skill, filename))
             if path is None or path.name != filename:
                 continue
             try:
@@ -984,7 +981,7 @@ async def sync_session_title(
             titled += 1
             await audit_off_loop(
                 audit.audit_event, "lifeos_conversation_rename", skill=skill.id,
-                path=_capture_rel(Path(cfg.life_os_dir), path), cleared=False, via="session",
+                path=_capture_rel(LifeOsLayout.from_config(cfg), path), cleared=False, via="session",
                 client=client,
             )
             continue

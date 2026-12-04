@@ -30,7 +30,8 @@ from src.launching.model_catalog import (
     CODEX_MODEL_SPECS,
     available_values,
 )
-from src.scanner import Skill, scan_skills
+from src.life_os.layout import LifeOsLayout
+from src.scanner import Skill
 from src.webapp_config import WebappConfig
 
 # The launch choice comes from the same provider-qualified catalog used by
@@ -78,10 +79,7 @@ def resolve_skill(cfg: WebappConfig, skill_id: str) -> Skill:
     (``skill.command``) — never taken from the URL — so a crafted path
     param can't reach the command line.
     """
-    life_os_dir = Path(cfg.life_os_dir)
-    skill = next(
-        (s for s in scan_skills(life_os_dir) if s.id == skill_id), None
-    )
+    skill = LifeOsLayout.from_config(cfg).skill(skill_id)
     if skill is None:
         raise HTTPException(status_code=404, detail=f"unknown skill: {skill_id}")
     return skill

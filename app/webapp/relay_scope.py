@@ -17,7 +17,8 @@ from typing import Dict, List, Optional
 from app.webapp.route_pools import LIFE_OS_FILES, run_on
 from src.launching.channel_profiles import ChannelProfile, load_channel_profiles
 from src.life_os import relay_registry
-from src.scanner import Skill, scan_skills
+from src.life_os.layout import LifeOsLayout
+from src.scanner import Skill
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -43,7 +44,8 @@ async def allowed_skills(cfg: WebappConfig, profile: ChannelProfile, own: Skill)
     """The profile's own skill, then the allow-listed ones the scan finds."""
     if not profile.cross_skill:
         return [own]
-    found = {s.id: s for s in await run_on(LIFE_OS_FILES, scan_skills, Path(cfg.life_os_dir))}
+    layout = LifeOsLayout.from_config(cfg)
+    found = {s.id: s for s in await run_on(LIFE_OS_FILES, layout.skills)}
     ids = dict.fromkeys((profile.skill, *profile.cross_skill))
     return [found[i] for i in ids if i in found]
 

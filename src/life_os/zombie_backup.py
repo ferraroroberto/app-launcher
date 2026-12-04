@@ -34,11 +34,11 @@ from typing import Any, Dict, List, Optional
 from src import runtime_files
 from src._json_io import atomic_write_json
 from src.life_os.index import restore_index_entry, resync_search_index
+from src.life_os.layout import LifeOsLayout
 from src.life_os.links import is_link
 from src.life_os.title import run_title_cli
 from src.life_os.transcript import SESSION_ID_RE, claude_projects_dir
 from src.runtime_data import runtime_data_dir
-from src.scanner import skills_dir_for
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -228,8 +228,9 @@ def restore_one(cfg: WebappConfig, root: Path, day: str, skill: str, capture: st
     if not backed_capture.is_file() or is_link(backed_capture):
         return _refuse(day, skill, capture, "capture missing from the backup")
 
-    conv_dir = skills_dir_for(Path(cfg.life_os_dir)) / skill / "conversations"
-    if not conv_dir.is_dir() or is_link(conv_dir):
+    home = LifeOsLayout.from_config(cfg).skill(skill)
+    conv_dir = home.skill_dir / "conversations" if home else None
+    if conv_dir is None or not conv_dir.is_dir() or is_link(conv_dir):
         return _refuse(day, skill, capture, "the skill's conversations folder is missing")
     target_capture = conv_dir / capture
     if target_capture.exists() or target_capture.is_symlink():

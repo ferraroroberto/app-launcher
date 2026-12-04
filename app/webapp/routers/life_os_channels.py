@@ -86,7 +86,8 @@ from src.launching.channel_profiles import (
 )
 from src.launching.flags import build_claude_flags
 from src.launching.launcher import close_mirror_window
-from src.scanner import Skill, scan_skills
+from src.life_os.layout import LifeOsLayout
+from src.scanner import Skill
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -221,7 +222,7 @@ def _channels_answer(
     live: Optional[Dict[str, Dict[str, Any]]],
 ) -> Dict[str, Any]:
     life_os_dir = Path(cfg.life_os_dir)
-    skills = scan_skills(life_os_dir) if life_os_dir.is_dir() else []
+    skills = LifeOsLayout.from_config(cfg).skills()
     skills_by_id = {s.id: s for s in skills}
     procs = channel_health.snapshot() if live else None
     servers = channel_health.server_states([p.id for p in profiles], procs or [])
@@ -505,10 +506,7 @@ async def update_channel(profile_id: str, request: Request) -> Dict[str, Any]:
             status_code=404, detail=f"unknown channel profile: {profile_id}"
         )
     body = await maybe_json(request)
-    life_os_dir = Path(cfg.life_os_dir)
-    skill_ids = (
-        {s.id for s in scan_skills(life_os_dir)} if life_os_dir.is_dir() else set()
-    )
+    skill_ids = {s.id for s in LifeOsLayout.from_config(cfg).skills()}
     try:
         profile, changed = await run_on(
             LIFE_OS_FILES, update_channel_profile, profile_id, body,
@@ -768,7 +766,7 @@ async def autostart_channel_sessions(
                 f"profile(s): {blocker}"
             )
             return started
-        skill_ids = {s.id for s in scan_skills(Path(cfg.life_os_dir))}
+        skill_ids = {s.id for s in LifeOsLayout.from_config(cfg).skills()}
         ready: List[ChannelProfile] = []
         for profile in profiles:
             if profile.skill not in skill_ids:
