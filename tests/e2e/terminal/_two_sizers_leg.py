@@ -4,11 +4,14 @@ whole when a PC browser opens the same session.
 A desktop browser's in-page terminal sizes the shared PTY. A full-screen agent
 then draws for that width, and the phone, still on its narrow grid, shows
 scattered fragments while the PC renders fully. The phone has to take its size
-back. The stub child's ``/fullscreen`` frame names the size it was drawn for in
-every row, so a grid that disagrees with the PTY reads as wrong rows.
+back, and so does a PC that comes back to the terminal after the phone.
+The stub child's ``/fullscreen`` frame names the size it was drawn for in every
+row, so a grid that disagrees with the PTY reads as wrong rows.
 """
 
 from __future__ import annotations
+
+import re
 
 import pytest
 from playwright.sync_api import Browser, Error, Page, expect
@@ -59,6 +62,16 @@ _ROWS = """(count) => {
 
 _GRID = "() => ({ rows: window.__xterm.rows, cols: window.__xterm.cols })"
 
+_SENT = "window.__resizeFrames.length"
+
+# A headless page cannot be backgrounded, so the tab says it was.
+_SET_HIDDEN = """(hidden) => {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  document.dispatchEvent(new Event('visibilitychange'));
+}"""
+
+_SESSIONS_URL = re.compile(r".*/api/claude-code/sessions$")
+
 
 def _open_terminal(page: Page, base_url: str, sid: str) -> None:
     stub_session_mirror(page)
@@ -79,6 +92,50 @@ def _expect_whole(page: Page, what: str) -> None:
         pytest.fail(f"{what}: grid {grid} shows {page.evaluate(_ROWS, grid['rows'])}")
 
 
+def _expect_one_resize(page: Page, show, grid: dict, what: str) -> None:
+    """``show`` brings this device's terminal to the front: it takes the PTY."""
+    sent = page.evaluate(_SENT)
+    show()
+    try:
+        page.wait_for_function(
+            f"(sent) => {_SENT} > sent", arg=sent, timeout=_RECLAIM_MS
+        )
+    except Error:
+        pytest.fail(f"{what}: it never sent its size, grid {page.evaluate(_GRID)}")
+    _expect_whole(page, what)
+    assert page.evaluate(_GRID) == grid, f"{what}: the terminal does not fill its box"
+    # Two more reads of the row: the switch was one frame, not a loop.
+    for _ in range(2):
+        with page.expect_response(_SESSIONS_URL):
+            pass
+    assert page.evaluate(_SENT) == sent + 1, (
+        f"{what}: {page.evaluate('window.__resizeFrames')}"
+    )
+
+
+def _switching_devices(phone: Page, desktop: Page, grid: dict, pc_grid: dict) -> None:
+    def to_terminal(page: Page):
+        return lambda: page.locator("#sessionModeTerminal").click()
+
+    # The phone is put away (its Chat pane never sizes the PTY).
+    phone.locator("#sessionModeChat").click()
+    desktop.locator("#sessionModeChat").click()
+    _expect_one_resize(desktop, to_terminal(desktop), pc_grid, "phone then desktop")
+
+    # The PC stays on screen: it must not take the size back on its own polls.
+    pc_sent = desktop.evaluate(_SENT)
+    _expect_one_resize(phone, to_terminal(phone), grid, "desktop then phone")
+    assert desktop.evaluate(_SENT) == pc_sent, "the watching PC resized the PTY"
+
+    phone.locator("#sessionModeChat").click()
+    desktop.evaluate(_SET_HIDDEN, True)
+    _expect_one_resize(
+        desktop, lambda: desktop.evaluate(_SET_HIDDEN, False), pc_grid,
+        "the PC tab becoming visible",
+    )
+    _expect_one_resize(phone, to_terminal(phone), grid, "the phone once more")
+
+
 def leg_phone_terminal_survives_a_pc_browser_joining(
     page: Page, browser: Browser, base_url: str, sid: str
 ) -> None:
@@ -92,11 +149,15 @@ def leg_phone_terminal_survives_a_pc_browser_joining(
     grid = page.evaluate(_GRID)
     sent = page.evaluate("window.__resizeFrames.length")
 
-    pc =browser.new_context(ignore_https_errors=True, viewport={"width": 1600, "height": 900})
+    pc = browser.new_context(ignore_https_errors=True, viewport={"width": 1600, "height": 900})
     try:
         desktop = pc.new_page()
+        desktop.add_init_script(RECORD_RESIZE_FRAMES)
         _open_terminal(desktop, base_url, sid)
-        assert desktop.evaluate(_GRID)["cols"] > grid["cols"]
+        # The size it sends, not the 80x24 xterm opens with before its first fit.
+        desktop.wait_for_function(_SENT, timeout=_RECLAIM_MS)
+        pc_grid = desktop.evaluate("window.__resizeFrames[0]")
+        assert pc_grid["cols"] > grid["cols"]
         # The phone's own size going out again is what says the PC's reached the
         # agent: before that its old, still whole frame would pass the check.
         try:
@@ -120,6 +181,8 @@ def leg_phone_terminal_survives_a_pc_browser_joining(
             timeout=_RECLAIM_MS,
         )
         assert desktop.evaluate(_ROWS, grid["rows"]) == page.evaluate(_ROWS, grid["rows"])
+
+        _switching_devices(page, desktop, grid, pc_grid)
 
         page.locator("#sessionModeChat").click()
         page.locator("#sessionModeTerminal").click()

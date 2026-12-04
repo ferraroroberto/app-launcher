@@ -147,7 +147,7 @@ function pinOverlayToKeyboard() {
 }
 
 // Full-screen differential agent: once sized, the PTY's columns are PINNED
-// for the rest of the terminal's lifetime and its rows never shrink. A box
+// while this device holds the PTY, and its rows never shrink. A box
 // that gets smaller (keyboard up, taller composer, browser chrome, rotation)
 // PANS the canvas instead. Empirical (probe): Codex/ratatui re-emits its
 // ENTIRE transcript on any winsize change (~65 KB on a long conversation), so
@@ -213,6 +213,13 @@ function followsTail(t) {
 }
 
 function reflowTerminal(t) {
+  fitTerminal(t);
+  queuePtySize(t);
+  t.fsSized = true;
+}
+
+// Fit xterm to its box, with no pan and no PTY frame.
+function fitTerminal(t) {
   const term = t.term;
   if (term.element) term.element.style.transform = '';
   const follow = followsTail(t);
@@ -220,8 +227,6 @@ function reflowTerminal(t) {
   // Keep the prompt (bottom row) in view after a keyboard- or composer-driven
   // reflow, but only if the user hadn't scrolled up to read history.
   if (follow) { try { term.scrollToBottom(); } catch (_) {} }
-  queuePtySize(t);
-  t.fsSized = true;
 }
 
 function sizeKey(size) {
@@ -268,9 +273,12 @@ function sendPtySize(t) {
   }));
 }
 
-// A desktop browser's terminal sizes the shared PTY too. Output laid out for
-// its width shows as scattered fragments in a phone's narrower grid, and the
-// agent only repaints on a size change, so the phone sends its own size again.
+// Every device on a session sizes the one PTY. Output laid out for another
+// width shows as fragments or a narrow strip, and the agent only repaints on a
+// size change, so a terminal whose PTY holds a size it did not send takes it
+// back: once when it is brought to the front, fitted to its box as it is now,
+// and on a phone also while it is watched. A watching desktop never does, so
+// the two do not trade the size.
 // `session` is a sessions-list row asked for at `askedAt`; a row asked for
 // around our own send may still hold the old size. The cooldown keeps two
 // watching phones from taking the size off each other on every poll.
@@ -278,15 +286,23 @@ const RECLAIM_COOLDOWN_MS = 30000;
 const SIZE_APPLY_MS = 1000;
 
 export function reclaimPtySize(t, session, askedAt) {
-  if (t.mirror || isDesktopClient() || inChatMode()) return;
-  if (!t.lastSentSize || t.resizeSettleTimer ||
-      askedAt - (t.sentAt || 0) < SIZE_APPLY_MS) return;
+  if (t.mirror || inChatMode()) return;
+  const shown = t.justShown;
+  // A settle pending on show is the show's own fit; this send replaces it.
+  if (!shown && (isDesktopClient() || t.resizeSettleTimer)) return;
+  if (!t.lastSentSize || askedAt - (t.sentAt || 0) < SIZE_APPLY_MS) return;
   if (!session.rows || !session.cols) return;
+  if (!t.ws || t.ws.readyState !== WebSocket.OPEN) return;
+  t.justShown = false;
   const theirs = session.rows + 'x' + session.cols;
-  const ours = sizeKey(ptySendSize(t.term.rows, t.term.cols));
-  if (theirs === ours) return;
+  // Still our own size: nobody else resized it, so a pinned canvas stays.
+  if (theirs === t.lastSentSize) return;
   if (Date.now() - (t.reclaimedAt || 0) < RECLAIM_COOLDOWN_MS) return;
   t.reclaimedAt = Date.now();
+  if (shown) {
+    if (t.resizeSettleTimer) clearTimeout(t.resizeSettleTimer);
+    fitTerminal(t);
+  }
   t.lastSentSize = theirs;
   sendPtySize(t);
 }
@@ -294,6 +310,7 @@ export function reclaimPtySize(t, session, askedAt) {
 // The pane is in front of the user again: check the PTY's size now, without
 // waiting out the poll or an earlier cooldown.
 function recheckPtySize(t) {
+  t.justShown = true;
   t.reclaimedAt = 0;
   kickViewRefresh();
 }
@@ -311,6 +328,10 @@ export function wireSizeTracking(t) {
     return;
   }
   setTimeout(applySize, 0);
+  t.onVisibility = function () {
+    if (!document.hidden && t === state.terminal) recheckPtySize(t);
+  };
+  document.addEventListener('visibilitychange', t.onVisibility);
   t.onWindowResize = applySize;
   window.addEventListener('resize', applySize);
   // iOS doesn't fire 'resize' when its chrome (URL bar / home
@@ -366,6 +387,9 @@ export function watchHostSize() {
 // Drop every listener and timer wireSizeTracking and the resize settle armed.
 export function unwireSizeTracking(t) {
   if (t.stopSizePoll) t.stopSizePoll();
+  if (t.onVisibility) {
+    document.removeEventListener('visibilitychange', t.onVisibility);
+  }
   if (t.onWindowResize) window.removeEventListener('resize', t.onWindowResize);
   if (t.onVisualViewport && window.visualViewport) {
     window.visualViewport.removeEventListener('resize', t.onVisualViewport);

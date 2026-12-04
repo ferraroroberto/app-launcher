@@ -379,7 +379,6 @@ function resumeCachedTerminal(sid, cached, tt) {
   if (wsAlive) {
     if (cached.ws.readyState === WebSocket.OPEN) setTerminalStatus(null);
     if (cached.applySize) cached.applySize();
-    if (cached.onShown) cached.onShown();
     try {
       cached.term.refresh(0, cached.term.rows - 1);
       cached.term.scrollToBottom();
@@ -391,6 +390,7 @@ function resumeCachedTerminal(sid, cached, tt) {
     cached.giveUpAt = 0;
     connectTerminalWs(cached);
   }
+  if (cached.onShown) cached.onShown();
 }
 
 // Build the xterm instance (+ fit addon on the phone, + WebGL renderer) and
