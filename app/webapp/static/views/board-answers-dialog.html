@@ -1,7 +1,7 @@
     <!-- The chief's answer sheet (#1295): one block per question waiting on
          Roberto, built by board-answers.js when it opens; full-screen on
-         the phone, the centred modal on desktop. Done is its one primary
-         action. -->
+         the phone, the centred modal on desktop. Its one primary action is
+         Send, and Close once nothing is left to ask. -->
     <dialog id="chiefAnswersDialog" class="detail-dialog chief-answers-dialog" data-surface="board.answer-sheet" data-track-view="sheet.chief-answers" aria-labelledby="chiefAnswersTitle">
       <div class="detail-card">
         <div class="detail-header">
@@ -10,7 +10,7 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
           </button>
         </div>
-        <p id="chiefAnswersDefaults" class="muted small chief-answers-defaults" hidden>Recommended answers start picked. Done sends every picked answer at once; tap an option to change it.</p>
+        <p id="chiefAnswersDefaults" class="muted small chief-answers-defaults" hidden>Recommended answers start picked and go together on Send; tap an option to change it.</p>
         <button data-track="chief-answers.picks" type="button" id="chiefAnswersPicks" class="button-surface chief-answers-picks" hidden>Clear all</button>
         <!-- The sent answers, one row each until their work lands (answer-jobs.js). -->
         <div id="chiefAnswersJobs" class="chief-answers-jobs" hidden></div>
@@ -21,7 +21,7 @@
           <button type="button" class="icon-button tr-ask-attach" data-track="board.answer-attach"></button>
         </template>
         <!-- Anything else is the shared composer (composer.js) as a field:
-             dictation and image paste as in Chat, Done its one send. -->
+             dictation and image paste as in Chat, the main button its one send. -->
         <div class="chief-answers-also">
           <span>Anything else</span>
           <div id="chiefAnswersAlso"></div>
@@ -30,7 +30,7 @@
           <!-- The sheet's own toast (a copied owner step): it anchors to .detail-actions. -->
           <div id="chiefAnswersToast" class="sheet-toast" role="status" aria-live="polite" hidden></div>
           <p id="chiefAnswersNote" class="muted small chief-answers-note" role="status" hidden></p>
-          <button data-track="chief-answers.done" type="button" id="chiefAnswersDone" class="button-primary detail-save-btn">Done</button>
+          <button data-track="chief-answers.done" type="button" id="chiefAnswersDone" class="button-primary detail-save-btn">Send</button>
         </div>
       </div>
     </dialog>

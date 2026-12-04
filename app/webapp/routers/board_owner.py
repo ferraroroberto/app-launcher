@@ -72,7 +72,7 @@ from src.webapp_config import WebappConfig
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# Bounds one Done's owner checks: a sheet lists one group, well under it.
+# Bounds one send's owner checks: a sheet lists one group, well under it.
 _MAX_ANSWERS = 30
 # Bounds each part of the chief message: a sheet's answers and Anything else
 # with its attachment paths fit with room to spare.
@@ -157,7 +157,7 @@ async def post_answer_dismiss(key: str) -> Dict[str, Any]:
 
 
 def _validated_jobs(body: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """The jobs a Done body asks for, or 400 with what is wrong."""
+    """The jobs an answers body asks for, or 400 with what is wrong."""
     raw = body.get("owner") or []
     chief = body.get("chief")
     if not isinstance(raw, list) or len(raw) > _MAX_ANSWERS:

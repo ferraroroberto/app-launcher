@@ -1,6 +1,6 @@
 /* The answer sheet's sent answers, one row each, until their work lands.
  *
- * Done stores the sheet's answers with the webapp (POST /api/board/answers),
+ * Send stores the sheet's answers with the webapp (POST /api/board/answers),
  * which replies at once and does the slow part after: an owner check's GitHub
  * write, the message to the chief. Each answer is a job with its own state:
  * received, running, done, unconfirmed (sent, nothing confirmed it landed) or

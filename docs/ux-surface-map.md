@@ -1242,7 +1242,8 @@ flowchart LR
   - an owner check's exact step in copyable blocks, with what to expect
   - a row per sent answer at the top, its state in words, a Retry on a failed one
 - **Does:**
-  - Done stores the answers at once and the sheet stays open on their rows, asking only what is unanswered; an answer is sent when it is complete
+  - Send stores the answers at once and the sheet stays open on their rows, asking only what is unanswered; an answer is sent when it is complete
+  - once nothing is left to ask, the main button reads Close; closing cancels nothing, and the rows stay on the Chief's plan card
   - Retry on a failed row resends that answer alone, never a second time once it landed
   - Dismiss removes a message to the chief that never showed up in the chief's chat, and sends nothing
   - Clear all drops every option pick; Pick all recommended puts the recommended ones back
@@ -1251,7 +1252,7 @@ flowchart LR
 - **States:**
   - a sent answer is received, working, done, not confirmed or failed with its reason
   - a message to the chief not confirmed turns done once the chief's chat shows it, else offers Dismiss after ten minutes
-  - the card locks only while Done stores the answers
+  - the card locks only while Send stores the answers
 
 ### `board.claude-turn` Claude's turn card
 

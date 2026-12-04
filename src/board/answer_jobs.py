@@ -1,6 +1,6 @@
 """The answer sheet's sent answers, from the tap until their slow work lands.
 
-Done on the Board's answer sheet stores each answer here and replies at once;
+Send on the Board's answer sheet stores each answer here and replies at once;
 a background worker (:mod:`app.webapp.routers.board_owner`) then does the slow
 part: the GitHub write of an owner check, or typing the message into the
 chief. Each answer is one job, and the sheet shows one row per job.

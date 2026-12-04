@@ -252,7 +252,7 @@ function decided(entry) {
 }
 
 // File needs a repo and a prompt; both need the chief running, as the answer
-// sheets' Done does. The note says why a button is off.
+// sheets' Send does. The note says why a button is off.
 function syncActions() {
   if (!sheet) return;
   const actions = byId('ideaSheetActions');

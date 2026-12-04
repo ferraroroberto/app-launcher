@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json as _json
 import re
+import time
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -115,6 +116,7 @@ def _assert_prepick_is_an_answer(dialog, options):
     then that tapping it off leaves Done waiting with its reason; return Done."""
     done = dialog.locator("#chiefAnswersDone")
     expect(done).to_be_enabled()
+    expect(done).to_have_text("Send")
     expect(dialog.locator("#chiefAnswersNote")).to_be_hidden()
     expect(dialog.locator("#chiefAnswersDefaults")).to_be_visible()
     options.nth(0).click()
@@ -516,6 +518,35 @@ def _assert_one_pick_after_a_clear_is_sent_alone(page: Page, dialog, posts: list
     expect(rows.nth(3)).not_to_contain_text("answered")
 
 
+def _assert_all_sent_leaves_an_enabled_close(page: Page, dialog) -> None:
+    """#2905: with nothing left to ask, the main button is an enabled Close, an answer
+    still "Not confirmed" included; closing keeps that answer on the Chief's plan card."""
+    blocks = dialog.locator(".chief-answer")
+    blocks.nth(1).locator(".tr-ask-opt").nth(0).click()
+    blocks.nth(2).locator(".tr-ask-input").fill("yes")
+    done = dialog.locator("#chiefAnswersDone")
+    with page.expect_request(re.compile(r".*/api/board/answers$")) as request:
+        done.click()
+    expect(blocks).to_have_count(0)
+
+    later = time.time() + 1
+    payload = _board_payload(with_chief=True)
+    payload["answer_jobs"] = [{
+        "key": request.value.post_data_json["chief"]["key"], "kind": "chief_send", "label": "chief",
+        "state": "unconfirmed", "reason": "typed into the chief; Enter waits for its turn to end",
+        "detail": "", "attempts": 1, "created_at": later, "updated_at": later,
+    }]
+    page.route(re.compile(r".*/api/board(?:\?.*)?$"), lambda route: route.fulfill(json=payload))
+    # The open sheet is modal, so the poll is run as the Board's own button runs it.
+    page.locator("#boardRefresh").dispatch_event("click")
+    expect(dialog.locator(".answer-job")).to_contain_text("Not confirmed")
+    expect(done).to_be_enabled()
+    expect(done).to_have_text("Close")
+    done.click()
+    expect(dialog).to_be_hidden()
+    expect(page.locator("#boardChiefPlan .board-plan-group-sent .answer-job")).to_contain_text("Not confirmed")
+
+
 def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
     authed_page: Page, base_url: str, tmp_path
 ) -> None:
@@ -528,7 +559,9 @@ def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
 
     A dictated answer is not cut at 500: 5,000 characters stay in the field and ride the one
     message whole, with no limit line far from the cap. Near the cap the field says how many
-    characters are left, before Done."""
+    characters are left, before Send.
+
+    With every question answered and sent, the main button closes the sheet (#2905)."""
     posts = _capture_chief_input(authed_page)
     _mock_ensure(authed_page, {})
     open_sheet_with_answer(authed_page, base_url, tmp_path, None)
@@ -566,3 +599,7 @@ def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
     authed_page.reload()
     open_sheet_with_answer(authed_page, base_url, tmp_path, None)
     _assert_one_pick_after_a_clear_is_sent_alone(authed_page, dialog, posts)
+
+    authed_page.reload()
+    open_sheet_with_answer(authed_page, base_url, tmp_path, None)
+    _assert_all_sent_leaves_an_enabled_close(authed_page, dialog)
