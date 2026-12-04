@@ -1025,7 +1025,7 @@ surfaces:
       - while a refresh runs every Refresh shows a spinner and ignores taps, a toast says it started, and a second toast says Up to date or why it failed
       - when GitHub asks the launcher to slow down, the status line says so and when the next read is
     why: one screen answering what needs me now, across everything
-    desktop: on a wide window the Board spans everything to the right of the rail
+    desktop: on a wide window the Board spans everything to the right of the rail; the cards sit in columns at least 340px wide, and the ones that do not fit wrap, Backlog keeping the first column
     links:
       - to: board.digest
         via: the morning card
