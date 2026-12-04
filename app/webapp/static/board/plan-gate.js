@@ -171,12 +171,13 @@ function retry(card) {
 
 // ------------------------------------------------------------- drawing
 
-function button(cls, text, track, onClick, enabled) {
+// `opts`: { track, onClick, enabled }.
+function gateButton(cls, text, opts) {
   const b = el('button', cls, text);
   b.type = 'button';
-  b.dataset.track = track;
-  b.disabled = !enabled;
-  b.addEventListener('click', onClick);
+  b.dataset.track = opts.track;
+  b.disabled = !opts.enabled;
+  b.addEventListener('click', opts.onClick);
   return b;
 }
 
@@ -208,9 +209,12 @@ function stepsEls(body) {
   if (steps.length > STEPS_SHOWN) {
     foot.appendChild(el('span', 'board-plan-gate-more', '+ ' + plural(steps.length - STEPS_SHOWN, 'more step', 'more steps')));
   }
-  const read = button('button-ghost board-plan-gate-read', 'Read in full', 'board.plan-gate-read', function () {
-    readInFull(plan, body.plan_source, read);
-  }, true);
+  const read = gateButton('button-ghost board-plan-gate-read', 'Read in full', {
+    track: 'board.plan-gate-read', enabled: true,
+    onClick: function () {
+      readInFull(plan, body.plan_source, read);
+    },
+  });
   foot.appendChild(read);
   nodes.push(foot);
   return nodes;
@@ -227,30 +231,45 @@ function build(card, g, now) {
   const actions = el('div', 'board-plan-gate-actions');
   actions.setAttribute('role', 'group');
   actions.setAttribute('aria-label', 'Answer the plan');
-  actions.appendChild(button('button-primary board-plan-gate-approve', 'Approve', 'board.plan-gate-approve', function () {
-    send(card, opts.approve, null, 'approve');
-  }, ready && !!opts.approve));
-  actions.appendChild(button('button-surface board-plan-gate-refine', 'Refine…', 'board.plan-gate-refine', function () {
-    openPlanRefineSheet(titles.get(card.session_id) || 'this lane', function (text) {
-      send(card, opts.feedback, text, 'refine');
-    });
-  }, ready && !!opts.feedback));
-  actions.appendChild(button('button-surface board-plan-gate-stop', 'Stop', 'board.plan-gate-stop', function () {
-    send(card, opts.feedback, STOP_NOTE, 'stop');
-  }, ready && !!opts.feedback));
+  actions.appendChild(gateButton('button-primary board-plan-gate-approve', 'Approve', {
+    track: 'board.plan-gate-approve', enabled: ready && !!opts.approve,
+    onClick: function () {
+      send(card, opts.approve, null, 'approve');
+    },
+  }));
+  actions.appendChild(gateButton('button-surface board-plan-gate-refine', 'Refine…', {
+    track: 'board.plan-gate-refine', enabled: ready && !!opts.feedback,
+    onClick: function () {
+      openPlanRefineSheet(titles.get(card.session_id) || 'this lane', function (text) {
+        send(card, opts.feedback, text, 'refine');
+      });
+    },
+  }));
+  actions.appendChild(gateButton('button-surface board-plan-gate-stop', 'Stop', {
+    track: 'board.plan-gate-stop', enabled: ready && !!opts.feedback,
+    onClick: function () {
+      send(card, opts.feedback, STOP_NOTE, 'stop');
+    },
+  }));
   root.appendChild(actions);
   const status = el('p', 'board-plan-gate-status', statusText(now, opts));
   status.setAttribute('role', 'status');
   root.appendChild(status);
   if (now.state === PlanGateState.LOCKED) {
-    root.appendChild(button('button-tint board-plan-gate-unlock', 'Show plan', 'board.plan-gate-unlock', function () {
-      refresh(card, true);
-    }, true));
+    root.appendChild(gateButton('button-tint board-plan-gate-unlock', 'Show plan', {
+      track: 'board.plan-gate-unlock', enabled: true,
+      onClick: function () {
+        refresh(card, true);
+      },
+    }));
   }
   if (now.state === PlanGateState.UNCONFIRMED || now.state === PlanGateState.FAILED) {
-    root.appendChild(button('button-tint board-plan-gate-retry', 'Retry', 'board.plan-gate-retry', function () {
-      retry(card);
-    }, true));
+    root.appendChild(gateButton('button-tint board-plan-gate-retry', 'Retry', {
+      track: 'board.plan-gate-retry', enabled: true,
+      onClick: function () {
+        retry(card);
+      },
+    }));
   }
   return root;
 }
