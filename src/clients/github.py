@@ -668,21 +668,31 @@ def _clear_back_off() -> None:
         _backoff_until = _backoff_step = 0.0
 
 
-def create_issue(owner: str, repo: str, title: str, body: str) -> str:
-    """File one issue on ``owner/repo`` assigned to the owner; returns its URL.
+def create_issue(owner: str, repo: str, title: str, body: str, labels: Sequence[str] = ()) -> str:
+    """File one issue on ``owner/repo`` assigned to the owner, with ``labels``; returns its URL.
 
     The body travels on stdin (``--body-file -``), so its size and content
-    never meet the Windows command line.
+    never meet the Windows command line. A label the repo lacks fails the
+    create, so nothing is filed half-labelled.
     """
-    out = _run_gh(
-        ["issue", "create", "--repo", f"{owner}/{repo}", "--title", title,
-         "--body-file", "-", "--assignee", "@me"],
-        stdin_text=body,
-    )
+    args = ["issue", "create", "--repo", f"{owner}/{repo}", "--title", title,
+            "--body-file", "-", "--assignee", "@me"]
+    for label in labels:
+        args += ["--label", label]
+    out = _run_gh(args, stdin_text=body)
     lines = [line.strip() for line in out.splitlines() if line.strip()]
     if not lines:
         raise GhError("gh issue create printed no issue URL")
     return lines[-1]
+
+
+_ISSUE_URL_NUMBER = re.compile(r"/issues/(\d+)/?$")
+
+
+def issue_number_from_url(url: str) -> Optional[int]:
+    """The issue number at the end of a ``gh issue create`` URL; ``None`` when it names none."""
+    match = _ISSUE_URL_NUMBER.search(url.strip())
+    return int(match.group(1)) if match else None
 
 
 def issue_body(owner: str, repo: str, number: int) -> str:

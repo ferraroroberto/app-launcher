@@ -537,6 +537,9 @@ async def refresh_github(request: Request) -> Dict[str, Any]:
 # GitHub's own title limit is 256; the body cap keeps a filed issue a work
 # request, well under GitHub's 65,536, rather than a document dump.
 _FILE_TITLE_MAX = 256
+# A fix filed from a Done row follows the fleet's issue-title style.
+_FIX_TITLE_MAX = 72
+_FIX_LABELS = ("bug",)
 _FILE_BODY_MAX = 20_000
 # Appended server-side, so a delegate-filed issue always says where it came from.
 _DELEGATE_FOOTER = (
@@ -549,34 +552,62 @@ _DELEGATE_FOOTER = (
 async def file_issue(request: Request) -> Dict[str, Any]:
     """File a GitHub issue for the chief to triage, without spawning anything.
 
-    Body: ``{"repo": str, "title": str, "body": str}``. The repo must be one
-    in the projects folder, the same lookup ``issues/start`` uses. This is the
-    one write the delegate token may make (:mod:`src.auth.delegate_token`); an
-    issue it files carries a footer saying so.
+    Body: ``{"repo": str, "title": str, "body": str, "proof"?: {"pr": int,
+    "issue": int}}``. The repo must be one in the projects folder, the same
+    lookup ``issues/start`` uses. This is the one write the delegate token may
+    make (:mod:`src.auth.delegate_token`); an issue it files carries a footer
+    saying so.
+
+    ``proof`` names the Done row whose proof doubt this fix answers (File a
+    fix): the title is held to the fleet's 72 characters, the issue is
+    labelled ``bug``, and once it exists the doubt is marked filed and the
+    chief's mailbox gets a ``fix-filed`` event
+    (:func:`board_owner.answer_doubt_with_fix`). A failed filing changes
+    nothing, so the doubt stays open.
     """
     cfg: WebappConfig = request.app.state.webapp_config
     body = await maybe_json(request)
     title = str(body.get("title") or "").strip()
     text = str(body.get("body") or "").strip()
+    delegate = bool(getattr(request.state, "delegate", False))
+    proof = _proof_source(body.get("proof"), delegate)
+    title_max = _FIX_TITLE_MAX if proof else _FILE_TITLE_MAX
     if not title:
         raise HTTPException(status_code=400, detail="title is required")
-    if len(title) > _FILE_TITLE_MAX:
-        raise HTTPException(status_code=400, detail=f"title is over {_FILE_TITLE_MAX} characters")
+    if len(title) > title_max:
+        raise HTTPException(status_code=400, detail=f"title is over {title_max} characters")
     if len(text) > _FILE_BODY_MAX:
         raise HTTPException(status_code=400, detail=f"body is over {_FILE_BODY_MAX} characters")
     entry = _resolve_repo_entry(cfg, str(body.get("repo") or "").strip())
-    delegate = bool(getattr(request.state, "delegate", False))
     if delegate:
         text += _DELEGATE_FOOTER
     try:
         url = await run_on(OUTBOUND,
-            github_client.create_issue, cfg.github_owner, entry.name, title, text
+            github_client.create_issue, cfg.github_owner, entry.name, title, text,
+            _FIX_LABELS if proof else (),
         )
     except github_client.GhError as exc:
         logger.warning(f"⚠️ filing an issue on {entry.name} failed: {exc}")
         raise HTTPException(status_code=502, detail=f"gh could not file the issue: {exc}")
     logger.info(f"✅ issue filed on {entry.name}{' by the delegate token' if delegate else ''}: {url}")
-    return {"repo": entry.name, "url": url}
+    if not proof:
+        return {"repo": entry.name, "url": url}
+    answered = await run_on(BOARD_FILES,
+        board_owner.answer_doubt_with_fix, cfg, entry.name, proof, url, title)
+    return {"repo": entry.name, "url": url, **answered}
+
+
+def _proof_source(raw: Any, delegate: bool) -> Optional[Dict[str, int]]:
+    """``{"pr", "issue"}`` of the Done row a fix answers, or ``None`` for a plain filing."""
+    if raw is None:
+        return None
+    if delegate:
+        raise HTTPException(status_code=403, detail="the delegate token cannot answer a Done row")
+    if not isinstance(raw, dict) or not all(
+        isinstance(raw.get(k), int) and not isinstance(raw.get(k), bool) for k in ("pr", "issue")
+    ):
+        raise HTTPException(status_code=400, detail="proof must carry integer pr and issue")
+    return {"pr": raw["pr"], "issue": raw["issue"]}
 
 
 @router.get("/api/board/sessions/{sid}/exchange")

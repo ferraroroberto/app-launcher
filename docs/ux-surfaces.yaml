@@ -1398,12 +1398,12 @@ surfaces:
       - a Show earlier button that reads one more local day per tap, up to seven
       - Merged overnight and Failed overnight groups at the foot, once the morning card's count opens them
     does:
-      - Open proof shows the proof report; Looks fine clears a judged doubt and remembers the owner's call
+      - Open proof shows the proof report; Looks fine remembers the owner's call on a judged doubt
+      - a row whose doubts are answered, set aside with Looks fine or filed as a fix, leaves the card and stays gone after a reload
     states:
       - "empty: a line saying nothing is closed yet"
       - "judge ok: a check mark and the judge's one sentence"
       - "doubt: each doubt quoted, with Open proof, Looks fine and File a fix"
-      - "looks fine: a doubt the owner set aside, no buttons"
       - "not judged: the reason the judge could not run or read the report, never shown as ok"
     links:
       - to: board.proof-fix-sheet
@@ -1420,6 +1420,9 @@ surfaces:
       - the issue's title and body, pre-filled from the doubts, to edit
       - the body box grows with its text, so the sheet is what scrolls
       - a File the issue button, the only way it files
+    does:
+      - files the issue labelled bug and assigned to the owner, with a title of at most 72 characters, and tells the chief about it
+      - a filing that fails leaves the doubt open and says why
 
   - id: board.drawer
     area: board

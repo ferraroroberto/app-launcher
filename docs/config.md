@@ -167,7 +167,7 @@ It allows exactly three calls, and every other request carrying it gets a 403 th
 
 - `GET /api/board`: the Board snapshot.
 - `GET /api/board/chief-plan`: the chief's plan.
-- `POST /api/board/issues/file` with `{"repo", "title", "body"}`: files a GitHub issue on a repo in the projects folder, assigned to the owner, with a footer saying the delegate token filed it. Nothing is spawned. The fleet chief triages every filed issue before any lane builds it.
+- `POST /api/board/issues/file` with `{"repo", "title", "body"}` (the delegate token may not send the Board's `proof` field, which answers a Done row's doubt): files a GitHub issue on a repo in the projects folder, assigned to the owner, with a footer saying the delegate token filed it. Nothing is spawned. The fleet chief triages every filed issue before any lane builds it.
 
 It is off until **Turn on** in Settings → API tokens shows its value once. **Regenerate** replaces it and the old value stops at once; **Turn off** removes it. A wrong or turned-off value gets the ordinary 401. Loopback callers and the main token behave as they would without it. Every request made with it goes to `webapp/auth.log` with its method, path and outcome, never the token. It narrows only a gate that is on: with `auth_token` empty and no `api_tokens`, the API is open to every caller anyway.
 
