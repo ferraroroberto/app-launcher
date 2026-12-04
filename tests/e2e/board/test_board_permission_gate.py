@@ -69,6 +69,7 @@ def _tick_until(page: Page, reads: list, card, text: str) -> None:
     expect(card).to_contain_text(text)
 
 
+@pytest.mark.iphone
 def test_permission_card_allows_once_and_waits_for_the_prompt_to_go(
     authed_page: Page, base_url: str
 ) -> None:
