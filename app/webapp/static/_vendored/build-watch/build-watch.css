@@ -8,6 +8,11 @@
  * out its text and two buttons and lifts it one toast-height above where a
  * routine toast lands, so a toast never covers it. `.toast.build-prompt`
  * outranks toast.css's `.toast` whatever the link order.
+ *
+ * Unlike a routine toast, this one stays until it is acted on, so its fill is
+ * the glass tint laid over the page ground instead of over the page: text
+ * behind a translucent fill shows as a ghost fragment in the gaps between the
+ * prompt's own text and buttons. A real error keeps toast.css's own opaque fill.
  */
 
 .toast.build-prompt {
@@ -20,6 +25,10 @@
   );
   padding: 6px 6px 6px 18px;
   text-wrap: pretty;
+}
+
+.toast.build-prompt:not(.error) {
+  background: linear-gradient(var(--tabbar-bg), var(--tabbar-bg)), var(--bg);
 }
 
 /* `hidden` must still win over the flex display. */

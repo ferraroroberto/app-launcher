@@ -112,6 +112,9 @@ def test_stage_verdict(tmp_path, name: str, files: dict[str, str], code: int, ex
         shutil.copy2(REPO_ROOT / "scripts" / "runtime_write_resolve.py", tmp_path / "scripts")
     if name == "request_budget":
         shutil.copy2(REPO_ROOT / "scripts" / "request_budget_scan.py", tmp_path / "scripts")
+    if name == "doc_refs":
+        (tmp_path / "scripts" / "doc_refs").mkdir()
+        shutil.copy2(REPO_ROOT / "scripts" / "doc_refs" / "doc_refs_trees.py", tmp_path / "scripts" / "doc_refs")
     files = {f".ratchets/{name.replace('_', '-')}.json": '{"version": 1, "entries": []}\n', **files}
     files[".fleet.toml"] = files.get(".fleet.toml", "") + f"[{name}_ratchet]\nenabled = true\n{_EXTRA_KEYS.get(name, '')}"
     for path, text in files.items():

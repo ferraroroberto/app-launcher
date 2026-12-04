@@ -7,7 +7,7 @@ Tells a page that stayed open across a deploy that the server now runs a newer b
 | File | Role |
 | --- | --- |
 | `build-watch.js` | `initBuildWatch(opts?)` plus the pure decisions it runs on: `verdict(boot, live)`, `shouldCheck(now, lastOk, throttle)`, `stampOf(url)`, and the `CHECK_THROTTLE_MS` / `CHECK_INTERVAL_MS` cadence. |
-| `build-watch.css` | Lays the prompt out on the vendored `toast`'s glass and lifts it one toast-height above where a routine toast lands. |
+| `build-watch.css` | Lays the prompt out on the vendored `toast`'s glass, laid over the page ground so nothing behind it shows through, and lifts it one toast-height above where a routine toast lands. |
 
 ## Contract
 
