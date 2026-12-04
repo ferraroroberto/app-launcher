@@ -123,7 +123,7 @@ function jobRow(job, onChanged) {
   const s = STATES[job.state] || STATES.received;
   const words = jobText(job);
   const li = el('li', 'answer-job');
-  li.dataset.state = job.state;
+  li.dataset.delivery = job.state;
   li.dataset.key = job.key;
   const glyph = el('span', 'answer-job-glyph');
   glyph.setAttribute('aria-hidden', 'true');

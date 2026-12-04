@@ -105,7 +105,7 @@ def test_plan_card_answers_a_lane_and_waits_for_the_pickup(
 
     lanes = page.locator('.board-list[data-col="your_turn"]')
     card = lanes.locator('li[data-session-id="s-plan"] [data-surface="board.plan-gate"]')
-    expect(card).to_have_attribute("data-state", "ready")
+    expect(card).to_have_attribute("data-delivery", "ready")
     expect(card).to_contain_text("Plan ready")
     expect(card).to_contain_text("sonnet")
     expect(card.locator(".board-plan-gate-steps li")).to_have_text([
@@ -130,23 +130,23 @@ def test_plan_card_answers_a_lane_and_waits_for_the_pickup(
     card.get_by_role("button", name="Approve").click()
     wait_until(page, lambda: len(answers) == 1, "the approve send")
     assert answers[0] == {"option": 1, "label": "Yes, and switch to bypass permissions", "feedback": None}
-    expect(card).to_have_attribute("data-state", "sent")
+    expect(card).to_have_attribute("data-delivery", "sent")
     current["picker"] = dict(_GONE)
     _tick_until(page, reads, card, "Approved, lane building")
-    expect(card).to_have_attribute("data-state", "confirmed")
+    expect(card).to_have_attribute("data-delivery", "confirmed")
 
     # The lane's next plan: Stop goes through the feedback field, and a picker
     # that stays up is never read as taken; Retry reads the screen afresh.
     current["picker"] = dict(_SHOWING)
     _fake_clock.advance(page, 8000)
-    expect(card).to_have_attribute("data-state", "ready")
+    expect(card).to_have_attribute("data-delivery", "ready")
     card.get_by_role("button", name="Stop").click()
     wait_until(page, lambda: len(answers) == 2, "the stop send")
     assert answers[1]["option"] == 3 and "Do not proceed" in answers[1]["feedback"]
     _tick_until(page, reads, card, "Not confirmed")
-    expect(card).to_have_attribute("data-state", "unconfirmed")
+    expect(card).to_have_attribute("data-delivery", "unconfirmed")
     card.get_by_role("button", name="Retry").click()
-    expect(card).to_have_attribute("data-state", "ready")
+    expect(card).to_have_attribute("data-delivery", "ready")
     assert len(answers) == 2
 
     # Refine… sends the note; a send the server refuses keeps its reason on the card.
@@ -158,6 +158,6 @@ def test_plan_card_answers_a_lane_and_waits_for_the_pickup(
     expect(sheet).to_be_hidden()
     wait_until(page, lambda: len(answers) == 3, "the refine send")
     assert answers[2] == {"option": 3, "label": "Tell Claude what to change", "feedback": "split step 3"}
-    expect(card).to_have_attribute("data-state", "failed")
+    expect(card).to_have_attribute("data-delivery", "failed")
     expect(card).to_contain_text("options changed")
     expect(card.get_by_role("button", name="Retry")).to_be_visible()

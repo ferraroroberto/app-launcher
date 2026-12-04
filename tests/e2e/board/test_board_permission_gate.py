@@ -86,7 +86,7 @@ def test_permission_card_allows_once_and_waits_for_the_prompt_to_go(
 
     lanes = page.locator('.board-list[data-col="your_turn"]')
     card = lanes.locator('li[data-session-id="s-perm"] [data-surface="board.permission-gate"]')
-    expect(card).to_have_attribute("data-state", "ready")
+    expect(card).to_have_attribute("data-delivery", "ready")
     expect(card).to_contain_text("permission")
     expect(card).to_contain_text("Your session")
     expect(card.locator(".board-permission-gate-text")).to_have_text(_TEXT)
@@ -120,23 +120,23 @@ def test_permission_card_allows_once_and_waits_for_the_prompt_to_go(
     wait_until(page, lambda: len(answers) == 1, "the allow send")
     assert answers[0] == {"answer": "allow", "option": 1, "label": "Yes",
                           "title": "Bash command", "text": _TEXT}
-    expect(card).to_have_attribute("data-state", "sent")
+    expect(card).to_have_attribute("data-delivery", "sent")
     current["prompt"] = dict(_GONE)
     _tick_until(page, reads, card, "Allowed once")
-    expect(card).to_have_attribute("data-state", "confirmed")
+    expect(card).to_have_attribute("data-delivery", "confirmed")
 
     # The next prompt: a Deny the server refuses keeps its reason, with Retry.
     current["prompt"] = dict(_SHOWING)
     current["answer"] = (409, {"detail": "The prompt changed on the terminal: nothing was sent, check it again"})
     _fake_clock.advance(page, 8000)
-    expect(card).to_have_attribute("data-state", "ready")
+    expect(card).to_have_attribute("data-delivery", "ready")
     card.get_by_role("button", name="Deny").click()
     wait_until(page, lambda: len(answers) == 2, "the deny send")
     assert answers[1]["answer"] == "deny" and answers[1]["option"] == 2
-    expect(card).to_have_attribute("data-state", "failed")
+    expect(card).to_have_attribute("data-delivery", "failed")
     expect(card).to_contain_text("The prompt changed")
     card.get_by_role("button", name="Retry").click()
-    expect(card).to_have_attribute("data-state", "ready")
+    expect(card).to_have_attribute("data-delivery", "ready")
     assert len(answers) == 2
 
     # Open session opens the session's drawer.

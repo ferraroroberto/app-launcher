@@ -157,7 +157,7 @@ function stepsEls(body) {
 function build(card, g, now) {
   const root = el('div', 'board-plan-gate');
   root.dataset.surface = 'board.plan-gate';
-  root.dataset.state = now.state;
+  root.dataset.delivery = now.state;
   root.appendChild(headEl(card));
   stepsEls(g.body).forEach(function (n) { root.appendChild(n); });
   const ready = now.state === PlanGateState.READY;
