@@ -780,7 +780,11 @@ time_budget_s         = 1200
 # 2026-12-04: 670 -> 671, one node (one test, chromium only) for tests/e2e/board/test_board_digest.py: the morning
 # digest card has its own payload section and read route, so no existing Board test shares its setup; its counts,
 # their lists, Answer, the unread source and both ways of reading it ride that one node.
-test_budget = 671
+# 2026-12-04: 671 -> 672, one node (one test, chromium only) for tests/e2e/board/test_board_plan_gate.py: the plan
+# card reads and answers through its own picker routes on a jumped clock, which no existing Board test shares; the
+# steps, Read in full, the detached card, Approve's confirmation, Stop left unconfirmed with Retry and a refused
+# Refine all ride that one node.
+test_budget = 672
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
@@ -1420,6 +1424,12 @@ name   = "board-attention-state-ui"
 module = "app/webapp/static/board/attention-state.js"
 type   = "AttentionState"
 derive = "attentionState"
+
+[[state_machines]]
+name   = "board-plan-gate-ui"
+module = "app/webapp/static/board/plan-gate-state.js"
+type   = "PlanGateState"
+derive = "readState"
 
 [[state_machines]]
 name   = "inspiration-login-state"

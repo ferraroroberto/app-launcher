@@ -345,7 +345,7 @@ def test_waiting_card_reads_its_exchange_tail_once(tmp_path: Path, monkeypatch):
     row = _state_row("E:/x/y", status="needs-you", updated_min_ago=10)
     row["transcript_path"] = _transcript_file(tmp_path, stamp_time, content)
     cards = board.merge_sessions([_live("aaa", "E:/x/y", 30)], {"t": row}, now=NOW)
-    assert cards[0]["status"] == "awaiting-decision"
+    assert (cards[0]["status"], cards[0]["decision"]) == ("awaiting-decision", "question")
     assert len(reads) == 1, f"expected one shared exchange-tail read, got {len(reads)}"
 
 
@@ -373,7 +373,22 @@ def test_refine_pending_exit_plan_mode_is_awaiting_decision(tmp_path: Path):
     row = _state_row("E:/x/y", status="needs-you", updated_min_ago=10)
     row["transcript_path"] = _transcript_file(tmp_path, stamp_time, content)
     cards = board.merge_sessions([_live("aaa", "E:/x/y", 30)], {"t": row}, now=NOW)
-    assert cards[0]["status"] == "awaiting-decision"
+    assert (cards[0]["status"], cards[0]["decision"]) == ("awaiting-decision", "plan")
+
+
+@pytest.mark.parametrize("kind,agent,want", [
+    ("remote", "claude", "plan"), ("pty", "codex", None),
+])
+def test_decision_kind_from_the_transcript(tmp_path: Path, kind, agent, want):
+    """A detached session has no screen, so its pending ExitPlanMode alone
+    makes it a plan card; another agent's picker is not one the Board reads."""
+    stamp_time = NOW - timedelta(minutes=10)
+    content = _tool_use_line(stamp_time, "toolu_p1", "ExitPlanMode") + "\n"
+    row = _state_row("E:/x/y", status="needs-you", updated_min_ago=10)
+    row["transcript_path"] = _transcript_file(tmp_path, stamp_time, content)
+    live = _live("aaa", "E:/x/y", 30, kind=kind, agent=agent)
+    cards = board.merge_sessions([live], {"t": row}, now=NOW)
+    assert cards[0]["decision"] == want
 
 
 # ------------------------------------------ plan picker on screen (#1203)
@@ -428,7 +443,7 @@ def test_plan_picker_on_screen_is_awaiting_decision_without_the_call_on_disk(
     show("aaa")
     live = _live("aaa", "E:/x/y", 30, rows=40, cols=60)
     cards = board.merge_sessions([live], {"t": _clean_stop_row(tmp_path)}, now=NOW)
-    assert cards[0]["status"] == "awaiting-decision"
+    assert (cards[0]["status"], cards[0]["decision"]) == ("awaiting-decision", "plan")
     columns = board.build_board(cards, {}, [])
     assert [c["session_id"] for c in columns["your_turn"]] == ["aaa"]
 
