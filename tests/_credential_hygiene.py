@@ -138,6 +138,10 @@ HOST_STATE_KEYS = {
     # CI sweep and owner-check list would walk, putting real repo names on the
     # disposable Board.
     "fleet_config_dir": "fleet-config",
+    # A synthetic Life OS folder written per run: the default is the owner's
+    # real sibling checkout, whose skills (and their layout at Large text)
+    # would change what the Life tab shows from one host or day to the next.
+    "life_os_dir": "synthetic-life",
 }
 
 _SYNTHETIC_SEVEN_DAY_PCT = 12
@@ -163,6 +167,34 @@ def _write_synthetic_rate_limits(path: Path) -> None:
     path.write_text(json.dumps(payload), encoding="utf-8")
 
 
+# Fictional skills for the synthetic Life OS folder: one with a captured
+# conversation (its row shows when it was last used) and one without.
+_SYNTHETIC_SKILLS = {
+    "garden-notes": "Plan the vegetable beds and log what grew.",
+    "reading-list": "Keep the list of books to read next.",
+}
+
+
+def _write_synthetic_life_os(root: Path) -> None:
+    """A Life OS checkout holding only :data:`_SYNTHETIC_SKILLS`, never host data."""
+    for skill_id, description in _SYNTHETIC_SKILLS.items():
+        skill = root / ".claude" / "skills" / skill_id
+        skill.mkdir(parents=True, exist_ok=True)
+        (skill / "SKILL.md").write_text(
+            f"---\nname: {skill_id}\ndescription: {description}\n---\n# {skill_id}\n",
+            encoding="utf-8",
+        )
+    conversations = root / ".claude" / "skills" / "garden-notes" / "conversations"
+    conversations.mkdir(exist_ok=True)
+    capture = "2026-08-01-0900-tomato-beds.md"
+    (conversations / capture).write_text("tomato beds", encoding="utf-8")
+    (conversations / "index.json").write_text(json.dumps([{
+        "skill": "garden-notes", "file": capture, "date": "2026-08-01",
+        "slug": "tomato-beds", "turns": 3, "sid": "", "agent": "claude",
+        "topic": "tomato beds",
+    }]), encoding="utf-8")
+
+
 def disposable_webapp_config(token: str, state_dir: Path) -> dict:
     """The gate webapp's config: ``token`` as its ``auth_token`` and nothing from the live file.
 
@@ -171,19 +203,21 @@ def disposable_webapp_config(token: str, state_dir: Path) -> dict:
     can leak. The webapp overlays every other default itself, which is also what
     CI's clean checkout runs against.
 
-    Every :data:`HOST_STATE_KEYS` entry is pinned under ``state_dir``: only the
-    rate-limits file exists, holding a fixed synthetic payload; the rest are
-    absent, which the webapp reads as "nothing there yet". ``state_dir`` must be
-    a temp folder the caller owns.
+    Every :data:`HOST_STATE_KEYS` entry is pinned under ``state_dir``: the
+    rate-limits file holds a fixed synthetic payload and the Life OS folder
+    fictional skills; the rest are absent, which the webapp reads as "nothing
+    there yet". No skill pack is configured. ``state_dir`` must be a temp
+    folder the caller owns.
     """
     # A disposable webapp must never write to the live task-os: with no URL,
     # its Screen time Send answers "not set up" instead.
-    raw: dict = {"auth_token": token, "task_os_url": ""}
+    raw: dict = {"auth_token": token, "task_os_url": "", "life_os_packs": []}
     for key, relative in HOST_STATE_KEYS.items():
         raw[key] = str(state_dir / relative)
     rate_limits = Path(raw["rate_limits_file"])
     rate_limits.parent.mkdir(parents=True, exist_ok=True)
     _write_synthetic_rate_limits(rate_limits)
+    _write_synthetic_life_os(Path(raw["life_os_dir"]))
     return raw
 
 
