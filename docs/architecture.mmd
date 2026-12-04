@@ -72,6 +72,8 @@ request stats: src/request_timing.py (vendored), src/request_health"]
       R_SCREEN["session_screen.py — /api/claude-code/sessions/{sid}/answer, plan-picker,
 resume, context, model
 reads the PTY screen + types keystrokes (#1424)"]
+      R_PERMISSION["session_permission/ — /api/claude-code/sessions/{sid}/permission-prompt, permission-answer
+the Board's permission card: the same screen read, owner's sessions only"]
       R_DESKTOP["desktop_screen.py — /api/screen/monitors, WS /api/screen/ws\nthe PC desktop, live, passkey-gated (#1520)\n+ click / drag / scroll / type on the same socket (#1521)"]
       R_JOBS["jobs.py + jobs_run_store_routes.py\n+ jobs_webhook_routes.py\n+ jobs_outbox_routes.py (Job-sent files)\n/api/jobs/* (Jobs tab)"]
       R_LIFEOS["life_os.py — /api/life-os/* (Life OS tab) launch\n+ life_os_conversations.py (history index/relaunch)
@@ -229,6 +231,7 @@ one machine-critical chief mailbox event per incident"]
   SESSPEEK --> SESSOUTBOX
   R_TRANSCRIPT --> SESSAUTO
   R_SCREEN --> SESSCLIENT
+  R_PERMISSION --> R_SCREEN
   R_JOBS --> JOBSFACADE
   RUNJOBCMD --> JOBSFACADE
   RUNJOBCMD --> NOTIFY

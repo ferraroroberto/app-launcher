@@ -76,6 +76,7 @@ import {
 import { openOwnerAnswersAt, renderChiefPlan } from './board/chief-plan.js';
 import { ownerNeedsCount, renderOwnerChecks } from './board/owner-checks.js';
 import { placePlanGate, planGateEl, prunePlanGates } from './board/plan-gate.js';
+import { permissionGateEl, prunePermissionGates } from './board/permission-gate.js';
 import { doneEarlierLoaded, renderDoneEarlier } from './board/done-earlier.js';
 import { doneActions, proofGapChips } from './board/proof-chip.js';
 import { withVerdict } from './board/proof-verdict.js';
@@ -227,8 +228,9 @@ function renderSessionCard(card, openItem) {
   if (isChannelSession(card)) li.classList.add('board-item-channel');
   if (!card.session_id) return li;
   li.dataset.sessionId = card.session_id;
-  // A lane waiting on its plan gate carries the plan under its row.
-  const plan = planGateEl(card, title);
+  // A lane waiting on its plan gate carries the plan under its row; one of
+  // the owner's sessions stopped on a permission prompt carries that prompt.
+  const plan = planGateEl(card, title) || permissionGateEl(card, title);
   // The main button is a disclosure for the drawer (WAI-ARIA
   // disclosure pattern): every render rebuilds it, so its state is set here,
   // and a kept drawer's fresh button below carries it too.
@@ -802,6 +804,7 @@ export function renderBoard() {
 
   revealDrawerSection(visible, expandedCard);
   prunePlanGates(visible.your_turn.concat(visible.claude_turn));
+  prunePermissionGates(visible.your_turn.concat(visible.claude_turn));
   const owner = renderOwnerChecks(body, openOwnerAnswersAt);
   COLUMNS.forEach(function (col) {
     renderLane(col, visible[col.key], openItem, body, ghLoaded, liveRead,

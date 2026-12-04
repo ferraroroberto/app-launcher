@@ -194,6 +194,7 @@ async def test_board_cards_carry_the_same_provider_link_as_the_coding_tab(
                     fleet_config_dir=str(tmp_path / "fleet-config"),
                     projects_dir="",
                     chief_plan_file=str(tmp_path / "chief-plan.json"),
+                    chief_managed_file=str(tmp_path / "chief-managed.json"),
                     copilot_web_url_prefix="",
                 )
             )

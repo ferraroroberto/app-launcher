@@ -65,6 +65,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import Response
 
+from app.webapp.chief_fallback import managed_sids
 from app.webapp.hot_poll import BuildSteps, hot_poll, session_poll
 from app.webapp.quota_cache import rate_limits_cache, read_quota_lines
 from app.webapp.route_pools import BOARD_FILES, OUTBOUND, SESSION_HOST, run_on
@@ -92,6 +93,7 @@ from src.board import (
     ci_runs,
     morning_digest,
     owner_checks,
+    owner_sessions,
     proof_judge,
     proof_reports,
     view_refresh,
@@ -296,6 +298,10 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
         live, state["rows"],
         active_issue_repos=board.active_issue_repos(active_issues["rows"], claim_states),
     )
+    # A permission prompt is answered from the Board only on the owner's own
+    # sessions: chief lanes, the chief and channel sessions lose the card.
+    managed = await steps.run("read_chief_managed", managed_sids, Path(cfg.chief_managed_file))
+    owner_sessions.keep_owner_permission_cards(session_cards, managed)
     # The drawer's Rename opens the same Rename / link dialog as the Coding
     # tab, which reads ``web_url`` — without this it said "Not available yet"
     # for a live Claude PTY session the Coding tab linked fine. Same
