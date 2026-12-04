@@ -191,5 +191,16 @@ def leg_phone_terminal_survives_a_pc_browser_joining(
             "\n".join(f"line {i}" for i in range(12))
         )
         _expect_whole(page, "phone with a grown composer")
+
+        # Same device: turned, and shown again while turned, it only pans. Last,
+        # since xterm keeps the short box's scroll area after such a toggle.
+        sent, size = page.evaluate(_SENT), page.viewport_size
+        page.set_viewport_size({"width": size["height"], "height": size["width"]})
+        page.locator("#sessionModeChat").click()
+        page.locator("#sessionModeTerminal").click()
+        for _ in range(2):
+            with page.expect_response(_SESSIONS_URL):
+                pass
+        assert page.evaluate(_SENT) == sent, "a rotation resized the PTY"
     finally:
         pc.close()
