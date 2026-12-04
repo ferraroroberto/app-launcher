@@ -3,7 +3,7 @@
 // card state (static/board/plan-gate-state.js). A read that does not show an
 // answerable picker is never READY, and a detached card is BLOCKED before any
 // read. Prints the declared states for the Python side.
-// Invoked by tests/unit/board/test_plan_gate.py.
+// Invoked by tests/unit/static_ui/test_plan_gate.py.
 
 import assert from 'node:assert/strict';
 
