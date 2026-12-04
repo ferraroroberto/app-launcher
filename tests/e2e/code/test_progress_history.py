@@ -24,8 +24,8 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
-from tests.e2e.fixtures.ui import open_row_menu
-from tests.e2e.fixtures.waits import wait_until
+from tests.e2e.fixtures.ui import open_row_menu, set_page_hidden
+from tests.e2e.fixtures.waits import flush_requests, wait_until
 
 pytestmark = pytest.mark.smoke
 
@@ -222,6 +222,15 @@ def test_refresh_counts_projects_then_ends_in_a_neutral_summary_that_counts_the_
 
     progress.run = _run(done=1)
     _poll(page, lambda: "Checking 2 of 26" in toast.inner_text())
+
+    # A hidden tab (a locked phone) asks nothing; coming back reads at once.
+    set_page_hidden(page, True)
+    flush_requests(page)
+    hidden_at = len(progress.requests)
+    _fake_clock.advance(page, 10_000)
+    assert len(progress.requests) == hidden_at, "the refresh was polled while hidden"
+    set_page_hidden(page, False)
+    wait_until(page, lambda: len(progress.requests) > hidden_at, "the read on return")
     progress.run = _run(done=24)
     _poll(page, lambda: "Checking 25 of 26" in toast.inner_text())
 
