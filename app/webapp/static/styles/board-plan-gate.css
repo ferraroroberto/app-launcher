@@ -84,6 +84,9 @@
 /* The permission card (board/permission-gate.js) shares the plan card's
    frame, head, actions and status line; these are its own parts: the "Your
    session" tag and the prompt shown word for word. */
+/* Its title carries the session's name, which can outgrow a narrow lane:
+   it wraps inside the card instead of running past its edge. */
+.board-permission-gate .board-plan-gate-title { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .board-permission-gate-tag {
   flex: none;
   padding: 0 6px;
