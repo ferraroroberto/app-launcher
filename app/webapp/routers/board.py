@@ -549,34 +549,46 @@ _DELEGATE_FOOTER = (
 async def file_issue(request: Request) -> Dict[str, Any]:
     """File a GitHub issue for the chief to triage, without spawning anything.
 
-    Body: ``{"repo": str, "title": str, "body": str}``. The repo must be one
-    in the projects folder, the same lookup ``issues/start`` uses. This is the
-    one write the delegate token may make (:mod:`src.auth.delegate_token`); an
-    issue it files carries a footer saying so.
+    Body: ``{"repo": str, "title": str, "body": str, "proof"?: {"pr": int,
+    "issue": int}}``. The repo must be one in the projects folder, the same
+    lookup ``issues/start`` uses. This is the one write the delegate token may
+    make (:mod:`src.auth.delegate_token`); an issue it files carries a footer
+    saying so.
+
+    ``proof`` names the Done row whose doubt this fix answers: see
+    :func:`board_owner.proof_source` and :func:`board_owner.answer_doubt_with_fix`.
+    A failed filing changes nothing, so the doubt stays open.
     """
     cfg: WebappConfig = request.app.state.webapp_config
     body = await maybe_json(request)
     title = str(body.get("title") or "").strip()
     text = str(body.get("body") or "").strip()
+    delegate = bool(getattr(request.state, "delegate", False))
+    proof = board_owner.proof_source(body.get("proof"), delegate)
+    title_max = board_owner.FIX_TITLE_MAX if proof else _FILE_TITLE_MAX
     if not title:
         raise HTTPException(status_code=400, detail="title is required")
-    if len(title) > _FILE_TITLE_MAX:
-        raise HTTPException(status_code=400, detail=f"title is over {_FILE_TITLE_MAX} characters")
+    if len(title) > title_max:
+        raise HTTPException(status_code=400, detail=f"title is over {title_max} characters")
     if len(text) > _FILE_BODY_MAX:
         raise HTTPException(status_code=400, detail=f"body is over {_FILE_BODY_MAX} characters")
     entry = _resolve_repo_entry(cfg, str(body.get("repo") or "").strip())
-    delegate = bool(getattr(request.state, "delegate", False))
     if delegate:
         text += _DELEGATE_FOOTER
     try:
         url = await run_on(OUTBOUND,
-            github_client.create_issue, cfg.github_owner, entry.name, title, text
+            github_client.create_issue, cfg.github_owner, entry.name, title, text,
+            board_owner.FIX_LABELS if proof else (),
         )
     except github_client.GhError as exc:
         logger.warning(f"⚠️ filing an issue on {entry.name} failed: {exc}")
         raise HTTPException(status_code=502, detail=f"gh could not file the issue: {exc}")
     logger.info(f"✅ issue filed on {entry.name}{' by the delegate token' if delegate else ''}: {url}")
-    return {"repo": entry.name, "url": url}
+    if not proof:
+        return {"repo": entry.name, "url": url}
+    answered = await run_on(BOARD_FILES,
+        board_owner.answer_doubt_with_fix, cfg, entry.name, proof, url, title)
+    return {"repo": entry.name, "url": url, **answered}
 
 
 @router.get("/api/board/sessions/{sid}/exchange")

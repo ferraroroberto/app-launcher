@@ -86,7 +86,7 @@ def gated(webapp_client, monkeypatch):
     )
     filed: list = []
 
-    def fake_create(owner, repo, title, body):
+    def fake_create(owner, repo, title, body, labels=()):
         filed.append({"owner": owner, "repo": repo, "title": title, "body": body})
         return f"https://github.com/{owner}/{repo}/issues/1"
 
@@ -220,6 +220,7 @@ class TestFileIssue:
         ({"repo": "myrepo", "title": "x" * 257}, 400),
         ({"repo": "myrepo", "title": "ok", "body": "x" * 20_001}, 400),
         ({"repo": "not-a-repo", "title": "ok"}, 404),
+        ({"repo": "myrepo", "title": "ok", "proof": {"pr": 1, "issue": 2}}, 403),
     ])
     def test_refuses_bad_input(self, gated, body, status):
         app, _main, raw, filed = gated

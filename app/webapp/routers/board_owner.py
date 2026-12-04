@@ -12,6 +12,8 @@
                               that never showed up in the chief's chat
     POST /api/board/proof/{repo}/{pr}/accept → the owner's "Looks fine" on the
                               proof judge's doubt on a Done row
+    (File a fix on that doubt files through ``POST /api/board/issues/file``,
+    which then calls :func:`answer_doubt_with_fix` here.)
 
 The list itself rides ``GET /api/board`` as its ``owner_checks`` section, read
 from :mod:`src.board.owner_checks`'s cache, and the sent answers as its
@@ -61,6 +63,7 @@ from src.board import (
     proof_verdicts,
 )
 from src.chief import answers as chief_answers
+from src.chief import fix_filed
 from src.chief import identity as chief_identity
 from src.clients import github as github_client
 from src.clients import session as session_client
@@ -469,6 +472,53 @@ async def accept_proof_doubt(repo: str, pr: int) -> Dict[str, Any]:
     if row is None:
         raise HTTPException(status_code=404, detail="no judged doubt for that PR")
     return {"repo": repo, "pr": pr, "verdict": proof_verdicts.public(row)}
+
+# A fix filed from a Done row follows the fleet's issue-title style and type label.
+FIX_TITLE_MAX = 72
+FIX_LABELS = ("bug",)
+
+
+def proof_source(raw: Any, delegate: bool) -> Optional[Dict[str, int]]:
+    """``{"pr", "issue"}`` of the Done row a File a fix answers, or ``None`` for a plain filing.
+
+    With one, ``POST /api/board/issues/file`` holds the title to
+    :data:`FIX_TITLE_MAX` and labels the issue :data:`FIX_LABELS`. The
+    delegate token may file but never answer a Done row.
+    """
+    if raw is None:
+        return None
+    if delegate:
+        raise HTTPException(status_code=403, detail="the delegate token cannot answer a Done row")
+    if not isinstance(raw, dict) or not all(
+        isinstance(raw.get(k), int) and not isinstance(raw.get(k), bool) for k in ("pr", "issue")
+    ):
+        raise HTTPException(status_code=400, detail="proof must carry integer pr and issue")
+    return {"pr": raw["pr"], "issue": raw["issue"]}
+
+
+def answer_doubt_with_fix(cfg: WebappConfig, repo: str, proof: Dict[str, int],
+                          url: str, title: str) -> Dict[str, Any]:
+    """After File a fix filed ``url``: mark the doubt answered and tell the chief.
+
+    Runs off the loop, once the issue exists. ``recorded`` false means the row
+    still asks (no doubt on file, the URL named no issue, or the write
+    failed); ``chief`` is :mod:`src.chief.fix_filed`'s outcome, ``unknown``
+    when there was no issue number to name.
+    """
+    number = github_client.issue_number_from_url(url)
+    if number is None:
+        logger.warning("⚠️ filed fix %s names no issue number: the doubt stays open", url)
+        return {"number": None, "recorded": False, "chief": "unknown"}
+    ref = f"{repo}#{number}"
+    try:
+        recorded = proof_verdicts.record_filed(repo, proof["pr"], ref, url) is not None
+    except OSError as exc:
+        logger.warning("⚠️ filed fix %s not recorded on %s#%s: %s", ref, repo, proof["pr"], exc)
+        recorded = False
+    source = {"repo": repo, "issue": proof["issue"], "pr": proof["pr"]}
+    chief = fix_filed.publish_fix_filed(Path(cfg.chief_inbox_dir), repo, number, url, title, source)
+    return {"number": number, "recorded": recorded, "chief": chief}
+
 
 @router.post("/api/board/digest/read")
 async def post_digest_read() -> Dict[str, Any]:

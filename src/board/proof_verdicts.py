@@ -8,8 +8,11 @@ report store (``<repo>/.proof``) stays read-only: verdicts live here, in
 A verdict's ``state`` is one of:
 
 * ``ok``: every criterion met and no doubt;
-* ``doubt``: the judge raised at least one doubt, quoted in ``doubts``; the
-  owner's "Looks fine" sets ``accepted_at`` and the card stops asking;
+* ``doubt``: the judge raised at least one doubt, quoted in ``doubts``. The
+  owner answers them on the Done card: "Looks fine" sets ``accepted_at``, and
+  "File a fix" sets ``filed`` (``{ref, url, at}``) once the issue is filed.
+  Either is an outcome for every doubt on the row, so a handled row leaves
+  the Board (:func:`attach`) and does not come back;
 * ``not_judged``: the judge could not run or could not read what it needed;
   ``reason`` says which. Never shown as a pass. It is tried again after
   :data:`RETRY_AFTER_S`, at most :data:`MAX_ATTEMPTS` times in all.
@@ -51,7 +54,7 @@ MAX_ATTEMPTS = 3
 # What the Board shows of a verdict; ``attempts`` and the stamps stay server-side.
 _PUBLIC = (
     "state", "reason", "summary", "doubts", "criteria_met", "criteria_total",
-    "shots", "matrix", "gate", "additions", "deletions", "accepted_at", "issue",
+    "shots", "matrix", "gate", "additions", "deletions", "accepted_at", "filed", "issue",
 )
 
 _lock = threading.Lock()
@@ -151,19 +154,49 @@ def accept(repo: str, pr: int, path: Optional[Path] = None) -> Optional[Dict[str
     return found or None
 
 
+def record_filed(repo: str, pr: int, ref: str, url: str,
+                 path: Optional[Path] = None) -> Optional[Dict[str, Any]]:
+    """The owner filed a fix for the doubt as ``ref``: remembered; ``None`` when there is no doubt."""
+    found: Dict[str, Any] = {}
+
+    def mutate(rows: Dict[str, Any]) -> None:
+        row = rows.get(key(repo, pr))
+        if not isinstance(row, dict) or row.get("state") != DOUBT:
+            return
+        row["filed"] = {"ref": ref, "url": url, "at": _now_iso()}
+        found.update(row)
+
+    _write(mutate, path)
+    if found:
+        logger.info("✅ proof verdict %s: fix filed as %s", key(repo, pr), ref)
+    return found or None
+
+
+def handled(row: Dict[str, Any]) -> bool:
+    """A doubt the owner has answered, set aside or filed: its row stops showing."""
+    return row.get("state") == DOUBT and bool(row.get("accepted_at") or row.get("filed"))
+
+
 def public(row: Dict[str, Any]) -> Dict[str, Any]:
     return {k: row.get(k) for k in _PUBLIC if k in row}
 
 
 def attach(cards: List[Dict[str, Any]], path: Optional[Path] = None) -> List[Dict[str, Any]]:
-    """Give each Done card with a stored proof its verdict, when one is on file."""
+    """Give each Done card with a stored proof its verdict, when one is on file.
+
+    A card whose doubt the owner has handled is left out: the list returned is
+    the one to show.
+    """
     rows = None
+    shown = []
     for card in cards:
-        if card.get("proof") != "available" or not isinstance(card.get("proof_pr"), int):
-            continue
-        if rows is None:
-            rows = read_all(path)
-        row = rows.get(key(str(card.get("repo") or ""), card["proof_pr"]))
-        if isinstance(row, dict) and row.get("state") in STATES:
-            card["verdict"] = public(row)
-    return cards
+        if card.get("proof") == "available" and isinstance(card.get("proof_pr"), int):
+            if rows is None:
+                rows = read_all(path)
+            row = rows.get(key(str(card.get("repo") or ""), card["proof_pr"]))
+            if isinstance(row, dict) and row.get("state") in STATES:
+                if handled(row):
+                    continue
+                card["verdict"] = public(row)
+        shown.append(card)
+    return shown

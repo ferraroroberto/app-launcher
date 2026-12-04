@@ -5,9 +5,11 @@
  * States, from card.verdict.state:
  *   ok          "Judge ok" and the judge's one sentence;
  *   doubt       "Judge: N doubts", each quoted, with Open proof, Looks fine
- *               (records the owner's call; the row stops asking) and File a fix
- *               (opens the sheet below, pre-filled; nothing is filed until
- *               its File the issue is tapped);
+ *               (records the owner's call) and File a fix (opens the sheet
+ *               below, pre-filled; nothing is filed until its File the issue
+ *               is tapped, and the server then tells the chief). Either answer
+ *               is an outcome for every doubt, so the row leaves the Board;
+ *               the server leaves it out of every later poll too;
  *   not_judged  "Not judged" and why. Never shown as a pass.
  * A row with no stored proof has no verdict ("no proof" is proof-chip.js's).
  */
@@ -19,7 +21,8 @@ import { plural } from '../shared/format.js';
 import { terminalJsonApi } from '../webauthn.js';
 import { openProof } from './proof-chip.js';
 
-const TITLE_MAX = 256;
+// The fleet's issue-title style: `<Area>: <description>`, at most 72 characters.
+const TITLE_MAX = 72;
 
 export function verdictFacts(v) {
   const facts = [];
@@ -37,9 +40,6 @@ export function verdictFacts(v) {
 export function verdictHead(v) {
   const doubts = (v.doubts || []).length;
   if (v.state === 'ok') return ['circle-check', 'success', 'Judge ok'];
-  if (v.state === 'doubt' && v.accepted_at) {
-    return ['circle-check', 'neutral', 'Looks fine, your call (' + plural(doubts, 'doubt', 'doubts') + ' set aside)'];
-  }
   if (v.state === 'doubt') return ['triangle-alert', 'attention', 'Judge: ' + plural(doubts, 'doubt', 'doubts')];
   return ['circle-help', 'neutral', 'Not judged'];
 }
@@ -58,15 +58,20 @@ function verdictButton(label, cls, onClick, opts) {
   return btn;
 }
 
+// An answered row leaves at once; the next poll no longer carries it.
+function dropRow(block) {
+  const row = block.closest('li');
+  (row || block).remove();
+}
+
 async function looksFine(card, btn, block) {
   btn.disabled = true;
   try {
-    const res = await terminalJsonApi(
+    await terminalJsonApi(
       '/api/board/proof/' + encodeURIComponent(card.repo) + '/' + encodeURIComponent(card.proof_pr) + '/accept',
       { method: 'POST' },
     );
-    card.verdict = res.verdict;
-    block.replaceWith(verdictBlock(card));
+    dropRow(block);
   } catch (exc) {
     apiFailToast('Could not save "looks fine"', exc);
     btn.disabled = false;
@@ -93,7 +98,7 @@ export function verdictBlock(card) {
   } else if (v.summary) {
     block.appendChild(quote(v.summary));
   }
-  if (v.state === 'doubt' && !v.accepted_at) {
+  if (v.state === 'doubt') {
     const actions = el('div', 'board-verdict-actions');
     actions.append(
       verdictButton('Open proof', 'button-tint',
@@ -101,7 +106,7 @@ export function verdictBlock(card) {
       verdictButton('Looks fine', 'button-tint',
         function (btn) { looksFine(card, btn, block); }, { track: 'board.verdict-looks-fine' }),
       verdictButton('File a fix', 'button-ghost',
-        function () { openFixSheet(card); }, { track: 'board.verdict-file-fix' }),
+        function () { openFixSheet(card, block); }, { track: 'board.verdict-file-fix' }),
     );
     block.appendChild(actions);
   }
@@ -118,12 +123,22 @@ export function withVerdict(li, card) {
   return li;
 }
 
-// The pre-filled issue: the doubts quoted, where the proof is. Edited before filing.
+// `<text>` cut at a word to fit `max` characters, with an ellipsis when cut.
+function fitTitle(text, max) {
+  if (text.length <= max) return text;
+  const cut = text.slice(0, max - 1);
+  const space = cut.lastIndexOf(' ');
+  return (space > max / 2 ? cut.slice(0, space) : cut).replace(/[\s,.;:]+$/, '') + '…';
+}
+
+// The pre-filled issue: a short title in the area of the issue the PR closed,
+// the doubts quoted in the body, where the proof is. Edited before filing.
 export function fixDraft(card) {
   const v = card.verdict || {};
   const doubts = v.doubts || [];
   const first = doubts[0] || 'the proof judge raised a doubt';
-  const title = ('Fix: ' + first).slice(0, TITLE_MAX);
+  const area = /^([^:]{1,30}):\s/.exec(card.title || '');
+  const title = fitTitle((area ? area[1] : 'Fix') + ': ' + first, TITLE_MAX);
   const body = [
     'The proof judge raised ' + (doubts.length === 1 ? 'a doubt' : doubts.length + ' doubts') +
       ' on the visual proof of PR #' + card.proof_pr + ', which closed #' + card.number + '.',
@@ -137,6 +152,7 @@ export function fixDraft(card) {
 }
 
 let fixCard = null;
+let fixBlock = null;
 let wired = false;
 
 function byId(id) { return document.getElementById(id); }
@@ -161,10 +177,20 @@ async function fileFix(btn) {
     const res = await jsonApi('/api/board/issues/file', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ repo: fixCard.repo, title: title, body: body }),
+      body: JSON.stringify({
+        repo: fixCard.repo, title: title, body: body,
+        proof: { pr: fixCard.proof_pr, issue: fixCard.number },
+      }),
     });
     byId('proofFixDialog').close();
-    toast('Issue filed on ' + res.repo);
+    const ref = res.number ? res.repo + '#' + res.number : 'on ' + res.repo;
+    if (!res.recorded) {
+      toast('Filed ' + ref + ', but the Board could not mark the doubt');
+    } else {
+      if (fixBlock) dropRow(fixBlock);
+      toast(res.chief === 'sent' ? 'Filed ' + ref + ' and sent to the chief'
+        : 'Filed ' + ref + '; the chief was not told (' + res.chief + ')');
+    }
   } catch (exc) {
     apiFailToast('Could not file the issue', exc);
   } finally {
@@ -181,11 +207,12 @@ function wire() {
   wired = true;
 }
 
-export function openFixSheet(card) {
+export function openFixSheet(card, block) {
   const dialog = byId('proofFixDialog');
   if (!dialog) return;
   if (!wired) wire();
   fixCard = card;
+  fixBlock = block || null;
   const draft = fixDraft(card);
   byId('proofFixRepo').textContent = card.repo;
   byId('proofFixTitle').value = draft.title;

@@ -1356,12 +1356,13 @@ flowchart LR
   - under a row with a stored proof, the proof judge's verdict, the screenshot count and matrix, the gate result and the diff size
   - a Show earlier button that reads one more local day per tap, up to seven
   - Merged overnight and Failed overnight groups at the foot, once the morning card's count opens them
-- **Does:** Open proof shows the proof report; Looks fine clears a judged doubt and remembers the owner's call
+- **Does:**
+  - Open proof shows the proof report; Looks fine remembers the owner's call on a judged doubt
+  - a row whose doubts are answered, set aside with Looks fine or filed as a fix, leaves the card and stays gone after a reload
 - **States:**
   - empty: a line saying nothing is closed yet
   - judge ok: a check mark and the judge's one sentence
   - doubt: each doubt quoted, with Open proof, Looks fine and File a fix
-  - looks fine: a doubt the owner set aside, no buttons
   - not judged: the reason the judge could not run or read the report, never shown as ok
 - **Leads to:** [File a fix sheet](#boardproof-fix-sheet-file-a-fix-sheet) (File a fix)
 
@@ -1374,6 +1375,9 @@ flowchart LR
   - the issue's title and body, pre-filled from the doubts, to edit
   - the body box grows with its text, so the sheet is what scrolls
   - a File the issue button, the only way it files
+- **Does:**
+  - files the issue labelled bug and assigned to the owner, with a title of at most 72 characters, and tells the chief about it
+  - a filing that fails leaves the doubt open and says why
 
 ### `board.drawer` Session drawer
 
