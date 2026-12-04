@@ -310,7 +310,7 @@ def _assert_the_chief_prompt_follows_a_link_and_back_returns(page: Page) -> None
     body = page.locator("#documentBody")
     expect(body.locator("h1")).to_have_text("Prompt")
     expect(body.locator("a")).to_have_count(1)
-    expect(body).to_contain_text("[gone](gone.md)")
+    expect(body.locator("p").first).to_have_text("notes and gone")
 
     scroll = "document.querySelector('#documentSheet .document-sheet-body').scrollTop"
     page.evaluate(scroll + " = 40")

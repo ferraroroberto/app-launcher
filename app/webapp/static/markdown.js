@@ -27,7 +27,13 @@ import { icon } from './_vendored/icons/icons.js';
 // formatting so a stray `<script>` in a note can never execute.
 //
 // `docLinks` (`{href: document id}`, from the Documents reader) turns a
-// relative link it names into an in-reader link; any other stays as written.
+// relative link it names into an in-reader link. Any other link to a file or
+// heading shows only its label, since the reader cannot open it; a code span,
+// an image and an address with a URL scheme stay as written.
+const DOC_LINK = /(<code>.*?<\/code>)|(!?)\[([^\]]+)\]\(([^\s()]+)\)/g;
+// Two characters or more before the colon: a single one is a Windows drive.
+const URL_SCHEME = /^[a-z][a-z0-9+.-]+:/i;
+
 function inlineMd(s, docLinks) {
   const html = s
     .replace(/`([^`]+)`/g, '<code>$1</code>')
@@ -36,8 +42,11 @@ function inlineMd(s, docLinks) {
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener">$1</a>');
   if (!docLinks) return html;
-  return html.replace(/\[([^\]]+)\]\(([^\s()]+)\)/g, function (whole, label, href) {
-    if (!Object.prototype.hasOwnProperty.call(docLinks, href)) return whole;
+  return html.replace(DOC_LINK, function (whole, code, bang, label, href) {
+    if (code || bang) return whole;
+    if (!Object.prototype.hasOwnProperty.call(docLinks, href)) {
+      return URL_SCHEME.test(href) ? whole : label;
+    }
     return '<a href="#" class="md-doc-link" data-track="document.link" data-doc-link="'
       + escapeHtml(docLinks[href]) + '">' + label + '</a>';
   });

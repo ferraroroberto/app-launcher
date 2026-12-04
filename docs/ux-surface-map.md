@@ -2146,7 +2146,7 @@ flowchart LR
   - the document rendered
   - Copy Markdown, Open on GitHub and Retry
 - **Does:**
-  - a link to another listed document opens it in this sheet; any other relative link stays as written
+  - a link to another listed document opens it in this sheet; any other relative link shows only its label
   - Back returns to the document the link was followed from, at the same place, then to where the sheet was opened
 - **States:** a read that failed says so and offers Retry
 
