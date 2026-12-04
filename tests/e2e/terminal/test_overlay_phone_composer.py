@@ -34,8 +34,8 @@ case: ring, toggle, 🔊 and ⋮ all showing.
 
 Last, the terminal's size and pan (``_refit_legs.py``): a full-screen terminal
 first opened under a phone keyboard, at phone and desktop widths, then the
-mirror window. Then a PC browser joins the phone's session
-(``_two_sizers_leg.py``).
+mirror window. Then a PC browser joins the phone's session and the two take the
+terminal in turn (``_two_sizers_leg.py``).
 """
 
 from __future__ import annotations
@@ -472,6 +472,9 @@ def _leg_terminal_bar_fits_at_once_on_default_phone(
         )
 
 
+# The two-device leg waits out several real 5 s polls to show that nothing else is
+# sent, so this sweep needs more than the suite's 120 s on a loaded box.
+@pytest.mark.timeout(240)
 def test_overlay_keeps_composer_reachable_on_a_phone(
     authed_page: Page, base_url: str, launched_pty_session: str, browser_name: str,
     browser: Browser, request: pytest.FixtureRequest,

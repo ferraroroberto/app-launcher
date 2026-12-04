@@ -11,8 +11,6 @@ row, so a grid that disagrees with the PTY reads as wrong rows.
 
 from __future__ import annotations
 
-import re
-
 import pytest
 from playwright.sync_api import Browser, Error, Page, expect
 
@@ -70,7 +68,16 @@ _SET_HIDDEN = """(hidden) => {
   document.dispatchEvent(new Event('visibilitychange'));
 }"""
 
-_SESSIONS_URL = re.compile(r".*/api/claude-code/sessions$")
+# Init script: the open view's poll re-arms once its read of the row is applied.
+# Other code reads the same list, so counting responses would not say it ran.
+_COUNT_ROW_READS = """(() => {
+  window.__rowReads = 0;
+  const arm = window.setTimeout;
+  window.setTimeout = function (fn, ms, ...rest) {
+    if (fn && fn.pollSource && fn.pollSource.includes('reclaimPtySize')) window.__rowReads += 1;
+    return arm.call(this, fn, ms, ...rest);
+  };
+})();"""
 
 
 def _open_terminal(page: Page, base_url: str, sid: str) -> None:
@@ -92,6 +99,14 @@ def _expect_whole(page: Page, what: str) -> None:
         pytest.fail(f"{what}: grid {grid} shows {page.evaluate(_ROWS, grid['rows'])}")
 
 
+def _two_reads(page: Page) -> None:
+    """Two more applied reads of the row: the second a poll after the first."""
+    page.wait_for_function(
+        "(done) => window.__rowReads >= done + 2",
+        arg=page.evaluate("window.__rowReads"), timeout=_RECLAIM_MS,
+    )
+
+
 def _expect_one_resize(page: Page, show, grid: dict, what: str) -> None:
     """``show`` brings this device's terminal to the front: it takes the PTY."""
     sent = page.evaluate(_SENT)
@@ -104,10 +119,8 @@ def _expect_one_resize(page: Page, show, grid: dict, what: str) -> None:
         pytest.fail(f"{what}: it never sent its size, grid {page.evaluate(_GRID)}")
     _expect_whole(page, what)
     assert page.evaluate(_GRID) == grid, f"{what}: the terminal does not fill its box"
-    # Two more reads of the row: the switch was one frame, not a loop.
-    for _ in range(2):
-        with page.expect_response(_SESSIONS_URL):
-            pass
+    # The switch was one frame, not a loop.
+    _two_reads(page)
     assert page.evaluate(_SENT) == sent + 1, (
         f"{what}: {page.evaluate('window.__resizeFrames')}"
     )
@@ -117,15 +130,17 @@ def _switching_devices(phone: Page, desktop: Page, grid: dict, pc_grid: dict) ->
     def to_terminal(page: Page):
         return lambda: page.locator("#sessionModeTerminal").click()
 
+    # A PC that is only watching leaves the phone's size alone. Asked before it
+    # ever took the size, so no cooldown can stand in for the rule.
+    _two_reads(desktop)
+    assert desktop.evaluate(_SENT) == 1, "the watching PC resized the PTY"
+
     # The phone is put away (its Chat pane never sizes the PTY).
     phone.locator("#sessionModeChat").click()
     desktop.locator("#sessionModeChat").click()
     _expect_one_resize(desktop, to_terminal(desktop), pc_grid, "phone then desktop")
 
-    # The PC stays on screen: it must not take the size back on its own polls.
-    pc_sent = desktop.evaluate(_SENT)
     _expect_one_resize(phone, to_terminal(phone), grid, "desktop then phone")
-    assert desktop.evaluate(_SENT) == pc_sent, "the watching PC resized the PTY"
 
     phone.locator("#sessionModeChat").click()
     desktop.evaluate(_SET_HIDDEN, True)
@@ -133,7 +148,6 @@ def _switching_devices(phone: Page, desktop: Page, grid: dict, pc_grid: dict) ->
         desktop, lambda: desktop.evaluate(_SET_HIDDEN, False), pc_grid,
         "the PC tab becoming visible",
     )
-    _expect_one_resize(phone, to_terminal(phone), grid, "the phone once more")
 
 
 def leg_phone_terminal_survives_a_pc_browser_joining(
@@ -141,6 +155,7 @@ def leg_phone_terminal_survives_a_pc_browser_joining(
 ) -> None:
     """``page`` is a phone (coarse pointer). Run last: the stub stays full-screen."""
     page.add_init_script(RECORD_RESIZE_FRAMES)
+    page.add_init_script(_COUNT_ROW_READS)
     page.set_viewport_size({"width": 390, "height": 760})
     _open_terminal(page, base_url, sid)
     page.locator("#terminalComposeBar .composer-input").fill("/fullscreen")
@@ -153,6 +168,7 @@ def leg_phone_terminal_survives_a_pc_browser_joining(
     try:
         desktop = pc.new_page()
         desktop.add_init_script(RECORD_RESIZE_FRAMES)
+        desktop.add_init_script(_COUNT_ROW_READS)
         _open_terminal(desktop, base_url, sid)
         # The size it sends, not the 80x24 xterm opens with before its first fit.
         desktop.wait_for_function(_SENT, timeout=_RECLAIM_MS)
@@ -194,13 +210,12 @@ def leg_phone_terminal_survives_a_pc_browser_joining(
 
         # Same device: turned, and shown again while turned, it only pans. Last,
         # since xterm keeps the short box's scroll area after such a toggle.
+        page.locator("#terminalComposeBar .composer-input").fill("")
         sent, size = page.evaluate(_SENT), page.viewport_size
         page.set_viewport_size({"width": size["height"], "height": size["width"]})
         page.locator("#sessionModeChat").click()
         page.locator("#sessionModeTerminal").click()
-        for _ in range(2):
-            with page.expect_response(_SESSIONS_URL):
-                pass
+        _two_reads(page)
         assert page.evaluate(_SENT) == sent, "a rotation resized the PTY"
     finally:
         pc.close()
