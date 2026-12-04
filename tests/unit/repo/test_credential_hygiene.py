@@ -78,8 +78,19 @@ def test_disposable_config_drops_every_credential(tmp_path: Path) -> None:
 def test_disposable_config_is_just_the_token_and_pins(tmp_path: Path) -> None:
     cfg = hygiene.disposable_webapp_config("tok-12345678", tmp_path / "state")
     assert {k: v for k, v in cfg.items() if k not in hygiene.HOST_STATE_KEYS} == {
-        "auth_token": "tok-12345678", "task_os_url": "",
+        "auth_token": "tok-12345678", "task_os_url": "", "life_os_packs": [],
     }
+
+
+def test_disposable_config_reads_only_a_synthetic_life_os(tmp_path: Path) -> None:
+    """The Life tab of a disposable webapp lists fictional skills from the run's
+    own folder, never the host's Life OS checkout or a skill pack."""
+    state = tmp_path / "state"
+    cfg = hygiene.disposable_webapp_config("tok-12345678", state)
+    life_os = Path(cfg["life_os_dir"])
+    assert life_os.is_relative_to(state) and cfg["life_os_packs"] == []
+    skills = {p.name for p in (life_os / ".claude" / "skills").iterdir()}
+    assert skills == set(hygiene._SYNTHETIC_SKILLS)
 
 
 def test_disposable_config_cannot_reach_the_live_task_os(tmp_path: Path) -> None:
