@@ -21,7 +21,6 @@ from tests.e2e.board._chief_support import (
     _capture_chief_input,
     _expect_received,
     _mock_board,
-    _mock_board_side_routes,
     _mock_chief_upload,
     _mock_ensure,
     _open_board,
@@ -519,6 +518,35 @@ def _assert_one_pick_after_a_clear_is_sent_alone(page: Page, dialog, posts: list
     expect(rows.nth(3)).not_to_contain_text("answered")
 
 
+def _assert_all_sent_leaves_an_enabled_close(page: Page, dialog) -> None:
+    """#2905: with nothing left to ask, the main button is an enabled Close, an answer
+    still "Not confirmed" included; closing keeps that answer on the Chief's plan card."""
+    blocks = dialog.locator(".chief-answer")
+    blocks.nth(1).locator(".tr-ask-opt").nth(0).click()
+    blocks.nth(2).locator(".tr-ask-input").fill("yes")
+    done = dialog.locator("#chiefAnswersDone")
+    with page.expect_request(re.compile(r".*/api/board/answers$")) as request:
+        done.click()
+    expect(blocks).to_have_count(0)
+
+    later = time.time() + 1
+    payload = _board_payload(with_chief=True)
+    payload["answer_jobs"] = [{
+        "key": request.value.post_data_json["chief"]["key"], "kind": "chief_send", "label": "chief",
+        "state": "unconfirmed", "reason": "typed into the chief; Enter waits for its turn to end",
+        "detail": "", "attempts": 1, "created_at": later, "updated_at": later,
+    }]
+    page.route(re.compile(r".*/api/board(?:\?.*)?$"), lambda route: route.fulfill(json=payload))
+    # The open sheet is modal, so the poll is run as the Board's own button runs it.
+    page.locator("#boardRefresh").dispatch_event("click")
+    expect(dialog.locator(".answer-job")).to_contain_text("Not confirmed")
+    expect(done).to_be_enabled()
+    expect(done).to_have_text("Close")
+    done.click()
+    expect(dialog).to_be_hidden()
+    expect(page.locator("#boardChiefPlan .board-plan-group-sent .answer-job")).to_contain_text("Not confirmed")
+
+
 def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
     authed_page: Page, base_url: str, tmp_path
 ) -> None:
@@ -531,7 +559,9 @@ def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
 
     A dictated answer is not cut at 500: 5,000 characters stay in the field and ride the one
     message whole, with no limit line far from the cap. Near the cap the field says how many
-    characters are left, before Done."""
+    characters are left, before Send.
+
+    With every question answered and sent, the main button closes the sheet (#2905)."""
     posts = _capture_chief_input(authed_page)
     _mock_ensure(authed_page, {})
     open_sheet_with_answer(authed_page, base_url, tmp_path, None)
@@ -570,45 +600,6 @@ def test_done_alone_sends_the_recommendations_and_a_long_answer_is_kept_whole(
     open_sheet_with_answer(authed_page, base_url, tmp_path, None)
     _assert_one_pick_after_a_clear_is_sent_alone(authed_page, dialog, posts)
 
-
-@pytest.mark.iphone
-def test_answer_sheet_main_button_closes_once_everything_is_sent(
-    authed_page: Page, base_url: str, tmp_path
-) -> None:
-    """#2905: with nothing left to ask, the sheet's main button is an enabled
-    Close, an answer still "Not confirmed" included; closing keeps that answer
-    on the Board's Chief's plan card."""
-    payload = _board_payload(with_chief=True)
-    # Served from `payload` on every poll, so the test can move the sent job on.
-    authed_page.route(re.compile(r".*/api/board(?:\?.*)?$"), lambda route: route.fulfill(json=payload))
-    _mock_board_side_routes(authed_page)
-    _route_plan_from(authed_page, {"plan": _plan_with(tmp_path, _QUESTIONS)})
-    sent: list = []
-    _capture_chief_input(authed_page, on_chief=sent.append)
-    _route_voice(authed_page, False)
-    _open_board(authed_page, base_url)
-
-    authed_page.locator("#boardChiefPlan .board-plan-answer").click()
-    dialog = authed_page.locator("#chiefAnswersDialog")
-    done = dialog.locator("#chiefAnswersDone")
-    blocks = dialog.locator(".chief-answer")
-    blocks.nth(1).locator(".tr-ask-opt").nth(0).click()
-    blocks.nth(2).locator(".tr-ask-input").fill("yes")
-    done.click()
-    expect(blocks).to_have_count(0)
-
-    later = time.time() + 1
-    payload["answer_jobs"] = [{
-        "key": sent[0]["key"], "kind": "chief_send", "label": "chief", "state": "unconfirmed",
-        "reason": "typed into the chief; Enter waits for its turn to end", "detail": "",
-        "attempts": 1, "created_at": later, "updated_at": later,
-    }]
-    # The open sheet is modal, so the poll is run as the Board's own button runs it.
-    authed_page.locator("#boardRefresh").dispatch_event("click")
-    expect(dialog.locator(".answer-job")).to_contain_text("Not confirmed")
-    expect(done).to_be_enabled()
-    expect(done).to_have_text("Close")
-    done.click()
-    expect(dialog).to_be_hidden()
-    kept = authed_page.locator("#boardChiefPlan .board-plan-group-sent .answer-job")
-    expect(kept).to_contain_text("Not confirmed")
+    authed_page.reload()
+    open_sheet_with_answer(authed_page, base_url, tmp_path, None)
+    _assert_all_sent_leaves_an_enabled_close(authed_page, dialog)
