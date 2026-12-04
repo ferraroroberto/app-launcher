@@ -432,8 +432,9 @@ async def list_skill_files(skill_id: str, request: Request) -> Dict[str, Any]:
     Returns the skill's own files (public ``SKILL.md`` / ``description.md``
     / ``maintenance.md`` and the private ``context`` / ``memory`` /
     ``examples`` / ``conversations`` subtrees) plus the shared
-    ``identity/``. Each entry's ``path`` is relative to ``life_os_dir`` —
-    the only thing the file-content endpoint accepts.
+    ``identity/`` from :meth:`LifeOsLayout.identity_home`. Each entry's
+    ``path`` is a page path (:meth:`LifeOsLayout.rel`) — the only thing the
+    file-content endpoint accepts.
     """
     cfg: WebappConfig = request.app.state.webapp_config
     layout = LifeOsLayout.from_config(cfg)
@@ -441,9 +442,9 @@ async def list_skill_files(skill_id: str, request: Request) -> Dict[str, Any]:
 
     files: List[Dict[str, str]] = []
     files.extend(walk_files(skill.skill_dir, layout, category=None))
-    files.extend(
-        walk_files(layout.engine / "identity", layout, category="identity")
-    )
+    identity = layout.identity_home()
+    if identity is not None:
+        files.extend(walk_files(identity, layout, category="identity"))
     return {
         "skill": _skill_to_api(skill, layout),
         "files": files,

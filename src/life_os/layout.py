@@ -5,12 +5,15 @@ each folder in ``life_os_packs`` is a skill pack holding more skills under its
 own ``.claude/skills``, read at its real path. A link the engine keeps to a
 pack skill is never read: the pack is the skill's home.
 
+The shared ``identity/`` has one home too (:meth:`LifeOsLayout.identity_home`):
+a pack's wins over the engine's, and a linked ``identity/`` is never read.
+
 The page addresses every file by one path shape, relative to the engine:
-``.claude/skills/<id>/…`` for a skill's files and ``identity/…`` and the like
-for the engine's own. :meth:`LifeOsLayout.resolve` turns that path into the
-real file and is the jail for every Life OS route: a path resolves only inside
-the engine or a configured pack, never through ``..``, an absolute path or a
-link out. :meth:`LifeOsLayout.rel` is its inverse.
+``.claude/skills/<id>/…`` for a skill's files, ``identity/…`` for the shared
+identity and the like for the engine's own. :meth:`LifeOsLayout.resolve` turns
+that path into the real file and is the jail for every Life OS route: a path
+resolves only inside the engine or a configured pack, never through ``..``, an
+absolute path or a link out. :meth:`LifeOsLayout.rel` is its inverse.
 """
 
 from __future__ import annotations
@@ -20,6 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePath
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.life_os.links import is_link
 from src.scanner import Skill, scan_skills, skills_dir_for
 
 logger = logging.getLogger(__name__)
@@ -27,6 +31,7 @@ logger = logging.getLogger(__name__)
 # The marker file that makes a folder a skill pack.
 PACK_MARKER = "skill-pack.toml"
 SKILLS_REL = (".claude", "skills")
+IDENTITY_DIR = "identity"
 
 # Each pack problem and id override is logged once per process, not per poll.
 _logged: set = set()
@@ -111,6 +116,24 @@ class LifeOsLayout:
     def skill(self, skill_id: str) -> Optional[Skill]:
         return next((s for s in self.skills() if s.id == skill_id), None)
 
+    def identity_home(self) -> Optional[Path]:
+        """The real ``identity/`` folder, or ``None`` when no root holds one.
+
+        One folder, never a merge: the last listed pack that holds one wins, as
+        its skills do, else the engine's. A linked ``identity/`` is skipped.
+        """
+        for folder in (*reversed(self.packs), self.engine):
+            root = _resolved(folder)
+            if root is None:
+                continue
+            home = root / IDENTITY_DIR
+            if is_link(home):
+                _log_once(("identity-link", str(home)), logging.INFO,
+                          f"ℹ️ Life OS identity folder {home} is a link, not read")
+            elif home.is_dir():
+                return home
+        return None
+
     def _homes(self) -> List[Tuple[Path, Path]]:
         """``(skills folder, root)`` per pack, resolved, in the order a pack wins."""
         out = []
@@ -128,6 +151,10 @@ class LifeOsLayout:
         if pure.is_absolute() or pure.drive or pure.root or ".." in pure.parts:
             return None
         parts = pure.parts
+        # Case-folded: Windows and macOS would open ``Identity/`` as the same folder.
+        if parts and parts[0].lower() == IDENTITY_DIR:
+            home = self.identity_home()
+            return None if home is None else _unlinked(home.joinpath(*parts[1:]))
         if parts[:2] == SKILLS_REL and len(parts) >= 3:
             for skills_root, root in self._homes():
                 home = skills_root / parts[2]
@@ -147,9 +174,16 @@ class LifeOsLayout:
         for skills_root, _root in self._homes():
             if _within(real, skills_root):
                 return str(Path(*SKILLS_REL, real.relative_to(skills_root)))
+        identity = self.identity_home()
+        if identity is not None and _within(real, identity):
+            return str(Path(IDENTITY_DIR, real.relative_to(identity)))
         engine = _resolved(self.engine)
         if engine is not None and _within(real, engine):
-            return str(real.relative_to(engine))
+            found = real.relative_to(engine)
+            # An engine identity file a pack's folder shadows has no page path.
+            if found.parts and found.parts[0].lower() == IDENTITY_DIR:
+                return ""
+            return str(found)
         return ""
 
 
@@ -158,10 +192,14 @@ def _jailed(candidate: Path, root: Path) -> Optional[Path]:
     return real if real is not None and _within(real, root) else None
 
 
+def _unlinked(expected: Path) -> Optional[Path]:
+    """``expected`` (under a resolved folder), or ``None`` when a link lies on the way."""
+    return expected if _resolved(expected) == expected else None
+
+
 def skill_file(skill: Skill, *parts: str) -> Optional[Path]:
     """A path inside ``skill``'s own folder, or ``None`` when a link lies on the way."""
     home = _resolved(skill.skill_dir)
     if home is None:
         return None
-    expected = home.joinpath(*parts)
-    return expected if _jailed(expected, home) == expected else None
+    return _unlinked(home.joinpath(*parts))

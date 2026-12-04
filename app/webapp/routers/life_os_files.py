@@ -353,7 +353,8 @@ def _walk_files(
         if path.suffix.lower() not in _TEXT_SUFFIXES:
             continue
         rel_root = layout.rel(path)
-        if not rel_root:
+        # An identity row reached through a link resolves elsewhere: not listed.
+        if not rel_root or (category == "identity" and path.resolve() != path):
             continue
         rel_name = path.relative_to(root)
         if category is not None:

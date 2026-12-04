@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -123,3 +124,64 @@ def test_an_unusable_pack_is_reported_unknown_with_its_reason(pack_client, tmp_p
         {"path": str(unmarked), "state": "unknown", "reason": "no skill-pack.toml in the folder"},
     ]
     assert "journal-daily" not in {s["id"] for s in body["skills"]}
+
+
+# ------------------------------------------------------------- identity/
+
+
+def _link_folder(link: Path, target: Path) -> None:
+    """A folder link: a junction on Windows (no privilege needed), else a symlink."""
+    if os.name == "nt":
+        import _winapi
+        _winapi.CreateJunction(str(target), str(link))
+    else:
+        link.symlink_to(target, target_is_directory=True)
+
+
+def _identity_into_pack(engine: Path, pack: Path) -> None:
+    """Move the engine's shared ``identity/`` into the pack, no link left behind."""
+    shutil.move(str(engine / "identity"), str(pack / "identity"))
+
+
+def _identity_rows(client) -> list:
+    body = client.get("/api/life-os/skills/journal-daily/files").json()
+    return [f for f in body["files"] if f["category"] == "identity"]
+
+
+def test_pack_identity_is_listed_and_opens(pack_client):
+    client, _, engine, pack = pack_client
+    _identity_into_pack(engine, pack)
+    assert _identity_rows(client) == [
+        {"path": str(Path("identity/who-i-am.md")), "name": "who-i-am.md", "category": "identity"}
+    ]
+    opened = client.get("/api/life-os/file?path=identity/who-i-am.md")
+    assert opened.status_code == 200, opened.text
+    assert "me" in opened.json()["content"]
+
+
+def test_the_pack_identity_wins_over_the_engine_one(pack_client):
+    client, _, engine, pack = pack_client
+    (pack / "identity").mkdir()
+    (pack / "identity" / "who-i-am.md").write_text("from the pack", encoding="utf-8")
+    (engine / "identity" / "engine-only.md").write_text("engine", encoding="utf-8")
+    assert [r["name"] for r in _identity_rows(client)] == ["who-i-am.md"]
+    opened = client.get("/api/life-os/file?path=identity/who-i-am.md")
+    assert opened.json()["content"] == "from the pack"
+    assert client.get("/api/life-os/file?path=identity/engine-only.md").status_code == 404
+
+
+@pytest.mark.parametrize("kind", ["folder", "inside"])
+def test_a_linked_identity_is_never_read(pack_client, tmp_path, kind):
+    """A link kept by the engine, or one inside the folder, is neither listed nor opened."""
+    client, app, engine, _ = pack_client
+    target = engine / "elsewhere"
+    shutil.move(str(engine / "identity"), str(target))
+    if kind == "folder":
+        link, rel = engine / "identity", "identity/who-i-am.md"
+    else:
+        (engine / "identity").mkdir()
+        link, rel = engine / "identity" / "linked", "identity/linked/who-i-am.md"
+    _link_folder(link, target)
+    assert _identity_rows(client) == []
+    for path in (rel, rel.replace("identity", "Identity", 1)):
+        assert client.get(f"/api/life-os/file?path={path}").status_code in (400, 404)
