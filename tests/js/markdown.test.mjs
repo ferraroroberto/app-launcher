@@ -236,7 +236,7 @@ console.log('markdown wrapped list items: OK');
   assert.ok(html.endsWith(' and elsewhere and away</p>'), html);
   assert.equal(renderMarkdown(src), '<p>' + src + '</p>');
   assert.equal(
-    renderMarkdown('[a](toString) [part](#part) [note](E:/repo/note.md)', { docLinks: {} }),
+    renderMarkdown('[a](toString) [part](#part) [note](E:/sample/note.md)', { docLinks: {} }),
     '<p>a part note</p>',
   );
   assert.equal(renderMarkdown('[`gone.md`](gone.md)', { docLinks }), '<p><code>gone.md</code></p>');
