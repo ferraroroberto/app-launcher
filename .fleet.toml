@@ -791,7 +791,9 @@ time_budget_s         = 1200
 # permission card reads and answers through its own prompt routes on a jumped clock; the prompt word for word, the
 # unreadable prompt's Open session only, Allow once's confirmation, a refused Deny with Retry and Open session all
 # ride that one node.
-test_budget = 673
+# 2026-12-04: 673 -> 674, one node (the WebKit/iPhone projection of test_board_permission_gate.py's one test): it
+# now measures that every action keeps its label on one line, and a test that measures layout runs on iPhone too.
+test_budget = 674
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

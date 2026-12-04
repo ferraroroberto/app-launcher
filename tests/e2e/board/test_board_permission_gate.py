@@ -92,8 +92,9 @@ def test_permission_card_allows_once_and_waits_for_the_prompt_to_go(
     expect(card.locator(".board-permission-gate-text")).to_have_text(_TEXT)
     expect(card).to_contain_text("Do you want to proceed?")
 
-    # A desktop lane is narrow: every action keeps its label on one line.
-    for width in (1100, 1280):
+    # Every action keeps its label on one line: at the projection's own width,
+    # then in the narrow lanes of a desktop grid.
+    for width in (page.viewport_size["width"], 1100, 1280):
         page.set_viewport_size({"width": width, "height": 900})
         wrapped = card.locator(".board-plan-gate-actions button").evaluate_all(
             "els => els.filter(b => { const r = document.createRange(); r.selectNodeContents(b);"
