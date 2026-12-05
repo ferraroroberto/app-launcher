@@ -120,6 +120,55 @@ def test_ignored_and_clean_files_are_skipped_untouched(webapp_client, _bypass_ga
     assert (project / "secret.env").read_text(encoding="utf-8") == "keep me\n"
 
 
+def _fail_restore(monkeypatch, stderr: str) -> List[str]:
+    """``git restore`` answers ``stderr``, the rest runs for real; returns the commands asked for."""
+    real, asked = git_discard.run_git_proc, []
+
+    def fake(repo, args, **kwargs):
+        asked.append(args[1])
+        if args[1] == "restore":
+            return subprocess.CompletedProcess(args, 1, "", stderr)
+        return real(repo, args, **kwargs)
+
+    monkeypatch.setattr(git_discard, "run_git_proc", fake)
+    return asked
+
+
+def test_a_git_without_restore_falls_back_to_checkout_head(webapp_client, _bypass_gate, recycled, monkeypatch):
+    client, app, _ = webapp_client
+    project = _make_project(app, "alpha")
+    (project / "c.txt").write_text("three\n", encoding="utf-8")
+    _git(project, "add", "c.txt")
+    _git(project, "commit", "-q", "-m", "c")
+    (project / "a.txt").write_text("edited\n", encoding="utf-8")
+    _git(project, "add", "a.txt")
+    _git(project, "mv", "c.txt", "moved.txt")
+    (project / "added.txt").write_text("new\n", encoding="utf-8")
+    _git(project, "add", "added.txt")
+    _fail_restore(monkeypatch, "git: 'restore' is not a git command. See 'git --help'.\n")
+
+    body = _discard(client, "alpha", ["a.txt", "moved.txt", "added.txt"]).json()
+
+    assert body["failed"] == [] and sorted(body["restored"]) == ["a.txt", "c.txt"]
+    assert sorted(body["recycled"]) == ["added.txt", "moved.txt"]
+    assert (project / "a.txt").read_text(encoding="utf-8") == "one\n"
+    assert (project / "c.txt").read_text(encoding="utf-8") == "three\n"
+    assert _status(project) == ""
+
+
+def test_any_other_restore_error_fails_without_a_fallback(webapp_client, _bypass_gate, recycled, monkeypatch):
+    client, app, _ = webapp_client
+    project = _make_project(app, "alpha")
+    (project / "a.txt").write_text("edited\n", encoding="utf-8")
+    asked = _fail_restore(monkeypatch, "fatal: Unable to create index.lock: File exists.\n")
+
+    body = _discard(client, "alpha", ["a.txt"]).json()
+
+    assert [f["path"] for f in body["failed"]] == ["a.txt"] and body["restored"] == []
+    assert "checkout" not in asked
+    assert (project / "a.txt").read_text(encoding="utf-8") == "edited\n"
+
+
 @pytest.mark.parametrize("bad", ["../outside.txt", "C:/Windows/win.ini", "/etc/passwd", "sub/../../x"])
 def test_a_bad_path_is_400_and_nothing_is_touched(webapp_client, _bypass_gate, recycled, bad):
     client, app, _ = webapp_client
