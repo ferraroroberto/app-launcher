@@ -1,7 +1,7 @@
 /* Hide automatic — the Chat pane's fold of turns nobody typed.
  *
  * The server marks a `user` entry with `auto` when the launcher or the harness
- * wrote it (the chief's doorbell line, a compact summary). This module folds
+ * wrote it (the chief's doorbell line, a Stop hook's hold, a compact summary). This folds
  * each such prompt and the reply that follows into one slim divider row, so a
  * session that runs for days keeps its real conversation readable.
  *
