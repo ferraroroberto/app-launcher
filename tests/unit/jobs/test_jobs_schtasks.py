@@ -59,6 +59,14 @@ class TestScheduleArgvParts:
         )
         assert parts == [["/SC", "WEEKLY", "/D", "FRI", "/ST", "06:00"]]
 
+    def test_monthly_is_the_first_weekday_of_the_month(self):
+        parts = jobs_mod.schedule_argv_parts(
+            Schedule(type="monthly", day="THU", at="22:00")
+        )
+        assert parts == [
+            ["/SC", "MONTHLY", "/MO", "FIRST", "/D", "THU", "/ST", "22:00"]
+        ]
+
 
 class TestTaskNamesFor:
     def test_bare_for_daily(self):

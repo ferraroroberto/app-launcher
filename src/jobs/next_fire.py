@@ -58,6 +58,12 @@ def _hhmm(value: Any) -> Optional[Tuple[int, int]]:
     return None
 
 
+def _first_weekday(year: int, month: int, weekday: int, hm: Tuple[int, int]) -> datetime:
+    """The month's first ``weekday`` (Mon=0) at ``hm``."""
+    offset = (weekday - datetime(year, month, 1).weekday()) % 7
+    return datetime(year, month, 1 + offset, hm[0], hm[1])
+
+
 def next_fire(
     sched: Schedule, *, now: Optional[datetime] = None
 ) -> Optional[datetime]:
@@ -110,6 +116,16 @@ def next_fire(
         candidate += timedelta(days=days_ahead)
         if candidate <= now:
             candidate += timedelta(days=7)
+        return candidate
+    if t == "monthly" and sched.day in _WEEKDAY_INDEX:
+        hm = _hhmm(sched.at)
+        if hm is None:
+            return None
+        weekday = _WEEKDAY_INDEX[sched.day]
+        candidate = _first_weekday(now.year, now.month, weekday, hm)
+        if candidate <= now:
+            year, month = divmod(now.year * 12 + now.month, 12)
+            candidate = _first_weekday(year, month + 1, weekday, hm)
         return candidate
     if t == "once" and isinstance(sched.at, str):
         try:

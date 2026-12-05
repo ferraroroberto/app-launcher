@@ -31,10 +31,10 @@
     },
     {
       "id": "prompt-audit-fleet",
-      "name": "Weekly Prompt Audit (fleet)",
+      "name": "Monthly Prompt Audit (fleet)",
       "script_path": "C:\\path\\to\\your\\projects-root\\fleet-config\\.claude\\skills\\prompt-audit\\run-weekly.bat",
       "args": "",
-      "schedule": { "type": "weekly", "day": "TUE", "at": "23:00" },
+      "schedule": { "type": "monthly", "day": "TUE", "at": "23:00" },
       "visible": true,
       "alert_on_failure": true,
       "cooldown_seconds": 3600,
@@ -42,10 +42,10 @@
     },
     {
       "id": "codebase-audit-fleet",
-      "name": "Weekly Codebase Audit (fleet)",
+      "name": "Monthly Codebase Audit (fleet)",
       "script_path": "C:\\path\\to\\your\\projects-root\\fleet-config\\.claude\\skills\\audit-fleet\\run-weekly.bat",
       "args": "",
-      "schedule": { "type": "weekly", "day": "THU", "at": "22:00" },
+      "schedule": { "type": "monthly", "day": "THU", "at": "22:00" },
       "visible": true,
       "cooldown_seconds": 3600,
       "mutex_group": "fleet-weekly"

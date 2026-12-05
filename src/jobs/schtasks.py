@@ -265,6 +265,11 @@ def schedule_argv_parts(sched: Schedule) -> List[List[str]]:
         return [["/SC", "DAILY", "/ST", str(t)] for t in sched.at]
     if sched.type == "weekly":
         return [["/SC", "WEEKLY", "/D", str(sched.day), "/ST", str(sched.at)]]
+    if sched.type == "monthly":
+        return [[
+            "/SC", "MONTHLY", "/MO", "FIRST",
+            "/D", str(sched.day), "/ST", str(sched.at),
+        ]]
     if sched.type == "once" and isinstance(sched.at, str):
         return [_once_schtasks_parts(sched.at)]
     return []

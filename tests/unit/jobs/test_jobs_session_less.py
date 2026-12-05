@@ -224,6 +224,31 @@ class TestRegistrationScript:
         assert script is not None
         assert "-Weekly -DaysOfWeek Monday -At '09:00'" in script
 
+    def test_monthly_registers_one_task_from_xml(self):
+        job = Job(
+            id="audit",
+            name="Audit",
+            script_path="C:\\stub\\a.py",
+            schedule=Schedule(type="monthly", day="THU", at="22:00"),
+            session_less=True,
+        )
+        script = jobs_mod.registration_script(job)
+        assert script is not None
+        # New-ScheduledTaskTrigger has no monthly shape.
+        assert "New-ScheduledTaskTrigger" not in script
+        assert "<Week>1</Week>" in script
+        assert "<Thursday />" in script
+        assert "<December />" in script
+        assert "<LogonType>S4U</LogonType>" in script
+        assert "<StartWhenAvailable>true</StartWhenAvailable>" in script
+        # Offset-free, so the trigger follows the wall clock.
+        assert "<StartBoundary>__DATE__T22:00:00</StartBoundary>" in script
+        assert "run-job audit</Arguments>" in script
+        assert "-TaskName 'audit' -Xml $xml -Force" in script
+        assert script.count("Register-ScheduledTask") == 1
+        assert "HighestAvailable" not in script
+        assert script.isascii()
+
     def test_minutes_uses_a_repetition_interval(self):
         job = Job(
             id="m",

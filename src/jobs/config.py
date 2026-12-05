@@ -35,6 +35,7 @@ Schedule types are a bounded set — no raw cron expressions:
 * ``daily``          — once a day at HH:MM           (``at: "HH:MM"``)
 * ``daily_times``    — N times a day at HH:MM list   (``at: ["HH:MM",…]``)
 * ``weekly``         — once a week                   (``day: "MON|…"``, ``at: "HH:MM"``)
+* ``monthly``        — the month's first such weekday (``day: "MON|…"``, ``at: "HH:MM"``)
 * ``once``           — a single one-off run          (``at: "YYYY-MM-DDTHH:MM"``)
 
 This module owns registry *storage* (load/save the JSON file) and CRUD

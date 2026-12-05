@@ -471,7 +471,7 @@ export function openJobDialog(job) {
   } else {
     els.jobScheduleEvery.value = 1;
   }
-  if (sched.type === 'daily' || sched.type === 'weekly') {
+  if (sched.type === 'daily' || sched.type === 'weekly' || sched.type === 'monthly') {
     els.jobScheduleAt.value = typeof sched.at === 'string' ? sched.at : '';
   } else {
     els.jobScheduleAt.value = '';
@@ -532,9 +532,9 @@ export function openJobDialog(job) {
 function syncScheduleFields() {
   const t = els.jobScheduleType.value;
   els.jobScheduleEveryRow.hidden = !(t === 'minutes' || t === 'hourly');
-  els.jobScheduleAtRow.hidden = !(t === 'daily' || t === 'weekly');
+  els.jobScheduleAtRow.hidden = !(t === 'daily' || t === 'weekly' || t === 'monthly');
   els.jobScheduleTimesRow.hidden = t !== 'daily_times';
-  els.jobScheduleDayRow.hidden = t !== 'weekly';
+  els.jobScheduleDayRow.hidden = !(t === 'weekly' || t === 'monthly');
   if (els.jobScheduleOnceRow) els.jobScheduleOnceRow.hidden = t !== 'once';
 }
 
@@ -578,10 +578,10 @@ function buildSchedule() {
     });
     return { type: 'daily_times', at: list };
   }
-  if (t === 'weekly') {
+  if (t === 'weekly' || t === 'monthly') {
     const at = els.jobScheduleAt.value.trim();
     if (!/^[0-2]\d:[0-5]\d$/.test(at)) throw new Error('At must be HH:MM');
-    return { type: 'weekly', day: els.jobScheduleDay.value, at: at };
+    return { type: t, day: els.jobScheduleDay.value, at: at };
   }
   if (t === 'once') {
     const at = (els.jobScheduleOnceAt && els.jobScheduleOnceAt.value || '').trim();
