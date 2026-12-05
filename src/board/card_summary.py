@@ -22,7 +22,7 @@ from __future__ import annotations
 import os
 import re
 import time
-from typing import AbstractSet, Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.board import card_status
 from src.board.active_issue_claims import CLAIM_DEAD
@@ -159,9 +159,14 @@ def cached_scan(
     return result
 
 
-def prune(live_paths: AbstractSet[str]) -> None:
-    """Drop cache entries whose transcript no card claims any more."""
-    for gone in set(_CACHE) - set(live_paths):
+def prune_to_rows(state_rows: Dict[str, Any]) -> None:
+    """Drop cache entries whose transcript no state row names any more."""
+    live_paths = {
+        str(row.get("transcript_path"))
+        for row in list(state_rows.values())
+        if isinstance(row, dict) and row.get("transcript_path")
+    }
+    for gone in set(_CACHE) - live_paths:
         _CACHE.pop(gone, None)
 
 

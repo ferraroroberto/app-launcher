@@ -516,12 +516,6 @@ def merge_sessions(
     . State-only cards don't get one: they have no
     session-host id and no drawer target, so a deep link to one is out of scope.
 
-    Every card also carries ``summary``
-    (:func:`src.board.card_summary.card_summary`: its line, what it needs, its
-    PR; ``None`` for an agent whose conversation cannot be read) and a live
-    card ``issue``, the ``repo#N`` of the active-issue marker its session
-    owns (``lane_issues``, from :func:`src.board.card_summary.lane_issues`).
-
     Blocking file IO (a transcript stat plus up to two bounded tail reads per
     waiting card — the activity window and one shared
     :class:`src.board.transcript._ExchangeTail` — and, for a screen-checked
@@ -540,11 +534,7 @@ def merge_sessions(
     issues = lane_issues or {}
     for sess, row, sid in pairs:
         cards.append(_live_card(sess, row, sid, now, active_repos, issues))
-    card_summary.prune({
-        str(row.get("transcript_path"))
-        for row in list(state_rows.values())
-        if isinstance(row, dict) and row.get("transcript_path")
-    })
+    card_summary.prune_to_rows(state_rows)
 
     claimed_transcripts = _claimed_transcript_paths(pairs)
     live_launcher_session_ids = _live_launcher_session_ids(live)
@@ -619,7 +609,14 @@ def _live_card(
     sess: Dict[str, Any], row: Optional[Dict[str, Any]], sid: Optional[str],
     now: datetime, active_repos: AbstractSet[str], lane_issues: Dict[str, str],
 ) -> Dict[str, Any]:
-    """The card for one live session and the state row it claimed, if any."""
+    """The card for one live session and the state row it claimed, if any.
+
+    Besides the status it carries ``summary``
+    (:func:`src.board.card_summary.card_summary`: its line, what it needs, its
+    PR; ``None`` for an agent whose conversation cannot be read) and
+    ``issue``, the ``repo#N`` of the active-issue marker its session owns
+    (``lane_issues``, from :func:`src.board.card_summary.lane_issues`).
+    """
     project_dir = sess.get("project_dir")
     project = (row or {}).get("project") or Path(str(project_dir or "")).name
     anchor = (parse_iso(row.get("updated_at")) if row else None) or (
