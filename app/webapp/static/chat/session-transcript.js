@@ -189,7 +189,7 @@ export let view = null;
 // themselves render open and collapse one at a time on their own summary;
 // there is no bar-wide collapse-all control.
 let groupsHidden = false;
-// Whether turns nobody typed (the chief's doorbell, a compact summary) fold
+// Whether turns nobody typed (a doorbell, a hook hold, a compact summary) fold
 // behind a divider (automatic-fold.js). On by default for the chief, off for
 // any other session, and remembered per session.
 let automaticHidden = false;

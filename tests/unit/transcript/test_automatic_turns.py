@@ -1,4 +1,4 @@
-"""Which user turns are automatic: the injection ledger, the fixed doorbell line, compact summaries."""
+"""Which user turns are automatic: the injection ledger, the fixed doorbell line, compact summaries, Stop-hook holds."""
 
 from __future__ import annotations
 
