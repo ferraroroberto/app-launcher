@@ -38,7 +38,7 @@ pytestmark = pytest.mark.smoke
 
 _GROUPS = [
     "Activity", "Data structure", "Appearance", "Agents", "Sessions", "Life OS", "Google Calendar", "Dictation",
-    "Connections", "This PC", "Updates",
+    "Notifications", "Connections", "This PC", "Updates",
 ]
 _SHEETS = [
     "screenTimeSheet", "activityUsageSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet", "calendarsSheet",
@@ -74,6 +74,10 @@ def _value(page: Page, key: str):
 
 def _assert_groups_render_with_values_matching_the_saved_config(authed_page: Page, cfg: dict) -> None:
     expect(authed_page.locator("#paneSettings .settings-overline:visible")).to_have_text(_GROUPS)
+    # This browser cannot get pushes from the gate's webapp (not the installed
+    # launcher; a headless engine also blocks them): a reason shows, no switch.
+    expect(authed_page.locator("#webPushStatus")).to_contain_text(re.compile("notifications", re.I))
+    expect(authed_page.locator("#webPushGroup .toggle:visible")).to_have_count(0)
     expect(authed_page.locator("#paneSettings button.settings-row[data-sheet]")).to_have_count(len(_SHEETS))
     # Every row is at least the one-line row height and its value sits in
     # the row (a chevron row), never wrapped below it.
