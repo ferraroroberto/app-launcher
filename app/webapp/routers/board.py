@@ -90,6 +90,7 @@ from src.board import (
     active_issue_claims,
     answer_jobs,
     backlog_buckets,
+    card_summary,
     ci_runs,
     morning_digest,
     owner_checks,
@@ -297,6 +298,7 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
         board.merge_sessions,
         live, state["rows"],
         active_issue_repos=board.active_issue_repos(active_issues["rows"], claim_states),
+        lane_issues=card_summary.lane_issues(active_issues["rows"], claim_states),
     )
     # A permission prompt is answered from the Board only on the owner's own
     # sessions: chief lanes, the chief and channel sessions lose the card.

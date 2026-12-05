@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from src import board
+from src.board import card_summary
 from src.board import transcript as board_transcript
 from tests.unit.board._support import (
     NOW,
@@ -349,10 +350,11 @@ def test_waiting_card_reads_its_exchange_tail_once(tmp_path: Path, monkeypatch):
     assert len(reads) == 1, f"expected one shared exchange-tail read, got {len(reads)}"
 
 
-def test_busy_card_never_reads_its_exchange_tail(tmp_path: Path, monkeypatch):
-    """The shared tail is lazy (#881): a fresh busy live title short-circuits
-    the overlay to ``working`` and the refine step passes ``working`` through,
-    so a card that needs neither scan must not pay for the read at all."""
+def test_busy_card_reads_its_exchange_tail_once_across_polls(tmp_path: Path, monkeypatch):
+    """A fresh busy live title short-circuits the status scans (#881); only
+    the card's summary reads the tail, and the next poll over an unchanged
+    transcript is answered from the summary cache (#2868)."""
+    card_summary._CACHE.clear()
     reads = _count_exchange_tail_reads(monkeypatch)
     stamp_time = NOW - timedelta(minutes=10)
     row = _state_row("E:/x/y", status="needs-you", updated_min_ago=10)
@@ -362,7 +364,9 @@ def test_busy_card_never_reads_its_exchange_tail(tmp_path: Path, monkeypatch):
     )
     cards = board.merge_sessions([live], {"t": row}, now=NOW)
     assert cards[0]["status"] == "working"
-    assert reads == []
+    assert len(reads) == 1
+    board.merge_sessions([live], {"t": row}, now=NOW)
+    assert len(reads) == 1
 
 
 def test_refine_pending_exit_plan_mode_is_awaiting_decision(tmp_path: Path):

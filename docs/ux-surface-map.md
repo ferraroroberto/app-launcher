@@ -1260,9 +1260,16 @@ flowchart LR
 
 - **Root:** `data-surface`
 - **Reach:** the Claude's turn card on the Board
-- **Holds:** the live sessions that are working or about to be, including the chief, as session rows, counted in the card's summary
-- **Does:** tap a row opens its drawer
-- **States:** empty: a line saying nothing is running
+- **Holds:**
+  - the live sessions that are working or about to be, including the chief, as session rows, counted in the card's summary
+  - on a Claude session's row, its issue ahead of its name when it works one, its state as a chip, one line on what it is doing (Doing) or why it stopped (Stopped), and a PR chip when it opened one
+- **Does:**
+  - tap a row opens its drawer
+  - the PR chip opens the pull request on GitHub
+- **States:**
+  - empty: a line saying nothing is running
+  - a line that cannot be read, or a turn that has written nothing yet: No summary, never an older line
+  - an agent whose conversation the launcher cannot read: the plain row, its state in the meta
 - **Leads to:**
   - [Session drawer](#boarddrawer-session-drawer) (tap a session)
   - [Finished sessions](#boardfinished-group-finished-sessions) (Finished fold)
@@ -1325,14 +1332,17 @@ flowchart LR
 - **Reach:** the Your turn card on the Board
 - **Holds:**
   - sessions that are stalled or waiting on a decision or input
+  - on a Claude session's row, its issue ahead of its name when it works one, its state as a chip, one line on why it stopped, a Needs you line saying what it waits on (an answer to its question, its plan, a permission prompt or your reply), and a PR chip when it opened one
   - the owner checks waiting on you
 - **Does:**
   - tap a session opens its drawer
+  - the PR chip opens the pull request on GitHub
   - an owner check folds open to say what it needs, with its exact step and what to expect
   - Copy puts a step's lines on the clipboard, with this PC's fleet root in place of <root>
   - each owner group has an Answer (n) button that opens its answer sheet, counting what the sheet will ask
 - **States:**
   - empty: a line saying nothing needs you
+  - a session whose line cannot be read: No summary, never an older line
   - an owner check with no recorded command or expected result says so
   - answers being sent: a group with none left to ask shows a busy Sending (n), a row a busy Sending; neither takes a tap
   - answers not confirmed: the same buttons read Not confirmed and are disabled

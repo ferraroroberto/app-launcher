@@ -27,7 +27,7 @@ from typing import AbstractSet, Any, Callable, Dict, FrozenSet, List, Optional, 
 
 from src import audit
 from src._log_once import log_once
-from src.board import card_status
+from src.board import card_status, card_summary
 from src.board.active_issue_claims import CLAIM_DEAD
 from src.board.state import STATE_STALE_AFTER, age_seconds, parse_iso, utc_now
 from src.board.transcript import (
@@ -468,6 +468,7 @@ def merge_sessions(
     *,
     now: Optional[datetime] = None,
     active_issue_repos: Optional[AbstractSet[str]] = None,
+    lane_issues: Optional[Dict[str, str]] = None,
 ) -> List[Dict[str, Any]]:
     """Join live session-host sessions with hook state rows into board cards.
 
@@ -530,8 +531,10 @@ def merge_sessions(
     for gone in set(_PICKER_SCREEN_CACHE) - {str(s.get("session_id")) for s in live}:
         _PICKER_SCREEN_CACHE.pop(gone, None)
 
+    issues = lane_issues or {}
     for sess, row, sid in pairs:
-        cards.append(_live_card(sess, row, sid, now, active_repos))
+        cards.append(_live_card(sess, row, sid, now, active_repos, issues))
+    card_summary.prune_to_rows(state_rows)
 
     claimed_transcripts = _claimed_transcript_paths(pairs)
     live_launcher_session_ids = _live_launcher_session_ids(live)
@@ -604,9 +607,16 @@ def derive_card_status(
 
 def _live_card(
     sess: Dict[str, Any], row: Optional[Dict[str, Any]], sid: Optional[str],
-    now: datetime, active_repos: AbstractSet[str],
+    now: datetime, active_repos: AbstractSet[str], lane_issues: Dict[str, str],
 ) -> Dict[str, Any]:
-    """The card for one live session and the state row it claimed, if any."""
+    """The card for one live session and the state row it claimed, if any.
+
+    Besides the status it carries ``summary``
+    (:func:`src.board.card_summary.card_summary`: its line, what it needs, its
+    PR; ``None`` for an agent whose conversation cannot be read) and
+    ``issue``, the ``repo#N`` of the active-issue marker its session owns
+    (``lane_issues``, from :func:`src.board.card_summary.lane_issues`).
+    """
     project_dir = sess.get("project_dir")
     project = (row or {}).get("project") or Path(str(project_dir or "")).name
     anchor = (parse_iso(row.get("updated_at")) if row else None) or (
@@ -622,6 +632,7 @@ def _live_card(
         ),
         tail=tail,
     )
+    decision = _decision_kind(sess, status, tail)
     return {
         "session_id": sess.get("session_id"),
         "state_sid": sid,
@@ -640,7 +651,9 @@ def _live_card(
         "shared_name_source": (row or {}).get("name_source"),
         "project": project,
         "status": status,
-        "decision": _decision_kind(sess, status, tail),
+        "decision": decision,
+        "summary": card_summary.card_summary(status, decision, tail, sess.get("agent")),
+        "issue": lane_issues.get(str(sess.get("session_id") or "")),
         "age_seconds": age_seconds(anchor, now),
     }
 
@@ -676,9 +689,10 @@ def _external_card(
         return None  # cold leftovers: not worth a card
     cwd = row.get("cwd")
     project = row.get("project") or Path(str(cwd or "")).name
+    tail = _ExchangeTail(row.get("transcript_path"))
     status, anchor = derive_card_status(
         row, stamp, now=now, project=project, active_repos=active_repos,
-        process_confirmed=False,
+        process_confirmed=False, tail=tail,
     )
     externally_live, reason = _external_row_liveness(
         row, now,
@@ -709,6 +723,7 @@ def _external_card(
         "shared_name_source": row.get("name_source"),
         "project": str(project),
         "status": status,
+        "summary": card_summary.card_summary(status, None, tail, _row_agent(row)),
         "age_seconds": age_seconds(anchor, now),
         # Only a literal ``true`` counts: a row written before the hook
         # recorded the flag, or any other value, is an ordinary session.
