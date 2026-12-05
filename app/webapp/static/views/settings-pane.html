@@ -197,7 +197,7 @@
            kind switches and the quiet hours show only once the device is
            subscribed; a device that cannot receive push shows why instead. -->
       <h2 class="settings-overline">Notifications</h2>
-      <div class="card settings-group" id="webPushGroup" data-surface="settings.notifications">
+      <div class="card settings-group" id="webPushGroup" data-surface="settings.notifications" hidden>
         <div class="settings-row settings-row--inline" id="webPushDeviceRow" hidden>
           <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
           <span class="settings-row-label">This device</span>
@@ -229,7 +229,7 @@
           <button type="button" id="webPushQuietToggle" data-track="settings.web-push.quiet" class="toggle" role="switch" aria-checked="false" aria-labelledby="webPushQuietLabel"><span class="knob"></span><span class="toggle-label">OFF</span></button>
         </div>
       </div>
-      <p id="webPushStatus" class="field-error settings-footnote" role="status" aria-live="polite" hidden></p>
+      <p id="webPushStatus" class="field-help settings-footnote" role="status" aria-live="polite" hidden></p>
       <p id="webPushHelp" class="field-help settings-footnote">Board events reach this device as notifications even with the app closed; a tap opens the card. Quiet hours hold them until the morning. On iPhone this works only for the app added to the Home Screen.</p>
 
       <h2 class="settings-overline">Connections</h2>

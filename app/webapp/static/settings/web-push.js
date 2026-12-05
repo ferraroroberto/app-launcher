@@ -83,6 +83,7 @@ function paintSwitch(btn, value) {
 function render() {
   const subscribed = !!view.sub;
   const known = subscribed && !!view.prefs;
+  el('webPushGroup').hidden = false;
   el('webPushDeviceRow').hidden = false;
   paintSwitch(el('webPushDeviceToggle'), subscribed);
   kindRows().forEach(function (row) {
@@ -98,7 +99,10 @@ function render() {
   showStatus(subscribed && !known ? 'Tap a switch to unlock with your passkey and see this device\'s choices.' : '');
 }
 
+// No switch can work here: the card goes (an empty card draws as a stray
+// line) and only the reason shows.
 function hideAll(reason) {
+  el('webPushGroup').hidden = true;
   el('webPushDeviceRow').hidden = true;
   kindRows().forEach(function (row) { row.hidden = true; });
   el('webPushQuietRow').hidden = true;
