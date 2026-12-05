@@ -69,7 +69,7 @@ class TestTtsSummarize:
 
     def test_disabled_when_url_unset(self, webapp_client):
         client, app, _ = webapp_client
-        app.state.webapp_config.llm_hub_url = ""
+        app.state.webapp_config.llm_hub_enabled = False
         resp = client.post("/api/tts/summarize", json={"text": "hi"})
         assert resp.status_code == 503
 
@@ -99,7 +99,7 @@ class TestTtsHealth:
 
     def test_unavailable_when_url_unset(self, webapp_client):
         client, app, overrides = webapp_client
-        app.state.webapp_config.llm_hub_url = ""
+        app.state.webapp_config.llm_hub_enabled = False
         resp = client.get("/api/tts/health")
         assert resp.json() == {"available": False}
         overrides["tts"].health.assert_not_called()
@@ -203,7 +203,7 @@ class TestTtsSpeak:
 
     def test_disabled_when_url_unset(self, webapp_client):
         client, app, _ = webapp_client
-        app.state.webapp_config.llm_hub_url = ""
+        app.state.webapp_config.llm_hub_enabled = False
         resp = client.post("/api/tts/speak", json={"text": "hello"})
         assert resp.status_code == 503
 
@@ -217,7 +217,7 @@ class TestStatusTtsFlag:
 
     def test_status_reports_tts_disabled(self, webapp_client):
         client, app, _ = webapp_client
-        app.state.webapp_config.llm_hub_url = ""
+        app.state.webapp_config.llm_hub_enabled = False
         resp = client.get("/api/status")
         assert resp.status_code == 200
         assert resp.json()["tts"] is False

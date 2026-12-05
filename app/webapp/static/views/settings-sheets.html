@@ -813,11 +813,16 @@
           </button>
         </div>
         <div class="settings-sheet-body">
+          <div class="switch-row settings-switch-row">
+            <span>Use a local hub</span>
+            <button data-track="hub.enabled" type="button" id="llmHubEnabledToggle" class="toggle" role="switch" aria-checked="true" aria-label="Use a local hub" aria-describedby="llmHubSource"><span class="knob"></span><span class="toggle-label">ON</span></button>
+          </div>
+          <p id="llmHubSource" class="field-help"></p>
           <label class="stacked">
             <span>Hub address</span>
-            <input id="llmHubUrl" type="url" class="input-native" inputmode="url" placeholder="http://127.0.0.1:8000" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="llmHubUrlHelp">
+            <input id="llmHubUrl" type="url" class="input-native" inputmode="url" placeholder="Automatic" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="llmHubUrlHelp">
           </label>
-          <p id="llmHubUrlHelp" class="field-help">Where the local LLM hub runs, on this PC or your home network. It feeds the PC health dot and the Read aloud voice. Checked against the hub before it is saved; leave it empty to turn the hub off.</p>
+          <p id="llmHubUrlHelp" class="field-help">Where the local LLM hub runs, on this PC or your home network. It feeds the PC health dot and the Read aloud voice. Checked against the hub before it is saved; leave it empty to use this PC's own address.</p>
           <p id="llmHubUrlError" class="field-error" role="alert" hidden></p>
           <button data-track="hub.use-local" id="llmHubUseLocal" type="button" class="button-tint">Use the local hub</button>
         </div>

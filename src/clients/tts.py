@@ -2,8 +2,8 @@
 
 The Coding terminal's 🔊 read-aloud button can synthesize the agent's last
 reply with the hub's high-quality Orpheus voice instead of the on-device Web
-Speech voice. The hub exposes an OpenAI-shape ``POST /v1/audio/speech`` at
-``http://127.0.0.1:8000`` that streams a WAV back when ``stream_format`` is
+Speech voice. The hub exposes an OpenAI-shape ``POST /v1/audio/speech``
+(:mod:`src.hub_endpoint` says where) that streams a WAV back when ``stream_format`` is
 ``"audio"`` — the webapp proxies to it over loopback so the phone never talks
 to the hub directly.
 

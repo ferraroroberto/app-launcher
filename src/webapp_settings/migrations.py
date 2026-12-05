@@ -8,6 +8,7 @@ import logging
 from pathlib import Path
 from typing import Any, Callable, Dict, Tuple
 
+from src import hub_endpoint
 from src.webapp_settings.values import (
     DEFAULT_CLAUDE_EFFORT,
     DEFAULT_PI_EFFORT,
@@ -44,6 +45,7 @@ def migrate_legacy_keys(raw: Dict[str, Any], source: Path) -> Dict[str, Any]:
                 f"ℹ️  {source.name}: key '{old}' is now '{new}'; read it under "
                 f"the new name (the file is rewritten on the next save)"
             )
+    migrated = _migrate_hub_switch(migrated, source)
     migrated = _migrate_global_effort(
         migrated, source, legacy_key="claude_effort", dict_key="claude_model_efforts",
         default=DEFAULT_CLAUDE_EFFORT, models=VALID_CLAUDE_MODELS,
@@ -54,6 +56,25 @@ def migrate_legacy_keys(raw: Dict[str, Any], source: Path) -> Dict[str, Any]:
         default=DEFAULT_PI_EFFORT, models=VALID_PI_MODELS,
         allowed_for=lambda model: VALID_PI_EFFORTS,
     )
+
+
+def _migrate_hub_switch(raw: Dict[str, Any], source: Path) -> Dict[str, Any]:
+    """A file with no ``llm_hub_enabled`` key wrote "off" as an empty address,
+    and every save wrote the default address whether or not anyone chose it.
+
+    Empty becomes the switch off; the default becomes nothing saved, so the
+    machine's own answer (:mod:`src.hub_endpoint`) can apply. The next save
+    writes both keys, so an address saved from then on is kept as typed.
+    """
+    if "llm_hub_enabled" in raw or raw.get("llm_hub_url") is None:
+        return raw
+    url = str(raw["llm_hub_url"]).strip().rstrip("/")
+    if not url:
+        logger.info(f"ℹ️  {source.name}: an empty llm_hub_url is now llm_hub_enabled=false")
+        return {**raw, "llm_hub_enabled": False}
+    if url == hub_endpoint.DEFAULTS[hub_endpoint.LOCAL_LLM_HUB]:
+        return {**raw, "llm_hub_url": ""}
+    return raw
 
 
 def _migrate_global_effort(

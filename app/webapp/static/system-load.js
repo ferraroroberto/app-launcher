@@ -90,6 +90,7 @@ function healthView() {
 
 function unknownHealthText(h) {
   if (h.why === 'disabled') return 'The hub is not set up in Settings';
+  if (h.why === 'address') return h.reason || "The hub's address couldn't be read";
   if (h.why === 'unreachable') return "Couldn't reach the hub";
   if (h.why === 'unreadable') return "The hub's answer wasn't a verdict";
   if (h.why === 'hub') return h.reason || "The hub couldn't confirm the machine's health";

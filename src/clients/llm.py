@@ -4,7 +4,7 @@ The Coding terminal's read-aloud control offers a "summarize & read" action: the
 agent's last reply is condensed by the hub's cheap ``claude-haiku-4-5`` into a
 short, driving-oriented gist (the essence + any decision to take) before it is
 spoken. This module owns the single non-streaming chat call to the hub's
-OpenAI-shape ``POST /v1/chat/completions`` at ``http://127.0.0.1:8000``; the
+OpenAI-shape ``POST /v1/chat/completions`` (:mod:`src.hub_endpoint` says where); the
 webapp proxies to it over loopback so the phone never talks to the hub directly.
 
 Like :mod:`src.clients.tts`, the hub binds loopback only and serves plain HTTP

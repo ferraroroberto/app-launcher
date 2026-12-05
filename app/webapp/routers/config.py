@@ -8,6 +8,7 @@ live terminal won't work on the current connection.
 from __future__ import annotations
 
 import json
+from dataclasses import asdict
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Request
@@ -20,7 +21,7 @@ from app.webapp.routers._helpers import (
     claude_flags_payload,
     maybe_json,
 )
-from src import boot_autostart, password, remote_power_guard, system_load
+from src import boot_autostart, hub_endpoint, password, remote_power_guard, system_load
 from src.agents import AGENTS, DEFAULT_AGENT, is_installed
 from src.clients import hub_health, hub_url
 from src.desktop import lid_keep_awake, prevent_lock
@@ -181,10 +182,15 @@ def _preferences_payload(cfg: WebappConfig) -> Dict[str, Any]:
     the skill refresh switch, what skills may do on Google Calendar (all off by default)
     and the quiet seconds that end a dictation take (0 = off).
     Also the Prevent lock switch (off by default), the stored value only, and
-    Local hub's address (empty = off) with the one its one-tap button fills."""
+    Local hub: the switch, the saved address (empty = none), the address in use
+    with where it came from, and this machine's own, which the one-tap button fills."""
+    local = hub_endpoint.resolve()
     return {
         "llm_hub_url": cfg.llm_hub_url,
-        "llm_hub_local_url": hub_url.LOCAL_HUB_URL,
+        "llm_hub_enabled": cfg.llm_hub_enabled,
+        "llm_hub_in_use": asdict(hub_url.endpoint(cfg)),
+        "llm_hub_local_url": local.url,
+        "llm_hub_local_reason": local.reason,
         "prevent_lock": cfg.prevent_lock,
         "mirror_browser": cfg.mirror_browser,
         "life_os_refresh_skill_instructions": cfg.life_os_refresh_skill_instructions,
@@ -322,8 +328,8 @@ def _checked_presets(raw: Any) -> List[Dict[str, str]]:
 
 async def _checked_hub_url(raw: Any) -> str:
     """The hub URL to store, or a 400 saying why not: its shape first, then a
-    live ``/healthz`` so a URL nothing answers on is never saved. Empty turns the
-    hub off, which needs no check."""
+    live ``/healthz`` so a URL nothing answers on is never saved. Empty saves no
+    address (src/hub_endpoint.py decides), which needs no check."""
     if not isinstance(raw, str):
         raise HTTPException(status_code=400, detail="llm_hub_url must be text")
     try:
@@ -358,6 +364,7 @@ _SWITCH_KEYS = (
     "open_sessions_in_window",
     "open_sessions_in_chat",
     "autostart_channel_sessions",
+    "llm_hub_enabled",
     "chief_doorbell",
     "chief_auto_drain",
     "chief_job_failures",
@@ -396,6 +403,7 @@ _PATCH_KEYS = frozenset({
     "life_os_dir",
     "fleet_config_dir",
     "llm_hub_url",
+    "llm_hub_enabled",
     "terminal_history_lines",
     "large_upload_max_mb",
     "usage_providers",
@@ -583,7 +591,7 @@ async def patch_config(request: Request) -> Dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     request.app.state.webapp_config = new_cfg
-    if "llm_hub_url" in patch:
+    if "llm_hub_url" in patch or "llm_hub_enabled" in patch:
         # The cached verdict belongs to the old address (or to none).
         hub_health.invalidate()
     if "prevent_lock" in patch:
@@ -695,7 +703,7 @@ async def status(request: Request) -> Dict[str, Any]:
         # is configured. A cheap config-presence flag — the SPA
         # gates the 🔊 button's hub path on it before doing a live
         # /api/tts/health probe to confirm the hub is actually answering.
-        "tts": bool((cfg.llm_hub_url or "").strip()),
+        "tts": bool(hub_url.base_url(cfg)),
         # The PC load sheet's IP row; null when it could not be established.
         "private_ip": system_load.private_ip(),
         # What is wrong with the settings file; null when nothing is.

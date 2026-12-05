@@ -537,6 +537,15 @@ def _isolated_chief_pointer(request, tmp_path, monkeypatch):
     monkeypatch.setattr(chief_router, "_last_noted_chief_conversation", "")
 
 
+@pytest.fixture(autouse=True)
+def _isolate_hub_endpoint(tmp_path, monkeypatch):
+    """The hub address never comes from this machine's variable or ~/.fleet file."""
+    from src import hub_endpoint
+
+    monkeypatch.delenv(hub_endpoint.env_var(hub_endpoint.LOCAL_LLM_HUB), raising=False)
+    monkeypatch.setattr(hub_endpoint, "endpoints_path", lambda: tmp_path / "endpoints.toml")
+
+
 @pytest.fixture
 def sample_webapp_config() -> dict:
     """Parse the committed sample once per test."""

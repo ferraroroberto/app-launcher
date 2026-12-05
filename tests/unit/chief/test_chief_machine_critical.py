@@ -150,6 +150,17 @@ def test_a_failed_write_is_retried_on_the_next_poll(tmp_path, monkeypatch):
     assert len(_observe(cfg, _reading("tcp_percent"), minutes=1)) == 1
 
 
+def test_a_tick_asks_the_resolved_hub_and_nothing_when_the_hub_is_off(tmp_path, monkeypatch):
+    asked: list = []
+    monkeypatch.setattr(hub_health, "read", lambda url: asked.append(url) or _reading("tcp_percent"))
+    cfg = _cfg(tmp_path)
+    cfg.llm_hub_enabled = False
+    assert mc.tick_once(cfg, T0) == [] and asked == []
+    cfg.llm_hub_enabled, cfg.llm_hub_url = True, ""
+    mc.tick_once(cfg, T0)
+    assert asked == ["http://127.0.0.1:8000"]
+
+
 def test_a_non_canonical_instance_writes_nothing(tmp_path, monkeypatch):
     monkeypatch.setattr(instance_role, "canonical_instance", lambda *a, **k: (False, "worktree"))
     cfg = _cfg(tmp_path)

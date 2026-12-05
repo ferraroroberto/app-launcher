@@ -110,6 +110,7 @@ def read(
     first: date,
     last: date,
     hub_url: str,
+    hub_reason: str = "",
     fleet_config_dir: str,
     projects_dir: str,
     refresh: bool = False,
@@ -130,7 +131,7 @@ def read(
     except Exception as exc:  # an unreadable store must not take the token half down
         logger.exception("⚠️ progress: GitHub totals unreadable")
         github = _github_unreadable(exc, len(plan))
-    hub = tokens.read(hub_url, start, stop, refresh=refresh)
+    hub = tokens.read(hub_url, start, stop, refresh=refresh, no_url_reason=hub_reason)
     return {
         "bucket": bucket,
         "from": start,

@@ -194,6 +194,10 @@ $ratchetStages = @(
     @{ Name = "probe fake"; Argv = @("scripts/probe_fake_ratchet.py")
        NotConfirmed = "git could not find the merge base with origin/main, or a probe or test module could not be read or parsed"
        Failed = "a probe module lacks a fake for a platform, or this diff changes one with no change to a test reaching it, beyond .ratchets/probe-fake.json; see the named hit above." }
+    # A port, host or hub address written in code is a value some machine would have to edit in a tracked file.
+    @{ Name = "port host"; Argv = @("scripts/port_host_ratchet.py")
+       NotConfirmed = "git was unusable, or a script or code file could not be read, decoded or parsed"
+       Failed = "a file gained a port, host or hub address literal beyond .ratchets/port-host.json; ask src/hub_endpoint.py or the config, see the named line above." }
     # An app whose installer falls behind, or loses its migration table, needs a hand-made move to another PC.
     @{ Name = "install standard"; Argv = @("scripts/install_standard_ratchet.py")
        NotConfirmed = "an installer module or docs/install.md could not be read, or src/installer_migrate.py does not load"

@@ -65,14 +65,16 @@ def _note(failing: bool, reason: str = "") -> None:
     _failing = failing
 
 
-def read(base_url: str, first: str, last: str, *, refresh: bool = False) -> Dict[str, Any]:
+def read(
+    base_url: str, first: str, last: str, *, refresh: bool = False, no_url_reason: str = ""
+) -> Dict[str, Any]:
     """``{"state", "reason", "computed_at", "age_seconds", "refreshing", "days"}`` for the range; never raises.
 
     ``days`` is the hub's day list (empty when there is nothing to show).
     """
     base = (base_url or "").strip()
     if not base:
-        return _half("unavailable", "The hub is not configured (llm_hub_url is empty).")
+        return _half("unavailable", no_url_reason or "The hub is not configured.")
     key = (first, last)
     try:
         body = hub_token_history.fetch(base, first, last, refresh=refresh)

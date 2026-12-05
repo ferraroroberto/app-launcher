@@ -470,13 +470,14 @@ class WebappConfig:
     # Empty string disables the feature (the 📷 OCR button hides). Defaults
     # to the photo-ocr loopback HTTPS port.
     photo_ocr_url: str = "https://127.0.0.1:8444"
-    # --- read-aloud hub TTS --------------------------------
-    # Base URL of the local-llm-hub, whose OpenAI-shape POST /v1/audio/speech
-    # synthesizes the Coding terminal's 🔊 read-aloud with the high-quality
-    # Orpheus voice (streamed WAV). The webapp proxies to it over loopback so the
-    # phone never talks to it directly. Empty string disables the hub path (🔊
-    # falls back to the on-device Web Speech voice). Plain HTTP: the hub binds loopback only.
-    llm_hub_url: str = "http://127.0.0.1:8000"
+    # --- local-llm-hub -------------------------------------
+    # The hub behind read-aloud (POST /v1/audio/speech, proxied so the phone
+    # never talks to it), the PC health verdict and failure summaries. The
+    # address is only what the owner saved: empty leaves it to
+    # src/hub_endpoint.py (environment variable, ~/.fleet/endpoints.toml,
+    # default). Off is its own switch (🔊 falls back to the on-device voice).
+    llm_hub_url: str = ""
+    llm_hub_enabled: bool = True
     # Night auto-restart of a flagged allowlisted process (src/process_auto_restart.py): off, window HH:MM.
     process_auto_restart: bool = False
     process_auto_restart_start: str = DEFAULT_START
@@ -506,7 +507,7 @@ class WebappConfig:
     # hours). 0 disables the streak fire.
     notify_failure_streak: int = 0
     # Pipe the run's output tail through the local LLM hub
-    # (http://127.0.0.1:8000, claude-haiku-4-5) for a one-line
+    # (llm_hub_url above, claude-haiku-4-5) for a one-line
     # "what went wrong" summary prepended to the push body. Default off
     # so the issue lands without a hard dependency on the hub.
     notify_failure_summary: bool = False

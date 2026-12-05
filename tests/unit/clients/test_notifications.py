@@ -187,7 +187,7 @@ class TestSummariseFailure:
         notif.summarise_failure("oops", base_url="http://127.0.0.1:9999")
         assert captured["url"] == "http://127.0.0.1:9999/v1/chat/completions"
 
-    def test_missing_base_url_falls_back_to_constant(self, monkeypatch):
+    def test_with_nothing_saved_the_resolver_says_where(self, monkeypatch):
         captured = {}
 
         def fake_request(method, url, **kwargs):
@@ -197,5 +197,5 @@ class TestSummariseFailure:
         monkeypatch.setattr(_loopback_http.SESSION, "request", fake_request)
         notif.summarise_failure("oops", base_url="")
         assert captured["url"] == (
-            f"{notif.LOCAL_LLM_BASE_URL}/v1/chat/completions"
+            f"{notif.hub_endpoint.DEFAULTS['local_llm_hub']}/v1/chat/completions"
         )
