@@ -224,6 +224,8 @@ async def test_a_failed_scan_reads_unknown_error_and_recovers(pool, clock):
     assert (reading.state, reading.reason, reading.owners) == ("unknown", "error", None)
     assert "socket table unreadable" in reading.detail
 
+    # That read started another scan; it must finish failing before the scanner heals.
+    await _scanned(sampler)
     scanner.fail = False
     clock.now += sampler.tick_s + 1.0
     await sampler.tick_once()
