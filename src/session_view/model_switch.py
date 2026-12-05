@@ -19,6 +19,9 @@ Codex 0.164.0):
         ▸   More models
       Enter to set as default · s to use this session only · Esc to cancel
 
+  (2.1.337 words that footer ``↑/↓ to navigate · s to use this session only ·
+  Enter to save · Esc to cancel``, and without its first part on a phone width.)
+
   so the switch types ``/model``, reads the picker off the screen, moves its
   cursor to the picked row and presses ``s`` (:func:`picker_keys`); Enter is
   never pressed there. On a phone-width terminal the footer wraps (``s to use
@@ -33,7 +36,9 @@ Codex 0.164.0):
 
   Once applied it writes ``Set model to `Opus 5.5` for this session only``
   into the transcript as a local-command line, which is what confirms the
-  switch (:func:`set_model_id`).
+  switch (:func:`set_model_id`). The same line shows under the typed
+  ``/model``, with or without a dialog and even for the model already running;
+  that confirms a session with no transcript (:func:`screen_reports_switch`).
 * Codex never asks. ``/model <id>`` prints ``Model changed to gpt-6-luna medium for this
   session only`` and retitles the window ``<folder> | GPT-6-Luna``, the live
   title :mod:`src.session_model` already reads the model from.
@@ -66,6 +71,8 @@ PICKER_HEADING = "Select model"
 # offers only Enter, which saves the default, so nothing is pressed there.
 SESSION_ONLY_HINT = "s to use this session only"
 SESSION_ONLY_KEY = "s"
+# How the footer's first line opens, across the versions and widths probed.
+_FOOTER_STARTS = ("Enter to ", "↑/↓ to ", "s to use this ")
 # The footer's closing words: a footer without them is still painting.
 FOOTER_END = "Esc to "
 # Ctrl+U: Claude Code's prompt clears its whole line.
@@ -80,6 +87,8 @@ _SET_MODEL_RE = re.compile(
     re.DOTALL,
 )
 _ANSI_RE = re.compile(r"\x1b\[[0-9;]*m")
+_ECHO_RE = re.compile(r"^❯\s+/model\s*$")
+_SET_ON_SCREEN_RE = re.compile(r"\s*⎿\s*Set model to\s+(.+?)\s+for this session only")
 
 
 class SwitchRefused(Exception):
@@ -127,7 +136,7 @@ def _picker_rows(lines: List[str]) -> Optional[Tuple[List[Tuple[bool, str]], boo
     rows: List[Tuple[bool, str]] = []
     footer: List[str] = []
     for line in lines[heads[-1] + 1:]:
-        if footer or line.strip().startswith("Enter to "):
+        if footer or line.strip().startswith(_FOOTER_STARTS):
             # A phone-width terminal wraps the footer over several lines.
             if not line.strip():
                 break
@@ -206,6 +215,23 @@ def confirm_keys(lines: List[str], label: str) -> Optional[List[Keystroke]]:
             )
         return [(match.group(1), False)]
     return None
+
+
+def screen_reports_switch(lines: List[str], label: str) -> bool:
+    """Whether Claude Code answered the last ``/model`` on the screen with a
+    session-only switch to ``label``. Only the block directly under that echo
+    counts, so an earlier switch's line never confirms a later one."""
+    lines = lines or []
+    echoes = [i for i, line in enumerate(lines) if _ECHO_RE.match(line)]
+    if not echoes:
+        return False
+    answer: List[str] = []
+    for line in lines[echoes[-1] + 1:]:
+        if not line.strip() or line.startswith(("─", "▔")):
+            break
+        answer.append(line.strip())
+    match = _SET_ON_SCREEN_RE.match(" ".join(answer))
+    return bool(match) and match.group(1).strip("`").split()[0].lower() == label.lower()
 
 
 def set_model_id(content: Any) -> Optional[str]:

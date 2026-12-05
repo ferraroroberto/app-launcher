@@ -85,6 +85,16 @@ PICKER_WIDE = [
     "  Enter to set as default · s to use this session only · Esc to cancel",
 ]
 
+# 2.1.337 reworded the footer: it no longer opens with "Enter to", and a phone
+# width drops the navigation words too.
+PICKER_337 = PICKER[:-1] + [
+    "  ↑/↓ to navigate · s to use this session only · Enter to save · Esc to cancel",
+]
+PICKER_337_NARROW = PICKER_NARROW[:-2] + [
+    "  s to use this session only · Enter to save · Esc to",
+    "  cancel",
+]
+
 # The same terminal once the switch went in: the dialog is gone.
 AFTER = [
     "❯ /model",
@@ -224,6 +234,25 @@ def test_a_wrapped_footer_without_the_session_only_key_is_still_refused():
     old = PICKER_NARROW[:-2] + ["   Enter to set as default ·", "   Esc to cancel"]
     with pytest.raises(ms.SwitchRefused, match="default is unchanged"):
         ms.picker_keys(old, "Opus")
+
+
+@pytest.mark.parametrize("picker", [PICKER_337, PICKER_337_NARROW])
+def test_the_reworded_footer_is_still_read(picker):
+    assert ms.picker_keys(picker, "Sonnet")[-1] == ("s", False)
+
+
+@pytest.mark.parametrize("lines,label,reported", [
+    (AFTER, "Opus", True),
+    # The probed line: a no-break space after the elbow, wrapped when narrow.
+    (["❯ /model", "  ⎿ \xa0Set model to Opus 5.5 for this", "     session only", ""], "Opus", True),
+    (AFTER, "Sonnet", False),
+    (["❯ /model", "  ⎿  Kept model as Opus 5.5"], "Opus", False),
+    # An earlier switch's line is not the answer to the /model typed after it.
+    (AFTER[:2] + ["❯ /model", "  Select model"], "Opus", False),
+    ([], "Opus", False),
+])
+def test_the_screen_reports_a_switch_only_under_the_last_model_command(lines, label, reported):
+    assert ms.screen_reports_switch(lines, label) is reported
 
 
 def test_a_command_left_typed_in_the_prompt_is_cleared():

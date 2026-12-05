@@ -6,6 +6,8 @@ the ``transcript_model`` the webapp reads from the session's transcript
 (:func:`src.board.sessions.attach_transcript_model`). Never from a new
 session-host field: a change to the session-host's import closure is not live
 until ``:8446`` restarts, and that restart kills every live session.
+A Claude switch the webapp has confirmed also counts until the transcript
+reports a model (:func:`remember_switch`).
 
 Never guesses. A session launched on the agent's default model carries no
 ``--model`` flag and no model in its title, so until it has answered it gets
@@ -84,9 +86,26 @@ def session_model_label(session: Mapping[str, Any]) -> Optional[str]:
     return None
 
 
+# Confirmed in-session switches the session's transcript does not report yet,
+# by session id. A session with no prompt sent has no state row, so its model
+# would otherwise fall back to the spawn flag and undo the switch on screen.
+_SWITCHED: Dict[str, str] = {}
+
+
+def remember_switch(session_id: str, label: str) -> None:
+    """Hold ``label`` as the session's model until its transcript reports one."""
+    _SWITCHED[str(session_id)] = label
+
+
 def attach_models(sessions: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Each session plus a ``model`` field (a display name or ``None``).
 
     Returns new dicts; the inputs are never mutated.
     """
-    return [{**sess, "model": session_model_label(sess)} for sess in sessions]
+    out: List[Dict[str, Any]] = []
+    for sess in sessions:
+        sid = str(sess.get("session_id") or "")
+        if sess.get("transcript_model"):
+            _SWITCHED.pop(sid, None)
+        out.append({**sess, "model": _SWITCHED.get(sid) or session_model_label(sess)})
+    return out
