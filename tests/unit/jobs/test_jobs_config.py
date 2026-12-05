@@ -323,13 +323,6 @@ class TestOnceSchedule:
         with pytest.raises(ValueError, match="YYYY-MM-DDTHH:MM"):
             schedule_from_dict({"type": "once", "at": "2026-06-01"})
 
-    def test_schtasks_argv(self):
-        sch = schedule_from_dict({"type": "once", "at": "2026-06-01T14:30"})
-        parts = jobs_mod.schedule_argv_parts(sch)
-        assert parts == [[
-            "/SC", "ONCE", "/SD", "2026/06/01", "/ST", "14:30",
-        ]]
-
 
 class TestPauseResume:
     """``paused_schedule`` round-trip + helpers (#68 PR #4)."""

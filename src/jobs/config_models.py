@@ -44,8 +44,7 @@ _HHMM_RE = _re_compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
 # Once-shot schedule input: ISO-style ``YYYY-MM-DDTHH:MM`` (no seconds,
 # no timezone). The dialog uses ``<input type="datetime-local">`` which
 # emits exactly this format. Validated tighter than the schedule.at
-# field because schtasks /SD /ST treats malformed dates as silent
-# nothing-scheduled.
+# field because the value goes into the task XML's StartBoundary as written.
 _ONCE_AT_RE = _re_compile(
     r"^(\d{4})-(\d{2})-(\d{2})T([01]\d|2[0-3]):([0-5]\d)$"
 )

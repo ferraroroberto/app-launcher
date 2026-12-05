@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import json
 import subprocess
+from pathlib import Path
 from typing import List
 from unittest.mock import MagicMock
+from xml.etree import ElementTree
 
 import pytest
 
@@ -191,6 +193,30 @@ class TestSyncSchtasks:
         assert "DisallowStartIfOnBatteries = $false" in ps_script
         assert "StopIfGoingOnBatteries = $false" in ps_script
         assert "WakeToRun" not in ps_script
+
+    def test_once_registers_a_locale_independent_start(self):
+        """``/SD`` is read in the PC's date pattern; XML's StartBoundary is not."""
+        job = Job(
+            id="demo", name="Demo", script_path="C:\\stub\\demo.py",
+            schedule=Schedule(type="once", at="2035-03-25T14:30"),
+        )
+        creates, documents = [], []
+
+        def runner(argv):
+            if argv[:2] == ["schtasks", "/Create"]:
+                creates.append(argv)
+                if "/XML" in argv:
+                    documents.append(Path(argv[argv.index("/XML") + 1]).read_text("utf-16"))
+            return _mk_completed()
+
+        assert jobs_mod.sync_schtasks(job, runner=runner) == ["\\AppLauncher\\demo"]
+        assert "/SD" not in creates[0] and "/TR" not in creates[0]
+        ns = "{http://schemas.microsoft.com/windows/2004/02/mit/task}"
+        root = ElementTree.fromstring(documents[0].split("?>", 1)[1])
+        assert root.findtext(f".//{ns}TimeTrigger/{ns}StartBoundary") == "2035-03-25T14:30:00"
+        assert (
+            root.findtext(f".//{ns}Command"), root.findtext(f".//{ns}Arguments")
+        ) == jobs_schtasks_mod.task_action("demo")
 
     def test_daily_times_creates_three_tasks(self):
         job = Job(
