@@ -25,7 +25,8 @@ junction cannot carry the root somewhere else.
 
 **Secret files** are refused by name (:func:`is_secret_name`), whatever
 root they sit under. app-launcher-lite refuses the same names: change the
-two together. The folder view hides more (:func:`is_hidden_name`).
+two together. The folder view hides more (:func:`is_hidden_name`), and
+every file a repo declares secret (:func:`is_hidden_path`).
 
 :func:`probe` answers from a stat alone and never reads a byte, so the chips
 of a long reply cost no file reads; :func:`read` reads only on a tap.
@@ -43,6 +44,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from src.installer_declaration import read_fleet_toml
 from src.session_view import outbox
 
 logger = logging.getLogger(__name__)
@@ -87,18 +89,55 @@ def is_hidden_name(name: str) -> bool:
     low = name.lower()
     if any(marker in low for marker in _SCAN_SAMPLE_MARKERS):
         return False
+    stem, suffix = os.path.splitext(low)
+    if "password" in stem and suffix in _CREDENTIAL_SUFFIXES:
+        return True
     return any(fnmatch.fnmatchcase(low, pattern) for pattern in _SCAN_NAME_GLOBS)
 
 
-def is_hidden_path(resolved: Path, roots: List[Path]) -> bool:
-    """Is any part of ``resolved`` below its root a hidden name? Judged below
-    the deepest root holding it, so the root's own folder name never hides
-    everything in it."""
+def _own_declared_secrets(folder: Path) -> List[str]:
+    """The paths ``folder``'s own ``.fleet.toml`` declares secret
+    (``[install.migrate] secrets``), as normcased absolute paths. A file that
+    is there and can't be read leaves them unknown, which refuses."""
+    if not (folder / ".fleet.toml").is_file():
+        return []
+    try:
+        install = read_fleet_toml(folder).get("install", {})
+        listed = install.get("migrate", {}).get("secrets", [])
+        if not isinstance(listed, list) or not all(isinstance(item, str) and item for item in listed):
+            raise ValueError("secrets is not a list of paths")
+    except (ValueError, AttributeError):
+        raise outbox.OutboxRefusal(
+            "secret_file", "a .fleet.toml here can’t be read, so its secret files are unknown"
+        ) from None
+    return [os.path.normcase(os.path.normpath(folder / item)) for item in listed]
+
+
+def _declared_secrets(folder: Path, seen: Dict[Path, List[str]]) -> List[str]:
+    """Every declared secret from ``folder`` and the folders above it,
+    remembered in ``seen`` so one request reads each ``.fleet.toml`` once."""
+    if folder not in seen:
+        above = [] if folder.parent == folder else _declared_secrets(folder.parent, seen)
+        seen[folder] = above + _own_declared_secrets(folder)
+    return seen[folder]
+
+
+def is_hidden_path(resolved: Path, roots: List[Path], seen: Dict[Path, List[str]]) -> bool:
+    """Is any part of ``resolved`` below its root a hidden name, or is it (or a
+    backup of it) declared secret by a repo holding it? Names are judged below
+    the deepest root, so the root's own folder name never hides everything in
+    it. ``seen`` is :func:`_declared_secrets`'s memory."""
     holding = [root for root in roots if outbox.is_inside(resolved, root)]
     if not holding:
         return True
     root = max(holding, key=lambda r: len(r.parts))
-    return any(is_hidden_name(part) for part in resolved.parts[len(root.parts):])
+    if any(is_hidden_name(part) for part in resolved.parts[len(root.parts):]):
+        return True
+    target = os.path.normcase(str(resolved))
+    return any(
+        target == secret or target.startswith((secret + os.sep, secret + "."))
+        for secret in _declared_secrets(resolved.parent, seen)
+    )
 
 
 def _refuse_secret(resolved: Path) -> None:
@@ -110,13 +149,13 @@ def _refuse_secret(resolved: Path) -> None:
 
 def resolve_for_folder_view(path: str, project_dir: Optional[str], roots: List[Path]) -> Path:
     """The file or folder ``path`` names, when the folder view may touch it:
-    the chips' roots, the outbox's path guards, and no hidden name on the way
+    the chips' roots, the outbox's path guards, and nothing hidden on the way
     down. Raises :class:`~src.session_view.outbox.OutboxRefusal`."""
     if len(str(path or "")) > MAX_PATH_CHARS:
         raise outbox.OutboxRefusal("bad_request", "not a path")
     reach = roots_with_worktree(path, project_dir, roots)
     resolved = outbox.resolve_inside(path, project_dir, reach)
-    if is_hidden_path(resolved, reach):
+    if is_hidden_path(resolved, reach, {}):
         raise outbox.OutboxRefusal("secret_file", _SECRET_MESSAGE)
     return resolved
 

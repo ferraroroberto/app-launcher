@@ -7,7 +7,7 @@ chips' roots, the outbox's path guards, hidden names). On top of that:
 
 * an entry whose resolved target leaves the roots, or passes through a hidden
   name, is left out of a listing, so a link or junction shows nothing the
-  folder view could not open;
+  folder view could not open, and so is a file a repo declares secret;
 * a file is viewable only when its extension is on the lists below and it is
   within that kind's cap; a text file's bytes must then prove UTF-8 text with
   no credential in it (:data:`_CREDENTIAL_RE`).
@@ -73,7 +73,9 @@ def _limit_label(limit: int) -> str:
     return f"{limit // (1024 * 1024)} MB"
 
 
-def _entry(folder: Path, name: str, is_dir: bool, reach: List[Path]) -> Optional[Dict[str, Any]]:
+def _entry(
+    folder: Path, name: str, is_dir: bool, reach: List[Path], seen: Dict[Path, List[str]],
+) -> Optional[Dict[str, Any]]:
     """One listing row, or None when the entry may not be shown."""
     path = folder / name
     try:
@@ -81,7 +83,7 @@ def _entry(folder: Path, name: str, is_dir: bool, reach: List[Path]) -> Optional
         stat = target.stat()
     except (OSError, RuntimeError):
         return None
-    if file_peek.is_hidden_path(target, reach):
+    if file_peek.is_hidden_path(target, reach, seen):
         return None
     row: Dict[str, Any] = {
         "name": name, "path": str(path), "type": "folder" if is_dir else "file",
@@ -118,12 +120,13 @@ def list_folder(path: str, project_dir: Optional[str], roots: List[Path]) -> Dic
     hidden = len(names) - len(shown)
     shown.sort(key=lambda n: (not n[1], n[0].lower(), n[0]))
     entries: List[Dict[str, Any]] = []
+    seen: Dict[Path, List[str]] = {}
     more = 0
     for index, (name, is_dir) in enumerate(shown):
         if len(entries) >= MAX_ENTRIES:
             more = len(shown) - index
             break
-        row = _entry(folder, name, is_dir, reach)
+        row = _entry(folder, name, is_dir, reach, seen)
         if row is None:
             hidden += 1
         else:
