@@ -39,6 +39,7 @@ depends_on = ["local-llm-hub", "voice-transcriber", "photo-ocr", "task-os", "lif
 extra_junctions = ["webapp/certificates"]
 
 [vendored]
+port_host_ratchet = { src = "scripts/port_host_ratchet.py", sha = "d67ec150cab809a627379ce8fec036d0da96e4e6", dest = "scripts/port_host_ratchet.py" }
 installer = { src = "src/installer.py", sha = "1dfb7afd31a2e7e536c91729c559438037b99ef0", dest = "src/installer.py" }
 installer_migrate = { src = "src/installer_migrate.py", sha = "48169b83d116d89d467338b6a70e048f0fe01ea9", dest = "src/installer_migrate.py" }
 installer_declaration = { src = "src/installer_declaration.py", sha = "48169b83d116d89d467338b6a70e048f0fe01ea9", dest = "src/installer_declaration.py" }
@@ -126,6 +127,7 @@ poll = { src = "app/webapp/static/_vendored/poll", sha = "a43dfb7c90ac6b2d30b70f
 request_timing = { src = "src/request_timing.py", sha = "564864cb95a8b416c16d1a1e1e9f31b9d5b2ec8e", dest = "src/request_timing.py" }
 windows_only_ratchet = { src = "scripts/windows_only_ratchet.py", sha = "7c49213a6df844dc30987037913ba54e09de35d9", dest = "scripts/windows_only_ratchet.py" }
 probe_fake_ratchet = { src = "scripts/probe_fake_ratchet.py", sha = "1dfb7afd31a2e7e536c91729c559438037b99ef0", dest = "scripts/probe_fake_ratchet.py" }
+hub_endpoint = { src = "src/hub_endpoint.py", sha = "d67ec150cab809a627379ce8fec036d0da96e4e6", dest = "src/hub_endpoint.py" }
 ratchet_baseline = { src = "scripts/ratchet_baseline.py", sha = "7c49213a6df844dc30987037913ba54e09de35d9", dest = "scripts/ratchet_baseline.py" }
 personal_data_ratchet = { src = "scripts/personal_data_ratchet.py", sha = "c89a673b2ef53cb417f321239b2276457d7736ce", dest = "scripts/personal_data_ratchet.py" }
 request_budget_probe = { src = "tests/e2e/budget/_request_budget.py", sha = "ce2242f45e2f844d7806cd04c2a275d245f8dae5", dest = "tests/e2e/budget/_request_budget.py" }
@@ -1798,3 +1800,14 @@ baseline = ".ratchets/glossary.json"
 enabled  = true
 baseline = ".ratchets/personal-data.json"
 exclude  = ["LICENSE"]
+
+# ---------------------------------------------------------------------------
+# [port_host_ratchet] -- the scaffold's baseline-and-ratchet check that no
+# script or code file gains a port literal, a machine-local host or a local LLM
+# hub address (`hub-literal`: ask src/hub_endpoint.py instead).
+# scripts/verify-before-ship.ps1 runs scripts/port_host_ratchet.py. Exit 3
+# (git unusable, a file that cannot be read or parsed) fails the gate. No file
+# is listed as a resolver, so a hub address in the config code stays a hit.
+# Procedure and limits: project-scaffolding docs/port-host-ratchet.md.
+[port_host_ratchet]
+enabled = true

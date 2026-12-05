@@ -442,10 +442,11 @@ def _assert_local_hub_refuses_an_unreachable_address_and_turns_the_hub_off(
     page: Page, base_url: str, auth_token: str
 ) -> None:
     """Local hub: an address nothing answers on is refused under the field with
-    its reason and the stored one stays; the Use the local hub button asks for
-    the local address; clearing the field turns the hub off (the autouse fixture
+    its reason and the stored one stays; the Use the local hub button fills the
+    server's local address; the switch turns the hub off (the autouse fixture
     puts the config back)."""
-    before = _config(base_url, auth_token)["llm_hub_url"]
+    cfg = _config(base_url, auth_token)
+    before, local = cfg["llm_hub_url"], cfg["llm_hub_local_url"]
     open_settings_sheet(page, "hubSheet")
     field = page.locator("#llmHubUrl")
     expect(field).to_have_value(before)
@@ -474,13 +475,15 @@ def _assert_local_hub_refuses_an_unreachable_address_and_turns_the_hub_off(
         if route.request.method == "POST" else route.continue_())
     page.locator("#llmHubUseLocal").click()
     expect(page.locator("#toast")).to_contain_text("Local hub saved.")
-    assert sent == ['{"llm_hub_url":"http://127.0.0.1:8000"}']
+    assert [json.loads(body) for body in sent] == [{"llm_hub_url": local, "llm_hub_enabled": True}]
     page.unroute("**/api/config")
 
-    field.fill("")
-    field.dispatch_event("change")
-    expect(page.locator("#toast")).to_contain_text("Local hub off.")
-    assert _config(base_url, auth_token)["llm_hub_url"] == ""
+    expect(page.locator("#llmHubSource")).to_contain_text("In use: ")
+    switch = page.locator("#llmHubEnabledToggle")
+    switch.click()
+    expect(switch).to_have_attribute("aria-checked", "false")
+    expect(page.locator("#llmHubSource")).to_contain_text("The hub is off.")
+    assert _config(base_url, auth_token)["llm_hub_enabled"] is False
     close_settings_sheets(page)
     expect(_value(page, "hub")).to_have_text("Off")
 

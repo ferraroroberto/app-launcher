@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, Optional
 
 from src import process_restart, restart_window, runtime_files
 from src._json_io import atomic_write_json, read_json_or
-from src.clients import hub_health
+from src.clients import hub_health, hub_url
 from src.request_timing import TimedExecutor
 from src.webapp_config import DEFAULT_CONFIG_PATH
 from src.webapp_settings.values import WEBAPP_CONFIG_PATH_ENV
@@ -125,7 +125,7 @@ def tick_once(
     start, end = cfg.process_auto_restart_start, cfg.process_auto_restart_end
     if not restart_window.in_window(now, start, end):
         return _skip(f"outside the {start}-{end} window")
-    health = annotate(read_health(cfg.llm_hub_url))
+    health = annotate(read_health(hub_url.base_url(cfg)))
     if health.get("verdict") not in ("watch", "act"):
         return _skip(f"verdict is {health.get('verdict')}, not a warning")
     restart_id = health.get("restart_id")

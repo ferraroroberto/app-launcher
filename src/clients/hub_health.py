@@ -205,6 +205,11 @@ def parse(body: Any) -> Dict[str, Any]:
     return _unknown("unreadable")
 
 
+def address_unknown(reason: str) -> Dict[str, Any]:
+    """The reading when the hub's address itself cannot be read: not "off"."""
+    return _unknown("address", reason)
+
+
 def health_url(base_url: str) -> str:
     return f"{base_url.rstrip('/')}/admin/api/machines/health"
 

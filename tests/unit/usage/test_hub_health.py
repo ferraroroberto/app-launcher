@@ -115,9 +115,9 @@ def test_the_route_serves_the_verdict_and_reads_the_configured_hub(webapp_client
     assert calls == ["http://hub.test:8000/admin/api/machines/health"]
 
 
-def test_the_route_says_unknown_when_the_hub_is_unset(webapp_client):
+def test_the_route_says_unknown_when_the_hub_is_off(webapp_client):
     client, app, _ = webapp_client
-    app.state.webapp_config.llm_hub_url = ""
+    app.state.webapp_config.llm_hub_enabled = False
     body = client.get("/api/system/health").json()
     assert (body["verdict"], body["why"]) == ("unknown", "disabled")
 

@@ -1,4 +1,4 @@
-"""The gate's docs-, structure-, instruction-, doc-refs-, dead-code-, conventions-, runtime-write-, request-budget-, windows-only-, probe-fake- and install-standard-ratchet stages fail on exit 3 and on a new finding, by name.
+"""The gate's docs-, structure-, instruction-, doc-refs-, dead-code-, conventions-, runtime-write-, request-budget-, windows-only-, probe-fake-, port-host- and install-standard-ratchet stages fail on exit 3 and on a new finding, by name.
 
 The real stage text runs against a throwaway repo with `Fail` stubbed to exit 1; a bare
 `& $python scripts/<ratchet>.py` would let exit 3 ("not confirmed") pass."""
@@ -89,6 +89,10 @@ def _stage(name: str) -> str:
     ("probe_fake", {"src/ports.py": "x = 1\n", ".ratchets/probe-fake.json": _NO_HITS,
                     "tests/test_a.py": "from src import ports\n\nPLATFORMS = ('win32', 'darwin')\n"}, 0,
      ["STAGE-PASSED"]),
+    ("port_host", {"src/a.py": "def broken(:\n"}, 1, ["port host ratchet NOT CONFIRMED ("]),
+    ("port_host", {"src/a.py": "HUB = 'http://127.0.0.1:8000'\n"}, 1,
+     ["port host ratchet failed", "src/a.py", "[hub-literal]"]),
+    ("port_host", {"src/a.py": "x = 1\n"}, 0, ["STAGE-PASSED"]),
     ("install_standard", {"src/installer_migrate.py": "def broken(:\n", "src/installer_declaration.py": "x = 1\n",
                           "src/ports_scan.py": "x = 1\n", ".ratchets/install-standard.json": _NO_HITS}, 1,
      ["install standard ratchet NOT CONFIRMED ("]),

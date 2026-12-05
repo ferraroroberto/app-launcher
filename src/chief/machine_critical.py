@@ -38,7 +38,7 @@ from src import instance_role, runtime_files, system_load
 from src._json_io import atomic_write_json, read_json_or
 from src.chief_session_end import EVENT_VERSION
 from src.chief_session_end import publish as publish_event
-from src.clients import hub_health
+from src.clients import hub_health, hub_url
 from src.request_timing import TimedExecutor
 
 logger = logging.getLogger(__name__)
@@ -156,7 +156,7 @@ def build_event(
         # renders the missing field as "-".
         "threshold": None,
         "offenders": [classify_row(r, getattr(cfg, "projects_dir", "")) for r in rows],
-        "verdict_url": hub_health.health_url(cfg.llm_hub_url),
+        "verdict_url": hub_health.health_url(hub_url.base_url(cfg)),
         "first_seen": first_seen,
         "launcher_sid": None,
         "repo": None,
@@ -229,9 +229,12 @@ def observe(
 
 def tick_once(cfg: Any, now: Optional[datetime] = None) -> List[Path]:
     """One poll of the hub's verdict through the shared cache, then :func:`observe`."""
-    if cfg is None or not (getattr(cfg, "llm_hub_url", "") or "").strip():
+    if cfg is None:
         return []
-    return observe(cfg, hub_health.read(cfg.llm_hub_url), now)
+    hub = hub_url.endpoint(cfg)
+    if hub.source == hub_url.SOURCE_OFF:
+        return []
+    return observe(cfg, hub_health.read(hub.url), now)
 
 
 async def tick_forever(app: Any) -> None:

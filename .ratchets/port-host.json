@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "entries": [
+    {"key": "app/webapp/manager.py", "counts": {"port-literal": 1}},
+    {"key": "app/webapp/session_host/server.py", "counts": {"port-literal": 1}},
+    {"key": "scripts/bench_requests.py", "counts": {"port-literal": 1}},
+    {"key": "scripts/probe_endpoint_timing.py", "counts": {"port-literal": 1}},
+    {"key": "scripts/webapp.bat", "counts": {"port-literal": 1}},
+    {"key": "src/system_load.py", "counts": {"host-literal": 1}},
+    {"key": "src/webapp_config.py", "counts": {"port-literal": 3}},
+    {"key": "src/webapp_settings/values.py", "counts": {"port-literal": 2}}
+  ]
+}

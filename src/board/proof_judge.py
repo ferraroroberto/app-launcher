@@ -35,7 +35,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from src.board import proof_reports, proof_verdicts
 from src.clients import github as github_client
-from src.clients import llm
+from src.clients import hub_url, llm
 
 logger = logging.getLogger(__name__)
 
@@ -350,7 +350,7 @@ def start(cfg: Any, cards: Sequence[Dict[str, Any]]) -> None:
         for repo, issue, pr in due_jobs(batch, cfg.projects_dir):
             logger.info("ℹ️ proof judge: judging %s#%s (issue #%s)", repo, pr, issue)
             try:
-                verdict = judge(cfg.github_owner, cfg.projects_dir, cfg.llm_hub_url, repo, issue, pr)
+                verdict = judge(cfg.github_owner, cfg.projects_dir, hub_url.base_url(cfg), repo, issue, pr)
                 proof_verdicts.put(repo, pr, verdict)
             except Exception:  # noqa: BLE001 — one PR's failure must not stop the others
                 logger.exception("❌ proof judge failed on %s#%s", repo, pr)

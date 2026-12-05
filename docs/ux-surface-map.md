@@ -2476,12 +2476,15 @@ flowchart LR
 
 - **Root:** `data-surface`
 - **Reach:** Settings › This PC › Local hub
-- **Holds:** the hub's address, empty to turn the hub off, with a Use the local hub button that fills the local address
+- **Holds:**
+  - a switch for the hub, the address in use and where it came from
+  - the saved address, empty to use this PC's own, with a Use the local hub button that fills it
 - **Does:**
+  - the switch turns the hub off and on, keeping the saved address; saving an address switches it on
   - an address is checked against the hub before it is saved; a refused one says why and changes nothing
   - a saved address applies at once, with no restart
 - **States:**
-  - the row in Settings reads This PC for a loopback address, the hub's host and port otherwise, or Off
+  - the row in Settings reads This PC for a loopback address, the hub's host and port otherwise, Off, or Not confirmed when the address cannot be read
   - the PC health dot reads unknown, with its reason, while the address is empty or nothing answers
 
 ### `settings.remote-power-guard` Admin rights needed sheet

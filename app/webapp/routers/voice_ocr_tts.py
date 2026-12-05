@@ -19,6 +19,7 @@ from starlette.responses import StreamingResponse
 from app.webapp.route_pools import SERVICE_CALLS, run_on
 from app.webapp.routers._helpers import audit_off_loop, client_ip, maybe_json
 from src import audit
+from src.clients import hub_url
 from src.clients import llm as llm_client
 from src.clients import photo_ocr as photo_ocr_client
 from src.clients import tts as tts_client
@@ -228,15 +229,14 @@ async def ocr_screenshot(
 
 
 def _tts_base(request: Request) -> str:
-    """Return the configured local-llm-hub base URL or 503."""
+    """Return the local-llm-hub base URL, or 503 saying whether it is off or unknown."""
     cfg: WebappConfig = request.app.state.webapp_config
-    base = (cfg.llm_hub_url or "").strip()
-    if not base:
-        raise HTTPException(
-            status_code=503,
-            detail="hub read-aloud is disabled (llm_hub_url unset)",
-        )
-    return base
+    hub = hub_url.endpoint(cfg)
+    if hub.source == hub_url.SOURCE_OFF:
+        raise HTTPException(status_code=503, detail="hub read-aloud is disabled (Local hub is off)")
+    if not hub.url:
+        raise HTTPException(status_code=503, detail=f"hub address unknown: {hub.reason}")
+    return hub.url
 
 
 @router.get("/api/tts/health")
@@ -249,7 +249,7 @@ async def tts_health(request: Request) -> Dict[str, Any]:
     always safe to gate on it.
     """
     cfg: WebappConfig = request.app.state.webapp_config
-    base = (cfg.llm_hub_url or "").strip()
+    base = hub_url.base_url(cfg)
     if not base:
         return {"available": False}
     try:

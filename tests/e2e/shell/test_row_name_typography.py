@@ -151,7 +151,8 @@ def _loopback_hub(route: Route) -> None:
         return
     response = route.fetch()
     route.fulfill(response=response,
-                  json={**response.json(), "llm_hub_url": "http://127.0.0.1:8000"})
+                  json={**response.json(),
+                        "llm_hub_in_use": {"url": "http://127.0.0.1:8000", "source": "default", "reason": ""}})
 
 
 def _mock_app_owned_markup(page: Page) -> None:

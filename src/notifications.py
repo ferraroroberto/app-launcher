@@ -19,7 +19,7 @@ chief mailbox event, lives in :mod:`src.chief.job_failed`):
   * ``notify_failure_streak`` — extra fire when the consecutive-failure
     count equals this value (0 = disabled).
   * ``notify_failure_summary`` — when true, pipe the output tail through
-    the local LLM hub (``http://127.0.0.1:8000``, ``claude-haiku-4-5``)
+    the local LLM hub (:mod:`src.hub_endpoint`, ``claude-haiku-4-5``)
     for a one-line "what went wrong" summary prepended to the push body.
     Hub unreachable → silently falls back to the raw tail.
 
@@ -47,7 +47,7 @@ from typing import Any, List, NamedTuple, Optional, Protocol
 
 import requests
 
-from src import web_push
+from src import hub_endpoint, web_push
 from src.chief.job_failed import publish_job_failed
 from src.clients import llm as llm_client
 from src.jobs.adapter_job import job_runs_adapter
@@ -66,7 +66,6 @@ PUSHOVER_URL = "https://api.pushover.net/1/messages.json"
 # The model id lives once on :mod:`src.clients.llm`
 # (:data:`llm_client.DEFAULT_MODEL`) — both hub callers route through the
 # same client.
-LOCAL_LLM_BASE_URL = "http://127.0.0.1:8000"
 LOCAL_LLM_TIMEOUT_SECONDS = 8.0
 SUMMARY_TAIL_CHARS = 500
 
@@ -185,22 +184,25 @@ def summarise_failure(
     as the Coding-tab read-aloud summary, just with a root-cause-focused
     system prompt, a short (executor-safe) timeout, and a capped reply.
 
-    ``base_url`` is the configured hub base URL (``WebappConfig.llm_hub_url``)
-    — the caller threads it through so a user who moves the hub off ``:8000``
-    still gets failure summaries. Falls back to :data:`LOCAL_LLM_BASE_URL`
-    only when the config is genuinely missing/empty.
+    ``base_url`` is the saved hub address (``WebappConfig.llm_hub_url``);
+    with none, :func:`src.hub_endpoint.resolve` says where the hub is. The
+    summary has its own switch (``notify_failure_summary``), so Local hub being
+    off does not stop it.
 
-    Returns ``None`` when the hub is unreachable or the response is
-    malformed — the caller falls back to the raw tail. Bounded by a
+    Returns ``None`` when the address cannot be read, the hub is unreachable or
+    the response is malformed — the caller falls back to the raw tail. Bounded by a
     short timeout so a wedged hub can't stall the executor's exit.
     """
     snippet = tail[-SUMMARY_TAIL_CHARS:] if tail else ""
     if not snippet.strip():
         return None
-    base = (base_url or "").strip() or LOCAL_LLM_BASE_URL
+    hub = hub_endpoint.resolve(base_url)
+    if not hub.url:
+        logger.warning(f"⚠️  failure summary skipped, hub address unknown: {hub.reason}")
+        return None
     try:
         summary = llm_client.summarize(
-            base,
+            hub.url,
             snippet,
             system_prompt=_FAILURE_SUMMARY_SYSTEM_PROMPT,
             max_tokens=_FAILURE_SUMMARY_MAX_TOKENS,
@@ -414,7 +416,9 @@ def _push_failure(cfg: Any, job: Any, run_dir: Path, notifier: JobNotifier, word
     tail = read_output_tail(run_dir, max_bytes=8 * 1024)
     body_parts: List[str] = []
     if cfg.notify_failure_summary:
-        summary = summarise_failure(tail, base_url=cfg.llm_hub_url)
+        # With the hub switched off the saved address is not used either.
+        saved = cfg.llm_hub_url if getattr(cfg, "llm_hub_enabled", True) else ""
+        summary = summarise_failure(tail, base_url=saved)
         if summary:
             body_parts.append(summary)
     # The raw tail is what an operator wants when the summary is

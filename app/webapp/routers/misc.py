@@ -30,13 +30,14 @@ from src import (
 )
 from src.agents import detect_agents
 from src.build_info import build_identity, resolve_git_sha
-from src.clients import hub_health
+from src.clients import hub_health, hub_url
 from src.clients import session as session_client
 from src.desktop import session_kind
 from src.desktop.browser import is_web_url, open_url
 from src.diagnostics import PortOwner, kill_pids, listener_pids
 from src.git_utils import resolve_deployed_sha
 from src.health_routes import health_router
+from src.hub_endpoint import SOURCE_UNKNOWN
 from src.launching.vscode_workspace import is_vscode_installed
 from src.middleware import is_pc_itself
 from src.middleware.trust import is_browser_on_this_pc
@@ -394,12 +395,14 @@ async def system_health_verdict(request: Request) -> Dict[str, Any]:
     this_pc = _is_this_pc(request)
 
     def _read() -> Dict[str, Any]:
-        out = process_restart.annotate(hub_health.read(cfg.llm_hub_url))
+        hub = hub_url.endpoint(cfg)
+        reading = (hub_health.address_unknown(hub.reason) if hub.source == SOURCE_UNKNOWN
+                   else hub_health.read(hub.url))
+        out = process_restart.annotate(reading)
         # The sheet's "Restarted automatically at 02:14" line (the night restart).
         out["auto_restarted"] = process_auto_restart.last_auto_restart()
         # The hub's own page is loopback: only a browser on this PC can open it.
-        base = (cfg.llm_hub_url or "").strip().rstrip("/")
-        out["hub_url"] = f"{base}/admin/" if base and this_pc else None
+        out["hub_url"] = f"{hub.url}/admin/" if hub.url and this_pc else None
         return out
 
     return await run_on(OUTBOUND, _read)
