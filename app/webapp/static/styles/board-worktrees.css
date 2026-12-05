@@ -1,7 +1,6 @@
 /* The Board's "Leftover worktrees" card (board/worktrees-card.js): one block
    per worktree, its three actions on their own row. */
 
-.board-worktrees { margin-top: var(--gap); }
 .board-worktrees[hidden] { display: none; }
 .board-worktrees-note { margin: 0 0 4px; }
 .board-worktrees-list { list-style: none; margin: 0; padding: 0; }

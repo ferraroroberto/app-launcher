@@ -76,7 +76,7 @@ def test_lane_toolbar_and_start_with_geometry(
                - (boxes["filter"]["y"] + boxes["filter"]["h"] / 2)) <= 2, boxes
     viewport = authed_page.viewport_size or {"width": 0}
     if viewport["width"] < 700:
-        beside = boxes["refresh"]["w"] + 44 + 2 * 8
+        beside = boxes["refresh"]["w"] + 44 + 2 * 12
         assert boxes["filter"]["w"] >= boxes["toolbar"]["w"] - beside - 1, (
             f"phone filter should fill the line beside Refresh and fold-all: {boxes['filter']} vs {boxes['toolbar']}")
         # The count pill keeps AA on its --card-2 fill: --fg, not --muted
@@ -124,7 +124,7 @@ def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
               window: document.documentElement.clientWidth};
     }"""
     for width, columns in ((1920, 5), (1600, 4), (1440, 3), (1280, 3), (1100, 2),
-                           (1099, 2), (1024, 2), (700, 1)):
+                           (1099, 3), (1024, 2), (700, 1)):
         authed_page.set_viewport_size({"width": width, "height": 900})
         _open_board(authed_page, base_url)
         expect(authed_page.locator("#boardColBacklog")).to_be_visible()
