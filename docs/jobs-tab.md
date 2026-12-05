@@ -124,7 +124,7 @@ A deliberately bounded set — no raw cron expressions, no Quartz-style strings.
 | `daily_times` | `at: ["HH:MM", …]` | **N tasks**, one per HH:MM, suffixed `-1`, `-2`, … |
 | `weekly` | `day: "MON"…"SUN"`, `at: "HH:MM"` | one task with `/SC WEEKLY /D <day> /ST <at>` |
 | `monthly` | `day: "MON"…"SUN"`, `at: "HH:MM"`: the first such weekday of each month, chip `1st THU 22:00` | one task with `/SC MONTHLY /MO FIRST /D <day> /ST <at>` |
-| `once`   | `at: "YYYY-MM-DDTHH:MM"`          | one task with `/SC ONCE /SD <YYYY/MM/DD> /ST <HH:MM>` — self-cleaning, see below |
+| `once`   | `at: "YYYY-MM-DDTHH:MM"`          | one task registered from XML with that local start time — self-cleaning, see below |
 
 `daily_times` is the one schedule type that fans out into multiple Task Scheduler entries. It exists because "every 6 hours at 06:00 / 12:00 / 18:00 (skip midnight)" doesn't fit any single preset cleanly — `hourly /MO 6` would also fire at 00:00, and three separate jobs would clutter the Jobs tab. The fan-out is invisible to the user: one row in `jobs.json` → one row in the Jobs tab → three wake-ups per day under the hood.
 
@@ -248,7 +248,7 @@ A `once` schedule fires exactly one time at the named instant, then deletes itse
 { "schedule": { "type": "once", "at": "2026-06-01T14:30" } }
 ```
 
-- **schtasks fan-out:** one task with `/SC ONCE /SD <YYYY/MM/DD> /ST <HH:MM>`. The slash date form is the locale-independent input schtasks accepts everywhere; the dashed / dotted forms are locale-dependent and silently no-op outside en-US.
+- **schtasks fan-out:** one task, registered with `/Create /XML`: a `TimeTrigger` whose `StartBoundary` is the ISO local time. `/SC ONCE /SD` is not used because `schtasks` reads `/SD` in the PC's short date pattern: a `dd/mm/yyyy` PC rejects `YYYY/MM/DD`, `YYYY-MM-DD` and `MM/DD/YYYY`.
 - **Self-cleaning:** when a `once` job fires via Task Scheduler (`trigger="scheduled"`), the executor's finalisation removes the schtasks entry and flips the registry's `schedule` to `type: "none"` so the row stops advertising a past-tense "once" instant. **Manual fires of a `once` job leave the schedule intact** so a deferred future fire is still possible.
 
 #### Pause / resume
