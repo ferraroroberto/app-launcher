@@ -42,7 +42,7 @@ Walked 2026-11-18 against build `e6da4359`, at widths 390, 1280, themes light, d
 | [Jobs tab](#jobs-tab) | 11 |
 | [Apps tab](#apps-tab) | 13 |
 | [Life tab](#life-tab) | 14 |
-| [Settings](#settings) | 30 |
+| [Settings](#settings) | 31 |
 | [Gestures and keys](#gestures-and-keys) | 6 |
 
 ## Chrome
@@ -85,7 +85,7 @@ flowchart LR
   s105(["Skill row menu · Life tab"])
   s109(["Conversation sheet · Life tab"])
   s114(["File viewer · Life tab"])
-  s136(["Inspiration entry menu · Settings"])
+  s137(["Inspiration entry menu · Settings"])
   s0 -->|"Board"| s54
   s0 -->|"Code"| s11
   s0 -->|"Life"| s102
@@ -111,7 +111,7 @@ flowchart LR
   s105 -->|"Restart Telegram session"| s3
   s109 -->|"Delete"| s3
   s114 -->|"Delete log"| s3
-  s136 -->|"Remove"| s3
+  s137 -->|"Remove"| s3
 ```
 
 ### `chrome.nav` Nav
@@ -300,10 +300,10 @@ flowchart LR
   s36(["Background tasks sheet · Session view"])
   s37(["Links sheet · Session view"])
   s34(["Rename session · Session view"])
-  s127(["Chief sheet · Settings"])
+  s128(["Chief sheet · Settings"])
   s3(["Confirm dialog · Chrome"])
-  s138(["Folders sheet · Settings"])
-  s124(["Launch defaults sheet · Settings"])
+  s139(["Folders sheet · Settings"])
+  s125(["Launch defaults sheet · Settings"])
   s33(["Session actions menu · Session view"])
   s45(["File chip menu · Session view"])
   s69(["Leftover worktrees card · Board tab"])
@@ -325,15 +325,15 @@ flowchart LR
   s17 -->|"Background tasks"| s36
   s17 -->|"Links"| s37
   s17 -->|"Rename"| s34
-  s18 -->|"Chief settings"| s127
+  s18 -->|"Chief settings"| s128
   s18 -->|"Restart or Stop"| s3
   s20 -->|"model picker"| s21
   s20 -->|"row kebab"| s23
   s20 -->|"Sync all"| s24
   s20 -->|"launching on a repo that is behind"| s3
-  s20 -->|"Open Settings"| s138
+  s20 -->|"Open Settings"| s139
   s21 -->|"preset picker"| s22
-  s21 -->|"models and presets come from here"| s124
+  s21 -->|"models and presets come from here"| s125
   s23 -->|"Show changes"| s25
   s25 -->|"nothing changed"| s28
   s25 -->|"file kebab"| s29
@@ -922,12 +922,12 @@ flowchart LR
   s52["Quality sheet"]
   s53["Readout"]
   s2(["PC load sheet · Chrome"])
-  s148(["Screen control gestures · Gestures and keys"])
+  s149(["Screen control gestures · Gestures and keys"])
   s2 -->|"Screen"| s49
   s49 -->|"keyboard"| s50
   s49 -->|"quality"| s52
   s49 -->|"Paste to PC"| s51
-  s49 -->|"touch in Control"| s148
+  s49 -->|"touch in Control"| s149
   s52 -->|"Readout on"| s53
 ```
 
@@ -1808,8 +1808,8 @@ flowchart LR
   s114["File viewer"]
   s115["Weekly recap card"]
   s0(["Nav · Chrome"])
-  s146(["Skill row swipe · Gestures and keys"])
-  s138(["Folders sheet · Settings"])
+  s147(["Skill row swipe · Gestures and keys"])
+  s139(["Folders sheet · Settings"])
   s3(["Confirm dialog · Chrome"])
   s0 -->|"Life"| s102
   s102 -->|"Skills"| s103
@@ -1817,8 +1817,8 @@ flowchart LR
   s102 -->|"Weekly recap"| s115
   s103 -->|"model picker"| s104
   s103 -->|"row kebab"| s105
-  s103 -->|"swipe a row"| s146
-  s103 -->|"Open Settings"| s138
+  s103 -->|"swipe a row"| s147
+  s103 -->|"Open Settings"| s139
   s105 -->|"Read"| s113
   s105 -->|"Conversations"| s106
   s105 -->|"Restart Telegram session"| s3
@@ -2010,29 +2010,30 @@ flowchart LR
   s120["Data structure group"]
   s121["Data structure sheet"]
   s122["Update automatically row"]
-  s123["Usage meter sheet"]
-  s124["Launch defaults sheet"]
-  s125["Launch preset menu"]
-  s126["Agent sheet"]
-  s127["Chief sheet"]
-  s128["Telegram sheet"]
-  s129["Bot sheet"]
-  s130["Context filter sheet"]
-  s131["Google connection group"]
-  s132["Google connection sheet"]
-  s133["Writable calendars sheet"]
-  s134["Fleet scope sheet"]
-  s135["Inspiration sheet"]
-  s136["Inspiration entry menu"]
-  s137["API tokens sheet"]
-  s138["Folders sheet"]
-  s139["Chat file folder menu"]
-  s140["Passkeys sheet"]
-  s141["Terminal sheet"]
-  s142["PC load sheet"]
-  s143["PC load, night restart on"]
-  s144["Local hub sheet"]
-  s145["Admin rights needed sheet"]
+  s123["Notifications group"]
+  s124["Usage meter sheet"]
+  s125["Launch defaults sheet"]
+  s126["Launch preset menu"]
+  s127["Agent sheet"]
+  s128["Chief sheet"]
+  s129["Telegram sheet"]
+  s130["Bot sheet"]
+  s131["Context filter sheet"]
+  s132["Google connection group"]
+  s133["Google connection sheet"]
+  s134["Writable calendars sheet"]
+  s135["Fleet scope sheet"]
+  s136["Inspiration sheet"]
+  s137["Inspiration entry menu"]
+  s138["API tokens sheet"]
+  s139["Folders sheet"]
+  s140["Chat file folder menu"]
+  s141["Passkeys sheet"]
+  s142["Terminal sheet"]
+  s143["PC load sheet"]
+  s144["PC load, night restart on"]
+  s145["Local hub sheet"]
+  s146["Admin rights needed sheet"]
   s1(["Page header · Chrome"])
   s18(["Chief row menu · Code tab"])
   s20(["Projects card · Code tab"])
@@ -2040,39 +2041,39 @@ flowchart LR
   s103(["Skills card · Life tab"])
   s3(["Confirm dialog · Chrome"])
   s1 -->|"gear"| s116
-  s18 -->|"Chief settings"| s127
-  s20 -->|"Open Settings"| s138
-  s21 -->|"models and presets come from here"| s124
-  s103 -->|"Open Settings"| s138
+  s18 -->|"Chief settings"| s128
+  s20 -->|"Open Settings"| s139
+  s21 -->|"models and presets come from here"| s125
+  s103 -->|"Open Settings"| s139
   s116 -->|"Screen time"| s117
   s116 -->|"Usage"| s118
   s116 -->|"a document"| s119
   s116 -->|"the Data structure group"| s120
-  s116 -->|"Usage meter"| s123
-  s116 -->|"Launch defaults"| s124
-  s116 -->|"Chief"| s127
-  s116 -->|"the Google Calendar group"| s131
-  s116 -->|"Writable calendars"| s133
-  s116 -->|"Telegram"| s128
-  s116 -->|"Context filter"| s130
-  s116 -->|"Fleet scope"| s134
-  s116 -->|"Inspiration"| s135
-  s116 -->|"API tokens"| s137
-  s116 -->|"Folders"| s138
-  s116 -->|"Passkeys"| s140
-  s116 -->|"Terminal"| s141
-  s116 -->|"PC load"| s142
-  s116 -->|"Local hub"| s144
-  s116 -->|"Hide shut down remotely, when Windows needs administrator rights"| s145
+  s116 -->|"Usage meter"| s124
+  s116 -->|"Launch defaults"| s125
+  s116 -->|"Chief"| s128
+  s116 -->|"the Google Calendar group"| s132
+  s116 -->|"Writable calendars"| s134
+  s116 -->|"Telegram"| s129
+  s116 -->|"Context filter"| s131
+  s116 -->|"Fleet scope"| s135
+  s116 -->|"Inspiration"| s136
+  s116 -->|"API tokens"| s138
+  s116 -->|"Folders"| s139
+  s116 -->|"Passkeys"| s141
+  s116 -->|"Terminal"| s142
+  s116 -->|"PC load"| s143
+  s116 -->|"Local hub"| s145
+  s116 -->|"Hide shut down remotely, when Windows needs administrator rights"| s146
   s120 -->|"a database row"| s121
-  s124 -->|"an agent"| s126
-  s124 -->|"preset kebab"| s125
-  s127 -->|"Open on Grok Bot directive or Chief prompt"| s119
-  s128 -->|"a bot"| s129
-  s131 -->|"the connection row"| s132
-  s135 -->|"entry kebab"| s136
-  s136 -->|"Remove"| s3
-  s142 -->|"switch on"| s143
+  s125 -->|"an agent"| s127
+  s125 -->|"preset kebab"| s126
+  s128 -->|"Open on Grok Bot directive or Chief prompt"| s119
+  s129 -->|"a bot"| s130
+  s132 -->|"the connection row"| s133
+  s136 -->|"entry kebab"| s137
+  s137 -->|"Remove"| s3
+  s143 -->|"switch on"| s144
 ```
 
 ### `settings.pane` Settings pane
@@ -2089,6 +2090,7 @@ flowchart LR
   - Life OS: Refresh skills on resume switch
   - Google Calendar: the Google connection group, Writable calendars, and the Skills create events and Skills delete events switches (both off by default)
   - Dictation: Auto-stop (Off, 2 s, 3 s, 5 s)
+  - Notifications: This device, one switch per kind and Quiet hours
   - Connections: Telegram, Context filter, Fleet scope, Inspiration, API tokens
   - This PC: Folders, Passkeys, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed and Prevent lock switches
   - Voice, in a Remote Desktop session only
@@ -2200,6 +2202,26 @@ flowchart LR
 - **States:**
   - hidden until the app answers the setting
   - a refused or failed save leaves the switch where it was and says why
+
+### `settings.notifications` Notifications group
+
+- **Root:** `data-surface`
+- **Reach:** Settings › Notifications
+- **Holds:**
+  - a This device switch that subscribes this device to Board notifications
+  - once subscribed, a switch each for Chief questions, Your session needs you and Nightly or Job failed (on by default) and Lane merged (off by default)
+  - a Quiet hours switch named with its window, on by default from 23:00 to 06:30
+  - a status line and a footnote
+- **Does:**
+  - This device asks the browser for permission, subscribes and saves the device; off unsubscribes it
+  - each kind switch and the quiet switch save at once for this device, and the server honours them
+  - a notification tap opens the matching Board card (a session's card, the Chief's plan card, or the PRs and Jobs lane)
+  - saving takes the passkey; with none at hand the first tap unlocks and shows the saved switches
+- **States:**
+  - a device that cannot receive push (no HTTPS, an iPhone outside the Home Screen app, a browser without push, notifications blocked) shows only the reason, never a switch
+  - a worktree or test copy of the launcher shows that it sends no notifications, never a switch
+  - Unknown on the kind and quiet switches until the saved switches are read
+  - read when Settings opens, never polled
 
 ### `settings.usage-shows` Usage meter sheet
 
@@ -2447,16 +2469,16 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s146["Skill row swipe"]
-  s147["Long-press hint"]
-  s148["Screen control gestures"]
-  s149["Hardware keyboard in Control"]
-  s150["Escape and arrow keys"]
-  s151["Composer send key"]
+  s147["Skill row swipe"]
+  s148["Long-press hint"]
+  s149["Screen control gestures"]
+  s150["Hardware keyboard in Control"]
+  s151["Escape and arrow keys"]
+  s152["Composer send key"]
   s49(["Screen view · Screen view"])
   s103(["Skills card · Life tab"])
-  s49 -->|"touch in Control"| s148
-  s103 -->|"swipe a row"| s146
+  s49 -->|"touch in Control"| s149
+  s103 -->|"swipe a row"| s147
 ```
 
 ### `input.swipe-row` Skill row swipe

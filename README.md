@@ -88,6 +88,8 @@ On Android, Chrome shows an "Install app" prompt the second visit; the icon goes
 
 After that the launcher behaves like a native app — full-screen, no Safari chrome.
 
+The installed app can also show Board events as notifications with the app closed: Settings › Notifications ([docs/web-push.md](docs/web-push.md)).
+
 > **Debugging the phone:** when the [pre-ship gate](docs/verification.md#verifying-changes-before-ship) is green but the iPhone still misbehaves, [`docs/iphone-debugging.md`](docs/iphone-debugging.md) walks through attaching PC DevTools to the live phone via `ios-webkit-debug-proxy`.
 
 ---
@@ -321,6 +323,7 @@ The gate also runs a static ratchet (new duplicate blocks and unused imports fai
 | [docs/screen-view.md](docs/screen-view.md) | Viewing and controlling the PC screen |
 | [docs/jobs-tab.md](docs/jobs-tab.md) | Jobs: schedules, run history, health |
 | [docs/board.md](docs/board.md) | The Board kanban |
+| [docs/web-push.md](docs/web-push.md) | Settings › Notifications: Board events as phone notifications, one switch per kind, quiet hours |
 | [docs/fleet-scope.md](docs/fleet-scope.md) | Settings › Fleet scope: which repos fleet-wide runs include |
 | [docs/inspiration-sources.md](docs/inspiration-sources.md) | Settings › Inspiration: the daily scan's source list, digest status and X login |
 | [docs/documents.md](docs/documents.md) | Settings › Documents: the fleet's repo documents, grouped in sections, rendered live, Mermaid included |

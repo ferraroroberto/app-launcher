@@ -10,8 +10,25 @@ import { fetchBoard, renderBoard } from '../board.js';
 // be a card's own session_id OR its state_sid — a Slack ping only ever
 // knows the hook's transcript UUID, which is the card's
 // state_sid, not its session-host session_id.
+// A push notification's tap names a Board card that is not a session: the
+// chief's plan card (its questions, its merged rows) or the lane holding job
+// and CI alerts.
+const SECTION_LINKS = { chief: 'boardChiefPlan', other: 'boardColOther' };
+
+function openSection(id) {
+  const section = document.getElementById(id);
+  if (!section || section.hidden) return;
+  section.open = true;
+  requestAnimationFrame(function () { section.scrollIntoView({ block: 'start' }); });
+}
+
 export async function openBoardCard(sid) {
   setTab('board');
+  if (Object.prototype.hasOwnProperty.call(SECTION_LINKS, sid)) {
+    try { await fetchBoard(); } catch (_) { /* the section still opens; Refresh retries */ }
+    openSection(SECTION_LINKS[sid]);
+    return;
+  }
   // Distinguish a failed fetch from a genuinely-missing sid: a transient
   // fetchBoard() failure (auth flip, gh cache warming, backend restart) leaves
   // columns empty, which must NOT read as "session gone". Retry once, then, if

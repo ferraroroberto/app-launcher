@@ -29,6 +29,7 @@ from app.webapp import (
     loop_lag,
     quota_cache,
     relay_idle_close,
+    web_push_watch,
     worktree_sweep,
 )
 from app.webapp.observability import (
@@ -77,6 +78,7 @@ from app.webapp.routers import (
     sessions,
     tokens,
     usage_origin,
+    web_push,
     webauthn,
     worktrees,
 )
@@ -607,6 +609,10 @@ def _canonical_loops(app: FastAPI) -> List[asyncio.Task]:
     # The Projects tiles' ahead/behind: a slow fetch round while a page
     # polls git status. Canonical only, so a gate webapp stays offline.
     tasks.append(asyncio.create_task(claude_code.fetch_tick_forever(app)))
+    # Board events for the subscribed phones: a chief question, a merged lane,
+    # a session that needs you, and the pushes held through quiet hours.
+    # Canonical only, so a gate or worktree webapp never reaches a phone.
+    tasks.append(asyncio.create_task(web_push_watch.tick_forever(app)))
     return tasks
 
 
@@ -718,6 +724,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(life_os_calendar.router)
     app.include_router(board.router)
     app.include_router(webauthn.router)
+    app.include_router(web_push.router)
     # Local-only view/tap log. Behind the bearer-token middleware like
     # every /api route; static/usage.js hands the vendored client the bearer
     # header through its `headers` option. The launcher's own routes come
