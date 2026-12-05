@@ -98,7 +98,7 @@ def test_an_ordinary_session_shows_everything_until_asked(authed_page: Page, bas
     expect(page.locator("#transcriptList .tr-auto-divider")).to_have_count(0)
     expect(_prompts(page)).to_have_count(6)
 
-    _menu_item(page, "Hide automatic: doorbell and compact-summary turns").click()
+    _menu_item(page, "Hide automatic: doorbell, hook-hold and compact-summary turns").click()
     dividers = page.locator("#transcriptList .tr-auto-divider")
     expect(dividers).to_have_count(2)
     expect(dividers.nth(0)).to_have_text(re.compile(r"2 automatic turns"))
@@ -109,7 +109,7 @@ def test_an_ordinary_session_shows_everything_until_asked(authed_page: Page, bas
     expect(page.locator("#transcriptList .tr-file-item")).to_be_visible()
     expect(page.locator("#transcriptList .tr-reply:visible", has_text="Nothing new.")).to_have_count(0)
 
-    _menu_item(page, "Show automatic: doorbell and compact-summary turns").click()
+    _menu_item(page, "Show automatic: doorbell, hook-hold and compact-summary turns").click()
     expect(dividers).to_have_count(0)
     expect(_prompts(page)).to_have_count(6)
 
@@ -145,7 +145,7 @@ def test_the_chief_starts_folded_a_divider_expands_and_folds_and_the_choice_is_r
     expect(_prompts(page)).to_have_count(3)
 
     # The menu's choice is remembered for the session across a reload.
-    _menu_item(page, "Show automatic: doorbell and compact-summary turns").click()
+    _menu_item(page, "Show automatic: doorbell, hook-hold and compact-summary turns").click()
     expect(dividers).to_have_count(0)
 
     page.reload(wait_until="domcontentloaded")

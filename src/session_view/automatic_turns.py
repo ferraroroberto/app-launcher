@@ -8,7 +8,7 @@ server half: it marks a ``user`` entry with ``auto`` — the origin name — onl
 when the origin is established, and leaves every other entry unmarked, which the
 client reads as visible.
 
-Three sources, all deterministic:
+Four sources, all deterministic:
 
 * the **injection ledger**: each time the launcher types input itself it appends
   a row (time, SHA-256 of the text, origin) to ``<session id>.injected.log``
@@ -17,7 +17,10 @@ Three sources, all deterministic:
   and each row is spent by one entry;
 * an **exact match on** :data:`DOORBELL_LINE`, for rings from before the ledger
   existed. The line is launcher-owned and fixed by the mailbox contract;
-* Claude's own ``isCompactSummary`` flag, set by the claude line reader.
+* Claude's own ``isCompactSummary`` flag, set by the claude line reader;
+* a Stop hook's hold on a turn end, set by the same reader: Claude writes the
+  block reason as an ``isMeta`` row (a typed message never carries that flag)
+  behind its own ``Stop hook feedback:`` wrapper.
 
 A ledger that cannot be read is *unknown*, never empty: :func:`read_ledger`
 returns ``None`` and no entry is marked from it.
@@ -43,6 +46,7 @@ DOORBELL_LINE = "⟳ chief-inbox: pending — run chief_ops.py inbox"
 
 ORIGIN_DOORBELL = "doorbell"
 ORIGIN_COMPACT_SUMMARY = "compact-summary"
+ORIGIN_HOOK_HOLD = "hook-hold"
 
 #: ``.log`` so the daily session-retention sweep ages the ledger out with the
 #: session's other files.
