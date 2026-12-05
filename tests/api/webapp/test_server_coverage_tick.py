@@ -176,7 +176,8 @@ class TestLifespanGate:
                     "app.webapp.relay_idle_close",
                     "app.webapp.channel_heal", "app.webapp.worktree_sweep",
                     "src.process_auto_restart", "src.chief.machine_critical",
-                    "src.board.state_reconcile", "src.desktop.prevent_lock"):
+                    "src.board.state_reconcile", "src.desktop.prevent_lock",
+                    "app.webapp.web_push_watch"):
                 self.doorbell_ticks.append(task)
                 self.canonical_modules.append(module)
             elif coro.__qualname__ == "resume_answer_jobs":
