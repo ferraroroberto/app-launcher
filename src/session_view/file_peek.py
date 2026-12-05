@@ -23,13 +23,14 @@ before any filesystem call. A worktree root is taken from the already
 resolved path, never resolved again, so a worktree folder that is itself a
 junction cannot carry the root somewhere else.
 
-**Secret files** are refused by name (:func:`is_secret_name`), whatever
-root they sit under. app-launcher-lite refuses the same names: change the
-two together. The folder view hides more (:func:`is_hidden_name`), and
-every file a repo declares secret (:func:`is_hidden_path`).
+**Hidden paths** are refused (:func:`is_hidden_path`): a hidden name
+anywhere below the root, or a file a repo declares secret. The chips and the
+folder view ask the same function, so they give one answer for one file.
+app-launcher-lite has the counterpart rule: change the two together.
 
-:func:`probe` answers from a stat alone and never reads a byte, so the chips
-of a long reply cost no file reads; :func:`read` reads only on a tap.
+:func:`probe` never reads a byte of the file asked about (it stats it, and
+reads only the ``.fleet.toml`` declarations above it, once per request);
+:func:`read` reads the file only on a tap.
 
 Webapp-only: not on the session-host import closure.
 """
@@ -41,6 +42,7 @@ import logging
 import os
 import re
 import sys
+from functools import partial
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -71,11 +73,10 @@ def is_secret_name(name: str) -> bool:
     )
 
 
-_SECRET_MESSAGE = "secret files (keys, .env, credentials) are not opened here"
+_SECRET_MESSAGE = "secret files (keys, .env, credentials, config) are not opened here"
 
 # The names the fleet's secret scan presumes hold live values (fleet-config
-# `hooks/secret_scan/read_sink.py`). A folder view browses names nobody asked
-# for by name, so it hides these as well as :func:`is_secret_name`'s.
+# `hooks/secret_scan/read_sink.py`), hidden as well as :func:`is_secret_name`'s.
 _SCAN_SAMPLE_MARKERS = (".sample", ".example", ".template", ".dist")
 _SCAN_NAME_GLOBS = ("*secret*", "*token*.json", "*credential*.json") + tuple(
     f"*config*.{ext}" for ext in ("json", "yaml", "yml", "toml", "ini")
@@ -83,7 +84,7 @@ _SCAN_NAME_GLOBS = ("*secret*", "*token*.json", "*credential*.json") + tuple(
 
 
 def is_hidden_name(name: str) -> bool:
-    """Is ``name`` one the folder view never lists or serves?"""
+    """Is ``name`` one never listed or served?"""
     if is_secret_name(name):
         return True
     low = name.lower()
@@ -140,10 +141,10 @@ def is_hidden_path(resolved: Path, roots: List[Path], seen: Dict[Path, List[str]
     )
 
 
-def _refuse_secret(resolved: Path) -> None:
-    """Judged on the resolved name, so a link or an alternate spelling of a
-    secret file is still that file."""
-    if is_secret_name(resolved.name):
+def _refuse_hidden(roots: List[Path], seen: Dict[Path, List[str]], resolved: Path) -> None:
+    """Judged on the resolved path, so a link or an alternate spelling of a
+    hidden file is still that file."""
+    if is_hidden_path(resolved, roots, seen):
         raise outbox.OutboxRefusal("secret_file", _SECRET_MESSAGE)
 
 
@@ -155,8 +156,7 @@ def resolve_for_folder_view(path: str, project_dir: Optional[str], roots: List[P
         raise outbox.OutboxRefusal("bad_request", "not a path")
     reach = roots_with_worktree(path, project_dir, roots)
     resolved = outbox.resolve_inside(path, project_dir, reach)
-    if is_hidden_path(resolved, reach, {}):
-        raise outbox.OutboxRefusal("secret_file", _SECRET_MESSAGE)
+    _refuse_hidden(reach, {}, resolved)
     return resolved
 
 
@@ -219,18 +219,22 @@ def roots_with_worktree(path: str, project_dir: Optional[str], roots: List[Path]
     return [*roots, tree] if tree is not None else roots
 
 
-def probe(path: str, project_dir: Optional[str], roots: List[Path]) -> Dict[str, Any]:
+def probe(
+    path: str, project_dir: Optional[str], roots: List[Path], seen: Optional[Dict[Path, List[str]]] = None,
+) -> Dict[str, Any]:
     """What a chip for ``path`` may do: ``ok`` with the file's ``name``,
     ``kind``, ``size`` and resolved ``path`` (``kind`` ``folder`` for a folder
     the folder view may list), or not ``ok`` with the outbox's ``reason`` and
-    ``message``. A stat only, never a read."""
+    ``message``. The file itself is never read. ``seen`` is
+    :func:`_declared_secrets`'s memory, shared across one request."""
     text = str(path or "")
     if not text.strip() or len(text) > MAX_PATH_CHARS:
         return {"ok": False, "reason": "bad_request", "message": "not a path"}
+    reach = roots_with_worktree(text, project_dir, roots)
     try:
         resolved, kind, size = outbox.locate_source(
-            text, project_dir, roots_with_worktree(text, project_dir, roots),
-            any_text=True, check=_refuse_secret,
+            text, project_dir, reach,
+            any_text=True, check=partial(_refuse_hidden, reach, {} if seen is None else seen),
         )
     except outbox.OutboxRefusal as exc:
         if exc.reason == "not_a_file":
@@ -253,16 +257,15 @@ def read(path: str, project_dir: Optional[str], roots: List[Path]) -> Tuple[Path
     raises :class:`~src.session_view.outbox.OutboxRefusal`."""
     if len(str(path or "")) > MAX_PATH_CHARS:
         raise outbox.OutboxRefusal("bad_request", "not a path")
-    return outbox.read_source(
-        path, project_dir, roots_with_worktree(path, project_dir, roots),
-        any_text=True, check=_refuse_secret,
-    )
+    reach = roots_with_worktree(path, project_dir, roots)
+    return outbox.read_source(path, project_dir, reach, any_text=True, check=partial(_refuse_hidden, reach, {}))
 
 
 def probe_many(paths: List[str], project_dir: Optional[str], scratch_roots: Iterable[str]) -> Dict[str, Dict[str, Any]]:
     """:func:`probe` for each of ``paths``, keyed by the path as asked."""
     roots = roots_for(project_dir, scratch_roots)
-    found = {p: probe(p, project_dir, roots) for p in paths}
+    seen: Dict[Path, List[str]] = {}
+    found = {p: probe(p, project_dir, roots, seen) for p in paths}
     logger.info(
         "ℹ️ file peek probe: %d paths, %d shown, roots=%d",
         len(found), sum(1 for f in found.values() if f["ok"]), len(roots),
