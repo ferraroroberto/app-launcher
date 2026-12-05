@@ -45,12 +45,26 @@
    true visual viewport across a dialog open/close on iOS, leaving an
    asymmetric gap near the (hidden) floating nav. Anchor `top` with the same
    safe-area technique the nav uses; `margin-bottom: auto` absorbs the rest.
-   Desktop keeps the UA-centered behaviour untouched. */
+   A fine pointer keeps the UA's vertical centring. */
 @media (pointer: coarse) and (max-width: 520px) {
   .detail-dialog {
     margin: calc(env(safe-area-inset-top, 0px) + var(--space-lg)) auto auto;
     max-height: calc(100vh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--space-lg) - var(--gap));
     max-height: calc(100dvh - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px) - var(--space-lg) - var(--gap));
+  }
+}
+
+/* Beside the wide layout's nav rail, centre on the content column. A modal is
+   in the top layer, so the body padding that clears the rail never moves it;
+   the offset is stated here, under the nav's own wide-layout query. The cap
+   subtracts the rail too: on a fixed dialog a percentage is of the whole
+   window. The full-screen Settings page covers the rail, so a modal over it
+   stays on the window. `:where()` keeps this at one class, so an app's own
+   rule on a dialog still wins. */
+@media (min-width: 1100px) and (pointer: fine) {
+  :where(body:has(> .tabs):not(:has(.settings-page[open]))) .detail-dialog {
+    left: var(--layout-rail, 80px);
+    max-width: calc(100% - var(--layout-rail, 80px) - var(--gap) - var(--gap));
   }
 }
 
