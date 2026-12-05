@@ -146,6 +146,20 @@ _CLAUDE_REFUSED_SHARED_FOLDER = "folder_shared"
 _CLAUDE_REFUSED_NO_FILE = "no_conversation_file"
 _CLAUDE_REFUSED_STALE = "not_written_since_start"
 _CLAUDE_REFUSED_TITLE = "title_disproved"
+_CLAUDE_REFUSED_UNREADABLE = "projects_unreadable"
+# The answers that mean no transcript is there to be read for this session (a
+# conversation is written on its first message, and in a shared folder a
+# session with no hook row has no file of its own yet to name). ``row``: the
+# hook row names a file that is not on disk.
+_CLAUDE_NOT_WRITTEN = frozenset(
+    {"row", _CLAUDE_REFUSED_SHARED_FOLDER, _CLAUDE_REFUSED_NO_FILE, _CLAUDE_REFUSED_STALE}
+)
+
+
+def claude_transcript_not_written(why: str) -> bool:
+    """Whether a ``why`` that came with no path says there is no transcript to
+    read yet, as opposed to one that cannot be resolved."""
+    return why in _CLAUDE_NOT_WRITTEN
 
 
 def find_codex_transcript(session: Dict[str, Any]) -> Optional[Path]:
@@ -583,7 +597,7 @@ def _claude_scan(
 
     folders = _claude_project_folders(project_dir)
     if folders is None:
-        return None, _TITLE_CHECK_NOT_CHECKED, _CLAUDE_REFUSED_NO_FILE
+        return None, _TITLE_CHECK_NOT_CHECKED, _CLAUDE_REFUSED_UNREADABLE
     newest, newest_at = _newest_jsonl(folders)
     if newest is None:
         return None, _TITLE_CHECK_NOT_CHECKED, _CLAUDE_REFUSED_NO_FILE

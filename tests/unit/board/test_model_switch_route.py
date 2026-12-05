@@ -52,13 +52,15 @@ def switch_client(picker_client, monkeypatch, tmp_path):
         if state["applies"]:
             with transcript.open("a", encoding="utf-8") as fh:
                 fh.write(_set_model(name))
-        paint(AFTER)
+        paint(state.get("after", AFTER))
 
     async def fake_resolve(sid, cfg, steps=None):
         live = session.list_sessions.return_value
         row = next((s for s in live if s["session_id"] == sid), None)
         if row is None:
             return "session_not_found", None, None, "", "", None
+        if "no_transcript" in state:
+            return "no_transcript", None, None, "claude", state["no_transcript"], row
         return None, "claude", transcript, "claude", "", row
 
     async def fake_pty(port, sid, keys):
@@ -169,6 +171,45 @@ def test_the_model_already_running_types_nothing(switch_client):
     client, _, _, typed, _ = switch_client
     body = _post(client, "sonnet").json()
     assert body["outcome"] == "switched" and body["model"] == "Sonnet"
+    assert typed == []
+
+
+@pytest.mark.parametrize("why,history", [
+    ("no_conversation_file", False),
+    ("not_written_since_start", False),
+    ("folder_shared", True),
+    ("row", False),
+])
+def test_a_session_with_no_transcript_yet_is_confirmed_from_the_screen(switch_client, why, history):
+    """A session with no prompt sent has no transcript: the switch is typed
+    all the same, and Claude's own line under ``/model`` confirms it."""
+    client, _, _, typed, state = switch_client
+    state.update(no_transcript=why, history=history)
+    body = _post(client).json()
+    assert body["outcome"] == "switched" and body["confirmed_dialog"] is history
+    assert [keys for _sid, keys in typed][:2] == [[("/model", True)], PICK_OPUS]
+
+
+def test_no_transcript_and_a_silent_screen_is_not_confirmed(switch_client):
+    client, _, _, typed, state = switch_client
+    state.update(no_transcript="no_conversation_file", history=False, applies=False,
+                 after=["❯ /model", "  ⎿  Kept model as Sonnet 5.5"])
+    body = _post(client).json()
+    assert body["outcome"] == "unconfirmed"
+    assert "no transcript for this session yet" in body["detail"]
+    assert len(typed) == 2
+
+
+@pytest.mark.parametrize("why", [
+    "no_dir_or_start",
+    "projects_unreadable",
+    "not_written_since_start; resume_id title_disproved",
+])
+def test_a_transcript_that_cannot_be_resolved_types_nothing(switch_client, why):
+    client, _, _, typed, state = switch_client
+    state["no_transcript"] = why
+    r = _post(client)
+    assert r.status_code == 409 and "can't read this session's transcript" in r.json()["detail"]
     assert typed == []
 
 

@@ -33,6 +33,7 @@ import asyncio
 import functools
 import json
 import logging
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Request
@@ -53,9 +54,10 @@ from src.board.transcript import (
     pending_decision_call,
 )
 from src.clients import session as session_client
-from src.session_model import session_model_label
+from src.session_model import remember_switch, session_model_label
 from src.session_view import model_switch, plan_picker, resume_picker
 from src.session_view.statusline_context import context_percent
+from src.session_view.transcript_locate import claude_transcript_not_written
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -632,7 +634,7 @@ def _resume_picker_showing(via: str, lines: List[str]) -> bool:
 # screen and the picked row taken with its session-only key; Claude then asks
 # "Switch model?" once a conversation has history, and that Yes is pressed
 # only while it names the model asked for. The switch counts only once the agent reports it: Claude's
-# transcript line, Codex's window title, the sources the chip already reads.
+# transcript line (its screen's line for a session with no transcript yet), Codex's window title.
 
 # How long a switch waits for the agent to report the new model, and how often
 # it looks. Claude re-reading a long conversation takes a few seconds.
@@ -694,15 +696,12 @@ def _refuse_busy_claude_screen(reason: Optional[str], lines: Optional[List[str]]
 async def _switch_claude(
     cfg: WebappConfig, sid: str, keys: List[Tuple[str, bool]], label: str
 ) -> Tuple[str, bool, Optional[str]]:
-    """``(outcome, confirmed_dialog, detail)`` for a Claude Code switch."""
-    _reason, _flavor, transcript, _agent, _why, _session = await resolve_source(sid, cfg)
-    if transcript is None:
-        raise HTTPException(
-            status_code=409,
-            detail="Chat can't read this session's transcript, so a switch couldn't be confirmed: "
-                   "nothing was sent",
-        )
-    if await run_on(SESSION_FILES, _claude_label, transcript) == label:
+    """``(outcome, confirmed_dialog, detail)`` for a Claude Code switch.
+
+    A session with no transcript yet (no prompt sent) is switched the same way
+    and confirmed from the screen instead."""
+    transcript = await _claude_switch_transcript(cfg, sid)
+    if transcript is not None and await run_on(SESSION_FILES, _claude_label, transcript) == label:
         return "switched", False, None
     reason, _session, lines = await _read_screen(cfg, sid)
     _refuse_busy_claude_screen(reason, lines)
@@ -711,10 +710,13 @@ async def _switch_claude(
     loop = asyncio.get_running_loop()
     end = loop.time() + _MODEL_CONFIRM_S
     while loop.time() < end:
-        if await run_on(SESSION_FILES, _claude_label, transcript) == label:
+        if transcript is not None and await run_on(SESSION_FILES, _claude_label, transcript) == label:
+            return "switched", answered, None
+        if transcript is None or not answered:
+            _r, _s, lines = await _read_screen(cfg, sid)
+        if transcript is None and picked and model_switch.screen_reports_switch(lines or [], label):
             return "switched", answered, None
         if not answered:
-            _r, _s, lines = await _read_screen(cfg, sid)
             if not picked:
                 try:
                     step = model_switch.picker_keys(lines or [], label)
@@ -740,9 +742,29 @@ async def _switch_claude(
         clear = model_switch.stray_input_keys(lines or [])
         if clear:
             await _type_switch(cfg, sid, clear, "claude")
-    detail = (f"Claude didn't report the switch to {label}: check the terminal" if picked
-              else "Claude's model picker never opened: check the terminal")
+        detail = "Claude's model picker never opened: check the terminal"
+    elif transcript is None:
+        detail = (f"Chat found no transcript for this session yet, and the screen didn't show "
+                  f"the switch to {label}: check the terminal")
+    else:
+        detail = f"Claude didn't report the switch to {label}: check the terminal"
     return "unconfirmed", answered, detail
+
+
+async def _claude_switch_transcript(cfg: WebappConfig, sid: str) -> Optional[Path]:
+    """The transcript a switch is confirmed against, ``None`` when none is
+    written yet; 409 when there should be one and it can't be resolved."""
+    reason, _flavor, transcript, _agent, why, _session = await resolve_source(sid, cfg)
+    if transcript is None and not (reason == "no_transcript" and claude_transcript_not_written(why)):
+        logger.info("⚠️ model switch %s refused: transcript unresolved (%s %s)", sid[:8], reason, why)
+        raise HTTPException(
+            status_code=409,
+            detail="Chat can't read this session's transcript, so a switch couldn't be confirmed: "
+                   "nothing was sent",
+        )
+    if transcript is None:
+        logger.info("ℹ️ model switch %s: no transcript yet (%s), confirming from the screen", sid[:8], why)
+    return transcript
 
 
 async def _switch_codex(
@@ -775,7 +797,8 @@ async def session_switch_model(sid: str, request: Request) -> Dict[str, Any]:
     waits on something else (409).
 
     ``outcome`` is ``switched`` only once the agent reports the new model
-    (Claude's transcript, Codex's window title), including when it already
+    (Claude's transcript, or its screen while no transcript is written yet;
+    Codex's window title), including when it already
     ran it and nothing was typed; otherwise ``unconfirmed`` with ``detail``
     saying why. ``confirmed_dialog`` says whether Claude's "Switch model?"
     dialog was answered on the way.
@@ -805,6 +828,8 @@ async def session_switch_model(sid: str, request: Request) -> Dict[str, Any]:
                 detail="Claude is working: switch the model once it is back at the prompt",
             )
         outcome, answered, detail = await _switch_claude(cfg, sid, keys, label)
+        if outcome == "switched":
+            remember_switch(sid, label)
     else:
         outcome, answered, detail = await _switch_codex(cfg, sid, keys, label, session)
     await audit_off_loop(

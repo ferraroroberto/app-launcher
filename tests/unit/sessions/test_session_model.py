@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.session_model import attach_models, session_model_label
+from src.session_model import attach_models, remember_switch, session_model_label
 
 
 @pytest.mark.parametrize("session,expected", [
@@ -63,3 +63,13 @@ def test_attach_models_returns_new_dicts():
     out = attach_models(live)
     assert out == [{"agent": "claude", "flags": "--model opus", "model": "Opus"}]
     assert "model" not in live[0]
+
+
+def test_a_confirmed_switch_holds_until_the_transcript_reports_a_model():
+    """A session with no prompt sent has no state row, so its row would fall
+    back to the spawn flag and undo the switch on the next poll."""
+    row = {"session_id": "switched-1", "agent": "claude", "flags": "--model sonnet"}
+    remember_switch("switched-1", "Opus")
+    assert attach_models([row])[0]["model"] == "Opus"
+    assert attach_models([{**row, "transcript_model": "claude-haiku-5-5"}])[0]["model"] == "Haiku"
+    assert attach_models([row])[0]["model"] == "Sonnet"
