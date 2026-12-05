@@ -280,6 +280,7 @@ def _entry_definitions(job: Job) -> Iterator[List[List[str]]]:
     if job.schedule.type == "once":
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "task.xml"
+            # runtime-write-exempt: a file in the system temp dir, removed with the block
             path.write_text(_once_task_xml(job), encoding="utf-16")
             yield [["/XML", str(path)]]
         return
