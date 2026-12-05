@@ -1615,7 +1615,7 @@ flowchart LR
   - Edit in the job menu
 - **Holds:**
   - a name and a kind, script, inline or HTTP, with the fields of that kind
-  - arguments and a schedule type with the fields that type needs
+  - arguments and a schedule type, from manual to monthly on the first such weekday, with the fields that type needs
   - a cooldown, a mutex group, Alert to Telegram if failed and Require confirmation before running
   - chains to run on success and on failure
   - optional parameters with an Add parameter button

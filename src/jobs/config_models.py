@@ -30,10 +30,14 @@ from src.jobs.webhook import WebhookConfig, webhook_from_dict
 
 # Bounded set of schedule types. Anything else fails validation.
 SCHEDULE_TYPES = frozenset(
-    {"none", "minutes", "hourly", "daily", "daily_times", "weekly", "once"}
+    {
+        "none", "minutes", "hourly", "daily", "daily_times", "weekly", "monthly",
+        "once",
+    }
 )
 
-# schtasks accepts MON|TUE|WED|THU|FRI|SAT|SUN (uppercase, three-letter).
+# The ``day`` of a ``weekly`` or ``monthly`` schedule: schtasks accepts
+# MON|TUE|WED|THU|FRI|SAT|SUN (uppercase, three-letter).
 WEEKLY_DAYS = frozenset({"MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"})
 
 _HHMM_RE = _re_compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
@@ -120,6 +124,8 @@ class Schedule:
             return "daily " + " ".join(self.at)
         if self.type == "weekly":
             return f"{self.day} {self.at}"
+        if self.type == "monthly":
+            return f"1st {self.day} {self.at}"
         if self.type == "once" and isinstance(self.at, str):
             # "2026-06-01T14:30" → "once 2026-06-01 14:30" (one-off
             # readability beats the ISO-T separator)
@@ -153,13 +159,15 @@ def _validate_schedule(sched: Schedule) -> None:
             if not isinstance(t, str) or not _HHMM_RE.match(t):
                 raise ValueError(f"daily_times entry must be HH:MM, got {t!r}")
         return
-    if sched.type == "weekly":
+    if sched.type in ("weekly", "monthly"):
         if sched.day not in WEEKLY_DAYS:
             raise ValueError(
-                f"weekly schedule day must be one of {sorted(WEEKLY_DAYS)}"
+                f"{sched.type} schedule day must be one of {sorted(WEEKLY_DAYS)}"
             )
         if not isinstance(sched.at, str) or not _HHMM_RE.match(sched.at):
-            raise ValueError(f"weekly schedule needs at=HH:MM, got {sched.at!r}")
+            raise ValueError(
+                f"{sched.type} schedule needs at=HH:MM, got {sched.at!r}"
+            )
         return
     if sched.type == "once":
         if not isinstance(sched.at, str) or not _ONCE_AT_RE.match(sched.at):

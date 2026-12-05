@@ -1,6 +1,6 @@
 """The run-history half of schedule coverage: did the expected runs happen?
 
-:func:`behavioural_coverage` enumerates a daily or weekly schedule's recent
+:func:`behavioural_coverage` enumerates a calendar schedule's recent
 slots and matches each against a run record; :func:`frequent_silence` judges
 the dense ``minutes`` / ``hourly`` cadences by the age of their newest run.
 Both answer "unknown" with a reason when the history cannot say. The verdict

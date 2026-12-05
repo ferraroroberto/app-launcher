@@ -123,6 +123,7 @@ A deliberately bounded set — no raw cron expressions, no Quartz-style strings.
 | `daily` | `at: "HH:MM"` | one task with `/SC DAILY /ST <at>` |
 | `daily_times` | `at: ["HH:MM", …]` | **N tasks**, one per HH:MM, suffixed `-1`, `-2`, … |
 | `weekly` | `day: "MON"…"SUN"`, `at: "HH:MM"` | one task with `/SC WEEKLY /D <day> /ST <at>` |
+| `monthly` | `day: "MON"…"SUN"`, `at: "HH:MM"`: the first such weekday of each month, chip `1st THU 22:00` | one task with `/SC MONTHLY /MO FIRST /D <day> /ST <at>` |
 | `once`   | `at: "YYYY-MM-DDTHH:MM"`          | one task with `/SC ONCE /SD <YYYY/MM/DD> /ST <HH:MM>` — self-cleaning, see below |
 
 `daily_times` is the one schedule type that fans out into multiple Task Scheduler entries. It exists because "every 6 hours at 06:00 / 12:00 / 18:00 (skip midnight)" doesn't fit any single preset cleanly — `hourly /MO 6` would also fire at 00:00, and three separate jobs would clutter the Jobs tab. The fan-out is invisible to the user: one row in `jobs.json` → one row in the Jobs tab → three wake-ups per day under the hood.
@@ -134,9 +135,9 @@ A job can carry `"visible": true` (omitted / `false` is the default). It changes
 ```json
 {
   "id": "codebase-audit-fleet",
-  "name": "Weekly Codebase Audit (fleet)",
+  "name": "Monthly Codebase Audit (fleet)",
   "script_path": "E:\\automation\\fleet-config\\audit-fleet.bat",
-  "schedule": { "type": "weekly", "day": "THU", "at": "22:00" },
+  "schedule": { "type": "monthly", "day": "THU", "at": "22:00" },
   "visible": true
 }
 ```
@@ -191,7 +192,7 @@ A job opts out with `"session_less": true`:
 
 Capability is not in question: a probe ran a real S4U token on this host and got 12/12 — same SID, `SessionId=0`, both backup destinations writable, loopback hub and outbound HTTPS reachable, `gh`'s Credential-Manager token still resolving, and headless `claude -p` working. The one measured delta is a shorter `PATH` (1429 vs 1701 chars), harmless while every job invokes absolute interpreter paths per the fleet convention — but worth a glance for a job that depends on a tool only present on the interactive `PATH`.
 
-The registration command is generated for you: `GET /api/jobs` returns it as `registration_command` on any session-less row (`null` on every other job), built from the job's own schedule by `src.jobs.session_less_registration.registration_script`. Paste it into an **elevated** PowerShell. It fans out `daily_times` into the same `…-1`/`…-2` task names the rest of the app expects, and re-applies the fleet-wide on-battery/`StartWhenAvailable` settings, because `Register-ScheduledTask` replaces the whole settings object instead of merging into it. Each trigger's `StartBoundary` is rewritten as an offset-free local timestamp before registering, because `New-ScheduledTaskTrigger` stamps an absolute UTC instant that would otherwise leave the job an hour off after a daylight-saving change.
+The registration command is generated for you: `GET /api/jobs` returns it as `registration_command` on any session-less row (`null` on every other job), built from the job's own schedule by `src.jobs.session_less_registration.registration_script`. Paste it into an **elevated** PowerShell. It fans out `daily_times` into the same `…-1`/`…-2` task names the rest of the app expects, and re-applies the fleet-wide on-battery/`StartWhenAvailable` settings, because `Register-ScheduledTask` replaces the whole settings object instead of merging into it. A `monthly` job is registered from task XML carrying the same action, principal and settings: `New-ScheduledTaskTrigger` has no monthly shape, and `Register-ScheduledTask` refuses a client-built `MSFT_TaskMonthlyDOWTrigger`. Each trigger's `StartBoundary` is rewritten as an offset-free local timestamp before registering, because `New-ScheduledTaskTrigger` stamps an absolute UTC instant that would otherwise leave the job an hour off after a daylight-saving change.
 
 **Whether the entry actually carries that principal is checked, not assumed.** The missed-fire coverage scan reads `Logon Mode` out of the bulk `schtasks /Query /FO LIST /V` it already pays for, and reports a `principal_interactive` problem for a session-less job whose entry is still `Interactive only` — the failure mode where everything looks healthy (entry present, enabled, next-run populated) and nothing runs while logged out. An unreadable `Logon Mode` yields `unknown`, never a confident pass.
 
@@ -695,7 +696,7 @@ The row is the shared action-row: a job avatar wearing the green alive badge whi
 
 As the registry grows, the question that matters at a glance is *"what fires next?"* — which name order can't answer (it interleaves cadences). So:
 
-- **Computed next-fire timestamp.** `src.jobs.next_fire(schedule, *, now)` derives the next wall-clock fire purely from the bounded schedule shape — `daily_times` picks the earliest upcoming slot, `weekly` rolls to the next matching weekday, `once` returns its instant only if still future, and `none` (which includes a *paused* job, whose active schedule is parked as `none`) returns `None`. It is exposed as `next_run_epoch` (int seconds) + `next_run_iso` on `/api/jobs`. This is deliberately **separate from** the schtasks `next_run` string, which is a locale-formatted, lexically-sorted best-effort value — fine to display, useless to sort by.
+- **Computed next-fire timestamp.** `src.jobs.next_fire(schedule, *, now)` derives the next wall-clock fire purely from the bounded schedule shape — `daily_times` picks the earliest upcoming slot, `weekly` rolls to the next matching weekday, `monthly` to the next month's first matching weekday, `once` returns its instant only if still future, and `none` (which includes a *paused* job, whose active schedule is parked as `none`) returns `None`. It is exposed as `next_run_epoch` (int seconds) + `next_run_iso` on `/api/jobs`. This is deliberately **separate from** the schtasks `next_run` string, which is a locale-formatted, lexically-sorted best-effort value — fine to display, useless to sort by.
 - **Default Next-run order.** The client (`app/webapp/static/jobs.js` `sortedJobs`) sorts ascending by `next_run_epoch`; jobs with no next fire (manual-only / paused) sink to the bottom, tie-broken by name. The sliders button at the search field's trailing edge (`#jobsFilters`) opens the same Sort and filter sheet as Conversations (`#jobsSortSheet`: Next run / A–Z range tabs, Clear and Done) and switches to classic A–Z; the choice persists in `localStorage` (`launcher.jobsSort`, default `next`).
 - **Countdown.** Each scheduled row's meta line starts with a relative `in 3h` (`due` once the slot has passed), before its cadence, recomputed on every poll. A job with no next fire shows its cadence alone, or "Manual only".
 

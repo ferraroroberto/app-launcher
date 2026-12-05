@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from datetime import datetime
 
+import pytest
+
 from src.jobs import next_fire
 from src.jobs.config import Schedule
 
@@ -71,6 +73,27 @@ def test_weekly_same_day_time_passed_rolls_a_week():
 def test_weekly_same_day_time_ahead_is_today():
     sched = Schedule(type="weekly", day="TUE", at="21:00")
     assert next_fire(sched, now=NOW) == datetime(2026, 6, 16, 21, 0, 0)
+
+
+@pytest.mark.parametrize(
+    ("day", "now", "expected"),
+    [
+        # This month's first Thursday is still ahead.
+        ("THU", datetime(2026, 7, 1, 10, 0), datetime(2026, 7, 2, 22, 0)),
+        # Already past, so next month's, however many days into it that is.
+        ("THU", NOW, datetime(2026, 7, 2, 22, 0)),
+        # Today is the slot: before its time, then at it.
+        ("THU", datetime(2026, 7, 2, 21, 59), datetime(2026, 7, 2, 22, 0)),
+        ("THU", datetime(2026, 7, 2, 22, 0), datetime(2026, 8, 6, 22, 0)),
+        # The 1st is itself that weekday.
+        ("WED", NOW, datetime(2026, 7, 1, 22, 0)),
+        # December rolls into the next year.
+        ("THU", datetime(2026, 12, 20, 9, 0), datetime(2027, 1, 7, 22, 0)),
+    ],
+)
+def test_monthly_is_the_first_such_weekday_of_a_month(day, now, expected):
+    sched = Schedule(type="monthly", day=day, at="22:00")
+    assert next_fire(sched, now=now) == expected
 
 
 def test_once_future_returns_instant():
