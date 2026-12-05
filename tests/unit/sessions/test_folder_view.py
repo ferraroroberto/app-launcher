@@ -145,6 +145,30 @@ def test_a_root_with_a_secret_looking_name_still_lists(tmp_path: Path):
     assert _names(_list(root, root)) == ["list.txt"]
 
 
+_DECLARED = '[install.migrate]\ncopy = []\nsecrets = ["config/web_push.json", "certs"]\n'
+
+
+def test_a_repos_declared_secret_files_are_not_listed_or_served(proj: Path):
+    (proj / ".fleet.toml").write_text(_DECLARED, encoding="utf-8")
+    (proj / "config").mkdir()
+    (proj / "certs").mkdir()
+    for name in ("web_push.json", "web_push.json.bak-1", "app_password.json", "plain.json"):
+        (proj / "config" / name).write_text("{}", encoding="utf-8")
+    (proj / "certs" / "chain.txt").write_text("x", encoding="utf-8")
+    assert _names(_list("config", proj)) == ["plain.json"]
+    assert "certs" not in _names(_list(proj, proj))
+    for name in ("config/web_push.json", "config/app_password.json", "certs/chain.txt"):
+        assert _reason(_read, name, proj) == "secret_file", name
+    assert _reason(_list, "certs", proj) == "secret_file"
+
+
+def test_an_unreadable_secret_declaration_shows_nothing(proj: Path):
+    (proj / ".fleet.toml").write_text("[install.migrate\n", encoding="utf-8")
+    (proj / "a.txt").write_text("x", encoding="utf-8")
+    assert _reason(_list, proj, proj) == "secret_file"
+    assert _reason(_read, "a.txt", proj) == "secret_file"
+
+
 # ---------------------------------------------------------------- refusals
 
 
