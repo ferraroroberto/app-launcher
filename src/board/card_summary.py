@@ -22,7 +22,7 @@ from __future__ import annotations
 import os
 import re
 import time
-from typing import Any, AbstractSet, Dict, List, Optional, Tuple
+from typing import AbstractSet, Any, Dict, List, Optional, Tuple
 
 from src.board import card_status
 from src.board.active_issue_claims import CLAIM_DEAD
