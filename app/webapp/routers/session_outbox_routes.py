@@ -23,6 +23,13 @@ chip may open it, from a stat alone, and ``GET .../files/raw?path=...``
 (``&download=1`` for an attachment) serves one file's bytes. Both are
 Tailscale + passkey, and read-only.
 
+A chip naming a folder opens the folder view
+(:mod:`src.session_view.folder_view`): ``GET .../files/folder?path=...``
+lists it and ``GET .../files/folder/raw?path=...`` serves one viewable file
+in it, both read-only. ``POST .../files/folder/open`` (``{"path"}``) opens the
+folder in Explorer on the PC and, like the outbox post, takes the PC itself
+only: a remote viewer never starts a process here.
+
 Bodies, paths and captions are never logged; a refusal logs its reason.
 """
 
@@ -36,11 +43,13 @@ from urllib.parse import quote
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 
-from app.webapp.route_pools import SESSION_FILES, SESSION_HOST, run_on
+from app.webapp.route_pools import OUTBOUND, SESSION_FILES, SESSION_HOST, run_on
 from app.webapp.routers.board_spawn import SESSION_HOST_UNREACHABLE, read_live_sessions
+from src import instance_role
 from src.middleware import is_pc_itself
-from src.session_view import file_peek
+from src.session_view import file_peek, folder_view
 from src.session_view import outbox as session_outbox
+from src.session_view.git_changes import open_folder
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -53,6 +62,7 @@ _REFUSAL_STATUS = {
     "bad_request": 400,
     "not_found": 404,
     "not_a_file": 422,
+    "not_a_folder": 422,
     "out_of_root": 403,
     "secret_file": 403,
     "too_large": 413,
@@ -219,3 +229,90 @@ async def raw_file(
         headers["Content-Disposition"] = headers["Content-Disposition"].replace("inline;", "attachment;", 1)
     logger.info("ℹ️ file peek %s served: %s, %d bytes, download=%s", sid[:8], kind, len(data), download)
     return Response(content=data, media_type=media, headers=headers)
+
+
+def _from_the_pc(request: Request) -> bool:
+    return is_pc_itself(request.client.host if request.client else "", request.headers)
+
+
+@router.get("/api/claude-code/sessions/{sid}/files/folder")
+async def list_named_folder(
+    sid: str, request: Request,
+    path: str = Query(min_length=1, max_length=file_peek.MAX_PATH_CHARS),
+) -> Dict[str, Any]:
+    """One folder's entries (Tailscale + passkey). ``on_pc`` says whether this
+    caller may also open it in Explorer, so the page offers that only then."""
+    cfg: WebappConfig = request.app.state.webapp_config
+    project_dir = await _live_project_dir(sid, cfg)
+    roots = file_peek.roots_for(project_dir, cfg.outbox_scratch_roots)
+    try:
+        listed = await run_on(SESSION_FILES, folder_view.list_folder, path, project_dir, roots)
+    except session_outbox.OutboxRefusal as exc:
+        logger.info("ℹ️ folder view %s refused: %s", sid[:8], exc.reason)
+        raise refusal_error(exc) from None
+    return {"session_id": sid, "on_pc": _from_the_pc(request), **listed}
+
+
+@router.get("/api/claude-code/sessions/{sid}/files/folder/raw")
+async def folder_file(
+    sid: str, request: Request,
+    path: str = Query(min_length=1, max_length=file_peek.MAX_PATH_CHARS),
+) -> Response:
+    """One viewable file's bytes for the folder view (Tailscale + passkey),
+    under its narrower rules: viewable types, tighter caps, hidden names."""
+    cfg: WebappConfig = request.app.state.webapp_config
+    project_dir = await _live_project_dir(sid, cfg)
+    roots = file_peek.roots_for(project_dir, cfg.outbox_scratch_roots)
+    try:
+        resolved, data, kind, media = await run_on(
+            SESSION_FILES, folder_view.read_file, path, project_dir, roots,
+        )
+    except session_outbox.OutboxRefusal as exc:
+        logger.info("ℹ️ folder view %s read refused: %s", sid[:8], exc.reason)
+        raise refusal_error(exc) from None
+    logger.info("ℹ️ folder view %s served: %s, %d bytes", sid[:8], kind, len(data))
+    return Response(content=data, media_type=media, headers=file_headers(resolved.name, media))
+
+
+@router.post("/api/claude-code/sessions/{sid}/files/folder/open")
+async def open_named_folder(sid: str, request: Request) -> Dict[str, Any]:
+    """Open one folder in Explorer on the PC (loopback only).
+
+    The caller is checked before any path is looked at. A disposable e2e /
+    verify instance launches nothing and answers ``opened: false``.
+    """
+    if not _from_the_pc(request):
+        logger.info("ℹ️ folder open %s refused: not loopback", sid[:8])
+        raise HTTPException(
+            status_code=403,
+            detail={"reason": "loopback_only", "message": "folders open on the PC only for the PC itself"},
+        )
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    path = body.get("path") if isinstance(body, dict) else None
+    if not isinstance(path, str):
+        raise HTTPException(
+            status_code=400, detail={"reason": "bad_request", "message": 'expected JSON {"path": "..."}'},
+        )
+    cfg: WebappConfig = request.app.state.webapp_config
+    project_dir = await _live_project_dir(sid, cfg)
+    roots = file_peek.roots_for(project_dir, cfg.outbox_scratch_roots)
+    try:
+        folder = await run_on(SESSION_FILES, file_peek.locate_folder, path, project_dir, roots)
+    except session_outbox.OutboxRefusal as exc:
+        logger.info("ℹ️ folder open %s refused: %s", sid[:8], exc.reason)
+        raise refusal_error(exc) from None
+    if instance_role.is_disposable():
+        logger.info("ℹ️ folder open %s: disposable instance, not opening", sid[:8])
+        return {"opened": False}
+    try:
+        await run_on(OUTBOUND, open_folder, folder)
+    except OSError as exc:
+        logger.warning("⚠️ folder open %s failed: %s", sid[:8], exc)
+        raise HTTPException(
+            status_code=503,
+            detail={"reason": "open_failed", "message": "could not open the folder on the PC"},
+        ) from exc
+    return {"opened": True}

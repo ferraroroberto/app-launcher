@@ -716,6 +716,7 @@ button.tr-file-open { padding: 0; border: 0; background: none; font: inherit; cu
   background: var(--doc-canvas);
 }
 .html-viewer-frame { display: block; width: 100%; height: 100%; border: 0; }
+.html-viewer-image { display: block; width: 100%; height: 100%; object-fit: contain; }
 .html-viewer-md {
   box-sizing: border-box;
   height: 100%;
@@ -741,6 +742,76 @@ button.tr-file-open { padding: 0; border: 0; background: none; font: inherit; cu
     padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
   }
   .html-viewer .detail-actions {
+    border-radius: 0;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+  }
+}
+
+/* The folder view: the viewer's shape (a large dialog on desktop, a
+   full-screen sheet on the phone), a path bar under the title and the
+   entries scrolling between it and the one primary action. */
+.detail-dialog.folder-view {
+  width: min(640px, 92vw);
+  height: 80vh;
+  height: 80dvh;
+  max-height: none;
+  overflow: hidden;
+}
+.folder-view .detail-card {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+}
+.folder-view .detail-header h2 { min-width: 0; }
+.folder-view .detail-header h2 .icon { flex: none; }
+.folder-view-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.folder-view-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-bottom: 1px solid var(--line-muted);
+}
+.folder-view-bar .icon-button { flex: none; --icon-btn-box: var(--hit-min); }
+.folder-view-bar [hidden] { display: none; }
+/* The path's end is the part that tells folders apart, so a long one is cut
+   at its start; `plaintext` keeps its own left-to-right order. */
+.folder-view-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  unicode-bidi: plaintext;
+  text-align: left;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: var(--font-body-sm);
+}
+.folder-view-body { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+/* The row's copy button is a real 44px square, so no hit area reaches past
+   the row and scrolls the list sideways. */
+.folder-view .folder-entry .icon-button { flex: none; --icon-btn-box: var(--hit-min); }
+/* A file the view won't show keeps its row, in secondary text. */
+.folder-view .folder-entry-off .action-row-title { color: var(--muted); font-weight: 400; }
+.folder-view-note { margin: 8px 0 0; color: var(--muted); font-size: var(--font-caption); }
+.folder-view .detail-actions { position: static; }
+.folder-view .detail-actions [hidden] { display: none; }
+@media (pointer: coarse) and (max-width: 520px) {
+  .detail-dialog.folder-view {
+    width: 100vw;
+    max-width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    margin: 0;
+    border-radius: 0;
+  }
+  .folder-view .detail-card {
+    border-radius: 0;
+    padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+  }
+  .folder-view .detail-actions {
     border-radius: 0;
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
   }

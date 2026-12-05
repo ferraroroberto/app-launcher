@@ -196,25 +196,26 @@ class TestPathSafety:
 
 
 class TestOpenFolder:
-    def test_spawns_explorer_with_the_directory_as_argv(self, tmp_path: Path, monkeypatch):
+    def test_spawns_explorer_with_the_directory_quoted(self, tmp_path: Path, monkeypatch):
         calls = []
 
         class _Proc:
             pid = 777
 
-        def _popen(argv, **kwargs):
-            calls.append((argv, kwargs))
+        def _popen(command, **kwargs):
+            calls.append((command, kwargs))
             return _Proc()
 
         monkeypatch.setattr(git_changes.os, "name", "nt")
         monkeypatch.setattr(git_changes.subprocess, "Popen", _popen)
         monkeypatch.setattr(git_changes.shutil, "which", lambda _n: "C:/Windows/explorer.exe")
 
-        assert open_folder(tmp_path) == 777
-        argv, kwargs = calls[0]
-        assert argv == ["C:/Windows/explorer.exe", str(tmp_path)]
+        # Explorer splits at an unquoted comma, so `a,b` would open elsewhere.
+        assert open_folder(tmp_path / "a,b") == 777
+        command, kwargs = calls[0]
+        assert command == f'"C:/Windows/explorer.exe" "{tmp_path / "a,b"}"'
         assert kwargs["shell"] is False and kwargs["close_fds"] is True
-        assert "creationflags" in kwargs
+        assert kwargs["creationflags"] == git_changes.NO_WINDOW
 
     def test_non_windows_host_raises(self, tmp_path: Path, monkeypatch):
         monkeypatch.setattr(git_changes.os, "name", "posix")

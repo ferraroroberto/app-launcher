@@ -669,6 +669,7 @@ surfaces:
       - a chip counting queued messages, and the composer
     does:
       - tap a file chip opens its menu (Open, Download, Show changes for an edited file, Copy path)
+      - tap a folder chip opens the folder view
       - tap an image opens the lightbox
     states:
       - empty, loading and failed transcript are one status line each
@@ -686,6 +687,8 @@ surfaces:
         via: tap an image
       - to: chat.file-menu
         via: tap a file chip
+      - to: chat.folder-view
+        via: tap a folder chip
       - to: chat.html-viewer
         via: tap an HTML file
       - to: readback.summary-modal
@@ -892,6 +895,31 @@ surfaces:
       - to: code.changes-overlay
         via: Show changes
 
+  - id: chat.folder-view
+    area: terminal
+    title: Folder view
+    root: data-surface
+    reach:
+      - tap a folder chip in a reply, for a folder under the session's folder, a worktree of it, a scratch folder or the machine's temp folder
+    holds:
+      - the folder's name, an Up button and its full path
+      - one row per entry, folders first, then files, each with size and date and a copy button
+      - a line saying how many entries are hidden or past the 500 shown
+      - one primary button, Open in Explorer on the launcher's own computer, else Copy path
+    does:
+      - tap a sub-folder to enter it; Up returns, never above the chip's folder
+      - tap a viewable file to read it in the viewer (a PDF in a new tab)
+      - tap a file marked not viewable to be told why
+      - the phone's back gesture closes the view
+      - read-only; nothing here writes, renames or deletes
+    states:
+      - loading and empty are one status block each; a failed read says why and offers Retry
+      - a binary, over-cap or secret-holding file is refused with a message
+      - on the launcher's own computer the copy button for the folder moves to the path bar
+    links:
+      - to: chat.html-viewer
+        via: Open a file or image
+
   - id: chat.lightbox
     area: terminal
     title: Image lightbox
@@ -907,8 +935,9 @@ surfaces:
     root: data-surface
     reach:
       - tap an HTML or Markdown file chip in Chat or a Life document
+      - tap a viewable file or image in the folder view
     holds:
-      - the file's name and the file rendered without scripts
+      - the file's name and the file rendered without scripts, or an image
       - a Download button
     does:
       - the phone's back gesture closes the viewer instead of leaving the app

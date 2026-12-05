@@ -8,7 +8,8 @@ import { baseName } from './transcript-text.js';
 //
 // A reply that names a file, in a code span or as a bare path in its prose,
 // gets a file chip there: the code chip in the accent, a file glyph and the
-// file's name, and a tap opens the chip's menu (chat-file-menu.js). Two kinds
+// file's name, and a tap opens the chip's menu (chat-file-menu.js). A folder's
+// chip has a folder glyph and its tap opens the folder view. Two kinds
 // of name chip: a file this session edited, and any other path the server's
 // probe says it may show (the session's folder, a worktree of it, a scratch
 // root, the machine's temp folder). An edited name links only when it is
@@ -23,6 +24,8 @@ import { baseName } from './transcript-text.js';
 // as edited, what the probe said, and what a tap opens, are the Chat pane's
 // (chat-turn-cards.js syncFileChips).
 
+// Prose punctuation that is no name of its own: "/", "./", "..".
+const NO_NAME_RE = /^[.\\/~:]*$/;
 // A line reference after the name: ":12", ":12:3", ":12-20".
 const LINE_REF_RE = /:\d+(?:[:-]\d+)?$/;
 // A bare path's characters. Loose on purpose: only a run that resolves to an
@@ -47,7 +50,7 @@ function pathName(text, bare) {
   if (ref) t = t.slice(0, -ref[0].length);
   if (!t) return null;
   const folder = /[\\/]/.test(t);
-  if (bare && !folder && !EXT_RE.test(t)) return null;
+  if (bare && ((!folder && !EXT_RE.test(t)) || NO_NAME_RE.test(t))) return null;
   return { name: t, ref: ref ? ref[0] : '', folder: folder };
 }
 
@@ -105,15 +108,17 @@ export function pathCandidates(body) {
 function fileChip(hit, orig, onChip) {
   const path = hit.edited ? hit.edited.path : (hit.probe && hit.probe.path) || hit.name;
   const base = baseName(path);
+  const folder = !!hit.probe && hit.probe.ok && hit.probe.kind === 'folder';
   const chip = document.createElement('button');
   chip.dataset.track = 'chat.file-chip';
   chip.type = 'button';
   chip.className = 'tr-file-chip' + (hit.off ? ' tr-file-chip-off' : '');
   chip.title = hit.off ? path + ' — ' + hit.probe.message : path;
-  chip.setAttribute('aria-label', (hit.off ? 'Why ' + base + ' can’t be opened' : 'Actions for ' + base));
-  chip.setAttribute('aria-haspopup', 'menu');
+  chip.setAttribute('aria-label', hit.off ? 'Why ' + base + ' can’t be opened'
+    : (folder ? 'Open folder ' + base : 'Actions for ' + base));
+  chip.setAttribute('aria-haspopup', folder ? 'dialog' : 'menu');
   chip.dataset.path = path;
-  chip.innerHTML = icon('file-text');
+  chip.innerHTML = icon(folder ? 'folder' : 'file-text');
   const name = document.createElement('span');
   name.className = 'tr-file-chip-name';
   name.textContent = base + hit.ref;

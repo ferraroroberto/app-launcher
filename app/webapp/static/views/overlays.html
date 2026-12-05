@@ -163,6 +163,36 @@
     </div>
   </dialog>
 
+  <!-- Folder view: a folder chip's entries. Read-only: a sub-folder opens
+       here, a small file opens in the viewer below, and every path can be
+       copied. Its one primary is Open in Explorer on the PC itself, else Copy
+       path. Driven by chat/folder-view.js. -->
+  <dialog id="folderView" class="detail-dialog folder-view" data-surface="chat.folder-view" data-track-view="sheet.folder-view" aria-labelledby="folderViewTitle">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 id="folderViewTitle" tabindex="-1" autofocus><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-folder"></use></svg> <span id="folderViewName" class="folder-view-name"></span></h2>
+        <button data-track="folder-view.close" type="button" id="folderViewClose" class="icon-button detail-close" aria-label="Close">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <div class="folder-view-bar">
+        <button data-track="folder-view.up" type="button" id="folderViewUp" class="icon-button" title="Up one folder" aria-label="Up one folder"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-up"></use></svg></button>
+        <span id="folderViewPath" class="folder-view-path"></span>
+        <button data-track="folder-view.copy-path" type="button" id="folderViewCopyBar" class="icon-button" title="Copy path" aria-label="Copy path of this folder" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"></use></svg></button>
+      </div>
+      <div id="folderViewBody" class="folder-view-body">
+        <div id="folderViewState" role="status" aria-live="polite" hidden></div>
+        <ul id="folderViewList" class="action-rows" aria-label="Folder entries"></ul>
+        <p id="folderViewNote" class="folder-view-note" hidden></p>
+      </div>
+      <div id="folderViewToast" class="sheet-toast" role="status" aria-live="polite" hidden></div>
+      <div class="detail-actions">
+        <button data-track="folder-view.explorer" type="button" id="folderViewExplorer" class="button-primary detail-save-btn" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-external-link"></use></svg> Open in Explorer</button>
+        <button data-track="folder-view.copy-folder" type="button" id="folderViewCopy" class="button-primary detail-save-btn"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"></use></svg> Copy path</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- HTML viewer: a sent HTML document at full size, a sheet on the phone and
        a large dialog on desktop. Header ✕ plus one full-width Download (modal
        contract). lightbox.js puts a fresh frame in the body on each open (an
@@ -177,7 +207,7 @@
         </button>
       </div>
       <div id="htmlViewerBody" class="html-viewer-body"></div>
-      <p class="html-viewer-note">Shown without scripts.</p>
+      <p id="htmlViewerNote" class="html-viewer-note">Shown without scripts.</p>
       <div class="detail-actions">
         <a id="htmlViewerDownload" class="button-primary detail-save-btn"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg> Download</a>
       </div>

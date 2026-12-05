@@ -205,7 +205,7 @@ def allowed_roots(project_dir: Optional[str], scratch_roots: Iterable[str]) -> L
     return roots
 
 
-def _inside(path: Path, root: Path) -> bool:
+def is_inside(path: Path, root: Path) -> bool:
     """Is ``path`` ``root`` or below it, compared component by component
     (case-insensitively where the OS is)? A string prefix would count
     ``proj-evil`` as inside ``proj``."""
@@ -276,19 +276,11 @@ def read_source(
     return resolved, data, kind, media
 
 
-def locate_source(
-    path: str, base_dir: Optional[str], roots: List[Path], *, any_text: bool = False,
-    check: Optional[Callable[[Path], None]] = None,
-) -> Tuple[Path, str, int]:
-    """``(resolved path, kind, size)`` of a file the guards allow, from its
-    path and a stat alone: no byte of it is read. Raises
-    :class:`OutboxRefusal` as :func:`read_source` does, for every reason but
-    ``content_mismatch``, which only the bytes can show. ``any_text`` takes a
-    file whose extension is off :data:`ALLOWED_TYPES` as text (source code,
-    JSON, a config file); its bytes must still prove UTF-8 when read.
-    ``check`` is a caller's own refusal rule: it gets the resolved path of a
-    regular file inside the roots, before any byte is read, and raises
-    :class:`OutboxRefusal` to refuse it."""
+def resolve_inside(path: str, base_dir: Optional[str], roots: List[Path]) -> Path:
+    """The fully resolved file or folder ``path`` names, when it is inside one
+    of ``roots``, else raises :class:`OutboxRefusal` (``bad_request``,
+    ``not_found`` or ``out_of_root``). The path half of every guard here, so a
+    folder listing and a file read cannot disagree about what is in reach."""
     text = str(path or "").strip()
     if not text:
         raise OutboxRefusal("bad_request", "no path given")
@@ -309,10 +301,27 @@ def locate_source(
         raise OutboxRefusal("not_found", "no file at that path") from None
     except (OSError, RuntimeError):
         raise OutboxRefusal("not_found", "the path does not resolve") from None
-    if not roots or not any(_inside(resolved, root) for root in roots):
+    if not roots or not any(is_inside(resolved, root) for root in roots):
         raise OutboxRefusal(
             "out_of_root", "the file is outside the session's folder and every declared scratch root"
         )
+    return resolved
+
+
+def locate_source(
+    path: str, base_dir: Optional[str], roots: List[Path], *, any_text: bool = False,
+    check: Optional[Callable[[Path], None]] = None,
+) -> Tuple[Path, str, int]:
+    """``(resolved path, kind, size)`` of a file the guards allow, from its
+    path and a stat alone: no byte of it is read. Raises
+    :class:`OutboxRefusal` as :func:`read_source` does, for every reason but
+    ``content_mismatch``, which only the bytes can show. ``any_text`` takes a
+    file whose extension is off :data:`ALLOWED_TYPES` as text (source code,
+    JSON, a config file); its bytes must still prove UTF-8 when read.
+    ``check`` is a caller's own refusal rule: it gets the resolved path of a
+    regular file inside the roots, before any byte is read, and raises
+    :class:`OutboxRefusal` to refuse it."""
+    resolved = resolve_inside(path, base_dir, roots)
     if not resolved.is_file():
         raise OutboxRefusal("not_a_file", "the path is not a regular file")
     if check is not None:

@@ -368,17 +368,19 @@ def file_diff(project_dir: Path, rel_path: str, max_bytes: int = MAX_DIFF_BYTES)
 def open_folder(project_dir: Path) -> int:
     """Open ``project_dir`` in Windows Explorer; return the spawned PID.
 
-    Same argv-list / ``NO_WINDOW`` / ``close_fds`` shape as
-    :func:`src.launching.vscode_workspace.open_workspace`. Explorer is its own
-    top-level app (and exits non-zero by design even on success), so
-    nothing waits on it or tracks it afterwards. A non-Windows host has no
-    Explorer: ``OSError`` so the route can answer 503 with the reason.
+    Explorer splits its command line at commas, so the path is always quoted:
+    an argv list quotes only a path with a space, and the command line is
+    passed as one string instead (a Windows path cannot hold a ``"``).
+    Explorer is its own top-level app (and exits non-zero by design even on
+    success), so nothing waits on it or tracks it afterwards. A non-Windows
+    host has no Explorer: ``OSError`` so the route can answer 503 with the
+    reason.
     """
     if os.name != "nt":
         raise OSError("open folder is Windows-only")
     exe = shutil.which("explorer") or "explorer.exe"
     proc = subprocess.Popen(
-        [exe, str(project_dir)],
+        f'"{exe}" "{project_dir}"',
         shell=False,
         creationflags=NO_WINDOW,
         close_fds=True,
