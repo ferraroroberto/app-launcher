@@ -114,16 +114,17 @@ const LINKS_ITEM = {
   },
 };
 
-// Chat-only: fold the turns nobody typed (the chief's doorbell, a compact
-// summary) behind a divider. Sits beside Hide steps, which it works like.
+// Chat-only: fold the turns nobody typed (the chief's doorbell, a Stop hook's
+// hold, a compact summary) behind a divider. Sits beside Hide steps, which it
+// works like.
 const HIDE_AUTOMATIC_ITEM = {
   dataset: { item: 'overlay-hide-automatic-btn', track: 'chat.hide-automatic' },
   glyph: 'bell',
   label: function () { return automaticIsHidden() ? 'Show automatic' : 'Hide automatic'; },
   ariaLabel: function () {
     return automaticIsHidden()
-      ? 'Show automatic: doorbell and compact-summary turns'
-      : 'Hide automatic: doorbell and compact-summary turns';
+      ? 'Show automatic: doorbell, hook-hold and compact-summary turns'
+      : 'Hide automatic: doorbell, hook-hold and compact-summary turns';
   },
   hidden: notInChat,
   onTap: toggleAutomatic,

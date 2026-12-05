@@ -1,4 +1,4 @@
-"""Which user turns are automatic: the injection ledger, the fixed doorbell line, compact summaries."""
+"""Which user turns are automatic: the injection ledger, the fixed doorbell line, compact summaries, Stop-hook holds."""
 
 from __future__ import annotations
 
@@ -174,6 +174,41 @@ def test_a_typed_prompt_carries_no_origin(tmp_path: Path):
 def test_only_a_real_true_flag_marks_a_summary(tmp_path: Path, flag: Any):
     entries = _built([_user("a prompt", isCompactSummary=flag)], tmp_path)
     assert "auto" not in entries[0]
+
+
+#: What a Stop hook's block reason looks like once Claude Code feeds it back,
+#: recorded from the chief's two holds (reasons shortened).
+COMPACT_HOLD = (
+    "Stop hook feedback:\n[command hook 2]: Context is at 31% (compact threshold 30%). "
+    "At this quiet point refresh the handover log and the plan."
+)
+SLOTS_HOLD = (
+    "Stop hook feedback:\n[command hook 2]: 1 worker slot(s) idle (SLOTS_IDLE=1 "
+    "reason=dispatch-stopped) and no open `plan ask --id slots-idle` covers it."
+)
+#: The row's own fields: the plain shape, and the one newer Claude versions write.
+HOLD_ROWS = [
+    _user(COMPACT_HOLD, isMeta=True, isSidechain=False, userType="external"),
+    _user(SLOTS_HOLD, isMeta=True, isSidechain=False, userType="external",
+          rowSource="hook", hookText=True),
+]
+
+
+@pytest.mark.parametrize("row", HOLD_ROWS, ids=["compact-due", "slots-idle"])
+def test_a_stop_hook_hold_is_an_automatic_turn(tmp_path: Path, row: Dict[str, Any]):
+    entries = _built([row, _assistant([{"type": "text", "text": "Compacting."}], "m1")], tmp_path)
+    assert [(e["kind"], e.get("auto")) for e in entries] == [("user", "hook-hold"), ("assistant", None)]
+
+
+def test_a_typed_message_quoting_a_hold_is_not_marked(tmp_path: Path):
+    entries = _built([_user(SLOTS_HOLD)], tmp_path)
+    at.mark_automatic(SID, entries, directory=tmp_path)
+    assert [(e["kind"], e.get("auto")) for e in entries] == [("user", None)]
+
+
+def test_other_harness_injected_text_stays_a_system_entry(tmp_path: Path):
+    entries = _built([_user("Base directory for this skill: …", isMeta=True)], tmp_path)
+    assert [(e["kind"], e.get("auto")) for e in entries] == [("system", None)]
 
 
 # ------------------------------------------------------ the endpoint

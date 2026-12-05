@@ -9,7 +9,7 @@ from src.ask_user_question import answers_from_result, questions_from_input
 from src.board.transcript_exchange import typed_user_kind
 from src.plan_review import TOOL_NAME as PLAN_TOOL_NAME
 from src.plan_review import plan_from_input, plan_outcome
-from src.session_view.automatic_turns import ORIGIN_COMPACT_SUMMARY
+from src.session_view.automatic_turns import ORIGIN_COMPACT_SUMMARY, ORIGIN_HOOK_HOLD
 from src.session_view.outbox import clean_name, kind_of
 from src.transcript_flavors import _shared
 from src.transcript_flavors._shared import (
@@ -44,6 +44,10 @@ from src.transcript_flavors._shared import (
 # relative to the session's cwd; the Chat pane renders each one the way an
 # outbox file renders, through ``/transcript/file`` and the outbox's guards.
 SEND_FILE_TOOL = "SendUserFile"
+
+# What Claude Code puts in front of a Stop hook's block reason when it feeds it
+# back to the agent, in an ``isMeta`` row.
+STOP_HOOK_FEEDBACK = "Stop hook feedback:"
 
 
 def sent_file_paths(inputs: Any) -> List[str]:
@@ -113,7 +117,9 @@ def claude_entries(lines: List[Line], *, uncapped: bool = False) -> List[Entry]:
     typed prompt when it is a plain string outside
     :data:`src.board.transcript_exchange.SKIP_USER_PREFIXES` and not ``isMeta`` — or a
     list of ``text``/``image`` blocks (an image-paste prompt) with no tool
-    result. Tool results pair with their call by ``tool_use_id``. Lines on a
+    result. A Stop hook's hold is the one ``isMeta`` line that is also a
+    ``user`` entry, marked ``auto``. Tool results pair with their call by
+    ``tool_use_id``. Lines on a
     sidechain (a sub-agent's traffic) keep their kind but carry
     ``sidechain: True`` so the client folds them and pagination doesn't count
     them as turns. Metadata rows (``mode``, ``ai-title``, ``attachment``, …)
@@ -258,7 +264,10 @@ def _user_line(
     # so the Board drawer's "typed prompt" reading never drifts from
     # this reader's own.
     user_kind = typed_user_kind(obj, stripped)
-    if user_kind == "injected":
+    # A Stop hook that holds the turn end makes the agent take another turn, so
+    # its row is a prompt nobody typed, not plumbing inside the turn before it.
+    hook_hold = obj.get("isMeta") is True and stripped.startswith(STOP_HOOK_FEEDBACK)
+    if user_kind == "injected" and not hook_hold:
         entries.append(_text_entry("system", offset, ts, stripped, SYSTEM_TEXT_CAP,
                                    label="injected", sidechain=sidechain))
     elif user_kind == "harness":
@@ -272,6 +281,8 @@ def _user_line(
         # harness output, so the Chat pane may fold it like a doorbell turn.
         if obj.get("isCompactSummary") is True:
             user["auto"] = ORIGIN_COMPACT_SUMMARY
+        elif hook_hold:
+            user["auto"] = ORIGIN_HOOK_HOLD
         entries.append(user)
 
 
