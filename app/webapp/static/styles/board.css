@@ -1,11 +1,11 @@
 /* ---------- Board tab ---------- */
 /* The lane toolbar: the Board's first row under the page header —
    the project filter, full width, and ↻ beside it, above the lanes they act
-   on. 8px apart: two 44px targets, no overlap. */
+   on. Spaced by --gap like the cards, so ↻ starts where the next lane does. */
 .board-toolbar {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--gap);
   margin: 0 0 var(--gap);
   --icon-btn-box: var(--hit-min);
 }
@@ -356,6 +356,13 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
 /* Columns are section cards: on the phone they stack like every
    other tab's cards; the desktop block below lays them side by side. */
 .board-col { min-width: 0; }
+/* One gap between adjacent Board cards, across and down: --gap, the one every
+   tab keeps between its cards. The containers own it, so a card carries no
+   margin of its own to add to it and a hidden card leaves none behind. */
+.board-columns,
+.board-col-stack { display: flex; flex-direction: column; gap: var(--gap); }
+.board-columns { margin-bottom: var(--gap); }
+.board-columns .card { margin: 0; }
 
 /* The chief's plan sits under Claude's turn: the two share one
    wrapper, a grid cell on the desktop and plain stacked cards on the phone.
@@ -815,9 +822,6 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
     margin-right: -50vw;
     padding: 0 24px;
     box-sizing: border-box;
-    /* The lane grid's gap, named once: the project filter below is sized to
-       one lane from it, so the two cannot drift apart. */
-    --board-col-gap: 20px;
   }
   /* `start`, not the grid's default stretch: a folded section keeps its
      52px summary height instead of growing an empty card to the row. */
@@ -831,14 +835,11 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
     display: grid;
     grid-template-columns: repeat(var(--board-lanes, 5), minmax(0, 1fr));
     align-items: start;
-    gap: var(--board-col-gap);
+    gap: var(--gap);
   }
-  /* Wrapped: the Backlog runs down the first column by itself, and the last
-     row takes up its extra height, so the other lanes stay close. */
-  .board-columns.is-wrapped {
-    grid-template-rows: repeat(var(--board-wrap-fixed-rows), max-content) 1fr;
-  }
-  .board-columns.is-wrapped > [data-col="backlog"] { grid-column: 1; grid-row: 1 / -1; }
+  /* Wrapped: board/lane-grid.js places each lane one gap under the one above
+     it in its own column, so the row tracks carry the gap themselves. */
+  .board-columns.is-wrapped { row-gap: 0; }
   .board-columns > .board-col.is-empty { grid-column: 1 / -1; order: 1; }
   /* The strip: title and count, then the empty sentence and its one
      action inline, on one line; the sentence ellipsizes first. */
@@ -880,13 +881,6 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
     white-space: nowrap;
   }
   .board-columns > .board-col.is-empty .empty-state-action { flex: none; margin: 0; }
-  .board-col { margin: 0; }
-  .board-col-stack {
-    display: flex;
-    flex-direction: column;
-    gap: 20px;
-  }
-  .board-chief-plan { margin: 0; }
   /* A fifth of the pane is narrow: the body's 14px sides on top of each
      row's own inset left the drawer's actions too little room for one row.
      The rows carry an inset already, so the grid's bodies drop the sides. */
@@ -903,7 +897,7 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
      it. It still shrinks: a single lane is the whole line, which would leave
      the buttons no room. */
   .board-toolbar .board-repo-combo {
-    flex: 0 1 calc((100% - (var(--board-lanes, 5) - 1) * var(--board-col-gap)) / var(--board-lanes, 5));
+    flex: 0 1 calc((100% - (var(--board-lanes, 5) - 1) * var(--gap)) / var(--board-lanes, 5));
   }
 }
 .lifeos-file-btn {

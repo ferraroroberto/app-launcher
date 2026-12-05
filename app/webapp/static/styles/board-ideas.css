@@ -3,7 +3,6 @@
    Board row; the segment is the vendored segmented control. The sheet is the
    shared modal, full-screen on the phone like the answer sheet (board-answers.css). */
 
-.board-ideas { margin-top: var(--gap); }
 .board-ideas[hidden] { display: none; }
 .board-ideas-seg { margin: 4px 0 8px; }
 .board-ideas-seg[hidden] { display: none; }

@@ -13,6 +13,7 @@ from playwright.sync_api import Page, expect
 from scripts import synthetic_gh
 from tests.e2e._contrast import contrast_ratio
 from tests.e2e._geometry import assert_min_target
+from tests.e2e.board._gaps import assert_every_board_gap_is_the_code_tabs
 from tests.e2e.board._support import (
     _FAKE_BOARD,
     _board_payload,
@@ -30,7 +31,7 @@ pytestmark = pytest.mark.smoke
 
 @pytest.mark.iphone
 def test_lane_toolbar_and_start_with_geometry(
-    authed_page: Page, base_url: str
+    authed_page: Page, base_url: str, browser_name: str, tmp_path
 ) -> None:
     """#1436 — the lane toolbar and "Start with", in one shape check.
 
@@ -38,6 +39,8 @@ def test_lane_toolbar_and_start_with_geometry(
     lane, Backlog, right under it: the project filter fills the line and Refresh
     trails it, both at the 44px floor. (2) "Start with" is the shared
     `.model-combo` (#496/#851), in the Backlog lane.
+
+    (3) #2927: every card-to-card gap on the Board is the Code tab's.
     """
     _mock_board(authed_page)
     _open_board(authed_page, base_url)
@@ -76,7 +79,7 @@ def test_lane_toolbar_and_start_with_geometry(
                - (boxes["filter"]["y"] + boxes["filter"]["h"] / 2)) <= 2, boxes
     viewport = authed_page.viewport_size or {"width": 0}
     if viewport["width"] < 700:
-        beside = boxes["refresh"]["w"] + 44 + 2 * 8
+        beside = boxes["refresh"]["w"] + 44 + 2 * 12
         assert boxes["filter"]["w"] >= boxes["toolbar"]["w"] - beside - 1, (
             f"phone filter should fill the line beside Refresh and fold-all: {boxes['filter']} vs {boxes['toolbar']}")
         # The count pill keeps AA on its --card-2 fill: --fg, not --muted
@@ -91,6 +94,9 @@ def test_lane_toolbar_and_start_with_geometry(
     expect(picker).to_have_css("border-radius", "12px")
     assert picker.evaluate("el => el.tagName") == "BUTTON"
     expect(authed_page.locator("#paneBoard select")).to_have_count(0)
+
+    # (3) One gap between adjacent cards. Last: it reloads on a full board.
+    assert_every_board_gap_is_the_code_tabs(authed_page, base_url, browser_name, tmp_path)
 
 
 def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
@@ -124,7 +130,7 @@ def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
               window: document.documentElement.clientWidth};
     }"""
     for width, columns in ((1920, 5), (1600, 4), (1440, 3), (1280, 3), (1100, 2),
-                           (1099, 2), (1024, 2), (700, 1)):
+                           (1099, 3), (1024, 2), (700, 1)):
         authed_page.set_viewport_size({"width": width, "height": 900})
         _open_board(authed_page, base_url)
         expect(authed_page.locator("#boardColBacklog")).to_be_visible()
