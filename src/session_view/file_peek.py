@@ -2,8 +2,10 @@
 
 A reply that names a file (``report.html``, ``C:/tmp/out.png``,
 ``src/app.py:12``) gets a chip there, and the chip's menu opens or downloads
-that file. This module decides which of those files the launcher may show,
-and reads them. Read-only: nothing here writes, renames or deletes.
+that file; a chip naming a folder opens the folder view
+(:mod:`src.session_view.folder_view`). This module decides which of those
+paths the launcher may show, and reads a chip's file. Read-only: nothing here
+writes, renames or deletes.
 
 **Roots.** A file is shown only from under one of:
 
@@ -23,7 +25,7 @@ junction cannot carry the root somewhere else.
 
 **Secret files** are refused by name (:func:`is_secret_name`), whatever
 root they sit under. app-launcher-lite refuses the same names: change the
-two together.
+two together. The folder view hides more (:func:`is_hidden_name`).
 
 :func:`probe` answers from a stat alone and never reads a byte, so the chips
 of a long reply cost no file reads; :func:`read` reads only on a tap.
@@ -33,6 +35,7 @@ Webapp-only: not on the session-host import closure.
 
 from __future__ import annotations
 
+import fnmatch
 import logging
 import os
 import re
@@ -66,11 +69,64 @@ def is_secret_name(name: str) -> bool:
     )
 
 
+_SECRET_MESSAGE = "secret files (keys, .env, credentials) are not opened here"
+
+# The names the fleet's secret scan presumes hold live values (fleet-config
+# `hooks/secret_scan/read_sink.py`). A folder view browses names nobody asked
+# for by name, so it hides these as well as :func:`is_secret_name`'s.
+_SCAN_SAMPLE_MARKERS = (".sample", ".example", ".template", ".dist")
+_SCAN_NAME_GLOBS = ("*secret*", "*token*.json", "*credential*.json") + tuple(
+    f"*config*.{ext}" for ext in ("json", "yaml", "yml", "toml", "ini")
+)
+
+
+def is_hidden_name(name: str) -> bool:
+    """Is ``name`` one the folder view never lists or serves?"""
+    if is_secret_name(name):
+        return True
+    low = name.lower()
+    if any(marker in low for marker in _SCAN_SAMPLE_MARKERS):
+        return False
+    return any(fnmatch.fnmatchcase(low, pattern) for pattern in _SCAN_NAME_GLOBS)
+
+
+def is_hidden_path(resolved: Path, roots: List[Path]) -> bool:
+    """Is any part of ``resolved`` below its root a hidden name? Judged below
+    the deepest root holding it, so the root's own folder name never hides
+    everything in it."""
+    holding = [root for root in roots if outbox.is_inside(resolved, root)]
+    if not holding:
+        return True
+    root = max(holding, key=lambda r: len(r.parts))
+    return any(is_hidden_name(part) for part in resolved.parts[len(root.parts):])
+
+
 def _refuse_secret(resolved: Path) -> None:
     """Judged on the resolved name, so a link or an alternate spelling of a
     secret file is still that file."""
     if is_secret_name(resolved.name):
-        raise outbox.OutboxRefusal("secret_file", "secret files (keys, .env, credentials) are not opened here")
+        raise outbox.OutboxRefusal("secret_file", _SECRET_MESSAGE)
+
+
+def resolve_for_folder_view(path: str, project_dir: Optional[str], roots: List[Path]) -> Path:
+    """The file or folder ``path`` names, when the folder view may touch it:
+    the chips' roots, the outbox's path guards, and no hidden name on the way
+    down. Raises :class:`~src.session_view.outbox.OutboxRefusal`."""
+    if len(str(path or "")) > MAX_PATH_CHARS:
+        raise outbox.OutboxRefusal("bad_request", "not a path")
+    reach = roots_with_worktree(path, project_dir, roots)
+    resolved = outbox.resolve_inside(path, project_dir, reach)
+    if is_hidden_path(resolved, reach):
+        raise outbox.OutboxRefusal("secret_file", _SECRET_MESSAGE)
+    return resolved
+
+
+def locate_folder(path: str, project_dir: Optional[str], roots: List[Path]) -> Path:
+    """:func:`resolve_for_folder_view`, refusing anything but a folder."""
+    resolved = resolve_for_folder_view(path, project_dir, roots)
+    if not resolved.is_dir():
+        raise outbox.OutboxRefusal("not_a_folder", "the path is not a folder")
+    return resolved
 
 
 def machine_tmp_root() -> str:
@@ -101,7 +157,9 @@ def _worktree_root(candidate: Path, project_dir: Optional[str]) -> Optional[Path
         rel = resolved.relative_to(project.parent)
     except (OSError, RuntimeError, ValueError):
         return None
-    if len(rel.parts) < 2:
+    # The worktree folder itself counts (its chip opens the folder view); a
+    # plain file beside the project that merely carries the name does not.
+    if not rel.parts or (len(rel.parts) == 1 and not resolved.is_dir()):
         return None
     pattern = re.compile(re.escape(project.name) + r"-wt-\d+", re.IGNORECASE)
     if not pattern.fullmatch(rel.parts[0]):
@@ -116,26 +174,38 @@ def _candidate(path: str, project_dir: Optional[str]) -> Path:
     return candidate
 
 
-def _roots_with_worktree(path: str, project_dir: Optional[str], roots: List[Path]) -> List[Path]:
+def roots_with_worktree(path: str, project_dir: Optional[str], roots: List[Path]) -> List[Path]:
+    """``roots`` plus the worktree ``path`` sits in, when it sits in one."""
     tree = _worktree_root(_candidate(path, project_dir), project_dir)
     return [*roots, tree] if tree is not None else roots
 
 
 def probe(path: str, project_dir: Optional[str], roots: List[Path]) -> Dict[str, Any]:
     """What a chip for ``path`` may do: ``ok`` with the file's ``name``,
-    ``kind``, ``size`` and resolved ``path``, or not ``ok`` with the
-    outbox's ``reason`` and ``message``. A stat only, never a read."""
+    ``kind``, ``size`` and resolved ``path`` (``kind`` ``folder`` for a folder
+    the folder view may list), or not ``ok`` with the outbox's ``reason`` and
+    ``message``. A stat only, never a read."""
     text = str(path or "")
     if not text.strip() or len(text) > MAX_PATH_CHARS:
         return {"ok": False, "reason": "bad_request", "message": "not a path"}
     try:
         resolved, kind, size = outbox.locate_source(
-            text, project_dir, _roots_with_worktree(text, project_dir, roots),
+            text, project_dir, roots_with_worktree(text, project_dir, roots),
             any_text=True, check=_refuse_secret,
         )
     except outbox.OutboxRefusal as exc:
+        if exc.reason == "not_a_file":
+            return _probe_folder(text, project_dir, roots)
         return {"ok": False, "reason": exc.reason, "message": exc.message}
     return {"ok": True, "path": str(resolved), "name": resolved.name, "kind": kind, "size": size}
+
+
+def _probe_folder(path: str, project_dir: Optional[str], roots: List[Path]) -> Dict[str, Any]:
+    try:
+        folder = locate_folder(path, project_dir, roots)
+    except outbox.OutboxRefusal as exc:
+        return {"ok": False, "reason": exc.reason, "message": exc.message}
+    return {"ok": True, "path": str(folder), "name": folder.name or str(folder), "kind": "folder", "size": 0}
 
 
 def read(path: str, project_dir: Optional[str], roots: List[Path]) -> Tuple[Path, bytes, str, str]:
@@ -145,7 +215,7 @@ def read(path: str, project_dir: Optional[str], roots: List[Path]) -> Tuple[Path
     if len(str(path or "")) > MAX_PATH_CHARS:
         raise outbox.OutboxRefusal("bad_request", "not a path")
     return outbox.read_source(
-        path, project_dir, _roots_with_worktree(path, project_dir, roots),
+        path, project_dir, roots_with_worktree(path, project_dir, roots),
         any_text=True, check=_refuse_secret,
     )
 

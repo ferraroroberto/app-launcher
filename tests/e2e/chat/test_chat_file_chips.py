@@ -16,6 +16,8 @@ synthetic):
 * a name the probe says may be shown (not edited) is a chip whose menu opens
   or downloads it; a path the probe refused, a secret file among them, is a
   muted chip whose menu says why and never fetches it;
+* a folder's chip is in the link colour and opens the folder view with no
+  menu (``_folder_view.py``); bare prose punctuation is never asked about;
 * a file edited after the reply named it links on the tick the edit arrives;
 * an open chip menu stays open through ticks that redraw no chip, or redraw
   its chip in place, and closes once its chip has left the page;
@@ -34,6 +36,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e.chat import _folder_view
 from tests.e2e.chat.test_chat_edited_card import (
     _POLL_MS,
     _ROOT,
@@ -65,6 +68,8 @@ _NEWEST = [
     _turn("assistant", "Still in `queue.ts`.", 80),
     _turn("user", "write the report", 90),
     _turn("assistant", "Wrote C:/tmp/report.md and left `out/keys.txt` alone; see `docs/notes.md:3` and `app/.env`.", 100),
+    _turn("user", "and the shots?", 110),
+    _turn("assistant", "They are in `C:/tmp/shots/`, not ./ or / alone.", 120),
 ]
 
 _MD = b"# Weekly report\n\nAll green.\n"
@@ -89,6 +94,7 @@ class _ProbeStub(_Stub):
             "queue.ts": {"ok": True, "path": _ROOT + "/queue.ts", "name": "queue.ts",
                          "kind": "text", "size": 10},
             _ROOT + "/README.md": {"ok": False, "reason": "not_found", "message": "no file at that path"},
+            "C:/tmp/shots/": _folder_view.PROBE,
             "app/.env": {"ok": False, "reason": "secret_file",
                          "message": "secret files (keys, .env, credentials) are not opened here"},
         }
@@ -167,6 +173,11 @@ def test_a_reply_links_named_files_and_each_chip_menu_offers_what_it_can(
     expect(page.locator("#changesOverlay")).to_be_hidden()
     _edited_chips_open_the_edited_file(page, stub)
     _probed_chips_open_download_or_say_why(page, stub)
+    assert not {"./", "/"} & set(stub.probes[0]), stub.probes
+    _folder_view.check_folder_view(
+        page, _SID, _replies(page).nth(3).locator(".tr-file-chip"),
+        _replies(page).nth(2).locator(".tr-file-chip-off").first,
+    )
 
 
 def _edited_chips_open_the_edited_file(page: Page, stub: _ProbeStub) -> None:

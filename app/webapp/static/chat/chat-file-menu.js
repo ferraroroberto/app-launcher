@@ -1,6 +1,7 @@
 /* The Chat pane's file chip menu: Open, Download, Show changes and Copy
  * path for a file a reply names, and the probe that says which names the
- * server may show.
+ * server may show. A folder's chip has no menu: its tap opens the folder
+ * view (folder-view.js).
  */
 
 import { sessionRoute, toast, writeClipboard } from '../api.js';
@@ -101,17 +102,28 @@ async function openFile(chip, probe) {
     toast('Couldn’t open ' + probe.name + ': ' + exc.message, 'error');
     return;
   }
-  if (probe.kind === 'image') {
+  const blocked = await presentFile(probe.kind, probe.name, got, chip, function () {
     openImageLightbox(got.objectUrl, probe.name);
-  } else if (probe.kind === 'pdf') {
+  });
+  if (blocked) toast('The PDF is ready: tap Open again');
+}
+
+// Show fetched bytes the way their kind reads: `showImage` for an image, a
+// new tab for a PDF, else the viewer. Resolves true when the browser blocked
+// the PDF's tab, so the caller can ask for a second tap.
+export async function presentFile(kind, name, got, returnTo, showImage) {
+  if (kind === 'image') {
+    showImage();
+  } else if (kind === 'pdf') {
     // No `noopener` feature: with it window.open always returns null, and a
     // blocked tab could not be told from an opened one.
-    if (!window.open(got.objectUrl, '_blank')) toast('The PDF is ready: tap Open again');
-  } else if (probe.kind === 'html' || probe.kind === 'markdown') {
-    openTextPreview(probe.name, await got.blob.text(), probe.kind, chip);
+    return !window.open(got.objectUrl, '_blank');
+  } else if (kind === 'html' || kind === 'markdown') {
+    openTextPreview(name, await got.blob.text(), kind, returnTo);
   } else {
-    openTextPreview(probe.name, asListing(await got.blob.text()), 'markdown', chip);
+    openTextPreview(name, asListing(await got.blob.text()), 'markdown', returnTo);
   }
+  return false;
 }
 
 async function downloadFile(chip, probe) {
@@ -131,19 +143,25 @@ async function downloadFile(chip, probe) {
   a.remove();
 }
 
-function copyPath(path) {
-  writeClipboard(path).then(
-    function () { toast('Path copied'); },
-    function (exc) { toast('Couldn’t copy the path: ' + exc.message, 'error'); },
+// `host` is the toast of an open dialog, which covers the page's own.
+export function copyPath(path, host) {
+  const opts = host ? { host: host } : undefined;
+  writeClipboard(path, opts).then(
+    function () { toast('Path copied', undefined, opts); },
+    function (exc) { toast('Couldn’t copy the path: ' + exc.message, 'error', opts); },
   );
 }
 
 // Wire `chip` (one `hit` of transcript-chips.js) to its menu. `ordinal` is
 // its place among the list's chips; `onChanges(chip, file)` opens an edited
-// file in Changed files.
-export function wireChipMenu(chip, hit, ordinal, onChanges) {
+// file in Changed files; `onFolder(chip, probe)` opens a folder.
+export function wireChipMenu(chip, hit, ordinal, onChanges, onFolder) {
   const probe = hit.probe;
   const shown = !!probe && probe.ok;
+  if (shown && probe.kind === 'folder') {
+    chip.addEventListener('click', function () { onFolder(chip, probe); });
+    return;
+  }
   // A hit carries an answer that is not `ok` only when it is worth stating.
   const refused = !!probe && !shown;
   const path = chip.dataset.path;

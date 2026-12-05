@@ -8,7 +8,8 @@
  * origin, no script, popup, form, modal or top navigation), and its blob
  * stays application/octet-stream, so no same-origin text/html URL exists.
  * The Changes panel's Preview feeds the same viewer a file's text: HTML in
- * that frame, Markdown as the sanitising renderer's output.
+ * that frame, Markdown as the sanitising renderer's output. A folder view's
+ * image shows there too: the lightbox would sit under that dialog.
  */
 
 import { els } from './state.js';
@@ -157,6 +158,11 @@ function viewerNode(kind, name, text) {
   return frame;
 }
 
+// An image in the viewer, over whatever dialog asked for it.
+export function openImageViewer(name, got, returnTo) {
+  openHtmlViewer(name, got, returnTo, 'image');
+}
+
 function openHtmlViewer(name, got, returnTo, kind) {
   const dlg = els.htmlViewer;
   if (!dlg || dlg.open) return;
@@ -168,6 +174,16 @@ function openHtmlViewer(name, got, returnTo, kind) {
   // The phone's back gesture closes the viewer instead of leaving the app.
   history.pushState({ htmlViewer: true }, '');
   viewerPushed = true;
+  // Only a document is shown under the no-script policy the note states.
+  els.htmlViewerNote.hidden = kind === 'image';
+  if (kind === 'image') {
+    const img = document.createElement('img');
+    img.className = 'html-viewer-image';
+    img.alt = name;
+    img.src = got.objectUrl;
+    els.htmlViewerBody.replaceChildren(img);
+    return;
+  }
   // A new frame carrying its srcdoc before it is inserted: re-pointing one
   // frame would add a joint-history entry, which the back gesture would then
   // step through instead of closing the viewer.

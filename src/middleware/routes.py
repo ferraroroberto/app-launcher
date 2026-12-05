@@ -199,12 +199,13 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
     ),
     (
         lambda p: p.startswith("/api/claude-code/sessions/") and (
-            p.endswith("/files/probe") or p.endswith("/files/raw")
+            p.endswith(("/files/probe", "/files/raw", "/files/folder")) or "/files/folder/" in p
         ),
         "passkey",
-        "Chat file chips: whether a file a reply names may be shown, and its "
-        "bytes, read from disk through the outbox's guards: the transcript's own "
-        "sensitivity.",
+        "Chat file chips: whether a file a reply names may be shown, its bytes, "
+        "and the folder view's listing and reads, from disk through the outbox's "
+        "guards: the transcript's own sensitivity. Opening a folder on the PC "
+        "also refuses anyone but the PC (403).",
     ),
     (
         lambda p: p.startswith("/api/claude-code/sessions/") and (
