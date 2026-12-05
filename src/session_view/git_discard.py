@@ -44,6 +44,10 @@ _PATHS_PER_CALL = 100
 #: than the runner's default few seconds on a large repo.
 _WRITE_TIMEOUT_S = 60.0
 
+#: How a Git older than 2.23 answers ``restore``. Only this answer may fall
+#: back: any other error is a real refusal that must not be retried.
+_NO_RESTORE = "git: 'restore' is not a git command"
+
 
 @dataclass
 class DiscardResult:
@@ -142,6 +146,16 @@ def _git_write(project_dir: Path, args: List[str]) -> str:
     return ""
 
 
+def _restore_to_head(project_dir: Path, paths: List[str]) -> str:
+    """Put ``paths``, all held by ``HEAD``, back in the index and working tree."""
+    error = _git_write(project_dir, ["restore", "--source=HEAD", "--staged", "--worktree", "--", *paths])
+    if _NO_RESTORE not in error:
+        return error
+    logger.info("ℹ️ discard: this git has no restore, using checkout HEAD for %d file(s) in %s",
+                len(paths), project_dir.name)
+    return _git_write(project_dir, ["checkout", "HEAD", "--", *paths])
+
+
 def _has_head(project_dir: Path) -> bool:
     return run_git(project_dir, ["rev-parse", "--verify", "--quiet", "HEAD"]) is not None
 
@@ -211,7 +225,7 @@ def discard_changes(
             result.failed.extend({"path": p, "error": error} for p in chunk)
             remove = [p for p in remove if p not in chunk]
     for chunk in _chunks(restore):
-        error = _git_write(project_dir, ["restore", "--source=HEAD", "--staged", "--worktree", "--", *chunk])
+        error = _restore_to_head(project_dir, chunk)
         if error:
             result.failed.extend({"path": p, "error": error} for p in chunk)
         else:
