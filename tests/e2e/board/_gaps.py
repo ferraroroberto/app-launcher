@@ -1,17 +1,15 @@
-"""Board tab e2e: one gap between every pair of adjacent cards, the Code tab's."""
+"""One gap between every pair of adjacent Board cards, the Code tab's, as the
+lane-toolbar geometry test checks it."""
 
 from __future__ import annotations
 
 import re
 
-import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.board._journal_support import serve_journal
 from tests.e2e.board._support import _board_payload, _mock_board, _open_board, _plan
 from tests.e2e.fixtures.waits import stable_eval, wait_until
-
-pytestmark = pytest.mark.smoke
 
 # The gap above each card (to the nearest card over it in its column) and left
 # of it (to the nearest card beside it), for the cards `selector` matches. A
@@ -97,13 +95,12 @@ def _mock_full_board(page: Page, tmp_path) -> None:
     }))
 
 
-@pytest.mark.iphone
-def test_every_board_card_gap_is_the_code_tabs(
-    authed_page: Page, base_url: str, browser_name: str, tmp_path
+def assert_every_board_gap_is_the_code_tabs(
+    page: Page, base_url: str, browser_name: str, tmp_path
 ) -> None:
-    """#2927 — one gap between adjacent Board cards, across and down, the one
-    the Code tab keeps between its cards; the toolbar row sits on it too."""
-    page = authed_page
+    """One gap between adjacent Board cards, across and down, the one the Code
+    tab keeps between its cards; the toolbar row sits on it too. Reloads the
+    page on a board with every card showing."""
     _mock_full_board(page, tmp_path)
     # The WebKit projection is the iPhone: its own viewport, lanes stacked.
     widths = (1024, 1440, 1800) if browser_name == "chromium" else (None,)
