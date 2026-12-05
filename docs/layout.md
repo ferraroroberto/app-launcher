@@ -17,6 +17,7 @@ app-launcher/
 │       ├── demand_cache.py    # a slow read kept in memory and rebuilt in the background while it is polled (/api/version, the channel list)
 │       ├── restart_targets.py # the build readout's restart sheet: its two targets (app, session-host + live session count) and the passkey guard
 │       ├── worktree_sweep.py  # when the worktree sweep runs: lane end, issue closed, webapp start, a viewed Board
+│       ├── web_push_watch.py  # the Board events pushed to subscribed phones while nobody has the app open
 │       ├── session_host/      # loopback PTY host on :8446 — owns every claude ConPTY; a second HTTP
 │       │                      #   surface with its own server.py, so the webapp mounts nothing from it
 │       ├── routers/           # split API routers (config, sessions, life_os, board, …)
@@ -33,6 +34,7 @@ app-launcher/
 │           ├── life-os/       # Life OS tab modules beside life-os.js: conversations, the doc browser, the conversation viewer
 │           ├── screen/        # the Screen view: the socket and lifecycle (screen-view.js), control, keys, quality, and their pure helpers
 │           ├── shared/        # modules several views import: the model picker, session-kind predicates, number/date formatting, the launch-size contract, the Mermaid diagram renderer (mermaid-render.js), the build readout's restart wiring (build-restart.js)
+│           ├── push/          # the push service worker (push-sw.js), served at /push-sw.js by routers/web_push/
 │           ├── settings/      # Settings sheets and cards: launch defaults, API tokens, Telegram, the context filter, fleet scope, inspiration sources, the Documents group and its reading sheet
 │           ├── terminal/      # the Terminal pane's modules beside terminal.js: bar, composer bytes, socket, sizing, keys, mirror, read-aloud, theme, touch
 │           └── styles/        # the app's own CSS: base.css (tokens, tabs, shell) + one file per view, linked in cascade order
@@ -83,6 +85,7 @@ app-launcher/
 │   ├── git_upstream/           # ahead/behind against origin, the fetch ledger, Sync all's guarded fast-forward, ref_memo.py (a ref answer kept until the ref files change)
 │   ├── notifications.py        # notify_on_failure dispatch
 │   ├── notify/                 # vendored provider package behind notifications.py (Telegram, …)
+│   ├── web_push/               # web push: VAPID keys and encryption (crypto.py), devices, switches, quiet hours, delivery (__init__.py)
 │   ├── usage_log.py            # vendored: local view/tap log router + SQLite store
 │   ├── self_restart.py         # vendored: /api/restart routes, the detached restart runner and its run record
 │   ├── auth/                   # credentials beyond the main token: api_tokens.py (job-scoped tokens), the delegate token,

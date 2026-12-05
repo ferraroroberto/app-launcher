@@ -193,6 +193,45 @@
       </div>
       <p id="dictationAutoStopHelp" class="field-help settings-footnote">Once you stop speaking for this long, dictation stops by itself and the text lands in the box for review, so one tap on Send sends it. Off, a tap on the mic stops it.</p>
 
+      <!-- Notifications: web push for this device (settings/web-push.js). The
+           kind switches and the quiet hours show only once the device is
+           subscribed; a device that cannot receive push shows why instead. -->
+      <h2 class="settings-overline">Notifications</h2>
+      <div class="card settings-group" id="webPushGroup" data-surface="settings.notifications" hidden>
+        <div class="settings-row settings-row--inline" id="webPushDeviceRow" hidden>
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
+          <span class="settings-row-label">This device</span>
+          <button type="button" id="webPushDeviceToggle" data-track="settings.web-push.device" class="toggle" role="switch" aria-checked="false" aria-label="Send Board notifications to this device" aria-describedby="webPushHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </div>
+        <div class="settings-row settings-row--inline" data-web-push-kind="chief_question" hidden>
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-messages-square"></use></svg>
+          <span class="settings-row-label">Chief questions</span>
+          <button type="button" data-track="settings.web-push.chief-question" class="toggle" role="switch" aria-checked="false" aria-label="Notify for chief questions"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </div>
+        <div class="settings-row settings-row--inline" data-web-push-kind="session_needs_you" hidden>
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-terminal"></use></svg>
+          <span class="settings-row-label">Your session needs you</span>
+          <button type="button" data-track="settings.web-push.session-needs-you" class="toggle" role="switch" aria-checked="false" aria-label="Notify when a session needs you"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </div>
+        <div class="settings-row settings-row--inline" data-web-push-kind="job_failed" hidden>
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-triangle-alert"></use></svg>
+          <span class="settings-row-label">Nightly or Job failed</span>
+          <button type="button" data-track="settings.web-push.job-failed" class="toggle" role="switch" aria-checked="false" aria-label="Notify when a nightly or a Job fails"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </div>
+        <div class="settings-row settings-row--inline" data-web-push-kind="lane_merged" hidden>
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-git-pull-request"></use></svg>
+          <span class="settings-row-label">Lane merged</span>
+          <button type="button" data-track="settings.web-push.lane-merged" class="toggle" role="switch" aria-checked="false" aria-label="Notify when a lane merges"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </div>
+        <div class="settings-row settings-row--inline" id="webPushQuietRow" hidden>
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-moon"></use></svg>
+          <span class="settings-row-label" id="webPushQuietLabel">Quiet 23:00 to 06:30</span>
+          <button type="button" id="webPushQuietToggle" data-track="settings.web-push.quiet" class="toggle" role="switch" aria-checked="false" aria-labelledby="webPushQuietLabel"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </div>
+      </div>
+      <p id="webPushStatus" class="field-help settings-footnote" role="status" aria-live="polite" hidden></p>
+      <p id="webPushHelp" class="field-help settings-footnote">Board events reach this device as notifications even with the app closed; a tap opens the card. Quiet hours hold them until the morning. On iPhone this works only for the app added to the Home Screen.</p>
+
       <h2 class="settings-overline">Connections</h2>
       <div class="card settings-group">
         <button type="button" class="settings-row" data-sheet="channelsSheet" data-track="settings.channels" aria-haspopup="dialog">

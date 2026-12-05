@@ -52,6 +52,9 @@ health probes, bounded restart"]
     WTSWEEP["worktree_sweep.py
 sweeps finished lane worktrees on lane end / issue closed, lists the rest
 (src/worktrees)"]
+    WEBPUSHWATCH["web_push_watch.py
+pushes chief questions, merged lanes and sessions that need you
+to subscribed phones (src/web_push), and held pushes after quiet hours"]
     subgraph routers["routers/"]
       R_MISC["misc.py — /, /healthz, /api/version, /api/request-stats, /api/system/load, /api/system/health, /api/system/restart
 request stats: src/request_timing.py (vendored), src/request_health"]
@@ -91,6 +94,8 @@ Settings > Life OS > Google Calendar: the connection row and the writable-calend
 + board_owner.py (owner-check answers, red CI card dismiss, proof Looks fine and filed fix)"]
       R_WORKTREES["worktrees/ — /api/board/worktrees\nleftover worktrees: the list, changes, Keep, Remove (src/worktrees)"]
       R_WEBAUTHN["webauthn.py — passkey ceremonies"]
+      R_WEBPUSH["web_push/ — /api/web-push, /push-sw.js
+Settings > Notifications: subscribe a device, its switches (src/web_push)"]
       R_RESTART["restart_targets.py + src/self_restart.py (vendored) — /api/restart
 the build readout's restart sheet: the app, or the session-host
 (its warning counts the live sessions; POST is passkey or loopback)"]

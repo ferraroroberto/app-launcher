@@ -33,6 +33,7 @@ import { wireTokens } from './settings/tokens.js';
 import { wireFleetScope } from './settings/fleet-scope.js';
 import { wireInspiration } from './settings/inspiration.js';
 import { wireDataStructure } from './settings/data-structure.js';
+import { wireWebPush } from './settings/web-push.js';
 import { wireDocuments } from './settings/documents.js';
 import { wireLifeOsCalendar } from './settings/life-os-calendar.js';
 import { showPath, wireSettingsSheets } from './settings/settings-sheets.js';
@@ -494,6 +495,7 @@ wireFleetScope();
 wireInspiration();
 wireDocuments();
 wireDataStructure();
+wireWebPush();
 wireLifeOsCalendar();
 wireTheme();
 // Settings → Text size: same localStorage prefix as the theme,

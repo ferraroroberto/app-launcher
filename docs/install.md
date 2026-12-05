@@ -76,6 +76,7 @@ What moves is declared in `[install.migrate]` of `.fleet.toml`. All of it is git
 | `config\config.json`, `config\webapp_config.json` | Settings, the access token, API tokens, notification keys |
 | `config\app_password.json` | The sign-in password hash |
 | `config\webauthn_devices.json` | Enrolled passkeys |
+| `config\web_push.json` | The web push key pair and subscribed devices |
 | `config\apps.json`, `config\jobs.json`, `config\channel_profiles.json` | Your registries |
 | `config\process_auto_restart.json` | Night auto-restart state |
 | `webapp\certificates\` | The HTTPS certificate and key |
@@ -87,6 +88,7 @@ What moves is declared in `[install.migrate]` of `.fleet.toml`. All of it is git
 | `webapp\chief-pointer.json`, `webapp\chief-answered.json`, `webapp\chief-journal-look.json`, `webapp\board-digest-read.json` | The Board's chief conversation, answers, journal and morning-digest marks |
 | `webapp\jobs-dismissed.json`, `webapp\ci-dismissed.json`, `webapp\ci-failed-seen.json`, `webapp\machine-critical-open.json` | Which alerts were already seen or dismissed |
 | `webapp\owner-check-marks.json`, `webapp\life-os-skill-hashes.json`, `webapp\progress-totals.json` | Owner-check marks, Life OS fingerprints, GitHub totals |
+| `webapp\web-push-state.json` | Web push events already sent and pushes held for quiet hours (its sidecar `web-push-state.json.lock` stays behind) |
 | `webapp\board-answer-jobs.json` | The Board answers still being applied, so a move finishes them |
 | `webapp\worktree-keeps.json` | The leftover worktrees you chose to keep |
 | `webapp\lid-keep-awake.json` | The power plan values to restore when the lid keep-awake switch goes off |

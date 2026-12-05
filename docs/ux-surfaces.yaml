@@ -2113,6 +2113,7 @@ surfaces:
       - "Life OS: Refresh skills on resume switch"
       - "Google Calendar: the Google connection group, Writable calendars, and the Skills create events and Skills delete events switches (both off by default)"
       - "Dictation: Auto-stop (Off, 2 s, 3 s, 5 s)"
+      - "Notifications: This device, one switch per kind and Quiet hours"
       - "Connections: Telegram, Context filter, Fleet scope, Inspiration, API tokens"
       - "This PC: Folders, Passkeys, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed and Prevent lock switches"
       - Voice, in a Remote Desktop session only
@@ -2263,6 +2264,28 @@ surfaces:
     states:
       - hidden until the app answers the setting
       - a refused or failed save leaves the switch where it was and says why
+
+  - id: settings.notifications
+    area: settings
+    title: Notifications group
+    root: data-surface
+    reach:
+      - Settings › Notifications
+    holds:
+      - "a This device switch that subscribes this device to Board notifications"
+      - "once subscribed, a switch each for Chief questions, Your session needs you and Nightly or Job failed (on by default) and Lane merged (off by default)"
+      - "a Quiet hours switch named with its window, on by default from 23:00 to 06:30"
+      - a status line and a footnote
+    does:
+      - This device asks the browser for permission, subscribes and saves the device; off unsubscribes it
+      - each kind switch and the quiet switch save at once for this device, and the server honours them
+      - a notification tap opens the matching Board card (a session's card, the Chief's plan card, or the PRs and Jobs lane)
+      - saving takes the passkey; with none at hand the first tap unlocks and shows the saved switches
+    states:
+      - a device that cannot receive push (no HTTPS, an iPhone outside the Home Screen app, a browser without push, notifications blocked) shows only the reason, never a switch
+      - a worktree or test copy of the launcher shows that it sends no notifications, never a switch
+      - Unknown on the kind and quiet switches until the saved switches are read
+      - read when Settings opens, never polled
 
   - id: settings.usage-shows
     area: settings

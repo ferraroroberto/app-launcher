@@ -37,7 +37,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from src import instance_role, runtime_files
+from src import instance_role, runtime_files, web_push
 from src._json_io import atomic_write_json, read_json_or
 from src.board import ci_runs
 from src.chief.job_failed import chief_live
@@ -110,6 +110,22 @@ def _may_publish(cfg: Any) -> bool:
     return chief_live(cfg, KIND) is True
 
 
+def is_nightly(red: Dict[str, Any]) -> bool:
+    """An adopter's red inside the Mac nightly, or a red run of a nightly workflow."""
+    return bool(red.get("host")) or "nightly" in str(red.get("workflow") or "").lower()
+
+
+def _push_nightlies(fresh: List[Tuple[str, str, Dict[str, Any]]]) -> None:
+    """The web push for each newly red nightly, whatever the chief's switch says."""
+    for _key, repo, red in fresh:
+        if is_nightly(red):
+            web_push.notify(
+                web_push.KIND_FAILED, f"ci:{repo}:{red.get('workflow')}:{red.get('run_id')}",
+                f"Board: {repo} nightly failed", f"{red.get('workflow') or 'nightly'} is red",
+                "/?board=other",
+            )
+
+
 def observe(cfg: Any, results: Dict[str, Dict[str, Any]], *, path: Optional[Path] = None) -> List[Path]:
     """Record the sweep's red runs and publish the new ones; returns the paths."""
     target = Path(path or SEEN_FILE)
@@ -143,6 +159,7 @@ def observe(cfg: Any, results: Dict[str, Dict[str, Any]], *, path: Optional[Path
                     seen[key] = [i for i in seen[key] if i != red.get("run_id")]
                     continue
                 logger.info(f"✅ ci-failed event for {repo} run {red.get('run_id')} → {published[-1].name}")
+        _push_nightlies(fresh)
         if json.dumps(seen, sort_keys=True) == before:
             return published
         try:

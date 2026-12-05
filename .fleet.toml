@@ -218,6 +218,7 @@ copy = [
   "config/webapp_config.json",
   "config/app_password.json",
   "config/webauthn_devices.json",
+  "config/web_push.json",
   "config/apps.json",
   "config/jobs.json",
   "config/channel_profiles.json",
@@ -238,6 +239,7 @@ copy = [
   "webapp/ci-failed-seen.json",
   "webapp/machine-critical-open.json",
   "webapp/owner-check-marks.json",
+  "webapp/web-push-state.json",
   "webapp/worktree-keeps.json",
   "webapp/board-answer-jobs.json",
   "webapp/life-os-skill-hashes.json",
@@ -250,6 +252,7 @@ secrets = [
   "config/webapp_config.json",
   "config/app_password.json",
   "config/webauthn_devices.json",
+  "config/web_push.json",
   "webapp/certificates/key.pem",
 ]
 shared = ["app-launcher"]
@@ -1734,6 +1737,12 @@ path       = "src/system_load.py"
 function   = "tick_forever"
 interval_s = 1
 why        = "samples CPU and memory only while the header polled within the demand window; an idle wake only reads a timestamp"
+
+[[request_budget.loops]]
+path       = "app/webapp/web_push_watch.py"
+function   = "tick_forever"
+interval_s = 30
+why        = "sends the Board's web push while nobody has the app open, which is the point; with no device subscribed a beat reads one small file"
 
 # ---------------------------------------------------------------------------
 # Probe fake ratchet. scripts/verify-before-ship.ps1 runs

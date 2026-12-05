@@ -5,7 +5,9 @@ from __future__ import annotations
 from typing import Callable, Optional, Tuple
 
 AUTH_EXEMPT_PREFIXES = ("/static/", "/healthz")
-AUTH_EXEMPT_EXACT = frozenset({"/", "/healthz", "/api/login"})
+# /push-sw.js is the push service worker: public code with no secret in it,
+# fetched by the browser on its own, where no bearer header rides along.
+AUTH_EXEMPT_EXACT = frozenset({"/", "/healthz", "/api/login", "/push-sw.js"})
 
 
 def is_screen_path(path: str) -> bool:
@@ -392,6 +394,13 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "by its id alone, resolved to pids server side. Far narrower than the "
         "listener kill above, so the same tailnet reachability without a passkey; "
         "the phone's health read (/api/system/health) stays token-only.",
+    ),
+    (
+        lambda p: p.startswith("/api/web-push/"),
+        "passkey",
+        "Settings › Notifications: subscribing a device decides where Board events "
+        "go, so it carries the passkey of the other private routes. "
+        "GET /api/web-push (the public key) stays token-only.",
     ),
 )
 

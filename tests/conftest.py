@@ -506,6 +506,15 @@ def _isolated_chief_pointer(request, tmp_path, monkeypatch):
     from src.board import ci_runs as ci_runs_mod
     from src.chief import ci_failed as ci_failed_mod
     monkeypatch.setattr(ci_failed_mod, "SEEN_FILE", tmp_path / "ci-failed-seen.json")
+    # Web push never reads the live key pair or devices, and never sends.
+    from src import web_push as web_push_mod
+    monkeypatch.setattr(web_push_mod, "CONFIG_FILE", tmp_path / "web_push.json")
+    monkeypatch.setattr(web_push_mod, "STATE_FILE", tmp_path / "web-push-state.json")
+
+    def _no_real_push(*_args, **_kwargs):
+        raise RuntimeError("tests never send a real web push")
+
+    monkeypatch.setattr(web_push_mod, "_post", _no_real_push)
     # The machine watch keeps its open incidents on disk: never the live file.
     from src.chief import machine_critical as machine_critical_mod
     monkeypatch.setattr(machine_critical_mod, "STATE_FILE", tmp_path / "machine-critical-open.json")

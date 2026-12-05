@@ -27,7 +27,8 @@ BACKUP_SUFFIX = ".bak-20260102-030405"
 SETTINGS = ["config/config.json", "config/webapp_config.json"]
 # Ignored paths a migration leaves behind: the new copy makes its own.
 LEFT_BEHIND = {"config/*.lock", "config/*.bak-*", "webapp/js-bundle", "webapp/briefs",
-               "webapp/last_tunnel_url.txt", "webapp/restart-baseline.json", "webapp/bench", "webapp/health"}
+               "webapp/last_tunnel_url.txt", "webapp/restart-baseline.json", "webapp/bench", "webapp/health",
+               "webapp/web-push-state.json.lock"}
 
 
 def _stub_runner(command: List[str], **kwargs: Any) -> "subprocess.CompletedProcess[Any]":

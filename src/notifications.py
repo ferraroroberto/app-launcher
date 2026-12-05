@@ -47,6 +47,7 @@ from typing import Any, List, NamedTuple, Optional, Protocol
 
 import requests
 
+from src import web_push
 from src.chief.job_failed import publish_job_failed
 from src.clients import llm as llm_client
 from src.jobs.adapter_job import job_runs_adapter
@@ -271,14 +272,13 @@ def notify_failure(
     fails because the launcher discovered a dead executor pages the same way
     a run that fails on its own exit code does.
 
-    Three independent channels, all no-op on success:
+    Four independent channels, all no-op on success:
 
     * Chief mailbox — one ``job-failed`` event for the fleet chief,
       gated by ``cfg.chief_job_failures``, a live chief and the canonical
       instance (:func:`src.chief.job_failed.publish_job_failed`).
-
-    * Pushover (global) — gated by ``cfg.notify_on_failure``,
-      fires for every job.
+    * Web push — each subscribed device's own switch (:func:`_push_to_devices`).
+    * Pushover (global) — gated by ``cfg.notify_on_failure``, every job.
     * Telegram (per-job) — gated by ``job.alert_on_failure``,
       fires only for jobs that opted in.
 
@@ -318,14 +318,14 @@ def notify_failure(
         if wording is None:
             return
 
-        # Third channel, independent of the two below: its own switch and its
-        # own swallow, so neither a missing push credential nor a push error
-        # can keep the chief from hearing about the run.
+        # Independent of the channels below: its own switch and swallow, so no
+        # push credential or push error can keep the chief from hearing of it.
         publish_job_failed(
             cfg, job, run_dir,
             exit_code=exit_code,
             outcome="not-confirmed" if wording.unconfirmed else "failed",
         )
+        _push_to_devices(job, run_dir, wording)
 
         if cfg.notify_on_failure:
             _push_failure(cfg, job, run_dir, notifier or build_notifier_from_config(cfg), wording)
@@ -341,6 +341,15 @@ def notify_failure(
                 )
     except Exception as exc:  # noqa: BLE001 — never block finalisation
         logger.warning(f"⚠️  notification path raised: {exc}")
+
+
+def _push_to_devices(job: Any, run_dir: Path, wording: "_FailureWording") -> None:
+    """The Board app's web push: one per run, to each device with Nightly or Job
+    failed on, sent only by the canonical instance (:func:`src.web_push.notify`)."""
+    web_push.notify(
+        web_push.KIND_FAILED, f"job:{job.id}:{run_dir.name}",
+        f"Board: {job.name} {wording.verdict}", wording.detail, "/?board=other",
+    )
 
 
 class _FailureWording(NamedTuple):
