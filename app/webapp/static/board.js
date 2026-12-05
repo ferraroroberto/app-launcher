@@ -79,6 +79,7 @@ import { placePlanGate, planGateEl, prunePlanGates } from './board/plan-gate.js'
 import { permissionGateEl, prunePermissionGates } from './board/permission-gate.js';
 import { doneEarlierLoaded, renderDoneEarlier } from './board/done-earlier.js';
 import { doneActions, proofGapChips } from './board/proof-chip.js';
+import { appendSummary, laneTitle, prButton, stateChip } from './board/session-summary.js';
 import { withVerdict } from './board/proof-verdict.js';
 import { renderCiCard } from './board/ci-card.js';
 import { isDismissible, isFailing } from './board/attention-state.js';
@@ -185,16 +186,20 @@ function renderSessionCard(card, openItem) {
   // border, no dimming of an idle card. The Board includes every
   // launcher-owned agent, resolved against the same registry.
   const stalled = card.status === 'stalled';
-  const chips = [];
+  const parts = sessionStatusParts(card.status, card.age_seconds, { chief: chief, hideStatus: stalled });
+  // A card with a summary says its state as a chip instead of a meta word.
+  const stateTag = stateChip(card, parts.status, chief);
+  if (stateTag) parts.status = '';
+  const chips = stateTag ? [stateTag] : [];
   if (isChannelSession(card)) chips.push(chip(channelSessionName(card), 'neutral', 'session-channel-tag'));
   if (isRelaySession(card)) chips.push(chip(card.label, 'neutral', 'session-relay-tag'));
   if (stalled) chips.push(chip('stalled', 'danger', 'board-stalled-chip'));
   if (card.kind === 'remote') chips.push(chip('detached', 'neutral', 'session-detached'));
-  const parts = sessionStatusParts(card.status, card.age_seconds, { chief: chief, hideStatus: stalled });
   const bits = [card.project || '', parts.status].filter(Boolean);
   const known = state.agents.find(function (a) { return a.id === card.agent; });
   const agentId = String(card.agent || 'claude');
-  const title = sessionLabel(card);
+  const title = laneTitle(card, sessionLabel(card));
+  const pr = prButton(card);
 
   // On the shared action-row: the row's main button is the drawer's
   // disclosure. Tap toggles the drill-down drawer; Chat and Terminal
@@ -218,11 +223,15 @@ function renderSessionCard(card, openItem) {
       if (!state.boardExpanded) fetchBoard().catch(function () {});
     },
     disabled: !card.session_id,
+    trailing: pr,
   });
   // `board-card*` stay as the hooks the poll's tests have always used.
   row.main.classList.add('board-card', 'board-card-session');
   row.title.classList.add('board-card-title');
   if (row.meta) row.meta.classList.add('board-card-meta');
+  const said = appendSummary(row.title.parentNode, card, chief);
+  const named = row.main.getAttribute('aria-label');
+  if (said.length && named) row.main.setAttribute('aria-label', [named].concat(said).join(', '));
   const li = row.li;
   // The chief is marked by its crown avatar badge, not a tint.
   if (chief) li.classList.add('board-item-chief');
@@ -244,6 +253,9 @@ function renderSessionCard(card, openItem) {
     // drawer after it, with its draft, focus and mic, stays.
     openItem.className = li.className + ' expanded';
     openItem.replaceChild(row.main, openItem.querySelector(':scope > .action-row-main'));
+    const oldPr = openItem.querySelector(':scope > .board-session-pr');
+    if (oldPr) oldPr.remove();
+    if (pr) row.main.after(pr);
     return placePlanGate(openItem, plan);
   }
   li.classList.add('expanded');

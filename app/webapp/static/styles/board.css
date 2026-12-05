@@ -557,6 +557,29 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
 /* The title outranks the actions: a row too narrow for both wraps them onto
    their own line instead of cutting the title to a few letters. */
 .board-item-done > .action-row-main { flex-basis: 220px; }
+
+/* A session card that explains itself (board/session-summary.js): under the
+   meta, what it is doing or why it stopped (two lines at most, the full text
+   in the title attribute), then what it needs from the owner on one line.
+   Its PR is a trailing chip, the same 44px target as a Done row's. */
+.board-item-session > .action-row-main { flex-basis: 220px; }
+.board-card-summary,
+.board-card-needs {
+  color: var(--muted);
+  font-size: var(--font-body-sm);
+  line-height: 1.35;
+  overflow: hidden;
+  text-align: left;
+}
+.board-card-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  color: var(--fg);
+}
+.board-card-summary.is-muted { color: var(--muted); }
+.board-card-needs { white-space: nowrap; text-overflow: ellipsis; }
 .board-done-action {
   display: inline-flex;
   align-items: center;

@@ -23,7 +23,7 @@ app-launcher/
 │       └── static/            # SPA shell + PWA manifest + icons + vendored xterm.js
 │           ├── views/         # each view's markup (panes, dialogs, overlays), spliced into index.html when served
 │           ├── apps/          # Apps tab modules beside apps.js: the Coding list, its fetch / Pull / Sync all (git-sync.js, its wording git-sync-model.js), the app dialogs, the list listeners, the Performance card (apps-perf.js)
-│           ├── board/         # Board tab modules beside board.js: dispatch, the answer sheet, the drawer, the Chief's plan card, the journal's Since you last looked card, its Clear merged control, the owner checks and their copyable step, the Done lane's earlier days and its PR / Proof actions, the morning digest card, the desktop lane grid's column fit and wrapped-lane placement, the ?board= deep link
+│           ├── board/         # Board tab modules beside board.js: dispatch, the answer sheet, the drawer, the Chief's plan card, the journal's Since you last looked card, its Clear merged control, the owner checks and their copyable step, the Done lane's earlier days and its PR / Proof actions, a session card's summary lines and PR chip (session-summary.js), the morning digest card, the desktop lane grid's column fit and wrapped-lane placement, the ?board= deep link
 │           ├── links/         # the session ⋮ menus' Links sheet: every artifact and URL a session mentioned, grouped
 │           ├── background-tasks/ # the session ⋮ menus' Background tasks sheet: running and finished tasks, an output tail
 │           ├── progress/      # the Usage card's ⋮ menu and its History sheet: the reading of /api/progress (no DOM), the SVG charts, the sheet
@@ -98,6 +98,7 @@ app-launcher/
 │   │                           #   the morning digest's gate and read stamp (morning_digest.py),
 │   │                           #   live-session enumeration (sessions.py), the drawer's last exchange (exchange.py),
 │   │                           #   the transcript overlay (transcript.py, dispatch_ids.py, transcript_exchange.py)
+│   │                           #   a session card's own line, owner need, issue and PR, cached per transcript (card_summary.py)
 │   │                           #   the Done lane's proof reports (proof_reports.py: a read-only view of each repo's `.proof/` store)
 │   │                           #   the check of an unconfirmed message to the chief against its transcript (chief_receipt.py)
 │   │                           #   the owner checks (owner_checks.py: fleet-config's owner_check list, cached, and the Pending / Pause / Close / Problem marks; owner_try.py: an old check's Try quoted from its issue)
