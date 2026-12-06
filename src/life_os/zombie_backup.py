@@ -35,10 +35,10 @@ from src import runtime_files
 from src._json_io import atomic_write_json
 from src.life_os.index import restore_index_entry, resync_search_index
 from src.life_os.layout import LifeOsLayout
-from src.skill_repo.links import is_link
 from src.life_os.title import run_title_cli
 from src.life_os.transcript import SESSION_ID_RE, claude_projects_dir
 from src.runtime_data import runtime_data_dir
+from src.skill_repo.links import is_link
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)

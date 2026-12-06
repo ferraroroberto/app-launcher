@@ -27,8 +27,8 @@ import logging
 import re
 from pathlib import Path
 
-from src.skill_repo.links import is_link
 from src.life_os.transcript import SESSION_ID_RE, _project_folders, claude_projects_dir
+from src.skill_repo.links import is_link
 
 logger = logging.getLogger(__name__)
 

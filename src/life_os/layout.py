@@ -14,7 +14,8 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
 from src.scanner import Skill, scan_skills
-from src.skill_repo.roots import SkillRepo, log_once, skill_file as _skill_file
+from src.skill_repo.roots import SkillRepo, log_once
+from src.skill_repo.roots import skill_file as _skill_file
 
 logger = logging.getLogger(__name__)
 
