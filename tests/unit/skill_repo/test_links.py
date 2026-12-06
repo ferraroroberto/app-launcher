@@ -9,8 +9,8 @@ from pathlib import Path
 
 import pytest
 
-from src.life_os import links
-from src.life_os.links import is_link
+from src.skill_repo import links
+from src.skill_repo.links import is_link
 
 SRC = Path(__file__).resolve().parent.parent.parent.parent / "src"
 OWN_COPY = re.compile(r"isjunction|\.is_junction\(")
@@ -43,6 +43,6 @@ def test_no_other_module_re_derives_the_link_predicate():
     offenders = [
         str(path.relative_to(SRC.parent))
         for path in SRC.rglob("*.py")
-        if path != SRC / "life_os" / "links.py" and OWN_COPY.search(path.read_text(encoding="utf-8"))
+        if path != SRC / "skill_repo" / "links.py" and OWN_COPY.search(path.read_text(encoding="utf-8"))
     ]
-    assert not offenders, "use src.life_os.links.is_link: " + ", ".join(offenders)
+    assert not offenders, "use src.skill_repo.links.is_link: " + ", ".join(offenders)

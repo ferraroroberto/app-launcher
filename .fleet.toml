@@ -143,6 +143,17 @@ schema_routes = { src = "src/schema_routes.py", sha = "b2aee10ff3db033495dc535e6
 data-structure = { src = "app/webapp/static/_vendored/data-structure", sha = "b2aee10ff3db033495dc535e6993ec6a331b98b6", dest = "app/webapp/static/_vendored/data-structure" }
 
 # ---------------------------------------------------------------------------
+# provides.skill_repo -- the source of the skill-repo library other launchers vendor
+# byte for byte (app-launcher-lite's Team OS tab). `digest` is `python -m
+# src.skill_repo.digest`; a consumer pins the digest of the copy it holds and fails
+# its own test when its folder hashes to another. Change the library, update this
+# digest in the same PR, and name which consumers must re-vendor.
+[provides.skill_repo]
+path      = "src/skill_repo"
+digest    = "c5ff16a876ff2ef933c716fc4ef38b0b02d6042955dcf69e092bc8048b052c2d"
+consumers = ["app-launcher-lite"]
+
+# ---------------------------------------------------------------------------
 # [install] -- what setup.bat declares to the vendored installer
 # (src/installer.py; schema: project-scaffolding docs/installer.md; playbook:
 # docs/install.md). Every config sample becomes its ignored config; the two
@@ -1520,7 +1531,7 @@ derive = "submitState"
 [request_budget_ratchet]
 enabled      = true
 handler_dirs = ["app/webapp/routers"]
-stat_cache   = ["src.life_os.stat_cache"]
+stat_cache   = ["src.skill_repo.stat_cache"]
 
 # ---------------------------------------------------------------------------
 # Windows-only ratchet. scripts/verify-before-ship.ps1 runs

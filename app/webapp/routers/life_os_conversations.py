@@ -79,7 +79,7 @@ from src.life_os.history import (
     REFUSAL_OUTSIDE,
     REFUSAL_PARENT_DIR,
     REFUSAL_WRONG_FOLDER,
-    read_captures,
+    history_source,
     write_handoff,
 )
 from src.life_os.layout import LifeOsLayout, skill_file
@@ -216,7 +216,7 @@ def _conversation_rows(
         paths.append(path)
         refusals.append(refusal)
         skills.append(owner.id if owner else "")
-    sources = read_captures(Path(cfg.fleet_config_dir), paths, refusals)
+    sources = history_source(cfg).read(paths, refusals)
     result = []
     for row, path, owner, source in zip(rows, paths, skills, sources):
         agent = source.get("agent", "")
@@ -284,7 +284,7 @@ async def _launch_conversation(
         selection = await _legacy_selection(cfg, skill, body, agent, action, legacy)
     rel = str(selection.get("path") or "")
     path = _conversation_path(layout, skill, rel)
-    source = (await run_on(LIFE_OS_FILES, read_captures, Path(cfg.fleet_config_dir), [path]))[0]
+    source = (await run_on(LIFE_OS_FILES, history_source(cfg).read, [path]))[0]
     # `revision` marks a capture whose header was verified; an oversized one has
     # no `body` but still resumes.
     if "revision" not in source:
@@ -729,7 +729,7 @@ async def delete_conversation(skill_id: str, request: Request) -> Dict[str, Any]
     if not path.is_file():
         raise HTTPException(404, "file not found")
 
-    source = (await run_on(LIFE_OS_FILES, read_captures, Path(cfg.fleet_config_dir), [path]))[0]
+    source = (await run_on(LIFE_OS_FILES, history_source(cfg).read, [path]))[0]
     if "revision" not in source:
         raise HTTPException(409, "Nothing was deleted: can't tell which Claude transcript this "
                                  f"capture belongs to. {source['reason']}")
@@ -829,7 +829,7 @@ async def rename_conversation(skill_id: str, request: Request) -> Dict[str, Any]
     )
     # The capture's own header says which session it is; a cleared title
     # has nothing to mirror, so the capture is not even read for it.
-    capture = (await run_on(LIFE_OS_FILES, read_captures, Path(cfg.fleet_config_dir), [path]))[0] if stored else {}
+    capture = (await run_on(LIFE_OS_FILES, history_source(cfg).read, [path]))[0] if stored else {}
     reply = {"skill": skill.id, "path": rel, "file": path.name, "title": stored}
     session_sync = await sync_title_to_sessions(cfg, capture, stored)
     if session_sync:
@@ -867,7 +867,7 @@ async def sync_title_to_sessions(
 ) -> Optional[Dict[str, Any]]:
     """Name every live session on a just-renamed conversation after its new title.
 
-    ``source`` is the capture as :func:`read_captures` returned it. ``None``
+    ``source`` is the capture as the index history source returned it. ``None``
     when there is nothing to mirror: a cleared title, or no live session on the
     conversation. Never raises; otherwise ``status`` is ``synced`` or ``failed``
     (with an ``error`` for the phone).
@@ -936,7 +936,7 @@ def _captures_with_sessions(
                 continue
             if any(f'sid="{sid}"' in head for sid in conversations):
                 candidates.append((skill, path))
-    sources = read_captures(Path(cfg.fleet_config_dir), [path for _, path in candidates])
+    sources = history_source(cfg).read([path for _, path in candidates])
     return [pair for pair, source in zip(candidates, sources)
             if str(source.get("sid", "")).lower() in conversations]
 

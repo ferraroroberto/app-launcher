@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src import runtime_files
-from src.life_os.links import is_link
+from src.skill_repo.links import is_link
 
 logger = logging.getLogger(__name__)
 

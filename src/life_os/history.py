@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from src.runtime_data import runtime_data_dir
+from src.skill_repo.history import HistorySource, open_source, register_source
 from src.subprocess_flags import NO_WINDOW
 
 logger = logging.getLogger(__name__)
@@ -242,3 +243,22 @@ def write_handoff(source: dict[str, Any], skill: str, capture_path: str) -> Path
             logger.warning("Life OS incomplete handoff cleanup unavailable")
         raise
     return path
+
+
+class IndexHistory:
+    """The ``"index"`` history source: Claude and Codex captures the shared parser reads."""
+
+    def __init__(self, fleet_dir: Path) -> None:
+        self._fleet_dir = fleet_dir
+
+    def read(self, paths: list[Optional[Path]],
+             refusals: Optional[list[str]] = None) -> list[dict[str, Any]]:
+        return read_captures(self._fleet_dir, paths, refusals)
+
+
+register_source("index", IndexHistory)
+
+
+def history_source(cfg: Any) -> HistorySource:
+    """The history source the Life OS tab reads captures through."""
+    return open_source("index", fleet_dir=Path(cfg.fleet_config_dir))

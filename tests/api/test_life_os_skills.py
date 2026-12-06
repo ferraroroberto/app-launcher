@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from app.webapp.routers.life_os import _recap_staleness
 from src.life_os.layout import LifeOsLayout
+from src.skill_repo.recap import staleness as _recap_staleness
 
 
 # --------------------------------------------------------------- path jail
