@@ -187,6 +187,35 @@ class TestBoardPlacement:
             assert sess["board_age_seconds"] is None
 
 
+class TestRestartVerdict:
+    """Each session carries ``restart``: ``None`` where the session menu may
+    offer Restart, the reason otherwise, so the item shows only where the
+    restart route would act."""
+
+    def test_the_verdict_follows_the_agent_the_kind_and_the_conversation(
+        self, webapp_client, monkeypatch
+    ):
+        from src import board
+        client, _, overrides = webapp_client
+        live = [
+            {"session_id": "a", "kind": "pty", "agent": "claude", "project_dir": "<root>/a", "alive": True},
+            {"session_id": "b", "kind": "pty", "agent": "codex", "project_dir": "<root>/b", "alive": True},
+            {"session_id": "c", "kind": "remote", "agent": "claude", "project_dir": "<root>/c", "alive": True},
+            {"session_id": "d", "kind": "pty", "agent": "claude", "project_dir": "<root>/d", "alive": True},
+        ]
+        overrides["session"].list_sessions.return_value = live
+        monkeypatch.setattr(board, "session_board_columns", lambda *a, **k: {})
+        monkeypatch.setattr(
+            board, "state_sid_for_session",
+            lambda sessions, rows, sid: None if sid == "d" else "conv-" + sid)
+        by_id = {s["session_id"]: s["restart"]
+                 for s in client.get("/api/claude-code/sessions").json()["sessions"]}
+        assert by_id["a"] is None
+        assert by_id["b"] == "Restart resumes Claude conversations only"
+        assert by_id["c"].startswith("Detached session")
+        assert by_id["d"] == "This session's conversation id is not known yet"
+
+
 class TestComposerDirty:
     """#1643: the session-host's ``composer_dirty`` passes through as-is, and
     a session-host older than #1643 (no such field) reads as unknown."""

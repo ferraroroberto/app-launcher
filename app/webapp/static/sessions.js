@@ -2,7 +2,7 @@
  *
  * A row is one tap into the session overlay, plus a kebab (⋮) pinned right
  * and centred against the full row height, which opens the row's floating
- * action menu (Terminal · Chat · Rename · Stop).
+ * action menu (Terminal · Chat · Rename · Restart · Stop).
  *
  * The kebab replaces the gear, not the action set: the gear becomes a
  * kebab (⋮) in the same 52px slot, carrying the same menu — contents,
@@ -42,6 +42,7 @@ import { SensitiveOutcome, runSensitiveAction } from './shared/sensitive-action.
 import { confirmDialog } from './confirm-dialog.js';
 import { attentionChip, chip, sessionRowBody, sessionStatusParts } from './glance.js';
 import { renderUsage } from './usage-meter.js';
+import { confirmAndRestart } from './shared/session-restart.js';
 import { createRowMenu } from './_vendored/row-menu/row-menu.js';
 import { icon } from './_vendored/icons/icons.js';
 import { hasTranscriptReader } from './chat/session-transcript.js';
@@ -321,6 +322,8 @@ function sessionRow(s) {
   //     title clears it, reverting to the automatic precedence.
   //   · Copy link — the session bar's own action (copySessionLink), so a
   //     link can be taken without opening the session.
+  //   · Restart — Claude rows the server says can resume (`restart` is null):
+  //     quit, then the same conversation in a new session in the same folder.
   //   · Stop-and-kill, both kinds: the session-host quits
   //     gracefully then force-falls-back; the window always closes. Keeps
   //     the `action-stop-close` hook (data-item; danger text, a danger
@@ -458,6 +461,13 @@ function sessionMenuItems(s, kebab, isChief, remote) {
       glyph: 'link', label: 'Copy link', ariaLabel: 'Copy session link',
       onTap: function () { copySessionLink(s); },
     },
+    {
+      dataset: { item: 'session-restart-btn', track: 'sessions.restart' },
+      glyph: 'rotate-ccw', label: 'Restart', ariaLabel: 'Restart session',
+      // The server's own verdict: null only where its restart route would act.
+      hidden: s.restart !== null,
+      onTap: function () { restartFromMenu(s); },
+    },
   ];
   // The chief's own controls sit before Stop, which stays last.
   if (isChief) Array.prototype.push.apply(items, chiefMenuItems(kebab, s.alive !== false));
@@ -467,6 +477,13 @@ function sessionMenuItems(s, kebab, isChief, remote) {
     onTap: function () { stopSession(s); },
   });
   return items;
+}
+
+// The row menu's Restart: ask, then quit and resume the same conversation; the
+// list is refreshed either way, since a failed start still stopped the old one.
+async function restartFromMenu(s) {
+  await confirmAndRestart(s.session_id, sessionTitle(s));
+  fetchSessions.fresh().catch(function () {});
 }
 
 // The row menu's Open in new window. With the server's window mirroring

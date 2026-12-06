@@ -59,7 +59,7 @@ STEER_TEXT: Dict[str, str] = {
     ),
 }
 RESTART_TEXT = (
-    "Restarted from the Board: this conversation was resumed in a new session. "
+    "Restarted from the launcher: this conversation was resumed in a new session. "
     "The worktree, branch and files are as you left them. Carry on with the "
     "work from where you were."
 )
@@ -280,8 +280,29 @@ def steer_refusal(card: Mapping[str, Any]) -> Optional[str]:
     return None
 
 
+def session_restart_refusal(card: Mapping[str, Any]) -> Optional[str]:
+    """Why a session can't be quit and resumed in place, ``None`` when it can.
+
+    A resume needs a conversation id the agent takes, and only Claude's is
+    known here; every other agent stays hidden until its resume by id is
+    probed. The ``card`` carries ``state_sid``, the conversation id.
+    """
+    refusal = steer_refusal(card)
+    if refusal:
+        return refusal
+    if str(card.get("agent") or "claude").lower() != "claude":
+        return "Restart resumes Claude conversations only"
+    if not card.get("state_sid"):
+        return "This session's conversation id is not known yet"
+    return None
+
+
 def restart_refusal(card: Mapping[str, Any], managed: Optional[AbstractSet[str]]) -> Optional[str]:
-    """Why Restart is not offered for this session, ``None`` when it is."""
+    """Why the Board drawer offers no Restart, ``None`` when it does.
+
+    The drawer's Restart stays on a chief lane; the Code tab's menu offers it
+    on any session :func:`session_restart_refusal` accepts.
+    """
     refusal = steer_refusal(card)
     if refusal:
         return refusal
@@ -289,11 +310,7 @@ def restart_refusal(card: Mapping[str, Any], managed: Optional[AbstractSet[str]]
         return "The chief's lane list can't be read, so this may not be a lane"
     if str(card.get("session_id") or "") not in managed:
         return "Only a chief lane can be restarted"
-    if str(card.get("agent") or "claude").lower() != "claude":
-        return "Restart resumes Claude conversations only"
-    if not card.get("state_sid"):
-        return "This lane's conversation id is not known yet"
-    return None
+    return session_restart_refusal(card)
 
 
 def annotate(

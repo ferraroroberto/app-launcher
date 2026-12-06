@@ -8,9 +8,11 @@ session, and only the owner's tap sends one.
   (:data:`src.board.lane_steer.STEER_TEXT`) through the session-host's input
   path and answers with its verdict. A Pause is remembered with its delivery;
   a Continue clears it.
-* ``POST /api/board/sessions/{sid}/restart`` quits a chief lane and resumes
-  its own conversation in a fresh session in the same project folder, so the
-  worktree, branch, uncommitted files and context all carry over.
+* ``POST /api/board/sessions/{sid}/restart`` quits a Claude session and
+  resumes its own conversation in a fresh session in the same project
+  folder, so the worktree, branch, uncommitted files and context all carry
+  over. The Board drawer offers it on a chief lane, the Code tab's session
+  menu on any session that takes it; a lane keeps its chief registry row.
 """
 
 from __future__ import annotations
@@ -25,7 +27,6 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.webapp.chief_fallback import managed_sids
 from app.webapp.route_pools import BOARD_FILES, OUTBOUND, SESSION_HOST, run_on
 from app.webapp.routers import board_chief
 from app.webapp.routers._helpers import (
@@ -127,23 +128,21 @@ def _remember(sid: str, action: str, delivery: str, reason: str) -> None:
 
 @router.post("/api/board/sessions/{sid}/restart")
 async def restart_lane(sid: str, request: Request) -> Dict[str, Any]:
-    """Quit a chief lane and resume its conversation in a new session (Tailscale + passkey).
+    """Quit a session and resume its conversation in a new one (Tailscale + passkey).
 
     Body: ``{"rows": int, "cols": int}``. Everything a restart needs (the
-    conversation id, the lane's repo and issue) is resolved before anything
-    is stopped, so a refusal leaves the lane running. Once the lane is
+    conversation id, a lane's repo and issue) is resolved before anything
+    is stopped, so a refusal leaves the session running. Once it is
     stopped, a failed start is a 502 whose detail says the old session was
-    stopped. A lane that would not stop is a 502 and nothing is started.
+    stopped. A session that would not stop is a 502 and nothing is started.
     """
     cfg: WebappConfig = request.app.state.webapp_config
     body = await maybe_json(request)
     rows = safe_int(body, "rows", 40)
     cols = safe_int(body, "cols", 120)
     sess, live, state_rows = await _session_facts(cfg, sid)
-    managed = await run_on(BOARD_FILES, managed_sids, Path(cfg.chief_managed_file))
     conversation = board.state_sid_for_session(live, state_rows, sid) or ""
-    refusal = lane_steer.restart_refusal(
-        {**sess, "state_sid": conversation}, managed)
+    refusal = lane_steer.session_restart_refusal({**sess, "state_sid": conversation})
     if refusal:
         raise HTTPException(status_code=409, detail=refusal)
     mark = await run_on(BOARD_FILES, _managed_row, Path(cfg.chief_managed_file), sid)
@@ -155,7 +154,7 @@ async def restart_lane(sid: str, request: Request) -> Dict[str, Any]:
     if not stopped:
         raise HTTPException(
             status_code=502,
-            detail="The lane did not stop, so no new session was started",
+            detail="The session did not stop, so no new session was started",
         )
     await run_on(BOARD_FILES, lane_steer.clear_pause, sid)
     flags = build_resume_flags(cfg, "claude", session_id=conversation, keep_model=True)
@@ -178,7 +177,8 @@ async def restart_lane(sid: str, request: Request) -> Dict[str, Any]:
             await run_on(SESSION_HOST, session_client.rename, cfg.session_host_port, new_sid, title)
         except session_client.SessionHostError as exc:
             logger.warning("⚠️ lane restart could not name %s: %s", new_sid[:8], exc)
-    await _carry_lane_marks(cfg, sid, new_sid, mark, project_dir)
+    if mark is not None:
+        await _carry_lane_marks(cfg, sid, new_sid, mark, project_dir)
     await audit_off_loop(
         audit.audit_event, "lane_restart", session=sid, new_session=new_sid,
         conversation=conversation, client=client_ip(request),

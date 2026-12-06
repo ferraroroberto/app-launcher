@@ -51,7 +51,7 @@ from app.webapp.routers._helpers import (
 )
 from app.webapp.terminal_input import KeystrokeTimer, audit_after_pending, audit_later
 from src import audit, board, instance_role
-from src.board import owner_checks
+from src.board import lane_steer, owner_checks
 from src.chief import answers as chief_answers
 from src.clients import session as session_client
 from src.launching import launcher
@@ -135,6 +135,10 @@ async def claude_sessions(request: Request) -> Dict[str, Any]:
     ``None`` when the Board placement could not be worked out: unknown, never
     "normal".
 
+    ``restart`` is why the session menu offers no Restart (``None`` when it
+    does): the same refusal the restart route applies, so the item shows
+    only where the route would act.
+
     ``last_turn_at`` is the epoch second of the session's newest
     real conversation line, read from its transcript, or ``None`` when that
     can't be read. The Telegram sheet's "Last activity" shows it;
@@ -198,6 +202,10 @@ async def _build_sessions_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[
             sess["board_column"] = placed["column"] if placed else None
             sess["board_status"] = placed["status"] if placed else None
             sess["board_age_seconds"] = placed.get("age_seconds") if placed else None
+            conversation = board.state_sid_for_session(
+                sessions, state["rows"], str(sess.get("session_id"))) or ""
+            sess["restart"] = lane_steer.session_restart_refusal(
+                {**sess, "state_sid": conversation})
     questions = await steps.run("chief_questions", _chief_questions, cfg)
     owner = await steps.run("owner_checks", _owner_checks)
     return {"sessions": sessions, "chief_questions": questions, "owner_checks": owner}
