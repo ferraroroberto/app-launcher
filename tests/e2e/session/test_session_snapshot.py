@@ -94,16 +94,15 @@ def _transcript(route) -> None:
         _json_route(route, {**base, "entries": [dict(e) for e in _NEWEST], "next_cursor": 500})
 
 
-def _open_chat(page: Page, base_url: str) -> None:
+def _open_in_terminal(page: Page, base_url: str) -> None:
     _mock_git_status(page)
-    row = _session_row(_SID, kind="remote", agent="claude", title="Snapshot demo")
+    row = _session_row(_SID, kind="pty", agent="claude", title="Snapshot demo")
     row.update(model="Opus", web_url=_WEB)
     _mock_sessions_list(page, [row])
     page.route(re.compile(r".*/api/claude-code/sessions/" + _SID + r"/transcript.*"), _transcript)
     page.goto(base_url, wait_until="domcontentloaded")
     stub_session_mirror(page)
-    open_session_row(page, _row(page, _SID), mode="chat")
-    expect(page.locator("#transcriptList .tr-prompt-item").first).to_be_visible()
+    open_session_row(page, _row(page, _SID), mode="terminal")
 
 
 @pytest.mark.iphone
@@ -111,8 +110,13 @@ def test_the_snapshot_holds_the_whole_conversation_and_runs_nothing(
     authed_page: Page, base_url: str, tmp_path: Path
 ) -> None:
     page = authed_page
-    _open_chat(page, base_url)
+    _open_in_terminal(page, base_url)
 
+    # The menu is shared: the item is there in Terminal and in Chat.
+    expect(_menu_item(page, "Download snapshot")).to_be_visible()
+    page.keyboard.press("Escape")
+    page.locator("#sessionModeChat").click()
+    expect(page.locator("#transcriptList .tr-prompt-item").first).to_be_visible()
     _menu_item(page, "Download snapshot").click()
     save = page.locator("#snapshotSave")
     expect(save).to_be_enabled()

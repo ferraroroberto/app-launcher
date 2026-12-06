@@ -204,9 +204,10 @@ function chatView(data) {
     toolErrors: data.toolErrors, answering: null, agent: data.agent,
     pending: false, edited: false, session: null, live: null,
   });
-  addImages(list, data.entries);
   if (data.foldAutomatic) foldChat(list);
   makeInert(list);
+  // After the inert pass, which would take the zoom's checkboxes with it.
+  addImages(list, data.entries);
   view.appendChild(list);
   return view;
 }
