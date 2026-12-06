@@ -9,7 +9,12 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e._surface import surface
-from tests.e2e.board._support import _board_payload, _mock_board, _mock_exchange, _open_board
+from tests.e2e.board._support import (
+    _board_payload,
+    _mock_board,
+    _mock_exchange,
+    _open_board,
+)
 
 pytestmark = pytest.mark.smoke
 
