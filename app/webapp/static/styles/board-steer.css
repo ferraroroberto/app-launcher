@@ -1,0 +1,46 @@
+/* The Board drawer's steer row (board/drawer.js buildSteerRow): Pause or
+   Continue, Refine and, on a chief lane, Restart, as secondary buttons on one
+   row above Chat and Terminal, with the remembered Pause's line over them.
+   Each button is a glyph beside its label at the 44px floor, like the drawer
+   actions in board.css. */
+.board-steer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* fg, not muted: the drawer's card-2 fill fails muted's contrast on dark. */
+.board-steer-line {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--font-body-sm);
+}
+.board-steer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Each button starts at its own width and the row shares what is left, so
+   the longest label ("Continue") keeps its words on a phone drawer; a row
+   too narrow for all three wraps instead of clipping one. */
+.board-steer-actions > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 0 auto;
+  gap: 4px;
+  width: auto;
+  min-width: 0;
+  height: auto;
+  min-height: var(--row-sm);
+  padding: 0 8px;
+}
+.board-steer-actions .icon { flex: none; }
+/* A detached session's steer buttons: the same button-disabled look as the
+   drawer actions in board.css. */
+.board-steer-actions > [aria-disabled="true"] {
+  background: var(--input-bg);
+  border-color: var(--line);
+  color: var(--muted);
+  cursor: default;
+  transform: none;
+}

@@ -71,7 +71,8 @@ import {
 import { wireChiefAnswers } from './board/board-answers.js';
 import { openQuestionCount } from './board/chief-keys.js';
 import {
-  buildDrawer, drawerId, drawerShape, endDrawerRender, openDrawerItem, syncDrawerLifecycle,
+  buildDrawer, drawerId, drawerShape, endDrawerRender, openDrawerItem, refreshSteerRow,
+  steerChip, syncDrawerLifecycle,
 } from './board/drawer.js';
 import { openOwnerAnswersAt, renderChiefPlan } from './board/chief-plan.js';
 import { ownerNeedsCount, renderOwnerChecks } from './board/owner-checks.js';
@@ -187,10 +188,10 @@ function renderSessionCard(card, openItem) {
   // launcher-owned agent, resolved against the same registry.
   const stalled = card.status === 'stalled';
   const parts = sessionStatusParts(card.status, card.age_seconds, { chief: chief, hideStatus: stalled });
-  // A card with a summary says its state as a chip instead of a meta word.
-  const stateTag = stateChip(card, parts.status, chief);
-  if (stateTag) parts.status = '';
-  const chips = stateTag ? [stateTag] : [];
+  // A card with a summary, or a remembered Pause, says its state as a chip
+  // instead of a meta word.
+  const chips = [stateChip(card, parts.status, chief), steerChip(card)].filter(Boolean);
+  if (chips.length) parts.status = '';
   if (isChannelSession(card)) chips.push(chip(channelSessionName(card), 'neutral', 'session-channel-tag'));
   if (isRelaySession(card)) chips.push(chip(card.label, 'neutral', 'session-relay-tag'));
   if (stalled) chips.push(chip('stalled', 'danger', 'board-stalled-chip'));
@@ -256,6 +257,7 @@ function renderSessionCard(card, openItem) {
     const oldPr = openItem.querySelector(':scope > .board-session-pr');
     if (oldPr) oldPr.remove();
     if (pr) row.main.after(pr);
+    refreshSteerRow(openItem, card);
     return placePlanGate(openItem, plan);
   }
   li.classList.add('expanded');

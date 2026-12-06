@@ -249,6 +249,7 @@ copy = [
   "webapp/board-digest-read.json",
   "webapp/jobs-dismissed.json",
   "webapp/ci-dismissed.json",
+  "webapp/lane-pauses.json",
   "webapp/ci-failed-seen.json",
   "webapp/machine-critical-open.json",
   "webapp/owner-check-marks.json",
@@ -812,7 +813,10 @@ time_budget_s         = 1200
 # 2026-12-06: 674 -> 676, two nodes (one test, chromium + iphone) for tests/e2e/session/test_session_snapshot.py: it needs
 # a transcript mocked across two pages with its full-text and image routes, then opens the downloaded file from disk in a
 # second page, a setup no existing session test shares; it measures the file's layout, so it runs on iPhone too.
-test_budget = 676
+# 2026-12-06: 676 -> 677, one node (chromium) for tests/e2e/board/test_board_lane_steer.py: the drawer's steer row walks
+# pause sent, pause failed, the Restart confirm and a detached session in one test; every state needs its own steer
+# block on the card and a steer route answering, which no existing drawer test serves. It measures no layout.
+test_budget = 677
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

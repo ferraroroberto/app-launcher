@@ -521,6 +521,8 @@ def _isolated_chief_pointer(request, tmp_path, monkeypatch):
     machine_critical_mod.reset()
     from src.board import ci_dismissed as ci_dismissed_mod
     monkeypatch.setattr(ci_dismissed_mod, "CI_DISMISSED_FILE", tmp_path / "isolated-ci-dismissed.json")
+    from src.board import lane_steer as lane_steer_mod
+    monkeypatch.setattr(lane_steer_mod, "LANE_PAUSES_FILE", tmp_path / "isolated-lane-pauses.json")
     ci_runs_mod.reset_ci_cache()
     # A sweep thread would outlive the test and its patches, so a refresh in
     # a test never starts one: the cooldown reads as just used.
@@ -785,6 +787,7 @@ def webapp_client(tmp_path: Path, monkeypatch) -> Iterator[tuple]:
     from app.webapp.routers import apps as apps_router
     from app.webapp.routers import board as board_router
     from app.webapp.routers import board_chief as board_chief_router
+    from app.webapp.routers import board_lane as board_lane_router
     from app.webapp.routers import board_spawn as board_spawn_router
     from app.webapp.routers import life_os_channels as life_os_channels_router
     from app.webapp.routers import life_os_conversations as life_os_conversations_router
@@ -806,7 +809,7 @@ def webapp_client(tmp_path: Path, monkeypatch) -> Iterator[tuple]:
     from app.webapp.routers import voice_ocr_tts as voice_ocr_tts_router
     session_mock = _mock_session_client(monkeypatch, [
         sessions_router, board_router, board_chief_router, board_spawn_router,
-        misc_router, life_os_channels_router, session_screen_router,
+        misc_router, life_os_channels_router, session_screen_router, board_lane_router,
     ])
 
     voice_mock, photo_ocr_mock, tts_mock, llm_mock = _mock_loopback_clients(monkeypatch, voice_ocr_tts_router)
@@ -818,7 +821,7 @@ def webapp_client(tmp_path: Path, monkeypatch) -> Iterator[tuple]:
         apps_router, sessions_router, voice_ocr_tts_router, webauthn_router,
         life_os_spawn_router, life_os_conversations_router, life_os_search_router,
         life_os_files_router, board_router, board_chief_router,
-        life_os_channels_router, desktop_screen_router,
+        life_os_channels_router, desktop_screen_router, board_lane_router,
     ])
 
     # WebAuthnGate doesn't touch disk until configured (rp_id + origin set)

@@ -66,6 +66,18 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "PTY, the same write power as /input.",
     ),
     (
+        lambda p: p.startswith("/api/board/sessions/") and p.endswith("/steer"),
+        "passkey",
+        "Board drawer Pause and Continue: types a fixed steer into a live PTY, "
+        "the same write power as /input.",
+    ),
+    (
+        lambda p: p.startswith("/api/board/sessions/") and p.endswith("/restart"),
+        "passkey",
+        "Board drawer Restart: stops a chief lane and spawns a coding session "
+        "resuming its conversation.",
+    ),
+    (
         lambda p: p.startswith("/api/board/sessions/") and p.endswith("/exchange"),
         "passkey",
         "Board drill-down (#301): last-exchange surfaces transcript text (terminal-grade content).",
