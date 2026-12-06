@@ -571,6 +571,29 @@ function wireChief() {
   });
 }
 
+// The queue triggers. The server refuses a schedule line it cannot parse and
+// names it in the toast, and the field is redrawn from what it stored.
+function wireChiefTriggers() {
+  wireConfigSwitch(els.chiefTriggerLabelToggle, 'chief_trigger_label', { label: 'Label trigger' });
+  wireConfigSwitch(els.chiefTriggerCiToggle, 'chief_trigger_ci', { label: 'Red CI trigger' });
+  wireConfigSwitch(els.chiefTriggerScheduleToggle, 'chief_trigger_schedule', { label: 'Schedule trigger' });
+  if (els.chiefTriggerLabelName) {
+    els.chiefTriggerLabelName.addEventListener('change', function () {
+      saveConfigField(els.chiefTriggerLabelName,
+        { chief_trigger_label_name: els.chiefTriggerLabelName.value.trim() }, 'Trigger label saved.');
+    });
+  }
+  if (els.chiefTriggerSchedules) {
+    els.chiefTriggerSchedules.addEventListener('change', function () {
+      const lines = els.chiefTriggerSchedules.value.split('\n')
+        .map(function (s) { return s.trim(); })
+        .filter(Boolean);
+      saveConfigField(els.chiefTriggerSchedules, { chief_trigger_schedules: lines },
+        'Schedule entries saved.', function () { return fetchConfig(); });
+    });
+  }
+}
+
 // The doorbell is read by its 3 s tick, the job-failure event by the next
 // failed run, the Life OS skill refresh by the next resume.
 function wireChiefDoorbell() {
@@ -580,6 +603,7 @@ function wireChiefDoorbell() {
   wireConfigSwitch(els.chiefCiFailuresToggle, 'chief_ci_failures', { label: 'Chief CI failures' });
   wireConfigSwitch(els.chiefJobSelfHealToggle, 'chief_job_self_heal', { label: 'Job self-heal' });
   wireConfigSwitch(els.chiefWeeklyProposalsToggle, 'chief_weekly_proposals', { label: 'Weekly proposals' });
+  wireChiefTriggers();
   wireConfigSwitch(els.grokbotEnabledToggle, 'grokbot_enabled', { label: 'Grok Bot' });
   wireConfigSwitch(els.grokAutoSwitchToggle, 'grok_auto_switch', { label: 'Grok auto-switch' });
 }

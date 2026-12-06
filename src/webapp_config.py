@@ -58,6 +58,7 @@ from src.webapp_settings.chief_timings import (
     CHIEF_TIMINGS,
     check_chief_timings,
 )
+from src.webapp_settings.chief_triggers import DEFAULT_LABEL_NAME, check_chief_triggers
 from src.webapp_settings.loaders import load_field, retention_problem
 from src.webapp_settings.migrations import migrate_legacy_keys
 from src.webapp_settings.values import (  # noqa: F401 — re-exported for webapp_config.<name> callers
@@ -369,6 +370,14 @@ class WebappConfig:
     # by default: each lets the chief act on its own, so the owner opts in.
     chief_job_self_heal: bool = False
     chief_weekly_proposals: bool = False
+    # The chief's queue triggers (src.webapp_settings.chief_triggers): events
+    # fleet-config's drain may turn into a queued plan row. Each is off by
+    # default, because each queues work nobody asked for.
+    chief_trigger_label: bool = False
+    chief_trigger_label_name: str = DEFAULT_LABEL_NAME
+    chief_trigger_ci: bool = False
+    chief_trigger_schedule: bool = False
+    chief_trigger_schedules: list = field(default_factory=list)
     # The Grok Bot feature switch. fleet-config's grokbot readers (the
     # ensure Job, the digest line, the relay) read it over loopback from
     # GET /api/board/chief/settings. On by default: the owner approved the
@@ -854,6 +863,7 @@ def _validate(cfg: WebappConfig) -> None:
     check_dictation_auto_stop(cfg.dictation_auto_stop_seconds)
     check_mirror_browser(cfg.mirror_browser)
     check_chief_timings(cfg)
+    check_chief_triggers(cfg)
     threshold = cfg.chief_auto_compact_threshold
     if threshold != 0 and not (
         MIN_CHIEF_AUTO_COMPACT_THRESHOLD <= threshold <= MAX_CHIEF_AUTO_COMPACT_THRESHOLD

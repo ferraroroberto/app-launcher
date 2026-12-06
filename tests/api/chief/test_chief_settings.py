@@ -58,6 +58,12 @@ class TestChiefAutoCompactThreshold:
         assert ok.status_code == 200 and ok.json() == {"auto_compact_threshold": 30}
 
 
+# The queue triggers as a fresh config serves them: every one off (#2871).
+TRIGGERS_OFF = {
+    "trigger_label": False, "trigger_label_name": "chief-queue", "trigger_ci": False,
+    "trigger_schedule": False, "trigger_schedules": [],
+}
+
 # Today's hard-coded chief timings: the defaults must not change behaviour (#2619).
 TODAY_TIMINGS = {
     "chief_rering_seconds": 60, "chief_reoffer_minutes": 15,
@@ -81,6 +87,7 @@ class TestChiefSettings:
             "chief_weekly_proposals": False,
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
+            **TRIGGERS_OFF,
         }
 
     @pytest.mark.parametrize("key", ["chief_job_self_heal", "chief_weekly_proposals"])
@@ -94,6 +101,23 @@ class TestChiefSettings:
         assert client.get("/api/board/chief/settings").json()["settings"][key] is True
         resp = client.put("/api/board/chief/settings", json={"worker_cap": 4})
         assert resp.json()["settings"][key] is True
+
+    def test_triggers_reach_the_chief_parsed(self, webapp_client, _bypass_gate):
+        """fleet-config's drain reads the triggers here: switches as saved,
+        schedule lines parsed so it never parses the text itself."""
+        client, _, _ = webapp_client
+        assert client.post("/api/config", json={
+            "chief_trigger_label": True, "chief_trigger_label_name": " agent-ok ",
+            "chief_trigger_schedules": ["MON 08:30 app-launcher#40  brief.md", "daily 09:00 fleet-config#7"],
+        }).status_code == 200
+        got = client.get("/api/board/chief/settings").json()["settings"]
+        assert {k: got[k] for k in TRIGGERS_OFF} == {
+            **TRIGGERS_OFF, "trigger_label": True, "trigger_label_name": "agent-ok",
+            "trigger_schedules": [
+                {"every": "mon", "at": "08:30", "ref": "app-launcher#40", "brief": "brief.md"},
+                {"every": "daily", "at": "09:00", "ref": "fleet-config#7", "brief": ""},
+            ],
+        }
 
     def test_put_persists_and_reloads(self, webapp_client, _bypass_gate):
         client, app, _ = webapp_client
@@ -146,6 +170,7 @@ class TestChiefSettings:
             "chief_weekly_proposals": False,
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
+            **TRIGGERS_OFF,
         }
 
     @pytest.mark.parametrize(("key", "low", "high"), [

@@ -1201,6 +1201,7 @@ surfaces:
     holds:
       - a notice when the chief is not running and how old the plan is
       - the plan as Questions, Lanes, Queued, In progress and Parked groups of issue rows, each foldable
+      - a queued row a trigger added says which one, by label, by red CI or by schedule
       - the questions the chief waits on you for, counted in the Board header and the nav badge
       - a question row's text, with its issue ref and the day it was asked on the line under it
       - a Sent answers group, a row per answer sent from the Board until it lands, the same on every device
@@ -2427,6 +2428,7 @@ surfaces:
       - Count only chief-dispatched sessions
       - "Automations, one switch each: Doorbell, Auto-drain queue, Chief job failures, Chief CI failures, Job self-heal, Weekly proposals, Grok Bot and Grok auto-switch"
       - "Fallback check (minutes, 0 = off): the launcher's backup wake for the chief"
+      - "Queue triggers, each off by default: Label (with its label name), Red CI and Schedule (with its entries, one per line: daily or a weekday, a time, the issue, an optional brief)"
       - "Timings, one number each: Re-ring after, Re-offer mail after, Hold turn end once per and Stall watchdog"
       - a one-line explanation under every control
       - "How the chief works, read-only: the loop strip (Lane ends, Doorbell, Inbox, Verify, Stop and plan, Drain next)"
@@ -2439,6 +2441,7 @@ surfaces:
     does:
       - each switch saves when tapped and needs no restart
       - the fallback minutes save on change and are read by the next 30 s check
+      - the trigger label and schedule entries save on change; a schedule line that cannot be read is refused and named
       - each timing saves on change, and a value outside its range is refused with its range named
       - tapping a loop step shows one sentence about it, and tapping it again hides it
       - tapping a Right now value scrolls to its setting and focuses it

@@ -231,7 +231,12 @@ function isParked(q) {
   return PARKED_STATUSES.indexOf(q.status) !== -1;
 }
 
-// A queue row: the issue title leads, the meta is `repo#N` (then the model),
+// The event that queued a row without anyone asking (fleet-config's drain
+// writes `trigger`); a value this list lacks shows as written.
+const TRIGGER_WORDS = { label: 'by label', ci: 'by red CI', schedule: 'by schedule' };
+
+// A queue row: the issue title leads, the meta is `repo#N` (then the model,
+// then the trigger that queued it),
 // and the chief's note is the row's hover text and, on a tap, its sheet:
 // free text with figures in it (PR numbers, short hashes), so no ellipsis on
 // the meta line may cut it and a phone, with no hover, must still read it.
@@ -240,6 +245,7 @@ function queueRow(q) {
   const label = ref || q.repo;
   const meta = [];
   if (q.title && label) meta.push(label);
+  if (q.trigger) meta.push(TRIGGER_WORDS[q.trigger] || q.trigger);
   return planRow({
     title: q.title || label,
     meta: meta,

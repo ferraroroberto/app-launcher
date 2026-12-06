@@ -75,10 +75,10 @@ _PLAN_V1 = {
                "model": "opus"}],
     "queue": [
         {"repo": "app-launcher", "ref": "#1273", "title": "Chat by default", "status": "gate", "note": "",
-         "model": "sonnet"},
+         "model": "sonnet", "trigger": "label"},
         "not a row",
         {"repo": "automation", "ref": "#135", "title": "parking burst\ttrial", "status": "someday",
-         "note": ["not", "text"], "model": 5},
+         "note": ["not", "text"], "model": 5, "trigger": 5},
         {"repo": "automation", "ref": "#136", "title": "no model", "status": "queued"},
     ],
     "waiting_on_roberto": [{"text": "Remember the last tab?", "ref": "app-launcher#1131"}],
@@ -99,15 +99,15 @@ def test_chief_plan_reader_is_tolerant(tmp_path: Path):
         "updated_at": "2026-09-26T14:40:00Z",
         "lanes": [{"repo": "app-launcher", "session": "s-1", "item": "#1273", "status": "gate",
                    "model": "opus", "ref_url": ""}],
-        # `model` (#1352): a string reads through; a wrong type (5) or a
+        # `model` and `trigger`: a string reads through; a wrong type (5) or a
         # missing value reads as blank.
         "queue": [
             {"repo": "app-launcher", "ref": "#1273", "title": "Chat by default", "status": "gate", "note": "",
-             "model": "sonnet", "ref_url": ""},
+             "model": "sonnet", "trigger": "label", "ref_url": ""},
             {"repo": "automation", "ref": "#135", "title": "parking burst trial", "status": "someday",
-             "note": "", "model": "", "ref_url": ""},
+             "note": "", "model": "", "trigger": "", "ref_url": ""},
             {"repo": "automation", "ref": "#136", "title": "no model", "status": "queued",
-             "note": "", "model": "", "ref_url": ""},
+             "note": "", "model": "", "trigger": "", "ref_url": ""},
         ],
         # An old text-only item reads as a free-text question (#1295).
         "waiting_on_roberto": [{

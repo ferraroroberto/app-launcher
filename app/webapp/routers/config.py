@@ -64,6 +64,7 @@ from src.webapp_config import (
     update_webapp_config,
 )
 from src.webapp_settings.chief_timings import CHIEF_TIMINGS, chief_timings_payload
+from src.webapp_settings.chief_triggers import checked_schedules
 
 router = APIRouter()
 
@@ -129,6 +130,12 @@ async def get_config(request: Request) -> Dict[str, Any]:
         # Chief automations fleet-config reads; off by default.
         "chief_job_self_heal": cfg.chief_job_self_heal,
         "chief_weekly_proposals": cfg.chief_weekly_proposals,
+        # The queue triggers, all off by default; schedules as the lines typed.
+        "chief_trigger_label": cfg.chief_trigger_label,
+        "chief_trigger_label_name": cfg.chief_trigger_label_name,
+        "chief_trigger_ci": cfg.chief_trigger_ci,
+        "chief_trigger_schedule": cfg.chief_trigger_schedule,
+        "chief_trigger_schedules": list(cfg.chief_trigger_schedules),
         # The Grok Bot on/off switch; on by default.
         "grokbot_enabled": cfg.grokbot_enabled,
         **_preferences_payload(cfg),
@@ -371,6 +378,9 @@ _SWITCH_KEYS = (
     "chief_ci_failures",
     "chief_job_self_heal",
     "chief_weekly_proposals",
+    "chief_trigger_label",
+    "chief_trigger_ci",
+    "chief_trigger_schedule",
     "grokbot_enabled",
     "life_os_refresh_skill_instructions",
     "life_os_calendar_allow_create",
@@ -421,6 +431,11 @@ _PATCH_KEYS = frozenset({
     "chief_ci_failures",
     "chief_job_self_heal",
     "chief_weekly_proposals",
+    "chief_trigger_label",
+    "chief_trigger_label_name",
+    "chief_trigger_ci",
+    "chief_trigger_schedule",
+    "chief_trigger_schedules",
     "grokbot_enabled",
     "life_os_refresh_skill_instructions",
     "life_os_calendar_allow_create",
@@ -540,6 +555,13 @@ async def patch_config(request: Request) -> Dict[str, Any]:
                          ("life_os_calendar_write_ids", _checked_calendar_ids)):
         if key in patch:
             patch[key] = checked(patch[key])
+    if "chief_trigger_label_name" in patch:
+        patch["chief_trigger_label_name"] = str(patch["chief_trigger_label_name"] or "").strip()
+    if "chief_trigger_schedules" in patch:
+        try:
+            patch["chief_trigger_schedules"] = checked_schedules(patch["chief_trigger_schedules"])
+        except ValueError as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
     if "llm_hub_url" in patch:
         patch["llm_hub_url"] = await _checked_hub_url(patch["llm_hub_url"])
     # The threshold is a whole percent. A bool is an int in Python

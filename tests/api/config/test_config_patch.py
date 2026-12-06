@@ -356,7 +356,8 @@ class TestPatchConfig:
         assert getattr(load_webapp_config(cfg_path), key) is False
         assert client.get("/api/config").json()[key] is False
 
-    @pytest.mark.parametrize("key", ["chief_job_self_heal", "chief_weekly_proposals"])
+    @pytest.mark.parametrize("key", ["chief_job_self_heal", "chief_weekly_proposals",
+                                     "chief_trigger_label", "chief_trigger_ci", "chief_trigger_schedule"])
     def test_new_chief_automations_default_off_and_round_trip(self, webapp_client, key):
         """The two Automations switches fleet-config reads: off until the
         owner opts in, and the save reaches disk."""
@@ -373,12 +374,40 @@ class TestPatchConfig:
         assert client.post("/api/config", json={key: False}).status_code == 200
         assert load_webapp_config(overrides["tmp_webapp_cfg_path"]).__dict__[key] is False
 
-    @pytest.mark.parametrize("key", ["chief_job_self_heal", "chief_weekly_proposals"])
+    @pytest.mark.parametrize("key", ["chief_job_self_heal", "chief_weekly_proposals",
+                                     "chief_trigger_label", "chief_trigger_ci", "chief_trigger_schedule"])
     @pytest.mark.parametrize("junk", ["true", "false", 0, 1, None])
     def test_new_chief_automations_reject_non_booleans(self, webapp_client, key, junk):
         client, app, _ = webapp_client
         assert client.post("/api/config", json={key: junk}).status_code == 400
         assert getattr(app.state.webapp_config, key) is False
+
+    @pytest.mark.parametrize("patch", [
+        {"chief_trigger_schedules": ["hourly 09:00 app-launcher#1"]},
+        {"chief_trigger_schedules": ["daily 9:00 app-launcher#1"]},
+        {"chief_trigger_schedules": ["daily 09:00 #1"]},
+        {"chief_trigger_schedules": ["daily 09:00"]},
+        {"chief_trigger_schedules": "daily 09:00 app-launcher#1"},
+        {"chief_trigger_label_name": "   "},
+        {"chief_trigger_label_name": "x" * 51},
+    ])
+    def test_chief_trigger_text_is_refused_unless_usable(self, webapp_client, patch):
+        """A schedule line the drain could not act on, or a blank label, is a
+        400 that changes nothing, never a trigger that silently never fires."""
+        client, app, _ = webapp_client
+        assert client.post("/api/config", json=patch).status_code == 400
+        assert app.state.webapp_config.chief_trigger_schedules == []
+        assert app.state.webapp_config.chief_trigger_label_name == "chief-queue"
+
+    def test_chief_trigger_schedules_are_normalised_and_round_trip(self, webapp_client):
+        from src.webapp_config import load_webapp_config
+
+        client, _, overrides = webapp_client
+        lines = ["Daily  07:05 app-launcher#3", "", "daily 07:05 app-launcher#3", "sun 23:59 fleet-config#9 a b.md"]
+        assert client.post("/api/config", json={"chief_trigger_schedules": lines}).status_code == 200
+        stored = ["daily 07:05 app-launcher#3", "sun 23:59 fleet-config#9 a b.md"]
+        assert client.get("/api/config").json()["chief_trigger_schedules"] == stored
+        assert load_webapp_config(overrides["tmp_webapp_cfg_path"]).chief_trigger_schedules == stored
 
     def test_grokbot_enabled_defaults_on_and_round_trips(self, webapp_client):
         """grokbot_enabled: the Grok Bot switch is on until the owner turns it
