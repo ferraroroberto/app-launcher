@@ -306,10 +306,7 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
     # sessions: chief lanes, the chief and channel sessions lose the card.
     managed = await steps.run("read_chief_managed", managed_sids, Path(cfg.chief_managed_file))
     owner_sessions.keep_owner_permission_cards(session_cards, managed)
-    # Pause, Refine and Restart on the drawer: what each card offers, and a
-    # remembered Pause read against the card's status.
-    pauses = await steps.run("read_lane_pauses", lane_steer.read_pauses)
-    lane_steer.annotate(session_cards, managed, pauses)
+    lane_steer.annotate(session_cards, managed, await steps.run("read_lane_pauses", lane_steer.read_pauses))
     # The drawer's Rename opens the same Rename / link dialog as the Coding
     # tab, which reads ``web_url`` — without this it said "Not available yet"
     # for a live Claude PTY session the Coding tab linked fine. Same
