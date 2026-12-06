@@ -169,22 +169,22 @@ _DETACHED_SID = "s-send-967-detached"
 # follows Copy link in both modes; the read-aloud rows follow Links with the
 # hub up; Compact (#1218) sits last in the safe group, above the destructive
 # divider.
-_CHAT_MENU = ["Rename", "Copy link", "Changed files", "Background tasks", "Links", "Read aloud",
+_CHAT_MENU = ["Rename", "Copy link", "Download snapshot", "Changed files", "Background tasks", "Links", "Read aloud",
               "Summarize & read", "Hide steps", "Hide automatic", "Load new", "Reload", "Compact",
               "Stop and kill"]
 
 
 def _assert_menu_is_a_vertical_icon_and_label_list(menu) -> None:
     """#967's shape contract for the shared row-menu component, on the
-    overlay's ⋮ menu in Terminal mode: Rename · Copy link · Changed files ·
-    Background tasks · Links · Read aloud · Summarize & read · Compact · Stop
+    overlay's ⋮ menu in Terminal mode: Rename · Copy link · Download snapshot ·
+    Changed files · Background tasks · Links · Read aloud · Summarize & read · Compact · Stop
     and kill (the chat-only rows are detached from the DOM, not hidden — #982;
     Changed files and Compact show in both modes for a Claude session —
     #1349, #1218)."""
     buttons = menu.locator("button")
-    expect(buttons).to_have_count(9)
+    expect(buttons).to_have_count(10)
     labels = menu.locator(".row-menu-label")
-    expect(labels).to_have_text(["Rename", "Copy link", "Changed files", "Background tasks", "Links", "Read aloud", "Summarize & read", "Compact", "Stop and kill"])
+    expect(labels).to_have_text(["Rename", "Copy link", "Download snapshot", "Changed files", "Background tasks", "Links", "Read aloud", "Summarize & read", "Compact", "Stop and kill"])
     for i in range(6):
         expect(buttons.nth(i).locator("svg.icon")).to_have_count(1)
         expect(labels.nth(i)).to_be_visible()
