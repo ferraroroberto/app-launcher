@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from pathlib import Path, PurePath
+from pathlib import Path, PurePath, PureWindowsPath
 from typing import Dict, List, Optional, Sequence, Tuple
 
 from src.skill_repo.links import is_link
@@ -151,8 +151,12 @@ class SkillRepo:
         """The real path for a page path, or ``None`` when it leaves every allowed root."""
         if not rel:
             return None
-        pure = PurePath(rel.replace("\\", "/"))
-        if pure.is_absolute() or pure.drive or pure.root or ".." in pure.parts:
+        flat = rel.replace("\\", "/")
+        pure = PurePath(flat)
+        # A drive prefix is refused on every platform: POSIX reads ``C:/x`` as a
+        # relative name, so only the Windows flavour sees the drive there.
+        if (pure.is_absolute() or pure.drive or pure.root or PureWindowsPath(flat).drive
+                or ".." in pure.parts):
             return None
         parts = pure.parts
         # Case-folded: Windows and macOS would open ``Identity/`` as the same folder.

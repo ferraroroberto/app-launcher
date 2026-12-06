@@ -150,7 +150,7 @@ data-structure = { src = "app/webapp/static/_vendored/data-structure", sha = "b2
 # digest in the same PR, and name which consumers must re-vendor.
 [provides.skill_repo]
 path      = "src/skill_repo"
-digest    = "c5ff16a876ff2ef933c716fc4ef38b0b02d6042955dcf69e092bc8048b052c2d"
+digest    = "9cefb2a9bdb3c81d105ae2f870e2c454d31f4f43506dc77138dd983571862172"
 consumers = ["app-launcher-lite"]
 
 # ---------------------------------------------------------------------------
