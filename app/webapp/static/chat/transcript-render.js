@@ -2,11 +2,12 @@
  *
  * Turns a transcript's entries into list nodes: prompt bubbles, agent turns
  * with their replies, step lines and the items under them, sent-file cards,
- * per-step diffs and file chips. Two mounts use it: the session
+ * per-step diffs and file chips. Three mounts use it: the session
  * overlay's Chat pane (session-transcript.js, which owns paging, live
- * refresh, the outbox cursor and the composer) and the Life OS conversation
+ * refresh, the outbox cursor and the composer), the Life OS conversation
  * viewer (life-os-viewer.js), which mounts a parsed capture through
- * `renderEntries`.
+ * `renderEntries`, and the downloaded session snapshot
+ * (snapshot/snapshot-page.js), which draws into a file with no session.
  *
  * Stateless about the Chat pane: whatever a node needs from the open session
  * comes in as a parameter. `opts.session` is that session (its id asks the

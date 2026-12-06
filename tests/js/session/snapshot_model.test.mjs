@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 
 const {
   matchableSelector, pairOutcomes, snapshotFileName, splitSelectors, terminalBlock, themeSelector,
-} = await import('../../app/webapp/static/snapshot/snapshot-model.js');
+} = await import('../../../app/webapp/static/snapshot/snapshot-model.js');
 
 // <repo>-<session-title>-<YYYYMMDD-HHMM>.html with only safe characters.
 const at = new Date(2026, 8, 5, 7, 3);

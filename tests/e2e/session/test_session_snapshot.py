@@ -5,7 +5,7 @@ transcript page (not only the one Chat loaded), the full text of a capped
 reply, the images and the decision card, and no tool call, tool result,
 thinking or sidechain text. Opened from disk it has no script, makes no
 request, and its Chat / Terminal switch works. The pure parts are
-``tests/js/snapshot_model.test.mjs``.
+``tests/js/session/snapshot_model.test.mjs``.
 """
 
 from __future__ import annotations

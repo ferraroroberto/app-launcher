@@ -1,5 +1,5 @@
 /* The parts of a session snapshot that need no DOM, so plain Node can pin them
- * (tests/js/snapshot_model.test.mjs): the file's name, the pairing of a
+ * (tests/js/session/snapshot_model.test.mjs): the file's name, the pairing of a
  * decision card with an answer read on another page, the rewrite of the app's
  * data-theme selectors into media queries, and the Terminal view's text.
  */
