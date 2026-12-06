@@ -49,6 +49,7 @@ The fleet's canonical **editor modal**: a native `<dialog>` with a `heading-lg` 
 - Exactly **one** primary action; it starts `disabled` until something changes.
 - The disabled recipe (control-fill/muted/line) is part of the contract, inherited from `button-primary` — opacity-based disabling drops sub-AA in both themes. `.detail-save-btn` only adds the footer's full width.
 - On mobile the dialog is top-anchored (safe-area aware); on desktop it keeps UA centering. Don't override.
+- Beside the nav's left rail (1100px and up, fine pointer) the dialog centres on the **content column**, not the window, and is capped a `--gap` clear of the rail and of the window's edge: a modal is in the top layer, so the page's rail padding never reaches it. Over the full-screen Settings page, which covers the rail, it stays centred on the window. An app that carries its own rail offset for `.detail-dialog` removes it after re-vendoring.
 
 ## Required design tokens
 
@@ -66,7 +67,8 @@ The fleet's canonical **editor modal**: a native `<dialog>` with a `heading-lg` 
 | `--radius` | `16px` | dialog/card corners |
 | `--control-h` | `36px` | inline control height (the primary is a fixed 48px `button-primary`, independent of it) |
 | `--space-lg` | `24px` | mobile top anchor gap |
-| `--gap` | `12px` | mobile max-height reserve |
+| `--gap` | `12px` | mobile max-height reserve; wide-layout side gutter |
+| `--layout-rail` | `80px` | the nav rail the dialog centres beside — optional, falls back to `80px` |
 | `--font-heading-lg` | `1.5rem` | title |
 | `--font-label` | `0.875rem` | control text |
 | `--icon-title` | `18px` | close glyph (`icons.size.title`) |

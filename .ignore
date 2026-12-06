@@ -47,6 +47,7 @@
 /scripts/instruction_ratchet.py
 /scripts/instruction_repeats.py
 /scripts/personal_data_ratchet.py
+/scripts/port_host_ratchet.py
 /scripts/probe_fake_ratchet.py
 /scripts/ratchet_baseline.py
 /scripts/request_budget_ratchet.py
@@ -71,6 +72,7 @@
 /src/google_connection_routes.py
 /src/google_oauth
 /src/health_routes.py
+/src/hub_endpoint.py
 /src/installer.py
 /src/installer_declaration.py
 /src/installer_inplace.py
