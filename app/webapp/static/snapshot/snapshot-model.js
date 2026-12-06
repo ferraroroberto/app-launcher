@@ -145,10 +145,10 @@ function fileText(e) {
 // with, its text as written, and how many images came with it.
 export function terminalBlock(e) {
   const images = (e.images || []).length;
-  if (e.kind === 'user') return { kind: 'user', mark: '❯', text: e.text || '', images: images };
+  if (e.kind === 'user') return { kind: 'user', mark: '>', text: e.text || '', images: images };
   let text = e.text || '';
   if (e.kind === 'file' || e.sent_files) text = fileText(e);
   else if (e.name === 'AskUserQuestion') text = questionText(e);
   else if (e.name === 'ExitPlanMode') text = planText(e);
-  return { kind: 'assistant', mark: '●', text: text, images: images };
+  return { kind: 'assistant', mark: '•', text: text, images: images };
 }

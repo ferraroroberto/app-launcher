@@ -50,9 +50,9 @@ assert.equal(matchableSelector('.a:not(:disabled)'), '.a');
 
 // The Terminal view: the prompt and reply marks, text as written.
 assert.deepEqual(terminalBlock({ kind: 'user', text: 'run it', images: [{}, {}] }),
-  { kind: 'user', mark: '❯', text: 'run it', images: 2 });
+  { kind: 'user', mark: '>', text: 'run it', images: 2 });
 assert.deepEqual(terminalBlock({ kind: 'assistant', text: '**Done.**' }),
-  { kind: 'assistant', mark: '●', text: '**Done.**', images: 0 });
+  { kind: 'assistant', mark: '•', text: '**Done.**', images: 0 });
 assert.equal(terminalBlock({
   kind: 'tool_call', name: 'AskUserQuestion', result: '', answers: { 'Which?': 'Retry' },
   questions: [{ question: 'Which?', options: [{ label: 'Retry', description: 'once' }] }],
