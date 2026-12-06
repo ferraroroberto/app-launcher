@@ -32,6 +32,7 @@ app-launcher/
 │           ├── chat/          # the session overlay's Chat pane: session-transcript.js, the entry renderer and its parts, the decision and resume cards
 │           ├── jobs/          # Jobs tab modules beside jobs.js: a job row, a Recent runs row, the agenda, the job dialog
 │           ├── life-os/       # Life OS tab modules beside life-os.js: conversations, the doc browser, the conversation viewer
+│           ├── snapshot/      # the session ⋮ menus' Download snapshot: the sheet, the transcript read, the one-file HTML page and its pure helpers
 │           ├── screen/        # the Screen view: the socket and lifecycle (screen-view.js), control, keys, quality, and their pure helpers
 │           ├── shared/        # modules several views import: the model picker, session-kind predicates, number/date formatting, the launch-size contract, the Mermaid diagram renderer (mermaid-render.js), the build readout's restart wiring (build-restart.js)
 │           ├── push/          # the push service worker (push-sw.js), served at /push-sw.js by routers/web_push/

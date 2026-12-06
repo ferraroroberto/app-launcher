@@ -211,6 +211,27 @@
       </div>
     </dialog>
 
+    <!-- Download snapshot (⋮ → Download snapshot): builds the session's one-file
+         HTML snapshot, then saves it on this device. Its one action is Save.
+         Driven by snapshot/snapshot-sheet.js. -->
+    <dialog id="snapshotSheet" class="detail-dialog snapshot-sheet" data-surface="terminal.snapshot-sheet" data-track-view="sheet.snapshot" aria-labelledby="snapshotTitle">
+      <div class="detail-card">
+        <div class="detail-header">
+          <h2 id="snapshotTitle" tabindex="-1" autofocus><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg> Snapshot</h2>
+          <button data-track="snapshot.close" type="button" id="snapshotClose" class="icon-button detail-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <p class="snapshot-line">One HTML file with this conversation: your messages and the replies, without tool calls. It opens offline.</p>
+        <div id="snapshotState" class="bg-tasks-state" role="status" aria-live="polite" hidden></div>
+        <p id="snapshotSummary" class="snapshot-line" role="status"></p>
+        <p id="snapshotNotes" class="snapshot-line snapshot-gaps" role="status"></p>
+        <div class="detail-actions">
+          <button data-track="snapshot.save" type="button" id="snapshotSave" class="button-primary detail-save-btn" disabled>Save snapshot</button>
+        </div>
+      </div>
+    </dialog>
+
     <!-- Sync all (Projects toolbar): "Syncing 3 of 26 · project" while it runs,
          then a summary and one line per repo, pulled with its commit count, up
          to date, skipped with the reason or failed with its error. Read-only,

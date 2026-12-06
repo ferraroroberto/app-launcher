@@ -704,6 +704,7 @@ surfaces:
       - the actions button in the session view's bar
     holds:
       - Rename and Copy link
+      - Download snapshot, where the agent has a transcript
       - Changed files, Background tasks and Links where the agent supports them
       - in Chat mode, Hide or Show steps, Hide or Show automatic, Load new and Reload
       - Compact, for a Claude session
@@ -715,6 +716,8 @@ surfaces:
     links:
       - to: terminal.rename-dialog
         via: Rename
+      - to: terminal.snapshot-sheet
+        via: Download snapshot
       - to: code.changes-overlay
         via: Changed files
       - to: terminal.bg-tasks-sheet
@@ -775,6 +778,20 @@ surfaces:
       - every artifact and URL the transcript mentioned, in folding groups with a count each
     states:
       - a state line for loading, empty and failed
+
+  - id: terminal.snapshot-sheet
+    area: terminal
+    title: Snapshot sheet
+    root: data-surface
+    reach:
+      - Download snapshot in the session menu, in both modes
+    holds:
+      - a line saying what the file holds, then its name, message count and size, and anything that could not be read
+      - Save snapshot, off until the file is built
+    does:
+      - Save snapshot saves one HTML file on this device, with the conversation as Chat and as terminal text, a header and a link back to the session
+    states:
+      - a state line while reading the transcript, and for empty and failed, with a retry
 
   - id: terminal.attach-menu
     area: terminal

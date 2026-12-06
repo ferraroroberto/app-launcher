@@ -22,6 +22,20 @@ export function sheetRow(label, value, key) {
   return row;
 }
 
+// Saves `content` under `name` on this device. octet-stream, so Safari saves
+// the blob instead of rendering it inline.
+export function saveFile(name, content) {
+  const url = URL.createObjectURL(new Blob([content], { type: 'application/octet-stream' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.hidden = true;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+
 // Covers both positions a caller can land escaped text in: element content
 // (`&`/`<`/`>`) and an attribute value (`"`/`'`). Most callers here build a
 // text node's innerHTML, where the quote pair is a no-op — a `&quot;` renders

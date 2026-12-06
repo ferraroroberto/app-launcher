@@ -5,7 +5,7 @@
  * ✕ Kill or ↓ Jump control, so the bar fits a 390px phone without
  * scrolling.
  *
- *   ⋮ menu — Rename · Copy link · Changed files · [Background tasks, Claude
+ *   ⋮ menu — Rename · Copy link · Download snapshot · Changed files · [Background tasks, Claude
  *   sessions only] · Read aloud · [Summarize & read, hub up] · [Hide/Show steps · Reload, Chat mode
  *   only] · [Compact, Claude sessions only] · Stop and kill. Copy link is the
  *   sessions list's own action (sessions.js::copySessionLink): the
@@ -31,6 +31,7 @@ import {
 import { openSessionChanges } from '../changes/changes-overlay.js';
 import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
 import { hasLinks, openLinks } from '../links/links-sheet.js';
+import { openSnapshot } from '../snapshot/snapshot-sheet.js';
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
 import { createLatestPill } from '../latest-pill.js';
 import { refreshTerminalTitle, setTerminalTitleText } from './terminal-mirror.js';
@@ -91,6 +92,18 @@ const COPY_LINK_ITEM = {
   },
 };
 
+// Download snapshot: one HTML file holding the conversation, in both modes.
+// It is read from the transcript, so an agent with no reader has none.
+const SNAPSHOT_ITEM = {
+  dataset: { item: 'overlay-snapshot-btn', track: 'terminal.download-snapshot' },
+  glyph: 'download', label: 'Download snapshot',
+  hidden: function () { const s = currentSession(); return !s || !hasTranscriptReader(s); },
+  onTap: function () {
+    const s = currentSession();
+    if (s) openSnapshot(s);
+  },
+};
+
 // Background tasks: what this Claude session launched in the background,
 // running and finished, in both modes.
 const BACKGROUND_TASKS_ITEM = {
@@ -141,6 +154,7 @@ export function wireTerminalMenu() {
       onTap: renameCurrentSession,
     },
     COPY_LINK_ITEM,
+    SNAPSHOT_ITEM,
     // Changed files: every file this session edited, folded from
     // its transcript into the Show changes panel. In both modes.
     {

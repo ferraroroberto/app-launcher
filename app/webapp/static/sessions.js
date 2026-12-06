@@ -64,7 +64,7 @@ export function fmtAgo(epochSeconds) {
 
 // Last path segment of a session's project dir — the project folder name
 // the row's context line shows in place of the full path.
-function projectFolder(s) {
+export function projectFolder(s) {
   const dir = String((s && s.project_dir) || '');
   const parts = dir.split(/[\\/]/).filter(Boolean);
   return parts.length ? parts[parts.length - 1] : '';
