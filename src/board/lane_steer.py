@@ -32,6 +32,8 @@ from src import runtime_files
 from src._json_io import atomic_write_json, read_json_or
 from src.board import card_status
 from src.board.owner_sessions import CHANNEL_LABEL_PREFIX
+from src.board.state import parse_iso
+from src.board.transcript import _ExchangeTail
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +76,10 @@ STATE_PAUSED = "paused"
 
 # A pause older than this belongs to a session long gone; the store stays small.
 MAX_AGE_S = 7 * 24 * 3600
+
+# The transcript's clock and this process's agree to well within this, so a
+# Pause line stamped this much before the recorded send is still this send.
+TAKEN_SKEW_S = 5.0
 
 # Two devices tapping at once must not overwrite each other's records.
 _lock = threading.Lock()
@@ -167,21 +173,86 @@ def clear_pause(sid: str, *, path: Optional[Path] = None) -> bool:
 
 def pause_state(
     record: Mapping[str, Any], status: Optional[str], age_seconds: Optional[int], now: float,
+    *, taken: bool = False,
 ) -> str:
     """What a card shows for one remembered Pause.
 
-    A failed or unconfirmed send shows its delivery word. A delivered or
-    pending one is ``paused`` once the card's turn has ended at or after the
-    send, judged by the card's status and the moment that status took hold
-    (``now - age_seconds``); with either unknown it stays ``sent``.
+    A failed send shows ``failed``, and an unconfirmed one ``unconfirmed``
+    until ``taken`` (the lane's transcript shows the Pause, see
+    :func:`steer_taken`). A delivered, pending or taken one is ``paused``
+    once the card's turn has ended at or after the send, judged by the card's
+    status and the moment that status took hold (``now - age_seconds``);
+    with either unknown it stays ``sent``.
     """
     delivery = record.get("delivery")
-    if delivery in (FAILED, UNCONFIRMED):
+    if delivery == FAILED or (delivery == UNCONFIRMED and not taken):
         return str(delivery)
     entry = card_status.CARD_STATUSES.get(str(status or ""))
     if entry is None or not entry.turn_ended or age_seconds is None:
         return STATE_SENT
     return STATE_PAUSED if now - age_seconds >= float(record["sent_at"]) else STATE_SENT
+
+
+def _user_text(obj: Mapping[str, Any]) -> str:
+    """The text of one transcript ``user`` line, ``""`` for any other line."""
+    if obj.get("type") != "user":
+        return ""
+    content = (obj.get("message") or {}).get("content")
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        return "\n".join(
+            str(block.get("text") or "") for block in content if isinstance(block, dict)
+        )
+    return ""
+
+
+def steer_taken(transcript_path: Any, text: str, sent_at: float) -> bool:
+    """Whether the transcript holds ``text`` as a user line stamped at or after ``sent_at``.
+
+    The session host verifies only long payloads, so a short steer comes back
+    ``unconfirmed`` even when the lane took it; the lane's own conversation
+    is the evidence, as the chief's steer check treats an exchange that
+    advanced past the send. An unreadable transcript is no evidence.
+    """
+    if not transcript_path:
+        return False
+    for obj in reversed(_ExchangeTail(transcript_path).objects()):
+        if text not in _user_text(obj):
+            continue
+        stamp = parse_iso(obj.get("timestamp"))
+        if stamp is not None and stamp.timestamp() >= sent_at - TAKEN_SKEW_S:
+            return True
+    return False
+
+
+def taken_pauses(
+    cards: List[Dict[str, Any]], rows: Mapping[str, Mapping[str, Any]], records: Records,
+) -> AbstractSet[str]:
+    """The session ids whose unconfirmed Pause the lane's transcript shows it took.
+
+    Only a card with an unconfirmed Pause pays for the bounded tail read.
+    """
+    taken = set()
+    for card in cards:
+        sid = str(card.get("session_id") or "")
+        record = records.get(sid)
+        if record is None or record.get("delivery") != UNCONFIRMED:
+            continue
+        row = rows.get(str(card.get("state_sid") or "")) or {}
+        if steer_taken(row.get("transcript_path"), STEER_TEXT[PAUSE], float(record["sent_at"])):
+            taken.add(sid)
+    return taken
+
+
+def annotate_board(
+    cards: List[Dict[str, Any]], managed: Optional[AbstractSet[str]],
+    rows: Mapping[str, Mapping[str, Any]],
+) -> None:
+    """The Board poll's one step: read the remembered Pauses, look for the
+    evidence an unconfirmed one was taken, and :func:`annotate` the cards."""
+    records = read_pauses()
+    annotate(cards, managed, records, taken=taken_pauses(cards, rows, records))
 
 
 def steer_refusal(card: Mapping[str, Any]) -> Optional[str]:
@@ -220,7 +291,7 @@ def restart_refusal(card: Mapping[str, Any], managed: Optional[AbstractSet[str]]
 
 def annotate(
     cards: List[Dict[str, Any]], managed: Optional[AbstractSet[str]], records: Records,
-    *, now: Optional[float] = None,
+    *, taken: AbstractSet[str] = frozenset(), now: Optional[float] = None,
 ) -> None:
     """Stamp every session card with its ``steer`` block, in place.
 
@@ -229,7 +300,8 @@ def annotate(
     or ``None`` when the lane list can't be read), ``disabled`` (why the
     buttons are off, a detached session), ``restart`` (why Restart is off, or
     ``None``) and ``pause`` (``None``, or the remembered Pause's ``state``,
-    ``sent_at`` and ``reason``).
+    ``sent_at`` and ``reason``). ``taken`` holds the session ids whose
+    unconfirmed Pause the transcript shows (:func:`taken_pauses`).
     """
     moment = time.time() if now is None else now
     for card in cards:
@@ -242,7 +314,8 @@ def annotate(
         pause = None
         if record is not None:
             pause = {
-                "state": pause_state(record, card.get("status"), card.get("age_seconds"), moment),
+                "state": pause_state(
+                    record, card.get("status"), card.get("age_seconds"), moment, taken=sid in taken),
                 "sent_at": record["sent_at"],
                 "reason": record.get("reason") or "",
             }

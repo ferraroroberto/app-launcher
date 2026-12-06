@@ -268,3 +268,47 @@ def test_a_lane_that_will_not_stop_starts_nothing(restart_env, monkeypatch):
     assert resp.json()["detail"] == "The lane did not stop, so no new session was started"
     assert [c.args[2] for c in session.stop.call_args_list] == ["quit", "kill"]
     assert spawned == []
+
+
+# ------------------------------------------------- evidence for an unconfirmed send
+
+
+def _user_line(text, stamp: float, blocks: bool = False) -> str:
+    from datetime import datetime, timezone
+    iso = datetime.fromtimestamp(stamp, timezone.utc).isoformat().replace("+00:00", "Z")
+    content = [{"type": "text", "text": text}] if blocks else text
+    return json.dumps({"type": "user", "timestamp": iso, "message": {"role": "user", "content": content}})
+
+
+@pytest.mark.parametrize("blocks", [False, True])
+def test_a_pause_in_the_transcript_after_the_send_is_taken(tmp_path, blocks):
+    path = tmp_path / "convo.jsonl"
+    path.write_text(_user_line(lane_steer.STEER_TEXT["pause"], SENT_AT + 2, blocks) + "\n", encoding="utf-8")
+    assert lane_steer.steer_taken(path, lane_steer.STEER_TEXT["pause"], SENT_AT) is True
+
+
+def test_an_older_pause_or_no_transcript_is_no_evidence(tmp_path):
+    path = tmp_path / "convo.jsonl"
+    path.write_text(_user_line(lane_steer.STEER_TEXT["pause"], SENT_AT - 600) + "\n", encoding="utf-8")
+    assert lane_steer.steer_taken(path, lane_steer.STEER_TEXT["pause"], SENT_AT) is False
+    assert lane_steer.steer_taken(tmp_path / "missing.jsonl", lane_steer.STEER_TEXT["pause"], SENT_AT) is False
+    assert lane_steer.steer_taken(None, lane_steer.STEER_TEXT["pause"], SENT_AT) is False
+
+
+def test_a_taken_unconfirmed_pause_reads_sent_then_paused(tmp_path):
+    path = tmp_path / "convo.jsonl"
+    path.write_text(_user_line(lane_steer.STEER_TEXT["pause"], SENT_AT + 1) + "\n", encoding="utf-8")
+    records = {"s1": {"sent_at": SENT_AT, "delivery": lane_steer.UNCONFIRMED, "reason": "unverified"}}
+    rows = {"conv-1": {"transcript_path": str(path)}}
+    cards = [_card(status="idle", age_seconds=10)]
+    taken = lane_steer.taken_pauses(cards, rows, records)
+    assert taken == {"s1"}
+    lane_steer.annotate(cards, set(), records, taken=taken, now=SENT_AT + 30)
+    assert cards[0]["steer"]["pause"]["state"] == "paused"
+    working = [_card(status="working", age_seconds=1)]
+    lane_steer.annotate(working, set(), records, taken=taken, now=SENT_AT + 30)
+    assert working[0]["steer"]["pause"]["state"] == "sent"
+    # Without the evidence the same record stays unconfirmed.
+    untaken = [_card(status="idle", age_seconds=10)]
+    lane_steer.annotate(untaken, set(), records, now=SENT_AT + 30)
+    assert untaken[0]["steer"]["pause"]["state"] == "unconfirmed"
