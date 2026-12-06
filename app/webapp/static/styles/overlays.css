@@ -486,6 +486,11 @@
    and output tail. Hairline rows between, no per-row card. */
 .bg-tasks-sheet { width: min(480px, calc(100vw - 24px)); }
 .bg-tasks-state { margin-bottom: 8px; }
+/* Download snapshot's sheet: what the file is, then its name and gaps. */
+.snapshot-sheet { width: min(420px, calc(100vw - 24px)); }
+.snapshot-line { margin: 0 0 8px; font-size: var(--font-body-sm); color: var(--muted); overflow-wrap: anywhere; }
+.snapshot-line:empty { display: none; }
+.snapshot-gaps { color: var(--attention-text); }
 .bg-tasks-body { max-height: 60vh; overflow-y: auto; margin-bottom: 12px; }
 .bg-tasks-group + .bg-tasks-group { margin-top: 12px; }
 .bg-tasks-group-title {

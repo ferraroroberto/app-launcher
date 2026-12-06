@@ -26,6 +26,7 @@ The Board tab's drill-down drawer offers the same four actions as one row of equ
 The bar carries *‹* back, the title, an icon-only **Terminal ⇄ Chat** toggle, and the **⋮** menu:
 
 - **Rename · Copy link · Stop and kill** — always.
+- **Download snapshot** — for any agent with a transcript reader, in either mode. See [Download snapshot](#download-snapshot).
 - **Hide steps** (or **Show steps** once hidden), **Hide automatic** (or **Show automatic**), **Load new** and **Reload** — while Chat is showing.
 - **Compact** — for a Claude session. One tap sends `/compact` through the same verified input route as Chat's Send, in either mode, and the toast says whether it landed.
 - **Changed files** — for any agent with a transcript reader, in either mode. See [Changed files](#changed-files).
@@ -35,6 +36,18 @@ The bar carries *‹* back, the title, an icon-only **Terminal ⇄ Chat** toggle
 - **Read aloud** and **Summarize & read** — in either mode, above **Stop and kill**. Read aloud turns into **Stop reading** while speech plays, and the ⋮ button pulses green so a read in progress shows with the menu closed. Summarize & read appears once the hub answers its health probe. See [Read aloud](interactive-terminal.md).
 
 The phone's floating tab bar hides while the session view is open.
+
+## Download snapshot
+
+**Download snapshot** keeps a session as documentation: one self-contained `.html` file, named `<repo>-<session-title>-<YYYYMMDD-HHMM>.html`, saved on the device that asked and nowhere else. A sheet builds it, then **Save snapshot** saves it; the two steps exist because iOS drops a download that starts after the page has waited on a request.
+
+- **The conversation only.** Your messages, the agent's replies, and what Chat still shows with **Hide steps** on: a question with its answer, a plan with its verdict, and the files sent to you. Tool calls, their results, thinking and harness entries are left out.
+- **The whole session.** It reads every transcript page back to the start and the full text of each capped message, through the same passkey-gated GET routes as Chat. A page that cannot be read fails the snapshot rather than saving half of it; a message or image that cannot be read is named in the file and in the sheet.
+- **Two views in one file.** A **Chat** / **Terminal** switch at the top. Chat is drawn by the app's own renderer with the app's own rules, so it reads as it did; Terminal is the same conversation as terminal text. It is not a copy of the terminal's screen buffer, which holds the tool output the file leaves out and exists only for a connected terminal.
+- **A header** with repo, agent, model, start and end time, when the snapshot was taken, the launcher's `?session=` link and, where the session has one, its web link. Both links work only while the session does.
+- **Offline and inert.** No scripts and no requests: images are embedded, the switch and the image zoom are CSS, and the file's own Content-Security-Policy refuses anything else. Light and dark follow the device that opens it.
+- **Images are embedded; other files are not.** A sent PDF or archive shows its name only.
+- **Automatic turns** fold as the Chat view currently folds them for that session, and open with a tap.
 
 ## Links
 

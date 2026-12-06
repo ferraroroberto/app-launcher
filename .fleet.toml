@@ -798,7 +798,10 @@ time_budget_s         = 1200
 # ride that one node.
 # 2026-12-04: 673 -> 674, one node (the WebKit/iPhone projection of test_board_permission_gate.py's one test): it
 # now measures that every action keeps its label on one line, and a test that measures layout runs on iPhone too.
-test_budget = 674
+# 2026-12-06: 674 -> 676, two nodes (one test, chromium + iphone) for tests/e2e/session/test_session_snapshot.py: it needs
+# a transcript mocked across two pages with its full-text and image routes, then opens the downloaded file from disk in a
+# second page, a setup no existing session test shares; it measures the file's layout, so it runs on iPhone too.
+test_budget = 676
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

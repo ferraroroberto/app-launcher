@@ -41,6 +41,7 @@ import { openTextPreview } from '../lightbox.js';
 import { mergeOlder, olderLine } from './changes-merge.js';
 import { onThePc } from '../chat/transcript-render.js';
 import { attachDiscardAll, closeDiscardMenus, discardRowKebab } from './changes-discard.js';
+import { saveFile } from '../dom-utils.js';
 
 // Why a session's Changed files could not be read, in the panel's words.
 const SESSION_REASON = {
@@ -314,20 +315,6 @@ function diffText(pane) {
   return lines.join('\n');
 }
 
-// A file saved under its own name. octet-stream, so Safari saves the blob
-// instead of rendering a text blob inline.
-function saveAs(name, text) {
-  const url = URL.createObjectURL(new Blob([text], { type: 'application/octet-stream' }));
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = name;
-  a.hidden = true;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-}
-
 // Preview: an HTML or Markdown file rendered in the sent-file viewer. The
 // read and its refusals are the File view's, so a file it can't show says why.
 async function previewFile(file, read, returnTo) {
@@ -394,7 +381,7 @@ async function downloadFile(file, read) {
     toast(fileReasonText(res), 'error');
     return;
   }
-  saveAs(requestPath(file).split(/[\\/]/).pop() || 'file', res.text || '');
+  saveFile(requestPath(file).split(/[\\/]/).pop() || 'file', res.text || '');
 }
 
 // The ⋮ menu of an opened file's tool row, one controller for the
