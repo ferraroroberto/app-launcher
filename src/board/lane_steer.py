@@ -208,21 +208,28 @@ def _user_text(obj: Mapping[str, Any]) -> str:
 
 
 def steer_taken(transcript_path: Any, text: str, sent_at: float) -> bool:
-    """Whether the transcript holds ``text`` as a user line stamped at or after ``sent_at``.
+    """Whether the lane's transcript shows it took ``text`` after ``sent_at``.
 
     The session host verifies only long payloads, so a short steer comes back
     ``unconfirmed`` even when the lane took it; the lane's own conversation
     is the evidence, as the chief's steer check treats an exchange that
-    advanced past the send. An unreadable transcript is no evidence.
+    advanced past the send. Walking back from the newest line, the first of
+    these decides: a user line holding ``text`` (taken when it is stamped at
+    or after the send), or Claude Code's ``last-prompt`` entry (taken when it
+    holds ``text``). The second matters because large request entries follow
+    the user line, which can fall outside the bounded tail while the
+    ``last-prompt`` entry, written after the turn, stays in it. An unreadable
+    transcript is no evidence.
     """
     if not transcript_path:
         return False
     for obj in reversed(_ExchangeTail(transcript_path).objects()):
+        if obj.get("type") == "last-prompt":
+            return text in str(obj.get("lastPrompt") or "")
         if text not in _user_text(obj):
             continue
         stamp = parse_iso(obj.get("timestamp"))
-        if stamp is not None and stamp.timestamp() >= sent_at - TAKEN_SKEW_S:
-            return True
+        return stamp is not None and stamp.timestamp() >= sent_at - TAKEN_SKEW_S
     return False
 
 
