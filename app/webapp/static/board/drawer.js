@@ -34,7 +34,7 @@ import { isChiefCard } from './board-dispatch.js';
 import { markLooked } from './journal-look.js';
 import { fetchBoard, noteBoardEdit, renderBoard, sessionLabel } from '../board.js';
 import { startPoll } from '../_vendored/poll/poll.js';
-import { applyLaunchSizePayload } from '../shared/launch-size.js';
+import { confirmAndRestart } from '../shared/session-restart.js';
 import { chip } from '../glance.js';
 
 // Chief-only exchange refresh: loadExchange is one-shot, fine for a
@@ -309,9 +309,8 @@ function buildSteerRow(card) {
       'button-surface board-steer-restart', 'rotate-ccw', 'Restart',
       'Quit and resume this conversation in a new session', off || steer.restart,
       async function (btn) {
-        if (!(await confirmDialog(restartConfirm(sessionLabel(card))))) return;
         btn.disabled = true;
-        const started = await restartLane(card);
+        const started = await confirmAndRestart(card.session_id, sessionLabel(card));
         btn.disabled = false;
         if (started) {
           state.boardExpanded = null;
@@ -585,31 +584,4 @@ async function sendSteer(card, action) {
     steer.pause = null;
   }
   return body;
-}
-
-function restartConfirm(name) {
-  return {
-    title: 'Restart ' + name + '?',
-    message: 'The session quits and a new one resumes the same conversation in the same folder. ' +
-      'The worktree, branch and uncommitted files stay as they are.',
-    action: 'Restart',
-  };
-}
-
-// Quit the lane and resume its conversation; whether the new session started.
-async function restartLane(card) {
-  const payload = {};
-  applyLaunchSizePayload(payload);
-  toast('Restarting…', '', { icon: 'rotate-ccw' });
-  try {
-    await terminalJsonApi(
-      '/api/board/sessions/' + encodeURIComponent(card.session_id) + '/restart',
-      { method: 'POST', body: payload }
-    );
-  } catch (exc) {
-    apiFailToast('Restart failed', exc);
-    return false;
-  }
-  toast('Restarted: the same conversation resumed in a new session', 'good', { icon: 'rotate-ccw' });
-  return true;
 }

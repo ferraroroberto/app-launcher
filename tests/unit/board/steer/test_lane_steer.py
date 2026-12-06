@@ -232,14 +232,50 @@ def test_restart_resumes_the_same_conversation_in_the_same_folder(restart_env):
     assert lane_steer.read_pauses() == {}
 
 
-def test_restart_refuses_a_session_that_is_not_a_lane_and_stops_nothing(restart_env):
-    client, session, spawned, _carried = restart_env
-    session.list_sessions.return_value = [{**session.list_sessions.return_value[0], "session_id": "s9"}]
+def test_restart_resumes_a_session_that_is_not_a_lane_without_lane_marks(restart_env):
+    client, session, spawned, carried = restart_env
+    session.list_sessions.return_value = [
+        {**session.list_sessions.return_value[0], "session_id": "s9", "manual_title": ""}]
     resp = client.post("/api/board/sessions/s9/restart", json={})
+    assert resp.status_code == 200, resp.text
+    assert session.stop.call_args.args[1:] == ("s9", "quit")
+    assert "--resume conv-1" in spawned[0]["flags"]
+    session.rename.assert_not_called()
+    assert carried == []
+
+
+@pytest.mark.parametrize("extra, detail", [
+    ({"agent": "copilot"}, "Restart resumes Claude conversations only"),
+    ({"kind": "remote"}, "Detached session: steer it from its own console on the PC"),
+    ({"label": "chief"}, "The chief is steered from its own chat"),
+])
+def test_restart_refuses_a_session_it_cannot_resume_and_stops_nothing(restart_env, extra, detail):
+    client, session, spawned, _carried = restart_env
+    session.list_sessions.return_value = [{**session.list_sessions.return_value[0], **extra}]
+    resp = client.post("/api/board/sessions/s1/restart", json={})
     assert resp.status_code == 409
-    assert resp.json()["detail"] == "Only a chief lane can be restarted"
+    assert resp.json()["detail"] == detail
     session.stop.assert_not_called()
     assert spawned == []
+
+
+def test_restart_refuses_a_session_whose_conversation_is_unknown(restart_env, monkeypatch):
+    from app.webapp.routers import board_lane
+
+    client, session, spawned, _carried = restart_env
+    monkeypatch.setattr(board_lane.board, "state_sid_for_session", lambda live, rows, sid: None)
+    resp = client.post("/api/board/sessions/s1/restart", json={})
+    assert resp.status_code == 409
+    assert resp.json()["detail"] == "This session's conversation id is not known yet"
+    session.stop.assert_not_called()
+    assert spawned == []
+
+
+def test_the_drawer_restart_stays_on_a_lane_while_the_menu_takes_any_session():
+    card = _card(session_id="s2")
+    assert lane_steer.session_restart_refusal(card) is None
+    assert lane_steer.restart_refusal(card, {"s1"}) == "Only a chief lane can be restarted"
+    assert lane_steer.restart_refusal(card, {"s2"}) is None
 
 
 def test_a_failed_start_says_the_old_session_was_stopped(restart_env, monkeypatch):
@@ -265,7 +301,7 @@ def test_a_lane_that_will_not_stop_starts_nothing(restart_env, monkeypatch):
     session.get_session.return_value = {"alive": True}
     resp = client.post("/api/board/sessions/s1/restart", json={})
     assert resp.status_code == 502
-    assert resp.json()["detail"] == "The lane did not stop, so no new session was started"
+    assert resp.json()["detail"] == "The session did not stop, so no new session was started"
     assert [c.args[2] for c in session.stop.call_args_list] == ["quit", "kill"]
     assert spawned == []
 

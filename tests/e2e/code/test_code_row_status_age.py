@@ -19,6 +19,8 @@ import time
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
+from tests.e2e.fixtures.ui import open_row_menu
 from tests.e2e.fixtures.waits import stable_eval
 
 pytestmark = pytest.mark.smoke
@@ -61,9 +63,12 @@ _BOARD = {
     "active_issues": {"available": True, "updated_at": None, "count": 0},
 }
 
+# ``restart`` is the server's verdict for the row menu: null offers Restart, a
+# reason hides it, and a payload without the field hides it too.
 _SESSIONS = [
-    _session("s-work", "demo-garden", "working", 540, model="Opus"),
-    _session("s-done", "demo-garden", "idle-finished", 68400, model="Sonnet"),
+    _session("s-work", "demo-garden", "working", 540, model="Opus", restart=None),
+    _session("s-done", "demo-garden", "idle-finished", 68400, model="Sonnet",
+             restart="Restart resumes Claude conversations only"),
     _session("s-unknown", "demo-garden", None, None),
 ]
 
@@ -90,6 +95,13 @@ def _code_row(page: Page, sid: str):
 def test_code_row_reads_the_boards_status_and_age(
     authed_page: Page, base_url: str
 ) -> None:
+    """Also: the row menu's Restart shows only where the server's verdict is
+    null, asks first naming the session, and posts nothing until confirmed."""
+    restarts: list = []
+    authed_page.route(re.compile(r".*/api/board/sessions/s-work/restart$"), lambda route: (
+        restarts.append(route.request.url),
+        route.fulfill(status=200, content_type="application/json",
+                      body=_json.dumps({"restarted": True, "stopped": True})))[1])
     _mock(authed_page, _SESSIONS)
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
@@ -105,6 +117,22 @@ def test_code_row_reads_the_boards_status_and_age(
     # No model either: the segment is omitted, never a placeholder.
     expect(meta["s-unknown"]).to_have_text("demo-garden")
     expect(tails["s-unknown"]).to_have_text(["up 1d 3h"])
+
+    for sid, offered in (("s-work", 1), ("s-done", 0), ("s-unknown", 0)):
+        _code_row(authed_page, sid).locator(".session-kebab").click()
+        menu = open_row_menu(authed_page)
+        expect(menu.locator("[data-item=action-stop-close]")).to_have_count(1)
+        expect(menu.locator("[data-item=session-restart-btn]")).to_have_count(offered)
+        if offered:
+            surface(authed_page, "code.session-menu")
+            menu.locator("[data-item=session-restart-btn]").click()
+            confirm = authed_page.locator("#confirmDialog")
+            expect(confirm.locator("#confirmDialogTitle")).to_contain_text("Restart s-work title")
+            confirm.locator("#confirmDialogClose").click()
+            expect(confirm).to_be_hidden()
+            assert restarts == []
+        else:
+            authed_page.keyboard.press("Escape")
 
     # The same session's Board row says the same thing after the folder.
     authed_page.locator("#tabBoard").click()

@@ -393,12 +393,15 @@ surfaces:
       - Open in new window
       - Copy path
       - Rename and Copy link
+      - Restart, on a Claude session the server says can resume
       - Stop, last, behind a divider
     does:
       - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which
+      - Restart asks first, naming the session, then quits it and resumes the same conversation in a new session in the same folder
       - Stop asks the agent to quit cleanly, then force-terminates as a fallback, with no confirm for an ordinary session
     states:
       - a Telegram session asks to confirm, and while Telegram sessions are hidden it cannot be stopped from here
+      - a detached session, an agent other than Claude, a channel session and a session whose conversation is not known yet show no Restart
     links:
       - to: terminal.overlay
         via: Terminal and Chat
@@ -408,6 +411,8 @@ surfaces:
         via: Links
       - to: terminal.rename-dialog
         via: Rename
+      - to: chrome.confirm
+        via: Restart
 
   - id: code.chief-menu
     area: code

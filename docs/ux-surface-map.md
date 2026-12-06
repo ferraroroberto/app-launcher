@@ -69,6 +69,7 @@ flowchart LR
   s81(["Jobs tab · Jobs tab"])
   s119(["Settings pane · Settings"])
   s51(["Screen view · Screen view"])
+  s17(["Session row menu · Code tab"])
   s18(["Chief row menu · Code tab"])
   s20(["Projects card · Code tab"])
   s26(["Project changed file menu · Code tab"])
@@ -96,6 +97,7 @@ flowchart LR
   s1 -->|"gear"| s119
   s2 -->|"Screen"| s51
   s2 -->|"Restart on a flagged process"| s3
+  s17 -->|"Restart"| s3
   s18 -->|"Restart or Stop"| s3
   s20 -->|"launching on a repo that is behind"| s3
   s26 -->|"Discard changes or Delete file"| s3
@@ -302,8 +304,8 @@ flowchart LR
   s36(["Background tasks sheet · Session view"])
   s37(["Links sheet · Session view"])
   s34(["Rename session · Session view"])
-  s131(["Chief sheet · Settings"])
   s3(["Confirm dialog · Chrome"])
+  s131(["Chief sheet · Settings"])
   s142(["Folders sheet · Settings"])
   s128(["Launch defaults sheet · Settings"])
   s33(["Session actions menu · Session view"])
@@ -327,6 +329,7 @@ flowchart LR
   s17 -->|"Background tasks"| s36
   s17 -->|"Links"| s37
   s17 -->|"Rename"| s34
+  s17 -->|"Restart"| s3
   s18 -->|"Chief settings"| s131
   s18 -->|"Restart or Stop"| s3
   s20 -->|"model picker"| s21
@@ -452,16 +455,21 @@ flowchart LR
   - Open in new window
   - Copy path
   - Rename and Copy link
+  - Restart, on a Claude session the server says can resume
   - Stop, last, behind a divider
 - **Does:**
   - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which
+  - Restart asks first, naming the session, then quits it and resumes the same conversation in a new session in the same folder
   - Stop asks the agent to quit cleanly, then force-terminates as a fallback, with no confirm for an ordinary session
-- **States:** a Telegram session asks to confirm, and while Telegram sessions are hidden it cannot be stopped from here
+- **States:**
+  - a Telegram session asks to confirm, and while Telegram sessions are hidden it cannot be stopped from here
+  - a detached session, an agent other than Claude, a channel session and a session whose conversation is not known yet show no Restart
 - **Leads to:**
   - [Session view](#terminaloverlay-session-view) (Terminal and Chat)
   - [Background tasks sheet](#terminalbg-tasks-sheet-background-tasks-sheet) (Background tasks)
   - [Links sheet](#terminallinks-sheet-links-sheet) (Links)
   - [Rename session](#terminalrename-dialog-rename-session) (Rename)
+  - [Confirm dialog](#chromeconfirm-confirm-dialog) (Restart)
 
 ### `code.chief-menu` Chief row menu
 
@@ -2628,6 +2636,7 @@ flowchart LR
 | [Session row menu](#codesession-menu-session-row-menu) | Background tasks | [Background tasks sheet](#terminalbg-tasks-sheet-background-tasks-sheet) |
 | [Session row menu](#codesession-menu-session-row-menu) | Links | [Links sheet](#terminallinks-sheet-links-sheet) |
 | [Session row menu](#codesession-menu-session-row-menu) | Rename | [Rename session](#terminalrename-dialog-rename-session) |
+| [Session row menu](#codesession-menu-session-row-menu) | Restart | [Confirm dialog](#chromeconfirm-confirm-dialog) |
 | [Chief row menu](#codechief-menu-chief-row-menu) | Chief settings | [Chief sheet](#settingschief-chief-sheet) |
 | [Chief row menu](#codechief-menu-chief-row-menu) | Restart or Stop | [Confirm dialog](#chromeconfirm-confirm-dialog) |
 | [Projects card](#codeprojects-projects-card) | model picker | [Launch model menu](#codemodel-menu-launch-model-menu) |

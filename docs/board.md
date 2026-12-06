@@ -48,7 +48,7 @@ All Board routes live in `app/webapp/routers/board.py`, except the `/api/board/c
 | `POST /api/board/digest/read` | bearer-token | The morning digest card was read: hides it on every device until the next morning — see "The morning digest card". |
 | `GET /api/board/sessions/{sid}/exchange` | Tailscale + passkey | The last user↔assistant exchange from the agent-aware conversation-source hierarchy (drill-down drawer). |
 | `POST /api/board/sessions/{sid}/steer` | Tailscale + passkey | The drawer's Pause or Continue (`{"action"}`): sends the server's fixed steer text and answers with its `delivery`. |
-| `POST /api/board/sessions/{sid}/restart` | Tailscale + passkey | The drawer's Restart of a chief lane: quits it and resumes its conversation in a new session in the same folder. |
+| `POST /api/board/sessions/{sid}/restart` | Tailscale + passkey | Restart: quits a Claude session and resumes its conversation in a new session in the same folder. The drawer offers it on a chief lane, the Code tab's session menu on any session that can resume. |
 | `POST /api/board/issues/start` | Tailscale + passkey | One-tap `/issue-start` / `/issue-yolo <N>` on a Backlog card. |
 | `POST /api/board/chief/ensure` | Tailscale + passkey | Spawn the fleet chief if none is alive (`?fresh=1` kills + respawns — a manual operator action only) — see "The fleet chief" below. |
 | `GET/PUT /api/board/chief/settings` | Tailscale + passkey | The chief settings block (model / worker cap). Also read by the `/chief` skill over loopback. |
