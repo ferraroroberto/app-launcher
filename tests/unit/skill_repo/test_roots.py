@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
@@ -28,6 +28,15 @@ def _pack(root: Path) -> Path:
 
 @pytest.mark.parametrize("rel", ["", "../x", "a/../../x", "/etc/passwd", "C:/Windows/win.ini", "..\\x"])
 def test_a_path_that_leaves_the_roots_does_not_resolve(tmp_path: Path, rel: str) -> None:
+    assert SkillRepo(engine=tmp_path).resolve(rel) is None
+
+
+@pytest.mark.parametrize("rel", ["C:/Windows/win.ini", "C:win.ini", "c:\\x","//server/share/x"])
+def test_a_drive_path_does_not_resolve_when_the_platform_has_no_drives(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rel: str,
+) -> None:
+    # POSIX path flavour on any host, so the Windows gate sees what the Mac nightly sees.
+    monkeypatch.setattr("src.skill_repo.roots.PurePath", PurePosixPath)
     assert SkillRepo(engine=tmp_path).resolve(rel) is None
 
 

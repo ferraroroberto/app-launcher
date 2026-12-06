@@ -6,7 +6,7 @@
 
 | Module | Owns |
 |---|---|
-| `roots.py` | `SkillRepo`, the one config record (`engine`, `packs`, `skill_subdirs` highest precedence first, the identity folder), the path jail (`resolve`, `rel`), pack status, `is_conversation_file`, `skill_file` |
+| `roots.py` | `SkillRepo`, the one config record (`engine`, `packs`, `skill_subdirs` highest precedence first, the identity folder), the path jail (`resolve`, `rel`; `resolve` refuses a drive path on every platform), pack status, `is_conversation_file`, `skill_file` |
 | `recap.py` | the `_recap` skill's ledger and proposals paths, `staleness`, `recap_status` (the payload of a recap-status route) |
 | `files.py` | the text-file and skip-folder rules, `walk_files`, the slug and rename helpers |
 | `stat_cache.py` | `DirListingCache`: a listing kept while its folders' mtimes hold |
