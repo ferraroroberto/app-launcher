@@ -188,10 +188,10 @@ function renderSessionCard(card, openItem) {
   // launcher-owned agent, resolved against the same registry.
   const stalled = card.status === 'stalled';
   const parts = sessionStatusParts(card.status, card.age_seconds, { chief: chief, hideStatus: stalled });
-  // A card with a summary says its state as a chip instead of a meta word.
-  const stateTag = stateChip(card, parts.status, chief);
-  if (stateTag) parts.status = '';
-  const chips = [stateTag, steerChip(card)].filter(Boolean);
+  // A card with a summary, or a remembered Pause, says its state as a chip
+  // instead of a meta word.
+  const chips = [stateChip(card, parts.status, chief), steerChip(card)].filter(Boolean);
+  if (chips.length) parts.status = '';
   if (isChannelSession(card)) chips.push(chip(channelSessionName(card), 'neutral', 'session-channel-tag'));
   if (isRelaySession(card)) chips.push(chip(card.label, 'neutral', 'session-relay-tag'));
   if (stalled) chips.push(chip('stalled', 'danger', 'board-stalled-chip'));
