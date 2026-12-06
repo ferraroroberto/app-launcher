@@ -469,6 +469,9 @@ _CHIEF_SWITCHES = [
     ("grokAutoSwitch", "grok_auto_switch", "Grok auto-switch", "Opus lanes never switch", False),
     ("chiefJobSelfHeal", "chief_job_self_heal", "Job self-heal", "repair a Job", False),
     ("chiefWeeklyProposals", "chief_weekly_proposals", "Weekly proposals", "weekly proposals", False),
+    ("chiefTriggerLabel", "chief_trigger_label", "Label trigger", "carries this label", False),
+    ("chiefTriggerCi", "chief_trigger_ci", "Red CI trigger", "red streak", False),
+    ("chiefTriggerSchedule", "chief_trigger_schedule", "Schedule trigger", "weekday", False),
 ]
 
 

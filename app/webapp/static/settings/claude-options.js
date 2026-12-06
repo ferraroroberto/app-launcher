@@ -259,6 +259,7 @@ export async function fetchConfig(shouldApply) {
   if (els.chiefWeeklyProposalsToggle) {
     setSwitch(els.chiefWeeklyProposalsToggle, body.chief_weekly_proposals === true);
   }
+  renderChiefTriggers(body);
   if (els.grokbotEnabledToggle) {
     setSwitch(els.grokbotEnabledToggle, body.grokbot_enabled !== false);
   }
@@ -357,6 +358,19 @@ function renderChiefAutoCompact(body) {
 }
 
 // Settings › Chief's two wakes (the doorbell switch, the fallback minutes) and its timings.
+// The queue triggers: each switch is on only when the server says so.
+function renderChiefTriggers(body) {
+  if (els.chiefTriggerLabelToggle) setSwitch(els.chiefTriggerLabelToggle, body.chief_trigger_label === true);
+  if (els.chiefTriggerCiToggle) setSwitch(els.chiefTriggerCiToggle, body.chief_trigger_ci === true);
+  if (els.chiefTriggerScheduleToggle) setSwitch(els.chiefTriggerScheduleToggle, body.chief_trigger_schedule === true);
+  if (els.chiefTriggerLabelName && body.chief_trigger_label_name != null) {
+    setFieldValue(els.chiefTriggerLabelName, String(body.chief_trigger_label_name));
+  }
+  if (els.chiefTriggerSchedules) {
+    setFieldValue(els.chiefTriggerSchedules, (body.chief_trigger_schedules || []).join('\n'));
+  }
+}
+
 function renderChiefWake(body) {
   CHIEF_TIMING_FIELDS.forEach(function (f) {
     const input = document.getElementById(f[0]);

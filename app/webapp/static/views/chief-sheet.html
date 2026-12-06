@@ -97,6 +97,32 @@
             <button data-track="chief.grokbot-directive" type="button" class="button-ghost" data-open-document="grok-bot-skill-pack" aria-haspopup="dialog" aria-describedby="grokbotDirectiveHelp">Open</button>
           </div>
           <p id="grokbotDirectiveHelp" class="field-help">The directive Grok Bot runs from, read live from the fleet. Copy it into Grok Bot when its updated time is newer than your pasted copy.</p>
+          <h3 class="opt-group-title" id="chiefTriggersTitle">Queue triggers</h3>
+          <p class="opt-hint">Events that add an issue to the chief's plan without anyone asking. A trigger only queues a row, marked with what queued it; auto-drain, the worker cap and the chief's rules still decide when it starts. Only issues you opened are queued, never one waiting on you, and a row you remove stays removed.</p>
+          <div class="row">
+            <span>Label</span>
+            <button data-track="chief.trigger-label" type="button" id="chiefTriggerLabelToggle" class="toggle" role="switch" aria-checked="false" aria-label="Label trigger" aria-describedby="chiefTriggerLabelHelp" title="Queue an open issue that carries the label below"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          </div>
+          <label class="row">
+            <span>Label name</span>
+            <input id="chiefTriggerLabelName" type="text" class="input-native" maxlength="50" autocomplete="off" spellcheck="false" aria-describedby="chiefTriggerLabelHelp">
+          </label>
+          <p id="chiefTriggerLabelHelp" class="field-help">Queues an open issue once it carries this label.</p>
+          <div class="row">
+            <span>Red CI</span>
+            <button data-track="chief.trigger-ci" type="button" id="chiefTriggerCiToggle" class="toggle" role="switch" aria-checked="false" aria-label="Red CI trigger" aria-describedby="chiefTriggerCiHelp" title="Queue one fix when a main-branch workflow turns red"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          </div>
+          <p id="chiefTriggerCiHelp" class="field-help">Queues one fix when a workflow on a repo's main branch turns red, once per red streak, unless the nightly red-main issue already covers it. A CI state that cannot be read queues nothing.</p>
+          <div class="row">
+            <span>Schedule</span>
+            <button data-track="chief.trigger-schedule" type="button" id="chiefTriggerScheduleToggle" class="toggle" role="switch" aria-checked="false" aria-label="Schedule trigger" aria-describedby="chiefTriggerScheduleHelp" title="Queue the issues below at their times"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          </div>
+          <label class="stacked">
+            <span>Schedule entries</span>
+            <textarea id="chiefTriggerSchedules" class="input-native" rows="3" autocomplete="off" spellcheck="false" aria-describedby="chiefTriggerScheduleHelp"
+                      placeholder="daily 09:00 repo#12&#10;mon 08:30 repo#40 brief.md"></textarea>
+          </label>
+          <p id="chiefTriggerScheduleHelp" class="field-help">One entry per line: daily or a weekday (mon to sun), a 24-hour time, the issue, and optionally a brief file for its lane. Each entry queues its issue at that time.</p>
           <h3 class="opt-group-title" id="chiefTimingsTitle">Timings</h3>
           <p class="opt-hint">How long the chief's helpers wait. Each saves when you leave the field, and the defaults are the values the chief has always used. The re-ring and re-offer times apply at once; the hold and stall times apply once the chief's own tools read them.</p>
           <label class="row">
