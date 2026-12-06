@@ -70,6 +70,17 @@ def check_chief_triggers(cfg: object) -> None:
     checked_schedules(getattr(cfg, "chief_trigger_schedules"))
 
 
+def chief_triggers_config(cfg: object) -> Dict[str, Any]:
+    """The triggers as Settings reads them from ``GET /api/config``: the lines as stored."""
+    return {
+        "chief_trigger_label": getattr(cfg, "chief_trigger_label"),
+        "chief_trigger_label_name": getattr(cfg, "chief_trigger_label_name"),
+        "chief_trigger_ci": getattr(cfg, "chief_trigger_ci"),
+        "chief_trigger_schedule": getattr(cfg, "chief_trigger_schedule"),
+        "chief_trigger_schedules": list(getattr(cfg, "chief_trigger_schedules")),
+    }
+
+
 def chief_triggers_payload(cfg: object) -> Dict[str, Any]:
     """The triggers as the chief reads them: switches, label and parsed schedules."""
     return {

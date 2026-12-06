@@ -64,9 +64,25 @@ from src.webapp_config import (
     update_webapp_config,
 )
 from src.webapp_settings.chief_timings import CHIEF_TIMINGS, chief_timings_payload
-from src.webapp_settings.chief_triggers import checked_schedules
+from src.webapp_settings.chief_triggers import checked_schedules, chief_triggers_config
 
 router = APIRouter()
+
+
+def _chief_automations_payload(cfg: WebappConfig) -> Dict[str, Any]:
+    """Settings > Chief's Automations and Queue triggers switches."""
+    return {
+        # Queue drain, on by default; Settings > Chief's Auto-drain switch.
+        "chief_auto_drain": cfg.chief_auto_drain,
+        # Failed Job runs and red main-branch CI reach the chief mailbox; on by default.
+        "chief_job_failures": cfg.chief_job_failures,
+        "chief_ci_failures": cfg.chief_ci_failures,
+        # Chief automations fleet-config reads; off by default.
+        "chief_job_self_heal": cfg.chief_job_self_heal,
+        "chief_weekly_proposals": cfg.chief_weekly_proposals,
+        # The queue triggers, all off by default; schedules as the lines typed.
+        **chief_triggers_config(cfg),
+    }
 
 
 @router.get("/api/config")
@@ -122,20 +138,7 @@ async def get_config(request: Request) -> Dict[str, Any]:
         "chief_doorbell": cfg.chief_doorbell,
         "chief_fallback_minutes": cfg.chief_fallback_minutes,
         **chief_timings_payload(cfg),
-        # Queue drain, on by default; Settings > Chief's Auto-drain switch.
-        "chief_auto_drain": cfg.chief_auto_drain,
-        # Failed Job runs and red main-branch CI reach the chief mailbox; on by default.
-        "chief_job_failures": cfg.chief_job_failures,
-        "chief_ci_failures": cfg.chief_ci_failures,
-        # Chief automations fleet-config reads; off by default.
-        "chief_job_self_heal": cfg.chief_job_self_heal,
-        "chief_weekly_proposals": cfg.chief_weekly_proposals,
-        # The queue triggers, all off by default; schedules as the lines typed.
-        "chief_trigger_label": cfg.chief_trigger_label,
-        "chief_trigger_label_name": cfg.chief_trigger_label_name,
-        "chief_trigger_ci": cfg.chief_trigger_ci,
-        "chief_trigger_schedule": cfg.chief_trigger_schedule,
-        "chief_trigger_schedules": list(cfg.chief_trigger_schedules),
+        **_chief_automations_payload(cfg),
         # The Grok Bot on/off switch; on by default.
         "grokbot_enabled": cfg.grokbot_enabled,
         **_preferences_payload(cfg),
@@ -506,6 +509,15 @@ def _checked_calendar_ids(raw: Any) -> List[str]:
     return list(dict.fromkeys(i.strip() for i in raw if i.strip()))
 
 
+def _checked_trigger_schedules(raw: Any) -> List[str]:
+    """The schedule lines normalised, or a 400 naming a line the chief's drain
+    could not act on."""
+    try:
+        return checked_schedules(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 def _refuse_mistyped_scalars(patch: Dict[str, Any]) -> None:
     """A 400 for a whole-number setting that is not an int (the large-file limit
     and the chief's minutes and seconds) or a switch that is not a real boolean:
@@ -523,6 +535,16 @@ def _refuse_mistyped_scalars(patch: Dict[str, Any]) -> None:
             raise HTTPException(
                 status_code=400, detail=f"{key} must be true or false"
             )
+
+
+# Settings whose value is checked or normalised on save, each by its own function.
+_VALUE_CHECKERS = (
+    ("launch_presets", _checked_presets),
+    ("usage_providers", _checked_usage_providers),
+    ("life_os_calendar_write_ids", _checked_calendar_ids),
+    ("chief_trigger_label_name", lambda raw: str(raw or "").strip()),
+    ("chief_trigger_schedules", _checked_trigger_schedules),
+)
 
 
 @router.post("/api/config")
@@ -551,17 +573,9 @@ async def patch_config(request: Request) -> Dict[str, Any]:
     for key in ("coding_hidden_agents", "hidden_models"):
         if key in patch:
             patch[key] = [str(p).strip() for p in (patch[key] or []) if str(p).strip()]
-    for key, checked in (("launch_presets", _checked_presets), ("usage_providers", _checked_usage_providers),
-                         ("life_os_calendar_write_ids", _checked_calendar_ids)):
+    for key, checked in _VALUE_CHECKERS:
         if key in patch:
             patch[key] = checked(patch[key])
-    if "chief_trigger_label_name" in patch:
-        patch["chief_trigger_label_name"] = str(patch["chief_trigger_label_name"] or "").strip()
-    if "chief_trigger_schedules" in patch:
-        try:
-            patch["chief_trigger_schedules"] = checked_schedules(patch["chief_trigger_schedules"])
-        except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
     if "llm_hub_url" in patch:
         patch["llm_hub_url"] = await _checked_hub_url(patch["llm_hub_url"])
     # The threshold is a whole percent. A bool is an int in Python
