@@ -1489,16 +1489,41 @@ surfaces:
     holds:
       - the last exchange of the session
       - the same composer as the session view, without the keys
+      - the steer row, for a session other than the chief or a channel
       - Chat and Terminal buttons and a kebab
     does:
       - Reply sends through the composer
       - Chat and Terminal open the session view in that mode; a button is disabled with its reason when the session cannot show it
       - the drawer opens inline under its row and survives the Board's refresh
     links:
+      - to: board.drawer-steer
+        via: the steer row
       - to: board.drawer-menu
         via: kebab
       - to: terminal.overlay
         via: Chat or Terminal
+
+  - id: board.drawer-steer
+    area: board
+    title: Drawer steer row
+    root: data-surface
+    reach:
+      - the row under the composer in a session drawer
+    holds:
+      - Pause, or Continue once a Pause was sent
+      - Refine
+      - Restart, on a chief lane only
+      - a line saying where a sent Pause stands
+    does:
+      - Pause and Continue send a fixed steer the server words, and each tap sends once
+      - the card reads pause sent until the lane's turn ends, then paused
+      - a send that is unconfirmed or failed shows as its own state and is never resent
+      - Refine points the composer at a note for the lane
+      - Restart asks first, then quits the lane and resumes its conversation in a new session in the same folder
+      - a detached session shows every button disabled with the reason
+    links:
+      - to: chrome.confirm
+        via: Restart
 
   - id: board.drawer-menu
     area: board

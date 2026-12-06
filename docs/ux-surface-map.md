@@ -38,7 +38,7 @@ Walked 2026-11-18 against build `e6da4359`, at widths 390, 1280, themes light, d
 | [Code tab](#code-tab) | 20 |
 | [Session view](#session-view) | 20 |
 | [Screen view](#screen-view) | 5 |
-| [Board tab](#board-tab) | 24 |
+| [Board tab](#board-tab) | 25 |
 | [Jobs tab](#jobs-tab) | 11 |
 | [Apps tab](#apps-tab) | 13 |
 | [Life tab](#life-tab) | 14 |
@@ -64,10 +64,10 @@ flowchart LR
   s10["Restart sheet"]
   s56(["Board tab · Board tab"])
   s11(["Code tab · Code tab"])
-  s104(["Life tab · Life tab"])
-  s91(["Apps tab · Apps tab"])
-  s80(["Jobs tab · Jobs tab"])
-  s118(["Settings pane · Settings"])
+  s105(["Life tab · Life tab"])
+  s92(["Apps tab · Apps tab"])
+  s81(["Jobs tab · Jobs tab"])
+  s119(["Settings pane · Settings"])
   s51(["Screen view · Screen view"])
   s18(["Chief row menu · Code tab"])
   s20(["Projects card · Code tab"])
@@ -76,23 +76,24 @@ flowchart LR
   s32(["Chat mode · Session view"])
   s33(["Session actions menu · Session view"])
   s71(["Leftover worktrees card · Board tab"])
-  s79(["Drawer menu · Board tab"])
-  s86(["Job row menu · Jobs tab"])
-  s88(["Job sheet · Jobs tab"])
-  s93(["Running app menu · Apps tab"])
-  s96(["Listener menu · Apps tab"])
-  s98(["App row menu · Apps tab"])
-  s107(["Skill row menu · Life tab"])
-  s111(["Conversation sheet · Life tab"])
-  s116(["File viewer · Life tab"])
-  s139(["Inspiration entry menu · Settings"])
+  s79(["Drawer steer row · Board tab"])
+  s80(["Drawer menu · Board tab"])
+  s87(["Job row menu · Jobs tab"])
+  s89(["Job sheet · Jobs tab"])
+  s94(["Running app menu · Apps tab"])
+  s97(["Listener menu · Apps tab"])
+  s99(["App row menu · Apps tab"])
+  s108(["Skill row menu · Life tab"])
+  s112(["Conversation sheet · Life tab"])
+  s117(["File viewer · Life tab"])
+  s140(["Inspiration entry menu · Settings"])
   s0 -->|"Board"| s56
   s0 -->|"Code"| s11
-  s0 -->|"Life"| s104
-  s0 -->|"Apps"| s91
-  s0 -->|"Jobs"| s80
+  s0 -->|"Life"| s105
+  s0 -->|"Apps"| s92
+  s0 -->|"Jobs"| s81
   s1 -->|"CPU reading"| s2
-  s1 -->|"gear"| s118
+  s1 -->|"gear"| s119
   s2 -->|"Screen"| s51
   s2 -->|"Restart on a flagged process"| s3
   s18 -->|"Restart or Stop"| s3
@@ -102,16 +103,17 @@ flowchart LR
   s32 -->|"sending a message that is already queued"| s3
   s33 -->|"Stop and kill on the chief or a Telegram session"| s3
   s71 -->|"Remove"| s3
-  s79 -->|"Stop"| s3
-  s86 -->|"Remove"| s3
-  s88 -->|"Kill stuck run"| s3
-  s93 -->|"Stop"| s3
-  s96 -->|"Stop process"| s3
-  s98 -->|"Remove"| s3
-  s107 -->|"Restart Telegram session"| s3
-  s111 -->|"Delete"| s3
-  s116 -->|"Delete log"| s3
-  s139 -->|"Remove"| s3
+  s79 -->|"Restart"| s3
+  s80 -->|"Stop"| s3
+  s87 -->|"Remove"| s3
+  s89 -->|"Kill stuck run"| s3
+  s94 -->|"Stop"| s3
+  s97 -->|"Stop process"| s3
+  s99 -->|"Remove"| s3
+  s108 -->|"Restart Telegram session"| s3
+  s112 -->|"Delete"| s3
+  s117 -->|"Delete log"| s3
+  s140 -->|"Remove"| s3
 ```
 
 ### `chrome.nav` Nav
@@ -300,10 +302,10 @@ flowchart LR
   s36(["Background tasks sheet · Session view"])
   s37(["Links sheet · Session view"])
   s34(["Rename session · Session view"])
-  s130(["Chief sheet · Settings"])
+  s131(["Chief sheet · Settings"])
   s3(["Confirm dialog · Chrome"])
-  s141(["Folders sheet · Settings"])
-  s127(["Launch defaults sheet · Settings"])
+  s142(["Folders sheet · Settings"])
+  s128(["Launch defaults sheet · Settings"])
   s33(["Session actions menu · Session view"])
   s46(["File chip menu · Session view"])
   s71(["Leftover worktrees card · Board tab"])
@@ -325,15 +327,15 @@ flowchart LR
   s17 -->|"Background tasks"| s36
   s17 -->|"Links"| s37
   s17 -->|"Rename"| s34
-  s18 -->|"Chief settings"| s130
+  s18 -->|"Chief settings"| s131
   s18 -->|"Restart or Stop"| s3
   s20 -->|"model picker"| s21
   s20 -->|"row kebab"| s23
   s20 -->|"Sync all"| s24
   s20 -->|"launching on a repo that is behind"| s3
-  s20 -->|"Open Settings"| s141
+  s20 -->|"Open Settings"| s142
   s21 -->|"preset picker"| s22
-  s21 -->|"models and presets come from here"| s127
+  s21 -->|"models and presets come from here"| s128
   s23 -->|"Show changes"| s25
   s25 -->|"nothing changed"| s28
   s25 -->|"file kebab"| s29
@@ -964,12 +966,12 @@ flowchart LR
   s54["Quality sheet"]
   s55["Readout"]
   s2(["PC load sheet · Chrome"])
-  s151(["Screen control gestures · Gestures and keys"])
+  s152(["Screen control gestures · Gestures and keys"])
   s2 -->|"Screen"| s51
   s51 -->|"keyboard"| s52
   s51 -->|"quality"| s54
   s51 -->|"Paste to PC"| s53
-  s51 -->|"touch in Control"| s151
+  s51 -->|"touch in Control"| s152
   s54 -->|"Readout on"| s55
 ```
 
@@ -1052,11 +1054,12 @@ flowchart LR
   s76["Done today card"]
   s77["File a fix sheet"]
   s78["Session drawer"]
-  s79["Drawer menu"]
+  s79["Drawer steer row"]
+  s80["Drawer menu"]
   s0(["Nav · Chrome"])
   s25(["Changed files overlay · Code tab"])
   s3(["Confirm dialog · Chrome"])
-  s88(["Job sheet · Jobs tab"])
+  s89(["Job sheet · Jobs tab"])
   s31(["Session view · Session view"])
   s0 -->|"Board"| s56
   s56 -->|"the morning card"| s61
@@ -1086,11 +1089,13 @@ flowchart LR
   s72 -->|"tap an idea"| s73
   s74 -->|"tap a session"| s78
   s74 -->|"an owner group's answer button"| s68
-  s75 -->|"a job run"| s88
+  s75 -->|"a job run"| s89
   s76 -->|"File a fix"| s77
-  s78 -->|"kebab"| s79
+  s78 -->|"the steer row"| s79
+  s78 -->|"kebab"| s80
   s78 -->|"Chat or Terminal"| s31
-  s79 -->|"Stop"| s3
+  s79 -->|"Restart"| s3
+  s80 -->|"Stop"| s3
 ```
 
 ### `board.tab` Board tab
@@ -1441,14 +1446,34 @@ flowchart LR
 - **Holds:**
   - the last exchange of the session
   - the same composer as the session view, without the keys
+  - the steer row, for a session other than the chief or a channel
   - Chat and Terminal buttons and a kebab
 - **Does:**
   - Reply sends through the composer
   - Chat and Terminal open the session view in that mode; a button is disabled with its reason when the session cannot show it
   - the drawer opens inline under its row and survives the Board's refresh
 - **Leads to:**
+  - [Drawer steer row](#boarddrawer-steer-drawer-steer-row) (the steer row)
   - [Drawer menu](#boarddrawer-menu-drawer-menu) (kebab)
   - [Session view](#terminaloverlay-session-view) (Chat or Terminal)
+
+### `board.drawer-steer` Drawer steer row
+
+- **Root:** `data-surface`
+- **Reach:** the row under the composer in a session drawer
+- **Holds:**
+  - Pause, or Continue once a Pause was sent
+  - Refine
+  - Restart, on a chief lane only
+  - a line saying where a sent Pause stands
+- **Does:**
+  - Pause and Continue send a fixed steer the server words, and each tap sends once
+  - the card reads pause sent until the lane's turn ends, then paused
+  - a send that is unconfirmed or failed shows as its own state and is never resent
+  - Refine points the composer at a note for the lane
+  - Restart asks first, then quits the lane and resumes its conversation in a new session in the same folder
+  - a detached session shows every button disabled with the reason
+- **Leads to:** [Confirm dialog](#chromeconfirm-confirm-dialog) (Restart)
 
 ### `board.drawer-menu` Drawer menu
 
@@ -1463,38 +1488,38 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s80["Jobs tab"]
-  s81["Next up card"]
-  s82["Schedule sheet"]
-  s83["This week pane"]
-  s84["Jobs card"]
-  s85["Sort and filter sheet"]
-  s86["Job row menu"]
-  s87["Confirm a job run"]
-  s88["Job sheet"]
-  s89["Run job dialog"]
-  s90["Add or edit job"]
+  s81["Jobs tab"]
+  s82["Next up card"]
+  s83["Schedule sheet"]
+  s84["This week pane"]
+  s85["Jobs card"]
+  s86["Sort and filter sheet"]
+  s87["Job row menu"]
+  s88["Confirm a job run"]
+  s89["Job sheet"]
+  s90["Run job dialog"]
+  s91["Add or edit job"]
   s0(["Nav · Chrome"])
   s75(["PRs and jobs card · Board tab"])
   s3(["Confirm dialog · Chrome"])
-  s0 -->|"Jobs"| s80
-  s75 -->|"a job run"| s88
-  s80 -->|"Next up"| s81
-  s80 -->|"Jobs"| s84
-  s80 -->|"wide window with no job open"| s83
-  s81 -->|"a row"| s88
-  s81 -->|"header"| s82
-  s82 -->|"a fire"| s88
-  s84 -->|"tap a row"| s88
-  s84 -->|"row kebab"| s86
-  s84 -->|"Sort and filter"| s85
-  s84 -->|"Add job"| s90
-  s86 -->|"Run now on a job that needs confirmation"| s87
-  s86 -->|"Edit"| s90
-  s86 -->|"Remove"| s3
-  s88 -->|"Kill stuck run"| s3
-  s88 -->|"Run now with parameters"| s89
-  s88 -->|"Run now on a confirm job"| s87
+  s0 -->|"Jobs"| s81
+  s75 -->|"a job run"| s89
+  s81 -->|"Next up"| s82
+  s81 -->|"Jobs"| s85
+  s81 -->|"wide window with no job open"| s84
+  s82 -->|"a row"| s89
+  s82 -->|"header"| s83
+  s83 -->|"a fire"| s89
+  s85 -->|"tap a row"| s89
+  s85 -->|"row kebab"| s87
+  s85 -->|"Sort and filter"| s86
+  s85 -->|"Add job"| s91
+  s87 -->|"Run now on a job that needs confirmation"| s88
+  s87 -->|"Edit"| s91
+  s87 -->|"Remove"| s3
+  s89 -->|"Kill stuck run"| s3
+  s89 -->|"Run now with parameters"| s90
+  s89 -->|"Run now on a confirm job"| s88
 ```
 
 ### `jobs.tab` Jobs tab
@@ -1642,40 +1667,40 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s91["Apps tab"]
-  s92["Running card"]
-  s93["Running app menu"]
-  s94["Other ports card"]
-  s95["Other ports sheet"]
-  s96["Listener menu"]
-  s97["Apps card"]
-  s98["App row menu"]
-  s99["Rename app"]
-  s100["New entries sheet"]
-  s101["Trays card"]
-  s102["Mini apps card"]
-  s103["Performance card"]
+  s92["Apps tab"]
+  s93["Running card"]
+  s94["Running app menu"]
+  s95["Other ports card"]
+  s96["Other ports sheet"]
+  s97["Listener menu"]
+  s98["Apps card"]
+  s99["App row menu"]
+  s100["Rename app"]
+  s101["New entries sheet"]
+  s102["Trays card"]
+  s103["Mini apps card"]
+  s104["Performance card"]
   s0(["Nav · Chrome"])
   s3(["Confirm dialog · Chrome"])
-  s0 -->|"Apps"| s91
-  s91 -->|"Running"| s92
-  s91 -->|"Other ports"| s94
-  s91 -->|"Apps"| s97
-  s91 -->|"Trays"| s101
-  s91 -->|"Mini apps"| s102
-  s91 -->|"Performance"| s103
-  s92 -->|"row kebab"| s93
-  s92 -->|"Other ports row"| s95
-  s93 -->|"Stop"| s3
-  s95 -->|"row kebab"| s96
-  s96 -->|"Stop process"| s3
-  s97 -->|"row kebab"| s98
-  s97 -->|"Scan for new apps"| s100
-  s98 -->|"Rename"| s99
-  s98 -->|"Remove"| s3
-  s101 -->|"row kebab"| s98
-  s101 -->|"Scan for trays"| s100
-  s102 -->|"Scan for mini apps"| s100
+  s0 -->|"Apps"| s92
+  s92 -->|"Running"| s93
+  s92 -->|"Other ports"| s95
+  s92 -->|"Apps"| s98
+  s92 -->|"Trays"| s102
+  s92 -->|"Mini apps"| s103
+  s92 -->|"Performance"| s104
+  s93 -->|"row kebab"| s94
+  s93 -->|"Other ports row"| s96
+  s94 -->|"Stop"| s3
+  s96 -->|"row kebab"| s97
+  s97 -->|"Stop process"| s3
+  s98 -->|"row kebab"| s99
+  s98 -->|"Scan for new apps"| s101
+  s99 -->|"Rename"| s100
+  s99 -->|"Remove"| s3
+  s102 -->|"row kebab"| s99
+  s102 -->|"Scan for trays"| s101
+  s103 -->|"Scan for mini apps"| s101
 ```
 
 ### `apps.tab` Apps tab
@@ -1835,46 +1860,46 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s104["Life tab"]
-  s105["Skills card"]
-  s106["Skill launch model menu"]
-  s107["Skill row menu"]
-  s108["Conversations group"]
-  s109["Archived conversations"]
-  s110["System conversations"]
-  s111["Conversation sheet"]
-  s112["Model for this resume"]
-  s113["Start new in"]
-  s114["Conversation viewer"]
-  s115["Skill browser"]
-  s116["File viewer"]
-  s117["Weekly recap card"]
+  s105["Life tab"]
+  s106["Skills card"]
+  s107["Skill launch model menu"]
+  s108["Skill row menu"]
+  s109["Conversations group"]
+  s110["Archived conversations"]
+  s111["System conversations"]
+  s112["Conversation sheet"]
+  s113["Model for this resume"]
+  s114["Start new in"]
+  s115["Conversation viewer"]
+  s116["Skill browser"]
+  s117["File viewer"]
+  s118["Weekly recap card"]
   s0(["Nav · Chrome"])
-  s149(["Skill row swipe · Gestures and keys"])
-  s141(["Folders sheet · Settings"])
+  s150(["Skill row swipe · Gestures and keys"])
+  s142(["Folders sheet · Settings"])
   s3(["Confirm dialog · Chrome"])
-  s0 -->|"Life"| s104
-  s104 -->|"Skills"| s105
-  s104 -->|"Conversations"| s108
-  s104 -->|"Weekly recap"| s117
-  s105 -->|"model picker"| s106
-  s105 -->|"row kebab"| s107
-  s105 -->|"swipe a row"| s149
-  s105 -->|"Open Settings"| s141
-  s107 -->|"Read"| s115
-  s107 -->|"Conversations"| s108
-  s107 -->|"Restart Telegram session"| s3
-  s108 -->|"a row"| s111
-  s108 -->|"Archived"| s109
-  s108 -->|"System"| s110
-  s108 -->|"Start new conversation with no skill in scope"| s113
-  s111 -->|"Read"| s114
-  s111 -->|"model row"| s112
-  s111 -->|"Open raw"| s116
-  s111 -->|"Delete"| s3
-  s114 -->|"close returns to the sheet it opened under"| s111
-  s115 -->|"a file"| s116
-  s116 -->|"Delete log"| s3
+  s0 -->|"Life"| s105
+  s105 -->|"Skills"| s106
+  s105 -->|"Conversations"| s109
+  s105 -->|"Weekly recap"| s118
+  s106 -->|"model picker"| s107
+  s106 -->|"row kebab"| s108
+  s106 -->|"swipe a row"| s150
+  s106 -->|"Open Settings"| s142
+  s108 -->|"Read"| s116
+  s108 -->|"Conversations"| s109
+  s108 -->|"Restart Telegram session"| s3
+  s109 -->|"a row"| s112
+  s109 -->|"Archived"| s110
+  s109 -->|"System"| s111
+  s109 -->|"Start new conversation with no skill in scope"| s114
+  s112 -->|"Read"| s115
+  s112 -->|"model row"| s113
+  s112 -->|"Open raw"| s117
+  s112 -->|"Delete"| s3
+  s115 -->|"close returns to the sheet it opened under"| s112
+  s116 -->|"a file"| s117
+  s117 -->|"Delete log"| s3
 ```
 
 ### `lifeos.tab` Life tab
@@ -2045,77 +2070,77 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s118["Settings pane"]
-  s119["Screen time sheet"]
-  s120["Usage sheet"]
-  s121["Document sheet"]
-  s122["Data structure group"]
-  s123["Data structure sheet"]
-  s124["Update automatically row"]
-  s125["Notifications group"]
-  s126["Usage meter sheet"]
-  s127["Launch defaults sheet"]
-  s128["Launch preset menu"]
-  s129["Agent sheet"]
-  s130["Chief sheet"]
-  s131["Telegram sheet"]
-  s132["Bot sheet"]
-  s133["Context filter sheet"]
-  s134["Google connection group"]
-  s135["Google connection sheet"]
-  s136["Writable calendars sheet"]
-  s137["Fleet scope sheet"]
-  s138["Inspiration sheet"]
-  s139["Inspiration entry menu"]
-  s140["API tokens sheet"]
-  s141["Folders sheet"]
-  s142["Chat file folder menu"]
-  s143["Passkeys sheet"]
-  s144["Terminal sheet"]
-  s145["PC load sheet"]
-  s146["PC load, night restart on"]
-  s147["Local hub sheet"]
-  s148["Admin rights needed sheet"]
+  s119["Settings pane"]
+  s120["Screen time sheet"]
+  s121["Usage sheet"]
+  s122["Document sheet"]
+  s123["Data structure group"]
+  s124["Data structure sheet"]
+  s125["Update automatically row"]
+  s126["Notifications group"]
+  s127["Usage meter sheet"]
+  s128["Launch defaults sheet"]
+  s129["Launch preset menu"]
+  s130["Agent sheet"]
+  s131["Chief sheet"]
+  s132["Telegram sheet"]
+  s133["Bot sheet"]
+  s134["Context filter sheet"]
+  s135["Google connection group"]
+  s136["Google connection sheet"]
+  s137["Writable calendars sheet"]
+  s138["Fleet scope sheet"]
+  s139["Inspiration sheet"]
+  s140["Inspiration entry menu"]
+  s141["API tokens sheet"]
+  s142["Folders sheet"]
+  s143["Chat file folder menu"]
+  s144["Passkeys sheet"]
+  s145["Terminal sheet"]
+  s146["PC load sheet"]
+  s147["PC load, night restart on"]
+  s148["Local hub sheet"]
+  s149["Admin rights needed sheet"]
   s1(["Page header · Chrome"])
   s18(["Chief row menu · Code tab"])
   s20(["Projects card · Code tab"])
   s21(["Launch model menu · Code tab"])
-  s105(["Skills card · Life tab"])
+  s106(["Skills card · Life tab"])
   s3(["Confirm dialog · Chrome"])
-  s1 -->|"gear"| s118
-  s18 -->|"Chief settings"| s130
-  s20 -->|"Open Settings"| s141
-  s21 -->|"models and presets come from here"| s127
-  s105 -->|"Open Settings"| s141
-  s118 -->|"Screen time"| s119
-  s118 -->|"Usage"| s120
-  s118 -->|"a document"| s121
-  s118 -->|"the Data structure group"| s122
-  s118 -->|"Usage meter"| s126
-  s118 -->|"Launch defaults"| s127
-  s118 -->|"Chief"| s130
-  s118 -->|"the Google Calendar group"| s134
-  s118 -->|"Writable calendars"| s136
-  s118 -->|"Telegram"| s131
-  s118 -->|"Context filter"| s133
-  s118 -->|"Fleet scope"| s137
-  s118 -->|"Inspiration"| s138
-  s118 -->|"API tokens"| s140
-  s118 -->|"Folders"| s141
-  s118 -->|"Passkeys"| s143
-  s118 -->|"Terminal"| s144
-  s118 -->|"PC load"| s145
-  s118 -->|"Local hub"| s147
-  s118 -->|"Hide shut down remotely, when Windows needs administrator rights"| s148
-  s122 -->|"a database row"| s123
-  s127 -->|"an agent"| s129
-  s127 -->|"preset kebab"| s128
-  s130 -->|"Open on Grok Bot directive or Chief prompt"| s121
-  s131 -->|"a bot"| s132
-  s134 -->|"the connection row"| s135
-  s138 -->|"entry kebab"| s139
-  s139 -->|"Remove"| s3
-  s145 -->|"switch on"| s146
+  s1 -->|"gear"| s119
+  s18 -->|"Chief settings"| s131
+  s20 -->|"Open Settings"| s142
+  s21 -->|"models and presets come from here"| s128
+  s106 -->|"Open Settings"| s142
+  s119 -->|"Screen time"| s120
+  s119 -->|"Usage"| s121
+  s119 -->|"a document"| s122
+  s119 -->|"the Data structure group"| s123
+  s119 -->|"Usage meter"| s127
+  s119 -->|"Launch defaults"| s128
+  s119 -->|"Chief"| s131
+  s119 -->|"the Google Calendar group"| s135
+  s119 -->|"Writable calendars"| s137
+  s119 -->|"Telegram"| s132
+  s119 -->|"Context filter"| s134
+  s119 -->|"Fleet scope"| s138
+  s119 -->|"Inspiration"| s139
+  s119 -->|"API tokens"| s141
+  s119 -->|"Folders"| s142
+  s119 -->|"Passkeys"| s144
+  s119 -->|"Terminal"| s145
+  s119 -->|"PC load"| s146
+  s119 -->|"Local hub"| s148
+  s119 -->|"Hide shut down remotely, when Windows needs administrator rights"| s149
+  s123 -->|"a database row"| s124
+  s128 -->|"an agent"| s130
+  s128 -->|"preset kebab"| s129
+  s131 -->|"Open on Grok Bot directive or Chief prompt"| s122
+  s132 -->|"a bot"| s133
+  s135 -->|"the connection row"| s136
+  s139 -->|"entry kebab"| s140
+  s140 -->|"Remove"| s3
+  s146 -->|"switch on"| s147
 ```
 
 ### `settings.pane` Settings pane
@@ -2514,16 +2539,16 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s149["Skill row swipe"]
-  s150["Long-press hint"]
-  s151["Screen control gestures"]
-  s152["Hardware keyboard in Control"]
-  s153["Escape and arrow keys"]
-  s154["Composer send key"]
+  s150["Skill row swipe"]
+  s151["Long-press hint"]
+  s152["Screen control gestures"]
+  s153["Hardware keyboard in Control"]
+  s154["Escape and arrow keys"]
+  s155["Composer send key"]
   s51(["Screen view · Screen view"])
-  s105(["Skills card · Life tab"])
-  s51 -->|"touch in Control"| s151
-  s105 -->|"swipe a row"| s149
+  s106(["Skills card · Life tab"])
+  s51 -->|"touch in Control"| s152
+  s106 -->|"swipe a row"| s150
 ```
 
 ### `input.swipe-row` Skill row swipe
@@ -2680,8 +2705,10 @@ flowchart LR
 | [Your turn card](#boardyour-turn-your-turn-card) | an owner group's answer button | [Chief answer sheet](#boardanswer-sheet-chief-answer-sheet) |
 | [PRs and jobs card](#boardprs-jobs-prs-and-jobs-card) | a job run | [Job sheet](#jobsjob-sheet-job-sheet) |
 | [Done today card](#boarddone-done-today-card) | File a fix | [File a fix sheet](#boardproof-fix-sheet-file-a-fix-sheet) |
+| [Session drawer](#boarddrawer-session-drawer) | the steer row | [Drawer steer row](#boarddrawer-steer-drawer-steer-row) |
 | [Session drawer](#boarddrawer-session-drawer) | kebab | [Drawer menu](#boarddrawer-menu-drawer-menu) |
 | [Session drawer](#boarddrawer-session-drawer) | Chat or Terminal | [Session view](#terminaloverlay-session-view) |
+| [Drawer steer row](#boarddrawer-steer-drawer-steer-row) | Restart | [Confirm dialog](#chromeconfirm-confirm-dialog) |
 | [Drawer menu](#boarddrawer-menu-drawer-menu) | Stop | [Confirm dialog](#chromeconfirm-confirm-dialog) |
 | [Jobs tab](#jobstab-jobs-tab) | Next up | [Next up card](#jobsnext-up-next-up-card) |
 | [Jobs tab](#jobstab-jobs-tab) | Jobs | [Jobs card](#jobslist-jobs-card) |

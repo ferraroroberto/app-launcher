@@ -71,7 +71,8 @@ import {
 import { wireChiefAnswers } from './board/board-answers.js';
 import { openQuestionCount } from './board/chief-keys.js';
 import {
-  buildDrawer, drawerId, drawerShape, endDrawerRender, openDrawerItem, syncDrawerLifecycle,
+  buildDrawer, drawerId, drawerShape, endDrawerRender, openDrawerItem, refreshSteerRow,
+  syncDrawerLifecycle,
 } from './board/drawer.js';
 import { openOwnerAnswersAt, renderChiefPlan } from './board/chief-plan.js';
 import { ownerNeedsCount, renderOwnerChecks } from './board/owner-checks.js';
@@ -82,6 +83,7 @@ import { doneActions, proofGapChips } from './board/proof-chip.js';
 import { appendSummary, laneTitle, prButton, stateChip } from './board/session-summary.js';
 import { withVerdict } from './board/proof-verdict.js';
 import { renderCiCard } from './board/ci-card.js';
+import { steerChip } from './board/lane-steer.js';
 import { isDismissible, isFailing } from './board/attention-state.js';
 import { ClaimState, claimState } from './board/claim-state.js';
 import { pollIdeas, renderIdeas, wireIdeas } from './board/ideas-card.js';
@@ -195,6 +197,8 @@ function renderSessionCard(card, openItem) {
   if (isRelaySession(card)) chips.push(chip(card.label, 'neutral', 'session-relay-tag'));
   if (stalled) chips.push(chip('stalled', 'danger', 'board-stalled-chip'));
   if (card.kind === 'remote') chips.push(chip('detached', 'neutral', 'session-detached'));
+  const steered = steerChip(card);
+  if (steered) chips.push(steered);
   const bits = [card.project || '', parts.status].filter(Boolean);
   const known = state.agents.find(function (a) { return a.id === card.agent; });
   const agentId = String(card.agent || 'claude');
@@ -256,6 +260,7 @@ function renderSessionCard(card, openItem) {
     const oldPr = openItem.querySelector(':scope > .board-session-pr');
     if (oldPr) oldPr.remove();
     if (pr) row.main.after(pr);
+    refreshSteerRow(openItem, card);
     return placePlanGate(openItem, plan);
   }
   li.classList.add('expanded');

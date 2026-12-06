@@ -799,7 +799,8 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
    fill, border and type; this is only the glyph-beside-label layout and the
    44px floor. A surface is a fixed 36px, so its height gives way to the row's. */
 .board-drawer-actions > .board-open-chat,
-.board-drawer-actions > .board-open-terminal {
+.board-drawer-actions > .board-open-terminal,
+.board-steer-actions > button {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -810,7 +811,8 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
   min-height: var(--row-sm);
   padding: 0 10px;
 }
-.board-drawer-actions .icon { flex: none; }
+.board-drawer-actions .icon,
+.board-steer-actions .icon { flex: none; }
 .board-drawer-label {
   min-width: 0;
   overflow: hidden;
@@ -822,12 +824,41 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
    with no transcript reader): design.md button-disabled — flat muted text on
    the subtle surface, never opacity. aria-disabled, not :disabled, so the
    tap still toasts the reason. */
-.board-drawer-actions > [aria-disabled="true"] {
+.board-drawer-actions > [aria-disabled="true"],
+.board-steer-actions > [aria-disabled="true"] {
   background: var(--input-bg);
   border-color: var(--line);
   color: var(--muted);
   cursor: default;
   transform: none;
+}
+
+/* Pause (or Continue), Refine and, on a chief lane, Restart: secondary
+   buttons on one row above Chat and Terminal, with the remembered Pause's
+   line over them. */
+.board-steer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+/* fg, not muted: the drawer's card-2 fill fails muted's contrast on dark. */
+.board-steer-line {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--font-body-sm);
+}
+.board-steer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* Each button starts at its own width and the row shares what is left, so
+   the longest label ("Continue") keeps its words on a phone drawer; a row
+   too narrow for all three wraps instead of clipping one. */
+.board-steer-actions > button {
+  flex: 1 0 auto;
+  gap: 4px;
+  padding: 0 8px;
 }
 
 /* Desktop / wide: all five column sections side by side.

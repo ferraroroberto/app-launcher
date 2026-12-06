@@ -69,7 +69,7 @@ from app.webapp.chief_fallback import managed_sids
 from app.webapp.hot_poll import BuildSteps, hot_poll, session_poll
 from app.webapp.quota_cache import rate_limits_cache, read_quota_lines
 from app.webapp.route_pools import BOARD_FILES, OUTBOUND, SESSION_HOST, run_on
-from app.webapp.routers import board_chief, board_owner
+from app.webapp.routers import board_chief, board_lane, board_owner
 from app.webapp.routers._helpers import (
     attach_provider_web_urls,
     audit_session_start_and_maybe_mirror,
@@ -92,6 +92,7 @@ from src.board import (
     backlog_buckets,
     card_summary,
     ci_runs,
+    lane_steer,
     morning_digest,
     owner_checks,
     owner_sessions,
@@ -117,6 +118,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 router.include_router(board_chief.router)
 router.include_router(board_owner.router)
+router.include_router(board_lane.router)
 
 _quota_refresh_gate = quota_usage.RefreshGate()
 _quota_refresh_task: asyncio.Task[str] | None = None
@@ -304,6 +306,10 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
     # sessions: chief lanes, the chief and channel sessions lose the card.
     managed = await steps.run("read_chief_managed", managed_sids, Path(cfg.chief_managed_file))
     owner_sessions.keep_owner_permission_cards(session_cards, managed)
+    # Pause, Refine and Restart on the drawer: what each card offers, and a
+    # remembered Pause read against the card's status.
+    pauses = await steps.run("read_lane_pauses", lane_steer.read_pauses)
+    lane_steer.annotate(session_cards, managed, pauses)
     # The drawer's Rename opens the same Rename / link dialog as the Coding
     # tab, which reads ``web_url`` — without this it said "Not available yet"
     # for a live Claude PTY session the Coding tab linked fine. Same

@@ -33,6 +33,13 @@ import { isChiefCard } from './board-dispatch.js';
 import { markLooked } from './journal-look.js';
 import { fetchBoard, noteBoardEdit, renderBoard, sessionLabel } from '../board.js';
 import { startPoll } from '../_vendored/poll/poll.js';
+import {
+  offersContinue,
+  restartConfirm,
+  restartLane,
+  sendSteer,
+  steerLine,
+} from './lane-steer.js';
 
 // Chief-only exchange refresh: loadExchange is one-shot, fine for a
 // worker drawer you glance at — but a chat conversation needs the chief's
@@ -178,6 +185,8 @@ export function buildDrawer(card) {
   // The shared composer for both kinds: a detached session is typed
   // into its PC console through the same /input route.
   drawer.appendChild(buildDrawerComposer(card));
+  const steer = buildSteerRow(card);
+  if (steer) drawer.appendChild(steer);
 
   // Chat, the one tint primary, with Terminal beside it,
   // then a kebab holding Rename and Stop.
@@ -246,6 +255,94 @@ export function buildDrawer(card) {
   ]).dataset.surface = 'board.drawer-menu';
   drawer.appendChild(actions);
   return drawer;
+}
+
+// Pause (or Continue), Refine and Restart, with the remembered Pause's line
+// above them; null for a session that takes no structured steer. Restart
+// is there only on a chief lane. A detached session keeps every button,
+// each off with the reason.
+function buildSteerRow(card) {
+  const steer = card.steer;
+  if (!steer) return null;
+  const box = document.createElement('div');
+  box.className = 'board-steer';
+  box.dataset.surface = 'board.drawer-steer';
+  const line = document.createElement('p');
+  line.className = 'board-steer-line';
+  line.setAttribute('role', 'status');
+  line.textContent = steerLine(card);
+  line.hidden = !line.textContent;
+  box.appendChild(line);
+  const row = document.createElement('div');
+  row.className = 'board-steer-actions';
+  const off = steer.disabled || null;
+  const resolve = function (btn, action) {
+    btn.disabled = true;
+    sendSteer(card, action).then(function () {
+      noteBoardEdit();
+      const current = boardCard(card.session_id);
+      if (current && current !== card) current.steer = card.steer;
+      renderBoard();
+      fetchBoard.fresh().catch(function () {});
+    });
+  };
+  if (offersContinue(card)) {
+    row.appendChild(drawerAction(
+      'button-surface board-steer-continue', 'play', 'Continue', 'Tell the lane to carry on', off,
+      function (btn) { resolve(btn, 'continue'); },
+      { track: 'board.drawer-continue' }
+    ));
+  } else {
+    row.appendChild(drawerAction(
+      'button-surface board-steer-pause', 'pause', 'Pause', 'Stop the lane at its next safe point', off,
+      function (btn) { resolve(btn, 'pause'); },
+      { track: 'board.drawer-pause' }
+    ));
+  }
+  row.appendChild(drawerAction(
+    'button-surface board-steer-refine', 'pencil', 'Refine', 'Write the lane a note', off,
+    function () {
+      if (!drawerComposer) return;
+      drawerComposer.setPlaceholder('Refine: tell the lane what to change…');
+      drawerComposer.textarea.focus();
+    },
+    { track: 'board.drawer-refine' }
+  ));
+  if (steer.lane) {
+    row.appendChild(drawerAction(
+      'button-surface board-steer-restart', 'rotate-ccw', 'Restart',
+      'Quit and resume this conversation in a new session', off || steer.restart,
+      async function (btn) {
+        if (!(await confirmDialog(restartConfirm(sessionLabel(card))))) return;
+        btn.disabled = true;
+        const started = await restartLane(card);
+        btn.disabled = false;
+        if (started) {
+          state.boardExpanded = null;
+          renderBoard();
+        }
+        fetchBoard.fresh().catch(function () {});
+      },
+      { track: 'board.drawer-restart' }
+    ));
+  }
+  box.appendChild(row);
+  return box;
+}
+
+// A kept drawer keeps its composer and draft, so a fresh payload swaps only
+// the steer row: a Pause turns into Paused without closing anything.
+export function refreshSteerRow(item, card) {
+  const drawer = item.querySelector(':scope > .board-drawer');
+  if (!drawer) return;
+  const old = drawer.querySelector(':scope > .board-steer');
+  const fresh = card.alive ? buildSteerRow(card) : null;
+  if (old && fresh) old.replaceWith(fresh);
+  else if (old) old.remove();
+  else if (fresh) {
+    const actions = drawer.querySelector(':scope > .board-drawer-actions');
+    if (actions) actions.before(fresh);
+  }
 }
 
 // Stop asks every time: the chief and a Telegram channel
