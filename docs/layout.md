@@ -116,7 +116,8 @@ app-launcher/
 │   ├── transcript_flavors/     # per-harness transcript-line grammars (claude/codex/grok/pi/antigravity/copilot)
 │   ├── desktop/                # the Screen view's PC side: capture, input, cursor, clipboard, browser, session kind (Console or Remote Desktop), the lid close action (lid_keep_awake.py), the Prevent lock nudge (prevent_lock.py)
 │   ├── worktrees/              # leftover lane worktrees: contract.py (fleet-config's sweep + safe remover), facts.py, service.py (passes, Keep, Remove)
-│   ├── life_os/                # Life OS: capture, history, title, the delete routine, the index, zombie sweep + backup, the relay registry, the stat-keyed directory listing cache, the calendar grant Settings reads (google_calendar.py)
+│   ├── life_os/                # Life OS: capture, history, title, the delete routine, the index, zombie sweep + backup, the relay registry, the calendar grant Settings reads (google_calendar.py)
+│   ├── skill_repo/             # the skill-repo library shared byte for byte with the other launchers (docs/skill-repo.md): roots + path jail, recap status, file listing + rename rules, the stat-keyed directory listing cache, the history-source registry
 │   ├── progress/               # fleet progress: totals.py caches daily GitHub totals per repo (lines, PRs merged, issues opened/closed)
 │   │                           #   in webapp/progress-totals.json; snapshot() reads it with no GitHub call, refresh() is explicit;
 │   │                           #   run_tracker.py is the in-memory progress of a watched run (Sync all and the refresh);
@@ -150,7 +151,7 @@ app-launcher/
 │   └── verify-before-ship.ps1  # the pre-ship gate — disposable webapp + session-host, no tray needed
 │
 ├── tests/                      # pytest suite; shared helpers and the root conftest sit here, every test module in a folder below
-│   ├── unit/                   # unit tests by domain: board/ chief/ clients/ core/ desktop/ jobs/ launching/ life_os/ pty/ repo/
+│   ├── unit/                   # unit tests by domain: board/ chief/ clients/ core/ desktop/ jobs/ launching/ life_os/ pty/ repo/ skill_repo/
 │   │                           #   probes/ progress/ scanner/ session_host/ sessions/ shell/ static_ui/ telegram/ transcript/ tray/ usage/ webapp_config/
 │   ├── api/                    # API tests by router, with a shared-support module per tab (Life OS); webapp/ and nonblocking/ hold the webapp suite
 │   ├── e2e/                    # Playwright browser suite (chromium + iPhone projections): one folder per tab (apps/ board/ chat/ code/

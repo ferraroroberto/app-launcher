@@ -35,7 +35,7 @@ import yaml
 from src._tunnel_config import read_tunnel_hostname
 from src.git_upstream.ref_memo import memoized
 from src.git_utils import resolve_default_ref, run_git
-from src.life_os.links import is_link
+from src.skill_repo.links import is_link
 
 logger = logging.getLogger(__name__)
 

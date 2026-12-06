@@ -8,8 +8,8 @@
 
 Split off ``app/webapp/routers/life_os.py`` and mounted on ``life_os.router`` via
 ``include_router``, so ``app/webapp/server.py`` still registers one
-``life_os.router``. A leaf: it imports no other Life OS module. ``life_os.py``
-lists a skill's tree through :func:`walk_files`. Every path, here and in the
+``life_os.router``. ``life_os.py`` lists a skill's tree through
+:func:`src.skill_repo.files.walk_files`. Every path, here and in the
 conversations router, resolves through :class:`src.life_os.layout.LifeOsLayout`.
 
 The content endpoints surface private, gitignored knowledge
@@ -24,9 +24,8 @@ the whole security story for an endpoint that reads arbitrary files under a root
 from __future__ import annotations
 
 import logging
-import re
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -37,28 +36,20 @@ from src.clients import session as session_client
 from src.life_os import capture as life_os_capture
 from src.life_os import delete as life_os_delete
 from src.life_os import index as life_os_index
-from src.life_os.history import read_captures
+from src.life_os.history import history_source
 from src.life_os.layout import LifeOsLayout
-from src.life_os.stat_cache import DirListingCache
+from src.skill_repo.files import TEXT_SUFFIXES, rel_to_root, renamed, sanitize_slug
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-# Files surfaced by the content browser — text-ish only; everything else
-# (images, binaries) is skipped. No suffix is treated as text too (some
-# notes files carry none).
-_TEXT_SUFFIXES = frozenset(
-    {"", ".md", ".markdown", ".txt", ".json", ".yaml", ".yml", ".csv", ".log"}
-)
 # Cap a single file read so a stray huge file can't blow up the phone.
 _MAX_FILE_BYTES = 256 * 1024
 # The transcript view parses the whole conversation rather than showing a
 # screenful of it, so it reads further than the raw viewer; past this the
 # tail is dropped and the response says so.
 _MAX_TRANSCRIPT_BYTES = 4 * 1024 * 1024
-# Directory names never walked for the browser (VCS / caches).
-_BROWSE_SKIP_DIRS = frozenset({".git", "__pycache__", ".venv", "node_modules"})
 
 
 
@@ -78,7 +69,7 @@ async def get_file(request: Request) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="path escapes life_os_dir")
     if not resolved.is_file():
         raise HTTPException(status_code=404, detail="file not found")
-    if resolved.suffix.lower() not in _TEXT_SUFFIXES:
+    if resolved.suffix.lower() not in TEXT_SUFFIXES:
         raise HTTPException(status_code=415, detail="not a text file")
     try:
         raw = resolved.read_bytes()
@@ -111,7 +102,7 @@ async def get_file_transcript(request: Request) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="path escapes life_os_dir")
     if not resolved.is_file():
         raise HTTPException(status_code=404, detail="file not found")
-    if not _is_conversation_file(layout, resolved):
+    if not layout.is_conversation_file(resolved):
         raise HTTPException(
             status_code=403, detail="only conversation logs have a transcript view"
         )
@@ -165,13 +156,13 @@ async def delete_file(request: Request) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="path escapes life_os_dir")
     if not resolved.is_file():
         raise HTTPException(status_code=404, detail="file not found")
-    if not _is_conversation_file(layout, resolved):
+    if not layout.is_conversation_file(resolved):
         raise HTTPException(
             status_code=403,
             detail="only conversation logs can be deleted",
         )
     skill_id = Path(layout.rel(resolved)).parts[2]
-    source = (await run_on(LIFE_OS_FILES, read_captures, Path(cfg.fleet_config_dir), [resolved]))[0]
+    source = (await run_on(LIFE_OS_FILES, history_source(cfg).read, [resolved]))[0]
     if "revision" not in source:
         raise HTTPException(
             status_code=409,
@@ -207,35 +198,6 @@ async def delete_file(request: Request) -> Dict[str, Any]:
     return {"deleted": rel, "removed": removed}
 
 
-# Date-stamped prefix (YYYY-MM-DD-HHMM-) a rename preserves — only the slug
-# after it changes (mirrors fleet-config's conversation_capture.py naming).
-_DATE_PREFIX_RE = re.compile(r"^(\d{4}-\d{2}-\d{2}-\d{4}-)")
-
-
-def _sanitize_slug(raw: str) -> str:
-    """Lower-case, collapse non-alphanumeric runs to single dashes, trim.
-
-    Server-side mirror of the client slugify — the real guard: even a
-    crafted ``slug`` can only ever become ``[a-z0-9-]`` chars, so it can't
-    carry a path separator or ``..`` into the new filename.
-    """
-    return re.sub(r"[^a-z0-9]+", "-", str(raw).strip().lower()).strip("-")
-
-
-def _renamed(old_name: str, slug: str) -> str:
-    """New filename: keep the date prefix + extension, swap in ``slug``."""
-    stem = Path(old_name).stem
-    ext = Path(old_name).suffix
-    match = _DATE_PREFIX_RE.match(stem)
-    prefix = match.group(1) if match else ""
-    return f"{prefix}{slug}{ext}"
-
-
-def _rel_to_root(layout: LifeOsLayout, path: Path) -> str:
-    """The page path of ``path`` (the shape the file endpoints use), else its name."""
-    return layout.rel(path) or path.name
-
-
 @router.post("/api/life-os/file/rename")
 async def rename_file(request: Request) -> Dict[str, Any]:
     """Rename a single **conversation log**, keeping its date prefix.
@@ -250,7 +212,7 @@ async def rename_file(request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
     body = await maybe_json(request)
     rel = str(body.get("path") or "")
-    slug = _sanitize_slug(body.get("slug") or "")
+    slug = sanitize_slug(body.get("slug") or "")
 
     layout = LifeOsLayout.from_config(cfg)
     resolved = layout.resolve(rel)
@@ -258,15 +220,15 @@ async def rename_file(request: Request) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="path escapes life_os_dir")
     if not resolved.is_file():
         raise HTTPException(status_code=404, detail="file not found")
-    if not _is_conversation_file(layout, resolved):
+    if not layout.is_conversation_file(resolved):
         raise HTTPException(
             status_code=403, detail="only conversation logs can be renamed"
         )
     if not slug:
         raise HTTPException(status_code=400, detail="name cannot be empty")
 
-    target = resolved.with_name(_renamed(resolved.name, slug))
-    new_rel = _rel_to_root(layout, target)
+    target = resolved.with_name(renamed(resolved.name, slug))
+    new_rel = rel_to_root(layout, target)
     if target == resolved:
         # Same slug — a no-op; report success without touching disk.
         return {"renamed": rel, "to": new_rel, "name": target.name}
@@ -284,101 +246,3 @@ async def rename_file(request: Request) -> Dict[str, Any]:
         "lifeos_rename", path=rel, to=new_rel, client=client_ip(request)
     )
     return {"renamed": rel, "to": new_rel, "name": target.name}
-
-
-def _is_conversation_file(layout: LifeOsLayout, resolved: Path) -> bool:
-    """True only for a real log under ``.claude/skills/<skill>/conversations/``.
-
-    The delete/rename guard — anything else (source files, other private
-    dirs, files outside any skill) is rejected. The ``.gitkeep`` placeholder
-    that keeps an empty ``conversations/`` tracked in git is explicitly
-    excluded: deleting or renaming it would untrack the directory.
-    """
-    if resolved.name == ".gitkeep":
-        return False
-    parts = Path(layout.rel(resolved)).parts
-    # parts == (".claude", "skills", <skill>, "conversations", <file…>)
-    return len(parts) >= 5 and parts[:2] == (".claude", "skills") and parts[3] == "conversations"
-
-
-# --------------------------------------------------------------- walk
-
-
-_walk_cache = DirListingCache()
-
-
-def walk_files(
-    root: Path, layout: LifeOsLayout, category: Optional[str]
-) -> List[Dict[str, str]]:
-    """The tree listing of :func:`_walk_files`, kept while no folder in it changed.
-
-    A listing only changes when an entry is added, removed or renamed, which
-    moves its folder's mtime, so an unchanged tree costs one ``stat`` per
-    folder instead of a walk. Each call gets its own copy of the rows.
-    """
-    rows = _walk_cache.get(
-        root,
-        (str(layout.engine), layout.packs, category),
-        lambda: _walk_files(root, layout, category),
-        recursive=True,
-        skip=_BROWSE_SKIP_DIRS,
-    )
-    return [dict(row) for row in rows]
-
-
-def _walk_files(
-    root: Path, layout: LifeOsLayout, category: Optional[str]
-) -> List[Dict[str, str]]:
-    """List text files under ``root`` as ``{path, name, category}`` dicts.
-
-    ``path`` is the page path (:meth:`LifeOsLayout.rel`, what the file
-    endpoint accepts); ``name`` is a readable row label; ``category`` is the
-    caller's label, or — when ``None`` — the first path component under
-    ``root`` (so a skill's ``memory/observations.md`` lands under category
-    ``memory`` and a top-level ``SKILL.md`` under ``skill``). When the
-    category is derived from that leading directory, ``name`` drops it —
-    the section header already shows it, so repeating it in the row just
-    wastes horizontal space. Sorted by category then path, except
-    ``conversations`` — date-prefixed filenames, shown newest-first like
-    the digested conversation index endpoint below.
-    """
-    if not root.is_dir():
-        return []
-    out: List[Dict[str, str]] = []
-    for path in sorted(root.rglob("*")):
-        if not path.is_file():
-            continue
-        if any(part in _BROWSE_SKIP_DIRS for part in path.parts):
-            continue
-        if path.suffix.lower() not in _TEXT_SUFFIXES:
-            continue
-        rel_root = layout.rel(path)
-        # An identity row reached through a link resolves elsewhere: not listed.
-        if not rel_root or (category == "identity" and path.resolve() != path):
-            continue
-        rel_name = path.relative_to(root)
-        if category is not None:
-            cat = category
-            name = str(rel_name)
-        else:
-            parts = rel_name.parts
-            if len(parts) > 1:
-                # Leading dir becomes the category — drop it from the label
-                # so the row doesn't echo its own section header.
-                cat = parts[0]
-                name = str(Path(*parts[1:]))
-            else:
-                cat = "skill"
-                name = str(rel_name)
-        out.append(
-            {"path": str(rel_root), "name": name, "category": cat}
-        )
-    out.sort(key=lambda f: (f["category"], f["path"]))
-    # The sort above groups conversations into one contiguous run (category
-    # is the primary key) — reverse just that run so the newest log shows
-    # first, leaving every other category's A-Z order untouched.
-    convos = [f for f in out if f["category"] == "conversations"]
-    if convos:
-        start = out.index(convos[0])
-        out[start:start + len(convos)] = reversed(convos)
-    return out

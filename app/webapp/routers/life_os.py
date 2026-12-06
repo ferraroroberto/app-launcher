@@ -45,7 +45,6 @@ through.
 
 from __future__ import annotations
 
-import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
@@ -73,7 +72,6 @@ from app.webapp.routers.life_os_conversations import (
     _require_history_access,
     skill_last_used,
 )
-from app.webapp.routers.life_os_files import walk_files
 from app.webapp.routers.life_os_spawn import (
     _resolve_launch_choice,
     _spawn_skill_session,
@@ -85,8 +83,9 @@ from src.launching.flags import (
     build_resume_flags,
 )
 from src.life_os.layout import LifeOsLayout
-from src.life_os.stat_cache import DirListingCache
-from src.scanner import Skill, skills_dir_for
+from src.scanner import Skill
+from src.skill_repo.files import walk_files
+from src.skill_repo.recap import recap_status as read_recap_status
 from src.webapp_config import WebappConfig, update_webapp_config
 
 router = APIRouter()
@@ -135,32 +134,6 @@ def _skill_flags(
 
 
 _RECAP_COMMAND = "weekly-recap"
-# The ledger is (re)written only when the user promotes a recap in review, so
-# its mtime is "when the memory was last curated" — exactly the staleness clock.
-_RECAP_LEDGER_REL = ".claude/skills/_recap/memory/ledger.json"
-# Headless drafts awaiting review land here (gitignored on the life-os side).
-_RECAP_PROPOSALS_REL = ".claude/skills/_recap/proposals"
-# The tile polls recap-status; the proposals folder changes once a week.
-_proposals_cache = DirListingCache()
-# Staleness thresholds in days: amber past DUE, red past OVERDUE.
-_RECAP_DUE_DAYS = 7
-_RECAP_OVERDUE_DAYS = 14
-
-
-def _recap_staleness(age_days: Optional[float]) -> str:
-    """Map a ledger age in days to a badge state.
-
-    ``never`` (no ledger yet) → ``fresh`` (≤7d) → ``due`` (>7d, amber) →
-    ``overdue`` (>14d, red). The boundaries are inclusive of the lower band:
-    exactly 7.0 days is still ``fresh``, just over is ``due``.
-    """
-    if age_days is None:
-        return "never"
-    if age_days > _RECAP_OVERDUE_DAYS:
-        return "overdue"
-    if age_days > _RECAP_DUE_DAYS:
-        return "due"
-    return "fresh"
 
 
 # --------------------------------------------------------------- helpers
@@ -268,39 +241,7 @@ async def recap_status(request: Request) -> Dict[str, Any]:
     surface. ``available`` is ``False`` when life-os isn't checked out, so the
     tile hides, exactly like the skills list.
     """
-    cfg: WebappConfig = request.app.state.webapp_config
-    life_os_dir = Path(cfg.life_os_dir)
-    available = skills_dir_for(life_os_dir).is_dir()
-
-    age_days: Optional[float] = None
-    ledger_exists = False
-    try:
-        ledger = life_os_dir / _RECAP_LEDGER_REL
-        if ledger.is_file():
-            ledger_exists = True
-            age_days = max(0.0, (time.time() - ledger.stat().st_mtime) / 86400.0)
-    except OSError:
-        pass
-
-    proposal_name: Optional[str] = None
-    try:
-        pdir = life_os_dir / _RECAP_PROPOSALS_REL
-        if pdir.is_dir():
-            names = _proposals_cache.get(
-                pdir, "*.md", lambda: sorted((p.name for p in pdir.glob("*.md")), reverse=True)
-            )
-            proposal_name = names[0] if names else None
-    except OSError:
-        pass
-
-    return {
-        "available": available,
-        "ledger_exists": ledger_exists,
-        "age_days": None if age_days is None else round(age_days, 1),
-        "staleness": _recap_staleness(age_days),
-        "proposal_pending": proposal_name is not None,
-        "proposal_name": proposal_name,
-    }
+    return read_recap_status(LifeOsLayout.from_config(request.app.state.webapp_config))
 
 
 @router.post("/api/life-os/recap/launch")

@@ -12,10 +12,10 @@ from typing import List
 
 import pytest
 
-from app.webapp.routers import life_os_files
-from src.life_os import stat_cache
-from src.life_os.layout import LifeOsLayout
-from src.life_os.stat_cache import DirListingCache
+from src.skill_repo import files as skill_files
+from src.skill_repo import stat_cache
+from src.skill_repo.roots import SkillRepo
+from src.skill_repo.stat_cache import DirListingCache
 
 
 class _Builds:
@@ -158,25 +158,25 @@ def test_walk_files_reads_an_unchanged_tree_once_and_hands_out_copies(
     (skill / "SKILL.md").write_text("s", encoding="utf-8")
     (skill / "memory" / "obs.md").write_text("o", encoding="utf-8")
     _settle(skill, skill / "memory")
-    monkeypatch.setattr(life_os_files, "_walk_cache", DirListingCache())
+    monkeypatch.setattr(skill_files, "_walk_cache", DirListingCache())
     reads: List[Path] = []
-    real = life_os_files._walk_files
+    real = skill_files._walk_files
 
     def counting(root, layout, category):
         reads.append(root)
         return real(root, layout, category)
 
-    monkeypatch.setattr(life_os_files, "_walk_files", counting)
+    monkeypatch.setattr(skill_files, "_walk_files", counting)
 
-    first = life_os_files.walk_files(skill, LifeOsLayout(engine=tmp_path), None)
+    first = skill_files.walk_files(skill, SkillRepo(engine=tmp_path), None)
     first[0]["name"] = "mutated"
-    second = life_os_files.walk_files(skill, LifeOsLayout(engine=tmp_path), None)
+    second = skill_files.walk_files(skill, SkillRepo(engine=tmp_path), None)
 
     assert len(reads) == 1
     assert [f["name"] for f in second] != [f["name"] for f in first]
     assert {f["category"] for f in second} == {"memory", "skill"}
 
     (skill / "memory" / "new.md").write_text("n", encoding="utf-8")
-    third = life_os_files.walk_files(skill, LifeOsLayout(engine=tmp_path), None)
+    third = skill_files.walk_files(skill, SkillRepo(engine=tmp_path), None)
     assert len(reads) == 2
     assert "new.md" in {f["name"] for f in third}
