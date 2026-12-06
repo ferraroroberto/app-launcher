@@ -91,6 +91,7 @@ What moves is declared in `[install.migrate]` of `.fleet.toml`. All of it is git
 | `webapp\web-push-state.json` | Web push events already sent and pushes held for quiet hours (its sidecar `web-push-state.json.lock` stays behind) |
 | `webapp\board-answer-jobs.json` | The Board answers still being applied, so a move finishes them |
 | `webapp\worktree-keeps.json` | The leftover worktrees you chose to keep |
+| `webapp\lane-pauses.json` | The Pauses sent to Board lanes, so a moved copy still shows a lane as paused |
 | `webapp\lid-keep-awake.json` | The power plan values to restore when the lid keep-awake switch goes off |
 | `webapp\spawned-apps.json` | The apps the launcher started |
 

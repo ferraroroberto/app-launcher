@@ -249,6 +249,7 @@ copy = [
   "webapp/board-digest-read.json",
   "webapp/jobs-dismissed.json",
   "webapp/ci-dismissed.json",
+  "webapp/lane-pauses.json",
   "webapp/ci-failed-seen.json",
   "webapp/machine-critical-open.json",
   "webapp/owner-check-marks.json",
