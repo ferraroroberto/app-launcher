@@ -287,6 +287,21 @@ def test_a_pause_in_the_transcript_after_the_send_is_taken(tmp_path, blocks):
     assert lane_steer.steer_taken(path, lane_steer.STEER_TEXT["pause"], SENT_AT) is True
 
 
+def _last_prompt(text) -> str:
+    return json.dumps({"type": "last-prompt", "lastPrompt": text, "sessionId": "conv-1"})
+
+
+def test_the_newest_last_prompt_decides_when_the_user_line_is_out_of_the_tail(tmp_path):
+    path = tmp_path / "convo.jsonl"
+    pause = lane_steer.STEER_TEXT["pause"]
+    path.write_text(_last_prompt(pause) + "\n", encoding="utf-8")
+    assert lane_steer.steer_taken(path, pause, SENT_AT) is True
+    # A later prompt (a Continue) is the lane's last one: the Pause is not what it holds now.
+    path.write_text(_last_prompt(pause) + "\n" + _last_prompt(lane_steer.STEER_TEXT["continue"]) + "\n",
+                    encoding="utf-8")
+    assert lane_steer.steer_taken(path, pause, SENT_AT) is False
+
+
 def test_an_older_pause_or_no_transcript_is_no_evidence(tmp_path):
     path = tmp_path / "convo.jsonl"
     path.write_text(_user_line(lane_steer.STEER_TEXT["pause"], SENT_AT - 600) + "\n", encoding="utf-8")
