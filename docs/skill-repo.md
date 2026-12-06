@@ -14,7 +14,7 @@
 | `links.py` | `is_link`, the one symlink-or-junction test every jail shares |
 | `digest.py` | `tree_digest`, so a consumer can prove its copy matches |
 
-The package imports only the standard library and itself, so a copy runs wherever it lands. `tests/unit/repo/test_skill_repo_shared.py` pins that and pins the folder's digest.
+The package imports only the standard library and itself, so a copy runs wherever it lands. `tests/unit/skill_repo/test_shared_library.py` pins that and pins the folder's digest.
 
 ## What stays per app
 
