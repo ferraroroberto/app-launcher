@@ -141,7 +141,7 @@ def lane_client(webapp_client, monkeypatch, tmp_path):
         app.state.webapp_config, chief_managed_file=str(managed))
     session = overrides["session"]
     live = {"session_id": "s1", "kind": "pty", "agent": "claude", "alive": True,
-            "project_dir": "C:/projects/repo-a", "name": "repo-a", "label": "",
+            "project_dir": "<root>/repo-a", "name": "repo-a", "label": "",
             "manual_title": "repo-a#7 Fix it"}
     session.list_sessions.return_value = [live]
     return client, session, app.state.webapp_config
@@ -225,7 +225,7 @@ def test_restart_resumes_the_same_conversation_in_the_same_folder(restart_env):
     flags = spawned[0]["flags"]
     assert "--resume conv-1" in flags and "--model" not in flags
     assert flags.endswith(f'"{lane_steer.RESTART_TEXT}"')
-    assert str(spawned[0]["project_dir"]).replace("\\", "/") == "C:/projects/repo-a"
+    assert str(spawned[0]["project_dir"]).replace("\\", "/") == "<root>/repo-a"
     session.rename.assert_called_once()
     assert session.rename.call_args.args[1:] == ("s2", "repo-a#7 Fix it")
     assert carried == [("s1", "s2", {"repo": "repo-a", "number": 7})]

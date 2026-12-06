@@ -209,19 +209,23 @@ async def _stop_and_wait(cfg: WebappConfig, sid: str) -> bool:
 
 
 async def _gone_within(port: int, sid: str, wait: float) -> bool:
+    """Whether ``sid`` is gone within ``wait`` seconds; one request's bounded wait."""
     deadline = time.monotonic() + wait
-    while True:
-        try:
-            info = await run_on(SESSION_HOST, session_client.get_session, port, sid)
-        except session_client.SessionHostError as exc:
-            if exc.status == 404:
-                return True
-            info = {"alive": True}
-        if not info.get("alive"):
+    # request-budget-exempt: a bounded wait (at most STOP_WAIT_S + KILL_WAIT_S) inside one owner-tapped Restart, never a background loop.
+    while time.monotonic() < deadline:
+        if await _gone(port, sid):
             return True
-        if time.monotonic() >= deadline:
-            return False
         await asyncio.sleep(STOP_POLL_S)
+    return await _gone(port, sid)
+
+
+async def _gone(port: int, sid: str) -> bool:
+    """The host dropped ``sid`` (a 404) or lists it as no longer alive."""
+    try:
+        info = await run_on(SESSION_HOST, session_client.get_session, port, sid)
+    except session_client.SessionHostError as exc:
+        return exc.status == 404
+    return not info.get("alive")
 
 
 def _managed_row(path: Path, sid: str) -> Optional[Dict[str, Any]]:

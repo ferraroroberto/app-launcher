@@ -502,6 +502,16 @@ export function endDrawerRender(openItem) {
 // `lane` and `pause` ({state, reason}). Nothing here ever resends: a failed
 // or unconfirmed send stays on the card until the owner taps again.
 
+// A remembered Pause's states, as src/board/lane_steer.py names them: sent,
+// then paused once the lane's turn ends; an unconfirmed or failed send keeps
+// its delivery word instead.
+const PauseState = Object.freeze({
+  SENT: 'sent',
+  PAUSED: 'paused',
+  UNCONFIRMED: 'unconfirmed',
+  FAILED: 'failed',
+});
+
 // A remembered Pause, by its state: the card chip and the drawer's line.
 const PAUSE_WORDS = {
   sent: { chip: 'pause sent', tone: 'accent', line: 'Pause sent. The lane stops at the end of its turn.' },
@@ -517,7 +527,7 @@ function pauseOf(card) {
 // A Pause that never left is offered again; any other is answered by Continue.
 function offersContinue(card) {
   const pause = pauseOf(card);
-  return !!pause && pause.state !== 'failed';
+  return !!pause && pause.state !== PauseState.FAILED;
 }
 
 export function steerChip(card) {
@@ -530,7 +540,7 @@ function steerLine(card) {
   const pause = pauseOf(card);
   const words = pause && PAUSE_WORDS[pause.state];
   if (!words) return '';
-  return pause.reason && pause.state !== 'sent' && pause.state !== 'paused'
+  return pause.reason && pause.state !== PauseState.SENT && pause.state !== PauseState.PAUSED
     ? words.line + ': ' + pause.reason
     : words.line;
 }
@@ -568,9 +578,10 @@ async function sendSteer(card, action) {
   // Shown at once, ahead of the poll that confirms it.
   const steer = card.steer || {};
   if (action === 'pause') {
-    const state = body.delivery === 'failed' || body.delivery === 'unconfirmed' ? body.delivery : 'sent';
+    const state = body.delivery === PauseState.FAILED || body.delivery === PauseState.UNCONFIRMED
+      ? body.delivery : PauseState.SENT;
     steer.pause = { state: state, reason: body.reason || '' };
-  } else if (body.delivery !== 'failed') {
+  } else if (body.delivery !== PauseState.FAILED) {
     steer.pause = null;
   }
   return body;

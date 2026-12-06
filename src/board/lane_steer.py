@@ -92,6 +92,7 @@ def delivery_of(verdict: Mapping[str, Any]) -> str:
     submit_state = str(verdict.get("submit_state") or "")
     if submit_state == "confirmed":
         return DELIVERED
+    # state-literal-exempt: the session-host's own submit verdict, translated here and never stored
     if submit_state == "pending":
         return PENDING
     if submit_state == "not_submitted":
