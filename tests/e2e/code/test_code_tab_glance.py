@@ -117,3 +117,39 @@ def test_header_exceptions_and_a_stopped_chief_row_fit_at_390px(
       return parts.filter(p => p.scrollWidth > p.clientWidth).map(p => p.textContent);
     }""")
     assert cut == [], f"the stopped chief row cuts {cut} at 390px"
+
+    # The Projects launch toolbar on the same page: one font size across the
+    # picker, the switch labels and both buttons; Sync all on Refresh's
+    # surface at the 44px floor; a long name ends in an ellipsis in the combo
+    # instead of pushing the buttons onto a row of their own.
+    authed_page.locator("details.projects-card").evaluate("el => { el.open = true; }")
+    trigger = authed_page.locator("#codingLaunchToolbar .model-combo-trigger")
+    refresh = authed_page.locator("#gitRefreshBtn")
+    sync = authed_page.locator("#gitSyncAllBtn")
+    expect(sync).to_be_visible()
+    look = """el => {
+      const s = getComputedStyle(el), r = el.getBoundingClientRect();
+      return { size: s.fontSize, bg: s.backgroundColor, border: s.borderTopColor,
+               radius: s.borderTopLeftRadius, h: r.height, w: r.width, y: r.y };
+    }"""
+    for theme in ("light", "dark"):
+        authed_page.emulate_media(color_scheme=theme)
+        authed_page.evaluate("t => { document.documentElement.dataset.theme = t; }", theme)
+        sizes = {
+            name: loc.evaluate(look)["size"] for name, loc in (
+                ("picker", trigger),
+                ("switch", authed_page.locator("#codingLaunchToolbar .launch-switch-label").first),
+                ("refresh", refresh), ("sync", sync))
+        }
+        assert len(set(sizes.values())) == 1, f"{theme}: the toolbar mixes sizes {sizes}"
+        r, s = refresh.evaluate(look), sync.evaluate(look)
+        for key in ("bg", "border", "radius", "h"):
+            assert s[key] == r[key], f"{theme}: Sync all's {key} differs from Refresh: {s} vs {r}"
+        # 44px across; the surface's ::before adds the other 8px vertically.
+        assert s["w"] >= 44 and s["h"] + 8 >= 44, f"{theme}: Sync all's target is {s}"
+
+    trigger.evaluate("el => { el.textContent = 'An exceedingly long preset name that cannot fit one phone row'; }")
+    state = trigger.evaluate("""el => ({ overflow: getComputedStyle(el).textOverflow,
+      clipped: el.scrollWidth > el.clientWidth })""")
+    assert state == {"overflow": "ellipsis", "clipped": True}, state
+    assert sync.evaluate(look)["y"] == trigger.evaluate(look)["y"], "the buttons wrapped off the model row"

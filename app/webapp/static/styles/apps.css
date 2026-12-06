@@ -202,8 +202,16 @@
 /* The Projects toolbar is the launch toolbar alone; the git refresh rides
    its model row as the trailing control. */
 .projects-toolbar .launch-toolbar-slot { flex: 1; min-width: 0; }
-.projects-toolbar .git-refresh-btn { --icon-btn-box: var(--control-h); }
 .git-toolbar-actions { display: inline-flex; gap: 8px; }
+/* Sync all is Refresh's button surface with the glyph alone, at the 44px
+   floor across so the two sit as one pair. */
+.git-sync-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--hit-min);
+  padding: 0;
+}
 
 /* Sync all's report: a summary line, then one line per repo, its outcome as a
    chip; a failure's error wraps onto its own line below the name. */
@@ -254,6 +262,24 @@
   cursor: pointer;
   user-select: none;
 }
+/* One size across the toolbar: the picker (trigger and its options) reads at
+   the switch labels' and buttons' --font-label, not the combo's caption size.
+   A long name ends in an ellipsis inside the combo rather than pushing the
+   row wider. */
+.launch-toolbar .model-combo { min-width: 0; max-width: 100%; }
+/* The head holds only the combo and its trailing control: it shrinks the
+   combo (and its ellipsis) instead of wrapping the control onto a row of
+   its own. */
+.launch-toolbar-head { flex-wrap: nowrap; }
+.launch-toolbar-trailing { flex: none; }
+.launch-toolbar .model-combo-trigger {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: var(--font-label);
+}
+.launch-toolbar .model-combo-menu button:not(.toggle) { font-size: var(--font-label); }
 /* The switches in the combo's menu (launch-toolbar.js `switchesInMenu`): under the model list
    on a hairline, one 44px row each with the
    word left and the track right, then a muted help line. */
