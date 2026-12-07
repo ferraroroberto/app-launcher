@@ -69,7 +69,7 @@ from app.webapp.chief_fallback import managed_sids
 from app.webapp.hot_poll import BuildSteps, hot_poll, session_poll
 from app.webapp.quota_cache import rate_limits_cache, read_quota_lines
 from app.webapp.route_pools import BOARD_FILES, OUTBOUND, SESSION_HOST, run_on
-from app.webapp.routers import board_chief, board_lane, board_owner
+from app.webapp.routers import board_chief, board_lane, board_owner, board_playbooks
 from app.webapp.routers._helpers import (
     attach_provider_web_urls,
     audit_session_start_and_maybe_mirror,
@@ -118,6 +118,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 router.include_router(board_chief.router)
 router.include_router(board_owner.router)
+router.include_router(board_playbooks.router)
 router.include_router(board_lane.router)
 
 _quota_refresh_gate = quota_usage.RefreshGate()
@@ -736,6 +737,8 @@ async def start_issue(request: Request) -> Dict[str, Any]:
     ``--brief <path>``, so the invariant above still holds. Absent (or
     ``null``) → the prompt is byte-identical to a brief-less start; empty or
     oversize → 400.
+    A ``playbook`` id pre-fills the brief from that playbook
+    (:mod:`src.chief.playbooks`); a ``brief`` beside it is the owner's edit and wins.
 
     The optional ``effort`` overrides the saved per-model effort for this
     launch (:func:`_launch_flags`); the response echoes it only when applied.
@@ -751,7 +754,7 @@ async def start_issue(request: Request) -> Dict[str, Any]:
     cols = safe_int(body, "cols", 120)
     title = str(body.get("title") or "").strip()
     model = str(body.get("model") or "").strip().lower()
-    brief = _validated_brief(body)
+    brief, playbook_id = await board_playbooks.resolve_brief(body)
     entry = _resolve_repo_entry(cfg, repo)
     switch = await _auto_switch(cfg, model, Path(entry.project_dir))
     agent, base_flags, effort = _launch_flags(cfg, body, model, switch)
@@ -776,6 +779,8 @@ async def start_issue(request: Request) -> Dict[str, Any]:
         if brief_path is not None:
             await run_on(BOARD_FILES, dispatch_brief.discard_brief, brief_path)
         raise
+    if brief is not None:
+        await run_on(BOARD_FILES, board_playbooks.remember_brief, entry.name, number, brief, playbook_id)
     chief_dispatch = await board_chief._mark_chief_managed(
         cfg, request, sid, entry.name, number)
     await audit_session_start_and_maybe_mirror(
@@ -785,6 +790,16 @@ async def start_issue(request: Request) -> Dict[str, Any]:
         brief_chars=len(brief) if brief is not None else None,
         mirror=_opens_pc_window(chief_dispatch, body), chief_dispatch=chief_dispatch,
     )
+    await _name_launched_session(cfg, sid, entry.name, number, title, chief_dispatch, switch)
+    applied = applied_effort(agent, base_flags, effort)
+    return {"launched": prompt, "repo": entry.name, "session": session,
+            "auto_switch": switch.payload(model), **({"effort": applied} if applied else {})}
+
+
+async def _name_launched_session(
+    cfg: WebappConfig, sid: Optional[str], repo_name: str, number: int, title: str,
+    chief_dispatch: bool, switch: auto_switch.SwitchDecision,
+) -> None:
     # Auto-name the session after the issue title: a Board-started
     # session is then recognizable in the Coding tab immediately, instead of
     # inheriting the first-prompt/OSC-derived default. Reuses the manual
@@ -800,14 +815,11 @@ async def start_issue(request: Request) -> Dict[str, Any]:
     # It is named `<repo>#<N> <issue title>` instead, through the same
     # rename; the host keeps `manual_title` apart from the captured prompt
     # title, so the name survives the capture. Manual starts keep `title`.
-    name = _dispatch_session_name(entry.name, number, title) if chief_dispatch else title
+    name = _dispatch_session_name(repo_name, number, title) if chief_dispatch else title
     if switch.outcome == "switched":
-        name = f"{name or entry.name} · Grok fallback"
+        name = f"{name or repo_name} · Grok fallback"
     if sid and name:
         await _auto_name_session(cfg, sid, name)
-    applied = applied_effort(agent, base_flags, effort)
-    return {"launched": prompt, "repo": entry.name, "session": session,
-            "auto_switch": switch.payload(model), **({"effort": applied} if applied else {})}
 
 
 def _launch_flags(
@@ -860,16 +872,6 @@ def _requested_effort(body: Dict[str, Any]) -> Optional[str]:
     if not isinstance(effort, str):
         raise HTTPException(status_code=400, detail="effort must be a string")
     return effort.strip().lower()
-
-
-def _validated_brief(body: Dict[str, Any]) -> Optional[str]:
-    """The body's dispatch brief, ``None`` when absent; 400 when invalid."""
-    if body.get("brief") is None:
-        return None
-    try:
-        return dispatch_brief.validate_brief(body.get("brief"))
-    except dispatch_brief.BriefError as exc:
-        raise HTTPException(status_code=400, detail=str(exc))
 
 
 def _issue_number(body: Dict[str, Any]) -> int:

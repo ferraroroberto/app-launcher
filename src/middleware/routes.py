@@ -250,6 +250,13 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "Board drill-down (#301): issue-start spawns a coding session.",
     ),
     (
+        lambda p: p.startswith("/api/board/playbooks/"),
+        "passkey",
+        "Board playbooks: a saved lane brief's text (scope, queue, constraints) "
+        "and its save, rename, edit and delete. The list at /api/board/playbooks "
+        "carries no text and stays token-only for the Board's poll.",
+    ),
+    (
         lambda p: p == "/api/board/answers" or p.startswith("/api/board/answers/"),
         "passkey",
         "Board answers: removes labels and posts comments on GitHub with "

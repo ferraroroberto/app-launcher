@@ -1,0 +1,8 @@
+/* The Board's Playbooks card and the Start-with-playbook sheet
+   (board/playbooks/playbooks.js). The card's rows are the shared action-row, as every
+   Board row; the sheet reuses the idea sheet's field styles (board-ideas.css). */
+
+.board-playbooks[hidden] { display: none; }
+.board-playbooks-list { list-style: none; margin: 0; padding: 0; }
+.playbook-start-body { display: flex; flex-direction: column; gap: 6px; }
+.playbook-start-body p { margin: 0; }

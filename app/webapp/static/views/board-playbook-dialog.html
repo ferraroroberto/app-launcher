@@ -1,0 +1,23 @@
+    <!-- Start an issue with a saved playbook (board/playbooks/playbooks.js): the chosen
+         playbook's brief is pre-filled to edit for this issue, then Start
+         launches the lane with it. One primary action, as every sheet. -->
+    <dialog id="playbookStartDialog" class="detail-dialog playbook-start-dialog" data-surface="board.playbook-start" data-track-view="sheet.board-playbook-start" aria-labelledby="playbookStartTitle">
+      <div class="detail-card">
+        <div class="detail-header">
+          <h2 id="playbookStartTitle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book-open"></use></svg> <span>Start with a playbook</span></h2>
+          <button data-track="playbook-start.close" type="button" id="playbookStartClose" class="icon-button detail-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="playbook-start-body">
+          <p id="playbookStartIssue" class="muted small"></p>
+          <label class="idea-sheet-overline" for="playbookStartSelect">Playbook</label>
+          <select id="playbookStartSelect" data-track="playbook-start.pick" class="select-native idea-sheet-repo"></select>
+          <label class="idea-sheet-overline" for="playbookStartText">Brief, edit it for this issue</label>
+          <textarea id="playbookStartText" data-track="playbook-start.text" class="idea-sheet-prompt" rows="10" spellcheck="true"></textarea>
+        </div>
+        <div class="detail-actions">
+          <button data-track="playbook-start.go" type="button" id="playbookStartGo" class="button-primary detail-save-btn" disabled>Start</button>
+        </div>
+      </div>
+    </dialog>

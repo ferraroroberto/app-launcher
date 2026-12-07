@@ -816,7 +816,10 @@ time_budget_s         = 1200
 # 2026-12-06: 676 -> 677, one node (chromium) for tests/e2e/board/test_board_lane_steer.py: the drawer's steer row walks
 # pause sent, pause failed, the Restart confirm and a detached session in one test; every state needs its own steer
 # block on the card and a steer route answering, which no existing drawer test serves. It measures no layout.
-test_budget = 677
+# 2026-12-07: 677 -> 678, one node (chromium) for tests/e2e/board/test_board_playbooks.py: one walk saves a Done row's
+# brief, lists it, starts a backlog issue from it and renames and deletes it; each step needs the playbook routes
+# answering and a Done and a Backlog card on one board, which no existing Board test serves. It measures no layout.
+test_budget = 678
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
