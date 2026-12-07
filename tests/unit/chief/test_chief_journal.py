@@ -67,9 +67,23 @@ def test_fields_are_cut_down_and_a_refless_entry_has_no_link(tmp_path):
     })
     out = chief_journal.read_journal(_write(tmp_path / "j.jsonl", raw), "me")
     entry = out["entries"][0]
-    assert set(entry) == {"ts", "kind", "ref", "text", "ref_url", "new"}
+    assert set(entry) == {"ts", "kind", "ref", "text", "actor", "ref_url", "new"}
     assert len(entry["text"]) == chief_journal.MAX_TEXT
     assert entry["ref_url"] == ""
+
+
+def test_actor_is_kept_and_other_unknown_fields_are_dropped(tmp_path):
+    def raw(actor):
+        entry = {"ts": "2026-11-14T09:00:00Z", "kind": "note", "text": "t", "extra": "x"}
+        if actor is not None:
+            entry["actor"] = actor
+        return json.dumps(entry)
+
+    lines = [raw("autopilot"), raw(None), raw(7), raw("Not A Word")]
+    out = chief_journal.read_journal(_write(tmp_path / "j.jsonl", *lines), "")
+    # Newest first with equal stamps keeps the later write first.
+    assert [e["actor"] for e in out["entries"]] == ["", "", "", "autopilot"]
+    assert all("extra" not in e for e in out["entries"])
 
 
 def test_new_entries_are_those_after_the_last_look(tmp_path):

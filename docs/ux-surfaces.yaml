@@ -1197,6 +1197,16 @@ surfaces:
       - the card appears when something happened since the Board was last looked at
     holds:
       - a short journal of what changed
+      - "an auto chip on an entry the launcher's autopilot wrote, auto · dry run on one that only says what it would do"
+
+  - id: board.journal-auto
+    area: board
+    title: Since you last looked, autopilot entry
+    root:
+      none: a chip drawn inside a Since you last looked row.
+    states:
+      - an entry the autopilot wrote wears an auto chip beside its kind chip; the chief's own entries wear none
+      - "a note starting with would: is a dry run and its chip says so"
 
   - id: board.chief-plan
     area: board

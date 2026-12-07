@@ -37,6 +37,14 @@ let paintedSig = '';
 
 function card() { return document.getElementById('boardJournal'); }
 
+// An entry the launcher's autopilot wrote carries an `auto` chip; a note that
+// starts with `would:` is a dry run, which the chip says too.
+function autoChips(entry) {
+  if (entry.actor !== 'autopilot') return [];
+  const dry = entry.kind === 'note' && /^would:/i.test(entry.text || '');
+  return [chip(dry ? 'auto · dry run' : 'auto', 'neutral', 'board-journal-auto')];
+}
+
 function journalRow(entry) {
   const open = entry.ref_url
     ? function () { window.open(entry.ref_url, '_blank', 'noopener'); }
@@ -46,7 +54,8 @@ function journalRow(entry) {
     title: entry.text || entry.ref || entry.kind,
     meta: entry.ref || '',
     tail: agoText(entry.ts),
-    chips: [chip(entry.kind, KIND_TONES[entry.kind] || 'neutral', 'board-journal-kind')],
+    chips: [chip(entry.kind, KIND_TONES[entry.kind] || 'neutral', 'board-journal-kind')]
+      .concat(autoChips(entry)),
     label: 'Open ' + (entry.ref || 'the entry') + ' on GitHub',
     onMain: open,
     inert: !open,
