@@ -6,10 +6,10 @@
  * supervisor never restarts it, because that ends every live session.
  */
 
-import { actionRow } from '../action-rows.js';
-import { chip } from '../glance.js';
-import { icon } from '../_vendored/icons/icons.js';
-import { copyText } from '../apps/apps-listeners.js';
+import { actionRow } from '../../action-rows.js';
+import { chip } from '../../glance.js';
+import { icon } from '../../_vendored/icons/icons.js';
+import { copyText } from '../../apps/apps-listeners.js';
 
 const PART_CHIPS = {
   flagged: ['needs you', 'danger'],

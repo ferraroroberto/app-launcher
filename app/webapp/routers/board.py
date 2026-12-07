@@ -207,20 +207,8 @@ async def get_board(request: Request) -> Dict[str, Any]:
         view_refresh.on_view(request.app.state, cfg)
     poll = hot_poll(request.app.state, "GET /api/board")
     payload = await poll.get(functools.partial(_build_board_payload, cfg))
-    # The supervisor's rows are read live, outside the cached build, and lead
-    # the PRs and jobs card: a flagged part waits on the owner. The cached
-    # payload is shared between polls, so it is copied, never changed.
-    snap = getattr(request.app.state, "supervisor", None)
-    columns = dict(payload["columns"])
-    columns["other"] = supervisor.board_cards(snap) + list(columns.get("other") or [])
-    return {
-        **payload,
-        "columns": columns,
-        # ``available: false``: the parts were not read, which is not "all fine".
-        "supervisor": supervisor.section(snap),
-        # What Copy puts in place of an owner step's ``<root>``; null is unknown.
-        "fleet_root": owner_checks.fleet_root(cfg.projects_dir),
-    }
+    # fleet_root: what Copy puts in place of an owner step's ``<root>``; null is unknown.
+    return supervisor.with_parts(payload, request.app.state, fleet_root=owner_checks.fleet_root(cfg.projects_dir))
 
 
 # How far back "Show earlier" reaches: a week of catching up, one ``gh`` search per day.

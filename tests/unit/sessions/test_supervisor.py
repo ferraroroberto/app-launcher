@@ -14,6 +14,12 @@ from app.webapp import supervisor
 from src.supervisor import DOWN, OK, UNKNOWN, Probe, incidents, parts
 from src.supervisor.engine import DOWN_GRACE_SECONDS, Engine, Part
 
+@pytest.fixture(autouse=True)
+def _isolated_incidents(monkeypatch, tmp_path):
+    """Never the live open-incidents file."""
+    monkeypatch.setattr(incidents, "STATE_FILE", tmp_path / "supervisor-open.json")
+
+
 T0 = 1_000_000.0
 LATER = T0 + DOWN_GRACE_SECONDS + 1
 

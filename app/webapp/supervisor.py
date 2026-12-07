@@ -134,6 +134,17 @@ def section(snapshot: Optional[Snapshot]) -> Dict[str, Any]:
     ]}
 
 
+def with_parts(payload: Dict[str, Any], app_state: Any, **extra: Any) -> Dict[str, Any]:
+    """The Board payload plus ``extra``, with the supervisor's rows leading PRs
+    and jobs and its ``supervisor`` section. They are read live, outside the
+    Board's cached build; that payload is shared between polls, so it is
+    copied, never changed."""
+    snapshot = getattr(app_state, "supervisor", None)
+    columns = dict(payload["columns"])
+    columns["other"] = board_cards(snapshot) + list(columns.get("other") or [])
+    return {**payload, **extra, "columns": columns, "supervisor": section(snapshot)}
+
+
 async def tick_forever(
     app: Any, owns_listener: Callable[[int], Awaitable[bool]]
 ) -> None:
