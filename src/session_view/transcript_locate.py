@@ -26,6 +26,8 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from src._log_once import log_once
 from src.board.transcript import _read_tail_bytes, strip_status_glyph
 from src.session_view import copilot_reopen
+from src.session_view.directory_names import normalize_dir as _normalize_dir
+from src.session_view.directory_names import same_directory
 
 logger = logging.getLogger(__name__)
 
@@ -721,12 +723,13 @@ def _claude_bridge_transcript(session: Dict[str, Any]) -> Optional[Path]:
         return None
     record = named[0]
     conversation = str(record.get("sessionId") or "")
-    if (
-        _normalize_dir(record.get("cwd")) != _normalize_dir(project_dir)
-        or not _CLAUDE_CONVERSATION_ID_RE.match(conversation)
-    ):
+    record_dir = str(record.get("cwd") or "")
+    if not _CLAUDE_CONVERSATION_ID_RE.match(conversation) or not same_directory(record_dir, project_dir):
         return None
-    for folder in _claude_project_folders(project_dir) or ():
+    # The registry may spell the folder differently from the session-host (a
+    # junction and its target), and Claude Code files the conversation under
+    # the spelling it ran in, so both spellings' folders are searched.
+    for folder in (_claude_project_folders(project_dir) or []) + (_claude_project_folders(record_dir) or []):
         path = folder / f"{conversation.lower()}.jsonl"
         if path.is_file():
             return path
@@ -888,10 +891,6 @@ def _codex_cwd(path: Path) -> str:
     except (UnicodeDecodeError, ValueError):
         return ""
     return _normalize_dir(value)
-
-
-def _normalize_dir(raw: Any) -> str:
-    return str(raw or "").replace("\\", "/").rstrip("/").lower()
 
 
 def _read_tail(path: Path, n_bytes: int) -> str:
