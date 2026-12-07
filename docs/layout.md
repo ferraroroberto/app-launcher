@@ -32,12 +32,12 @@ app-launcher/
 │           ├── changes/       # Show changes and Changed files: the overlay, a diff, a file's view and its token colours
 │           ├── chat/          # the session overlay's Chat pane: session-transcript.js, the entry renderer and its parts, the decision and resume cards
 │           ├── jobs/          # Jobs tab modules beside jobs.js: a job row, a Recent runs row, the agenda, the job dialog
-│           ├── life-os/       # Life OS tab modules beside life-os.js: conversations, the doc browser, the conversation viewer
+│           ├── life-os/       # Life OS tab modules beside life-os.js: conversations, the doc browser, the conversation viewer, the skill source cards and their launch sheet (skill-sources.js)
 │           ├── snapshot/      # the session ⋮ menus' Download snapshot: the sheet, the transcript read, the one-file HTML page and its pure helpers
 │           ├── screen/        # the Screen view: the socket and lifecycle (screen-view.js), control, keys, quality, and their pure helpers
 │           ├── shared/        # modules several views import: the model picker, session-kind predicates, number/date formatting, the launch-size contract, the Mermaid diagram renderer (mermaid-render.js), the build readout's restart wiring (build-restart.js)
 │           ├── push/          # the push service worker (push-sw.js), served at /push-sw.js by routers/web_push/
-│           ├── settings/      # Settings sheets and cards: launch defaults, API tokens, Telegram, the context filter, fleet scope, inspiration sources, the Documents group and its reading sheet
+│           ├── settings/      # Settings sheets and cards: launch defaults, API tokens, Telegram, the context filter, fleet scope, inspiration sources, the Documents group and its reading sheet, the Skill sources list (skill-sources-settings.js)
 │           ├── terminal/      # the Terminal pane's modules beside terminal.js: bar, composer bytes, socket, sizing, keys, mirror, read-aloud, theme, touch
 │           └── styles/        # the app's own CSS: base.css (tokens, tabs, shell) + one file per view, linked in cascade order
 │
@@ -118,7 +118,7 @@ app-launcher/
 │   ├── transcript_flavors/     # per-harness transcript-line grammars (claude/codex/grok/pi/antigravity/copilot)
 │   ├── desktop/                # the Screen view's PC side: capture, input, cursor, clipboard, browser, session kind (Console or Remote Desktop), the lid close action (lid_keep_awake.py), the Prevent lock nudge (prevent_lock.py)
 │   ├── worktrees/              # leftover lane worktrees: contract.py (fleet-config's sweep + safe remover), facts.py, service.py (passes, Keep, Remove)
-│   ├── life_os/                # Life OS: capture, history, title, the delete routine, the index, zombie sweep + backup, the relay registry, the calendar grant Settings reads (google_calendar.py)
+│   ├── life_os/                # Life OS: capture, history, title, the delete routine, the index, zombie sweep + backup, the relay registry, the calendar grant Settings reads (google_calendar.py), the skill sources beside Life OS and their launch arguments (skill_sources.py)
 │   ├── skill_repo/             # the skill-repo library shared byte for byte with the other launchers (docs/skill-repo.md): roots + path jail, recap status, file listing + rename rules, the stat-keyed directory listing cache, the history-source registry
 │   ├── progress/               # fleet progress: totals.py caches daily GitHub totals per repo (lines, PRs merged, issues opened/closed)
 │   │                           #   in webapp/progress-totals.json; snapshot() reads it with no GitHub call, refresh() is explicit;
