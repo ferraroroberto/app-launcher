@@ -546,8 +546,8 @@ surfaces:
       - Session menu › Changed files
       - Board › Leftover worktrees › See changes
     holds:
-      - a bar with the title, Refresh and Close, and on a project with changes a Discard all kebab
-      - a search field
+      - a bar with the title, a kebab (Re-read, a type filter, and on a project Discard all) and Close
+      - a search field over a long session list
       - the changed and untracked files with A, M and D badges and added and removed counts
       - on a project, a kebab at the end of each file row
       - each file opens into its diff, with a switch between the diff and the whole file
@@ -561,7 +561,7 @@ surfaces:
         via: file kebab
       - to: code.changes-row-menu
         via: project file row kebab
-      - to: code.changes-discard-all-menu
+      - to: code.changes-bar-menu
         via: bar kebab
 
   - id: code.changes-row-menu
@@ -577,15 +577,19 @@ surfaces:
       - to: chrome.confirm
         via: Discard changes or Delete file
 
-  - id: code.changes-discard-all-menu
+  - id: code.changes-bar-menu
     area: code
-    title: Discard all menu
+    title: Changed files bar menu
     root: data-surface
     reach:
-      - the kebab in the bar of a project's Show changes, while it lists files
+      - the kebab in the bar of the Changed files overlay, on a session or a project
     holds:
-      - Discard tracked changes, shown when there are untracked files too
-      - Discard all, untracked files included
+      - Re-read the transcript, or the working tree
+      - a single choice of type, All files (the start), New only, Modified only or Deleted only; it narrows the list with the search field and the summary reads "M of N files"
+      - on a project, Discard tracked changes, shown when there are untracked files too, and Discard all, untracked files included
+    states:
+      - the type choice resets when the overlay opens and survives a re-read
+      - a type with no files shows the no-match block with a way back
     links:
       - to: chrome.confirm
         via: a Discard all choice
