@@ -953,7 +953,10 @@ flowchart LR
 - **Holds:**
   - the file's name and the file rendered without scripts, or an image
   - a Download button
-- **Does:** the phone's back gesture closes the viewer instead of leaving the app
+  - Copy buttons for a text file (Copy raw and Copy rendered for Markdown, one Copy for HTML or plain text)
+- **Does:**
+  - the phone's back gesture closes the viewer instead of leaving the app
+  - a copy puts the file's source (or the rendered Markdown, as rich text where the clipboard allows) on the clipboard and says Copied, or says why it could not
 - **States:** a note says it is shown without scripts
 
 ### `readback.summary-modal` Reply summary

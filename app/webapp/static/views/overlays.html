@@ -195,7 +195,7 @@
 
   <!-- HTML viewer: a sent HTML document at full size, a sheet on the phone and
        a large dialog on desktop. Header ✕ plus one full-width Download (modal
-       contract). lightbox.js puts a fresh frame in the body on each open (an
+       contract), with tint-tier copy buttons above it for a text file. lightbox.js puts a fresh frame in the body on each open (an
        empty sandbox: an opaque origin, no script) and owns Esc, the backdrop
        and the back gesture. -->
   <dialog id="htmlViewer" class="detail-dialog html-viewer" data-surface="chat.html-viewer" data-track-view="sheet.html-viewer" aria-labelledby="htmlViewerTitle">
@@ -209,6 +209,11 @@
       <div id="htmlViewerBody" class="html-viewer-body"></div>
       <p id="htmlViewerNote" class="html-viewer-note">Shown without scripts.</p>
       <div class="detail-actions">
+        <div id="htmlViewerToast" class="sheet-toast" role="status" aria-live="polite" hidden></div>
+        <div id="htmlViewerCopyRow" class="html-viewer-copy-row" hidden>
+          <button data-track="html-viewer.copy" type="button" id="htmlViewerCopy" class="button-tint detail-save-btn" disabled><span id="htmlViewerCopyLabel">Copy</span></button>
+          <button data-track="html-viewer.copy-rendered" type="button" id="htmlViewerCopyRendered" class="button-tint detail-save-btn" disabled hidden>Copy rendered</button>
+        </div>
         <a id="htmlViewerDownload" class="button-primary detail-save-btn"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-download"></use></svg> Download</a>
       </div>
     </div>

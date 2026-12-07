@@ -264,6 +264,25 @@ export async function writeClipboard(text, opts) {
   }
 }
 
+// Rich text for a paste target that keeps formatting (a mail or notes app),
+// with the plain text beside it for one that does not. A browser without
+// ClipboardItem, or one that refuses the rich write, gets the plain text
+// through `writeClipboard` instead; both start inside the tap, before any await.
+export async function writeClipboardRich(html, text, opts) {
+  if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+    try {
+      await navigator.clipboard.write([new window.ClipboardItem({
+        'text/html': new Blob([html], { type: 'text/html' }),
+        'text/plain': new Blob([text], { type: 'text/plain' }),
+      })]);
+      return;
+    } catch (exc) {
+      // Falls through to the plain write below.
+    }
+  }
+  await writeClipboard(text, opts);
+}
+
 // The fallback textarea lives inside the open modal <dialog> when there is
 // one: the rest of the page is inert while a modal is open, so a node on
 // <body> could never take focus.

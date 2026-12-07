@@ -13,6 +13,7 @@
  */
 
 import { els } from './state.js';
+import { apiFailToast, toast, writeClipboard, writeClipboardRich } from './api.js';
 import { icon } from './_vendored/icons/icons.js';
 import { renderMarkdown } from './markdown.js';
 import { renderMermaidIn } from './shared/mermaid-render.js';
@@ -143,6 +144,9 @@ export async function fillMarkdownCard(card, got, name) {
 let viewerReturn = null;
 let viewerPushed = false;
 let viewerOwnUrl = null;
+// What the copy buttons put on the clipboard: the file's source text, and the
+// rendered Markdown box when the file is Markdown. Null until the text is in.
+let viewerCopy = null;
 
 // The viewer's body for a document: a frame carrying its srcdoc (HTML), or the
 // renderer's escaped output in a scrolling box (Markdown).
@@ -163,10 +167,54 @@ export function openImageViewer(name, got, returnTo) {
   openHtmlViewer(name, got, returnTo, 'image');
 }
 
-function openHtmlViewer(name, got, returnTo, kind) {
+// The copy buttons for a document: Copy raw + Copy rendered for Markdown, one
+// Copy for anything else, none for an image. They stay disabled until the
+// text is in. `source` is a text file's own text when the viewer shows it as
+// a Markdown listing, so Copy gives the file and not the listing.
+function setCopyButtons(kind, source) {
+  const rendered = kind === 'markdown' && source === undefined;
+  viewerCopy = null;
+  els.htmlViewerCopyRow.hidden = kind === 'image';
+  els.htmlViewerCopy.disabled = true;
+  els.htmlViewerCopyLabel.textContent = rendered ? 'Copy raw' : 'Copy';
+  els.htmlViewerCopyRendered.hidden = !rendered;
+  els.htmlViewerCopyRendered.disabled = true;
+}
+
+function enableCopy(text, source, node, kind) {
+  const rendered = kind === 'markdown' && source === undefined;
+  viewerCopy = { raw: source === undefined ? text : source, node: rendered ? node : null };
+  els.htmlViewerCopy.disabled = false;
+  els.htmlViewerCopyRendered.disabled = !rendered;
+}
+
+// A tap's write: the clipboard call starts inside the handler (iOS refuses it
+// anywhere else) and the toast sits in the dialog, above the page's own.
+function copyViewer(rendered) {
+  const held = viewerCopy;
+  if (!held) return;
+  const opts = { host: els.htmlViewerToast };
+  let write;
+  if (rendered && held.node) {
+    // The live box's text keeps its line breaks; the markup is the sanitised
+    // renderer output, minus any diagram's drawing.
+    const copy = held.node.cloneNode(true);
+    copy.querySelectorAll('svg').forEach(function (n) { n.remove(); });
+    write = writeClipboardRich(copy.innerHTML, held.node.innerText, { host: els.htmlViewerCopy });
+  } else {
+    write = writeClipboard(held.raw, { host: els.htmlViewerCopy });
+  }
+  write.then(
+    function () { toast('Copied', 'good', Object.assign({ icon: 'copy' }, opts)); },
+    function (exc) { apiFailToast('Copy failed', exc, opts); }
+  );
+}
+
+function openHtmlViewer(name, got, returnTo, kind, source) {
   const dlg = els.htmlViewer;
   if (!dlg || dlg.open) return;
   viewerReturn = returnTo;
+  setCopyButtons(kind, source);
   els.htmlViewerName.textContent = name;
   els.htmlViewerDownload.href = got.objectUrl;
   els.htmlViewerDownload.download = name;
@@ -194,20 +242,25 @@ function openHtmlViewer(name, got, returnTo, kind) {
     // Same renderer as the Documents sheet; a Markdown file's Mermaid fences
     // become diagrams once the box is in the page.
     if (kind === 'markdown') renderMermaidIn(node);
+    enableCopy(text, source, node, kind);
   });
 }
 
 // Preview a file's text in the viewer: `kind` is 'html' or 'markdown'. The
 // download is the source as octet-stream, so it saves rather than renders.
-export function openTextPreview(name, text, kind, returnTo) {
+// A caller showing a file as a Markdown listing passes the file's own text as
+// `source`, which Copy then gives instead of the listing.
+export function openTextPreview(name, text, kind, returnTo, source) {
   if (!els.htmlViewer || els.htmlViewer.open) return;
   const blob = new Blob([text], { type: 'application/octet-stream' });
   viewerOwnUrl = URL.createObjectURL(blob);
-  openHtmlViewer(name, { blob: blob, objectUrl: viewerOwnUrl }, returnTo, kind);
+  openHtmlViewer(name, { blob: blob, objectUrl: viewerOwnUrl }, returnTo, kind, source);
 }
 
 function onViewerClosed() {
   els.htmlViewerBody.replaceChildren();
+  viewerCopy = null;
+  els.htmlViewerToast.hidden = true;
   els.htmlViewerDownload.removeAttribute('href');
   if (viewerOwnUrl) {
     URL.revokeObjectURL(viewerOwnUrl);
@@ -231,6 +284,8 @@ export function wireHtmlViewer() {
     if (ev.target === dlg) dlg.close();
   });
   els.htmlViewerClose.addEventListener('click', function () { dlg.close(); });
+  els.htmlViewerCopy.addEventListener('click', function () { copyViewer(false); });
+  els.htmlViewerCopyRendered.addEventListener('click', function () { copyViewer(true); });
   window.addEventListener('popstate', function () {
     if (!viewerPushed) return;
     viewerPushed = false;
