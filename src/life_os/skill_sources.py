@@ -98,11 +98,6 @@ def other_sources(cfg: Any) -> List[SkillSource]:
     return sources
 
 
-def life_os_source(cfg: Any) -> SkillSource:
-    """Life OS as a source: both folders are ``life_os_dir``."""
-    return SkillSource(LIFE_OS_SOURCE_ID, LIFE_OS_SOURCE_LABEL, cfg.life_os_dir, cfg.life_os_dir)
-
-
 def find_other_source(cfg: Any, source_id: str) -> Optional[SkillSource]:
     """The saved source named ``source_id``; ``None`` for Life OS and for an unknown id."""
     return next((s for s in other_sources(cfg) if s.id == source_id), None)

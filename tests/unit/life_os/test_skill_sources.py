@@ -11,7 +11,6 @@ from src.life_os.skill_sources import (
     ArgsError,
     SourceError,
     checked_skill_sources,
-    life_os_source,
     load_skill_sources,
     other_sources,
     validate_args,
@@ -23,10 +22,7 @@ def _cfg(rows, life_os_dir="L"):
 
 
 def test_no_saved_source_leaves_life_os_alone():
-    cfg = _cfg([])
-    assert other_sources(cfg) == []
-    only = life_os_source(cfg)
-    assert (only.id, only.skills_dir, only.cwd) == ("life_os", "L", "L")
+    assert other_sources(_cfg([])) == []
 
 
 def test_a_saved_row_taking_life_os_id_or_a_repeated_id_is_ignored():
