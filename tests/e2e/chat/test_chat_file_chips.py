@@ -189,6 +189,13 @@ def _edited_chips_open_the_edited_file(page: Page, stub: _ProbeStub) -> None:
     menu.get_by_role("menuitem", name="Open").click()
     viewer = page.locator("#htmlViewer")
     expect(viewer).to_contain_text("edited queue")
+    # A plain text file's Copy gives the file itself, not the listing it is drawn in.
+    page.evaluate("""() => Object.defineProperty(navigator, 'clipboard', {configurable: true,
+        value: {writeText: (t) => { window.__copied = t; return Promise.resolve(); }}})""")
+    expect(viewer.locator("#htmlViewerCopyRendered")).to_be_hidden()
+    viewer.locator("#htmlViewerCopy").click()
+    expect(viewer.locator("#htmlViewerToast")).to_have_text("Copied")
+    assert page.evaluate("window.__copied") == "edited queue"
     page.locator("#htmlViewerClose").click()
     expect(viewer).to_be_hidden()
     chips.first.click()

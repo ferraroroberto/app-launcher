@@ -726,8 +726,12 @@ button.tr-file-open { padding: 0; border: 0; background: none; font: inherit; cu
   overflow-wrap: anywhere;
 }
 .html-viewer-note { margin: 8px 0 0; color: var(--muted); font-size: var(--font-caption); }
-.html-viewer .detail-actions { position: static; }
+/* Relative, so the Copied toast rides just above the footer's buttons. */
+.html-viewer .detail-actions { position: relative; }
 .html-viewer .detail-save-btn { text-decoration: none; }
+.html-viewer-copy-row { display: flex; gap: 8px; }
+.html-viewer-copy-row[hidden], .html-viewer-copy-row [hidden] { display: none; }
+.html-viewer-copy-row .button-tint { flex: 1 1 0; min-width: 0; }
 @media (pointer: coarse) and (max-width: 520px) {
   .detail-dialog.html-viewer {
     width: 100vw;

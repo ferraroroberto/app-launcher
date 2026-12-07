@@ -121,7 +121,8 @@ export async function presentFile(kind, name, got, returnTo, showImage) {
   } else if (kind === 'html' || kind === 'markdown') {
     openTextPreview(name, await got.blob.text(), kind, returnTo);
   } else {
-    openTextPreview(name, asListing(await got.blob.text()), 'markdown', returnTo);
+    const text = await got.blob.text();
+    openTextPreview(name, asListing(text), 'markdown', returnTo, text);
   }
   return false;
 }

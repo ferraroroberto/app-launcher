@@ -346,6 +346,15 @@ def _text_entry(entry_id: str, name: str, kind: str, size: int) -> dict:
             "media": "text/plain; charset=utf-8", "size": size, "timestamp": "2026-10-12T10:00:05Z"}
 
 
+_CLIPBOARD_STUB = """() => {
+  window.__copied = null; window.__copiedTypes = null;
+  Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {
+    writeText: (t) => { window.__copied = t; return Promise.resolve(); },
+    write: (items) => { window.__copiedTypes = items[0].types; return Promise.resolve(); },
+  }});
+}"""
+
+
 def test_sent_documents_render_in_their_cards_and_open_whole_in_the_viewer(
     authed_page: Page, base_url: str
 ) -> None:
@@ -393,6 +402,28 @@ def test_sent_documents_render_in_their_cards_and_open_whole_in_the_viewer(
         expect(viewer).to_be_hidden()
     assert authed_page.evaluate("window.__pwned === undefined")
 
+    # Copy raw is the file's exact source and Copy rendered is rich text, each
+    # confirmed in a toast inside the viewer; with no clipboard the toast says so.
+    authed_page.evaluate(_CLIPBOARD_STUB)
+    raw, rendered = viewer.locator("#htmlViewerCopy"), viewer.locator("#htmlViewerCopyRendered")
+    card.locator("button.tr-file-open").click()
+    expect(raw).to_have_text("Copy raw")
+    expect(raw).to_be_enabled()
+    raw.click()
+    expect(viewer.locator("#htmlViewerToast")).to_have_text("Copied")
+    assert authed_page.evaluate("window.__copied") == _MD
+    rendered.click()
+    assert authed_page.evaluate("window.__copiedTypes") == ["text/html", "text/plain"]
+    authed_page.evaluate("""() => {
+      Object.defineProperty(navigator, 'clipboard', {configurable: true, value: undefined});
+      document.execCommand = () => false;
+    }""")
+    raw.click()
+    expect(viewer.locator("#htmlViewerToast")).to_contain_text("Copy failed")
+    authed_page.keyboard.press("Escape")
+    expect(viewer).to_be_hidden()
+
     plain = authed_page.locator("#transcriptList .tr-file-card[data-kind='text']")
     expect(plain.locator("pre.tr-file-preview")).to_have_text("hello")
     expect(plain.locator(".tr-file-md-box")).to_have_count(0)
+
