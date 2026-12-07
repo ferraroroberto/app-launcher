@@ -632,3 +632,50 @@ def test_bridge_id_conversation_that_moved_on_is_refused_by_its_title(
     )
     same = {**live[0], "live_title": "✳ Fix the backup job"}
     assert transcript_locate.resolve_claude_transcript(same, live)[0] == path
+
+
+def test_bridge_id_reads_a_registry_folder_spelled_as_an_alias_of_the_session_folder(
+    tmp_path: Path, monkeypatch
+):
+    """A resumed conversation with Remote Control and no hook row (the
+    row-less window before the first prompt): the session-host spells the
+    folder through a junction while Claude Code's registry records its real
+    target. Two spellings of one folder are one folder, so the registry's
+    conversation is still this session's and the chat reads its history
+    before anyone types."""
+    from src.session_view import directory_names, transcript_locate
+
+    projects, registry = tmp_path / "projects", tmp_path / "sessions"
+    monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", projects)
+    monkeypatch.setattr(transcript_locate, "_CLAUDE_SESSIONS_DIR", registry)
+    # The alias is the one thing a test cannot build on every host (a junction
+    # needs a Windows shell), so the canonical form is what is faked.
+    monkeypatch.setattr(
+        directory_names, "canonical_dir", lambda raw: str(raw).lower().replace("/mnt/", "/srv/")
+    )
+    folder = _claude_folder(projects, "-srv-work-project", (_CONV["a"], 1_000_100.0))
+    # A long conversation as idle compaction leaves it: the boundary and its
+    # summary sit inside the one file, which the id still names.
+    (folder / f"{_CONV['a']}.jsonl").write_text(
+        "\n".join(json.dumps(row) for row in (
+            {"type": "user", "message": {"role": "user", "content": "first"}},
+            {"type": "system", "subtype": "compact_boundary"},
+            {"type": "user", "isCompactSummary": True, "message": {"role": "user", "content": "summary"}},
+        )) + "\n", encoding="utf-8",
+    )
+    _registry_entry(registry, 100, "a", cwd="/mnt/work/project")
+    # A bare `--resume` picker launch: its flags name no conversation, and
+    # another live session in the folder makes the folder scan refuse.
+    session = _claude_session(
+        session_id="s-a", project_dir="/srv/work/project", started_at=2_000_000.0,
+        flags="--resume --remote-control", web_url=f"https://claude.ai/code/{_BRIDGE['a']}",
+    )
+    neighbour = _claude_session(session_id="s-other", project_dir="/srv/work/project", started_at=2_000_000.0)
+    assert transcript_locate.resolve_claude_transcript(session, [session, neighbour]) == (
+        folder / f"{_CONV['a']}.jsonl", "bridge_id"
+    )
+    # A registry record from a genuinely different folder is still refused.
+    _registry_entry(registry, 100, "a", cwd="/mnt/elsewhere/project")
+    assert transcript_locate.resolve_claude_transcript(session, [session, neighbour]) == (
+        None, "folder_shared"
+    )
