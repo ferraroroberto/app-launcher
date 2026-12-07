@@ -96,6 +96,7 @@ from src.app_config import load_app_config
 from src.auth.webauthn_gate import WebAuthnGate
 from src.board import state_reconcile
 from src.chief import machine_critical
+from src.chief.autopilot import AutopilotCheck
 from src.clients import session as session_client
 from src.compression import StreamSafeGZipMiddleware
 from src.desktop import prevent_lock
@@ -569,12 +570,15 @@ def _canonical_loops(app: FastAPI) -> List[asyncio.Task]:
     """The always-on lifespan loops only the canonical checkout may run: each
     reads its own Settings switch every beat, so a save arms it live."""
     tasks: List[asyncio.Task] = []
+    # One close-out pass state for both bells: each rings only for what its
+    # passes left (chief_autopilot = on).
+    autopilot = AutopilotCheck()
     # Always started: it re-reads the chief_doorbell toggle every tick and
     # does nothing while it is off, so a Settings save arms it live.
-    tasks.append(asyncio.create_task(chief_doorbell.tick_forever(app)))
+    tasks.append(asyncio.create_task(chief_doorbell.tick_forever(app, autopilot)))
     # Always started, independent of the doorbell switch: it reads
     # chief_fallback_minutes every check and does nothing at 0.
-    tasks.append(asyncio.create_task(chief_fallback.tick_forever(app)))
+    tasks.append(asyncio.create_task(chief_fallback.tick_forever(app, autopilot)))
     # Board answers a restart left waiting run once, at start. Canonical
     # instance only, so a disposable gate webapp never posts to GitHub.
     tasks.append(asyncio.create_task(board_owner.resume_answer_jobs(app)))

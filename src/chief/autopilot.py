@@ -21,6 +21,18 @@ that times out, crashes, exits non-zero or prints no ``AUTOPILOT=`` line is
 again after :data:`RECHECK_SECONDS` rather than on the next tick. The tick runs one pass at a time,
 so the launcher never has two in flight; a chief running the verb by hand at
 the same moment loses or wins each event by the mailbox's atomic claim.
+
+With ``on``, the bells ring the chief only for what a pass left
+(:meth:`AutopilotCheck.held_events`, :meth:`AutopilotCheck.holds_slot_ring`).
+A worker event no finished pass has seen yet is *held*: the doorbell and the
+fallback do not count it, so an event the pass closes out never rings. Once a
+pass has finished, done or unknown, every event it ran for counts again, so an
+event it left (a question, a missing check, a failed verify) rings as before. A
+hold ends after :data:`HOLD_SECONDS` whatever happened, so a pass that never
+runs cannot keep an event from the chief. Free slots beside a queued row are
+held the same way until a pass has run with that exact reading: a reading that
+outlives the pass means the drain left the slots idle, and that is the chief's
+call. ``off`` and ``dry-run`` hold nothing.
 """
 
 from __future__ import annotations
@@ -28,10 +40,12 @@ from __future__ import annotations
 import json
 import logging
 import os
+import re
 import subprocess
+import threading
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, FrozenSet, List, Optional, Tuple
+from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Optional, Tuple
 
 from src.chief.reminders import run_chief_ops
 from src.webapp_settings.values import (
@@ -51,9 +65,14 @@ CLI_TIMEOUT_SECONDS = 300.0
 #: How soon an unchanged free-slot reading, or a pass that ended unknown, is
 #: asked again. The startable check re-reads GitHub on the same beat.
 RECHECK_SECONDS = 300.0
+#: The longest a worker event is kept from the bells: room for a pass already
+#: in flight to time out and the next one, started on the following tick, to
+#: time out too.
+HOLD_SECONDS = 2 * CLI_TIMEOUT_SECONDS + 60.0
 
 _SUMMARY = "AUTOPILOT="
 _EVENT_SUFFIX = ".json"
+_EVENT_STAMP = re.compile(r"^(\d+)-.+\.json$")
 
 #: ``(free slots, queued rows, startable)`` as the fallback tick read them;
 #: ``None`` when it read no slots this tick.
@@ -99,34 +118,85 @@ def outcome(code: int, out: str, err: str) -> Tuple[Optional[str], Optional[str]
 
 
 class AutopilotCheck:
-    """The autopilot step of the chief tick; remembers what the last pass was run for."""
+    """The autopilot step of the chief tick; remembers what the last pass was run for.
+
+    The doorbell asks :meth:`held_events` from its own pool while a pass runs on
+    another, so the state both read sits under one lock, never held across a
+    file read or the pass itself."""
 
     def __init__(self, clock: Callable[[], float] = time.monotonic,
                  run: Callable[[str, List[str]], Tuple[int, str, str]] = _run_pass) -> None:
         self._clock = clock
         self._run = run
+        self._lock = threading.Lock()
         self._kinds: Dict[str, Optional[str]] = {}
         self._seen_events: FrozenSet[str] = frozenset()
         self._seen_slots: SlotReading = None
         self._last_pass: Optional[float] = None
         self._last_unknown = False
+        #: The worker events and the slot reading the last *finished* pass ran for.
+        self._settled_events: FrozenSet[str] = frozenset()
+        self._settled_slots: SlotReading = None
+
+    def _worker_names(self, inbox_dir: Path, names: Iterable[str]) -> FrozenSet[str]:
+        """Those of ``names`` (root event files) whose kind the verb can close.
+
+        Each file is read once; one claimed meanwhile, or junk, has no kind."""
+        names = set(names)
+        with self._lock:
+            unread = names - self._kinds.keys()
+        read: Dict[str, Optional[str]] = {}
+        for name in unread:
+            try:
+                event = json.loads((inbox_dir / name).read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                event = None
+            read[name] = event.get("kind") if isinstance(event, dict) else None
+        with self._lock:
+            self._kinds.update(read)
+            self._kinds = {name: kind for name, kind in self._kinds.items() if name in names}
+            return frozenset(name for name, kind in self._kinds.items() if kind in WORKER_KINDS)
 
     def _worker_events(self, inbox_dir: Path) -> FrozenSet[str]:
-        """Root event names whose kind the verb can close; each file read once."""
+        """Root event names whose kind the verb can close."""
         try:
             with os.scandir(inbox_dir) as entries:
                 names = {e.name for e in entries if e.name.endswith(_EVENT_SUFFIX)
                          and not e.name.startswith(".") and e.is_file()}
         except FileNotFoundError:
             names = set()
-        for name in names - self._kinds.keys():
-            try:
-                event = json.loads((inbox_dir / name).read_text(encoding="utf-8"))
-            except (OSError, ValueError):
-                event = None  # claimed meanwhile, or junk the chief's inbox drops
-            self._kinds[name] = event.get("kind") if isinstance(event, dict) else None
-        self._kinds = {name: kind for name, kind in self._kinds.items() if name in names}
-        return frozenset(name for name, kind in self._kinds.items() if kind in WORKER_KINDS)
+        return self._worker_names(inbox_dir, names)
+
+    def held_events(self, cfg: Any, names: Iterable[str], now_ms: int) -> FrozenSet[str]:
+        """Those of the root event ``names`` the bells leave to the pass for now.
+
+        Only with ``on``: a worker event no finished pass has seen, published
+        less than :data:`HOLD_SECONDS` ago. A name with no time stamp has no age
+        to bound the hold, so it is never held."""
+        if autopilot_mode(cfg) != "on":
+            return frozenset()
+        names = set(names)
+        recent = {name for name in names
+                  if (match := _EVENT_STAMP.match(name)) is not None
+                  and now_ms - int(match.group(1)) < HOLD_SECONDS * 1000}
+        if not recent:
+            return frozenset()
+        # All of ``names``, not just the recent ones: the kind cache keeps
+        # exactly the root's names, so a partial list would evict the rest.
+        workers = self._worker_names(Path(cfg.chief_inbox_dir), names)
+        with self._lock:
+            settled = self._settled_events
+        return frozenset((workers & recent) - settled)
+
+    def holds_slot_ring(self, cfg: Any, slots: SlotReading) -> bool:
+        """Whether free slots beside a queued row wait for a pass before they ring.
+
+        Only with ``on``, and only until a pass has finished with this exact
+        reading: the same reading after it means the drain left the slots idle."""
+        if autopilot_mode(cfg) != "on" or not (slots and slots[0] and slots[1]):
+            return False
+        with self._lock:
+            return slots != self._settled_slots
 
     def _due(self, events: FrozenSet[str], slots: SlotReading) -> Optional[str]:
         """Why a pass is worth a process now, or ``None``."""
@@ -160,6 +230,11 @@ class AutopilotCheck:
             summary, unknown = outcome(code, out, err)
         except (OSError, subprocess.SubprocessError) as exc:
             summary, unknown = None, f"did not finish ({type(exc).__name__}: {exc})"
+        finally:
+            with self._lock:
+                # Whatever the pass left of these is the chief's from now on.
+                self._settled_events = events
+                self._settled_slots = slots
         self._last_unknown = unknown is not None
         if unknown is not None:
             log.warning("⚠️ chief autopilot (%s, %s) unknown: %s%s", mode, why, unknown,

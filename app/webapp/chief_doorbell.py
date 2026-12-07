@@ -20,6 +20,8 @@ its terminal (:data:`DOORBELL_LINE`):
   rings;
 * its mailbox holds **pending** events, counted by file name alone per
   fleet-config ``docs/chief-mailbox.md``: root ``*.json`` plus stale claims.
+  With Settings > Chief > Autopilot ``on``, a worker event no close-out pass
+  has seen yet is not counted (:mod:`src.chief.autopilot`).
 
 The ring is level-triggered. The condition must hold for :data:`DEBOUNCE_SECONDS`
 first, so lanes that finish together become one ring. After a ring the bell
@@ -46,19 +48,21 @@ holds (a 3 s tick logging each skip would be ~29k lines a day).
 from __future__ import annotations
 
 import asyncio
+import functools
 import logging
 import os
 import re
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, FrozenSet, List, Optional, Tuple
 
 from app.webapp.route_pools import BOARD_FILES, SESSION_FILES, SESSION_HOST, run_on
 from app.webapp.routers import board_chief
 from app.webapp.routers.board_spawn import read_live_sessions
 from src import board
 from src.board import card_status
+from src.chief.autopilot import AutopilotCheck
 from src.clients import session as session_client
 from src.session_view.automatic_turns import (
     DOORBELL_LINE,
@@ -120,19 +124,35 @@ def is_counted_name(entry: Any) -> bool:
     )
 
 
+#: Given the root's event names, those the bells leave to the autopilot pass
+#: for now (:meth:`src.chief.autopilot.AutopilotCheck.held_events`).
+Hold = Callable[[List[str]], FrozenSet[str]]
+
+
+def root_names(inbox_dir: Path, hold: Optional[Hold] = None) -> List[str]:
+    """The root's counted event names, less those ``hold`` keeps back. Raises
+    ``OSError`` (``FileNotFoundError`` for a missing mailbox) as ``scandir`` does."""
+    with os.scandir(inbox_dir) as entries:
+        names = [e.name for e in entries if is_counted_name(e)]
+    if hold is None or not names:
+        return names
+    held = hold(names)
+    return [name for name in names if name not in held]
+
+
 def count_pending(
-    inbox_dir: Path, now_ms: int, stale_ms: int = CLAIM_STALE_MS
+    inbox_dir: Path, now_ms: int, stale_ms: int = CLAIM_STALE_MS, hold: Optional[Hold] = None
 ) -> Optional[int]:
     """Pending events in ``inbox_dir`` by the mailbox contract's counting rule.
 
     ``R + S``: regular, non-dot ``*.json`` files in the root, plus those in
-    ``.claimed/`` whose claim is stale (or carries no readable time). Never
-    opens a file. A missing directory is ``0``; one present but not listable
-    is ``None`` (unknown), never ``0``.
+    ``.claimed/`` whose claim is stale (or carries no readable time). Opens no
+    file unless ``hold`` (the autopilot, when on) reads a root event's kind; the
+    root events it holds are not counted. A missing directory is ``0``; one
+    present but not listable is ``None`` (unknown), never ``0``.
     """
     try:
-        with os.scandir(inbox_dir) as entries:
-            root = sum(1 for e in entries if is_counted_name(e))
+        root = len(root_names(inbox_dir, hold))
     except FileNotFoundError:
         return 0
     except OSError:
@@ -192,17 +212,27 @@ def _output_age(stamp: Any, now_epoch: float) -> Optional[float]:
     return max(0.0, now_epoch - float(stamp))
 
 
-async def observe(cfg: Any) -> Observation:
+def autopilot_hold(cfg: Any, autopilot: Optional[AutopilotCheck], now_ms: int) -> Optional[Hold]:
+    """The root events ``autopilot`` keeps from the bells this tick, as a
+    :data:`Hold`; ``None`` when there is no autopilot to ask."""
+    if autopilot is None:
+        return None
+    return lambda names: autopilot.held_events(cfg, names, now_ms)
+
+
+async def observe(cfg: Any, autopilot: Optional[AutopilotCheck] = None) -> Observation:
     """Read the chief's facts, the file and session reads off the loop.
 
     The pending count runs first and an empty mailbox stops there, so the
-    steady state costs two directory listings and no session reads. The label
+    steady state costs two directory listings and no session reads. With the
+    autopilot on, a worker event no pass has seen yet is not counted. The label
     reconcile stays on the loop, as in ``GET /api/board``: it schedules the
     chief-pointer write with ``create_task``.
     """
+    now_ms = int(time.time() * 1000)
     pending = await run_on(
-        BOARD_FILES, count_pending, Path(cfg.chief_inbox_dir), int(time.time() * 1000),
-        claim_stale_ms(cfg),
+        BOARD_FILES, count_pending, Path(cfg.chief_inbox_dir), now_ms,
+        claim_stale_ms(cfg), autopilot_hold(cfg, autopilot, now_ms),
     )
     if not pending:
         return Observation(pending=pending)
@@ -378,13 +408,16 @@ async def ring(
     return "ring"
 
 
-async def tick_forever(app: Any) -> None:
-    """The lifespan loop. Reads ``app.state.webapp_config`` every tick."""
+async def tick_forever(app: Any, autopilot: Optional[AutopilotCheck] = None) -> None:
+    """The lifespan loop. Reads ``app.state.webapp_config`` every tick.
+    ``autopilot`` is the chief tick's, so the bell sees what its passes saw."""
     bell = Doorbell()
     skips = SkipLog()
+    observe_fn = functools.partial(observe, autopilot=autopilot)
     while True:
         try:
-            await tick_once(getattr(app.state, "webapp_config", None), bell, skips)
+            await tick_once(getattr(app.state, "webapp_config", None), bell, skips,
+                            observe_fn=observe_fn)
         except Exception:  # noqa: BLE001 — never take the lifespan down
             logger.exception("❌ chief doorbell tick failed")
         await asyncio.sleep(TICK_SECONDS)
