@@ -1,13 +1,16 @@
 """The lifespan loop that supervises each moving part of a session.
 
-Every :data:`TICK_SECONDS` it probes the session host, folds the result
-through :class:`src.supervisor.engine.Engine`, reads the channel bots'
+Every :data:`TICK_SECONDS` it probes the session host and the hook relay
+(when a sessions state file is configured), folds the results through
+:class:`src.supervisor.engine.Engine`, reads the channel bots'
 plugin state from ``app.state.channel_heal``, publishes a chief mailbox event
 per newly flagged part (:mod:`src.supervisor.incidents`) and keeps the
 statuses on ``app.state.supervisor`` for the Board's PRs and jobs card.
 
 The session host is never restarted from here: restarting it ends every live
-session, so it is flagged with the command the owner runs.
+session, so it is flagged with the command the owner runs. The hook relay is
+flag-only too: its hooks start fresh on every event, so there is nothing to
+restart, and its flag names no command.
 
 Each change of state, restart and flag goes to ``launcher.slowreq`` (the tray
 discards this process's ordinary log, that one is persisted to
@@ -31,6 +34,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 from app.webapp.route_pools import AUDIT, run_on
 from src import audit
 from src.board.attention_state import AttentionState
+from src.clients import session as session_client
 from src.request_timing import TimedExecutor
 from src.supervisor import DOWN, UNKNOWN, PartStatus, incidents, parts
 from src.supervisor.engine import Change, Engine, Part
@@ -61,6 +65,19 @@ def _session_host_part(cfg: Any) -> Part:
     )
 
 
+def _hook_relay_part(cfg: Any) -> Part:
+    port = cfg.session_host_port
+    state_file = str(cfg.sessions_state_file)
+    return Part(
+        id=parts.HOOK_RELAY_ID,
+        label=parts.HOOK_RELAY_LABEL,
+        probe=lambda: parts.probe_hook_relay(
+            state_file, lambda: session_client.list_sessions(port),
+        ),
+        restart=None,
+    )
+
+
 def _log_change(change: Change) -> None:
     icon = {"state": "ℹ️", "restart": "🔁", "flag": "⚠️"}.get(change.kind, "ℹ️")
     breadcrumbs.info(f"{icon} supervisor {change.kind} {change.part_id}: {change.detail}")
@@ -73,6 +90,8 @@ def tick_once(
     """One pass: ``(statuses, changes)``. Blocking."""
     moment = time.time() if now is None else now
     owned = [_session_host_part(cfg)]
+    if getattr(cfg, "sessions_state_file", ""):
+        owned.append(_hook_relay_part(cfg))
     statuses: List[PartStatus] = []
     changes: List[Change] = []
     for part in owned:
