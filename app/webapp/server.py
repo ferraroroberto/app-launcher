@@ -77,6 +77,7 @@ from app.webapp.routers import (
     session_screen,
     session_transcript,
     sessions,
+    skill_sources,
     tokens,
     usage_origin,
     web_push,
@@ -729,6 +730,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(desktop_screen.router)
     app.include_router(life_os.router)
     app.include_router(life_os_calendar.router)
+    app.include_router(skill_sources.router)
     app.include_router(board.router)
     app.include_router(webauthn.router)
     app.include_router(web_push.router)

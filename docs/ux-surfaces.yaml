@@ -2005,9 +2005,12 @@ surfaces:
       - the Skills card with its launch toolbar
       - the Conversations group, with Archived and System folds
       - the Weekly recap card
+      - a card for each skill source saved in Settings, below the recap
     links:
       - to: lifeos.skills
         via: Skills
+      - to: lifeos.sources
+        via: a skill source's card
       - to: lifeos.conversations
         via: Conversations
       - to: lifeos.recap
@@ -2166,6 +2169,40 @@ surfaces:
     does:
       - a row starts a new conversation with that skill, on the toolbar's model
       - Done closes
+
+  - id: lifeos.sources
+    area: lifeos
+    title: Skill source cards
+    root: data-surface
+    reach:
+      - the Life tab, below the Weekly recap, once Settings has a skill source
+    holds:
+      - one card per skill source, headed by its name and skill count
+      - one row per skill with its avatar and description
+    does:
+      - a row opens the skill's launch sheet
+    states:
+      - "a source whose skills folder is gone: a line sending you to Settings › Folders"
+      - the cards are absent while no source is saved
+    links:
+      - to: lifeos.source-launch
+        via: a skill row
+      - to: settings.folders
+        via: the missing-folder line
+
+  - id: lifeos.source-launch
+    area: lifeos
+    title: Start a source skill
+    root: data-surface
+    reach:
+      - a skill row in a skill source's card
+    holds:
+      - the skill's name and description, and the source's working folder it starts in
+      - an optional single-line Arguments field, sent after the skill's name
+    does:
+      - Start opens a session in the source's working folder on the Skills toolbar's model, and closes the sheet
+      - a refused line of arguments shows its reason under the field and keeps the sheet open
+      - the close button dismisses it
 
   - id: lifeos.convo-viewer
     area: lifeos
@@ -2655,6 +2692,17 @@ surfaces:
       - the Projects, Apps, Life OS and fleet-config folders
       - the hidden projects, one per line
       - the chat file folders, with an Add button and a kebab per folder
+      - the skill sources beside Life OS, each with its name, skills folder and working folder and a kebab, and a form (name, skills folder, working folder) with Add source, Save source and Cancel
+
+  - id: settings.skill-source-menu
+    area: settings
+    title: Skill source menu
+    root: data-surface
+    reach:
+      - the kebab on a skill source
+    holds:
+      - Edit, which loads the source into the form
+      - Remove
 
   - id: settings.outbox-menu
     area: settings

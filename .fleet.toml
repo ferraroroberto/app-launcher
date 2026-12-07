@@ -820,7 +820,11 @@ time_budget_s         = 1200
 # 2026-12-07: 677 -> 678, one node (chromium) for tests/e2e/board/test_board_playbooks.py: one walk saves a Done row's
 # brief, lists it, starts a backlog issue from it and renames and deletes it; each step needs the playbook routes
 # answering and a Done and a Backlog card on one board, which no existing Board test serves. It measures no layout.
-test_budget = 678
+# 2026-12-07: 678 -> 679, one node (chromium) for tests/e2e/life_os/test_skill_sources.py: one walk shows a skill source's
+# card beside Life OS's list, opens a skill's launch sheet, sees a refused line of arguments stay under its field and
+# sends a good one; each step needs the sources list and a launch route answering twice, which no existing Life test
+# serves. It measures no layout.
+test_budget = 679
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

@@ -109,28 +109,30 @@ router.include_router(life_os_search.router)
 # thing.
 
 
-def _codex_skill_prompt(skill_path: str, skill_name: str) -> str:
+def _codex_skill_prompt(skill_path: str, skill_name: str, args: str = "") -> str:
     """Return a quoted initial prompt that makes a Claude-layout skill explicit."""
-    return f'"Use the {skill_name} skill from {skill_path}/SKILL.md."'
+    tail = f" Arguments: {args}" if args else ""
+    return f'"Use the {skill_name} skill from {skill_path}/SKILL.md.{tail}"'
 
 
 def _skill_flags(
     cfg: WebappConfig, agent: str, skill_dir: str, command: str,
-    model: str, effort: Optional[str], context: Optional[str],
+    model: str, effort: Optional[str], context: Optional[str], args: str = "",
 ) -> str:
     """Launch flags that open ``agent`` straight into the skill ``command``.
 
-    Claude takes the bare ``/<command>`` as its positional prompt; Codex has no
-    slash commands, so it gets a prompt naming the skill's ``SKILL.md`` under
-    ``skill_dir``.
+    Claude takes the bare ``/<command>`` as its positional prompt, quoted as one
+    token when ``args`` (already validated by ``src.life_os.skill_sources``) follow it;
+    Codex has no slash commands, so it gets a prompt naming the skill's
+    ``SKILL.md`` under ``skill_dir``.
     """
     if agent == "claude":
         base = build_claude_flags(cfg, model_override=model, effort_override=effort)
-        return f"{base} /{command}"
+        return f'{base} "/{command} {args}"' if args else f"{base} /{command}"
     base = build_codex_flags(
         cfg, model_override=model, effort_override=effort, context_override=context
     )
-    return f"{base} {_codex_skill_prompt(skill_dir, command)}"
+    return f"{base} {_codex_skill_prompt(skill_dir, command, args)}"
 
 
 _RECAP_COMMAND = "weekly-recap"

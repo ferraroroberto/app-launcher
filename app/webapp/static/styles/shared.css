@@ -52,6 +52,8 @@
 }
 .outbox-roots .icon-button { --icon-btn-box: var(--hit-min); flex: none; }
 .outbox-root-add { margin: 10px 0; }
+/* A skill source's folders under its name: one line each, long paths broken, not cut. */
+.skill-source-line { display: block; overflow-wrap: anywhere; }
 .outbox-root-add .input-native { flex: 1; min-width: 0; }
 .outbox-root-add .button-tint { flex: none; width: auto; }
 /* Launch presets (launch-presets-settings.js): the chat-folder list's flat
