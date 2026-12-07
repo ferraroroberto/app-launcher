@@ -2,7 +2,7 @@
 
 Hermetic: /api/board/chief-journal is mocked with made-up entries and the
 look stamp is captured, so nothing reads or writes the owner's real journal.
-Covered across the helpers: new entries newest first with a kind chip and a
+Covered across the helpers: the `auto` chip on an autopilot entry and none on the chief's, new entries newest first with a kind chip and a
 linked ref and a Clear button (the older one is never listed), the one-line
 state with no button once a look moves them out of sight, Clear stamping that
 look itself, an unreadable journal as a quiet line, and no
@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.board._chief_support import _open_board
 
 
@@ -24,10 +25,10 @@ def _stamp(minutes_ago: int) -> str:
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
-def _entry(minutes_ago: int, kind: str, ref: str, text: str, *, new: bool) -> dict:
+def _entry(minutes_ago: int, kind: str, ref: str, text: str, *, new: bool, actor: str = "") -> dict:
     url = f"https://github.com/octo/{ref.replace('#', '/issues/')}" if ref else ""
     return {"ts": _stamp(minutes_ago), "kind": kind, "ref": ref, "text": text,
-            "ref_url": url, "new": new}
+            "actor": actor, "ref_url": url, "new": new}
 
 
 def _journal(*entries: dict) -> dict:
@@ -109,6 +110,24 @@ def assert_clear_stamps_the_look(page: Page, base_url: str, served: dict, stamps
     assert stamps[before:] == ["POST"], stamps
     expect(card.locator(".board-journal-count")).to_have_text("")
     expect(card.get_by_role("button")).to_have_count(0)
+
+
+def assert_autopilot_entries_wear_an_auto_chip(page: Page, base_url: str, served: dict) -> None:
+    """An entry the autopilot wrote carries an `auto` chip, a would-note says dry run, and the
+    chief's own entry carries none."""
+    card = page.locator("#boardJournal")
+    served["body"] = _journal(
+        _entry(1, "merged", "demo-repo#15", "closed out a made-up lane", new=True, actor="autopilot"),
+        _entry(2, "note", "", "would: close out demo-repo#16", new=True, actor="autopilot"),
+        _entry(3, "asked", "", "waiting on a made-up answer", new=True),
+    )
+    _open_board(page, base_url)
+    rows = card.locator(".board-journal-row")
+    expect(rows).to_have_count(3)
+    expect(rows.nth(0).locator(".board-journal-auto")).to_have_text("auto")
+    expect(rows.nth(1).locator(".board-journal-auto")).to_have_text("auto · dry run")
+    expect(rows.nth(2).locator(".board-journal-auto")).to_have_count(0)
+    surface(page, "board.journal-auto")
 
 
 def assert_unreadable_then_missing(page: Page, base_url: str, served: dict) -> None:

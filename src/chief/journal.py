@@ -6,7 +6,8 @@ is ``chief_ops.py``). This module is the app's reader and, like
 :mod:`src.chief.plan`, tolerant by contract: a missing or empty file is
 ``empty``, a file that cannot be read or holds no line it can trust is
 ``unreadable``, a line that does not parse is skipped, an unknown field is
-dropped and an unknown ``kind`` passes through for the card's neutral chip.
+dropped (``actor`` is the one extra field kept, ``""`` on the chief's own entries) and an
+unknown ``kind`` passes through for the card's neutral chip.
 Never an exception.
 
 "Last look" is the moment Roberto last sent the chief a message from the Board
@@ -64,10 +65,15 @@ def _entry(raw: Any, owner: str) -> Optional[Dict[str, Any]]:
         return None
     if not (isinstance(kind, str) and _KIND.fullmatch(kind)):
         return None
-    text, ref = raw.get("text"), raw.get("ref")
+    text, ref, actor = raw.get("text"), raw.get("ref"), raw.get("actor")
     text = " ".join(text.split())[:MAX_TEXT] if isinstance(text, str) else ""
     ref = ref.strip() if isinstance(ref, str) else ""
-    return {"ts": ts, "kind": kind, "ref": ref, "text": text, "ref_url": ref_url(ref, "", owner)}
+    # Who wrote the entry: "autopilot" for the launcher's own pass, absent for the chief.
+    actor = actor if isinstance(actor, str) and _KIND.fullmatch(actor) else ""
+    return {
+        "ts": ts, "kind": kind, "ref": ref, "text": text, "actor": actor,
+        "ref_url": ref_url(ref, "", owner),
+    }
 
 
 def read_last_look(path: Optional[Path] = None) -> str:

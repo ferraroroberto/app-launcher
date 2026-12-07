@@ -259,6 +259,7 @@ def test_answer_sheet_renders_questions_and_done_sends_one_message(
     # Answering is a look at the Board: the journal's new entries are now seen.
     journal.assert_a_look_quiets_the_card(authed_page, journal_stamps)
     journal.assert_clear_stamps_the_look(authed_page, base_url, served_journal, journal_stamps)
+    journal.assert_autopilot_entries_wear_an_auto_chip(authed_page, base_url, served_journal)
     journal.assert_unreadable_then_missing(authed_page, base_url, served_journal)
 
 

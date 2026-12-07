@@ -190,6 +190,26 @@ def _goto(page: Page, base_url: str) -> None:
     page.add_style_tag(content=".page-foot-restart { text-decoration-style: solid; }")
 
 
+_JOURNAL = {"state": "ok", "new_count": 3, "last_look": "2026-01-15T06:00:00Z", "entries": [
+    {"ts": "2026-01-15T08:49:00Z", "kind": "merged", "ref": "demo-project#11", "actor": "autopilot",
+     "text": "merged: a synthetic finished item", "ref_url": "https://example.invalid/11", "new": True},
+    {"ts": "2026-01-15T08:45:00Z", "kind": "note", "ref": "", "actor": "autopilot",
+     "text": "would: close out demo-project#12", "ref_url": "", "new": True},
+    {"ts": "2026-01-15T08:30:00Z", "kind": "asked", "ref": "", "actor": "",
+     "text": "waiting on a made-up answer", "ref_url": "", "new": True}]}
+
+
+def _shoot_board_journal(page: Page, base_url: str, variant) -> None:
+    """The Board again with the journal card holding an autopilot entry, a dry-run one and the chief's."""
+    page.route(re.compile(r".*/api/board/chief-journal(\?.*)?$"), _json_route(_JOURNAL))
+    _goto(page, base_url)
+    page.locator("#tabBoard").click()
+    expect(page.locator("#boardJournal .board-journal-row")).to_have_count(3)
+    expect(page.locator("#boardJournal .board-journal-auto")).to_have_count(2)
+    page.locator("#boardJournal").scroll_into_view_if_needed()
+    shot(page, SHOTS_DIR / f"board-journal-{variant.slug}.png")
+
+
 @pytest.mark.parametrize("name", _TABS)
 def test_tab_shots(browser: Browser, base_url: str, name: str) -> None:
     tab, ready = _TABS[name]
@@ -201,6 +221,8 @@ def test_tab_shots(browser: Browser, base_url: str, name: str) -> None:
             page.locator(tab).click()
             expect(page.locator(ready).first).to_be_visible()
             shot(page, SHOTS_DIR / f"{name}-{variant.slug}.png")
+            if name == "board":
+                _shoot_board_journal(page, base_url, variant)
 
 
 _REPORT_HTML = (
