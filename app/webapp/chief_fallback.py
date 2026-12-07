@@ -38,14 +38,15 @@ like any other mail.
 Last, it runs fleet-config's close-out pass (:mod:`src.chief.autopilot`) behind
 ``WebappConfig.chief_autopilot``, handed the free slots this pass read so it
 reads no sessions of its own. Its summary, and any pass that ends unknown, go
-to the same log.
+to the same log. With the switch ``on`` the ring waits for that pass: a worker
+event no pass has seen does not count as waiting, and free slots ring only when
+a pass has already run with the same reading and left them idle.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
-import os
 import re
 import time
 from dataclasses import dataclass
@@ -92,24 +93,21 @@ def _stamped_ages(names: Iterable[str], now_ms: int) -> List[float]:
     return ages
 
 
-def _event_names(directory: Path) -> List[str]:
-    with os.scandir(directory) as entries:
-        return [e.name for e in entries if chief_doorbell.is_counted_name(e)]
-
-
 def oldest_pending_age(
-    inbox_dir: Path, now_ms: int, stale_ms: int = chief_doorbell.CLAIM_STALE_MS
+    inbox_dir: Path, now_ms: int, stale_ms: int = chief_doorbell.CLAIM_STALE_MS,
+    hold: Optional[chief_doorbell.Hold] = None,
 ) -> Optional[float]:
     """Seconds the oldest pending event has waited, or ``None`` when none is
-    pending. Pending is the doorbell's rule: root events plus stale claims.
-    A file name without a time stamp carries no age and is skipped. Raises
-    ``OSError`` when the mailbox exists but cannot be listed."""
+    pending. Pending is the doorbell's rule: root events plus stale claims,
+    less the root events ``hold`` keeps for the autopilot. A file name without
+    a time stamp carries no age and is skipped. Raises ``OSError`` when the
+    mailbox exists but cannot be listed."""
     try:
-        root = _event_names(inbox_dir)
+        root = chief_doorbell.root_names(inbox_dir, hold)
     except FileNotFoundError:
         return None
     try:
-        claimed = _event_names(inbox_dir / ".claimed")
+        claimed = chief_doorbell.root_names(inbox_dir / ".claimed")
     except FileNotFoundError:
         claimed = []
     stale_s = stale_ms / 1000.0
@@ -166,6 +164,8 @@ class Facts:
     chief: Optional[Observation] = None
     #: ``False`` when no queued row can start; ``None`` unknown or not asked.
     startable: Optional[bool] = None
+    #: The free slots wait for an autopilot pass to drain them before they ring.
+    slots_held: bool = False
 
 
 def free_slots(cfg: Any, cards: List[Dict[str, Any]], chief_sid: Optional[str]) -> Optional[int]:
@@ -180,14 +180,18 @@ def free_slots(cfg: Any, cards: List[Dict[str, Any]], chief_sid: Optional[str]) 
 
 
 async def observe(cfg: Any, plan: Optional[Dict[str, Any]] = None,
-                  startable: Optional[StartableCheck] = None) -> Facts:
+                  startable: Optional[StartableCheck] = None,
+                  autopilot: Optional[AutopilotCheck] = None) -> Facts:
     """Read the mailbox and the plan, and the chief only when one of them
     gives a reason to ring, so the steady state reads no sessions. Whether a
     queued row can start is asked only when free slots are the sole reason and
-    the chief could be rung."""
+    the chief could be rung. ``autopilot`` keeps back what its pass has yet to
+    see: worker events, and free slots it has not drained."""
+    now_ms = int(time.time() * 1000)
     oldest, queued = await asyncio.gather(
-        run_on(BOARD_FILES, oldest_pending_age, Path(cfg.chief_inbox_dir),
-               int(time.time() * 1000), chief_doorbell.claim_stale_ms(cfg)),
+        run_on(BOARD_FILES, oldest_pending_age, Path(cfg.chief_inbox_dir), now_ms,
+               chief_doorbell.claim_stale_ms(cfg),
+               chief_doorbell.autopilot_hold(cfg, autopilot, now_ms)),
         run_on(BOARD_FILES, queued_rows, Path(cfg.chief_plan_file), plan),
     )
     period = fallback_minutes(cfg) * 60
@@ -203,8 +207,9 @@ async def observe(cfg: Any, plan: Optional[Dict[str, Any]] = None,
             check = startable or StartableCheck()
             can_start = await run_on(OUTBOUND, check.check, str(cfg.fleet_config_dir),
                                      str(cfg.chief_plan_file), obs.chief_sid, cards)
+    held = autopilot is not None and autopilot.holds_slot_ring(cfg, (slots, queued, can_start))
     return Facts(oldest_age=oldest, queued=queued, free_slots=slots, chief=obs,
-                 startable=can_start)
+                 startable=can_start, slots_held=held)
 
 
 def slot_reading(facts: Optional[Facts]) -> SlotReading:
@@ -218,7 +223,7 @@ def slot_reading(facts: Optional[Facts]) -> SlotReading:
 def _reason(facts: Facts, period: float) -> Optional[str]:
     if facts.oldest_age is not None and facts.oldest_age >= period:
         return f"mailbox event waited {facts.oldest_age / 60:.0f} min"
-    if facts.free_slots and facts.queued and facts.startable is not False:
+    if facts.free_slots and facts.queued and facts.startable is not False and not facts.slots_held:
         return f"{facts.free_slots} free slot(s) while {facts.queued} plan row(s) queued"
     return None
 
@@ -244,7 +249,9 @@ class Fallback:
         obs = facts.chief
         if reason is None or obs is None:
             self._unknown_since = None
-            return ("no startable row" if facts.startable is False else "nothing waiting"), None
+            if facts.startable is False:
+                return "no startable row", None
+            return ("slots wait for the autopilot" if facts.slots_held else "nothing waiting"), None
         if obs.blocked:
             return obs.blocked, None
         if obs.idle is not True:
@@ -314,7 +321,7 @@ async def tick_pass(
     read: List[Facts] = []
 
     async def observe_and_keep(c: Any) -> Facts:
-        facts = await observe_fn(c, plan=plan, startable=startable)
+        facts = await observe_fn(c, plan=plan, startable=startable, autopilot=autopilot)
         read.append(facts)
         return facts
 
@@ -337,13 +344,14 @@ async def tick_pass(
         logger.exception("❌ chief autopilot step failed")
 
 
-async def tick_forever(app: Any) -> None:
-    """The lifespan loop. Reads ``app.state.webapp_config`` every check."""
+async def tick_forever(app: Any, autopilot: Optional[AutopilotCheck] = None) -> None:
+    """The lifespan loop. Reads ``app.state.webapp_config`` every check.
+    ``autopilot`` is shared with the doorbell, so both bells see its passes."""
     check = Fallback()
     skips = chief_doorbell.SkipLog("fallback", logger)
     reminders = ReminderCheck()
     startable = StartableCheck()
-    autopilot = AutopilotCheck()
+    autopilot = autopilot or AutopilotCheck()
     while True:
         try:
             await tick_pass(getattr(app.state, "webapp_config", None), check, skips, reminders,

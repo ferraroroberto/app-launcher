@@ -16,10 +16,15 @@ from types import SimpleNamespace
 import pytest
 
 from app.webapp import chief_fallback as fb
-from app.webapp.chief_doorbell import Observation, SkipLog
+from app.webapp.chief_doorbell import (
+    Observation,
+    SkipLog,
+    autopilot_hold,
+    count_pending,
+)
 from app.webapp.chief_fallback import Facts, Fallback
 from src.chief import autopilot
-from src.chief.autopilot import RECHECK_SECONDS, AutopilotCheck
+from src.chief.autopilot import HOLD_SECONDS, RECHECK_SECONDS, AutopilotCheck
 from src.chief.reminders import ReminderCheck
 
 LOG = logging.getLogger("test.autopilot")
@@ -142,7 +147,7 @@ def test_an_unknown_pass_is_logged_and_retried_only_after_the_recheck(tmp_path, 
 
 
 async def _tick(monkeypatch, cfg, facts, check: AutopilotCheck, rang: list) -> None:
-    async def observe(c, plan=None, startable=None):
+    async def observe(c, plan=None, startable=None, autopilot=None):
         return facts
 
     async def ring(c, obs, why, *, log):
@@ -174,3 +179,119 @@ async def test_a_failing_autopilot_never_costs_the_ring(tmp_path, monkeypatch, c
         await _tick(monkeypatch, _cfg(tmp_path), facts, AutopilotCheck(), rang)
     assert len(rang) == 1 and rang[0].startswith("fallback (mailbox event waited")
     assert any("chief autopilot step failed" in r.getMessage() for r in caplog.records)
+
+
+# --- with ``on`` the bells ring only for what a pass left ---------------------
+
+NOW_MS = 10_000_000
+
+
+def _pending(tmp_path, cfg, check: AutopilotCheck, now_ms: int = NOW_MS):
+    """The doorbell's count and the fallback's oldest age, as the bells read them."""
+    inbox, hold = tmp_path / "inbox", autopilot_hold(cfg, check, now_ms)
+    return count_pending(inbox, now_ms, hold=hold), fb.oldest_pending_age(inbox, now_ms, hold=hold)
+
+
+class _Verb(_Runner):
+    """A fake verb that acks (closes out) the events named in ``closes``."""
+
+    def __init__(self, inbox: Path, closes, answer=DONE) -> None:
+        super().__init__(answer)
+        self.inbox, self.closes = inbox, closes
+
+    def __call__(self, fleet_config_dir, args):
+        for name in self.closes:
+            (self.inbox / name).unlink()
+        return super().__call__(fleet_config_dir, args)
+
+
+def test_on_an_event_the_pass_closes_out_never_rings(tmp_path):
+    _event(tmp_path, NOW_MS - 1000)
+    cfg = _cfg(tmp_path)
+    check = AutopilotCheck(clock=_Clock(), run=_Verb(tmp_path / "inbox", [f"{NOW_MS - 1000}-ev{NOW_MS - 1000}.json"]))
+    assert _pending(tmp_path, cfg, check) == (0, None)
+    assert check.step(cfg, None, LOG) == "done"
+    assert _pending(tmp_path, cfg, check) == (0, None)
+
+
+@pytest.mark.parametrize("answer", [
+    DONE,  # the verb left it: a needs-input, a missing check, a failed verify
+    (1, "AUTOPILOT=done closed=0 left=0 unknown=1\n", ""),
+    subprocess.TimeoutExpired(["chief_ops.py"], 300),
+])
+def test_on_an_event_the_pass_left_rings_as_today(tmp_path, answer):
+    _event(tmp_path, NOW_MS - 1000)
+    cfg = _cfg(tmp_path)
+    check = AutopilotCheck(clock=_Clock(), run=_Verb(tmp_path / "inbox", [], answer))
+    assert _pending(tmp_path, cfg, check)[0] == 0
+    check.step(cfg, None, LOG)
+    assert _pending(tmp_path, cfg, check) == (1, 1.0)
+    _event(tmp_path, NOW_MS - 500)  # a newer one waits for its own pass
+    assert _pending(tmp_path, cfg, check)[0] == 1
+
+
+def test_on_holds_only_worker_events_and_only_for_a_bounded_time(tmp_path):
+    cfg, (check, runner, _) = _cfg(tmp_path), _check()
+    _event(tmp_path, NOW_MS - 1000, kind="job-failed")
+    assert _pending(tmp_path, cfg, check)[0] == 1
+    _event(tmp_path, NOW_MS - int(HOLD_SECONDS * 1000))  # no pass ever saw it
+    assert _pending(tmp_path, cfg, check)[0] == 2
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize("mode", ["off", "dry-run"])
+def test_off_and_dry_run_hold_nothing(tmp_path, mode):
+    _event(tmp_path, NOW_MS - 1000)
+    cfg, (check, _, _) = _cfg(tmp_path, mode), _check()
+    assert _pending(tmp_path, cfg, check) == (1, 1.0)
+    assert check.holds_slot_ring(cfg, (2, 1, True)) is False
+
+
+class _Startable:
+    def __init__(self, answer) -> None:
+        self.answer = answer
+
+    def check(self, *args):
+        return self.answer
+
+
+async def _slot_tick(tmp_path, monkeypatch, cfg, check, fallback, can_start=True):
+    """One real fallback observe-and-decide: an idle chief, no workers, a queued row."""
+    async def read_chief(c, pending):
+        return Observation(pending=None, dirty=False, chief_sid="c", status="idle-finished",
+                           output_age=1.0), []
+
+    monkeypatch.setattr(fb.chief_doorbell, "read_chief", read_chief)
+    rang: list = []
+
+    async def ring(c, obs, why, *, log):
+        rang.append(why)
+        return "ring"
+
+    async def observe(c):
+        return await fb.observe(c, startable=_Startable(can_start), autopilot=check)
+
+    decision = await fb.tick_once(cfg, fallback, SkipLog("fallback", fb.logger),
+                                  observe_fn=observe, ring_fn=ring)
+    return decision, rang
+
+
+async def test_on_free_slots_get_a_pass_first_and_ring_only_if_it_left_them_idle(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, chief_worker_cap=2, chief_worker_cap_scope="all")
+    (tmp_path / "plan.json").write_text(json.dumps(
+        {"version": 1, "queue": [{"repo": "r", "ref": "#1", "status": "queued"}]}), encoding="utf-8")
+    check, runner, _ = _check()
+    fallback = Fallback()
+    decision, rang = await _slot_tick(tmp_path, monkeypatch, cfg, check, fallback)
+    assert (decision, rang) == ("slots wait for the autopilot", [])
+    assert check.step(cfg, (2, 1, True), LOG) == "done" and len(runner.calls) == 1
+    decision, rang = await _slot_tick(tmp_path, monkeypatch, cfg, check, fallback)
+    assert decision == "ring" and rang == ["fallback (2 free slot(s) while 1 plan row(s) queued)"]
+
+
+async def test_off_free_slots_ring_as_today(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path, "off", chief_worker_cap=2, chief_worker_cap_scope="all")
+    (tmp_path / "plan.json").write_text(json.dumps(
+        {"version": 1, "queue": [{"repo": "r", "ref": "#1", "status": "queued"}]}), encoding="utf-8")
+    decision, _ = await _slot_tick(tmp_path, monkeypatch, cfg, AutopilotCheck(), Fallback())
+    assert decision == "ring"
