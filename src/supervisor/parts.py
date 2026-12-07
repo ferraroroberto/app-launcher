@@ -22,7 +22,10 @@ from typing import Any, Callable, Dict, List, Optional
 
 import requests
 
+from src.board.card_status import WORKING
+from src.board.sessions import state_row_for_session
 from src.board.state import parse_iso, read_sessions_state
+from src.board.transcript import live_title_is_busy, live_title_is_idle
 from src.clients import _loopback_http
 from src.clients import session as session_client
 from src.supervisor import DOWN, OK, UNKNOWN, PartStatus, Probe
@@ -39,8 +42,8 @@ HOOK_RELAY_LABEL = "Session hooks"
 # Only these agents' hooks write the state file; a session of any other agent
 # prints without ever touching it, so its output says nothing about the relay.
 HOOK_AGENTS = frozenset({"claude", "codex"})
-# A working session fires hooks every few seconds, so a file untouched this
-# long while a session still prints is a relay that stopped, not a quiet one.
+# A turn can run for many minutes with no hook event, so this long unchanged
+# is only suspect once a session has also ended a turn the file never recorded.
 HOOK_QUIET_SECONDS = 600.0
 HOOK_RELAY_HINT = "check the hook setup in fleet-config (docs/cross-agent-parity.md)"
 # A healthy host answers /healthz in milliseconds; a host past this is busy
@@ -110,12 +113,19 @@ def probe_hook_relay(
 ) -> Probe:
     """Whether the hooks still write the sessions state file. Blocking.
 
-    ``down``: the file is unreadable, or it has not changed in
-    :data:`HOOK_QUIET_SECONDS` while a live hook-capable session printed in
-    that time. ``ok``: such a session printed and the file kept up.
-    ``unknown``: the session list cannot be read, or no session printed, so there is no evidence either way. A session with typed
-    but unsent text prints on every keystroke with no hook to fire, so it is
-    no evidence.
+    The hooks write only at a turn boundary (prompt submitted, turn stopped,
+    session ended), so a session printing inside one long turn leaves the file
+    untouched by design and says nothing about the relay. The evidence is a
+    boundary that should have been written: a live hook-capable session whose
+    title is back on the idle glyph while its row still reads ``working`` past
+    :data:`HOOK_QUIET_SECONDS`.
+
+    ``down``: the file is unreadable, or such a session exists and no row in the
+    file changed in that window (one interrupted turn fires no Stop, so a lone
+    session is not enough while other rows are being written). ``ok``: a
+    session's row agrees with its title. ``unknown``: the session list cannot be
+    read, or no session shows a boundary either way, as when every one is
+    mid-turn.
     """
     moment = time.time() if now is None else now
     path = Path(state_file)
@@ -126,21 +136,35 @@ def probe_hook_relay(
         sessions = list_sessions()
     except Exception as exc:  # noqa: BLE001 — a host that cannot answer is not evidence
         return Probe(UNKNOWN, f"the session list could not be read ({type(exc).__name__})")
-    printing = [
-        s for s in sessions
-        if s.get("alive")
-        and str(s.get("agent") or "claude").strip().lower() in HOOK_AGENTS
-        and s.get("composer_dirty") is not True
-        and isinstance(s.get("last_output_at"), (int, float))
-        and moment - s["last_output_at"] <= HOOK_QUIET_SECONDS
-    ]
-    if not printing:
-        return Probe(UNKNOWN, "no live session printed in the last 10 minutes")
+    rows = state["rows"]
+    missed = 0
+    agreeing = 0
+    for sess in sessions:
+        if not sess.get("alive") or str(sess.get("agent") or "claude").strip().lower() not in HOOK_AGENTS:
+            continue
+        row = state_row_for_session(sessions, rows, str(sess.get("session_id")))
+        if row is None:
+            continue
+        working = row.get("status") == WORKING
+        if working and live_title_is_busy(sess.get("live_title")):
+            agreeing += 1
+        elif not live_title_is_idle(sess.get("live_title")):
+            continue
+        elif not working:
+            agreeing += 1
+        else:
+            stamp = parse_iso(row.get("updated_at"))
+            if stamp is not None and moment - stamp.timestamp() > HOOK_QUIET_SECONDS:
+                missed += 1
+    if not missed:
+        if agreeing:
+            return Probe(OK, "session rows agree with what the sessions show")
+        return Probe(UNKNOWN, "no live session shows a turn boundary yet")
     changed = _state_file_changed_at(path, state)
     if changed is not None and moment - changed <= HOOK_QUIET_SECONDS:
-        return Probe(OK, "the state file keeps up with live output")
+        return Probe(OK, "the state file keeps up; one idle session still reads working")
     quiet = "never changed" if changed is None else f"unchanged for {int((moment - changed) // 60)} min"
     return Probe(DOWN, (
-        f"the sessions state file {quiet} while {len(printing)} live session(s) "
-        f"printed in the last 10 minutes; {HOOK_RELAY_HINT}"
+        f"{missed} live session(s) ended a turn the sessions state file never "
+        f"recorded, and it {quiet}; {HOOK_RELAY_HINT}"
     ))

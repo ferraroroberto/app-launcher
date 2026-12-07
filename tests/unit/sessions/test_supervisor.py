@@ -162,16 +162,27 @@ def test_an_unread_supervisor_is_unknown_on_the_board():
 
 
 NOW = time.time()
+BUSY, IDLE = "⠋ Build", "✳ Build"
 
 
-def _write_state(path, age_s: float, now: float):
-    path.write_text(json.dumps({"s1": {"status": "working", "updated_at": "2020-01-01T00:00:00Z"}}), encoding="utf-8")
+def _iso(epoch: float) -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(epoch))
+
+
+def _write_state(path, age_s: float, now: float, status: str = "working", row_age_s=None):
+    """One row for the session ``_live`` builds; the file and the row are ``age_s`` old."""
+    stamp = now - (age_s if row_age_s is None else row_age_s)
+    row = {"status": status, "updated_at": _iso(stamp), "launcher_session_id": "a", "agent": "claude"}
+    path.write_text(json.dumps({"s1": row}), encoding="utf-8")
     os.utime(path, (now - age_s, now - age_s))
     return path
 
 
-def _live(printed_ago: float, now: float, **extra):
-    return {"session_id": "a", "alive": True, "agent": "claude", "last_output_at": now - printed_ago, **extra}
+def _live(title: str, now: float, **extra):
+    return {
+        "session_id": "a", "alive": True, "agent": "claude",
+        "live_title": title, "last_output_at": now - 5, **extra,
+    }
 
 
 class TestHookRelayProbe:
@@ -179,22 +190,37 @@ class TestHookRelayProbe:
         probe = parts.probe_hook_relay(str(tmp_path / "missing.json"), lambda: [], now=NOW)
         assert probe.state == DOWN and "fleet-config" in probe.reason
 
-    def test_a_stale_file_while_a_session_prints_is_down(self, tmp_path):
+    @pytest.mark.parametrize("minutes", [11, 15, 20, 90])
+    def test_a_session_printing_inside_one_long_turn_is_never_down(self, tmp_path, minutes):
+        # The hooks write at turn boundaries only: a long build prints the whole
+        # time and leaves the file alone, and that is a healthy relay.
+        path = _write_state(tmp_path / "s.json", minutes * 60, NOW)
+        probe = parts.probe_hook_relay(str(path), lambda: [_live(BUSY, NOW)], now=NOW)
+        assert probe.state == OK
+
+    def test_a_turn_that_ended_without_the_file_recording_it_is_down(self, tmp_path):
         path = _write_state(tmp_path / "s.json", 601, NOW)
-        probe = parts.probe_hook_relay(str(path), lambda: [_live(30, NOW)], now=NOW)
+        probe = parts.probe_hook_relay(str(path), lambda: [_live(IDLE, NOW)], now=NOW)
         assert probe.state == DOWN and "10 min" in probe.reason
 
-    def test_a_file_that_keeps_up_is_ok(self, tmp_path):
-        path = _write_state(tmp_path / "s.json", 60, NOW)
-        assert parts.probe_hook_relay(str(path), lambda: [_live(30, NOW)], now=NOW).state == OK
+    def test_an_ended_turn_inside_the_window_is_not_yet_down(self, tmp_path):
+        path = _write_state(tmp_path / "s.json", 120, NOW)
+        assert parts.probe_hook_relay(str(path), lambda: [_live(IDLE, NOW)], now=NOW).state == UNKNOWN
+
+    def test_one_interrupted_session_is_not_down_while_the_file_keeps_changing(self, tmp_path):
+        path = _write_state(tmp_path / "s.json", 60, NOW, row_age_s=5000)
+        assert parts.probe_hook_relay(str(path), lambda: [_live(IDLE, NOW)], now=NOW).state == OK
+
+    def test_a_recorded_stop_agrees_with_an_idle_title(self, tmp_path):
+        path = _write_state(tmp_path / "s.json", 5000, NOW, status="needs-you")
+        assert parts.probe_hook_relay(str(path), lambda: [_live(IDLE, NOW)], now=NOW).state == OK
 
     @pytest.mark.parametrize("sessions", [
         [],
         [{"session_id": "a", "alive": True, "agent": "claude"}],
-        [dict(_live(700, NOW))],
-        [dict(_live(30, NOW, alive=False))],
-        [dict(_live(30, NOW, agent="pi"))],
-        [dict(_live(30, NOW, composer_dirty=True))],
+        [dict(_live(IDLE, NOW, alive=False))],
+        [dict(_live(IDLE, NOW, agent="pi"))],
+        [dict(_live(IDLE, NOW, session_id="other"))],
     ])
     def test_no_evidence_is_unknown_even_with_a_stale_file(self, tmp_path, sessions):
         path = _write_state(tmp_path / "s.json", 5000, NOW)
@@ -208,12 +234,11 @@ class TestHookRelayProbe:
         assert parts.probe_hook_relay(str(path), boom, now=NOW).state == UNKNOWN
 
 
-def test_a_stuck_hook_relay_is_flagged_without_a_command_or_restart(monkeypatch, tmp_path):
-    state = _write_state(tmp_path / "s.json", 5000, time.time())
+def _tick_relay(monkeypatch, tmp_path, title: str, age_s: float):
+    state = _write_state(tmp_path / "s.json", age_s, time.time())
     monkeypatch.setattr(parts, "probe_session_host", lambda _port: Probe(OK, "answering"))
     monkeypatch.setattr(
-        supervisor.session_client, "list_sessions",
-        lambda _port: [_live(5, time.time())],
+        supervisor.session_client, "list_sessions", lambda _port: [_live(title, time.time())],
     )
     cfg = SimpleNamespace(
         session_host_port=1, chief_inbox_dir=str(tmp_path / "inbox"), sessions_state_file=str(state),
@@ -221,6 +246,11 @@ def test_a_stuck_hook_relay_is_flagged_without_a_command_or_restart(monkeypatch,
     eng, inbox = Engine(), tmp_path / "inbox"
     supervisor.tick_once(cfg, eng, None, inbox, now=T0)
     statuses, changes = supervisor.tick_once(cfg, eng, None, inbox, now=LATER)
+    return statuses, changes, inbox
+
+
+def test_a_stuck_hook_relay_is_flagged_without_a_command_or_restart(monkeypatch, tmp_path):
+    statuses, changes, inbox = _tick_relay(monkeypatch, tmp_path, IDLE, 5000)
     assert "restart" not in [c.kind for c in changes]
     relay = next(s for s in statuses if s.id == parts.HOOK_RELAY_ID)
     assert relay.state == DOWN and relay.flag and relay.recover == ""
@@ -228,3 +258,10 @@ def test_a_stuck_hook_relay_is_flagged_without_a_command_or_restart(monkeypatch,
     assert [(c["part"], c["part_state"]) for c in cards] == [("hook-relay", "flagged")]
     events = [json.loads(p.read_text(encoding="utf-8")) for p in inbox.glob("*.json")]
     assert [(e["kind"], e["part"]) for e in events] == [("part-down", "hook-relay")]
+
+
+def test_sessions_mid_turn_send_no_part_down_event(monkeypatch, tmp_path):
+    statuses, _, inbox = _tick_relay(monkeypatch, tmp_path, BUSY, 20 * 60)
+    relay = next(s for s in statuses if s.id == parts.HOOK_RELAY_ID)
+    assert relay.state == OK and not relay.flag
+    assert not list(inbox.glob("*.json"))
