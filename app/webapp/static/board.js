@@ -83,6 +83,7 @@ import { doneActions, proofGapChips } from './board/proof-chip.js';
 import { appendSummary, laneTitle, prButton, stateChip } from './board/session-summary.js';
 import { withVerdict } from './board/proof-verdict.js';
 import { renderCiCard } from './board/ci-card.js';
+import { renderPartCard } from './board/part-card.js';
 import { isDismissible, isFailing } from './board/attention-state.js';
 import { ClaimState, claimState } from './board/claim-state.js';
 import { pollIdeas, renderIdeas, wireIdeas } from './board/ideas-card.js';
@@ -533,6 +534,7 @@ function renderCard(colKey, card, openItem) {
   if (card.kind === 'pr') return renderPrCard(card);
   if (card.kind === 'job') return renderJobCard(card);
   if (card.kind === 'ci') return renderCiCard(card, dismissCi);
+  if (card.kind === 'part') return renderPartCard(card);
   return renderSessionCard(card, openItem);
 }
 

@@ -519,6 +519,9 @@ def _isolated_chief_pointer(request, tmp_path, monkeypatch):
     from src.chief import machine_critical as machine_critical_mod
     monkeypatch.setattr(machine_critical_mod, "STATE_FILE", tmp_path / "machine-critical-open.json")
     machine_critical_mod.reset()
+    # The supervisor's open incidents likewise.
+    from src.supervisor import incidents as supervisor_incidents_mod
+    monkeypatch.setattr(supervisor_incidents_mod, "STATE_FILE", tmp_path / "supervisor-open.json")
     from src.board import ci_dismissed as ci_dismissed_mod
     monkeypatch.setattr(ci_dismissed_mod, "CI_DISMISSED_FILE", tmp_path / "isolated-ci-dismissed.json")
     from src.board import lane_steer as lane_steer_mod

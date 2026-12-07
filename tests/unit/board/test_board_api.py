@@ -556,3 +556,22 @@ def test_chief_plan_reader_keeps_only_a_well_formed_asked_at(tmp_path: Path):
     f.write_text(json.dumps(plan), encoding="utf-8")
     got = chief_plan.read_chief_plan(f)["waiting_on_roberto"]
     assert [w["asked_at"] for w in got] == ["2026-11-03", "", "", ""]
+
+
+def test_api_board_leads_other_with_flagged_parts_and_says_when_unread(webapp_client):
+    """A flagged supervised part leads PRs and jobs; until the supervisor has
+    read its parts the section is unknown, never "all fine"."""
+    from app.webapp import supervisor
+    from src.supervisor import DOWN, PartStatus
+
+    client, app, _overrides = webapp_client
+    assert client.get("/api/board").json()["supervisor"] == {"available": False, "parts": []}
+    app.state.supervisor = supervisor.Snapshot(read=True, statuses=[PartStatus(
+        id="session-host", label="Session host", state=DOWN, reason="not reachable",
+        flag="not reachable", recover="restart it")])
+    body = client.get("/api/board").json()
+    lead = body["columns"]["other"][0]
+    assert (lead["kind"], lead["state"], lead["recover"]) == ("part", "failed", "restart it")
+    assert body["supervisor"]["parts"][0]["flagged"] is True
+    app.state.supervisor = supervisor.Snapshot(read=True, statuses=[])
+    assert all(c["kind"] != "part" for c in client.get("/api/board").json()["columns"]["other"])

@@ -252,6 +252,7 @@ copy = [
   "webapp/lane-pauses.json",
   "webapp/ci-failed-seen.json",
   "webapp/machine-critical-open.json",
+  "webapp/supervisor-open.json",
   "webapp/owner-check-marks.json",
   "webapp/web-push-state.json",
   "webapp/worktree-keeps.json",
