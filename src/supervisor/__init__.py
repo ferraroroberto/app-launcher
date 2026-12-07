@@ -1,7 +1,8 @@
 """Supervise each moving part of a session, restart it once, then flag it.
 
 A *part* is one piece a live session depends on: the session host, a channel
-bot's plugin server. Each reports one state per tick:
+bot's plugin server, the hook relay, or a coding session that died without a
+clean end. Each reports one state per tick:
 
 * ``ok``: the probe confirmed it works.
 * ``down``: the probe confirmed it does not.
@@ -40,7 +41,8 @@ class PartStatus:
 
     ``flag`` is the reason the owner is flagged, ``None`` while the part needs
     nobody. ``recover`` is the command the owner runs when the supervisor may
-    not, empty when there is none to show.
+    not, empty when there is none to show. ``restart_session`` is the hosted
+    session id a flagged part's Restart action resumes, empty when it has none.
     """
     id: str
     label: str
@@ -48,3 +50,4 @@ class PartStatus:
     reason: str
     flag: Optional[str] = None
     recover: str = ""
+    restart_session: str = ""

@@ -363,3 +363,40 @@ def test_a_taken_unconfirmed_pause_reads_sent_then_paused(tmp_path):
     untaken = [_card(status="idle", age_seconds=10)]
     lane_steer.annotate(untaken, set(), records, now=SENT_AT + 30)
     assert untaken[0]["steer"]["pause"]["state"] == "unconfirmed"
+
+
+def _remember_dead(client, project_dir, **extra):
+    from src.supervisor import sessions as session_parts
+
+    watch = session_parts.SessionWatch()
+    watch.gone["s7"] = session_parts.Seen(
+        session_id="s7", conversation="conv-7", name="repo-b", title="Fix it too",
+        project_dir=str(project_dir), **extra)
+    client.app.state.session_watch = watch
+    return watch
+
+
+def test_restart_resumes_a_flagged_session_the_host_already_dropped(restart_env, tmp_path):
+    client, session, spawned, _carried = restart_env
+    watch = _remember_dead(client, tmp_path)
+    resp = client.post("/api/board/sessions/s7/restart", json={})
+    assert resp.status_code == 200, resp.text
+    session.stop.assert_not_called()
+    assert "--resume conv-7" in spawned[0]["flags"]
+    assert spawned[0]["project_dir"] == tmp_path and spawned[0]["name"] == "repo-b"
+    assert session.rename.call_args.args[1:] == ("s2", "Fix it too")
+    assert watch.gone_session("s7") is None
+
+
+def test_restart_of_a_remembered_session_whose_folder_is_gone_starts_nothing(restart_env, tmp_path):
+    client, session, spawned, _carried = restart_env
+    watch = _remember_dead(client, tmp_path / "missing")
+    resp = client.post("/api/board/sessions/s7/restart", json={})
+    assert resp.status_code == 409 and "folder" in resp.json()["detail"]
+    assert spawned == [] and watch.gone_session("s7") is not None
+
+
+def test_restart_of_a_session_nobody_remembers_is_still_not_running(restart_env):
+    client, _session, spawned, _carried = restart_env
+    resp = client.post("/api/board/sessions/s7/restart", json={})
+    assert resp.status_code == 404 and spawned == []

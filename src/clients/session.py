@@ -17,6 +17,7 @@ import httpx
 import requests
 
 from src.clients import _loopback_http
+from src.supervisor import owner_stops
 
 logger = logging.getLogger(__name__)
 
@@ -187,6 +188,9 @@ def discard_pending_input(port: int, session_id: str, entry_id: str) -> Dict[str
 
 
 def stop(port: int, session_id: str, mode: str = "quit") -> Dict[str, Any]:
+    # Noted before the call: a hard kill outruns the agent's end hook, and the
+    # supervisor must read this death as asked for, not as a crash.
+    owner_stops.note(session_id)
     return _request(
         "POST", port, f"/sessions/{session_id}/stop",
         json={"mode": mode}, timeout=_STOP_TIMEOUT,

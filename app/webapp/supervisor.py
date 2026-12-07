@@ -1,7 +1,8 @@
 """The lifespan loop that supervises each moving part of a session.
 
-Every :data:`TICK_SECONDS` it probes the session host and the hook relay
-(when a sessions state file is configured), folds the results through
+Every :data:`TICK_SECONDS` it probes the session host, the hook relay and
+each coding session that left the host without a clean end (when a sessions
+state file is configured), folds the results through
 :class:`src.supervisor.engine.Engine`, reads the channel bots'
 plugin state from ``app.state.channel_heal``, publishes a chief mailbox event
 per newly flagged part (:mod:`src.supervisor.incidents`) and keeps the
@@ -10,7 +11,10 @@ statuses on ``app.state.supervisor`` for the Board's PRs and jobs card.
 The session host is never restarted from here: restarting it ends every live
 session, so it is flagged with the command the owner runs. The hook relay is
 flag-only too: its hooks start fresh on every event, so there is nothing to
-restart, and its flag names no command.
+restart, and its flag names no command. A dead coding session is flag-only as
+well, because a dead process looks the same whether the owner typed ``/exit``
+or it crashed: its flag carries a Restart that resumes the same conversation,
+and the owner taps it.
 
 Each change of state, restart and flag goes to ``launcher.slowreq`` (the tray
 discards this process's ordinary log, that one is persisted to
@@ -34,9 +38,11 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 from app.webapp.route_pools import AUDIT, run_on
 from src import audit
 from src.board.attention_state import AttentionState
+from src.board.state import read_sessions_state
 from src.clients import session as session_client
 from src.request_timing import TimedExecutor
-from src.supervisor import DOWN, UNKNOWN, PartStatus, incidents, parts
+from src.supervisor import DOWN, OK, UNKNOWN, PartStatus, incidents, parts
+from src.supervisor import sessions as session_parts
 from src.supervisor.engine import Change, Engine, Part
 
 breadcrumbs = logging.getLogger("launcher.slowreq")
@@ -78,6 +84,39 @@ def _hook_relay_part(cfg: Any) -> Part:
     )
 
 
+SESSION_LABEL_PREFIX = "Session "
+
+
+def _gone_session_parts(
+    cfg: Any, watch: session_parts.SessionWatch, inbox: Optional[Path], moment: float,
+) -> Tuple[List[Part], bool]:
+    """``(parts, readable)``: one flag-only part per remembered session that
+    left the host. ``readable`` is False when the list or state file could not
+    be read, so nothing was judged this tick."""
+    state_file = str(cfg.sessions_state_file)
+    state = read_sessions_state(Path(state_file))
+    try:
+        live: Optional[List[Dict[str, Any]]] = session_client.list_sessions(cfg.session_host_port)
+    except Exception as exc:  # noqa: BLE001 — a host that cannot answer is not evidence
+        breadcrumbs.info(f"ℹ️ supervisor session list not read ({type(exc).__name__})")
+        live = None
+    readable = live is not None and bool(state.get("available"))
+    if readable:
+        watch.observe(live or [], state["rows"], moment)
+    return [
+        Part(
+            id=session_parts.part_id(sid),
+            label=SESSION_LABEL_PREFIX + seen.name,
+            probe=lambda seen=seen: session_parts.probe_gone(
+                seen, state_file=state_file, inbox=inbox, watch=watch,
+                list_readable=readable,
+            ),
+            restart=None,
+        )
+        for sid, seen in list(watch.gone.items())
+    ], readable
+
+
 def _log_change(change: Change) -> None:
     icon = {"state": "ℹ️", "restart": "🔁", "flag": "⚠️"}.get(change.kind, "ℹ️")
     breadcrumbs.info(f"{icon} supervisor {change.kind} {change.part_id}: {change.detail}")
@@ -85,28 +124,47 @@ def _log_change(change: Change) -> None:
 
 def tick_once(
     cfg: Any, engine: Engine, heal_state: Any, inbox: Optional[Path],
-    now: Optional[float] = None,
+    now: Optional[float] = None, watch: Optional[session_parts.SessionWatch] = None,
 ) -> Tuple[List[PartStatus], List[Change]]:
     """One pass: ``(statuses, changes)``. Blocking."""
     moment = time.time() if now is None else now
     owned = [_session_host_part(cfg)]
+    sessions_read = False
     if getattr(cfg, "sessions_state_file", ""):
         owned.append(_hook_relay_part(cfg))
+        if watch is not None:
+            gone, sessions_read = _gone_session_parts(cfg, watch, inbox, moment)
+            owned.extend(gone)
     statuses: List[PartStatus] = []
     changes: List[Change] = []
-    for part in owned:
+    for part in list(owned):
         probe = part.probe()
+        if part.id.startswith(session_parts.PART_PREFIX) and probe.state == OK:
+            # Ended on purpose or back: not an incident, nothing to log.
+            if part.id in engine.records:
+                engine.step(part, probe, moment)
+            watch.forget(part.id[len(session_parts.PART_PREFIX):])
+            owned.remove(part)
+            continue
         for change in engine.step(part, probe, moment):
             _log_change(change)
             changes.append(change)
         statuses.append(PartStatus(
             id=part.id, label=part.label, state=probe.state, reason=probe.reason,
             flag=engine.flag(part.id), recover=part.recover,
+            restart_session=(
+                part.id[len(session_parts.PART_PREFIX):]
+                if part.id.startswith(session_parts.PART_PREFIX) else ""
+            ),
         ))
     engine.forget_except([p.id for p in owned])
     channel = parts.channel_plugin_statuses(heal_state)
     statuses.extend(channel)
     seen = [p.id for p in owned]
+    if sessions_read:
+        # The list was read, so a session no longer remembered is known not to
+        # be flagged: its open incident may close.
+        seen.extend(k for k in incidents.read_open() if k.startswith(session_parts.PART_PREFIX))
     if heal_state is not None:
         # The heal loop is running, so a bot it no longer tracks is known not
         # to be flagged: its open incident may close.
@@ -139,6 +197,11 @@ def board_cards(snapshot: Optional[Snapshot]) -> List[Dict[str, Any]]:
             "reason": s.flag or s.reason,
             "recover": s.recover if s.flag else "",
         })
+        if s.flag and s.restart_session:
+            cards[-1]["restart"] = {
+                "session_id": s.restart_session,
+                "name": s.label.removeprefix(SESSION_LABEL_PREFIX),
+            }
     return cards
 
 
@@ -174,6 +237,7 @@ async def tick_forever(
         return
     snapshot = app.state.supervisor = Snapshot()
     engine = Engine()
+    watch = app.state.session_watch = session_parts.SessionWatch()
     while True:
         try:
             cfg = getattr(app.state, "webapp_config", None)
@@ -181,7 +245,7 @@ async def tick_forever(
                 inbox = Path(cfg.chief_inbox_dir) if getattr(cfg, "chief_inbox_dir", "") else None
                 statuses, changes = await asyncio.get_running_loop().run_in_executor(
                     _TICK_POOL, tick_once, cfg, engine,
-                    getattr(app.state, "channel_heal", None), inbox,
+                    getattr(app.state, "channel_heal", None), inbox, None, watch,
                 )
                 snapshot.statuses, snapshot.read = statuses, True
                 for change in changes:

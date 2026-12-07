@@ -12,7 +12,9 @@ session, and only the owner's tap sends one.
   resumes its own conversation in a fresh session in the same project
   folder, so the worktree, branch, uncommitted files and context all carry
   over. The Board drawer offers it on a chief lane, the Code tab's session
-  menu on any session that takes it; a lane keeps its chief registry row.
+  menu on any session that takes it; a lane keeps its chief registry row. The
+  PRs and jobs card's Restart on a flagged dead session resumes through it
+  too, with nothing to stop: the host has already dropped that session.
 """
 
 from __future__ import annotations
@@ -45,6 +47,7 @@ from src.launching import launcher
 from src.launching.flags import build_resume_flags
 from src.launching.launcher import spawn_claude_session
 from src.subprocess_flags import NO_WINDOW
+from src.supervisor import sessions as session_parts
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -140,18 +143,26 @@ async def restart_lane(sid: str, request: Request) -> Dict[str, Any]:
     body = await maybe_json(request)
     rows = safe_int(body, "rows", 40)
     cols = safe_int(body, "cols", 120)
-    sess, live, state_rows = await _session_facts(cfg, sid)
-    conversation = board.state_sid_for_session(live, state_rows, sid) or ""
-    refusal = lane_steer.session_restart_refusal({**sess, "state_sid": conversation})
-    if refusal:
-        raise HTTPException(status_code=409, detail=refusal)
+    gone = _gone_session(request, sid)
+    if gone is None:
+        sess, live, state_rows = await _session_facts(cfg, sid)
+        conversation = board.state_sid_for_session(live, state_rows, sid) or ""
+        refusal = lane_steer.session_restart_refusal({**sess, "state_sid": conversation})
+        if refusal:
+            raise HTTPException(status_code=409, detail=refusal)
+        project_dir = Path(str(sess.get("project_dir") or ""))
+        name = str(sess.get("name") or project_dir.name)
+        title = str(sess.get("manual_title") or "")
+    else:
+        # The supervisor flagged a session that died without a clean end and
+        # the host has dropped it, so there is nothing to stop.
+        conversation, project_dir = gone.conversation, Path(gone.project_dir)
+        name, title = gone.name, gone.title
+        if not project_dir.is_dir():
+            raise HTTPException(status_code=409, detail="The session's folder no longer exists")
     mark = await run_on(BOARD_FILES, _managed_row, Path(cfg.chief_managed_file), sid)
-    project_dir = Path(str(sess.get("project_dir") or ""))
-    name = str(sess.get("name") or project_dir.name)
-    title = str(sess.get("manual_title") or "")
 
-    stopped = await _stop_and_wait(cfg, sid)
-    if not stopped:
+    if gone is None and not await _stop_and_wait(cfg, sid):
         raise HTTPException(
             status_code=502,
             detail="The session did not stop, so no new session was started",
@@ -183,9 +194,18 @@ async def restart_lane(sid: str, request: Request) -> Dict[str, Any]:
         audit.audit_event, "lane_restart", session=sid, new_session=new_sid,
         conversation=conversation, client=client_ip(request),
     )
+    if gone is not None:
+        request.app.state.session_watch.forget(sid)
     logger.info("✅ lane %s restarted as %s, resuming conversation %s",
                 sid[:8], new_sid[:8], conversation[:8])
     return {"restarted": True, "stopped": True, "old_session": sid, "session": session}
+
+
+def _gone_session(request: Request, sid: str) -> Optional[session_parts.Seen]:
+    """The supervisor's record of ``sid`` when it has left the host without a
+    clean end, ``None`` when it is live or was never remembered."""
+    watch = getattr(request.app.state, "session_watch", None)
+    return watch.gone_session(sid) if watch is not None else None
 
 
 async def _stop_and_wait(cfg: WebappConfig, sid: str) -> bool:

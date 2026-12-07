@@ -1460,10 +1460,11 @@ flowchart LR
 
 - **Root:** `data-surface`
 - **Reach:** the PRs and jobs card on the Board
-- **Holds:** first any supervised part that is not ok (the session host, a channel bot's plugin server), then open PRs, then today's failed, unconfirmed and stuck job runs, then red CI (a repo's own red in the Mac nightly counts as its red CI)
+- **Holds:** first any supervised part that is not ok (the session host, a channel bot's plugin server, a coding session that died without a clean end), then open PRs, then today's failed, unconfirmed and stuck job runs, then red CI (a repo's own red in the Mac nightly counts as its red CI)
 - **Does:**
   - tap a PR opens it on GitHub; tap a job run opens that job in Jobs
   - a flagged session host's copy button copies the command that restarts it; the app never restarts it on its own
+  - a flagged coding session that died without a clean end has a Restart button; it asks first, then resumes the same conversation in a new session, and the app never does it on its own
 - **Leads to:** [Job sheet](#jobsjob-sheet-job-sheet) (a job run)
 
 ### `board.done` Done today card
