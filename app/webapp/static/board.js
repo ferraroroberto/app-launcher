@@ -86,6 +86,7 @@ import { renderCiCard } from './board/ci-card.js';
 import { isDismissible, isFailing } from './board/attention-state.js';
 import { ClaimState, claimState } from './board/claim-state.js';
 import { pollIdeas, renderIdeas, wireIdeas } from './board/ideas-card.js';
+import { openPlaybookStart, playbookCount, pollPlaybooks, wirePlaybooks } from './board/playbooks/playbooks.js';
 import { pollJournal, wireJournal } from './board/chief-journal.js';
 import { renderDigest, wireDigest } from './board/morning-digest.js';
 import { syncFoldAll, wireFoldAll } from './board/fold-all.js';
@@ -275,7 +276,7 @@ function repoInProjects(repo) {
   });
 }
 
-async function startIssue(card, mode, btn) {
+async function startIssue(card, mode, btn, extra) {
   btn.disabled = true;
   const cmd = mode === 'yolo' ? '/issue-yolo' : '/issue-start';
   try {
@@ -292,6 +293,8 @@ async function startIssue(card, mode, btn) {
     // Phone launches carry the real terminal size so the PTY's early
     // output is authored at the width the overlay will fit() to; the route already accepts rows/cols.
     applyLaunchSizePayload(payload);
+    // A playbook's pre-filled, edited brief rides the one start request.
+    Object.assign(payload, extra);
     const target = card.repo + ' #' + card.number;
     const verdict = await runSensitiveAction({
       key: 'issue-start:' + target,
@@ -401,6 +404,16 @@ function renderIssueCard(card) {
       disabled: isInProgress,
       hint: inProgressTitle,
       onTap: function () { startIssue(card, 'yolo', kebab); },
+    },
+    {
+      dataset: { item: 'board-issue-playbook' }, glyph: 'book-open',
+      label: 'Start with playbook…', ariaLabel: 'Start issue #' + card.number + ' with a playbook',
+      hidden: !startable || !playbookCount(),
+      disabled: isInProgress,
+      hint: inProgressTitle,
+      onTap: function () {
+        openPlaybookStart(card, function (extra) { startIssue(card, 'start', kebab, extra); });
+      },
     },
     {
       dataset: { item: 'board-issue-open' }, glyph: 'globe',
@@ -879,6 +892,7 @@ async function readBoard() {
   // The digest is read on the server: a saved copy would flash a dismissed card.
   saveSnapshot('board', { board: Object.assign({}, board, { digest: null }), plan: plan });
   pollIdeas();
+  pollPlaybooks();
   pollJournal();
   pollWorktrees();
 }
@@ -957,6 +971,7 @@ export function wireBoard() {
   wireDispatch();
   wireChiefAnswers();
   wireIdeas();
+  wirePlaybooks();
   wireJournal();
   wireDigest();
   openDesktopColumns();

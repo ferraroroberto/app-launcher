@@ -189,6 +189,21 @@
               <p class="board-ideas-line muted small" hidden></p>
             </div>
           </details>
+          <!-- Playbooks (board/playbooks/playbooks.js): lane briefs kept under a name, to
+               pre-fill the next similar dispatch. Hidden until one is saved. -->
+          <details id="boardPlaybooks" class="card card--collapsible board-playbooks" data-surface="board.playbooks" open hidden>
+            <summary data-track="board.fold-playbooks" class="collapse-summary">
+              <span class="collapse-main">
+                <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-book-open"></use></svg>
+                <h3 class="collapse-title">Playbooks</h3>
+                <span class="collapse-count board-playbooks-count"></span>
+              </span>
+              <span class="collapse-chevron" aria-hidden="true">›</span>
+            </summary>
+            <div class="collapse-body">
+              <ul class="card-list board-playbooks-list"></ul>
+            </div>
+          </details>
           <!-- Leftover worktrees (board/worktrees-card.js): lane trees that
                still hold work. Hidden on an instance that never sweeps. -->
           <details id="boardWorktrees" class="card card--collapsible board-worktrees" data-surface="board.worktrees" hidden>

@@ -1091,6 +1091,8 @@ surfaces:
         via: Claude's turn
       - to: board.ideas
         via: Ideas
+      - to: board.playbooks
+        via: Playbooks
       - to: board.worktrees
         via: Leftover worktrees
       - to: board.your-turn
@@ -1154,7 +1156,11 @@ surfaces:
       - YOLO (start and ship)
       - Open on GitHub
       - Copy link
+      - Start with playbook, once a playbook exists
       - Open in Jobs, on a job's own row
+    links:
+      - to: board.playbook-start
+        via: Start with playbook
 
   - id: board.digest
     area: board
@@ -1404,6 +1410,46 @@ surfaces:
       - File it opens an issue for the chief to triage
       - Drop it discards the idea; Later keeps it
 
+  - id: board.playbooks
+    area: board
+    title: Playbooks card
+    root: data-surface
+    reach:
+      - the card appears once a playbook is saved from a Done row
+    holds:
+      - each playbook's name, the issue it came from and when it was last used
+    does:
+      - tap a playbook shows its brief text
+    links:
+      - to: board.playbook-menu
+        via: the kebab on a playbook
+
+  - id: board.playbook-menu
+    area: board
+    title: Playbook row menu
+    root: data-surface
+    reach:
+      - the kebab on a playbook in the Playbooks card
+    holds:
+      - Rename
+      - Delete
+    links:
+      - to: chrome.confirm
+        via: Delete
+
+  - id: board.playbook-start
+    area: board
+    title: Start with a playbook sheet
+    root: data-surface
+    reach:
+      - Start with playbook in a Backlog row's menu, once a playbook exists
+    holds:
+      - a playbook picker
+      - the chosen playbook's brief, editable
+      - a Start button
+    does:
+      - Start launches the lane with the edited brief and marks the playbook as used
+
   - id: board.your-turn
     area: board
     title: Your turn card
@@ -1456,10 +1502,12 @@ surfaces:
     holds:
       - issues closed since local midnight, latest first, each with a PR link and its proof
       - on a row too narrow for both, the PR and Proof buttons sit under the title
+      - a Playbook button on a row whose lane was started with a brief, until one is saved from it
       - under a row with a stored proof, the proof judge's verdict, the screenshot count and matrix, the gate result and the diff size
       - a Show earlier button that reads one more local day per tap, up to seven
       - Merged overnight and Failed overnight groups at the foot, once the morning card's count opens them
     does:
+      - Playbook asks for a name and keeps the lane's brief as a playbook
       - Open proof shows the proof report; Looks fine remembers the owner's call on a judged doubt
       - a row whose doubts are answered, set aside with Looks fine or filed as a fix, leaves the card and stays gone after a reload
     states:

@@ -11,6 +11,7 @@ import { api, apiFailToast, authHeaders } from '../api.js';
 import { ensureTerminalToken } from '../webauthn.js';
 import { openTextPreview } from '../lightbox.js';
 import { chip } from '../glance.js';
+import { canSaveAsPlaybook, saveAsPlaybook } from './playbooks/playbooks.js';
 
 // The row's meta-line chips: "no proof" when a UI PR shipped without a report,
 // "Not planned" for an issue closed as not planned; none for any other state.
@@ -69,6 +70,11 @@ export function doneActions(card) {
     buttons.push(actionButton('Proof', 'Open the proof report for ' + card.repo + ' PR #' + card.proof_pr,
       'accent', 'board-proof-chip', function (btn) { openProof(card, btn); },
       { track: 'board.done-proof' }));
+  }
+  if (canSaveAsPlaybook(card)) {
+    buttons.push(actionButton('Playbook', 'Save the brief of ' + card.repo + ' #' + card.number + ' as a playbook',
+      'neutral', 'board-playbook-chip', function (btn) { saveAsPlaybook(card, btn); },
+      { track: 'board.done-playbook' }));
   }
   if (!buttons.length) return null;
   const group = document.createElement('div');

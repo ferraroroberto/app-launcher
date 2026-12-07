@@ -24,7 +24,7 @@ app-launcher/
 │       └── static/            # SPA shell + PWA manifest + icons + vendored xterm.js
 │           ├── views/         # each view's markup (panes, dialogs, overlays), spliced into index.html when served
 │           ├── apps/          # Apps tab modules beside apps.js: the Coding list, its fetch / Pull / Sync all (git-sync.js, its wording git-sync-model.js), the app dialogs, the list listeners, the Performance card (apps-perf.js)
-│           ├── board/         # Board tab modules beside board.js: dispatch, the answer sheet, the drawer, the Chief's plan card, the journal's Since you last looked card, its Clear merged control, the owner checks and their copyable step, the Done lane's earlier days and its PR / Proof actions, a session card's summary lines and PR chip (session-summary.js), the morning digest card, the desktop lane grid's column fit and wrapped-lane placement, the ?board= deep link
+│           ├── board/         # Board tab modules beside board.js: dispatch, the answer sheet, the drawer, the Chief's plan card, the journal's Since you last looked card, its Clear merged control, the owner checks and their copyable step, the Done lane's earlier days and its PR / Proof / Playbook actions, the Playbooks card and its Start-with-playbook sheet (playbooks/playbooks.js), a session card's summary lines and PR chip (session-summary.js), the morning digest card, the desktop lane grid's column fit and wrapped-lane placement, the ?board= deep link
 │           ├── links/         # the session ⋮ menus' Links sheet: every artifact and URL a session mentioned, grouped
 │           ├── background-tasks/ # the session ⋮ menus' Background tasks sheet: running and finished tasks, an output tail
 │           ├── progress/      # the Usage card's ⋮ menu and its History sheet: the reading of /api/progress (no DOM), the SVG charts, the sheet
@@ -108,7 +108,7 @@ app-launcher/
 │   │                           #   the owner checks (owner_checks.py: fleet-config's owner_check list, cached, and the Pending / Pause / Close / Problem marks; owner_try.py: an old check's Try quoted from its issue)
 │   │                           #   red GitHub CI per fleet repo (ci_runs.py: one Actions call per repo, cached; ci_nightly.py: the Mac nightly's adopter reds); the viewed Board's single-flight refresh (view_refresh.py)
 │   ├── chief/                  # the fleet chief: identity.py (which live session is the chief), the plan card, its pointer,
-│   │                           #   answered questions, dispatch briefs, the job-failed, ci-failed, machine-critical and cap-raised events,
+│   │                           #   answered questions, dispatch briefs and the named playbooks kept from them, the job-failed, ci-failed, machine-critical and cap-raised events,
 │   │                           #   reminders.py (the tick's call that fires the plan's due follow-ups),
 │   │                           #   fleet_constants.py (the numbers fleet-config's chief enforces, parsed from its source)
 │   ├── session_view/           # a live Coding session's views: typed transcript pages, Changed files, the Chat outbox,

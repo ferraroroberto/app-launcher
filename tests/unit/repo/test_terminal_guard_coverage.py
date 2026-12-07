@@ -55,6 +55,11 @@ TERMINAL_PREFIXES = (
 # a row here is a decision, which is the point: the alternative used to be
 # silence.
 DELIBERATELY_TOKEN_ONLY: Dict[str, str] = {
+    "/api/board/playbooks": (
+        "Playbook *list* — names, source issue and last-use times for the Board's "
+        "poll. No brief text: reading or changing one is under /api/board/playbooks/, "
+        "which is passkey-gated."
+    ),
     "/api/claude-code/sessions": (
         "Session *list* — ids, titles, agent, cwd. No conversation text, and "
         "the Coding tab must render off-tailnet to explain why the terminal "
