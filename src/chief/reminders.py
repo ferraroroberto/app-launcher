@@ -115,8 +115,10 @@ def cli_argv(fleet_config_dir: str) -> List[str]:
     raise FileNotFoundError("fleet-config's chief_ops.py or its .venv is missing")
 
 
-def _run_cli(fleet_config_dir: str, args: List[str], stdin: str) -> Tuple[int, str, str]:
-    """One ``chief_ops.py`` call as ``(exit code, stdout, stderr)``. Tests replace this."""
+def run_chief_ops(fleet_config_dir: str, args: List[str], stdin: str = "",
+                  timeout: float = CLI_TIMEOUT_SECONDS) -> Tuple[int, str, str]:
+    """One ``chief_ops.py`` call as ``(exit code, stdout, stderr)``; a timeout or
+    a missing fleet-config raises."""
     proc = subprocess.run(  # noqa: S603 — fleet-config's own script; args built here
         cli_argv(fleet_config_dir) + args,
         input=stdin,
@@ -124,11 +126,16 @@ def _run_cli(fleet_config_dir: str, args: List[str], stdin: str) -> Tuple[int, s
         text=True,
         encoding="utf-8",
         errors="replace",
-        timeout=CLI_TIMEOUT_SECONDS,
+        timeout=timeout,
         creationflags=NO_WINDOW,
         env={**os.environ, "PYTHONUTF8": "1"},
     )
     return proc.returncode, proc.stdout, proc.stderr
+
+
+def _run_cli(fleet_config_dir: str, args: List[str], stdin: str) -> Tuple[int, str, str]:
+    """The reminder call. Tests replace this."""
+    return run_chief_ops(fleet_config_dir, args, stdin)
 
 
 def _fire(fleet_config_dir: str, plan_file: str, now: datetime, runs: RunFacts) -> List[str]:

@@ -256,6 +256,9 @@ export async function fetchConfig(shouldApply) {
   if (els.chiefJobSelfHealToggle) {
     setSwitch(els.chiefJobSelfHealToggle, body.chief_job_self_heal === true);
   }
+  if (els.chiefAutopilotSelect) {
+    setFieldValue(els.chiefAutopilotSelect, body.chief_autopilot || 'off');
+  }
   if (els.chiefWeeklyProposalsToggle) {
     setSwitch(els.chiefWeeklyProposalsToggle, body.chief_weekly_proposals === true);
   }

@@ -34,12 +34,16 @@ The same loop fires the chief's due plan reminders (:mod:`src.chief.reminders`)
 off the pass's one plan read. That step runs even when N = 0, since turning the
 ring off is no reason to drop a follow-up; the event it publishes is rung for
 like any other mail.
+
+Last, it runs fleet-config's close-out pass (:mod:`src.chief.autopilot`) behind
+``WebappConfig.chief_autopilot``, handed the free slots this pass read so it
+reads no sessions of its own. Its summary, and any pass that ends unknown, go
+to the same log.
 """
 
 from __future__ import annotations
 
 import asyncio
-import functools
 import logging
 import os
 import re
@@ -53,6 +57,7 @@ from app.webapp import chief_doorbell
 from app.webapp.chief_doorbell import Observation
 from app.webapp.route_pools import BOARD_FILES, OUTBOUND, run_on
 from src._json_io import read_json_or
+from src.chief.autopilot import AutopilotCheck, SlotReading
 from src.chief.plan import read_plan_index
 from src.chief.queue_status import QueueStatus, queue_status
 from src.chief.reminders import ReminderCheck
@@ -202,6 +207,14 @@ async def observe(cfg: Any, plan: Optional[Dict[str, Any]] = None,
                  startable=can_start)
 
 
+def slot_reading(facts: Optional[Facts]) -> SlotReading:
+    """The free slots, queued rows and startable answer this pass read, for the
+    autopilot step; ``None`` when the pass read no slots."""
+    if facts is None or facts.free_slots is None or facts.queued is None:
+        return None
+    return facts.free_slots, facts.queued, facts.startable
+
+
 def _reason(facts: Facts, period: float) -> Optional[str]:
     if facts.oldest_age is not None and facts.oldest_age >= period:
         return f"mailbox event waited {facts.oldest_age / 60:.0f} min"
@@ -288,16 +301,25 @@ async def tick_pass(
     reminders: ReminderCheck,
     *,
     startable: Optional[StartableCheck] = None,
+    autopilot: Optional[AutopilotCheck] = None,
     utc_now: Callable[[], datetime] = lambda: datetime.now(timezone.utc),
+    observe_fn: Callable[..., Awaitable[Facts]] = observe,
 ) -> None:
-    """One pass of the loop: one plan read, the fallback ring, then the due
-    reminders. A failure of either step never costs the other its turn."""
+    """One pass of the loop: one plan read, the fallback ring, the due
+    reminders, then the autopilot. A failure of one step never costs another
+    its turn."""
     plan = None
     if cfg is not None:
         plan = await run_on(BOARD_FILES, read_plan_index, Path(cfg.chief_plan_file))
+    read: List[Facts] = []
+
+    async def observe_and_keep(c: Any) -> Facts:
+        facts = await observe_fn(c, plan=plan, startable=startable)
+        read.append(facts)
+        return facts
+
     try:
-        await tick_once(cfg, check, skips,
-                        observe_fn=functools.partial(observe, plan=plan, startable=startable))
+        await tick_once(cfg, check, skips, observe_fn=observe_and_keep)
     except Exception:  # noqa: BLE001 — never take the lifespan down
         logger.exception("❌ chief fallback tick failed")
     if plan is None:
@@ -307,6 +329,12 @@ async def tick_pass(
                      plan, utc_now())
     except Exception:  # noqa: BLE001 — never take the lifespan down
         logger.exception("❌ chief reminder step failed")
+    if autopilot is None:
+        return
+    try:
+        await run_on(OUTBOUND, autopilot.step, cfg, slot_reading(read[-1] if read else None), logger)
+    except Exception:  # noqa: BLE001 — never take the lifespan down
+        logger.exception("❌ chief autopilot step failed")
 
 
 async def tick_forever(app: Any) -> None:
@@ -315,10 +343,11 @@ async def tick_forever(app: Any) -> None:
     skips = chief_doorbell.SkipLog("fallback", logger)
     reminders = ReminderCheck()
     startable = StartableCheck()
+    autopilot = AutopilotCheck()
     while True:
         try:
             await tick_pass(getattr(app.state, "webapp_config", None), check, skips, reminders,
-                            startable=startable)
+                            startable=startable, autopilot=autopilot)
         except Exception:  # noqa: BLE001 — never take the lifespan down
             logger.exception("❌ chief tick failed")
         await asyncio.sleep(30.0)  # TICK_SECONDS, a literal for the request-budget scan

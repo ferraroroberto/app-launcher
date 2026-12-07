@@ -606,6 +606,13 @@ function wireChiefDoorbell() {
   wireConfigSwitch(els.chiefCiFailuresToggle, 'chief_ci_failures', { label: 'Chief CI failures' });
   wireConfigSwitch(els.chiefJobSelfHealToggle, 'chief_job_self_heal', { label: 'Job self-heal' });
   wireConfigSwitch(els.chiefWeeklyProposalsToggle, 'chief_weekly_proposals', { label: 'Weekly proposals' });
+  // The chief tick reads the mode on its next 30 s beat.
+  if (els.chiefAutopilotSelect) {
+    els.chiefAutopilotSelect.addEventListener('change', function () {
+      saveConfigField(els.chiefAutopilotSelect, { chief_autopilot: els.chiefAutopilotSelect.value },
+        'Autopilot saved.', function () { return fetchConfig(); });
+    });
+  }
   wireChiefTriggers();
   wireConfigSwitch(els.grokbotEnabledToggle, 'grokbot_enabled', { label: 'Grok Bot' });
   wireConfigSwitch(els.grokAutoSwitchToggle, 'grok_auto_switch', { label: 'Grok auto-switch' });

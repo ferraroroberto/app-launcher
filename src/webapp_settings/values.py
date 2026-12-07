@@ -102,6 +102,10 @@ MAX_CHIEF_WORKER_CAP = 10
 # value as "chief".
 VALID_CHIEF_WORKER_CAP_SCOPES = ("chief", "all")
 DEFAULT_CHIEF_WORKER_CAP_SCOPE = "chief"
+# Whether the chief tick runs fleet-config's close-out pass (src.chief.autopilot):
+# off until the owner opts in, and dry-run journals without changing anything.
+VALID_CHIEF_AUTOPILOT_MODES = ("off", "dry-run", "on")
+DEFAULT_CHIEF_AUTOPILOT = "off"
 # The context-use percent at which the chief compacts itself (read by
 # fleet-config's `chief_ops.py self-compact` from
 # GET /api/board/chief-settings). 0 turns it off; otherwise it must sit in

@@ -53,6 +53,15 @@
             <button data-track="chief.auto-drain" type="button" id="chiefAutoDrainToggle" class="toggle" role="switch" aria-checked="true" aria-label="Auto-drain queue" aria-describedby="chiefAutoDrainHelp" title="Let the chief start unattended audit fixes when a worker slot frees"><span class="knob"></span><span class="toggle-label">ON</span></button>
           </div>
           <p id="chiefAutoDrainHelp" class="field-help">The chief adds unattended audit fixes to its plan and starts one whenever a worker slot frees. Off, those issues wait until you ask for them.</p>
+          <label class="row">
+            <span>Autopilot</span>
+            <select data-track="chief.autopilot" id="chiefAutopilotSelect" class="select-native" aria-describedby="chiefAutopilotHelp">
+              <option value="off">Off</option>
+              <option value="dry-run">Dry run</option>
+              <option value="on">On</option>
+            </select>
+          </label>
+          <p id="chiefAutopilotHelp" class="field-help">Lets the launcher close out a finished lane without waking the chief: when a lane's issue is closed by a merged PR and its report shows nothing missing, the launcher stops the lane, marks its plan row merged, sweeps its worktree, then fills free slots from the queue. Anything it cannot confirm, an owner check or a Mac check stays with the chief. Dry run only writes to the journal what it would do. Off, the chief does all of this itself.</p>
           <div class="row">
             <span>Auto-compact</span>
             <button data-track="chief.auto-compact" type="button" id="chiefAutoCompactToggle" class="toggle" role="switch" aria-checked="true" aria-label="Chief auto-compact" aria-describedby="chiefAutoCompactHelp" title="Let the chief compact itself when its context fills"><span class="knob"></span><span class="toggle-label">ON</span></button>
