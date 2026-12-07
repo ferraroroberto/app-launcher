@@ -180,6 +180,12 @@ def live_title_is_busy(live_title: Optional[str]) -> bool:
     return False
 
 
+def live_title_is_idle(live_title: Optional[str]) -> bool:
+    """Whether ``live_title`` opens with the idle glyph: control is back at
+    the prompt, so the session's turn is over."""
+    return (live_title or "").strip()[:1] == _IDLE_LIVE_TITLE_GLYPH
+
+
 def strip_status_glyph(live_title: Optional[str]) -> str:
     """``live_title`` with Claude Code's leading status glyph removed.
 
