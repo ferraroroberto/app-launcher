@@ -85,6 +85,7 @@ class TestChiefSettings:
             "auto_drain": True,
             "chief_job_self_heal": False,
             "chief_weekly_proposals": False,
+            "chief_autopilot": "off",
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
             **TRIGGERS_OFF,
@@ -168,6 +169,7 @@ class TestChiefSettings:
             "auto_drain": True,
             "chief_job_self_heal": False,
             "chief_weekly_proposals": False,
+            "chief_autopilot": "off",
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
             **TRIGGERS_OFF,
@@ -224,6 +226,21 @@ class TestChiefSettings:
         ).json()["settings"]["auto_drain"] is False
         resp = client.put("/api/board/chief/settings", json={"worker_cap": 4})
         assert resp.json()["settings"]["auto_drain"] is False
+
+    def test_autopilot_saves_a_known_mode_and_refuses_the_rest(self, webapp_client, _bypass_gate):
+        """Off by default; a saved mode reaches the chief and the config file,
+        and anything but off, dry-run or on is a 400 that stores nothing."""
+        client, app, _ = webapp_client
+        assert client.get("/api/config").json()["chief_autopilot"] == "off"
+        assert client.post("/api/config", json={"chief_autopilot": "dry-run"}).status_code == 200
+        assert app.state.webapp_config.chief_autopilot == "dry-run"
+        assert load_webapp_config().chief_autopilot == "dry-run"
+        assert client.get(
+            "/api/board/chief/settings"
+        ).json()["settings"]["chief_autopilot"] == "dry-run"
+        for bad in ("yes", "", True, 1, None):
+            assert client.post("/api/config", json={"chief_autopilot": bad}).status_code == 400, bad
+        assert app.state.webapp_config.chief_autopilot == "dry-run"
 
     def test_put_ignores_unknown_keys(self, webapp_client, _bypass_gate):
         """#616: a stale client still sending the retired respawn keys must

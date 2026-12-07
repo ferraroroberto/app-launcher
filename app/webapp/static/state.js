@@ -605,6 +605,7 @@ export const els = {
   chiefJobFailuresToggle: document.getElementById('chiefJobFailuresToggle'),
   chiefCiFailuresToggle: document.getElementById('chiefCiFailuresToggle'),
   chiefJobSelfHealToggle: document.getElementById('chiefJobSelfHealToggle'),
+  chiefAutopilotSelect: document.getElementById('chiefAutopilotSelect'),
   chiefWeeklyProposalsToggle: document.getElementById('chiefWeeklyProposalsToggle'),
   chiefTriggerLabelToggle: document.getElementById('chiefTriggerLabelToggle'),
   chiefTriggerLabelName: document.getElementById('chiefTriggerLabelName'),

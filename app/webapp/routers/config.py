@@ -23,6 +23,8 @@ from app.webapp.routers._helpers import (
 )
 from src import boot_autostart, hub_endpoint, password, remote_power_guard, system_load
 from src.agents import AGENTS, DEFAULT_AGENT, is_installed
+from src.chief.autopilot import MODES as AUTOPILOT_MODES
+from src.chief.autopilot import autopilot_mode, checked_mode
 from src.clients import hub_health, hub_url
 from src.desktop import lid_keep_awake, prevent_lock
 from src.launching.flags import (
@@ -86,6 +88,9 @@ def _chief_automations_payload(cfg: WebappConfig) -> Dict[str, Any]:
         # Chief automations fleet-config reads; off by default.
         "chief_job_self_heal": cfg.chief_job_self_heal,
         "chief_weekly_proposals": cfg.chief_weekly_proposals,
+        # The chief tick's close-out pass: off (default), dry-run or on.
+        "chief_autopilot": autopilot_mode(cfg),
+        "chief_autopilot_modes": list(AUTOPILOT_MODES),
         # The queue triggers, all off by default; schedules as the lines typed.
         **chief_triggers_config(cfg),
     }
@@ -453,6 +458,7 @@ _PATCH_KEYS = frozenset({
     "chief_ci_failures",
     "chief_job_self_heal",
     "chief_weekly_proposals",
+    "chief_autopilot",
     "chief_trigger_label",
     "chief_trigger_label_name",
     "chief_trigger_ci",
@@ -537,6 +543,14 @@ def _checked_trigger_schedules(raw: Any) -> List[str]:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
+def _checked_autopilot(raw: Any) -> str:
+    """One of the autopilot modes, or a 400: an unknown mode is never stored."""
+    try:
+        return checked_mode(raw)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
 def _refuse_mistyped_scalars(patch: Dict[str, Any]) -> None:
     """A 400 for a whole-number setting that is not an int (the large-file limit
     and the chief's minutes and seconds) or a switch that is not a real boolean:
@@ -564,6 +578,7 @@ _VALUE_CHECKERS = (
     ("life_os_calendar_write_ids", _checked_calendar_ids),
     ("chief_trigger_label_name", lambda raw: str(raw or "").strip()),
     ("chief_trigger_schedules", _checked_trigger_schedules),
+    ("chief_autopilot", _checked_autopilot),
 )
 
 

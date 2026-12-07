@@ -68,6 +68,7 @@ from src.webapp_settings.values import (  # noqa: F401 — re-exported for webap
     DEFAULT_CHIEF_AUTO_COMPACT_THRESHOLD,
     DEFAULT_CHIEF_MODEL,
     DEFAULT_CHIEF_WORKER_CAP,
+    DEFAULT_CHIEF_AUTOPILOT,
     DEFAULT_CHIEF_WORKER_CAP_SCOPE,
     DEFAULT_CLAUDE_EFFORT,
     DEFAULT_CLAUDE_MODEL,
@@ -374,6 +375,10 @@ class WebappConfig:
     # by default: each lets the chief act on its own, so the owner opts in.
     chief_job_self_heal: bool = False
     chief_weekly_proposals: bool = False
+    # The chief tick's close-out pass (src.chief.autopilot): off, dry-run or on.
+    # Checked on save only, so a hand-edited value reads as off instead of
+    # failing the load.
+    chief_autopilot: str = DEFAULT_CHIEF_AUTOPILOT
     # The chief's queue triggers (src.webapp_settings.chief_triggers): events
     # fleet-config's drain may turn into a queued plan row. Each is off by
     # default, because each queues work nobody asked for.

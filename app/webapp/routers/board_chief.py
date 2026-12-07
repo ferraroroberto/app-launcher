@@ -83,6 +83,7 @@ from src import audit, board
 from src.chief import identity as chief_identity
 from src.chief import journal as chief_journal
 from src.chief import pointer as chief_pointer
+from src.chief.autopilot import autopilot_mode
 from src.chief.cap_raised import publish_cap_raised
 from src.clients import session as session_client
 from src.launching.flags import build_resume_flags
@@ -497,6 +498,7 @@ def _chief_settings_payload(cfg: WebappConfig) -> Dict[str, Any]:
         "auto_drain": cfg.chief_auto_drain,
         "chief_job_self_heal": cfg.chief_job_self_heal,
         "chief_weekly_proposals": cfg.chief_weekly_proposals,
+        "chief_autopilot": autopilot_mode(cfg),
         "chief_fallback_minutes": cfg.chief_fallback_minutes,
         **chief_timings_payload(cfg),
         **chief_triggers_payload(cfg),
