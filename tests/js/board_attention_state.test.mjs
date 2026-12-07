@@ -32,7 +32,10 @@ assert.equal(isDismissible(ci(AttentionState.FAILED, null)), false);
 // An unread CI repo is not a failure: it is never drawn as green, nor as red.
 assert.equal(isFailing(ci(AttentionState.UNKNOWN)), false);
 assert.equal(isFailing(ci(AttentionState.FAILED)), true);
-// Only job and CI cards carry this state.
+// A flagged supervised part counts as failing; one still in its grace does not.
+assert.equal(isFailing({ kind: 'part', state: AttentionState.FAILED }), true);
+assert.equal(isFailing({ kind: 'part', state: AttentionState.UNKNOWN }), false);
+// Only job, CI and part cards carry this state.
 assert.equal(isFailing({ kind: 'issue', state: AttentionState.FAILED }), false);
 
 for (const unknown of ['', 'Failed', 'running', 'dead', null, undefined, 42]) {

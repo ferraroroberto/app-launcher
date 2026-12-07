@@ -27,9 +27,10 @@ export function attentionState(state) {
   return KNOWN.has(state) ? state : null;
 }
 
-// True for a job or CI card that counts as failing; an unknown value never does.
+// True for a job, CI or supervised-part card that counts as failing; an unknown value never does.
 export function isFailing(card) {
-  return (card.kind === 'job' || card.kind === 'ci') && FAILING.has(attentionState(card.state));
+  return (card.kind === 'job' || card.kind === 'ci' || card.kind === 'part') &&
+    FAILING.has(attentionState(card.state));
 }
 
 // True for a job or CI card whose finished run the owner may dismiss; an unread CI repo has no run.

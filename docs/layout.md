@@ -18,6 +18,7 @@ app-launcher/
 │       ├── restart_targets.py # the build readout's restart sheet: its two targets (app, session-host + live session count) and the passkey guard
 │       ├── worktree_sweep.py  # when the worktree sweep runs: lane end, issue closed, webapp start, a viewed Board
 │       ├── web_push_watch.py  # the Board events pushed to subscribed phones while nobody has the app open
+│       ├── supervisor.py      # the lifespan loop that probes each moving part of a session and flags it (src/supervisor/)
 │       ├── session_host/      # loopback PTY host on :8446 — owns every claude ConPTY; a second HTTP
 │       │                      #   surface with its own server.py, so the webapp mounts nothing from it
 │       ├── routers/           # split API routers (config, sessions, life_os, board, …)
@@ -52,6 +53,7 @@ app-launcher/
 │   ├── session_host_composer.py # typed-but-unsent composer state inferred from PTY input (composer_dirty)
 │   ├── session_host_input.py   # server-initiated input-delivery protocol (settle-then-submit, ingest/echo verify, outcome vocabulary)
 │   ├── session_hosting/        # session-host parts: session kinds + stop modes, child env, detached console sessions, deferred-submit watcher
+│   ├── supervisor/             # each moving part of a session: ok | down | unknown probes, the restart-once-then-flag engine, chief mailbox incidents
 │   ├── session_host_paths.py   # session-host CLAUDE.md-declared path parsing (stale_relevant scoping)
 │   ├── vt_snapshot.py          # headless pyte VT mirror per fullscreen session (reconnect snapshot)
 │   ├── console_input.py        # per-send console-input helper, run as `python -m`, off the session-host closure

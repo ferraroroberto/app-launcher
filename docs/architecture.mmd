@@ -49,6 +49,9 @@ health probes, bounded restart"]
     FALLBACK["chief_fallback.py\nrings the chief once per N minutes when mail or startable queued work waited\n(src/chief/startable.py) and fires due plan reminders (src/chief/reminders.py)"]
     RELAYIDLE["relay_idle_close.py\ncloses relay-reopened conversations after the bot's idle timeout"]
     CHANNELHEAL["channel_heal.py\nrestarts a bot whose plugin server is gone once, then flags the owner"]
+    SUPERVISOR["supervisor.py
+probes the session host, flags it with its restart command, never restarts it
+(src/supervisor: restart-once-then-flag engine, chief mailbox incidents)"]
     WTSWEEP["worktree_sweep.py
 sweeps finished lane worktrees on lane end / issue closed, lists the rest
 (src/worktrees)"]
@@ -305,6 +308,9 @@ one machine-critical chief mailbox event per incident"]
   RELAYIDLE -->|"fixed notice line into the bot's session"| SESSCLIENT
   WSERVER -->|"lifespan 60 s health tick, canonical listener owner only"| CHANNELHEAL
   CHANNELHEAL -->|"the restart route's own restart, once per fault"| R_LIFEOS
+  WSERVER -->|"lifespan 60 s tick, canonical listener owner only"| SUPERVISOR
+  SUPERVISOR -->|"reads the bots' heal flags"| CHANNELHEAL
+  R_BOARD -->|"flagged parts lead PRs and jobs"| SUPERVISOR
   SESSRETENTION --> AUDIT
   SESSRETENTION -->|"live session list"| SESSCLIENT
   JOBSFACADE --> JOBSCFG

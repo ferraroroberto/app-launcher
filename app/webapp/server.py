@@ -29,6 +29,7 @@ from app.webapp import (
     loop_lag,
     quota_cache,
     relay_idle_close,
+    supervisor,
     web_push_watch,
     worktree_sweep,
 )
@@ -605,6 +606,12 @@ def _canonical_loops(app: FastAPI) -> List[asyncio.Task]:
     # both restart one bot.
     tasks.append(asyncio.create_task(
         channel_heal.tick_forever(app, owns_listener=_owns_listener)
+    ))
+    # Each moving part of a session is probed; a flagged one shows on the
+    # Board and lands in the chief's mailbox. It never restarts the session
+    # host. Listener-owner only, so one process writes the mailbox.
+    tasks.append(asyncio.create_task(
+        supervisor.tick_forever(app, owns_listener=_owns_listener)
     ))
     # The Projects tiles' ahead/behind: a slow fetch round while a page
     # polls git status. Canonical only, so a gate webapp stays offline.

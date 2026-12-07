@@ -3,7 +3,9 @@
 A failed or unconfirmed run's card, and a red CI workflow's, carries a dismiss
 verb; tapping it POSTs the run's dismissal and drops the card, the lane count
 and the header's "failing" count. A stuck or unreadable job card and an
-unreadable CI repo's card describe a live problem and have no such verb.
+unreadable CI repo's card describe a live problem and have no such verb, and
+so does a supervised part: a flagged one counts as failing and carries its
+restart command to copy instead.
 Hermetic: the board and the dismiss routes are mocked, and the server-side
 half is covered by tests/unit/jobs/test_jobs_dismissed.py and
 tests/unit/board/test_ci_dismissed.py.
@@ -37,6 +39,17 @@ def _job(job_id: str, state: str, run_id: str | None) -> dict:
     }
 
 
+RECOVER = r".venv\Scripts\python.exe -m src.launching.ps_script scripts\restart-session-host.ps1 -Confirm"
+
+
+def _part(part: str, title: str, part_state: str, reason: str, recover: str = "") -> dict:
+    return {
+        "kind": "part", "part": part, "title": title, "part_state": part_state,
+        "state": "failed" if part_state == "flagged" else "unknown",
+        "reason": reason, "recover": recover,
+    }
+
+
 def _ci(repo: str, workflow: str, run_id: int) -> dict:
     return {
         "kind": "ci", "repo": repo, "state": "failed", "workflow": workflow,
@@ -59,6 +72,9 @@ def test_dismissing_a_failed_job_or_ci_card_drops_it_and_the_failing_count(
         _ci("alpha", "ci", 10),
         {"kind": "ci", "repo": "gamma", "state": "unknown", "workflow": None,
          "run_url": None, "age_seconds": None, "error": "HTTP 404"},
+        _part("session-host", "Session host", "flagged", "not reachable", RECOVER),
+        _part("channel-plugin:demo", "Channel bot demo: plugin server", "down",
+              "restarted once automatically; waiting for its plugin server"),
     ]
     _mock_board(authed_page)
     current = {"body": payload}
@@ -94,8 +110,14 @@ def test_dismissing_a_failed_job_or_ci_card_drops_it_and_the_failing_count(
     expect(ci_failed.locator(".board-ci-dismiss")).to_have_count(1)
     # An unreadable CI repo describes a live problem too: no verb.
     expect(lane.locator("li.board-item-ci.is-unknown .board-ci-dismiss")).to_have_count(0)
-    expect(authed_page.locator("#boardColOther .board-count")).to_have_text("6")
-    expect(authed_page.locator("#boardHeadStatus")).to_contain_text("3 failing")
+    # A flagged supervised part is a failure with its restart command to copy
+    # and no dismiss; one still in its one automatic restart is not counted.
+    flagged = lane.locator("li.board-item-part.is-flagged")
+    expect(flagged).to_contain_text("needs you")
+    expect(flagged.locator(".board-part-copy")).to_have_count(1)
+    expect(lane.locator("li.board-item-part.is-down .board-part-copy")).to_have_count(0)
+    expect(authed_page.locator("#boardColOther .board-count")).to_have_text("8")
+    expect(authed_page.locator("#boardHeadStatus")).to_contain_text("4 failing")
 
     failed.locator(".board-job-dismiss").click()
 
@@ -104,8 +126,8 @@ def test_dismissing_a_failed_job_or_ci_card_drops_it_and_the_failing_count(
     assert dismissals == ["POST jobs/weekly-photos/runs/20260702T090200/dismiss {}"]
     expect(failed).to_have_count(0)
     expect(unconfirmed).to_have_count(1)
-    expect(authed_page.locator("#boardColOther .board-count")).to_have_text("5")
-    expect(authed_page.locator("#boardHeadStatus")).to_contain_text("2 failing")
+    expect(authed_page.locator("#boardColOther .board-count")).to_have_text("7")
+    expect(authed_page.locator("#boardHeadStatus")).to_contain_text("3 failing")
 
     ci_failed.locator(".board-ci-dismiss").click()
 
@@ -114,5 +136,5 @@ def test_dismissing_a_failed_job_or_ci_card_drops_it_and_the_failing_count(
     assert dismissals[1] == "POST board/ci/dismiss {'repo': 'alpha', 'workflow': 'ci', 'run_id': 10}"
     expect(ci_failed).to_have_count(0)
     expect(lane.locator("li.board-item-ci.is-unknown")).to_have_count(1)
-    expect(authed_page.locator("#boardColOther .board-count")).to_have_text("4")
-    expect(authed_page.locator("#boardHeadStatus")).to_contain_text("1 failing")
+    expect(authed_page.locator("#boardColOther .board-count")).to_have_text("6")
+    expect(authed_page.locator("#boardHeadStatus")).to_contain_text("2 failing")

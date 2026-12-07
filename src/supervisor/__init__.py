@@ -1,0 +1,50 @@
+"""Supervise each moving part of a session, restart it once, then flag it.
+
+A *part* is one piece a live session depends on: the session host, a channel
+bot's plugin server. Each reports one state per tick:
+
+* ``ok``: the probe confirmed it works.
+* ``down``: the probe confirmed it does not.
+* ``unknown``: the probe could not tell. It never counts as ``ok`` and never
+  advances a part towards a restart or a flag.
+
+:mod:`src.supervisor.engine` turns those states into at most one automatic
+restart per incident and then a flag for the owner; a part with no restart
+recipe (the session host, whose restart ends every live session) is only ever
+flagged. :mod:`src.supervisor.incidents` publishes one chief mailbox event per
+flagged incident. The lifespan loop that runs them is
+``app.webapp.supervisor``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Optional
+
+OK = "ok"
+DOWN = "down"
+UNKNOWN = "unknown"
+STATES = (OK, DOWN, UNKNOWN)
+
+
+@dataclass(frozen=True)
+class Probe:
+    """One probe's answer: a state from :data:`STATES` and why."""
+    state: str
+    reason: str = ""
+
+
+@dataclass(frozen=True)
+class PartStatus:
+    """What the Board and the mailbox see of one part after a tick.
+
+    ``flag`` is the reason the owner is flagged, ``None`` while the part needs
+    nobody. ``recover`` is the command the owner runs when the supervisor may
+    not, empty when there is none to show.
+    """
+    id: str
+    label: str
+    state: str
+    reason: str
+    flag: Optional[str] = None
+    recover: str = ""
