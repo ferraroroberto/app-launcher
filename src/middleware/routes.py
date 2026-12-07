@@ -323,6 +323,17 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "(#1036). The Life OS tab sends X-Terminal-Token on both.",
     ),
     (
+        # exactly /skill-sources/{source}/skills/{id}/launch
+        lambda p: (
+            p.startswith("/api/skill-sources/") and p.endswith("/launch")
+            and p.count("/") == 6
+        ),
+        "passkey",
+        "A launch from a skill source beside Life OS spawns a coding session in "
+        "that source's folder, so it is terminal-grade like the Life OS skill "
+        "launch. The sources list stays token-gated.",
+    ),
+    (
         lambda p: (
             p.startswith("/api/life-os/channels/")
             and (p.endswith("/launch") or p.endswith("/restart"))

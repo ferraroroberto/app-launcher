@@ -43,6 +43,12 @@ from src.launching.model_catalog import (
     catalog_payload,
 )
 from src.launching.presets import checked_launch_presets
+from src.life_os.skill_sources import (
+    MAX_SOURCES,
+    SourceError,
+    checked_skill_sources,
+    other_sources,
+)
 from src.middleware import is_pc_itself, terminal_http_gate, terminal_reachability
 from src.session_view import outbox as session_outbox
 from src.usage.providers import VALID_USAGE_PROVIDERS, validate_usage_providers
@@ -116,6 +122,9 @@ async def get_config(request: Request) -> Dict[str, Any]:
         "channel_model": cfg.channel_model,
         "apps_scan_root": cfg.apps_scan_root,
         "life_os_dir": cfg.life_os_dir,
+        # Settings > Skill sources: the saved sources beside Life OS, and how many the list may hold.
+        "skill_sources": [source.as_dict() for source in other_sources(cfg)],
+        "skill_sources_max": MAX_SOURCES,
         "fleet_config_dir": cfg.fleet_config_dir,
         "terminal_history_lines": cfg.terminal_history_lines,
         "terminal_history_lines_min": MIN_TERMINAL_HISTORY_LINES,
@@ -336,6 +345,15 @@ def _checked_presets(raw: Any) -> List[Dict[str, str]]:
         raise HTTPException(status_code=400, detail=str(exc))
 
 
+def _checked_sources(raw: Any) -> List[Dict[str, str]]:
+    """The written skill sources, clean; 400 naming the row that is wrong.
+    Checked on write only: a folder moved since it was saved must still load."""
+    try:
+        return checked_skill_sources(raw)
+    except SourceError as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+
 async def _checked_hub_url(raw: Any) -> str:
     """The hub URL to store, or a 400 saying why not: its shape first, then a
     live ``/healthz`` so a URL nothing answers on is never saved. Empty saves no
@@ -414,6 +432,7 @@ _PATCH_KEYS = frozenset({
     "channel_model",
     "apps_scan_root",
     "life_os_dir",
+    "skill_sources",
     "fleet_config_dir",
     "llm_hub_url",
     "llm_hub_enabled",
@@ -540,6 +559,7 @@ def _refuse_mistyped_scalars(patch: Dict[str, Any]) -> None:
 # Settings whose value is checked or normalised on save, each by its own function.
 _VALUE_CHECKERS = (
     ("launch_presets", _checked_presets),
+    ("skill_sources", _checked_sources),
     ("usage_providers", _checked_usage_providers),
     ("life_os_calendar_write_ids", _checked_calendar_ids),
     ("chief_trigger_label_name", lambda raw: str(raw or "").strip()),

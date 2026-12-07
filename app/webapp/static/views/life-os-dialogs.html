@@ -98,6 +98,33 @@
       </div>
     </dialog>
 
+    <!-- A skill from a source beside Life OS: its description, one optional
+         line of arguments sent after /<skill>, and Start, which opens a
+         session in the source's working folder on the Skills toolbar's model.
+         Vendored modal: header ✕, one full-width primary. skill-sources.js
+         fills it. -->
+    <dialog id="lifeOsSourceLaunch" class="detail-dialog lifeos-source-launch" data-surface="lifeos.source-launch" data-track-view="sheet.life-source-launch" aria-labelledby="lifeOsSourceLaunchTitle">
+      <div class="detail-card">
+        <div class="detail-header">
+          <h2 id="lifeOsSourceLaunchTitle" class="lifeos-sheet-title" tabindex="-1" autofocus>Start skill</h2>
+          <button data-track="life-source-launch.close" type="button" id="lifeOsSourceLaunchClose" class="icon-button detail-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <p id="lifeOsSourceLaunchNote" class="field-help"></p>
+        <label class="stacked">
+          <span>Arguments</span>
+          <input id="lifeOsSourceLaunchArgs" type="text" class="input-native" maxlength="300" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="lifeOsSourceLaunchHelp lifeOsSourceLaunchError">
+        </label>
+        <p id="lifeOsSourceLaunchHelp" class="field-help">Optional, one line. Sent after the skill's name.</p>
+        <p id="lifeOsSourceLaunchError" class="field-error" role="alert" hidden></p>
+        <div id="lifeOsSourceLaunchToast" class="sheet-toast" role="status" aria-live="polite" hidden></div>
+        <div class="detail-actions">
+          <button data-track="life-source-launch.start" type="button" id="lifeOsSourceLaunchStart" class="button-primary detail-save-btn">Start</button>
+        </div>
+      </div>
+    </dialog>
+
     <!-- One captured conversation, read-only (#1119): the same chat-style
          cards the session overlay's Chat pane renders, over a capture parsed
          server-side (/api/life-os/file/transcript): one transcript surface,

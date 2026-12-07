@@ -41,8 +41,8 @@ Walked 2026-11-18 against build `e6da4359`, at widths 390, 1280, themes light, d
 | [Board tab](#board-tab) | 28 |
 | [Jobs tab](#jobs-tab) | 11 |
 | [Apps tab](#apps-tab) | 13 |
-| [Life tab](#life-tab) | 14 |
-| [Settings](#settings) | 31 |
+| [Life tab](#life-tab) | 16 |
+| [Settings](#settings) | 32 |
 | [Gestures and keys](#gestures-and-keys) | 6 |
 
 ## Chrome
@@ -67,7 +67,7 @@ flowchart LR
   s108(["Life tab · Life tab"])
   s95(["Apps tab · Apps tab"])
   s84(["Jobs tab · Jobs tab"])
-  s122(["Settings pane · Settings"])
+  s124(["Settings pane · Settings"])
   s51(["Screen view · Screen view"])
   s17(["Session row menu · Code tab"])
   s18(["Chief row menu · Code tab"])
@@ -87,15 +87,15 @@ flowchart LR
   s102(["App row menu · Apps tab"])
   s111(["Skill row menu · Life tab"])
   s115(["Conversation sheet · Life tab"])
-  s120(["File viewer · Life tab"])
-  s143(["Inspiration entry menu · Settings"])
+  s122(["File viewer · Life tab"])
+  s145(["Inspiration entry menu · Settings"])
   s0 -->|"Board"| s56
   s0 -->|"Code"| s11
   s0 -->|"Life"| s108
   s0 -->|"Apps"| s95
   s0 -->|"Jobs"| s84
   s1 -->|"CPU reading"| s2
-  s1 -->|"gear"| s122
+  s1 -->|"gear"| s124
   s2 -->|"Screen"| s51
   s2 -->|"Restart on a flagged process"| s3
   s17 -->|"Restart"| s3
@@ -116,8 +116,8 @@ flowchart LR
   s102 -->|"Remove"| s3
   s111 -->|"Restart Telegram session"| s3
   s115 -->|"Delete"| s3
-  s120 -->|"Delete log"| s3
-  s143 -->|"Remove"| s3
+  s122 -->|"Delete log"| s3
+  s145 -->|"Remove"| s3
 ```
 
 ### `chrome.nav` Nav
@@ -307,9 +307,9 @@ flowchart LR
   s37(["Links sheet · Session view"])
   s34(["Rename session · Session view"])
   s3(["Confirm dialog · Chrome"])
-  s134(["Chief sheet · Settings"])
-  s145(["Folders sheet · Settings"])
-  s131(["Launch defaults sheet · Settings"])
+  s136(["Chief sheet · Settings"])
+  s147(["Folders sheet · Settings"])
+  s133(["Launch defaults sheet · Settings"])
   s33(["Session actions menu · Session view"])
   s46(["File chip menu · Session view"])
   s71(["Leftover worktrees card · Board tab"])
@@ -332,15 +332,15 @@ flowchart LR
   s17 -->|"Links"| s37
   s17 -->|"Rename"| s34
   s17 -->|"Restart"| s3
-  s18 -->|"Chief settings"| s134
+  s18 -->|"Chief settings"| s136
   s18 -->|"Restart or Stop"| s3
   s20 -->|"model picker"| s21
   s20 -->|"row kebab"| s23
   s20 -->|"Sync all"| s24
   s20 -->|"launching on a repo that is behind"| s3
-  s20 -->|"Open Settings"| s145
+  s20 -->|"Open Settings"| s147
   s21 -->|"preset picker"| s22
-  s21 -->|"models and presets come from here"| s131
+  s21 -->|"models and presets come from here"| s133
   s23 -->|"Show changes"| s25
   s25 -->|"nothing changed"| s28
   s25 -->|"file kebab"| s29
@@ -976,12 +976,12 @@ flowchart LR
   s54["Quality sheet"]
   s55["Readout"]
   s2(["PC load sheet · Chrome"])
-  s155(["Screen control gestures · Gestures and keys"])
+  s158(["Screen control gestures · Gestures and keys"])
   s2 -->|"Screen"| s51
   s51 -->|"keyboard"| s52
   s51 -->|"quality"| s54
   s51 -->|"Paste to PC"| s53
-  s51 -->|"touch in Control"| s155
+  s51 -->|"touch in Control"| s158
   s54 -->|"Readout on"| s55
 ```
 
@@ -1922,36 +1922,41 @@ flowchart LR
   s115["Conversation sheet"]
   s116["Model for this resume"]
   s117["Start new in"]
-  s118["Conversation viewer"]
-  s119["Skill browser"]
-  s120["File viewer"]
-  s121["Weekly recap card"]
+  s118["Skill source cards"]
+  s119["Start a source skill"]
+  s120["Conversation viewer"]
+  s121["Skill browser"]
+  s122["File viewer"]
+  s123["Weekly recap card"]
   s0(["Nav · Chrome"])
-  s153(["Skill row swipe · Gestures and keys"])
-  s145(["Folders sheet · Settings"])
+  s156(["Skill row swipe · Gestures and keys"])
+  s147(["Folders sheet · Settings"])
   s3(["Confirm dialog · Chrome"])
   s0 -->|"Life"| s108
   s108 -->|"Skills"| s109
+  s108 -->|"a skill source's card"| s118
   s108 -->|"Conversations"| s112
-  s108 -->|"Weekly recap"| s121
+  s108 -->|"Weekly recap"| s123
   s109 -->|"model picker"| s110
   s109 -->|"row kebab"| s111
-  s109 -->|"swipe a row"| s153
-  s109 -->|"Open Settings"| s145
-  s111 -->|"Read"| s119
+  s109 -->|"swipe a row"| s156
+  s109 -->|"Open Settings"| s147
+  s111 -->|"Read"| s121
   s111 -->|"Conversations"| s112
   s111 -->|"Restart Telegram session"| s3
   s112 -->|"a row"| s115
   s112 -->|"Archived"| s113
   s112 -->|"System"| s114
   s112 -->|"Start new conversation with no skill in scope"| s117
-  s115 -->|"Read"| s118
+  s115 -->|"Read"| s120
   s115 -->|"model row"| s116
-  s115 -->|"Open raw"| s120
+  s115 -->|"Open raw"| s122
   s115 -->|"Delete"| s3
-  s118 -->|"close returns to the sheet it opened under"| s115
-  s119 -->|"a file"| s120
-  s120 -->|"Delete log"| s3
+  s118 -->|"a skill row"| s119
+  s118 -->|"the missing-folder line"| s147
+  s120 -->|"close returns to the sheet it opened under"| s115
+  s121 -->|"a file"| s122
+  s122 -->|"Delete log"| s3
 ```
 
 ### `lifeos.tab` Life tab
@@ -1963,8 +1968,10 @@ flowchart LR
   - the Skills card with its launch toolbar
   - the Conversations group, with Archived and System folds
   - the Weekly recap card
+  - a card for each skill source saved in Settings, below the recap
 - **Leads to:**
   - [Skills card](#lifeosskills-skills-card) (Skills)
+  - [Skill source cards](#lifeossources-skill-source-cards) (a skill source's card)
   - [Conversations group](#lifeosconversations-conversations-group) (Conversations)
   - [Weekly recap card](#lifeosrecap-weekly-recap-card) (Weekly recap)
 
@@ -2080,6 +2087,33 @@ flowchart LR
   - a row starts a new conversation with that skill, on the toolbar's model
   - Done closes
 
+### `lifeos.sources` Skill source cards
+
+- **Root:** `data-surface`
+- **Reach:** the Life tab, below the Weekly recap, once Settings has a skill source
+- **Holds:**
+  - one card per skill source, headed by its name and skill count
+  - one row per skill with its avatar and description
+- **Does:** a row opens the skill's launch sheet
+- **States:**
+  - a source whose skills folder is gone: a line sending you to Settings › Folders
+  - the cards are absent while no source is saved
+- **Leads to:**
+  - [Start a source skill](#lifeossource-launch-start-a-source-skill) (a skill row)
+  - [Folders sheet](#settingsfolders-folders-sheet) (the missing-folder line)
+
+### `lifeos.source-launch` Start a source skill
+
+- **Root:** `data-surface`
+- **Reach:** a skill row in a skill source's card
+- **Holds:**
+  - the skill's name and description, and the source's working folder it starts in
+  - an optional single-line Arguments field, sent after the skill's name
+- **Does:**
+  - Start opens a session in the source's working folder on the Skills toolbar's model, and closes the sheet
+  - a refused line of arguments shows its reason under the field and keeps the sheet open
+  - the close button dismisses it
+
 ### `lifeos.convo-viewer` Conversation viewer
 
 - **Root:** `data-surface`
@@ -2122,77 +2156,80 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s122["Settings pane"]
-  s123["Screen time sheet"]
-  s124["Usage sheet"]
-  s125["Document sheet"]
-  s126["Data structure group"]
-  s127["Data structure sheet"]
-  s128["Update automatically row"]
-  s129["Notifications group"]
-  s130["Usage meter sheet"]
-  s131["Launch defaults sheet"]
-  s132["Launch preset menu"]
-  s133["Agent sheet"]
-  s134["Chief sheet"]
-  s135["Telegram sheet"]
-  s136["Bot sheet"]
-  s137["Context filter sheet"]
-  s138["Google connection group"]
-  s139["Google connection sheet"]
-  s140["Writable calendars sheet"]
-  s141["Fleet scope sheet"]
-  s142["Inspiration sheet"]
-  s143["Inspiration entry menu"]
-  s144["API tokens sheet"]
-  s145["Folders sheet"]
-  s146["Chat file folder menu"]
-  s147["Passkeys sheet"]
-  s148["Terminal sheet"]
-  s149["PC load sheet"]
-  s150["PC load, night restart on"]
-  s151["Local hub sheet"]
-  s152["Admin rights needed sheet"]
+  s124["Settings pane"]
+  s125["Screen time sheet"]
+  s126["Usage sheet"]
+  s127["Document sheet"]
+  s128["Data structure group"]
+  s129["Data structure sheet"]
+  s130["Update automatically row"]
+  s131["Notifications group"]
+  s132["Usage meter sheet"]
+  s133["Launch defaults sheet"]
+  s134["Launch preset menu"]
+  s135["Agent sheet"]
+  s136["Chief sheet"]
+  s137["Telegram sheet"]
+  s138["Bot sheet"]
+  s139["Context filter sheet"]
+  s140["Google connection group"]
+  s141["Google connection sheet"]
+  s142["Writable calendars sheet"]
+  s143["Fleet scope sheet"]
+  s144["Inspiration sheet"]
+  s145["Inspiration entry menu"]
+  s146["API tokens sheet"]
+  s147["Folders sheet"]
+  s148["Skill source menu"]
+  s149["Chat file folder menu"]
+  s150["Passkeys sheet"]
+  s151["Terminal sheet"]
+  s152["PC load sheet"]
+  s153["PC load, night restart on"]
+  s154["Local hub sheet"]
+  s155["Admin rights needed sheet"]
   s1(["Page header · Chrome"])
   s18(["Chief row menu · Code tab"])
   s20(["Projects card · Code tab"])
   s21(["Launch model menu · Code tab"])
   s109(["Skills card · Life tab"])
+  s118(["Skill source cards · Life tab"])
   s3(["Confirm dialog · Chrome"])
-  s1 -->|"gear"| s122
-  s18 -->|"Chief settings"| s134
-  s20 -->|"Open Settings"| s145
-  s21 -->|"models and presets come from here"| s131
-  s109 -->|"Open Settings"| s145
-  s122 -->|"Screen time"| s123
-  s122 -->|"Usage"| s124
-  s122 -->|"a document"| s125
-  s122 -->|"the Data structure group"| s126
-  s122 -->|"Usage meter"| s130
-  s122 -->|"Launch defaults"| s131
-  s122 -->|"Chief"| s134
-  s122 -->|"the Google Calendar group"| s138
-  s122 -->|"Writable calendars"| s140
-  s122 -->|"Telegram"| s135
-  s122 -->|"Context filter"| s137
-  s122 -->|"Fleet scope"| s141
-  s122 -->|"Inspiration"| s142
-  s122 -->|"API tokens"| s144
-  s122 -->|"Folders"| s145
-  s122 -->|"Passkeys"| s147
-  s122 -->|"Terminal"| s148
-  s122 -->|"PC load"| s149
-  s122 -->|"Local hub"| s151
-  s122 -->|"Hide shut down remotely, when Windows needs administrator rights"| s152
-  s126 -->|"a database row"| s127
-  s131 -->|"an agent"| s133
-  s131 -->|"preset kebab"| s132
-  s134 -->|"Open on Grok Bot directive or Chief prompt"| s125
-  s135 -->|"a bot"| s136
-  s138 -->|"the connection row"| s139
-  s142 -->|"entry kebab"| s143
-  s143 -->|"Remove"| s3
-  s149 -->|"switch on"| s150
+  s1 -->|"gear"| s124
+  s18 -->|"Chief settings"| s136
+  s20 -->|"Open Settings"| s147
+  s21 -->|"models and presets come from here"| s133
+  s109 -->|"Open Settings"| s147
+  s118 -->|"the missing-folder line"| s147
+  s124 -->|"Screen time"| s125
+  s124 -->|"Usage"| s126
+  s124 -->|"a document"| s127
+  s124 -->|"the Data structure group"| s128
+  s124 -->|"Usage meter"| s132
+  s124 -->|"Launch defaults"| s133
+  s124 -->|"Chief"| s136
+  s124 -->|"the Google Calendar group"| s140
+  s124 -->|"Writable calendars"| s142
+  s124 -->|"Telegram"| s137
+  s124 -->|"Context filter"| s139
+  s124 -->|"Fleet scope"| s143
+  s124 -->|"Inspiration"| s144
+  s124 -->|"API tokens"| s146
+  s124 -->|"Folders"| s147
+  s124 -->|"Passkeys"| s150
+  s124 -->|"Terminal"| s151
+  s124 -->|"PC load"| s152
+  s124 -->|"Local hub"| s154
+  s124 -->|"Hide shut down remotely, when Windows needs administrator rights"| s155
+  s128 -->|"a database row"| s129
+  s133 -->|"an agent"| s135
+  s133 -->|"preset kebab"| s134
+  s136 -->|"Open on Grok Bot directive or Chief prompt"| s127
+  s137 -->|"a bot"| s138
+  s140 -->|"the connection row"| s141
+  s144 -->|"entry kebab"| s145
+  s145 -->|"Remove"| s3
+  s152 -->|"switch on"| s153
 ```
 
 ### `settings.pane` Settings pane
@@ -2526,6 +2563,15 @@ flowchart LR
   - the Projects, Apps, Life OS and fleet-config folders
   - the hidden projects, one per line
   - the chat file folders, with an Add button and a kebab per folder
+  - the skill sources beside Life OS, each with its name, skills folder and working folder and a kebab, and a form (name, skills folder, working folder) with Add source, Save source and Cancel
+
+### `settings.skill-source-menu` Skill source menu
+
+- **Root:** `data-surface`
+- **Reach:** the kebab on a skill source
+- **Holds:**
+  - Edit, which loads the source into the form
+  - Remove
 
 ### `settings.outbox-menu` Chat file folder menu
 
@@ -2593,16 +2639,16 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s153["Skill row swipe"]
-  s154["Long-press hint"]
-  s155["Screen control gestures"]
-  s156["Hardware keyboard in Control"]
-  s157["Escape and arrow keys"]
-  s158["Composer send key"]
+  s156["Skill row swipe"]
+  s157["Long-press hint"]
+  s158["Screen control gestures"]
+  s159["Hardware keyboard in Control"]
+  s160["Escape and arrow keys"]
+  s161["Composer send key"]
   s51(["Screen view · Screen view"])
   s109(["Skills card · Life tab"])
-  s51 -->|"touch in Control"| s155
-  s109 -->|"swipe a row"| s153
+  s51 -->|"touch in Control"| s158
+  s109 -->|"swipe a row"| s156
 ```
 
 ### `input.swipe-row` Skill row swipe
@@ -2804,6 +2850,7 @@ flowchart LR
 | [Trays card](#appstrays-trays-card) | Scan for trays | [New entries sheet](#appsscan-sheet-new-entries-sheet) |
 | [Mini apps card](#appsmini-apps-mini-apps-card) | Scan for mini apps | [New entries sheet](#appsscan-sheet-new-entries-sheet) |
 | [Life tab](#lifeostab-life-tab) | Skills | [Skills card](#lifeosskills-skills-card) |
+| [Life tab](#lifeostab-life-tab) | a skill source's card | [Skill source cards](#lifeossources-skill-source-cards) |
 | [Life tab](#lifeostab-life-tab) | Conversations | [Conversations group](#lifeosconversations-conversations-group) |
 | [Life tab](#lifeostab-life-tab) | Weekly recap | [Weekly recap card](#lifeosrecap-weekly-recap-card) |
 | [Skills card](#lifeosskills-skills-card) | model picker | [Skill launch model menu](#lifeosmodel-menu-skill-launch-model-menu) |
@@ -2821,6 +2868,8 @@ flowchart LR
 | [Conversation sheet](#lifeosconvo-sheet-conversation-sheet) | model row | [Model for this resume](#lifeosresume-model-sheet-model-for-this-resume) |
 | [Conversation sheet](#lifeosconvo-sheet-conversation-sheet) | Open raw | [File viewer](#lifeosdoc-file-viewer) |
 | [Conversation sheet](#lifeosconvo-sheet-conversation-sheet) | Delete | [Confirm dialog](#chromeconfirm-confirm-dialog) |
+| [Skill source cards](#lifeossources-skill-source-cards) | a skill row | [Start a source skill](#lifeossource-launch-start-a-source-skill) |
+| [Skill source cards](#lifeossources-skill-source-cards) | the missing-folder line | [Folders sheet](#settingsfolders-folders-sheet) |
 | [Conversation viewer](#lifeosconvo-viewer-conversation-viewer) | close returns to the sheet it opened under | [Conversation sheet](#lifeosconvo-sheet-conversation-sheet) |
 | [Skill browser](#lifeosbrowser-skill-browser) | a file | [File viewer](#lifeosdoc-file-viewer) |
 | [File viewer](#lifeosdoc-file-viewer) | Delete log | [Confirm dialog](#chromeconfirm-confirm-dialog) |

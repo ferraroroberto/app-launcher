@@ -41,6 +41,7 @@ import { plural } from '../shared/format.js';
 import { ACTION_ROW_MENU } from '../action-rows.js';
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
 import { icon } from '../_vendored/icons/icons.js';
+import { renderSkillSources, wireSkillSources } from './skill-sources-settings.js';
 
 // ------------------------------------------------------------ navigation
 // The open sheets, the shown one last.
@@ -259,6 +260,7 @@ export function renderSettingsValues() {
     .filter(function (v) { return v && String(v).trim(); }).length;
   setValue('folders', folders + ' set');
   renderOutboxRoots(cfg.outbox_scratch_roots || []);
+  renderSkillSources();
   setValue('pc-load', cfg.process_auto_restart
     ? 'Night restart ' + cfg.process_auto_restart_start + '–' + cfg.process_auto_restart_end
     : 'Manual');
@@ -455,6 +457,7 @@ function wireFields() {
     });
   });
   wireOutboxRoots();
+  wireSkillSources();
   wireAutoRestart();
   wireConfigSwitch(els.preventLockToggle, 'prevent_lock', { label: 'Prevent lock' });
 }

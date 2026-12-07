@@ -45,6 +45,8 @@
   "mini_apps_root": "",
   "life_os_dir": "",
   "life_os_packs": [],
+  "_comment_skill_sources": "Further skill sources the Life OS tab lists beside Life OS, each {id, label, skills_dir, cwd}: skills_dir is a checkout whose .claude/skills holds the skills (listed plainly, with the launch options), cwd is the folder its sessions start in. Empty means Life OS alone. Life OS's own conversations, recap and calendar stay on it only. Managed by Settings > Folders > Skill sources.",
+  "skill_sources": [],
   "_comment_life_os_calendar": "Settings > Life OS > Google Calendar. The life-os calendar helper reads these three keys: a switch is on only when it is the literal true, and skills may write only to the calendar ids listed ('primary' or a calendar id). Both switches are off and the list is empty by default.",
   "life_os_calendar_allow_create": false,
   "life_os_calendar_allow_delete": false,

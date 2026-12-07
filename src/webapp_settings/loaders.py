@@ -16,6 +16,7 @@ from src.launching.model_catalog import (
     load_hidden_models,
 )
 from src.launching.presets import load_launch_presets
+from src.life_os.skill_sources import load_skill_sources
 from src.usage.providers import load_usage_providers
 from src.webapp_settings.values import (
     DEFAULT_CODEX_EFFORT,
@@ -189,6 +190,7 @@ _CUSTOM_LOADERS: Dict[str, Callable[[dict], Any]] = {
     "life_os_calendar_write_ids": _load_calendar_write_ids,
     "request_budgets": request_health.load_request_budgets,
     "launch_presets": load_launch_presets,
+    "skill_sources": load_skill_sources,
 }
 
 

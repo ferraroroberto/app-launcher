@@ -241,6 +241,10 @@ class WebappConfig:
     # (marked by a `skill-pack.toml`), read at their real path. A pack skill wins over an
     # engine skill of the same id; an unusable folder is reported `unknown`, never empty.
     life_os_packs: list = field(default_factory=list)
+    # Further skill sources beside Life OS, each {id, label, skills_dir, cwd}
+    # (`src.life_os.skill_sources`): a checkout's `.claude/skills` listed on the Life OS tab
+    # and the folder its sessions start in. Empty means Life OS alone, as before.
+    skill_sources: list = field(default_factory=list)
     # A resumed Life OS conversation re-reads its skill's instructions when
     # they changed since it last loaded them (src/life_os/skill_refresh.py).
     life_os_refresh_skill_instructions: bool = True

@@ -48,6 +48,7 @@ import { openBrowser, refreshFileListIfOpen, wireContentBrowser } from './life-o
 import {
   openConvoByLink, openConvos, refreshConvosIfShowing, syncSkillsHead, wireConvoSearch,
 } from './life-os/life-os-convos.js';
+import { fetchSkillSources, wireSourceLaunch } from './life-os/skill-sources.js'; // term-app-exempt: the module's own path
 
 // main.js's boot (?convo= links) imports this from here; life-os-convos.js
 // owns the implementation.
@@ -125,7 +126,7 @@ export function setLifeOsModel(value) {
 // What a launch of `model` adds to its payload and toast for the launch
 // preset in force: the effort and context tier to send, and
 // " (<preset name>)" for the toast.
-function presetLaunch(model) {
+export function presetLaunch(model) {
   const effort = presetEffortFor('life', model);
   return {
     effort: effort, context: presetContextFor('life', model),
@@ -154,8 +155,10 @@ export async function fetchSkills() {
     logPollFailure('life-os skills fetch failed', exc);
     failedFetchState(els.lifeOsState, !!skillsReadAt, skillsReadAt, 'the skills', retrySkills);
   }
-  // The Telegram profiles ride every skills refresh (tab open, Settings
-  // save, boot) so they never need a refresh point of their own.
+  // The skill sources beside Life OS and the Telegram profiles ride every
+  // skills refresh (tab open, Settings save, boot), so they never need a
+  // refresh point of their own.
+  fetchSkillSources().catch(function () {});
   await fetchChannels();
 }
 
@@ -800,6 +803,7 @@ export function wireLifeOs() {
   }
   // Browse, its document sheet and the shared rename dialog.
   wireContentBrowser();
+  wireSourceLaunch();
   // The skills field's conversation half: the debounced
   // search, the scope chip that widens to every skill, the sort, the start
   // picker and the sheet a row opens.
