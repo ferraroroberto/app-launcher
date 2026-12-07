@@ -8,14 +8,21 @@
 * **Channel plugin**: ``app.webapp.channel_heal`` already probes each running
   bot's plugin server, restarts it once and flags it. Its state is read, never
   acted on twice, so one bot is never restarted by two loops.
+* **Hook relay**: the fleet hooks that write the sessions state file start
+  fresh on every event, so there is no process to restart and the part is
+  flag-only. See :func:`probe_hook_relay`.
 """
 
 from __future__ import annotations
 
-from typing import Any, List
+import os
+import time
+from pathlib import Path
+from typing import Any, Callable, Dict, List, Optional
 
 import requests
 
+from src.board.state import parse_iso, read_sessions_state
 from src.clients import _loopback_http
 from src.clients import session as session_client
 from src.supervisor import DOWN, OK, UNKNOWN, PartStatus, Probe
@@ -27,6 +34,15 @@ SESSION_HOST_RECOVER = (
     r"scripts\restart-session-host.ps1 -Confirm"
 )
 CHANNEL_PREFIX = "channel-plugin:"
+HOOK_RELAY_ID = "hook-relay"
+HOOK_RELAY_LABEL = "Session hooks"
+# Only these agents' hooks write the state file; a session of any other agent
+# prints without ever touching it, so its output says nothing about the relay.
+HOOK_AGENTS = frozenset({"claude", "codex"})
+# A working session fires hooks every few seconds, so a file untouched this
+# long while a session still prints is a relay that stopped, not a quiet one.
+HOOK_QUIET_SECONDS = 600.0
+HOOK_RELAY_HINT = "check the hook setup in fleet-config (docs/cross-agent-parity.md)"
 # A healthy host answers /healthz in milliseconds; a host past this is busy
 # or wedged, which the probe cannot tell apart, so it reads as unknown.
 _PROBE_TIMEOUT = 3.0
@@ -73,3 +89,58 @@ def channel_plugin_statuses(heal_state: Any) -> List[PartStatus]:
             flag=flag,
         ))
     return out
+
+
+def _state_file_changed_at(path: Path, state: Dict[str, Any]) -> Optional[float]:
+    """When the file last changed: its mtime or its newest row, whichever is later."""
+    stamps: List[float] = []
+    try:
+        stamps.append(os.stat(path).st_mtime)
+    except OSError:
+        pass
+    parsed = parse_iso(state.get("updated_at"))
+    if parsed is not None:
+        stamps.append(parsed.timestamp())
+    return max(stamps) if stamps else None
+
+
+def probe_hook_relay(
+    state_file: str, list_sessions: Callable[[], List[Dict[str, Any]]],
+    now: Optional[float] = None,
+) -> Probe:
+    """Whether the hooks still write the sessions state file. Blocking.
+
+    ``down``: the file is unreadable, or it has not changed in
+    :data:`HOOK_QUIET_SECONDS` while a live hook-capable session printed in
+    that time. ``ok``: such a session printed and the file kept up.
+    ``unknown``: the session list cannot be read, or no session printed, so there is no evidence either way. A session with typed
+    but unsent text prints on every keystroke with no hook to fire, so it is
+    no evidence.
+    """
+    moment = time.time() if now is None else now
+    path = Path(state_file)
+    state = read_sessions_state(path)
+    if not state.get("available"):
+        return Probe(DOWN, f"the sessions state file is unreadable; {HOOK_RELAY_HINT}")
+    try:
+        sessions = list_sessions()
+    except Exception as exc:  # noqa: BLE001 — a host that cannot answer is not evidence
+        return Probe(UNKNOWN, f"the session list could not be read ({type(exc).__name__})")
+    printing = [
+        s for s in sessions
+        if s.get("alive")
+        and str(s.get("agent") or "claude").strip().lower() in HOOK_AGENTS
+        and s.get("composer_dirty") is not True
+        and isinstance(s.get("last_output_at"), (int, float))
+        and moment - s["last_output_at"] <= HOOK_QUIET_SECONDS
+    ]
+    if not printing:
+        return Probe(UNKNOWN, "no live session printed in the last 10 minutes")
+    changed = _state_file_changed_at(path, state)
+    if changed is not None and moment - changed <= HOOK_QUIET_SECONDS:
+        return Probe(OK, "the state file keeps up with live output")
+    quiet = "never changed" if changed is None else f"unchanged for {int((moment - changed) // 60)} min"
+    return Probe(DOWN, (
+        f"the sessions state file {quiet} while {len(printing)} live session(s) "
+        f"printed in the last 10 minutes; {HOOK_RELAY_HINT}"
+    ))

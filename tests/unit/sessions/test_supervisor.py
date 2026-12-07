@@ -5,6 +5,8 @@ mailbox only; no real process, session host or mailbox is touched."""
 from __future__ import annotations
 
 import json
+import os
+import time
 from types import SimpleNamespace
 
 import pytest
@@ -157,3 +159,72 @@ def test_an_unread_heal_loop_keeps_a_channel_incident_open(monkeypatch, tmp_path
 def test_an_unread_supervisor_is_unknown_on_the_board():
     assert supervisor.section(None) == {"available": False, "parts": []}
     assert supervisor.board_cards(supervisor.Snapshot()) == []
+
+
+NOW = time.time()
+
+
+def _write_state(path, age_s: float, now: float):
+    path.write_text(json.dumps({"s1": {"status": "working", "updated_at": "2020-01-01T00:00:00Z"}}), encoding="utf-8")
+    os.utime(path, (now - age_s, now - age_s))
+    return path
+
+
+def _live(printed_ago: float, now: float, **extra):
+    return {"session_id": "a", "alive": True, "agent": "claude", "last_output_at": now - printed_ago, **extra}
+
+
+class TestHookRelayProbe:
+    def test_an_unreadable_state_file_is_down(self, tmp_path):
+        probe = parts.probe_hook_relay(str(tmp_path / "missing.json"), lambda: [], now=NOW)
+        assert probe.state == DOWN and "fleet-config" in probe.reason
+
+    def test_a_stale_file_while_a_session_prints_is_down(self, tmp_path):
+        path = _write_state(tmp_path / "s.json", 601, NOW)
+        probe = parts.probe_hook_relay(str(path), lambda: [_live(30, NOW)], now=NOW)
+        assert probe.state == DOWN and "10 min" in probe.reason
+
+    def test_a_file_that_keeps_up_is_ok(self, tmp_path):
+        path = _write_state(tmp_path / "s.json", 60, NOW)
+        assert parts.probe_hook_relay(str(path), lambda: [_live(30, NOW)], now=NOW).state == OK
+
+    @pytest.mark.parametrize("sessions", [
+        [],
+        [{"session_id": "a", "alive": True, "agent": "claude"}],
+        [dict(_live(700, NOW))],
+        [dict(_live(30, NOW, alive=False))],
+        [dict(_live(30, NOW, agent="pi"))],
+        [dict(_live(30, NOW, composer_dirty=True))],
+    ])
+    def test_no_evidence_is_unknown_even_with_a_stale_file(self, tmp_path, sessions):
+        path = _write_state(tmp_path / "s.json", 5000, NOW)
+        assert parts.probe_hook_relay(str(path), lambda: sessions, now=NOW).state == UNKNOWN
+
+    def test_an_unreadable_session_list_is_unknown(self, tmp_path):
+        path = _write_state(tmp_path / "s.json", 5000, NOW)
+
+        def boom():
+            raise requests.ConnectionError("refused")
+        assert parts.probe_hook_relay(str(path), boom, now=NOW).state == UNKNOWN
+
+
+def test_a_stuck_hook_relay_is_flagged_without_a_command_or_restart(monkeypatch, tmp_path):
+    state = _write_state(tmp_path / "s.json", 5000, time.time())
+    monkeypatch.setattr(parts, "probe_session_host", lambda _port: Probe(OK, "answering"))
+    monkeypatch.setattr(
+        supervisor.session_client, "list_sessions",
+        lambda _port: [_live(5, time.time())],
+    )
+    cfg = SimpleNamespace(
+        session_host_port=1, chief_inbox_dir=str(tmp_path / "inbox"), sessions_state_file=str(state),
+    )
+    eng, inbox = Engine(), tmp_path / "inbox"
+    supervisor.tick_once(cfg, eng, None, inbox, now=T0)
+    statuses, changes = supervisor.tick_once(cfg, eng, None, inbox, now=LATER)
+    assert "restart" not in [c.kind for c in changes]
+    relay = next(s for s in statuses if s.id == parts.HOOK_RELAY_ID)
+    assert relay.state == DOWN and relay.flag and relay.recover == ""
+    cards = supervisor.board_cards(supervisor.Snapshot(read=True, statuses=statuses))
+    assert [(c["part"], c["part_state"]) for c in cards] == [("hook-relay", "flagged")]
+    events = [json.loads(p.read_text(encoding="utf-8")) for p in inbox.glob("*.json")]
+    assert [(e["kind"], e["part"]) for e in events] == [("part-down", "hook-relay")]
