@@ -161,6 +161,23 @@ _ARMING_MEDIA_MOCK = """
 """
 
 
+# The single upload's audio, read in the page: WebKit's Playwright does not
+# expose a multipart Blob body to the route handler.
+_UPLOAD_CAPTURE = r"""
+(() => {
+  window.__uploaded = null;
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (url, opts) => {
+    if (/\/api\/transcribe$/.test(String(url)) && opts && opts.body instanceof FormData) {
+      const file = [...opts.body.values()].find((v) => v instanceof Blob);
+      window.__uploaded = file ? await file.text() : '';
+    }
+    return realFetch(url, opts);
+  };
+})()
+"""
+
+
 def _skip_unless_phone(browser_name: str) -> None:
     # The leak-regression test below needs an in-page terminal it can leave
     # and reopen via row-tap WITHOUT a full page reload (so the module-level
@@ -202,18 +219,18 @@ def test_streamed_partials_then_final(
     uploads running behind the recording, /finish used to be POSTed while
     chunks were still queued (``drainChunks`` returned at once when a drain
     was already running), so the tail of the take was never sent: audio cut,
-    text lost. /finish must now arrive only after every chunk, in order."""
+    text lost. /finish must now arrive only after every chunk, in order.
+
+    #3005: the tap records at once, whatever the speech backend is doing. The
+    session create is held open here while the take records; once it answers,
+    the chunks recorded meanwhile go up first, so the server still gets the
+    whole take from its first chunk."""
     sid = launched_pty_session
     authed_page.add_init_script(_STREAMING_MEDIA_MOCK)
     received: list = []
     at_finish: list = []
-    authed_page.route(
-        "**/api/transcribe/sessions",
-        lambda route: route.fulfill(
-            status=200, content_type="application/json",
-            body='{"session_id": "vt-1"}',
-        ),
-    )
+    held: dict = {}
+    authed_page.route("**/api/transcribe/sessions", lambda route: held.__setitem__("route", route))
     authed_page.route(
         "**/api/transcribe/sessions/vt-1/events*",
         lambda route: route.fulfill(
@@ -239,7 +256,11 @@ def test_streamed_partials_then_final(
 
     record = authed_page.locator("#terminalComposeBar .composer-mic")
     record.click()
+    # Recording while the session create is still unanswered, and nothing sent.
     expect(record).to_have_class(re.compile(r"\brecording\b"))
+    authed_page.wait_for_function("window.__chunksEmitted >= 4")
+    assert "route" in held and not received, "the take waited for the session, or sent audio before it opened"
+    held["route"].fulfill(status=200, content_type="application/json", body='{"session_id": "vt-1"}')
     # The SSE partial revises the dictated span live, before stop.
     expect(authed_page.locator("#terminalComposeBar .composer-input")).to_have_value(
         re.compile(re.escape(_PARTIAL)), timeout=10_000
@@ -274,14 +295,24 @@ def test_streamed_partials_then_final(
 def test_single_shot_fallback_when_no_session(
     authed_page: Page, base_url: str, launched_pty_session: str
 ) -> None:
-    """Create-session failure falls back to the #165 single-shot path."""
+    """Create-session failure falls back to the #165 single-shot path.
+
+    #3005: so does a take stopped before its session opens. Recording no
+    longer waits for the session, so the second take stops while the create
+    is still unanswered: the session is dropped and the take goes up whole,
+    every chunk recorded, in one upload."""
     sid = launched_pty_session
-    authed_page.add_init_script(_MEDIA_MOCK)
-    # Streamed create fails → handler must fall back to /api/transcribe.
-    authed_page.route(
-        "**/api/transcribe/sessions",
-        lambda route: route.fulfill(status=503, body="nope"),
-    )
+    authed_page.add_init_script(_STREAMING_MEDIA_MOCK)
+    authed_page.add_init_script(_UPLOAD_CAPTURE)
+    # The first create fails → fall back to /api/transcribe; the second is held.
+    creates: list = []
+
+    def _create(route):
+        creates.append(route)
+        if len(creates) == 1:
+            route.fulfill(status=503, body="nope")
+
+    authed_page.route("**/api/transcribe/sessions", _create)
     authed_page.route(
         "**/api/transcribe",
         lambda route: route.fulfill(
@@ -299,9 +330,22 @@ def test_single_shot_fallback_when_no_session(
     expect(record).to_have_class(re.compile(r"\brecording\b"))
     record.click()  # stop → buffered blob → single-shot POST
 
-    expect(authed_page.locator("#terminalComposeBar .composer-input")).to_have_value(
-        _FINAL, timeout=10_000
-    )
+    box = authed_page.locator("#terminalComposeBar .composer-input")
+    expect(box).to_have_value(_FINAL, timeout=10_000)
+
+    # A take stopped while its session create is still unanswered.
+    authed_page.evaluate("() => { const t = document.querySelector('#terminalComposeBar .composer-input');"
+                         " t.value = ''; t.selectionStart = t.selectionEnd = 0; window.__uploaded = null; }")
+    first = authed_page.evaluate("window.__chunksEmitted")
+    record.click()
+    expect(record).to_have_class(re.compile(r"\brecording\b"))
+    authed_page.wait_for_function(f"window.__chunksEmitted >= {first + 4}")
+    assert len(creates) == 2, "the second take never asked for a session"
+    record.click()
+    expect(box).to_have_value(_FINAL, timeout=10_000)
+    expect(record).not_to_have_class(re.compile(r"\brecording\b"))
+    emitted = authed_page.evaluate("window.__chunksEmitted")
+    assert authed_page.evaluate("window.__uploaded") == "".join(f"chunk-{n}" for n in range(first, emitted))
 
 
 def test_mic_shows_arming_then_recording_and_ignores_taps_meanwhile(
@@ -626,103 +670,3 @@ def test_a_tap_while_transcribing_cancels_and_a_fresh_take_works(
     expect(record).not_to_have_attribute("aria-busy", "true")
     assert len(finishes) == 2
 
-
-# The single upload's audio, read in the page: WebKit's Playwright does not
-# expose a multipart Blob body to the route handler.
-_UPLOAD_CAPTURE = r"""
-(() => {
-  window.__uploaded = null;
-  const realFetch = window.fetch.bind(window);
-  window.fetch = async (url, opts) => {
-    if (/\/api\/transcribe$/.test(String(url)) && opts && opts.body instanceof FormData) {
-      const file = [...opts.body.values()].find((v) => v instanceof Blob);
-      window.__uploaded = file ? await file.text() : '';
-    }
-    return realFetch(url, opts);
-  };
-})()
-"""
-
-
-def test_recording_starts_before_the_session_opens_and_keeps_its_first_audio(
-    authed_page: Page, base_url: str, launched_pty_session: str
-) -> None:
-    """The tap starts recording at once, whatever the speech backend is doing (#3005).
-
-    The streamed-session POST used to sit between the tap and the recorder's
-    start, so a slow backend (Lite's stream probe can take 2 s) delayed the
-    recording by as long. Now the recorder starts as soon as the mic is
-    granted and holds its chunks; here the session create is held open while
-    the take records, and once it answers the held chunks go up first, so the
-    server gets the whole take from its first chunk, in order."""
-    sid = launched_pty_session
-    authed_page.add_init_script(_STREAMING_MEDIA_MOCK)
-    held: dict = {}
-    authed_page.route("**/api/transcribe/sessions", lambda route: held.__setitem__("route", route))
-    authed_page.route(
-        "**/api/transcribe/sessions/vt-1/events*",
-        lambda route: route.fulfill(status=200, content_type="text/event-stream", body="event: ping\ndata: {}\n\n"),
-    )
-    received: list = []
-    at_finish: list = []
-
-    def _chunk(route):
-        received.append(route.request.headers.get("x-e2e-chunk"))
-        route.fulfill(status=200, content_type="application/json", body='{"raw_bytes": 9}')
-
-    def _finish(route):
-        at_finish.append(list(received))
-        route.fulfill(status=200, content_type="application/json", body='{"transcript": "%s"}' % _FINAL)
-
-    authed_page.route("**/api/transcribe/sessions/vt-1/chunk", _chunk)
-    authed_page.route("**/api/transcribe/sessions/vt-1/finish", _finish)
-    _open_terminal(authed_page, base_url, sid)
-    _open_compose_with_record(authed_page)
-    record = authed_page.locator("#terminalComposeBar .composer-mic")
-
-    record.click()
-    # Recording while the session create is still unanswered.
-    expect(record).to_have_class(re.compile(r"\brecording\b"))
-    authed_page.wait_for_function("window.__chunksEmitted >= 5")
-    assert "route" in held and not received, "the take waited for the session, or sent audio before it opened"
-    held["route"].fulfill(status=200, content_type="application/json", body='{"session_id": "vt-1"}')
-    authed_page.wait_for_function("window.__chunksEmitted >= 9")
-    record.click()
-    expect(authed_page.locator("#terminalComposeBar .composer-input")).to_have_value(_FINAL, timeout=10_000)
-
-    emitted = authed_page.evaluate("window.__chunksEmitted")
-    assert len(at_finish) == 1, at_finish
-    assert "".join(at_finish[0]) == "".join(f"chunk-{n}" for n in range(emitted)), (
-        f"the server did not get the whole take in order: {at_finish[0]}"
-    )
-
-
-def test_a_take_stopped_before_its_session_opens_goes_up_whole_in_one_upload(
-    authed_page: Page, base_url: str, launched_pty_session: str
-) -> None:
-    """A session that has not opened by the stop is dropped; the take goes up once (#3005).
-
-    The held chunks are the take, so the single upload carries every one of
-    them, and the mic is released at the stop as on any take."""
-    sid = launched_pty_session
-    authed_page.add_init_script(_STREAMING_MEDIA_MOCK)
-    authed_page.add_init_script(_UPLOAD_CAPTURE)
-    held: dict = {}
-    authed_page.route("**/api/transcribe/sessions", lambda route: held.__setitem__("route", route))
-    authed_page.route(
-        "**/api/transcribe",
-        lambda route: route.fulfill(status=200, content_type="application/json", body='{"transcript": "%s"}' % _FINAL),
-    )
-    _open_terminal(authed_page, base_url, sid)
-    _open_compose_with_record(authed_page)
-    record = authed_page.locator("#terminalComposeBar .composer-mic")
-
-    record.click()
-    expect(record).to_have_class(re.compile(r"\brecording\b"))
-    authed_page.wait_for_function("window.__chunksEmitted >= 4")
-    record.click()
-    expect(authed_page.locator("#terminalComposeBar .composer-input")).to_have_value(_FINAL, timeout=10_000)
-    expect(record).not_to_have_class(re.compile(r"\brecording\b"))
-
-    emitted = authed_page.evaluate("window.__chunksEmitted")
-    assert authed_page.evaluate("window.__uploaded") == "".join(f"chunk-{n}" for n in range(emitted))
