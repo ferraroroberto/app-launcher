@@ -29,11 +29,10 @@ def test_lines_that_are_not_model_rows_are_skipped():
     assert agy_models.parse_models("Fetching available models...\n\nnot a row\n") == {}
 
 
-def test_efforts_and_labels_come_from_the_last_read():
-    assert agy_models.efforts_of("gemini-4-neon") == ()  # never read yet: nothing is guessed
+def test_the_catalog_and_labels_come_from_the_last_read():
+    assert agy_models.model_label("gemini-4-neon") is None  # never read yet: nothing is guessed
     agy_models.antigravity_specs()
-    assert agy_models.efforts_of("gemini-4-neon") == ("low", "high", "xhigh")
-    assert agy_models.efforts_of("no-such-model") == ()
+    assert agy_models.antigravity_specs(refresh=False)["gemini-4-neon"]["efforts"] == ("low", "high", "xhigh")
     assert agy_models.model_label("gemini-4-neon") == "Gemini 4 Neon"
     # A suffixed id (what agy itself reports) names the same model.
     assert agy_models.model_label("gemini-4-neon-xhigh") == "Gemini 4 Neon"

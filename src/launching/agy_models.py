@@ -142,11 +142,6 @@ def last_error() -> str:
     return _last_error
 
 
-def efforts_of(model: str) -> Tuple[str, ...]:
-    """The efforts ``model`` offers from the last read, ``()`` for none or unknown."""
-    return tuple(antigravity_specs(refresh=False).get(model, {}).get("efforts", ()))
-
-
 def model_label(model_id: str) -> Optional[str]:
     """The display name of a launched ``--model`` value, ``None`` when unknown.
 

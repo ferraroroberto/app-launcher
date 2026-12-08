@@ -440,8 +440,13 @@ def test_grok_is_offered_by_the_board_dispatch_picker_only(
 ) -> None:
     """Grok Build joins the Board's "Start with" picker when the server reports
     it installed, and leaves it when it is not; the Coding tab and Life OS
-    pickers never carry it."""
+    pickers never carry it. Antigravity's models are the reverse: only the
+    Coding tab launches them, so Life OS and the Board never list them."""
     body = _config("sonnet", "claude:sonnet")
+    body["model_catalog"]["antigravity"] = [
+        {"value": "gemini-4-neon", "label": "Gemini 4 Neon", "available": True,
+         "efforts": ["low", "high", "xhigh"], "default_effort": "high"},
+    ]
     authed_page.route(
         re.compile(r".*/api/config$"),
         lambda route: route.fulfill(
@@ -466,6 +471,10 @@ def test_grok_is_offered_by_the_board_dispatch_picker_only(
             expect(grok).to_be_enabled()
         expect(authed_page.locator("#codingModelMenu [data-value^='grok:']")).to_have_count(0)
         expect(authed_page.locator("#lifeOsModelCombo [data-value^='grok:']")).to_have_count(0)
+        neon = authed_page.locator("#codingModelMenu button[data-value='antigravity:gemini-4-neon']")
+        expect(neon).to_have_text("Antigravity · Gemini 4 Neon")
+        expect(authed_page.locator("#lifeOsModelCombo [data-value^='antigravity:']")).to_have_count(0)
+        expect(authed_page.locator("#boardDispatchModel [data-value^='antigravity:']")).to_have_count(0)
 
 
 
@@ -652,29 +661,3 @@ def _assert_switching_a_model_on_offers_it_in_every_dropdown(authed_page: Page, 
     saved = authed_page.request.get(f"{base_url}/api/config").json()["hidden_models"]
     assert "codex:gpt-5.6-sol" not in saved
 
-
-@pytest.mark.iphone
-def test_antigravity_models_are_offered_by_the_coding_picker_only(
-    authed_page: Page, base_url: str
-) -> None:
-    """The families `agy models` reports join the Coding tab's picker, but Life
-    OS and the Board's dispatch cannot launch them, so neither lists them."""
-    body = _config("sonnet", "claude:sonnet")
-    body["model_catalog"]["antigravity"] = [
-        {"value": "gemini-4-neon", "label": "Gemini 4 Neon", "available": True,
-         "efforts": ["low", "high", "xhigh"], "default_effort": "high"},
-    ]
-    authed_page.route(
-        re.compile(r".*/api/config$"),
-        lambda route: route.fulfill(
-            status=200, content_type="application/json", body=_json.dumps(body)
-        ),
-    )
-    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
-    _load_board_picker(authed_page)
-    _open_projects(authed_page)
-    neon = authed_page.locator("#codingModelMenu button[data-value='antigravity:gemini-4-neon']")
-    expect(neon).to_have_count(1, timeout=5_000)
-    expect(neon).to_have_text("Antigravity · Gemini 4 Neon")
-    expect(authed_page.locator("#lifeOsModelCombo [data-value^='antigravity:']")).to_have_count(0)
-    expect(authed_page.locator("#boardDispatchModel [data-value^='antigravity:']")).to_have_count(0)
