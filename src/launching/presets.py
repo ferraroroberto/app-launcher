@@ -5,7 +5,7 @@ A preset is a shortcut the Coding and Life OS launch dropdowns offer next to
 ``{id, name, agent, model, effort}`` rows, plus a ``context`` tier on a model
 that offers one (Codex); the model, effort and tier come from the shared
 catalog, never from a list of ids kept here. Only agents that take a
-per-launch model carry one (Claude and Codex).
+per-launch model carry one (Claude, Codex and Antigravity).
 
 Two readers, two disciplines: :func:`load_launch_presets` reads a saved file
 and keeps every well-shaped row, so a model dropped from the catalog never
@@ -18,6 +18,7 @@ from __future__ import annotations
 import uuid
 from typing import Any, Dict, List, Tuple
 
+from src.launching import agy_models
 from src.launching.model_catalog import (
     CLAUDE_MODEL_SPECS,
     CODEX_MODEL_SPECS,
@@ -28,6 +29,15 @@ PRESET_AGENTS: Dict[str, Dict[str, Dict[str, Any]]] = {
     "claude": CLAUDE_MODEL_SPECS,
     "codex": CODEX_MODEL_SPECS,
 }
+# Antigravity's catalog is read from its CLI (``agy_models``), so it is looked up
+# on each call rather than held in ``PRESET_AGENTS``.
+PRESET_AGENT_IDS = (*PRESET_AGENTS, agy_models.AGENT_ID)
+
+
+def _specs_for(agent: str) -> Dict[str, Dict[str, Any]]:
+    if agent == agy_models.AGENT_ID:
+        return agy_models.antigravity_specs(refresh=False)
+    return PRESET_AGENTS.get(agent, {})
 
 # A phone dropdown stays a short list; the cap also bounds a hand-edited file.
 MAX_PRESETS = 12
@@ -36,14 +46,12 @@ MAX_NAME_LENGTH = 40
 
 def efforts_for(agent: str, model: str) -> Tuple[str, ...]:
     """The efforts ``agent``'s ``model`` offers, ``()`` for an unknown pair."""
-    specs = PRESET_AGENTS.get(agent, {})
-    return tuple(specs.get(model, {}).get("efforts", ()))
+    return tuple(_specs_for(agent).get(model, {}).get("efforts", ()))
 
 
 def contexts_for(agent: str, model: str) -> Tuple[str, ...]:
     """The context tiers ``agent``'s ``model`` offers beyond its default window."""
-    specs = PRESET_AGENTS.get(agent, {})
-    return tuple(specs.get(model, {}).get("contexts", ()))
+    return tuple(_specs_for(agent).get(model, {}).get("contexts", ()))
 
 
 def load_launch_presets(raw: Dict[str, Any]) -> List[Dict[str, str]]:
@@ -94,10 +102,10 @@ def _checked_preset(item: Dict[str, Any]) -> Dict[str, str]:
     if len(name) > MAX_NAME_LENGTH:
         raise ValueError(f"a launch preset name is at most {MAX_NAME_LENGTH} characters")
     agent = str(item.get("agent") or "")
-    if agent not in PRESET_AGENTS:
+    if agent not in PRESET_AGENT_IDS:
         raise ValueError(f"{name}: {agent or 'no agent'!r} takes no per-launch model")
     model = str(item.get("model") or "")
-    if model not in available_values(PRESET_AGENTS[agent]):
+    if model not in available_values(_specs_for(agent)):
         raise ValueError(f"{name}: unsupported {agent} model {model!r}")
     effort = str(item.get("effort") or "")
     offered = efforts_for(agent, model)

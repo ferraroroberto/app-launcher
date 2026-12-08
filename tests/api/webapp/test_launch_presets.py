@@ -266,3 +266,82 @@ class TestLifeOsLaunchEffort:
                            json={"mode": "pty", "model": "claude:opus", "context": "extended"})
         assert resp.status_code == 400, resp.text
         assert "flags" not in captured
+
+
+class TestAntigravityPresets:
+    """A preset may name an Antigravity family, checked against `agy models`."""
+
+    PRESET = {"name": "Neon max", "agent": "antigravity", "model": "gemini-4-neon", "effort": "xhigh"}
+
+    def test_saves_and_the_coding_pick_round_trips(self, webapp_client):
+        client, app, _ = webapp_client
+        assert client.post("/api/config", json={"launch_presets": [self.PRESET]}).status_code == 200
+        # The Coding combo's pick is accepted by shape: the CLI's list is not
+        # something a config load can wait on.
+        resp = client.post("/api/config", json={"coding_model_choice": "antigravity:gemini-4-neon"})
+        assert resp.status_code == 200, resp.text
+        assert app.state.webapp_config.coding_model_choice == "antigravity:gemini-4-neon"
+
+    @pytest.mark.parametrize("change", [
+        {"model": "no-such-model"},
+        {"effort": "max"},
+        {"model": "gemini-pro-orchestrator-neon", "effort": "high"},
+    ])
+    def test_refuses_what_agy_does_not_offer(self, webapp_client, change):
+        client, _, _ = webapp_client
+        resp = client.post("/api/config", json={"launch_presets": [{**self.PRESET, **change}]})
+        assert resp.status_code == 400, resp.text
+
+    def test_refuses_an_empty_antigravity_pick(self, webapp_client):
+        client, _, _ = webapp_client
+        assert client.post("/api/config", json={"coding_model_choice": "antigravity:"}).status_code == 400
+
+    def test_launch_applies_the_preset(self, project, spawn_args):
+        resp = project.post("/api/apps/live-proj/launch", json={
+            "agent": "antigravity", "model": "antigravity:gemini-4-neon", "effort": "xhigh",
+        })
+        assert resp.status_code == 200, resp.text
+        assert spawn_args["flags"] == "--model gemini-4-neon --effort xhigh"
+
+
+class TestAntigravityLaunch:
+    """The Coding launch route's per-launch model and effort for `agy`."""
+
+    def test_sends_the_pick_as_model_and_effort(self, project, spawn_args):
+        resp = project.post("/api/apps/live-proj/launch", json={
+            "agent": "antigravity", "model": "antigravity:gemini-4-neon", "effort": "xhigh",
+        })
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["effort"] == "xhigh"
+        # No effort: the family alone, which agy also accepts.
+        resp = project.post("/api/apps/live-proj/launch", json={
+            "agent": "antigravity", "model": "antigravity:gemini-4-neon",
+        })
+        assert resp.status_code == 200, resp.text
+        assert spawn_args["flags"] == "--model gemini-4-neon"
+
+    @pytest.mark.parametrize("body", [
+        {"model": "antigravity:no-such-model"},
+        {"model": "antigravity:gemini-4-carbon", "effort": "xhigh"},
+        {"model": "antigravity:gemini-pro-orchestrator-neon", "effort": "high"},
+        {"effort": "high"},
+    ])
+    def test_refuses_what_agy_would_refuse(self, project, spawn_args, body):
+        resp = project.post("/api/apps/live-proj/launch", json={"agent": "antigravity", **body})
+        assert resp.status_code == 400, resp.text
+        assert "flags" not in spawn_args
+
+    def test_says_when_the_model_list_could_not_be_read(self, project, spawn_args, monkeypatch):
+        from src.launching import agy_models
+
+        def broken():
+            raise RuntimeError("agy models timed out after 20s")
+
+        monkeypatch.setattr(agy_models, "_read", broken)
+        resp = project.post("/api/apps/live-proj/launch", json={
+            "agent": "antigravity", "model": "antigravity:gemini-4-neon",
+        })
+        assert resp.status_code == 400
+        assert "could not be read" in resp.json()["detail"]
+        assert "timed out" in resp.json()["detail"]
+        assert "flags" not in spawn_args

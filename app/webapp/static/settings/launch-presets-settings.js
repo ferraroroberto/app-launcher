@@ -27,6 +27,7 @@ import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
 const PRESET_AGENTS = [
   { agent: 'claude', label: 'Claude' },
   { agent: 'codex', label: 'Codex' },
+  { agent: 'antigravity', label: 'Antigravity' },
 ];
 
 // The most presets the server keeps (src/launching/presets.py MAX_PRESETS).

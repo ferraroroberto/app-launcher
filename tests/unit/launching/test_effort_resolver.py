@@ -17,6 +17,7 @@ import pytest
 
 from src.agents import resume_command_for
 from src.launching.flags import (
+    build_antigravity_flags,
     build_claude_flags,
     build_codex_flags,
     build_grok_flags,
@@ -417,3 +418,36 @@ class TestPiMigration:
         written = json.loads(target.read_text(encoding="utf-8"))
         assert "pi_effort" not in written
         assert written["pi_model_efforts"]["claude-opus-5"] == "low"
+
+
+# -- Antigravity: a per-launch pick and a named resume -------------------------
+
+
+def test_antigravity_launch_carries_the_pick_as_model_and_effort():
+    cfg = WebappConfig()
+    assert build_antigravity_flags(cfg) == ""
+    assert build_antigravity_flags(cfg, "gemini-4-neon") == "--model gemini-4-neon"
+    assert (
+        build_antigravity_flags(cfg, "gemini-4-neon", effort_override="xhigh")
+        == "--model gemini-4-neon --effort xhigh"
+    )
+    # agy refuses an effort with no model of its own to apply it to.
+    assert build_antigravity_flags(cfg, effort_override="xhigh") == ""
+
+
+def test_antigravity_pick_keeps_the_permission_switches():
+    cfg = replace(WebappConfig(), antigravity_skip_permissions=True, antigravity_sandbox=True)
+    assert build_antigravity_flags(cfg, "gemini-4-neon", effort_override="high") == (
+        "--model gemini-4-neon --effort high --dangerously-skip-permissions --sandbox"
+    )
+
+
+def test_antigravity_resume_names_its_conversation_or_continues_the_newest():
+    cfg = WebappConfig()
+    uid = "0f7c2a64-1d3b-4e0a-9c55-2b8d6a1e4f90"
+    assert build_resume_flags(cfg, "antigravity") == "--continue"
+    # `--continue` takes no id, so a named resume must not splice one after it.
+    assert build_resume_flags(cfg, "antigravity", session_id=uid) == f"--conversation {uid}"
+    assert build_resume_flags(
+        cfg, "antigravity", model_override="gemini-4-neon", effort_override="xhigh",
+    ) == "--continue --model gemini-4-neon --effort xhigh"

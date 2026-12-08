@@ -212,6 +212,32 @@ def project_root() -> Path:
     return PROJECT_ROOT
 
 
+# What `agy models` prints for the families the tests use: two effort-suffixed
+# ones (one without xhigh) and a bare orchestrator row.
+AGY_MODELS_OUTPUT = (
+    "Fetching available models...\n"
+    "gemini-4-neon-high\tGemini 4 Neon (High)\n"
+    "gemini-4-neon-xhigh\tGemini 4 Neon (XHigh)\n"
+    "gemini-4-neon-low\tGemini 4 Neon (Low)\n"
+    "gemini-4-carbon-medium\tGemini 4 Carbon (Medium)\n"
+    "gemini-4-carbon-high\tGemini 4 Carbon (High)\n"
+    "gemini-pro-orchestrator-neon\tOrchestrator (Neon)\n"
+)
+
+
+@pytest.fixture(autouse=True)
+def _agy_models_from_a_fixed_list(monkeypatch):
+    """Never run the real `agy models` from a test: the answer would depend on
+    this PC's install and account. Every test reads the fixed list above; one
+    that needs a failing read patches `_read` itself."""
+    from src.launching import agy_models
+
+    agy_models.forget()
+    monkeypatch.setattr(agy_models, "_read", lambda: agy_models.parse_models(AGY_MODELS_OUTPUT))
+    yield
+    agy_models.forget()
+
+
 @pytest.fixture(autouse=True)
 def _no_real_mirror_window(request, monkeypatch):
     """Never spawn a real PC mirror window from a non-e2e test (issue #279).

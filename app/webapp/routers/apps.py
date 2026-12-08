@@ -40,7 +40,7 @@ from src.diagnostics import (
     listening_port_for_pid_tree,
 )
 from src.git_upstream import launch_refusal
-from src.launching import app_refresh
+from src.launching import agy_models, app_refresh
 from src.launching.flags import (
     build_antigravity_flags,
     build_claude_flags,
@@ -99,7 +99,6 @@ router = APIRouter()
 # fails when a newly added agent has no builder, which is otherwise a
 # KeyError on the first launch from the phone.
 _NO_MODEL_FLAG_BUILDERS = {
-    "antigravity": build_antigravity_flags,
     "copilot": build_copilot_flags,
     "pi": build_pi_flags,
     "grok": build_grok_flags,
@@ -112,9 +111,13 @@ _NO_MODEL_FLAG_BUILDERS = {
 # fails when this table and that flag disagree in either direction.
 # So both keyed lookups below are direct indexing, not `.get()` - a drift is
 # caught by the test, never smuggled past the route as a skipped check.
+#
+# Each value returns the ids on offer when asked: Antigravity's list is read
+# from its CLI, so it is looked up per launch, after the route has refreshed it.
 _LAUNCH_MODEL_CATALOG = {
-    "claude": VALID_CLAUDE_MODELS,
-    "codex": VALID_CODEX_MODELS,
+    "claude": lambda: VALID_CLAUDE_MODELS,
+    "codex": lambda: VALID_CODEX_MODELS,
+    "antigravity": lambda: tuple(agy_models.antigravity_specs(refresh=False)),
 }
 
 
@@ -425,7 +428,7 @@ async def _launch_coding(entry: AppEntry, cfg: WebappConfig, request: Request) -
             detail=f"{agents.AGENTS[agent].label} is not installed",
         )
     await _refuse_if_behind(entry, body)
-    model_value = _validated_launch_model(agent, requested_model)
+    model_value = await _validated_launch_model(agent, requested_model)
     effort = requested_launch_effort(body, agent, model_value)
     flags = _coding_flags(cfg, agent, resume, model_value, effort, requested_launch_context(body, agent, model_value))
 
@@ -481,12 +484,15 @@ async def _launch_coding(entry: AppEntry, cfg: WebappConfig, request: Request) -
     }
 
 
-def _validated_launch_model(agent: str, requested_model: str) -> str:
+async def _validated_launch_model(agent: str, requested_model: str) -> str:
     """The model value of a Coding launch's ``provider:value`` pick, ``""``
     for none; 400 when it names another agent, an agent that takes no
     per-launch model, or a value outside the agent's catalog."""
     if not requested_model:
         return ""
+    if agent == agy_models.AGENT_ID:
+        # Off the event loop: a cold catalog is a subprocess.
+        await run_on(OUTBOUND, agy_models.antigravity_specs)
     provider, separator, model_value = requested_model.partition(":")
     if not separator or provider != agent:
         raise HTTPException(
@@ -495,7 +501,7 @@ def _validated_launch_model(agent: str, requested_model: str) -> str:
         )
     # The prefix match alone misses two cases, each refused with a 400.
     #
-    # Agents with no per-launch model (Antigravity, Copilot, Grok, and Pi,
+    # Agents with no per-launch model (Copilot, Grok, and Pi,
     # whose model comes from the persisted `pi_model` setting) would return
     # 200 on a session running the agent's own pick, which a caller cannot
     # tell from having got what it asked for. The set is read off the
@@ -514,7 +520,12 @@ def _validated_launch_model(agent: str, requested_model: str) -> str:
     # unrecognised value and discard the persisted model, so the session
     # would silently run on the CLI default. The catalog is exactly what the
     # builder honours, so a still-supported legacy alias keeps working.
-    if model_value not in _LAUNCH_MODEL_CATALOG[agent]:
+    if model_value not in _LAUNCH_MODEL_CATALOG[agent]():
+        if agent == agy_models.AGENT_ID and agy_models.last_error():
+            raise HTTPException(
+                status_code=400,
+                detail=f"Antigravity models could not be read: {agy_models.last_error()}",
+            )
         raise HTTPException(
             status_code=400,
             detail=f"unsupported model for {agent}: {model_value!r}",
@@ -546,6 +557,10 @@ def _coding_flags(
         return build_codex_flags(
             cfg, model_override=model_value or None, effort_override=effort,
             context_override=context,
+        )
+    if agent == "antigravity":
+        return build_antigravity_flags(
+            cfg, model_override=model_value or None, effort_override=effort
         )
     return _NO_MODEL_FLAG_BUILDERS[agent](cfg)
 

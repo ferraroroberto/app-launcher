@@ -1,7 +1,7 @@
 """The model a live session runs, as a short display name.
 
 Derived on the webapp side from fields the session-host already reports --
-the spawn ``flags`` and, for Codex, its OSC ``live_title`` -- plus, for Claude,
+the spawn ``flags`` (Antigravity's catalog is read from its CLI) and, for Codex, its OSC ``live_title`` -- plus, for Claude,
 the ``transcript_model`` the webapp reads from the session's transcript
 (:func:`src.board.sessions.attach_transcript_model`). Never from a new
 session-host field: a change to the session-host's import closure is not live
@@ -19,6 +19,7 @@ from __future__ import annotations
 import shlex
 from typing import Any, Dict, List, Mapping, Optional
 
+from src.launching import agy_models
 from src.launching.model_catalog import (
     CLAUDE_SESSION_MODEL_SPECS,
     CODEX_MODEL_SPECS,
@@ -79,6 +80,9 @@ def session_model_label(session: Mapping[str, Any]) -> Optional[str]:
         if from_title:
             return from_title
         return _catalog_label(CODEX_MODEL_SPECS, value) if value else None
+    if agent == "antigravity" and value:
+        # From the spawn flag: an in-session `/model` switch is not seen here.
+        return agy_models.model_label(value)
     if agent == "pi" and value:
         for spec in PI_MODEL_SPECS.values():
             if spec["model_arg"] == value:

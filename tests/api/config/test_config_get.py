@@ -116,11 +116,25 @@ class TestGetConfig:
 
         monkeypatch.setattr(config_router, "is_installed", lambda _: True)
         catalog = client.get("/api/config").json()["model_catalog"]
-        assert set(catalog) == {"claude", "codex"}
+        assert set(catalog) == {"claude", "codex", "antigravity"}
         assert not [
             item for items in catalog.values() for item in items
             if "grok" in item["value"]
         ]
+
+    def test_antigravity_catalog_is_read_from_the_cli(self, webapp_client, monkeypatch):
+        """The Coding picker and the preset form offer the families `agy models`
+        lists, each with the efforts it offers; none while agy is absent."""
+        client, _, _ = webapp_client
+        from app.webapp.routers import config as config_router
+
+        monkeypatch.setattr(config_router, "is_installed", lambda _: True)
+        rows = client.get("/api/config").json()["model_catalog"]["antigravity"]
+        neon = next(row for row in rows if row["value"] == "gemini-4-neon")
+        assert neon["label"] == "Gemini 4 Neon"
+        assert neon["efforts"] == ["low", "high", "xhigh"]
+        monkeypatch.setattr(config_router, "is_installed", lambda _: False)
+        assert client.get("/api/config").json()["model_catalog"]["antigravity"] == []
 
     def test_codex_block_shape(self, webapp_client):
         client, _, _ = webapp_client

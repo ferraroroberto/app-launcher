@@ -103,7 +103,8 @@ function visibleModels(options, prefix, keepWhenEmpty) {
 }
 
 // Catalog models by agent, in dropdown order. Grok is listed only while its
-// CLI is on this host, and only the Board dispatches it.
+// CLI is on this host, and only the Board dispatches it; Antigravity's come
+// from its CLI and only the Coding tab launches them.
 function modelGroups() {
   const config = state.config || {};
   const catalog = config.model_catalog || {};
@@ -111,6 +112,7 @@ function modelGroups() {
   return [
     { agent: 'claude', label: 'Claude', models: catalog.claude },
     { agent: 'codex', label: 'Codex', models: catalog.codex },
+    { agent: 'antigravity', label: 'Antigravity', models: catalog.antigravity },
     { agent: 'grok', label: 'Grok', models: extra.grok },
   ].filter(function (group) { return (group.models || []).length; });
 }
@@ -130,16 +132,19 @@ const PRESET_SURFACES = [
 function renderSharedModelSelectors() {
   const config = state.config || {};
   let options = [];
+  let codingOptions = [];
   let boardOptions = [];
   modelGroups().forEach(function (group) {
     const items = visibleModels(
       modelOptions(group.models, group.agent + ':', group.label + ' · ')
     );
-    // Only the Board can dispatch Grok; the Coding tab and Life OS keep `options`.
-    if (group.agent !== 'grok') options = options.concat(items);
-    boardOptions = boardOptions.concat(items);
+    // Only the Board can dispatch Grok and only the Coding tab launches
+    // Antigravity; Life OS keeps `options`.
+    if (group.agent !== 'grok' && group.agent !== 'antigravity') options = options.concat(items);
+    if (group.agent !== 'grok') codingOptions = codingOptions.concat(items);
+    if (group.agent !== 'antigravity') boardOptions = boardOptions.concat(items);
   });
-  if (codingModelCombo) codingModelCombo.setOptions(options);
+  if (codingModelCombo) codingModelCombo.setOptions(codingOptions);
   if (codingModelCombo) codingModelCombo.setValue(config.coding_model_choice);
   setLifeOsModelOptions(options);
   // The Board's combo is built when its view loads and takes the list then.

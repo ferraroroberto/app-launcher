@@ -197,6 +197,19 @@ VALID_CODING_MODEL_CHOICES = tuple(
     + [f"codex:{model}" for model in VALID_CODEX_MODELS]
 )
 DEFAULT_CODING_MODEL_CHOICE = f"claude:{DEFAULT_CLAUDE_MODEL}"
+# Antigravity's models are read from its CLI, so no id of them is listed above:
+# a saved ``antigravity:<family>`` pick is accepted by shape and the launch
+# route checks it against the CLI's list. A list kept here would refuse a model
+# the account gained, and a config that fails validation does not load.
+ANTIGRAVITY_CHOICE_PREFIX = "antigravity:"
+
+
+def is_coding_model_choice(value: str) -> bool:
+    """Whether ``value`` may be saved as ``coding_model_choice``."""
+    if value in VALID_CODING_MODEL_CHOICES:
+        return True
+    return value.startswith(ANTIGRAVITY_CHOICE_PREFIX) and len(value) > len(ANTIGRAVITY_CHOICE_PREFIX)
+
 
 # Permission mode for the `codex` launch, mirroring Claude's auto/skip.
 # "auto" → `--ask-for-approval never --sandbox workspace-write` (no

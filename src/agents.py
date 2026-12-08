@@ -59,7 +59,8 @@ class Agent:
     flag-shaped agents (Claude/Copilot ``--resume``) and a subcommand for
     Codex (``resume``). Antigravity has no picker flag, so it maps to
     ``--continue`` (reopen the most recent conversation — the closest
-    native behaviour). Empty means the agent has no resume path.
+    native behaviour); a resume that names a conversation uses
+    ``--conversation <id>`` instead (``build_resume_flags``). Empty means the agent has no resume path.
 
     ``native_name_flag`` is a spawn-time flag that gives a new session a
     picker-visible title. It is intentionally separate from a live rename:
@@ -70,7 +71,7 @@ class Agent:
     reaches this agent's CLI. It is deliberately not "does the agent have a
     ``--model`` flag": Pi is launched with one, but it is composed from the
     persisted ``pi_model`` setting and no caller can vary it per launch, so
-    Pi sits with Antigravity, Copilot and Grok on the ``False`` side. ``True``
+    Pi sits with Copilot and Grok on the ``False`` side. ``True``
     means a launch route may pass a ``model_override`` and the agent will
     actually run on it; ``False`` means the launcher cannot honour a
     per-launch model at all, and a route handed one must say so rather than
@@ -148,7 +149,7 @@ AGENTS: Dict[str, Agent] = {
     "antigravity": Agent(
         id="antigravity", label="Antigravity CLI", command="agy",
         quit_command="/quit", fullscreen=True, resume_token="--continue",
-        console_input=True,
+        per_launch_model=True, console_input=True,
     ),
     "copilot": Agent(
         id="copilot", label="GitHub Copilot CLI", command="copilot",
