@@ -130,6 +130,21 @@ def test_answer_button_shows_only_with_questions(
     expect(dialog.locator('.chief-answer[data-key="t1"]')).to_contain_text("alpha")
 
 
+def test_a_plan_with_no_fleet_config_reads_unknown_with_its_note(
+    authed_page: Page, base_url: str, tmp_path
+) -> None:
+    """On a PC with no fleet-config folder the card says the plan is unknown and why, never an empty plan."""
+    _mock_board(authed_page, _board_payload(with_chief=True))
+    current = {"plan": chief_plan.read_chief_plan(tmp_path / "no-such-folder" / "chief-plan.json", "octo")}
+    _route_plan_from(authed_page, current)
+    _open_board(authed_page, base_url)
+    plan_body = authed_page.locator("#boardChiefPlan .board-plan-body")
+    expect(plan_body).to_have_attribute("data-state", "unknown")
+    expect(plan_body.locator(".board-plan-note")).to_have_text(
+        "Plan unknown. Needs fleet-config: its hooks and skills write this, and none has yet.")
+    expect(plan_body.locator(".board-plan-answer")).to_have_count(0)
+
+
 def _mock_repo_filter_board(page: Page, tmp_path) -> list:
     """Mock the apps, board, plan, ensure and input routes for the repo-filter test; return the input posts."""
     page.route(
