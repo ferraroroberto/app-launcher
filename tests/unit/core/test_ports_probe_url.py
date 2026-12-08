@@ -222,3 +222,31 @@ def test_a_loopback_only_app_is_linked_only_for_this_pc(
         client.get("/api/apps/running", headers=headers).json()["running"][0],
     ]
     assert [(r["url"], r.get("this_pc_only", False)) for r in rows] == [(url, this_pc_only)] * 2
+
+
+@pytest.mark.parametrize("session_host_port", [8446, 9123])
+@pytest.mark.parametrize("caller", ["127.0.0.1", _PHONE_CLIENT])
+def test_the_configured_session_host_port_reads_as_the_session_host_with_no_open(
+    webapp_client, monkeypatch, caller, session_host_port,
+):
+    _, app, _ = webapp_client
+    cfg = replace(app.state.webapp_config, session_host_port=session_host_port)
+    app.state.webapp_config = cfg
+    owners = [
+        PortOwner(pid=21, port=8377, name="python.exe", addresses=("0.0.0.0",)),  # port-host-exempt: a wildcard bind
+        # No parent listener, as for a detached host; loopback only, as it binds.
+        PortOwner(pid=22, port=session_host_port, name="python.exe", addresses=("127.0.0.1",)),  # port-host-exempt: its loopback bind
+    ]
+    sampler = ListenerSampler(lambda: owners)
+    sampler._snapshot = _Snapshot(tuple(owners), sampler._clock())
+    monkeypatch.setattr(misc, "SAMPLER", sampler)
+    monkeypatch.setattr(app_links, "probe_scheme", lambda _port: "http")
+    client = TestClient(app, client=(caller, 50000))
+
+    rows = {r["port"]: r for r in client.get("/api/ports/probe", headers={"host": f"{PRIVATE}:8445"}).json()["listeners"]}
+
+    host = rows[session_host_port]
+    assert (host["app"], host["service"], host["role"]) == ("Session host", "Session host", "session-host")
+    assert host["url"] is None
+    assert host["this_pc_only"] is False
+    assert rows[8377]["role"] == ""

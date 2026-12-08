@@ -453,6 +453,19 @@ async def _listener_link(request: Request, host: Optional[str], owner: PortOwner
     return {"url": url, "this_pc_only": this_pc_only}
 
 
+SESSION_HOST_LABEL = "Session host"
+
+
+async def _no_link() -> Dict[str, Any]:
+    """The session host binds loopback on purpose and serves no page: never an
+    Open link or a this-PC-only tail, so it is not probed for a scheme either."""
+    return {"url": None, "this_pc_only": False}
+
+
+def _is_session_host(owner: PortOwner, cfg: WebappConfig) -> bool:
+    return owner.port == cfg.session_host_port
+
+
 @router.post("/api/open-url")
 async def open_link_on_pc(request: Request) -> Dict[str, Any]:
     """Open a link from Chat or a transcript in the PC's browser.
@@ -509,7 +522,11 @@ async def probe_ports(request: Request) -> Dict[str, Any]:
     pid_to_port = {o.pid: o.port for o in owners}
     host = link_host(request, request.app.state.app_config.tailnet_host)
     forget_gone_listeners({(o.pid, o.port) for o in owners})
-    links = await asyncio.gather(*(_listener_link(request, host, o) for o in owners))
+    cfg: WebappConfig = request.app.state.webapp_config
+    links = await asyncio.gather(*(
+        _no_link() if _is_session_host(o, cfg) else _listener_link(request, host, o)
+        for o in owners
+    ))
     out = [
         {
             "port": owner.port,
@@ -517,11 +534,12 @@ async def probe_ports(request: Request) -> Dict[str, Any]:
             "name": owner.name,
             "exe": owner.exe,
             "cmdline": owner.cmdline_str(),
-            "app": _app_label_for_dir(owner.cwd, dir_names),
+            "app": SESSION_HOST_LABEL if _is_session_host(owner, cfg) else _app_label_for_dir(owner.cwd, dir_names),
             # When this listener is a helper service the UI nests it under
             # the parent app's row instead of duplicating the app name.
             "parent_port": pid_to_port.get(owner.parent_pid) if owner.parent_pid else None,
-            "service": _service_label(owner.cmdline),
+            "service": SESSION_HOST_LABEL if _is_session_host(owner, cfg) else _service_label(owner.cmdline),
+            "role": "session-host" if _is_session_host(owner, cfg) else "",
             **link,
         }
         for owner, link in zip(owners, links)
