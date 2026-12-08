@@ -353,3 +353,12 @@ class TestAntigravityLaunch:
         assert "could not be read" in resp.json()["detail"]
         assert "timed out" in resp.json()["detail"]
         assert "flags" not in spawn_args
+
+    def test_a_claude_launch_refuses_an_antigravity_pick_by_name(self, project, spawn_args):
+        resp = project.post("/api/apps/live-proj/launch", json={
+            "agent": "claude", "model": "antigravity:gemini-4-neon",
+        })
+        assert resp.status_code == 400
+        detail = resp.json()["detail"]
+        assert "gemini-4-neon belongs to Antigravity CLI" in detail and "Claude Code cannot run it" in detail
+        assert "flags" not in spawn_args

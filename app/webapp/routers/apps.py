@@ -495,10 +495,15 @@ async def _validated_launch_model(agent: str, requested_model: str) -> str:
         await run_on(OUTBOUND, agy_models.antigravity_specs)
     provider, separator, model_value = requested_model.partition(":")
     if not separator or provider != agent:
-        raise HTTPException(
-            status_code=400,
-            detail=f"model {requested_model!r} does not belong to {agent}",
-        )
+        launched = agents.AGENTS[agent].label
+        owner = agents.AGENTS.get(provider)
+        detail = f"model {requested_model!r} does not belong to {launched}"
+        if owner is not None:
+            detail = (
+                f"{model_value} belongs to {owner.label}, so {launched} cannot run it: "
+                f"launch {owner.label} from the project's menu, or pick a {launched} model"
+            )
+        raise HTTPException(status_code=400, detail=detail)
     # The prefix match alone misses two cases, each refused with a 400.
     #
     # Agents with no per-launch model (Copilot, Grok, and Pi,

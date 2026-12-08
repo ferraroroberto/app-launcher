@@ -67,7 +67,7 @@ export const codingLaunch = mountLaunchToolbar(document.getElementById('codingLa
   },
   model: {
     value: 'claude:opus', label: 'Claude · Opus',
-    title: 'Model for the next matching Coding-agent launch',
+    title: 'Model for the next Coding-agent launch',
     menuLabel: 'Coding launch model',
   },
   detachedTitle: 'Launch detached: a console window on the PC, listed and killable here but no phone terminal',

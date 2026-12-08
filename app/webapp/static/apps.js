@@ -351,7 +351,11 @@ export async function launchApp(a, agentId, stealth) {
       payload.agent = agentId || 'claude';
       const choice = document.getElementById('codingModelCombo');
       const selectedModel = choice && choice.dataset.value;
-      if (selectedModel && selectedModel.startsWith(payload.agent + ':')) {
+      // An agent that takes a per-launch model gets the pick as it is, even
+      // one naming another agent: the server refuses that with a message,
+      // where swapping in this agent's default would run a model nobody chose.
+      const catalog = (state.config && state.config.model_catalog) || {};
+      if (selectedModel && (selectedModel.startsWith(payload.agent + ':') || catalog[payload.agent])) {
         payload.model = selectedModel;
       } else if (payload.agent === 'claude' && state.config && state.config.claude) {
         payload.model = 'claude:' + state.config.claude.model;

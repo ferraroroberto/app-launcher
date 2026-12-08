@@ -182,3 +182,8 @@ def test_presets_are_managed_in_settings_and_launch_with_their_effort(
     _pick(authed_page, "codingPreset", store[1]["id"])
     payload = _launch(authed_page, "codex")
     assert (payload["model"], payload["effort"], payload["context"]) == ("codex:gpt-6-luna", "high", "extended")
+
+    # A pick naming another agent reaches the server as picked, which refuses
+    # it; the launch never swaps in the tapped agent's default model.
+    _pick(authed_page, "codingModel", "claude:sonnet")
+    assert _launch(authed_page, "codex")["model"] == "claude:sonnet"
