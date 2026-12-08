@@ -132,14 +132,10 @@ function newDictationState(opts) {
     // compares against it.
     api: null,
     recorder: null,
-    // The take's recorder chunks (shared/voice-take-feed.js): held from the
-    // first one, flushed into the streamed session once it opens, or taken
-    // back for the single upload when it never does.
+    // The take's recorder chunks, held until its session opens (shared/voice-take-feed.js);
+    // that session while still opening (`{ ctrl }`); the take's step timing.
     feed: createTakeFeed(),
-    // The streamed session still opening in the background (`{ ctrl }`), or
-    // null. A stop before it opens aborts it and sends the take in one upload.
     connect: null,
-    // How long each step of the take in progress took from the tap.
     timing: null,
     // The take's PCM capture (shared/voice-pcm.js): the audio context opened in
     // the tap, then the capture's promise; `streaming` once its chunks, not the
@@ -150,13 +146,11 @@ function newDictationState(opts) {
     // release the mic even in the narrow window after permission is
     // granted but before the recorder has actually started.
     stream: null,
-    // Set by dispose(): startRecording()'s one async gap (the getUserMedia
-    // permission prompt) and the background session open check this after
-    // resuming and bail out instead of proceeding;
-    // the 'stop' handler checks it to skip finish/transcribe entirely for a
-    // caller that no longer wants this take. Reset false at the top of every
-    // startRecording() call, so a disposed-while-idle instance can record
-    // again normally.
+    // Set by dispose(): the permission prompt and the background session open check
+    // this after resuming and bail out instead of proceeding; the 'stop' handler
+    // checks it to skip finish/transcribe for a caller that no longer wants this
+    // take. Reset at the top of every startRecording(), so a disposed-while-idle
+    // instance can record again normally.
     aborted: false,
     // Streaming state. voiceSession is the upstream session id;
     // streaming flips true only once a session is created. The chunk queue
@@ -185,12 +179,10 @@ function newDictationState(opts) {
     // ``setRangeText`` — on an already-cleared textarea that clamps to offset
     // 0, so the final transcript landed unsent instead of Send ever seeing it.
     finishing: false,
-    // True from the tap until the recorder is actually capturing:
-    // the permission prompt can take a
-    // moment, and giving no feedback during that window invites a second
-    // tap, which would start a second recorder since the mutex above only
-    // refuses *another* instance. While arming the button
-    // shows a pending hourglass and toggle() ignores taps.
+    // True from the tap until the recorder is actually capturing: the permission
+    // prompt can take a moment, and no feedback then invites a second tap, which
+    // would start a second recorder since the mutex above only refuses *another*
+    // instance. While arming the button shows an hourglass and toggle() ignores taps.
     arming: false,
     // The button's own accessible label and title, put back when a busy state
     // (arming, or finalizing a take) ends.
