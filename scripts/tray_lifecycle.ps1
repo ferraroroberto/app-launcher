@@ -2,18 +2,26 @@
 <#
     Canonical tray lifecycle helper.
 
-    THE ONE MACHINE-LOCAL COPY, owned here (fleet-config).
-    Every fleet tray.bat on this machine calls this exact file by path --
-    `%USERPROFILE%/.claude/tray/tray_lifecycle.ps1`, exposed by this repo's
-    install.ps1 junction -- instead of vendoring a byte-copy into each sister
-    repo. Do **not** edit this file per-app; there is no per-app copy left to
-    diverge. App-specific values (the .venv path, the tray-match regex, the
-    owned ports, the tray launch command, and optional version URL) are passed
-    in as arguments by each app's tray.bat, never hardcoded here -- that is
-    what keeps one file correct for every tray. `app/tray/single_instance.py`
-    is a separate, still-vendored primitive (imported Python that ships with
-    each app, not a shelled-to helper) -- it stays in project-scaffolding.
-    Full reasoning: project-scaffolding's docs/windows-tray.md.
+    The master of the shared tray helper, owned here (fleet-config).
+    On a computer with fleet-config installed, every fleet tray.bat calls this
+    exact file by path -- `%USERPROFILE%/.claude/tray/tray_lifecycle.ps1`,
+    exposed by this repo's install.ps1 junction -- so a fix merged here is live
+    for every tray at once. A computer with no fleet-config has no such path,
+    so each app also carries a byte copy vendored from project-scaffolding
+    (the `tray_lifecycle` component) and its tray.bat falls back to that copy
+    when the shared one is missing. A fix lands here, is copied byte-for-byte
+    to the scaffold (its tests/test_tray_lifecycle.py fails while the two
+    differ), then reaches the apps through `/propagate-vendored
+    tray_lifecycle`. Do **not** edit this file or an app's vendored copy per
+    app: the app copies are propagated, never hand-edited. App-specific values
+    (the .venv path, the tray-match regex, the owned ports, the tray launch
+    command, and optional version URL) are passed in as arguments by each
+    app's tray.bat, never hardcoded here -- that is what keeps one file correct
+    for every tray. `app/tray/single_instance.py` is a separate vendored
+    primitive (imported Python that ships with each app, not a shelled-to
+    helper) and also stays in project-scaffolding.
+    Full reasoning: project-scaffolding's docs/windows-tray.md and its ADR on
+    runtime dependencies of the fleet apps.
 
     Why a committed .ps1 instead of cmd-side lifecycle logic: the old batch shape first embedded CIM/port logic
     in `powershell.exe -Command "..."`, then moved that logic to `-File` but
