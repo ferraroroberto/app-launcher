@@ -18,6 +18,7 @@ import { apiRawJson, sessionRoute } from '../api.js';
 import { readTerminalToken } from '../webauthn.js';
 import { mountComposer } from '../composer.js';
 import { largeFileLine, oversizeReason } from '../attach-batch.js';
+import { shrinkImage } from './image-shrink.js';
 import { stopReading } from './terminal-readaloud.js';
 
 // Attachment settle (not a fixed 350 ms defer): a
@@ -150,8 +151,13 @@ export function sendSubmit(t, text, opts) {
 export async function uploadSessionFile(sid, file, signal, kind) {
   if (!sid || !file) throw new Error('no session to attach to');
   if (kind === 'large') return uploadLargeFile(sid, file, signal);
+  // A large photo is re-encoded smaller first: the bytes are the upload time.
+  const sent = await shrinkImage(file);
+  if (sent !== file) {
+    console.info('[composer] shrink', file.name, file.size + ' B -> ' + sent.size + ' B');
+  }
   const fd = new FormData();
-  fd.append('file', file, file.name || 'image.png');
+  fd.append('file', sent, sent.name || 'image.png');
   const body = await apiRawJson(
     sessionRoute(sid, '/image?inline=1'),
     { method: 'POST', terminalToken: readTerminalToken(), body: fd, signal: signal }
