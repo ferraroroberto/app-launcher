@@ -428,9 +428,7 @@ async def _launch_coding(entry: AppEntry, cfg: WebappConfig, request: Request) -
             detail=f"{agents.AGENTS[agent].label} is not installed",
         )
     await _refuse_if_behind(entry, body)
-    if agent == agy_models.AGENT_ID and requested_model:
-        await run_on(OUTBOUND, agy_models.antigravity_specs)
-    model_value = _validated_launch_model(agent, requested_model)
+    model_value = await _validated_launch_model(agent, requested_model)
     effort = requested_launch_effort(body, agent, model_value)
     flags = _coding_flags(cfg, agent, resume, model_value, effort, requested_launch_context(body, agent, model_value))
 
@@ -486,12 +484,15 @@ async def _launch_coding(entry: AppEntry, cfg: WebappConfig, request: Request) -
     }
 
 
-def _validated_launch_model(agent: str, requested_model: str) -> str:
+async def _validated_launch_model(agent: str, requested_model: str) -> str:
     """The model value of a Coding launch's ``provider:value`` pick, ``""``
     for none; 400 when it names another agent, an agent that takes no
     per-launch model, or a value outside the agent's catalog."""
     if not requested_model:
         return ""
+    if agent == agy_models.AGENT_ID:
+        # Off the event loop: a cold catalog is a subprocess.
+        await run_on(OUTBOUND, agy_models.antigravity_specs)
     provider, separator, model_value = requested_model.partition(":")
     if not separator or provider != agent:
         raise HTTPException(
