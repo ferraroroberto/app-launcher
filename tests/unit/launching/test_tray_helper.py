@@ -85,6 +85,6 @@ def test_reclaim_runs_the_vendored_copy_when_the_shared_one_is_absent(helper_at,
 def test_autostart_wrapper_checks_both_helper_locations(tmp_path: Path) -> None:
     tray_bat = tmp_path / "repo" / "tray.bat"
     content = boot_autostart._wrapper_bat_content(tray_bat)
-    shared, vendored = tray_helper.SHARED_BAT_PATH, tmp_path / "repo" / "scripts" / "tray_lifecycle.ps1"
+    shared, vendored = tray_helper.SHARED_BAT_PATH, tmp_path / "repo" / tray_helper.VENDORED_BAT_RELATIVE
     # Only when BOTH are absent does the wrapper log the precondition warning.
     assert f'if not exist "{shared}" if not exist "{vendored}" ' in content
