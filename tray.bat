@@ -23,9 +23,10 @@ REM  sister-app trays (PhotoOCR, VoiceTranscriber, local-llm-hub, ...) and any
 REM  other unrelated python processes are untouched.
 REM
 REM  The full detect -> kill -> reclaim -> start -> verify lifecycle lives in
-REM  the ONE shared, machine-local tray_lifecycle.ps1 owned by fleet-config
-REM  (project-scaffolding#153) -- exposed at %USERPROFILE%\.claude\tray\ by
-REM  fleet-config's install.ps1 junction, shelled to once (loaded as a
+REM  tray_lifecycle.ps1: the shared copy at %USERPROFILE%\.claude\tray\
+REM  (fleet-config's install.ps1 junction) when present, otherwise this repo's own
+REM  scripts\tray_lifecycle.ps1, vendored byte-for-byte from the scaffold so the
+REM  app restarts on a PC with no fleet-config install. Shelled to once (loaded as a
 REM  ScriptBlock, so an AllSigned execution policy does not refuse it), NOT
 REM  through cmd-side `for /f` capture of its detect output or several inline
 REM  PowerShell steps. Both cmd shapes have failed under non-interactive nested callers (Git Bash
@@ -95,20 +96,24 @@ REM     THIS app's tray invocation, e.g. (scripts[\/]+)?launcher\.py\s+tray  or 
 REM     it matches both spellings so a tray started before the move is still found
 set "PS=C:\Windows\System32\WindowsPowerShell\v1.0\powershell.exe"
 set "TRAY_VENV=%SCRIPT_DIR%.venv"
-REM  ONE shared, machine-local copy owned by fleet-config (project-scaffolding#153)
-REM  -- junctioned by fleet-config's install.ps1, never vendored per-app.
-set "TRAY_PS=%USERPROFILE%/.claude/tray/tray_lifecycle.ps1"
-REM  --restart without the helper stays a hard error: the orphan-proof restart
-REM  is fleet-config's job, and degrading it to a plain start would adopt the
-REM  stale build, see project-scaffolding#54. A plain start has no such risk, so
-REM  it jumps to the standalone start at the bottom. Two flat ifs, not a nested
-REM  block: an `exit /b 1` nested inside a block that also holds a `goto` comes
-REM  back as exit code 0 under cmd.exe (project-scaffolding#345).
+REM  The shared copy wins where fleet-config is installed, so a fix there is live
+REM  at once; the vendored copy keeps the app self-contained everywhere else.
+set "TRAY_PS_SHARED=%USERPROFILE%/.claude/tray/tray_lifecycle.ps1"
+set "TRAY_PS_VENDORED=%SCRIPT_DIR%scripts\tray_lifecycle.ps1"
+set "TRAY_PS=%TRAY_PS_SHARED%"
+if not exist "%TRAY_PS%" set "TRAY_PS=%TRAY_PS_VENDORED%"
+REM  --restart without either copy stays a hard error: degrading it to a plain
+REM  start would adopt the stale build, see project-scaffolding#54. A plain start
+REM  has no such risk, so it jumps to the standalone start at the bottom. Two flat
+REM  ifs, not a nested block: an `exit /b 1` nested inside a block that also holds
+REM  a `goto` comes back as exit code 0 under cmd.exe (project-scaffolding#345).
+REM  The paths are echoed with !delayed! expansion so a ")" in the repo path
+REM  cannot end the block early.
 if not exist "%TRAY_PS%" if not defined WANT_RESTART goto :standalone_start
 if not exist "%TRAY_PS%" (
-    echo ERROR: missing shared tray helper "%TRAY_PS%"
-    echo        --restart needs it: install fleet-config and run its install.ps1, then retry.
-    echo        See ferraroroberto/fleet-config's README for details.
+    echo ERROR: missing tray helper - neither "!TRAY_PS_SHARED!"
+    echo        nor "!TRAY_PS_VENDORED!" exists.
+    echo        --restart needs one: re-vendor scripts\tray_lifecycle.ps1 from project-scaffolding, then retry.
     exit /b 1
 )
 
@@ -158,9 +163,9 @@ set "TRAY_RC=!ERRORLEVEL!"
 :finish
 exit /b !TRAY_RC!
 
-REM  Standalone start (project-scaffolding#345): the shared helper is missing,
-REM  e.g. this app was moved to a PC that has none of the other fleet repos, and
-REM  a plain start was asked for. Launch the tray straight from this repo's .venv
+REM  Standalone start (project-scaffolding#345): neither copy of the helper exists
+REM  (no fleet-config here and the vendored copy is gone), and a plain start was
+REM  asked for. Launch the tray straight from this repo's .venv
 REM  and exit 0. No detect/adopt here: the tray's own single-instance guard
 REM  (app/tray/single_instance.py) stops a duplicate, and --restart is refused
 REM  above, so nothing in this path can mask a stale build.
@@ -170,7 +175,7 @@ if not exist "%TRAY_PYW%" (
     echo ERROR: missing "%TRAY_PYW%" - create this app's .venv first.
     exit /b 1
 )
-echo NOTE: shared tray helper not found, starting the %TRAY_APP_NAME% tray standalone - --restart needs fleet-config.
+echo NOTE: tray helper not found, starting the %TRAY_APP_NAME% tray standalone - --restart needs scripts\tray_lifecycle.ps1.
 REM  Start-Process (as the shared helper does), not cmd `start`: `start` lets the
 REM  tray inherit this script's stdout pipe, so a caller capturing our output (an
 REM  agent shell, a finisher skill) would block until the tray exits. Values go

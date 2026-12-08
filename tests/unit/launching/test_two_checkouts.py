@@ -246,7 +246,10 @@ sys.exit(int(os.environ.get("STUB_" + sys.argv[1].upper(), "0")))
 class TestTrayBatRestart:
     """A throwaway copy of tray.bat with a stub lifecycle helper and a stub check module."""
 
-    def _run(self, tmp_path: Path, *args: str, **codes: str) -> Tuple[int, bool]:
+    def _run(self, tmp_path: Path, *args: str, helper: str = "shared", **codes: str) -> Tuple[int, bool]:
+        """``helper`` is where the stub lifecycle script sits: ``shared`` (the machine-wide copy),
+        ``vendored`` (this checkout's own ``scripts/``) or ``none``. The combined output is kept
+        on ``self.output``."""
         repo = tmp_path / "repo"
         (repo / "src" / "launching").mkdir(parents=True)
         shutil.copyfile(REPO_ROOT / "tray.bat", repo / "tray.bat")
@@ -257,9 +260,14 @@ class TestTrayBatRestart:
 
         _winapi.CreateJunction(str(Path(sys.prefix)), str(repo / ".venv"))
         home = tmp_path / "home"
-        stub = home / ".claude" / "tray" / "tray_lifecycle.ps1"
-        stub.parent.mkdir(parents=True)
-        stub.write_text(_STUB_HELPER, encoding="ascii")
+        home.mkdir(parents=True)
+        stub = {
+            "shared": home / ".claude" / "tray" / "tray_lifecycle.ps1",
+            "vendored": repo / "scripts" / "tray_lifecycle.ps1",
+        }.get(helper)
+        if stub is not None:
+            stub.parent.mkdir(parents=True)
+            stub.write_text(_STUB_HELPER, encoding="ascii")
         out = tmp_path / "helper_ran.txt"
         env = {**os.environ, "USERPROFILE": str(home), "TRAY_STUB_OUT": str(out), **codes}
         try:
@@ -269,6 +277,7 @@ class TestTrayBatRestart:
             )
         finally:
             os.rmdir(repo / ".venv")  # drop the junction only, never what it points at
+        self.output = (done.stdout + done.stderr).decode("utf-8", errors="replace")
         return done.returncode, out.exists()
 
     def test_a_refused_preflight_stops_before_the_helper(self, tmp_path) -> None:
@@ -283,3 +292,13 @@ class TestTrayBatRestart:
         assert self._run(tmp_path / "a", "--restart", STUB_PREFLIGHT="0", STUB_OWNER="0") == (0, True)
         # A plain start runs neither check.
         assert self._run(tmp_path / "b", STUB_PREFLIGHT="1", STUB_OWNER="1") == (0, True)
+
+    def test_a_restart_falls_back_to_the_vendored_helper_without_a_shared_copy(self, tmp_path) -> None:
+        code, helper_ran = self._run(tmp_path, "--restart", helper="vendored", STUB_PREFLIGHT="0", STUB_OWNER="0")
+        assert (code, helper_ran) == (0, True), self.output
+
+    def test_a_restart_with_neither_helper_fails_naming_both_paths(self, tmp_path) -> None:
+        code, helper_ran = self._run(tmp_path, "--restart", helper="none", STUB_PREFLIGHT="0", STUB_OWNER="0")
+        assert code == 1 and not helper_ran
+        assert "neither" in self.output
+        assert ".claude/tray/tray_lifecycle.ps1" in self.output and r"scripts\tray_lifecycle.ps1" in self.output

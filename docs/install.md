@@ -4,7 +4,7 @@ app-launcher installs, updates and migrates the way any app in the toolbox does:
 
 ## Install
 
-You need Windows 10 or 11, `git`, and Python 3.11 or newer (the `py` launcher, or `python` on `PATH`). Optional: [Tailscale](https://tailscale.com/) for the phone-trusted HTTPS certificate; a `fleet-config` checkout for the orphan-proof `tray.bat --restart` (a plain `tray.bat` start works without it); the GitHub CLI (`gh`) for the Board; Node.js, which bundles the page scripts; and the CLI of each coding agent you want ([installing-agent-clis.md](installing-agent-clis.md)).
+You need Windows 10 or 11, `git`, and Python 3.11 or newer (the `py` launcher, or `python` on `PATH`). Optional: [Tailscale](https://tailscale.com/) for the phone-trusted HTTPS certificate; a `fleet-config` checkout, whose shared tray helper `tray.bat --restart` prefers over the copy in `scripts\`; the GitHub CLI (`gh`) for the Board; Node.js, which bundles the page scripts; and the CLI of each coding agent you want ([installing-agent-clis.md](installing-agent-clis.md)).
 
 ```powershell
 git clone https://github.com/ferraroroberto/app-launcher.git
@@ -24,7 +24,7 @@ Setup has succeeded when it ends with `Setup complete` and exits 0; an optional 
 
 - **Sign-in password**, for remote sign-in: `.venv\Scripts\python.exe -m src.password set`.
 - **HTTPS certificate**, for phone access: `.venv\Scripts\python.exe scripts\gen_tailscale_cert.py` (see the README's HTTPS section).
-- **Shared tray helper**, for `tray.bat --restart` and for a migration: it comes with `fleet-config`.
+- **Tray helper**, for `tray.bat --restart` and for a migration: `tray.bat` uses the shared copy from `fleet-config` when present, otherwise `scripts\tray_lifecycle.ps1`, which this checkout carries.
 - **Claude Code CLI, GitHub CLI, Node.js:** install the ones you use.
 - **Start at log on:** `.\setup.bat -Startup`, or turn it on in Settings.
 
@@ -34,7 +34,7 @@ Setup has succeeded when it ends with `Setup complete` and exits 0; an optional 
 
 ### Execution policy
 
-Nothing here needs a signed script or overrides the PC's PowerShell execution policy, `AllSigned` included. `setup.bat`, `tray.bat` and `scripts/webapp.bat` are batch files. `tray.bat` loads the shared tray helper as text, and the operator-only session-host restart starts through `src/launching/ps_script.py` (`.venv\Scripts\python.exe -m src.launching.ps_script scripts\restart-session-host.ps1 -Confirm`), which falls back to that ScriptBlock launch under `AllSigned` or `Restricted`. PowerShell jobs in the Jobs tab start the same way.
+Nothing here needs a signed script or overrides the PC's PowerShell execution policy, `AllSigned` included. `setup.bat`, `tray.bat` and `scripts/webapp.bat` are batch files. `tray.bat` loads its tray helper (the shared copy, else `scripts\tray_lifecycle.ps1`) as text, and the operator-only session-host restart starts through `src/launching/ps_script.py` (`.venv\Scripts\python.exe -m src.launching.ps_script scripts\restart-session-host.ps1 -Confirm`), which falls back to that ScriptBlock launch under `AllSigned` or `Restricted`. PowerShell jobs in the Jobs tab start the same way.
 
 ### Uninstall
 
@@ -56,7 +56,7 @@ Every file the app writes while it runs (configs, state, logs, `tmp/`, certifica
 Three cases need more than those two lines:
 
 - **The pull changed `requirements.txt`:** run `.\setup.bat` before the restart.
-- **No shared tray helper on this PC:** `--restart` refuses. Quit from the tray menu, then run `.\tray.bat`. Quit also ends every live terminal.
+- **Neither tray helper on this PC** (no shared copy from `fleet-config` and `scripts\tray_lifecycle.ps1` deleted): `--restart` refuses, naming both paths. Restore the file from `git`, or quit from the tray menu and run `.\tray.bat`. Quit also ends every live terminal.
 - **The pull changed the session-host:** the restart above keeps the old one, and your terminals, running. The operator restart is in the README's restart matrix.
 
 Running `setup.bat` on a configured PC is safe, and is how a new setting gets written into your file:
@@ -102,7 +102,7 @@ Stays where it is, because it lives outside the app folder: the usage, timing an
 ### Before either way
 
 - **Run it from a plain terminal**, one you opened yourself, never a session the launcher hosts: the run stops app-launcher and every session it hosts, Telegram channel sessions and running jobs included, so pick a quiet moment. The stop refuses a run it recognises as started from the app, but do not rely on that: a launcher started through another spelling of its folder (a junction, another drive letter) is not recognised.
-- The new copy is started with `tray.bat --restart`, so the PC needs the shared tray helper from `fleet-config`.
+- The new copy is started with `tray.bat --restart`, which finds the shared tray helper from `fleet-config` or, without it, the checkout's own `scripts\tray_lifecycle.ps1`.
 
 ### Reinstall in the same folder (the usual case)
 
