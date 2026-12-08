@@ -182,3 +182,14 @@ def test_presets_are_managed_in_settings_and_launch_with_their_effort(
     _pick(authed_page, "codingPreset", store[1]["id"])
     payload = _launch(authed_page, "codex")
     assert (payload["model"], payload["effort"], payload["context"]) == ("codex:gpt-6-luna", "high", "extended")
+
+
+def test_a_model_picked_for_another_agent_is_posted_not_swapped(
+    authed_page: Page, base_url: str
+) -> None:
+    """A pick naming another agent reaches the server as picked, so the server
+    refuses it; the launch never runs the tapped agent's default instead."""
+    _mock(authed_page)
+    _open_coding(authed_page, base_url)
+    _pick(authed_page, "codingModel", "codex:gpt-6-luna")
+    assert _launch(authed_page)["model"] == "codex:gpt-6-luna"
