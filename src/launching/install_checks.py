@@ -19,11 +19,11 @@ from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
 from src import boot_autostart, password
+from src.launching import tray_helper
 
 OK, MISSING, UNKNOWN = 0, 1, 2
 
 ROOT = Path(__file__).resolve().parents[2]
-TRAY_HELPER = Path.home() / ".claude" / "tray" / "tray_lifecycle.ps1"
 
 
 def password_state(root: Path = ROOT) -> int:
@@ -53,7 +53,8 @@ def autostart_enable(startup_dir: Optional[Path] = None) -> int:
 
 
 def tray_helper_state() -> int:
-    return OK if TRAY_HELPER.is_file() else MISSING
+    """``ok`` when the shared or the vendored helper is there, ``missing`` when neither is."""
+    return OK if tray_helper.resolve().found else MISSING
 
 
 PROBES: Dict[str, Callable[[], int]] = {

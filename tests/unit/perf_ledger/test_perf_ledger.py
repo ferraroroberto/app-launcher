@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from src import perf_ledger
+from src.chief.hook_state import NEEDS_FLEET_CONFIG
 
 
 def _rec(app: str, run_id: str, overall: str = "pass", cold=None, warm=None, kb=None, **extra) -> dict:
@@ -140,7 +141,7 @@ class TestBuildReport:
         assert report["ledger"] == "ok" and set(report["apps"]) == {"a"}
 
     def test_missing_and_unreadable_carry_no_apps(self, tmp_path):
-        assert perf_ledger.build_report(tmp_path / "x.jsonl") == {"ledger": "missing", "apps": {}}
+        assert perf_ledger.build_report(tmp_path / "x.jsonl") == {"ledger": "missing", "apps": {}, "note": NEEDS_FLEET_CONFIG}
         assert perf_ledger.build_report(tmp_path)["ledger"] == "unreadable"
 
     def test_the_path_follows_the_hooks_state_dir_override(self, tmp_path, monkeypatch):

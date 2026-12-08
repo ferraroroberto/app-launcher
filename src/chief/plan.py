@@ -31,6 +31,8 @@ import re
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Sequence
 
+from src.chief.hook_state import NEEDS_FLEET_CONFIG, missing_note
+
 logger = logging.getLogger(__name__)
 
 SUPPORTED_VERSION = 1
@@ -128,16 +130,17 @@ def _waiting(value: Any, owner: str) -> List[Dict[str, Any]]:
 
 
 def _load_plan(path: Path) -> Dict[str, Any] | str:
-    """The plan document as a dict, or the state ``"empty"`` / ``"unreadable"``.
+    """The plan document as a dict, or the state ``"empty"`` / ``"unknown"`` / ``"unreadable"``.
 
-    ``empty`` is no file; ``unreadable`` is a file that can't be read, isn't
-    JSON, isn't an object, or names a version other than
-    :data:`SUPPORTED_VERSION`.
+    ``empty`` is no file in a folder fleet-config made; ``unknown`` is no folder
+    at all, so this PC has no fleet-config and no plan could ever have been
+    written; ``unreadable`` is a file that can't be read, isn't JSON, isn't an
+    object, or names a version other than :data:`SUPPORTED_VERSION`.
     """
     try:
         raw = path.read_text(encoding="utf-8")
     except FileNotFoundError:
-        return "empty"
+        return "unknown" if missing_note(path, folder_only=True) else "empty"
     except (OSError, UnicodeDecodeError) as exc:
         logger.warning("⚠️ chief plan unreadable: %s", exc.__class__.__name__)
         return "unreadable"
@@ -161,6 +164,8 @@ def read_chief_plan(path: Path, github_owner: str = "") -> Dict[str, Any]:
     :func:`_load_plan`.
     """
     data = _load_plan(path)
+    if data == "unknown":
+        return {"state": "unknown", "note": NEEDS_FLEET_CONFIG}
     if isinstance(data, str):
         return {"state": data}
     queue = _rows(data.get("queue"), _QUEUE_FIELDS)
@@ -190,12 +195,13 @@ def read_plan_index(path: Path) -> Dict[str, Any]:
     Unlike :func:`read_chief_plan` it never reports ``empty``: an empty plan
     is ``ok`` with empty lists. ``state`` is ``ok``
     (a readable plan, missing file included: no plan is a known answer),
-    or ``unreadable``, which the buckets show as unknown. ``reminders`` is
+    or ``unreadable`` / ``unknown`` (no fleet-config folder), which the buckets
+    show as unknown. ``reminders`` is
     ``None`` when the plan carries the field as something other than a list.
     """
     data = _load_plan(path)
-    if data == "unreadable":
-        return {"state": "unreadable", "lanes": [], "queue": [], "waiting": [], "reminders": []}
+    if data in ("unreadable", "unknown"):
+        return {"state": data, "lanes": [], "queue": [], "waiting": [], "reminders": []}
     if isinstance(data, str):
         return {"state": "ok", "lanes": [], "queue": [], "waiting": [], "reminders": []}
     reminders = data.get("reminders", [])
