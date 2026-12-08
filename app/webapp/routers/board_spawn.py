@@ -198,7 +198,7 @@ def _antigravity_flags(
             status_code=400,
             detail=f"Antigravity models could not be read: {agy_models.last_error()}",
         )
-    if family not in specs:
+    if not specs.get(family, {}).get("available"):
         raise HTTPException(status_code=400, detail=f"unknown model: {model}")
     return build_antigravity_flags(
         cfg, family, effort_override=effort, unattended=True

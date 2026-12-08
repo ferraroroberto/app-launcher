@@ -29,6 +29,29 @@ def test_lines_that_are_not_model_rows_are_skipped():
     assert agy_models.parse_models("Fetching available models...\n\nnot a row\n") == {}
 
 
+def test_the_pickers_offer_only_neon_and_the_orchestrator():
+    specs = agy_models.antigravity_specs()
+    assert list(specs) == ["gemini-4-neon", "gemini-pro-orchestrator-neon"]
+    assert specs["gemini-4-neon"]["efforts"] == ("low", "high", "xhigh")
+    assert all(spec["available"] for spec in specs.values())
+    assert "gemini-4-carbon" not in specs
+
+
+def test_a_family_agy_stops_listing_is_offered_as_unavailable(monkeypatch):
+    only_neon = "gemini-4-neon-high\tGemini 4 Neon (High)\n"
+    monkeypatch.setattr(agy_models, "_read", lambda: agy_models.parse_models(only_neon))
+    specs = agy_models.antigravity_specs()
+    assert list(specs) == ["gemini-4-neon", "gemini-pro-orchestrator-neon"]
+    assert specs["gemini-pro-orchestrator-neon"]["available"] is False
+    assert specs["gemini-pro-orchestrator-neon"]["unavailable_reason"]
+
+
+def test_a_hidden_model_still_resolves_its_label():
+    agy_models.antigravity_specs()
+    assert agy_models.model_label("gemini-4-carbon") == "Gemini 4 Carbon"
+    assert agy_models.model_label("gemini-4-carbon-high") == "Gemini 4 Carbon"
+
+
 def test_the_catalog_and_labels_come_from_the_last_read():
     assert agy_models.model_label("gemini-4-neon") is None  # never read yet: nothing is guessed
     agy_models.antigravity_specs()
