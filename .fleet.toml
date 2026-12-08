@@ -141,7 +141,7 @@ google_connection_routes = { src = "src/google_connection_routes.py", sha = "e28
 google-connection = { src = "app/webapp/static/_vendored/google-connection", sha = "e2858c49c1a9894f7dcd1ce3c441933e225f6dd0", dest = "app/webapp/static/_vendored/google-connection" }
 schema_routes = { src = "src/schema_routes.py", sha = "b2aee10ff3db033495dc535e6993ec6a331b98b6", dest = "src/schema_routes.py" }
 data-structure = { src = "app/webapp/static/_vendored/data-structure", sha = "b2aee10ff3db033495dc535e6993ec6a331b98b6", dest = "app/webapp/static/_vendored/data-structure" }
-tray_lifecycle = { src = "scripts/tray_lifecycle.ps1", sha = "57bc3e5e0be8f3fc7b481da8fdc9f1c584039042", dest = "scripts/tray_lifecycle.ps1" }
+tray_lifecycle = { src = "scripts/tray_lifecycle.ps1", sha = "7cd5f876f5b581a54f934db92009a45cb2a05499", dest = "scripts/tray_lifecycle.ps1" }
 
 # ---------------------------------------------------------------------------
 # provides.skill_repo -- the source of the skill-repo library other launchers vendor
