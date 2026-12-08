@@ -27,6 +27,7 @@ from src.chief.autopilot import MODES as AUTOPILOT_MODES
 from src.chief.autopilot import autopilot_mode, checked_mode
 from src.clients import hub_health, hub_url
 from src.desktop import lid_keep_awake, prevent_lock
+from src.launching import agy_models
 from src.launching.flags import (
     build_antigravity_flags,
     build_claude_flags,
@@ -44,7 +45,6 @@ from src.launching.model_catalog import (
     PI_MODEL_SPECS,
     catalog_payload,
 )
-from src.launching import agy_models
 from src.launching.presets import checked_launch_presets
 from src.life_os.skill_sources import (
     MAX_SOURCES,
