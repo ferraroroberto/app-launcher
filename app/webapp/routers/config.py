@@ -598,6 +598,16 @@ _VALUE_CHECKERS = (
 )
 
 
+def _coerce_favorite_agent(patch: Dict[str, Any]) -> None:
+    """The favourite agent must name a registered agent. An unknown
+    id — a typo, a stale client, an agent dropped from the registry — is
+    coerced to DEFAULT_AGENT rather than stored, because the row renders
+    exactly one launch button and a dangling id would leave it with none."""
+    if "coding_favorite_agent" in patch:
+        wanted = str(patch["coding_favorite_agent"] or "").strip()
+        patch["coding_favorite_agent"] = wanted if wanted in AGENTS else DEFAULT_AGENT
+
+
 @router.post("/api/config")
 async def patch_config(request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
@@ -644,15 +654,7 @@ async def patch_config(request: Request) -> Dict[str, Any]:
             )
     _refuse_mistyped_scalars(patch)
     _guard_private_lan_patch(request, patch, cfg)
-    # The favourite agent must name a registered agent. An unknown
-    # id — a typo, a stale client, an agent dropped from the registry — is
-    # coerced to DEFAULT_AGENT rather than stored, because the row renders
-    # exactly one launch button and a dangling id would leave it with none.
-    if "coding_favorite_agent" in patch:
-        wanted = str(patch["coding_favorite_agent"] or "").strip()
-        patch["coding_favorite_agent"] = (
-            wanted if wanted in AGENTS else DEFAULT_AGENT
-        )
+    _coerce_favorite_agent(patch)
     # Keep the compact Coding choice and the provider-specific defaults in
     # lockstep. Effort changes are remembered against the selected Codex model.
     choice = str(patch.get("coding_model_choice") or "")
