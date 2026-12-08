@@ -321,7 +321,7 @@ function setFieldValue(el, value) {
 // "Usage shows": which providers the usage meter draws, one switch each.
 // A switch saves at once; the meter repaints from the server's value, so
 // another device's change shows here too.
-export const USAGE_PROVIDER_LABELS = { claude: 'Claude', codex: 'Codex', grok: 'Grok' };
+export const USAGE_PROVIDER_LABELS = { claude: 'Claude', codex: 'Codex', grok: 'Grok', antigravity: 'Antigravity' };
 
 function usageSwitches() {
   return els.usageShows ? Array.from(els.usageShows.querySelectorAll('[data-provider]')) : [];

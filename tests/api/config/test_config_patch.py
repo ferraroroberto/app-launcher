@@ -488,7 +488,7 @@ class TestPatchConfig:
         client, app, overrides = webapp_client
         body = client.get("/api/config").json()
         assert body["usage_providers"] == ["claude", "codex"]
-        assert body["usage_providers_available"] == ["claude", "codex", "grok"]
+        assert body["usage_providers_available"] == ["claude", "codex", "grok", "antigravity"]
 
         cfg_path = overrides["tmp_webapp_cfg_path"]
         for sent, stored in (

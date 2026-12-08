@@ -319,8 +319,8 @@ def test_quota_reading_is_served_by_one_endpoint(webapp_client):
 def test_api_rate_limits_standalone_endpoint_absent(webapp_client):
     client, _app, _overrides = webapp_client
     lines = client.get("/api/rate-limits").json()["quota_lines"]
-    assert [line["harness"] for line in lines] == ["claude", "codex"]
-    assert [line["label"] for line in lines] == ["Claude Code", "Codex"]
+    assert [line["harness"] for line in lines] == ["claude", "codex", "antigravity"]
+    assert [line["label"] for line in lines] == ["Claude Code", "Codex", "Antigravity"]
     for line in lines:
         assert line["state"] == "unknown"
         assert line["weekly"] is None
@@ -337,10 +337,12 @@ def test_api_rate_limits_adds_grok_only_while_the_meter_shows_it(webapp_client, 
 
     client, app, _overrides = webapp_client
     monkeypatch.setattr(quota_usage, "grok_quota_line", lambda: {"harness": "grok", "label": "Grok"})
-    assert [line["harness"] for line in client.get("/api/rate-limits").json()["quota_lines"]] == ["claude", "codex"]
+    assert [line["harness"] for line in client.get("/api/rate-limits").json()["quota_lines"]] == [
+        "claude", "codex", "antigravity",
+    ]
     app.state.webapp_config = replace(app.state.webapp_config, usage_providers=["grok"])
     lines = client.get("/api/rate-limits").json()["quota_lines"]
-    assert [line["harness"] for line in lines] == ["claude", "codex", "grok"]
+    assert [line["harness"] for line in lines] == ["claude", "codex", "grok", "antigravity"]
 
 
 def test_api_rate_limits_standalone_endpoint_present(webapp_client):
@@ -380,7 +382,7 @@ def test_api_rate_limits_never_follows_the_selected_model(webapp_client):
         lines = client.get(
             "/api/rate-limits?quota_selection=" + selection
         ).json()["quota_lines"]
-        assert [line["harness"] for line in lines] == ["claude", "codex"]
+        assert [line["harness"] for line in lines] == ["claude", "codex", "antigravity"]
 
 
 def test_api_rate_limits_polls_are_served_from_one_snapshot(webapp_client, monkeypatch):
@@ -393,11 +395,12 @@ def test_api_rate_limits_polls_are_served_from_one_snapshot(webapp_client, monke
     monkeypatch.setattr(quota_cache, "read_quota_lines", reads)
     monkeypatch.setattr(quota_usage, "grok_quota_line", lambda: {"harness": "grok"})
 
-    assert len(client.get("/api/rate-limits").json()["quota_lines"]) == 2
-    app.state.webapp_config = replace(app.state.webapp_config, usage_providers=["grok"])
+    # Antigravity's row rides every answer; Grok's only while the meter shows it.
     assert len(client.get("/api/rate-limits").json()["quota_lines"]) == 3
+    app.state.webapp_config = replace(app.state.webapp_config, usage_providers=["grok"])
+    assert len(client.get("/api/rate-limits").json()["quota_lines"]) == 4
     app.state.webapp_config = replace(app.state.webapp_config, usage_providers=[])
-    assert len(client.get("/api/rate-limits").json()["quota_lines"]) == 2
+    assert len(client.get("/api/rate-limits").json()["quota_lines"]) == 3
     assert reads.call_count == 1
 
 
@@ -417,7 +420,7 @@ def test_coding_and_board_codex_polls_coalesce_one_native_refresh(
         async with httpx.AsyncClient(transport=transport, base_url="http://t") as http:
             for _ in range(3):
                 lines = (await http.get("/api/rate-limits")).json()["quota_lines"]
-                assert [line["harness"] for line in lines] == ["claude", "codex"]
+                assert [line["harness"] for line in lines] == ["claude", "codex", "antigravity"]
                 assert lines[1]["state"] == "unknown"
             await (board_router._quota_refresh_task or asyncio.sleep(0))
     asyncio.run(poll_three_times())

@@ -2402,7 +2402,7 @@ flowchart LR
 
 - **Root:** `data-surface`
 - **Reach:** Settings › Appearance › Usage meter
-- **Holds:** a switch each for Claude, Codex and Grok
+- **Holds:** a switch each for Claude, Codex, Grok and Antigravity
 - **Does:** each switch saves at once and applies on every device
 - **States:** all off hides the Usage card
 

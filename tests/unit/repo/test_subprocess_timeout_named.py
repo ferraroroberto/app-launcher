@@ -37,7 +37,7 @@ SPAWN_ATTRS = {"run", "Popen", "call", "check_output", "check_call"}
 BASELINE = {
     ("src/session_hosting/remote.py", 332),  # taskkill on a detached session's kill
     ("app/tray/tailscale.py", 58),
-    ("src/usage/quota.py", 534),
+    ("src/usage/quota.py", 536),
 }
 
 

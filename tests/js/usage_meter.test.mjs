@@ -114,12 +114,12 @@ assert.deepEqual(paceSummary(null), { text: '', tone: 'none' });
 // "Usage shows": each provider on or off by itself. Anything but a list is
 // the default; an unknown name is dropped.
 assert.deepEqual(USAGE_PROVIDERS_DEFAULT, ['claude', 'codex']);
-assert.deepEqual(usageProviders(['claude']), { claude: true, codex: false, grok: false });
-assert.deepEqual(usageProviders(['grok', 'codex']), { claude: false, codex: true, grok: true });
-assert.deepEqual(usageProviders([]), { claude: false, codex: false, grok: false });
-assert.deepEqual(usageProviders(['Claude']), { claude: false, codex: false, grok: false });
-assert.deepEqual(usageProviders(undefined), { claude: true, codex: true, grok: false });
-assert.deepEqual(usageProviders('both'), { claude: true, codex: true, grok: false });
+assert.deepEqual(usageProviders(['claude']), { claude: true, codex: false, grok: false, antigravity: false });
+assert.deepEqual(usageProviders(['grok', 'codex']), { claude: false, codex: true, grok: true, antigravity: false });
+assert.deepEqual(usageProviders([]), { claude: false, codex: false, grok: false, antigravity: false });
+assert.deepEqual(usageProviders(['Claude']), { claude: false, codex: false, grok: false, antigravity: false });
+assert.deepEqual(usageProviders(undefined), { claude: true, codex: true, grok: false, antigravity: false });
+assert.deepEqual(usageProviders('both'), { claude: true, codex: true, grok: false, antigravity: false });
 
 // Grok's row: today's spend when the ledger was read, never a bar; else why not.
 const grokLine = function (cost) {
@@ -132,6 +132,27 @@ assert.equal(grokText(r), '$15.66 today');
 assert.equal(grokText(meterReading(grokLine({ state: 'available', usd: 0 }), now)), '$0.00 today');
 assert.equal(grokText(meterReading(grokLine({ state: 'unknown', usd: null }), now)), 'limits not exposed by Grok');
 assert.equal(grokText(meterReading(grokLine(null), now)), 'limits not exposed by Grok');
+
+// Antigravity's row: Gemini's windows headline; the Claude-and-GPT group rides along.
+const agyLine = function (extra) {
+  return Object.assign({
+    harness: 'antigravity', label: 'Antigravity', state: 'available', stale: false,
+    five_hour: { used_percentage: 12, resets_at: weekReset, duration_minutes: 300 },
+    weekly: { used_percentage: 25, resets_at: weekReset, duration_minutes: 10080 },
+    claude_gpt: { five_hour: null, weekly: { used_percentage: 1, resets_at: weekReset, duration_minutes: 10080 } },
+  }, extra);
+};
+r = meterReading(agyLine(), now);
+assert.equal(r.five.pct, 12);
+assert.equal(r.week.pct, 25);
+assert.equal(r.claudeGpt.five, null);
+assert.equal(r.claudeGpt.week.pct, 1);
+// An unreadable reading is its state word, never a bar at 0 or 100.
+r = meterReading(agyLine({ state: 'unknown', five_hour: null, weekly: null, claude_gpt: { five_hour: null, weekly: null } }), now);
+assert.equal(r.five, null);
+assert.equal(r.week, null);
+assert.equal(r.note, 'unknown');
+assert.equal(r.claudeGpt, null);
 
 console.log('OK');
 

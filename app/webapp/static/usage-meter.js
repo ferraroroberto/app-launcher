@@ -42,7 +42,7 @@ const STATE_COPY = {
 // The "Usage shows" setting: which providers the meter draws, each on or
 // off by itself. An empty list draws no meter at all (the Code tab's Usage
 // card hides); anything but a list reads as the default.
-export const USAGE_PROVIDERS = ['claude', 'codex', 'grok'];
+export const USAGE_PROVIDERS = ['claude', 'codex', 'grok', 'antigravity'];
 export const USAGE_PROVIDERS_DEFAULT = ['claude', 'codex'];
 const USAGE_SHOWS_KEY = 'app-launcher.usageshows';
 
@@ -58,6 +58,7 @@ export function usageProviders(list) {
     claude: names.indexOf('claude') !== -1,
     codex: names.indexOf('codex') !== -1,
     grok: names.indexOf('grok') !== -1,
+    antigravity: names.indexOf('antigravity') !== -1,
   };
 }
 
@@ -158,7 +159,22 @@ export function meterReading(line, nowMs, fallback) {
     note: hasNumbers ? '' : (STATE_COPY[state] || 'unknown'),
     // Grok's spend today (its row has no windows); null for the others.
     cost: row.cost_today || null,
+    // Antigravity's Claude-and-GPT group beside its Gemini headline; the
+    // sheet is the only place it is drawn.
+    claudeGpt: otherGroup(row.claude_gpt, withResets),
   };
+}
+
+// A second window pair in the same shape as `five` / `week`, or null.
+function otherGroup(group, withResets) {
+  if (!group) return null;
+  const pair = [['five', group.five_hour], ['week', group.weekly]];
+  const out = {};
+  pair.forEach(function (item) {
+    const pct = usedPct(item[1]);
+    out[item[0]] = pct == null ? null : { pct: pct, resetsAt: withResets ? item[1].resets_at : null };
+  });
+  return out.five || out.week ? out : null;
 }
 
 // --------------------------------------------------------------- rendering
@@ -185,7 +201,7 @@ function byHarness(list, harness) {
   return list.find(function (r) { return r.harness === harness; }) || null;
 }
 
-const PROVIDER_NAMES = { claude: 'Claude Code', codex: 'Codex', grok: 'Grok' };
+const PROVIDER_NAMES = { claude: 'Claude Code', codex: 'Codex', grok: 'Grok', antigravity: 'Antigravity' };
 
 function mark(harness) {
   return brandIconEl(PROVIDER_NAMES[harness] ? harness : 'claude', 'um-mark');
@@ -261,16 +277,19 @@ function codexValue(r) {
 }
 
 // The provider that leads a meter: Claude Code when shown (the reading that
-// gates a launch), else Codex, else Grok.
-function leading(show, claude, codex, grok) {
+// gates a launch), else Codex, else Grok, else Antigravity.
+function leading(show, claude, codex, grok, agy) {
   if (show.claude) return { harness: 'claude', reading: claude };
   if (show.codex) return { harness: 'codex', reading: codex };
-  return { harness: 'grok', reading: grok };
+  if (show.grok) return { harness: 'grok', reading: grok };
+  return { harness: 'antigravity', reading: agy };
 }
 
-// A one-line row under the lead: Codex's windows, or Grok's spend.
+const SIDE_ROW_CLASS = { grok: 'um-grok', antigravity: 'um-agy' };
+
+// A one-line row under the lead: Codex's or Antigravity's windows, or Grok's spend.
 function sideRow(harness, r) {
-  const row = el('span', harness === 'grok' ? 'um-grok' : 'um-codex');
+  const row = el('span', SIDE_ROW_CLASS[harness] || 'um-codex');
   row.appendChild(mark(harness));
   row.appendChild(el('span', 'um-name', r ? r.label : PROVIDER_NAMES[harness]));
   if (harness === 'grok') {
@@ -295,17 +314,19 @@ function meterButton(size, lead, shown) {
   return btn;
 }
 
-function renderFull(claude, codex, grok, show) {
-  const lead = leading(show, claude, codex, grok);
+function renderFull(claude, codex, grok, agy, show) {
+  const lead = leading(show, claude, codex, grok, agy);
   const r = lead.reading;
-  const shown = [show.claude && claude, show.codex && codex, show.grok && grok].filter(Boolean);
+  const shown = [
+    show.claude && claude, show.codex && codex, show.grok && grok, show.antigravity && agy,
+  ].filter(Boolean);
   const btn = meterButton('full', r, shown);
 
   // The harness heading names a line only when there is more than one to tell
   // apart; alone, the card title and the button's name already say
   // whose it is. A chip (stale, ...) has no other home, so it keeps a row of
   // its own, ahead of the windows, with no heading beside it.
-  const many = [show.claude, show.codex, show.grok].filter(Boolean).length > 1;
+  const many = [show.claude, show.codex, show.grok, show.antigravity].filter(Boolean).length > 1;
   if (many || (r && r.chip)) {
     const head = el('span', 'um-head');
     if (many) {
@@ -327,9 +348,10 @@ function renderFull(claude, codex, grok, show) {
     btn.appendChild(windows);
   }
 
-  // Codex and Grok ride under the lead as one-line rows; alone, one leads.
+  // Codex, Grok and Antigravity ride under the lead as one-line rows; alone, one leads.
   if (show.codex && lead.harness !== 'codex') btn.appendChild(sideRow('codex', codex));
   if (show.grok && lead.harness !== 'grok') btn.appendChild(sideRow('grok', grok));
+  if (show.antigravity && lead.harness !== 'antigravity') btn.appendChild(sideRow('antigravity', agy));
   return btn;
 }
 
@@ -379,12 +401,13 @@ export function renderUsage(lines) {
   const claude = byHarness(list, 'claude');
   const codex = byHarness(list, 'codex');
   const grok = byHarness(list, 'grok');
+  const agy = byHarness(list, 'antigravity');
   const show = usageProviders(usageShows);
-  const any = show.claude || show.codex || show.grok;
+  const any = show.claude || show.codex || show.grok || show.antigravity;
   const card = document.getElementById('codingUsageCard');
   if (card) card.hidden = !any;
-  place(document.getElementById('codingUsage'), any ? renderFull(claude, codex, grok, show) : null);
-  renderCardMeta(any ? leading(show, claude, codex, grok).reading : null);
+  place(document.getElementById('codingUsage'), any ? renderFull(claude, codex, grok, agy, show) : null);
+  renderCardMeta(any ? leading(show, claude, codex, grok, agy).reading : null);
   if (sheetOpen()) renderSheet(list);
 }
 
@@ -462,15 +485,22 @@ function renderSheet(list) {
   const claude = byHarness(list, 'claude');
   const codex = byHarness(list, 'codex');
   const grok = byHarness(list, 'grok');
+  const agy = byHarness(list, 'antigravity');
   const show = usageProviders(usageShows);
   body.replaceChildren();
   if (show.claude) harnessRows(body, claude, 'claude', 'Claude');
   if (show.claude || show.codex) {
-    const lead = leading(show, claude, codex, grok).reading;
+    const lead = leading(show, claude, codex, grok, agy).reading;
     const pace = lead && lead.week ? lead.week.pace : null;
     body.appendChild(sheetRow('Week elapsed', pace == null ? 'unknown' : pace + '%', 'elapsed'));
   }
   if (show.codex) harnessRows(body, codex, 'codex', 'Codex');
+  if (show.antigravity) {
+    harnessRows(body, agy, 'antigravity', 'Antigravity');
+    const other = agy && !agy.note ? agy.claudeGpt : null;
+    if (other && other.five) body.appendChild(sheetRow('Claude/GPT 5h', windowValue(other.five, SHEET_RESET_5H), 'antigravity-3p-5h'));
+    if (other && other.week) body.appendChild(sheetRow('Claude/GPT week', windowValue(other.week, SHEET_RESET_WEEK), 'antigravity-3p-week'));
+  }
   if (show.grok) {
     body.appendChild(sheetRow('Grok today', grokCost(grok) || 'unknown', 'grok-cost'));
     body.appendChild(sheetRow('Grok limits', 'Not exposed by Grok', 'grok-limits'));

@@ -61,6 +61,14 @@ _QUOTA_WITH_GROK = {"quota_lines": _QUOTA["quota_lines"] + [
      "cost_today": {"state": "available", "reason": "grok_usage_ledger", "usd": 1.5}},
 ]}
 
+# Antigravity on as well: Gemini's two windows on one line under Claude's.
+_QUOTA_WITH_AGY = {"quota_lines": _QUOTA["quota_lines"] + [
+    {"harness": "antigravity", "provider": "google", "label": "Antigravity",
+     "state": "available", "reason": "agy_usage", "stale": False,
+     "five_hour": _win(12, _NOW + 9000, 300), "weekly": _win(25, _NOW + 302400, 10080),
+     "claude_gpt": {"five_hour": None, "weekly": _win(1, _NOW + 302400, 10080)}},
+]}
+
 _FILTER = {
     "mode": {"available": True, "mode": "shadow"}, "harnesses": [],
     "stats": {"available": True, "totals": {"tokens_saved": 90000, "rows": 300},
@@ -203,6 +211,8 @@ _USAGE_CASES = (
     (["claude", "codex"], _QUOTA),
     (["claude", "codex", "grok"], _QUOTA_WITH_GROK),
     (["codex"], _QUOTA),
+    (["claude", "antigravity"], _QUOTA_WITH_AGY),
+    (["antigravity"], _QUOTA_WITH_AGY),
 )
 
 
@@ -242,6 +252,9 @@ def _assert_usage_card_holds_its_height(page: Page, base_url: str, shows: list, 
     expect(page.locator("#codingUsage .um-codex")).to_have_count(
         1 if "codex" in shows and "claude" in shows else 0)
     expect(page.locator("#codingUsage .um-grok")).to_have_count(1 if "grok" in shows else 0)
+    # Antigravity is a side row under another provider; alone it leads.
+    expect(page.locator("#codingUsage .um-agy")).to_have_count(
+        1 if "antigravity" in shows and len(shows) > 1 else 0)
     expect(page.locator("#codingUsageFooter")).to_be_visible(timeout=10_000)
     settled = _height(page, card)
     for moment, height in heights.items():
