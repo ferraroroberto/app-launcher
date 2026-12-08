@@ -57,6 +57,7 @@ from src.launching.launcher import (
     spawn_bat,
     spawn_claude_session,
 )
+from src.launching.model_catalog import available_values
 from src.ports.app_links import (
     app_url,
     link_host,
@@ -117,7 +118,7 @@ _NO_MODEL_FLAG_BUILDERS = {
 _LAUNCH_MODEL_CATALOG = {
     "claude": lambda: VALID_CLAUDE_MODELS,
     "codex": lambda: VALID_CODEX_MODELS,
-    "antigravity": lambda: tuple(agy_models.antigravity_specs(refresh=False)),
+    "antigravity": lambda: available_values(agy_models.antigravity_specs(refresh=False)),
 }
 
 

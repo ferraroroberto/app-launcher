@@ -13,6 +13,11 @@ a level the family lacks is refused, and a suffixed id with a different
 grouped into families and the catalog offers a family with the efforts its
 suffixed rows list.
 
+The pickers do not offer every row: the owner runs Claude on the Claude agent, so
+only :data:`OFFERED_FAMILIES` are offered (:func:`antigravity_specs`). The cache
+keeps the whole read, so :func:`model_label` still names a model a saved preset or
+a running session picked before it was hidden.
+
 A read that fails is reported as such (:func:`last_error`), never as an empty
 catalog that looks like "agy has no models".
 """
@@ -35,6 +40,10 @@ AGENT_ID = "antigravity"
 
 # agy's ``--effort`` ladder, low to high; the order a family's efforts list in.
 EFFORT_LADDER: Tuple[str, ...] = ("low", "medium", "high", "xhigh", "max")
+
+# The only families the pickers offer, in display order. A family agy stops
+# listing stays in the catalog as an unavailable row instead of vanishing.
+OFFERED_FAMILIES: Tuple[str, ...] = ("gemini-4-neon", "gemini-pro-orchestrator-neon")
 
 # Long enough that the Settings and Coding pickers, which both read the catalog
 # on every config load, share one subprocess; short enough that a model the
@@ -102,8 +111,28 @@ def _read() -> Dict[str, Dict[str, Any]]:
     return families
 
 
+def _offered(families: Dict[str, Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """The :data:`OFFERED_FAMILIES` of a full read; one agy lacks is unavailable."""
+    return {
+        family: families.get(family)
+        or {
+            "label": family,
+            "efforts": (),
+            "available": False,
+            "unavailable_reason": "agy does not list this model",
+        }
+        for family in OFFERED_FAMILIES
+    }
+
+
 def antigravity_specs(*, refresh: bool = True) -> Dict[str, Dict[str, Any]]:
-    """The cached family catalog; ``{}`` while it has never been read.
+    """The family catalog the pickers offer; ``{}`` while it has never been read."""
+    full = _read_cached(refresh=refresh)
+    return _offered(full) if full else {}
+
+
+def _read_cached(*, refresh: bool) -> Dict[str, Dict[str, Any]]:
+    """The cached full catalog (every family agy lists); ``{}`` while never read.
 
     Blocking (a subprocess on a cold or expired cache): callers off the event
     loop. ``refresh=False`` never spawns and returns what was last read, for the
@@ -148,7 +177,7 @@ def model_label(model_id: str) -> Optional[str]:
     Accepts a family or a suffixed id (``gemini-4-neon-xhigh``) so a session
     whose model came from agy itself resolves the same name.
     """
-    specs = antigravity_specs(refresh=False)
+    specs = _read_cached(refresh=False)
     value = model_id.strip().lower()
     spec = specs.get(value)
     if spec is None:
