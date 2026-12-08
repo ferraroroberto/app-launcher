@@ -30,7 +30,8 @@ const _KEYS_MARKUP =
   '<button type="button" class="key-btn key-shift" data-key="shift" data-track="terminal.key-shift" aria-pressed="false" aria-label="Shift"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-big-up"></use></svg></button>' +
   '<button type="button" class="key-btn" data-key="down" data-track="terminal.key-down" aria-label="Down"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-down"></use></svg></button>' +
   '<button type="button" class="key-btn" data-key="u" data-track="terminal.key-u" disabled>U</button>' +
-  '<button type="button" class="key-btn" data-key="x" data-track="terminal.key-x" disabled>X</button>';
+  '<button type="button" class="key-btn" data-key="x" data-track="terminal.key-x" disabled>X</button>' +
+  '<button type="button" class="key-btn key-space" data-key="space" data-track="terminal.key-space" aria-label="Space">Space</button>';
 
 // Mount one D-pad: `anchor` is the ⌨ button that toggles it, `container`
 // the positioned element the popover floats inside (the composer root),

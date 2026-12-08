@@ -183,7 +183,7 @@ and ⋮, which always fit beside a shrinking title. Only the Life OS
    (it used to hang under the terminal bar), right-aligned over the
    ⌨ button in the composer grid so the thumb reaches it. It is a
    4-col grid — Esc/↑/Tab/Ctrl, ←/↵/→/C, ⇧/↓/U/X — to fit the sticky Ctrl
-   toggle and its C/U/X letters. */
+   toggle and its C/U/X letters, plus a full-width Space bar underneath. */
 .keys-popover {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -210,6 +210,9 @@ and ⋮, which always fit beside a shrinking title. Only the Life OS
   cursor: pointer;
 }
 .key-btn:active { background: var(--card-2); }
+/* Space bar: spans the whole 4-col grid so the thumb has an easy target for
+   toggling an option in a multi-select question. */
+.key-space { grid-column: 1 / -1; }
 /* Sticky-Shift / sticky-Ctrl engaged: the toggle stays
    lit until tapped off so the user can see the modifier is held for the
    next key. */

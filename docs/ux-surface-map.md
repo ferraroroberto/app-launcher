@@ -845,7 +845,7 @@ flowchart LR
 
 - **Root:** `data-surface`
 - **Reach:** the keys button in the terminal composer
-- **Holds:** arrows, Tab, Esc and Ctrl and Alt modifiers
+- **Holds:** arrows, Tab, Esc, Space and Ctrl and Alt modifiers
 - **Does:**
   - the popover stays open across taps so several keys can be sent in a row
   - Ctrl C delivers exactly one interrupt byte

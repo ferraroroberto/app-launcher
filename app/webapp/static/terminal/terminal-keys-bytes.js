@@ -7,7 +7,7 @@
 
 export const KEY_BYTES = {
   up: '\x1b[A', down: '\x1b[B', right: '\x1b[C', left: '\x1b[D',
-  enter: '\r', esc: '\x1b', tab: '\t',
+  enter: '\r', esc: '\x1b', tab: '\t', space: ' ',
 };
 
 // Shift-modified variants. The ⇧ key is a sticky toggle that
