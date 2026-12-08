@@ -57,6 +57,10 @@ _QUOTA_SHIM = """
      state: 'unsupported', reason: 'limits_not_exposed', stale: false,
      five_hour: null, weekly: null,
      cost_today: {state: 'available', reason: 'grok_usage_ledger', usd: 15.663}},
+    {harness: 'antigravity', provider: 'google', label: 'Antigravity',
+     state: 'available', reason: 'agy_usage', stale: false,
+     five_hour: win(12, nowS + 9000, 300), weekly: win(25, nowS + halfWeek, 10080),
+     claude_gpt: {five_hour: win(0, null, 300), weekly: win(1, nowS + halfWeek, 10080)}},
   ];
   window.__rateLimitPolls = 0;
   window.fetch = function (input, init) {
@@ -358,10 +362,11 @@ def _serve_usage_shows(page: Page, current: dict) -> list:
     return posted
 
 
-_NAMES = {"claude": "Claude Code", "codex": "Codex", "grok": "Grok"}
+_NAMES = {"claude": "Claude Code", "codex": "Codex", "grok": "Grok", "antigravity": "Antigravity"}
 
 _PROVIDER_SETS = [
     ["claude"], ["codex"], ["claude", "codex"], [], ["claude", "codex", "grok"], ["grok"],
+    ["claude", "antigravity"], ["antigravity"],
 ]
 
 
@@ -399,7 +404,7 @@ def _assert_the_card_draws_only(page: Page, providers: list, errors: list) -> No
     # absent, and never read the label once.
     for provider in providers:
         expect(full).to_have_attribute("aria-label", re.compile(re.escape(_NAMES[provider])))
-    for provider in ("claude", "codex", "grok"):
+    for provider in ("claude", "codex", "grok", "antigravity"):
         if provider not in providers:
             expect(full).not_to_have_attribute("aria-label", re.compile(re.escape(_NAMES[provider])))
             expect(full.locator(f'use[href="#b-{provider}"]')).to_have_count(0)
@@ -416,8 +421,19 @@ def _assert_the_card_draws_only(page: Page, providers: list, errors: list) -> No
         # Grok alone: no bar at all, just its spend.
         expect(full.locator(".um-bar")).to_have_count(0)
         expect(full.locator(".um-note")).to_have_text("$15.66 today")
-    else:
+    elif providers == ["antigravity"]:
+        # Antigravity leads alone: Gemini's two windows as bars.
+        rows = full.locator(".um-row")
+        expect(rows).to_have_count(2)
+        expect(rows.nth(0).locator(".um-pct")).to_have_text("12%")
+        expect(rows.nth(1).locator(".um-pct")).to_have_text("25%")
+    elif "codex" in providers:
         expect(full.locator(".um-codex .um-codex-value")).to_have_text("5h 0% · wk 36%")
+    agy_row = full.locator(".um-agy")
+    if "antigravity" in providers and len(providers) > 1:
+        expect(agy_row.locator(".um-codex-value")).to_have_text("5h 12% · wk 25%")
+    else:
+        expect(agy_row).to_have_count(0)
     grok_row = full.locator(".um-grok")
     if "grok" in providers and len(providers) > 1:
         expect(grok_row.locator(".um-codex-value")).to_have_text("$15.66 today")
@@ -431,6 +447,8 @@ def _assert_the_card_draws_only(page: Page, providers: list, errors: list) -> No
     expect(body.locator('[data-row^="claude-"]')).to_have_count(1 if "claude" in providers else 0)
     expect(body.locator('[data-row^="codex-"]')).to_have_count(2 if "codex" in providers else 0)
     expect(body.locator('[data-row^="grok-"]')).to_have_count(2 if "grok" in providers else 0)
+    # Gemini's two windows, then the Claude-and-GPT group's weekly (its 5h has no reset yet).
+    expect(body.locator('[data-row^="antigravity-"]')).to_have_count(4 if "antigravity" in providers else 0)
     page.locator("#usageSheetClose").click()
     assert errors == [], errors
 

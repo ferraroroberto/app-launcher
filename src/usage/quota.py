@@ -56,6 +56,8 @@ def resolve_quota_route(selection: str, *, pi_model: Optional[str] = None) -> Qu
         return QuotaRoute("pi", provider, "Pi")
     if harness == "grok":
         return QuotaRoute("grok", "xai", "Grok")
+    if harness == "antigravity":
+        return QuotaRoute("antigravity", "google", "Antigravity")
     return QuotaRoute(harness or "unknown", "unknown", "Quota")
 
 

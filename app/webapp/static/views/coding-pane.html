@@ -45,7 +45,7 @@
         <!-- The placeholder is the meter's own structure with dashes (#1657), so
              the card is its final height before usage-meter.js runs; the first
              poll replaces it in place. CSS shows the head, Codex and Grok rows
-             for the providers Settings shows (html[data-usage-shows]). -->
+             for the providers Settings shows (html[data-usage-shows]). Antigravity's row appears under any other provider. -->
         <div id="codingUsage" class="usage-meter-slot">
           <button data-track="coding.usage-meter" type="button" class="usage-meter usage-meter-full" data-tone="none" data-pending="true" aria-label="Usage: reading the quota. Open usage details">
             <span class="um-head">
@@ -64,6 +64,11 @@
             <span class="um-grok">
               <svg class="agent-icon um-mark" aria-hidden="true" focusable="false"><use href="#b-grok"></use></svg>
               <span class="um-name">Grok</span>
+              <span class="um-codex-value" data-tone="none">–</span>
+            </span>
+            <span class="um-agy">
+              <svg class="agent-icon um-mark" aria-hidden="true" focusable="false"><use href="#b-antigravity"></use></svg>
+              <span class="um-name">Antigravity</span>
               <span class="um-codex-value" data-tone="none">–</span>
             </span>
           </button>

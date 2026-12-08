@@ -114,7 +114,7 @@ from src.jobs import snapshot as jobs_snapshot
 from src.launching.flags import build_claude_flags
 from src.launching.launcher import open_local_terminal_window, spawn_claude_session
 from src.session_view.outbox import HTML_CSP, HTML_MEDIA
-from src.usage import auto_switch
+from src.usage import antigravity_quota, auto_switch
 from src.usage import quota as quota_usage
 from src.webapp_config import WebappConfig
 
@@ -516,7 +516,9 @@ async def get_rate_limits(request: Request) -> Dict[str, Any]:
     Both heavy agents are always returned, in a fixed order; the row
     set does not depend on the caller's selected model. Grok's row is
     added only while the meter shows Grok, since reading its ledger spawns
-    the Grok CLI.
+    the Grok CLI. Antigravity's row is always returned (the chief reads it
+    whether or not the card shows it); its CLI runs on a background thread
+    at most every few minutes.
     """
     cfg: WebappConfig = request.app.state.webapp_config
     # A copy: the snapshot is shared across polls and Grok's row is appended.
@@ -525,6 +527,7 @@ async def get_rate_limits(request: Request) -> Dict[str, Any]:
     _refresh_codex_for_lines(cfg, quota_lines)
     if "grok" in cfg.usage_providers:
         quota_lines.append(quota_usage.grok_quota_line())
+    quota_lines.append(antigravity_quota.antigravity_quota_line())
     return {"quota_lines": quota_lines}
 
 

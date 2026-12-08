@@ -2475,7 +2475,7 @@ surfaces:
     reach:
       - Settings › Appearance › Usage meter
     holds:
-      - a switch each for Claude, Codex and Grok
+      - a switch each for Claude, Codex, Grok and Antigravity
     does:
       - each switch saves at once and applies on every device
     states:

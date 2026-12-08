@@ -791,6 +791,18 @@ def _stub_audit(monkeypatch, routers: list) -> MagicMock:
     return audit_mock
 
 
+@pytest.fixture(autouse=True)
+def _no_real_agy_usage(monkeypatch) -> None:
+    """/api/rate-limits starts `agy usage` on a thread; a test must never spawn
+    the real CLI, so the row is a fixed unmeasured one."""
+    from src.usage import antigravity_quota
+
+    monkeypatch.setattr(antigravity_quota, "antigravity_quota_line", lambda: {
+        "harness": "antigravity", "label": "Antigravity", "state": "unknown",
+        "reason": "agy_usage_pending", "five_hour": None, "weekly": None,
+    })
+
+
 @pytest.fixture
 def webapp_client(tmp_path: Path, monkeypatch) -> Iterator[tuple]:
     """Build a fresh launcher webapp wired to temp dirs + mocked deps.

@@ -10,7 +10,7 @@ from __future__ import annotations
 from typing import Any, List
 
 # The tuple order is the order the card draws them in.
-VALID_USAGE_PROVIDERS = ("claude", "codex", "grok")
+VALID_USAGE_PROVIDERS = ("claude", "codex", "grok", "antigravity")
 DEFAULT_USAGE_PROVIDERS = ("claude", "codex")
 
 # The single choice this setting replaced, read once from an older file.
