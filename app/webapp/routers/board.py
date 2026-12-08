@@ -87,6 +87,7 @@ from app.webapp.routers.board_spawn import (
     prompt_argument,
     read_live_sessions,
     refresh_agy_catalog,
+    requested_effort,
 )
 from src import agents, audit, board, fleet_scope
 from src.board import (
@@ -836,7 +837,7 @@ def _launch_flags(
     allowed ones, and ``None`` (absent) builds the command from the saved effort.
     """
     effort = dispatch_effort(
-        _requested_effort(body), model or cfg.claude_model, switch.model or cfg.claude_model)
+        requested_effort(body), model or cfg.claude_model, switch.model or cfg.claude_model)
     if switch.model:
         return (*_agent_and_flags(cfg, switch.model, effort), effort)
     return "claude", build_claude_flags(cfg, effort_override=effort), effort
@@ -866,16 +867,6 @@ async def _auto_switch(
         decision.weekly_pct, decision.pace_pct,
     )
     return decision
-
-
-def _requested_effort(body: Dict[str, Any]) -> Optional[str]:
-    """The body's per-launch ``effort``, ``None`` when absent; 400 when not a string."""
-    effort = body.get("effort")
-    if effort is None:
-        return None
-    if not isinstance(effort, str):
-        raise HTTPException(status_code=400, detail="effort must be a string")
-    return effort.strip().lower()
 
 
 def _issue_number(body: Dict[str, Any]) -> int:

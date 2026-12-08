@@ -230,6 +230,16 @@ def _efforts_for(model: str) -> Tuple[str, ...]:
     return tuple(VALID_GROK_EFFORTS) if provider == "grok" else ()
 
 
+def requested_effort(body: Dict[str, Any]) -> Optional[str]:
+    """The body's per-launch ``effort``, ``None`` when absent; 400 when not a string."""
+    effort = body.get("effort")
+    if effort is None:
+        return None
+    if not isinstance(effort, str):
+        raise HTTPException(status_code=400, detail="effort must be a string")
+    return effort.strip().lower()
+
+
 def dispatch_effort(
     effort: Optional[str], requested: str, launched: str
 ) -> Optional[str]:
