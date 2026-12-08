@@ -302,3 +302,46 @@ class TestAntigravityPresets:
         })
         assert resp.status_code == 200, resp.text
         assert spawn_args["flags"] == "--model gemini-4-neon --effort xhigh"
+
+
+class TestAntigravityLaunch:
+    """The Coding launch route's per-launch model and effort for `agy`."""
+
+    def test_sends_the_pick_as_model_and_effort(self, project, spawn_args):
+        resp = project.post("/api/apps/live-proj/launch", json={
+            "agent": "antigravity", "model": "antigravity:gemini-4-neon", "effort": "xhigh",
+        })
+        assert resp.status_code == 200, resp.text
+        assert resp.json()["effort"] == "xhigh"
+        # No effort: the family alone, which agy also accepts.
+        resp = project.post("/api/apps/live-proj/launch", json={
+            "agent": "antigravity", "model": "antigravity:gemini-4-neon",
+        })
+        assert resp.status_code == 200, resp.text
+        assert spawn_args["flags"] == "--model gemini-4-neon"
+
+    @pytest.mark.parametrize("body", [
+        {"model": "antigravity:no-such-model"},
+        {"model": "antigravity:gemini-4-carbon", "effort": "xhigh"},
+        {"model": "antigravity:gemini-pro-orchestrator-neon", "effort": "high"},
+        {"effort": "high"},
+    ])
+    def test_refuses_what_agy_would_refuse(self, project, spawn_args, body):
+        resp = project.post("/api/apps/live-proj/launch", json={"agent": "antigravity", **body})
+        assert resp.status_code == 400, resp.text
+        assert "flags" not in spawn_args
+
+    def test_says_when_the_model_list_could_not_be_read(self, project, spawn_args, monkeypatch):
+        from src.launching import agy_models
+
+        def broken():
+            raise RuntimeError("agy models timed out after 20s")
+
+        monkeypatch.setattr(agy_models, "_read", broken)
+        resp = project.post("/api/apps/live-proj/launch", json={
+            "agent": "antigravity", "model": "antigravity:gemini-4-neon",
+        })
+        assert resp.status_code == 400
+        assert "could not be read" in resp.json()["detail"]
+        assert "timed out" in resp.json()["detail"]
+        assert "flags" not in spawn_args
