@@ -60,6 +60,7 @@
 /scripts/structure_layout.py
 /scripts/structure_ratchet.py
 /scripts/tools/webkit_budget_check.py
+/scripts/tray_lifecycle.ps1
 /scripts/usage_track_ratchet.py
 /scripts/usage_track_scan.py
 /scripts/ux_surface_map.py
