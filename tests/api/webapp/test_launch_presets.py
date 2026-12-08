@@ -273,6 +273,14 @@ class TestAntigravityPresets:
 
     PRESET = {"name": "Neon max", "agent": "antigravity", "model": "gemini-4-neon", "effort": "xhigh"}
 
+    @pytest.fixture(autouse=True)
+    def _agy_installed(self, monkeypatch):
+        # The config route reads the catalog only when agy resolves on PATH; the
+        # tests must not depend on this machine having the CLI.
+        from app.webapp.routers import config as config_router
+
+        monkeypatch.setattr(config_router, "is_installed", lambda _agent: True)
+
     def test_saves_and_the_coding_pick_round_trips(self, webapp_client):
         client, app, _ = webapp_client
         assert client.post("/api/config", json={"launch_presets": [self.PRESET]}).status_code == 200
