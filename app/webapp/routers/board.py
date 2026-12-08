@@ -84,7 +84,9 @@ from app.webapp.routers.board_spawn import (
     _resolve_repo_entry,
     applied_effort,
     dispatch_effort,
+    prompt_argument,
     read_live_sessions,
+    refresh_agy_catalog,
 )
 from src import agents, audit, board, fleet_scope
 from src.board import (
@@ -758,6 +760,7 @@ async def start_issue(request: Request) -> Dict[str, Any]:
     brief, playbook_id = await board_playbooks.resolve_brief(body)
     entry = _resolve_repo_entry(cfg, repo)
     switch = await _auto_switch(cfg, model, Path(entry.project_dir))
+    await refresh_agy_catalog(model)
     agent, base_flags, effort = _launch_flags(cfg, body, model, switch)
 
     prompt = f"/issue-{mode} {number}"
@@ -767,7 +770,7 @@ async def start_issue(request: Request) -> Dict[str, Any]:
         prompt = f"{prompt} --brief {brief_path.as_posix()}"
     native_name_flags = agents.native_session_name_flags_for(agent, title)
     flags = " ".join(
-        part for part in (base_flags, native_name_flags, f'"{prompt}"') if part
+        part for part in (base_flags, native_name_flags, prompt_argument(agent, prompt)) if part
     )
     try:
         session, sid = await spawn_launcher_session(

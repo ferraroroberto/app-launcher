@@ -20,6 +20,7 @@ import os
 import pytest
 
 from src.session_host import agent_child_env
+from src.session_hosting import child_env
 
 # The full block captured off the polluted live session-host, with the two
 # session identifiers replaced by synthetic values — the scrub is keyed on
@@ -98,3 +99,17 @@ def test_user_scope_settings_survive(monkeypatch):
     # registry values — so a CLI installed after this host started still
     # resolves. The inherited entry keeps its precedence at the front.
     assert env["PATH"].split(os.pathsep)[0] == "C:\\Windows\\System32"
+
+
+def test_agy_launch_with_a_model_gets_its_compaction_threshold(monkeypatch):
+    """The one agy compaction knob is an env var, set from the launch's ``--model``."""
+    flags = "--model gemini-4-neon --effort xhigh --dangerously-skip-permissions"
+    assert agent_child_env("abc123", "antigravity", flags)["AGY_CLI_AUTO_COMPACT_OVERRIDE"] == "60%"
+    monkeypatch.setitem(child_env.AGY_COMPACT_PERCENT_BY_MODEL, "gemini-4-neon", 45)
+    assert agent_child_env("abc123", "antigravity", flags)["AGY_CLI_AUTO_COMPACT_OVERRIDE"] == "45%"
+
+
+def test_agy_compaction_is_left_alone_without_a_model_or_for_another_agent(monkeypatch):
+    monkeypatch.delenv("AGY_CLI_AUTO_COMPACT_OVERRIDE", raising=False)
+    assert "AGY_CLI_AUTO_COMPACT_OVERRIDE" not in agent_child_env("abc123", "antigravity", "--sandbox")
+    assert "AGY_CLI_AUTO_COMPACT_OVERRIDE" not in agent_child_env("abc123", "claude", "--model gemini-4-neon")

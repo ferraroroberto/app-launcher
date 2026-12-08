@@ -33,10 +33,16 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import HTTPException
 
-from app.webapp.route_pools import SESSION_HOST, run_on
+from app.webapp.route_pools import OUTBOUND, SESSION_HOST, run_on
 from src import agents
 from src.clients import session as session_client
-from src.launching.flags import build_claude_flags, build_codex_flags, build_grok_flags
+from src.launching import agy_models
+from src.launching.flags import (
+    build_antigravity_flags,
+    build_claude_flags,
+    build_codex_flags,
+    build_grok_flags,
+)
 from src.launching.model_catalog import (
     CLAUDE_MODEL_SPECS,
     CODEX_MODEL_SPECS,
@@ -134,6 +140,10 @@ _DISPATCH_CLAUDE_MODELS = available_values(CLAUDE_MODEL_SPECS)
 # bypassPermissions rather than the saved auto mode.
 _DISPATCH_GROK_MODELS = available_values(GROK_DISPATCH_MODEL_SPECS)
 
+# The dispatch prefix for the Antigravity CLI (``agy:gemini-4-neon``); the agent
+# id it launches is ``antigravity``.
+AGY_PROVIDER = "agy"
+
 
 def _agent_and_flags(
     cfg: WebappConfig, model: str, effort: Optional[str] = None
@@ -149,6 +159,11 @@ def _agent_and_flags(
     same defence-in-depth 400 as ``apps.py`` — Board launches bypass the
     Coding tab's already-disabled button.
 
+    ``agy:<family>`` launches the Antigravity CLI on a family from its own
+    catalog (:mod:`src.launching.agy_models`), with skip-permissions forced like
+    Grok's bypass. It never falls back to another agent: a missing CLI or an
+    unreadable or unknown model is a 400.
+
     ``effort`` (already checked by :func:`dispatch_effort`) replaces the
     persisted effort for this one launch; ``None`` keeps it.
     """
@@ -160,10 +175,40 @@ def _agent_and_flags(
         return "grok", build_grok_flags(
             cfg, effort_override=effort, unattended=True
         )
+    if provider == AGY_PROVIDER:
+        return "antigravity", _antigravity_flags(cfg, model, model_value, effort)
     if provider != "codex" or model_value not in VALID_CODEX_MODELS:
         raise HTTPException(status_code=400, detail=f"unknown model: {model}")
     _require_installed("codex")
     return "codex", build_codex_flags(cfg, model_value, effort_override=effort)
+
+
+def _antigravity_flags(
+    cfg: WebappConfig, model: str, family: str, effort: Optional[str]
+) -> str:
+    """The unattended ``agy`` flags for ``family``, or a 400 saying why not.
+
+    Reads the catalog without refreshing it: the route awaited one refresh
+    (:func:`refresh_agy_catalog`) before this sync validator.
+    """
+    _require_installed(agy_models.AGENT_ID)
+    specs = agy_models.antigravity_specs(refresh=False)
+    if not specs and agy_models.last_error():
+        raise HTTPException(
+            status_code=400,
+            detail=f"Antigravity models could not be read: {agy_models.last_error()}",
+        )
+    if family not in specs:
+        raise HTTPException(status_code=400, detail=f"unknown model: {model}")
+    return build_antigravity_flags(
+        cfg, family, effort_override=effort, unattended=True
+    )
+
+
+async def refresh_agy_catalog(model: str) -> None:
+    """Read agy's model catalog off the event loop when ``model`` is an ``agy:`` pick."""
+    if _split_model(model)[0] == AGY_PROVIDER:
+        await run_on(OUTBOUND, agy_models.antigravity_specs)
 
 
 def _split_model(model: str) -> Tuple[str, str]:
@@ -179,6 +224,9 @@ def _efforts_for(model: str) -> Tuple[str, ...]:
         return tuple(CLAUDE_MODEL_SPECS.get(model_value, {}).get("efforts", ()))
     if provider == "codex":
         return tuple(CODEX_MODEL_SPECS.get(model_value, {}).get("efforts", ()))
+    if provider == AGY_PROVIDER:
+        spec = agy_models.antigravity_specs(refresh=False).get(model_value, {})
+        return tuple(spec.get("efforts", ()))
     return tuple(VALID_GROK_EFFORTS) if provider == "grok" else ()
 
 
@@ -205,7 +253,7 @@ def dispatch_effort(
 
 
 # The flag each agent carries its effort in, as built by src.launching.flags.
-_EFFORT_FLAG = {"claude": "--effort", "grok": "--reasoning-effort"}
+_EFFORT_FLAG = {"claude": "--effort", "grok": "--reasoning-effort", "antigravity": "--effort"}
 
 
 def applied_effort(agent: str, flags: str, effort: Optional[str]) -> Optional[str]:
@@ -222,6 +270,15 @@ def applied_effort(agent: str, flags: str, effort: Optional[str]) -> Optional[st
     flag = _EFFORT_FLAG.get(agent)
     pairs = zip(parts, parts[1:])
     return effort if flag and (flag, effort) in pairs else None
+
+
+def prompt_argument(agent: str, prompt: str) -> str:
+    """The quoted ``prompt`` as the agent's initial-prompt argument.
+
+    Every agent takes it positionally except ``agy``, whose initial prompt for an
+    interactive session is ``-i`` (``--prompt-interactive``).
+    """
+    return f'-i "{prompt}"' if agent == "antigravity" else f'"{prompt}"'
 
 
 def _require_installed(agent_id: str) -> None:

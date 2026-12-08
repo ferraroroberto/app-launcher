@@ -93,7 +93,7 @@ def launch_detached(
         text=True,
         creationflags=NO_WINDOW,
         timeout=_DETACHED_SPAWN_TIMEOUT_S,
-        env=agent_child_env(session_id, agent),
+        env=agent_child_env(session_id, agent, flags),
     )
     pid = _parse_started_pid(result.stdout)
     if pid is None:

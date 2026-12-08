@@ -159,7 +159,7 @@ def build_claude_flags(
 
 def build_antigravity_flags(
     cfg: WebappConfig, model_override: Optional[str] = None,
-    *, effort_override: Optional[str] = None,
+    *, effort_override: Optional[str] = None, unattended: bool = False,
 ) -> str:
     """Compose the `agy` CLI flags from the persisted toggles and one launch's pick.
 
@@ -169,14 +169,15 @@ def build_antigravity_flags(
     CLI accepts; a suffixed id with another ``--effort`` is refused by agy.
     Neither is persisted, so a launch with no pick runs the CLI's own default
     model, as before. There is no verbose flag, so the rest is the two opt-in
-    switches.
+    switches. ``unattended`` (a Board dispatch) forces skip-permissions on, since
+    nobody is at the keyboard to answer a prompt.
     """
     parts: list[str] = []
     if model_override:
         parts.extend(["--model", model_override])
         if effort_override:
             parts.extend(["--effort", effort_override])
-    if cfg.antigravity_skip_permissions:
+    if unattended or cfg.antigravity_skip_permissions:
         parts.append("--dangerously-skip-permissions")
     if cfg.antigravity_sandbox:
         parts.append("--sandbox")
