@@ -117,6 +117,7 @@ from src.webapp_settings.values import (  # noqa: F401 — re-exported for webap
     WEBAPP_CONFIG_PATH_ENV,
     check_dictation_auto_stop,
     check_mirror_browser,
+    is_coding_model_choice,
     valid_claude_efforts_for,
 )
 
@@ -789,7 +790,6 @@ def append_auth_token(url: str, token: Optional[str]) -> str:
 #: same declarative-table shape ``webapp_settings.loaders``' custom table and
 #: ``middleware._TERMINAL_GUARD_RULES`` already use.
 _ENUM_VALIDATIONS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
-    ("coding_model_choice", VALID_CODING_MODEL_CHOICES),
     ("claude_model", VALID_CLAUDE_MODELS),
     ("channel_model", VALID_CLAUDE_MODELS),
     ("claude_permission_mode", VALID_CLAUDE_PERMISSION_MODES),
@@ -821,6 +821,11 @@ def _validate(cfg: WebappConfig) -> None:
         raise ValueError(
             f"large_upload_max_mb must be between {MIN_LARGE_UPLOAD_MAX_MB} "
             f"and {MAX_LARGE_UPLOAD_MAX_MB}; got {cfg.large_upload_max_mb}"
+        )
+    if not is_coding_model_choice(cfg.coding_model_choice):
+        raise ValueError(
+            f"coding_model_choice must be one of {VALID_CODING_MODEL_CHOICES} or an "
+            f"antigravity:<model>; got {cfg.coding_model_choice!r}"
         )
     for field_name, allowed in _ENUM_VALIDATIONS:
         value = getattr(cfg, field_name)

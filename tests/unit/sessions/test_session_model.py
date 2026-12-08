@@ -73,3 +73,15 @@ def test_a_confirmed_switch_holds_until_the_transcript_reports_a_model():
     assert attach_models([row])[0]["model"] == "Opus"
     assert attach_models([{**row, "transcript_model": "claude-haiku-5-5"}])[0]["model"] == "Haiku"
     assert attach_models([row])[0]["model"] == "Sonnet"
+
+
+def test_antigravity_card_names_the_model_from_its_spawn_flags():
+    from src.launching import agy_models
+
+    session = {"agent": "antigravity", "flags": "--model gemini-4-neon --effort xhigh --sandbox"}
+    # Before the catalog has been read no name is guessed from the id.
+    assert session_model_label(session) is None
+    agy_models.antigravity_specs()
+    assert session_model_label(session) == "Gemini 4 Neon"
+    assert session_model_label({"agent": "antigravity", "flags": "--sandbox"}) is None
+    assert session_model_label({"agent": "antigravity", "flags": "--model unlisted-model"}) is None

@@ -44,6 +44,7 @@ from src.launching.model_catalog import (
     PI_MODEL_SPECS,
     catalog_payload,
 )
+from src.launching import agy_models
 from src.launching.presets import checked_launch_presets
 from src.life_os.skill_sources import (
     MAX_SOURCES,
@@ -96,9 +97,22 @@ def _chief_automations_payload(cfg: WebappConfig) -> Dict[str, Any]:
     }
 
 
+async def _antigravity_catalog() -> List[Dict[str, Any]]:
+    """Antigravity's model rows for the pickers, ``[]`` when agy is not installed.
+
+    The CLI is asked off the event loop (a cold read is a subprocess); a read
+    that fails leaves the pickers without Antigravity models and is logged by
+    :mod:`src.launching.agy_models`, which also tells a launch why it was refused.
+    """
+    if not is_installed(agy_models.AGENT_ID):
+        return []
+    return catalog_payload(await run_on(OUTBOUND, agy_models.antigravity_specs))
+
+
 @router.get("/api/config")
 async def get_config(request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
+    agy_catalog = await _antigravity_catalog()
     return {
         "host": cfg.host,
         "port": cfg.port,
@@ -169,6 +183,8 @@ async def get_config(request: Request) -> Dict[str, Any]:
         "model_catalog": {
             "claude": catalog_payload(CLAUDE_MODEL_SPECS),
             "codex": catalog_payload(CODEX_MODEL_SPECS),
+            # Read from `agy models`; empty while agy is not installed or its list could not be read.
+            "antigravity": agy_catalog,
         },
         # Models only the Board dispatch picker adds to the shared catalog's
         # choices; a provider is empty while its CLI is not on this host.
@@ -608,6 +624,9 @@ async def patch_config(request: Request) -> Dict[str, Any]:
     for key in ("coding_hidden_agents", "hidden_models"):
         if key in patch:
             patch[key] = [str(p).strip() for p in (patch[key] or []) if str(p).strip()]
+    if "launch_presets" in patch:
+        # A preset may name an Antigravity model, checked against the CLI's own list.
+        await _antigravity_catalog()
     for key, checked in _VALUE_CHECKERS:
         if key in patch:
             patch[key] = checked(patch[key])

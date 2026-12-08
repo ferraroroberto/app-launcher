@@ -157,16 +157,25 @@ def build_claude_flags(
     return " ".join(parts)
 
 
-def build_antigravity_flags(cfg: WebappConfig) -> str:
-    """Compose the `agy` CLI flags from the persisted Antigravity toggles.
+def build_antigravity_flags(
+    cfg: WebappConfig, model_override: Optional[str] = None,
+    *, effort_override: Optional[str] = None,
+) -> str:
+    """Compose the `agy` CLI flags from the persisted toggles and one launch's pick.
 
-    The Antigravity CLI (`agy`) does have `--model` and `--effort`, but its
-    model is chosen in-session with `/model`, so the launcher has no model to
-    key an effort on and sends neither. It has no
-    verbose flag. So this is just the two opt-in launch switches; an
-    all-default config yields an empty string (the CLI is launched bare).
+    ``model_override`` is a family from :mod:`src.launching.agy_models` and
+    ``effort_override`` one of its efforts, both already checked by the launch
+    route. They go out as ``--model <family> --effort <level>``, the pair the
+    CLI accepts; a suffixed id with another ``--effort`` is refused by agy.
+    Neither is persisted, so a launch with no pick runs the CLI's own default
+    model, as before. There is no verbose flag, so the rest is the two opt-in
+    switches.
     """
     parts: list[str] = []
+    if model_override:
+        parts.extend(["--model", model_override])
+        if effort_override:
+            parts.extend(["--effort", effort_override])
     if cfg.antigravity_skip_permissions:
         parts.append("--dangerously-skip-permissions")
     if cfg.antigravity_sandbox:
@@ -346,7 +355,7 @@ def build_resume_flags(
     config override — so a Codex resume carries just
     ``resume -c model_reasoning_effort=<effort>``.
 
-    ``model_override`` forces a specific Claude or Codex ``--model``. Life OS
+    ``model_override`` forces a specific Claude, Codex or Antigravity ``--model``. Life OS
     uses only the Claude path; Coding and Board can override either provider.
 
     ``session_id``, when given, pins the resume token to that specific
@@ -378,7 +387,9 @@ def build_resume_flags(
     """
     token = resume_command_for(agent_id)
     if session_id:
-        token = f"{token} {session_id}"
+        # `--continue` reopens the newest conversation and takes no id: a named
+        # Antigravity resume is `--conversation <id>`.
+        token = f"--conversation {session_id}" if agent_id == "antigravity" else f"{token} {session_id}"
     if keep_model and agent_id == "claude":
         model_override = ""  # not a valid model, so build_claude_flags adds no --model
     if agent_id == "codex":
@@ -399,7 +410,9 @@ def build_resume_flags(
             effort_override=effort_override,
         )
     elif agent_id == "antigravity":
-        base = build_antigravity_flags(cfg)
+        base = build_antigravity_flags(
+            cfg, model_override=model_override, effort_override=effort_override
+        )
     elif agent_id == "copilot":
         base = build_copilot_flags(cfg)
     elif agent_id == "pi":  # keep the SDK provider/model on resume
