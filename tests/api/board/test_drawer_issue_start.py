@@ -709,7 +709,8 @@ class TestAntigravityDispatch:
 
     @pytest.fixture
     def _agy(self, webapp_client, monkeypatch):
-        from app.webapp.routers import board as board_router, board_spawn
+        from app.webapp.routers import board as board_router
+        from app.webapp.routers import board_spawn
         client, _, overrides = webapp_client
         (overrides["tmp_projects_dir"] / "myrepo").mkdir()
         monkeypatch.setattr(board_spawn.agents, "is_installed", lambda a: True)
