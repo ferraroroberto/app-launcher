@@ -1234,6 +1234,7 @@ surfaces:
       - Dismiss removes a message to the chief that never showed up in the chief's chat
     states:
       - a plan with nothing waiting folds to one line
+      - on a PC with no fleet-config the card says the plan is unknown and that it needs fleet-config, never an empty plan
       - a message to the chief not confirmed turns done once the chief's chat shows it, else offers Dismiss after ten minutes
     links:
       - to: board.plan-note-sheet

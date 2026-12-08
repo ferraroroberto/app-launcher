@@ -7,6 +7,7 @@ from datetime import timedelta
 from pathlib import Path
 
 from src import board
+from src.chief.hook_state import NEEDS_FLEET_CONFIG
 from tests.unit.board._support import NOW, _iso
 
 # ------------------------------------------------------ read_sessions_state
@@ -16,6 +17,7 @@ def test_state_missing_file_unavailable(tmp_path: Path):
     result = board.read_sessions_state(tmp_path / "nope.json", now=NOW)
     assert result == {
         "available": False, "stale": False, "updated_at": None, "rows": {}, "ended_rows": {},
+        "note": NEEDS_FLEET_CONFIG,
     }
 
 
@@ -53,7 +55,7 @@ def test_state_stale_when_newest_row_old(tmp_path: Path):
 def test_active_issues_missing_or_corrupt_file_unavailable(tmp_path: Path):
     target = tmp_path / "active-issues.json"
     assert board.read_active_issues(target, now=NOW) == {
-        "available": False, "updated_at": None, "rows": {},
+        "available": False, "updated_at": None, "rows": {}, "note": NEEDS_FLEET_CONFIG,
     }
     target.write_text("{not json", encoding="utf-8")
     assert board.read_active_issues(target, now=NOW)["available"] is False
@@ -90,7 +92,7 @@ _EMPTY_RATE_LIMITS = {
 
 def test_rate_limits_missing_file_unavailable(tmp_path: Path):
     result = board.read_rate_limits(tmp_path / "nope.json", now=NOW)
-    assert result == _EMPTY_RATE_LIMITS
+    assert result == {**_EMPTY_RATE_LIMITS, "note": NEEDS_FLEET_CONFIG}
 
 
 def test_rate_limits_corrupt_file_unavailable(tmp_path: Path):

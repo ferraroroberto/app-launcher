@@ -1252,6 +1252,7 @@ flowchart LR
   - Dismiss removes a message to the chief that never showed up in the chief's chat
 - **States:**
   - a plan with nothing waiting folds to one line
+  - on a PC with no fleet-config the card says the plan is unknown and that it needs fleet-config, never an empty plan
   - a message to the chief not confirmed turns done once the chief's chat shows it, else offers Dismiss after ten minutes
 - **Leads to:**
   - [Plan note sheet](#boardplan-note-sheet-plan-note-sheet) (a row's note)

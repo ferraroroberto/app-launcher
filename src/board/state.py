@@ -30,6 +30,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from src.chief.hook_state import missing_note
+
 logger = logging.getLogger(__name__)
 
 # A state row (or the whole file) older than this is treated as gone-cold —
@@ -91,6 +93,12 @@ def age_seconds(anchor: Optional[datetime], now: datetime) -> Optional[int]:
     return max(0, int((now - anchor).total_seconds()))
 
 
+def _unavailable(empty: Dict[str, Any], path: Path) -> Dict[str, Any]:
+    """``empty`` plus the needs-fleet-config note when the file or its folder is absent."""
+    note = missing_note(path)
+    return {**empty, "note": note} if note else empty
+
+
 def read_sessions_state(path: Path, *, now: Optional[datetime] = None) -> Dict[str, Any]:
     """Read the hook-written state file with full staleness tolerance.
 
@@ -111,7 +119,7 @@ def read_sessions_state(path: Path, *, now: Optional[datetime] = None) -> Dict[s
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, ValueError):
-        return empty
+        return _unavailable(empty, path)
     if not isinstance(data, dict):
         return empty
 
@@ -146,7 +154,7 @@ def read_active_issues(path: Path, *, now: Optional[datetime] = None) -> Dict[st
     try:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
-        return empty
+        return _unavailable(empty, path)
     if not isinstance(data, dict):
         return empty
 
@@ -225,7 +233,7 @@ def read_rate_limits(path: Path, *, now: Optional[datetime] = None) -> Dict[str,
         # corrupt file.
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
-        return empty
+        return _unavailable(empty, path)
     if not isinstance(data, dict):
         return empty
 

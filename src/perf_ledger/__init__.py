@@ -21,6 +21,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from src.chief.hook_state import NEEDS_FLEET_CONFIG
+
 logger = logging.getLogger(__name__)
 
 STATE_PASS = "pass"
@@ -217,4 +219,7 @@ def build_report(path: Optional[Path] = None, github: Optional[Dict[str, Any]] =
     status, records, skipped = read_ledger(path)
     apps = summarise(records, github) if status == LEDGER_OK else {}
     logger.info("ℹ️ perf ledger: %s, %d records, %d lines skipped", status, len(records), skipped)
-    return {"ledger": status, "apps": apps}
+    report: Dict[str, Any] = {"ledger": status, "apps": apps}
+    if status == LEDGER_MISSING:
+        report["note"] = NEEDS_FLEET_CONFIG
+    return report

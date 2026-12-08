@@ -26,6 +26,7 @@ from src.board.card_status import WORKING
 from src.board.sessions import state_row_for_session
 from src.board.state import parse_iso, read_sessions_state
 from src.board.transcript import live_title_is_busy, live_title_is_idle
+from src.chief.hook_state import missing_note
 from src.clients import _loopback_http
 from src.clients import session as session_client
 from src.supervisor import DOWN, OK, UNKNOWN, PartStatus, Probe
@@ -125,12 +126,16 @@ def probe_hook_relay(
     session is not enough while other rows are being written). ``ok``: a
     session's row agrees with its title. ``unknown``: the session list cannot be
     read, or no session shows a boundary either way, as when every one is
-    mid-turn.
+    mid-turn, or the state folder is absent (no fleet-config on this PC, so the
+    relay was never set up and "down" would claim a break that never happened).
     """
     moment = time.time() if now is None else now
     path = Path(state_file)
     state = read_sessions_state(path)
     if not state.get("available"):
+        absent = missing_note(path, folder_only=True)
+        if absent:
+            return Probe(UNKNOWN, absent)
         return Probe(DOWN, f"the sessions state file is unreadable; {HOOK_RELAY_HINT}")
     try:
         sessions = list_sessions()

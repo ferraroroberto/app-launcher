@@ -107,6 +107,14 @@ def test_answer_button_shows_only_with_questions(
     box = stable_read(button.bounding_box)
     assert box and box["height"] >= 44, f"answer button under the 44px tap floor: {box}"
 
+    # No fleet-config folder on this PC: the plan is unknown, with the note, never an empty plan.
+    current["plan"] = chief_plan.read_chief_plan(tmp_path / "no-such-folder" / "chief-plan.json", "octo")
+    authed_page.locator("#boardRefresh").click()
+    expect(plan_body).to_have_attribute("data-state", "unknown")
+    expect(plan_body.locator(".board-plan-note")).to_have_text(
+        "Plan unknown. Needs fleet-config: its hooks and skills write this, and none has yet.")
+    expect(plan_body.locator(".board-plan-answer")).to_have_count(0)
+
     # A chief with nothing queued is when it asks what to work on: the question
     # still shows with its options, and the answer sheet opens from it.
     f = tmp_path / "chief-plan.json"

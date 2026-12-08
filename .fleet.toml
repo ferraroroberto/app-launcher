@@ -184,11 +184,11 @@ paths = ["webapp/certificates/cert.pem", "webapp/certificates/key.pem"]
 hint  = "run: .venv\\Scripts\\python.exe scripts\\gen_tailscale_cert.py"
 
 [[install.check]]
-name    = "Shared tray helper (tray.bat --restart)"
+name    = "Tray helper (tray.bat --restart)"
 level   = "optional"
 blocks  = "restart and migration"
 command = ["{python}", "-m", "src.launching.install_checks", "tray-helper"]
-hint    = "from fleet-config; a plain tray.bat start works without it"
+hint    = "the shared copy comes from fleet-config's install, this repo's scripts\\tray_lifecycle.ps1 is the fallback; restore that file"
 
 [[install.check]]
 name  = "Claude Code CLI (Coding tab)"

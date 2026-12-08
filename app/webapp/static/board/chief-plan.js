@@ -421,6 +421,8 @@ export function renderChiefPlan(body, liveRead) {
   const nodes = sentGroup(sent);
   if (plan.state === 'unreadable') {
     nodes.push(planLine('board-plan-note', 'Plan unreadable.'));
+  } else if (plan.state === 'unknown') {
+    nodes.push(planLine('board-plan-note', 'Plan unknown. ' + (plan.note || '')));
   } else if (plan.state === 'unavailable') {
     nodes.push(planLine('board-plan-note', 'Plan not loaded — the webapp did not answer.'));
   } else if (plan.state === 'ok') {

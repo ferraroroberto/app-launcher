@@ -25,7 +25,6 @@ from __future__ import annotations
 
 import datetime
 import logging
-import os
 import shutil
 import signal
 import subprocess
@@ -53,7 +52,7 @@ from app.webapp.manager import (
 )
 from src import AppConfig, runtime_files
 from src._tunnel_config import read_tunnel_hostname
-from src.launching import ps_script
+from src.launching import ps_script, tray_helper
 from src.launching.process_checkout import FOREIGN, OURS, port_owner
 from src.subprocess_flags import NO_WINDOW, NO_WINDOW_NEW_GROUP
 from src.webapp_config import append_auth_token, load_webapp_config
@@ -114,14 +113,15 @@ def _reclaim_port(port: int) -> Optional[str]:
     Reuses the canonical tray_lifecycle.ps1 `reclaim` action (the same
     one tray.bat --restart uses for the webapp port) instead of
     hand-rolling the venv-scoped kill, so a sibling app's process is never
-    touched. tray_lifecycle.ps1 is the ONE shared, machine-local copy
-    owned by fleet-config, junctioned by fleet-config's install.ps1 into
-    %USERPROFILE%\\.claude\\tray and never vendored per-app, at the
-    same resolved path as tray.bat's TRAY_PS.
+    touched. The helper comes from :func:`src.launching.tray_helper.resolve`: the shared
+    copy fleet-config installs, else this repo's vendored one, the same
+    order tray.bat uses. With neither, the answer says so instead of
+    reporting a failed reclaim.
     """
-    tray_ps = Path(os.environ["USERPROFILE"]) / ".claude" / "tray" / "tray_lifecycle.ps1"
-    if not tray_ps.exists():
-        return f"missing shared tray helper {tray_ps}"
+    helper = tray_helper.resolve()
+    if helper.path is None:
+        return helper.missing_reason()
+    tray_ps = helper.path
     try:
         # run_script, not -File: an AllSigned or Restricted policy refuses the unsigned helper.
         returncode = ps_script.run_script(
