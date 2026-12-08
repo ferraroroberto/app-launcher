@@ -117,6 +117,9 @@ param(
 # image path reports the shared base python while only the CommandLine still
 # carries the .venv path; an image-path guard never matches the real process and
 # the operation silently no-ops. (scaffold docs/windows-tray.md)
+# The venv launcher of a base Python before 3.14 goes one step further: it re-execs with the
+# base exe as argv[0], so the re-exec'd process names no checkout at all and is recognised
+# through its parent instead (Test-IsVenvReexec).
 #
 # The prefix is matched whatever its spelling: a fleet root is reachable under two
 # drive letters (a junction onto another drive) and either slash style, a live
@@ -171,6 +174,45 @@ function Test-IsRepoSessionHost {
 function Test-OwnsProcess {
     param([string] $CommandLine)
     return (Test-UnderVenv $CommandLine) -or (Test-IsRepoSessionHost $CommandLine)
+}
+
+# A command line minus its argv[0], quoted or bare, trimmed. $null when there is none.
+function Get-CommandLineArguments {
+    param([string] $CommandLine)
+    $m = [regex]::Match([string] $CommandLine, '^\s*("[^"]*"|\S+)(.*)$', 'Singleline')
+    if (-not $m.Success) { return $null }
+    return $m.Groups[2].Value.Trim()
+}
+
+# Whether $Process is its parent's venv re-exec, and so the parent's checkout's: the venv
+# launcher of a base Python before 3.14 starts the base interpreter with its own arguments but
+# the base exe as argv[0], so only the parent's command line names the checkout. It is one
+# when the parent's command line is this checkout's, the parent started first (a reused parent
+# PID belongs to a stranger) and the two carry the same arguments. Any other child keeps its
+# own verdict.
+function Test-IsVenvReexec {
+    param($Process, $Parent)
+    if (-not $Process -or -not $Parent -or -not $Parent.CommandLine) { return $false }
+    if (-not (Test-OwnsProcess $Parent.CommandLine)) { return $false }
+    if (-not $Process.CreationDate -or -not $Parent.CreationDate -or $Parent.CreationDate -gt $Process.CreationDate) { return $false }
+    $own = Get-CommandLineArguments $Process.CommandLine
+    return [bool] $own -and ($own -ceq (Get-CommandLineArguments $Parent.CommandLine))
+}
+
+function Get-ParentProcess {
+    param($Process)
+    if (-not $Process -or -not $Process.ParentProcessId) { return $null }
+    return Get-CimInstance Win32_Process -Filter ("ProcessId = {0}" -f $Process.ParentProcessId) -ErrorAction SilentlyContinue
+}
+
+# Ownership of one Win32_Process record: its own command line, else, when that names no
+# checkout, its parent's through the venv re-exec.
+function Test-OwnsProcessRecord {
+    param($Process)
+    if (-not $Process -or -not $Process.CommandLine) { return $false }
+    if (Test-OwnsProcess $Process.CommandLine) { return $true }
+    if (Get-CommandLineRoot $Process.CommandLine) { return $false }
+    return Test-IsVenvReexec -Process $Process -Parent (Get-ParentProcess $Process)
 }
 
 function Get-TrayProcessIds {
@@ -261,18 +303,20 @@ function Get-CommandLineRoot {
 # Which checkout a process runs from, judged by its command line like every other match here:
 #   this     it is this repo's process
 #   other    it runs from another checkout (Root names it)
-#   foreign  its command line names no checkout at all
+#   foreign  its command line names no checkout at all, nor is it this checkout's venv re-exec
 #   unknown  its command line could not be read
+# CommandLine and ParentId ride along so a refusal can print what it judged.
 function Get-ProcessCheckout {
     param([int] $ProcessId)
     $cim = Get-CimInstance Win32_Process -Filter ("ProcessId = {0}" -f $ProcessId) -ErrorAction SilentlyContinue
-    if (-not $cim -or -not $cim.CommandLine) { return @{ Kind = 'unknown'; Root = $null } }
-    if (Test-OwnsProcess $cim.CommandLine) { return @{ Kind = 'this'; Root = (Get-RepoRoot) } }
+    if (-not $cim -or -not $cim.CommandLine) { return @{ Kind = 'unknown'; Root = $null; CommandLine = $null; ParentId = $null } }
+    $seen = @{ CommandLine = [string] $cim.CommandLine; ParentId = $cim.ParentProcessId }
+    if (Test-OwnsProcessRecord $cim) { return $seen + @{ Kind = 'this'; Root = (Get-RepoRoot) } }
     $root = Get-CommandLineRoot $cim.CommandLine
-    if (-not $root) { return @{ Kind = 'foreign'; Root = $null } }
+    if (-not $root) { return $seen + @{ Kind = 'foreign'; Root = $null } }
     $mine = Get-PathPattern (Get-RepoRoot)
-    if ($mine -and (Test-PathPattern ('"' + $root) ($mine + '[\\/]*$'))) { return @{ Kind = 'this'; Root = $root } }
-    return @{ Kind = 'other'; Root = $root }
+    if ($mine -and (Test-PathPattern ('"' + $root) ($mine + '[\\/]*$'))) { return $seen + @{ Kind = 'this'; Root = $root } }
+    return $seen + @{ Kind = 'other'; Root = $root }
 }
 
 # Runs before anything is stopped: with another checkout serving an owned port, this restart could
@@ -298,7 +342,7 @@ function Invoke-ReclaimPorts {
         foreach ($ownerProcessId in $holders) {
             $cim = Get-CimInstance Win32_Process -Filter ("ProcessId = {0}" -f $ownerProcessId) -ErrorAction SilentlyContinue
             if (-not $cim) { continue }
-            if (Test-OwnsProcess $cim.CommandLine) {
+            if (Test-OwnsProcessRecord $cim) {
                 Write-Host ("Reclaiming :{0} from PID {1}" -f $port, $ownerProcessId)
                 Stop-Process -Id $ownerProcessId -Force -ErrorAction SilentlyContinue
                 if (-not (Wait-ProcessGone -ProcessId $ownerProcessId)) {
@@ -521,8 +565,11 @@ function Confirm-ServingCheckout {
         return @{ Status = 'other-checkout'; Reason = ("{0} is served by PID {1} from another checkout {2}, not this one" -f $After.Url, $After.ServingPid, $After.Checkout.Root) }
     }
     if ($After.Checkout -and $After.Checkout.Kind -ne 'this') {
-        $why = if ($After.Checkout.Kind -eq 'foreign') { 'names no checkout' } else { 'could not be read' }
-        return @{ Status = 'not-confirmed'; Reason = ("{0} is served by PID {1}, whose command line {2}, so it is not confirmed as this checkout's process" -f $After.Url, $After.ServingPid, $why) }
+        if ($After.Checkout.Kind -eq 'foreign') {
+            return @{ Status = 'not-confirmed'; Reason = ("{0} is served by PID {1}, whose command line names no checkout and is not a venv re-exec of this checkout's process, so it is not confirmed as this checkout's process. Command line judged: {2} (parent PID {3})" -f `
+                $After.Url, $After.ServingPid, $After.Checkout.CommandLine, $After.Checkout.ParentId) }
+        }
+        return @{ Status = 'not-confirmed'; Reason = ("{0} is served by PID {1}, whose command line could not be read, so it is not confirmed as this checkout's process" -f $After.Url, $After.ServingPid) }
     }
     return @{ Status = 'confirmed'; Reason = $Reason }
 }
