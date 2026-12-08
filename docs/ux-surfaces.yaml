@@ -823,7 +823,7 @@ surfaces:
     reach:
       - the keys button in the terminal composer
     holds:
-      - arrows, Tab, Esc and Ctrl and Alt modifiers
+      - arrows, Tab, Esc, Space and Ctrl and Alt modifiers
     does:
       - the popover stays open across taps so several keys can be sent in a row
       - Ctrl C delivers exactly one interrupt byte

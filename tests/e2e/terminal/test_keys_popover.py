@@ -193,6 +193,22 @@ def _leg_ctrl_sends_one_control_c(
     expect(c_key).to_be_disabled()
 
 
+def _leg_space_sends_one_space(page: Page, sid: str, wait_for_session_log) -> None:
+    """The Space bar sends one bare space (a multi-select question toggles an
+    option with it) and, like the arrows, leaves the popover open."""
+    popover = _popover(page)
+    _open_popover(page)
+    _key(page, "space").click()
+    expect(popover).to_be_visible()
+    assert wait_for_session_log(page, sid, "[input] ' '\n"), (
+        "Space did not deliver a bare space chunk to "
+        f"webapp/sessions/{sid}.log — the phone can't toggle a multi-select option"
+    )
+    # ⌨️ closes the popover, so the next leg opens a fresh one.
+    page.locator("#terminalComposeBar .composer-keys").click()
+    expect(popover).to_be_hidden()
+
+
 def test_keys_popover_sends_escape_sequences(
     authed_page: Page,
     base_url: str,
@@ -219,4 +235,7 @@ def test_keys_popover_sends_escape_sequences(
     _leg_down_stays_open_and_enter_closes(page, sid, wait_for_session_log)
     _leg_esc_sends_bare_escape_and_closes(page, sid, wait_for_session_log)
     _leg_shift_sends_back_tab(page, sid, wait_for_session_log)
+    # Space goes before the Ctrl leg: Ctrl+C ends the harness shell, so no
+    # input lands after it.
+    _leg_space_sends_one_space(page, sid, wait_for_session_log)
     _leg_ctrl_sends_one_control_c(page, sid, wait_for_session_log, session_log_path)

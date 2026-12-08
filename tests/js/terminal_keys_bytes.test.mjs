@@ -12,7 +12,7 @@ import {
 
 assert.deepEqual(KEY_BYTES, {
   up: '\x1b[A', down: '\x1b[B', right: '\x1b[C', left: '\x1b[D',
-  enter: '\r', esc: '\x1b', tab: '\t',
+  enter: '\r', esc: '\x1b', tab: '\t', space: ' ',
 });
 
 assert.deepEqual(SHIFT_KEY_BYTES, {
