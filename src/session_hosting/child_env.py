@@ -48,7 +48,32 @@ _INHERITED_AGENT_MARKERS = frozenset(
 )
 
 
-def agent_child_env(session_id: str, agent: str) -> Dict[str, str]:
+# The one knob agy has for when a conversation compacts is this environment
+# variable; it takes a percentage of the model's own window. A launch that names
+# a ``--model`` gets the family's value, so a lane hands off before accuracy
+# falls rather than at agy's own late default. 60 matches the lane-compact hold
+# for a 1M window. A family that needs another value is listed in
+# ``AGY_COMPACT_PERCENT_BY_MODEL``; a launch with no ``--model`` keeps agy's own.
+AGY_COMPACT_ENV = "AGY_CLI_AUTO_COMPACT_OVERRIDE"
+AGY_COMPACT_PERCENT_DEFAULT = 60
+AGY_COMPACT_PERCENT_BY_MODEL: Dict[str, int] = {}
+
+
+def agy_compact_override(flags: str) -> str:
+    """The ``AGY_CLI_AUTO_COMPACT_OVERRIDE`` value for an ``agy`` launch, ``""`` for none.
+
+    Read off the launch's ``--model`` so every spawn path that holds the flags
+    applies the same rule.
+    """
+    tokens = flags.split()
+    for flag, family in zip(tokens, tokens[1:]):
+        if flag == "--model":
+            percent = AGY_COMPACT_PERCENT_BY_MODEL.get(family.lower(), AGY_COMPACT_PERCENT_DEFAULT)
+            return f"{percent}%"
+    return ""
+
+
+def agent_child_env(session_id: str, agent: str, flags: str = "") -> Dict[str, str]:
     """Build the environment for a launcher-spawned agent process.
 
     The host's own environment minus :data:`_INHERITED_AGENT_MARKERS`, plus
@@ -84,4 +109,8 @@ def agent_child_env(session_id: str, agent: str) -> Dict[str, str]:
         )
     env["APP_LAUNCHER_SESSION_ID"] = session_id
     env["APP_LAUNCHER_AGENT"] = agent
+    if agent == "antigravity":
+        override = agy_compact_override(flags)
+        if override:
+            env[AGY_COMPACT_ENV] = override
     return env

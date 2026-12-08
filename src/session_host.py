@@ -856,7 +856,7 @@ class SessionManager:
         # (no pywinpty re-tokenizing) and is unaffected by this.
         exe = command_for(agent)
         command = f"cmd /c {exe} {flags}".strip()
-        child_env = agent_child_env(session_id, agent)
+        child_env = agent_child_env(session_id, agent, flags)
         pty = PtyProcess.spawn(
             command, cwd=str(directory), dimensions=(rows, cols), env=child_env
         )

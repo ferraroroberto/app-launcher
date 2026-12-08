@@ -153,3 +153,63 @@ class TestFreeTextDispatchIsGone:
             json={"repo": "x", "goal": "g", "mode": "add"},
         )
         assert resp.status_code == 404
+
+
+_AGY_MODELS = (
+    "gemini-4-neon-high\tNeon (high)\ngemini-4-neon-xhigh\tNeon (xhigh)\n"
+    "gemini-pro-orchestrator-neon\tOrchestrator\n"
+)
+
+
+class TestAntigravityDispatch:
+    """``agy:<family>`` launches an unattended Antigravity lane, never a fallback."""
+
+    @pytest.fixture(autouse=True)
+    def _catalog(self, monkeypatch):
+        monkeypatch.setattr(board_spawn.agents, "is_installed", lambda _: True)
+        monkeypatch.setattr(
+            board_spawn.agy_models, "antigravity_specs",
+            lambda *, refresh=True: board_spawn.agy_models.parse_models(_AGY_MODELS),
+        )
+        monkeypatch.setattr(board_spawn.agy_models, "last_error", lambda: "")
+
+    def _cfg(self, webapp_client):
+        return webapp_client[1].state.webapp_config
+
+    def test_flags_carry_model_effort_and_forced_skip_permissions(self, webapp_client):
+        cfg = self._cfg(webapp_client)
+        cfg.antigravity_skip_permissions = False
+        agent, flags = board_spawn._agent_and_flags(cfg, "agy:gemini-4-neon", "xhigh")
+        assert agent == "antigravity"
+        assert flags == "--model gemini-4-neon --effort xhigh --dangerously-skip-permissions"
+        assert board_spawn.applied_effort(agent, flags, "xhigh") == "xhigh"
+
+    def test_effort_the_family_lacks_is_a_400_naming_the_allowed_ones(self):
+        with pytest.raises(HTTPException) as excinfo:
+            board_spawn.dispatch_effort("max", "agy:gemini-4-neon", "agy:gemini-4-neon")
+        assert excinfo.value.status_code == 400
+        assert "allowed: high, xhigh" in excinfo.value.detail
+
+    def test_unknown_family_is_unknown_model(self, webapp_client):
+        with pytest.raises(HTTPException) as excinfo:
+            board_spawn._agent_and_flags(self._cfg(webapp_client), "agy:gemini-9")
+        assert (excinfo.value.status_code, excinfo.value.detail) == (400, "unknown model: agy:gemini-9")
+
+    def test_not_installed_is_a_400_with_no_fallback(self, webapp_client, monkeypatch):
+        monkeypatch.setattr(board_spawn.agents, "is_installed", lambda _: False)
+        with pytest.raises(HTTPException) as excinfo:
+            board_spawn._agent_and_flags(self._cfg(webapp_client), "agy:gemini-4-neon")
+        assert (excinfo.value.status_code, excinfo.value.detail) == (
+            400, "Antigravity CLI is not installed")
+
+    def test_unreadable_catalog_is_a_400_with_the_reason(self, webapp_client, monkeypatch):
+        monkeypatch.setattr(board_spawn.agy_models, "antigravity_specs", lambda *, refresh=True: {})
+        monkeypatch.setattr(board_spawn.agy_models, "last_error", lambda: "agy models timed out")
+        with pytest.raises(HTTPException) as excinfo:
+            board_spawn._agent_and_flags(self._cfg(webapp_client), "agy:gemini-4-neon")
+        assert excinfo.value.status_code == 400
+        assert "could not be read: agy models timed out" in excinfo.value.detail
+
+    def test_prompt_rides_the_initial_prompt_flag(self):
+        assert board_spawn.prompt_argument("antigravity", "/issue-start 5") == '-i "/issue-start 5"'
+        assert board_spawn.prompt_argument("grok", "/issue-start 5") == '"/issue-start 5"'

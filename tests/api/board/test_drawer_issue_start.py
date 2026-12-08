@@ -700,3 +700,39 @@ class TestGrokAutoSwitch:
         assert _spawn["agent"] == "claude"
         assert body["auto_switch"]["outcome"] == "skipped"
         assert body["auto_switch"]["reason"] == "repo_not_trusted_by_grok"
+
+
+class TestAntigravityDispatch:
+    """``agy:<family>`` starts an unattended Antigravity lane from the issue-start route."""
+
+    _spawn = TestIssueStart._spawn
+
+    @pytest.fixture
+    def _agy(self, webapp_client, monkeypatch):
+        from app.webapp.routers import board as board_router
+        from app.webapp.routers import board_spawn
+        client, _, overrides = webapp_client
+        (overrides["tmp_projects_dir"] / "myrepo").mkdir()
+        monkeypatch.setattr(board_spawn.agents, "is_installed", lambda a: True)
+        monkeypatch.setattr(board_spawn.agy_models, "last_error", lambda: "")
+        monkeypatch.setattr(board_spawn.agy_models, "antigravity_specs", lambda *, refresh=True: {
+            "gemini-4-neon": {"label": "Neon", "efforts": ("high", "xhigh"), "available": True}})
+        monkeypatch.setattr(board_router.session_client, "rename", MagicMock())
+        return client
+
+    def _start(self, client, **extra):
+        return client.post("/api/board/issues/start", json={
+            "repo": "myrepo", "number": 5, "model": "agy:gemini-4-neon", **extra})
+
+    def test_launches_an_unattended_agy_lane_that_runs_issue_start(self, _bypass_gate, _spawn, _agy):
+        resp = self._start(_agy, effort="xhigh")
+        assert resp.status_code == 200 and resp.json()["effort"] == "xhigh"
+        assert _spawn["agent"] == "antigravity"
+        assert _spawn["flags"].startswith(
+            "--model gemini-4-neon --effort xhigh --dangerously-skip-permissions")
+        assert _spawn["flags"].endswith('-i "/issue-start 5"')
+
+    def test_an_unknown_model_or_effort_is_a_400_and_spawns_nothing(self, _bypass_gate, _spawn, _agy):
+        assert self._start(_agy, model="agy:gemini-9").status_code == 400
+        assert self._start(_agy, effort="max").status_code == 400
+        assert "agent" not in _spawn
