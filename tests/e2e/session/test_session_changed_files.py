@@ -13,6 +13,8 @@ against stubbed routes (every path and line synthetic):
 * the rows meet the 44px floor and nothing scrolls sideways at 390px;
 * a long list (past 12) gets a search field over name and folder, with the
   match count and a no-match way back (#2424); a short one has none;
+* the bar's one ⋮ holds Re-read and a type filter (all, new, modified, deleted) that
+  narrows the list with the search field, the summary counting the matches;
 * a long transcript read in part offers Load older: each tap merges the next older
   chunk (a file in two chunks is one row, counts summed) until the start (#2425);
 * no edits, and a session whose transcript can't be read, each get their
@@ -28,6 +30,8 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
+from tests.e2e.fixtures.ui import open_row_menu
 from tests.e2e.fixtures.waits import (
     OVERLAY_OPEN_MS,
     flush_requests,
@@ -159,6 +163,7 @@ def test_changed_files_lists_the_sessions_edits_and_opens_one(
     expect(authed_page.locator("#changesList .chg-group-title")).to_have_count(0)
     expect(authed_page.locator("#changesList .chg-filter")).to_have_count(0)   # a short list needs no search
     assert diffs == []
+    _assert_type_filter_narrows_by_status(authed_page)
 
     fit = stable_read(lambda: authed_page.evaluate(_FIT))
     assert fit["onTop"], f"the panel is not above the session view: {fit}"
@@ -188,6 +193,58 @@ def test_changed_files_lists_the_sessions_edits_and_opens_one(
     _assert_a_slow_read_from_an_earlier_open_is_dropped(authed_page)
 
 
+def _bar_menu(page: Page):
+    page.locator("#changesMore").click()
+    surface(page, "code.changes-bar-menu")
+    return open_row_menu(page)
+
+
+def _reread(page: Page) -> None:
+    _bar_menu(page).locator("[data-item=chg-reread]").click()
+
+
+def _choose_type(page: Page, key: str) -> None:
+    _bar_menu(page).locator(f"[data-item=chg-type-{key}]").click()
+
+
+def _assert_type_filter_narrows_by_status(page: Page) -> None:
+    """The bar menu replaces the refresh icon: Re-read and a single-choice type sit in it.
+    New is A (or U), deleted is D, the rest is modified; the summary counts the matches."""
+    expect(page.locator("#changesMore")).to_have_attribute("aria-label", "More actions")
+    expect(page.locator("#changesRefresh")).to_have_count(0)
+    menu = _bar_menu(page)
+    expect(menu.locator("[data-item=chg-reread]")).to_have_text("Re-read the transcript")
+    expect(menu.locator("[data-item^=chg-type-]")).to_have_text(
+        ["All files", "New only", "Modified only", "Deleted only"])
+    expect(menu.locator("[data-item=chg-type-all]")).to_have_attribute("aria-label", "All files, selected")
+    expect(menu.locator("[data-item=chg-discard-all]")).to_have_count(0)   # a session discards nothing
+    page.keyboard.press("Escape")
+    expect(open_row_menu(page)).to_have_count(0)
+
+    rows = page.locator("#changesList .chg-file:visible")
+    summary = page.locator("#changesList .chg-summary")
+    for key, badge, text in (("new", "A", "1 of 3 files"), ("modified", "M", "1 of 3 files"),
+                             ("deleted", "D", "1 of 3 files")):
+        _choose_type(page, key)
+        expect(rows).to_have_count(1)
+        expect(rows.locator(".chg-badge")).to_have_text(badge)
+        expect(summary).to_contain_text(text)
+        expect(_bar_menu(page).locator(f"[data-item=chg-type-{key}]")).to_have_attribute(
+            "aria-label", re.compile(", selected$"))
+        page.keyboard.press("Escape")
+        expect(open_row_menu(page)).to_have_count(0)
+    _choose_type(page, "all")
+    expect(rows).to_have_count(3)
+    expect(summary).to_have_text(re.compile(r"^3 files · "))
+
+    _choose_type(page, "deleted")                         # Re-read keeps the type
+    _reread(page)
+    expect(rows).to_have_count(1)
+    expect(rows.locator(".chg-badge")).to_have_text("D")
+    _choose_type(page, "all")
+    expect(rows).to_have_count(3)
+
+
 def _serve_files(page: Page, body: dict) -> None:
     pattern = re.compile(r".*/api/claude-code/sessions/" + re.escape(_SID) + r"/changed-files$")
     page.unroute(pattern)
@@ -199,14 +256,14 @@ def _assert_empty_and_unreadable_say_so(page: Page) -> None:
     """No edits, and a transcript that can't be read, each get their own
     sentence after Refresh re-reads — never a blank panel."""
     _serve_files(page, {**_FILES, "files": [], "counts": {"additions": 0, "deletions": 0}})
-    page.locator("#changesRefresh").click()
+    _reread(page)
     state = page.locator("#changesState")
     expect(state).to_have_text("No files changed in this session")
     expect(page.locator("#changesList .chg-file")).to_have_count(0)
 
     _serve_files(page, {"available": False, "reason": "no_transcript", "session_id": _SID,
                         "entries": [], "next_cursor": None, "source": None})
-    page.locator("#changesRefresh").click()
+    _reread(page)
     expect(state).to_have_text("No transcript for this session")
 
 
@@ -227,7 +284,7 @@ def _assert_long_list_filters_by_name_and_folder(page: Page) -> None:
     """A long list gets a search field: name or folder narrows it, the summary counts the
     matches, no match says so with a way back, and Refresh keeps the text."""
     _serve_files(page, _many_files())
-    page.locator("#changesRefresh").click()
+    _reread(page)
 
     rows = page.locator("#changesList .chg-file:visible")
     expect(rows).to_have_count(14)
@@ -261,9 +318,19 @@ def _assert_long_list_filters_by_name_and_folder(page: Page) -> None:
     assert box and box["height"] >= 44, f"the filter field is under the 44px floor: {box}"
 
     field.fill("alpha")                                   # Refresh re-reads and keeps the text
-    page.locator("#changesRefresh").click()
+    _reread(page)
     expect(page.locator("#changesList .chg-filter input")).to_have_value("alpha")
     expect(rows).to_have_count(2)
+
+    _choose_type(page, "modified")                        # the type and the text narrow together
+    expect(rows).to_have_count(2)
+    _choose_type(page, "new")
+    expect(rows).to_have_count(0)
+    expect(page.locator("#changesList .empty-state")).to_contain_text("No files match")
+    page.locator("#changesList .empty-state").get_by_role("button", name="Clear filter").click()
+    expect(rows).to_have_count(14)
+    expect(field).to_have_value("")
+    expect(summary).to_have_text(re.compile(r"^14 files · "))
 
 
 def test_changed_files_opens_for_a_codex_session_with_unnumbered_diffs(
@@ -363,7 +430,7 @@ def _assert_partial_read_loads_older_in_chunks(page: Page, diffs: list) -> None:
 
     page.route(
         re.compile(r".*/api/claude-code/sessions/" + re.escape(_SID) + r"/changed-files(\?.*)?$"), _chunk)
-    page.locator("#changesRefresh").click()
+    _reread(page)
 
     rows = page.locator("#changesList .chg-file")
     older = page.locator("#changesList .chg-older")

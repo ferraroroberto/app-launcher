@@ -81,7 +81,7 @@ def run(page: Page, fetched: dict, files: list) -> None:
     # A refused discard says so and leaves the panel as it was.
     reads = len(fetched["changes"])
     page.locator("#changesMore").click()
-    surface(page, "code.changes-discard-all-menu")
+    surface(page, "code.changes-bar-menu")
     open_row_menu(page).locator("[data-item=chg-discard-tracked]").click()
     expect(page.locator("#confirmDialogTitle")).to_have_text("Discard 2 tracked changes?")
     page.locator("#confirmDialogOk").click()

@@ -30,7 +30,6 @@
 import { els } from '../state.js';
 import { apiFailToast, escapeHtml, jsonApi, sessionRoute, toast, writeClipboard } from '../api.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { emptyStateEl } from '../_vendored/empty-state/empty-state.js';
 import { diffTint, renderHunks } from './diff-view.js';
 import { tintDiffLines } from './syntax-tint.js';
 import { terminalJsonApi } from '../webauthn.js';
@@ -40,8 +39,9 @@ import { previewKind, renderFileView, windowsPath } from './file-view.js';
 import { openTextPreview } from '../lightbox.js';
 import { mergeOlder, olderLine } from './changes-merge.js';
 import { onThePc } from '../chat/transcript-render.js';
-import { attachDiscardAll, closeDiscardMenus, discardRowKebab } from './changes-discard.js';
+import { clearDiscardTarget, discardAllItems, discardRowKebab, setDiscardTarget } from './changes-discard.js';
 import { saveFile } from '../dom-utils.js';
+import { fileFilter, forgetList, narrow, registerList, setSummary, sumCounts, typeItems } from './changes-narrow.js';
 
 // Why a session's Changed files could not be read, in the panel's words.
 const SESSION_REASON = {
@@ -78,13 +78,6 @@ function showState(html) {
 function hideState() {
   els.changesState.hidden = true;
   els.changesState.innerHTML = '';
-}
-
-function counts(add, del) {
-  const parts = [];
-  if (add != null) parts.push('<span class="chg-add">+' + add + '</span>');
-  if (del != null) parts.push('<span class="chg-del">−' + del + '</span>');
-  return parts.join(' ');
 }
 
 function note(text) {
@@ -546,6 +539,7 @@ function fileRow(file) {
   return det;
 }
 
+// A titled section of rows: {wrap, rows, files, heading, name}.
 function group(title, files) {
   const wrap = document.createElement('section');
   wrap.className = 'chg-group';
@@ -553,24 +547,9 @@ function group(title, files) {
   h.className = 'chg-group-title';
   h.textContent = title + ' (' + files.length + ')';
   wrap.appendChild(h);
-  files.forEach(function (f) { wrap.appendChild(fileRow(f)); });
-  return wrap;
-}
-
-// "N files · +a −d · tail"; while a filter narrows it, "M of N files" with the
-// matches' own counts.
-function setSummary(summary, files, c, tail, shown) {
-  const n = files.length;
-  const narrowed = shown && shown.length !== n;
-  const sum = narrowed ? sumCounts(shown) : c;
-  summary.innerHTML = (narrowed ? shown.length + ' of ' + n : n) + (n === 1 ? ' file' : ' files') +
-    ' · ' + counts(sum.additions || 0, sum.deletions || 0) + (tail ? ' · ' + escapeHtml(tail) : '');
-}
-
-function sumCounts(files) {
-  return files.reduce(function (s, f) {
-    return { additions: s.additions + (f.additions || 0), deletions: s.deletions + (f.deletions || 0) };
-  }, { additions: 0, deletions: 0 });
+  const rows = files.map(fileRow);
+  rows.forEach(function (r) { wrap.appendChild(r); });
+  return { wrap: wrap, rows: rows, files: files, heading: h, name: title };
 }
 
 function summaryLine(files, c, tail) {
@@ -578,50 +557,6 @@ function summaryLine(files, c, tail) {
   summary.className = 'chg-summary muted small';
   setSummary(summary, files, c, tail, null);
   return summary;
-}
-
-// A search field over a long session list: a case-folded substring match on
-// the file's whole path, so the name and the folder both count. It narrows the
-// rows already drawn (no request), keeps its text across Refresh and the scope
-// switch, and shows the canonical no-match block with a way back.
-function fileFilter(files, built, summary, c, tail) {
-  const label = document.createElement('label');
-  label.className = 'action-row-filter list-filter chg-filter';
-  label.setAttribute('role', 'search');
-  label.innerHTML = icon('search');
-  const input = document.createElement('input');
-  input.type = 'search';
-  input.dataset.track = 'changes.filter';
-  input.autocomplete = 'off';
-  input.setAttribute('autocapitalize', 'none');
-  input.spellcheck = false;
-  input.placeholder = 'Filter ' + files.length + ' files…';
-  input.setAttribute('aria-label', 'Filter changed files by name or folder');
-  input.value = view.query || '';
-  label.appendChild(input);
-  const none = emptyStateEl('search', 'No files match', {
-    actionLabel: 'Clear filter',
-    onAction: function () { input.value = ''; apply(); input.focus(); },
-  });
-  none.querySelector('.empty-state-action').dataset.track = 'changes.clear-filter';
-  none.hidden = true;
-  built.wrap.after(none);
-  function apply() {
-    const q = input.value.trim().toLowerCase().replace(/\\/g, '/');
-    if (view) view.query = input.value;
-    const shown = [];
-    files.forEach(function (f, i) {
-      const hit = !q || String(f.path).toLowerCase().replace(/\\/g, '/').indexOf(q) !== -1;
-      built.rows[i].hidden = !hit;
-      if (hit) shown.push(f);
-    });
-    built.wrap.hidden = !shown.length;
-    none.hidden = !!shown.length;
-    setSummary(summary, files, c, tail, q ? shown : null);
-  }
-  input.addEventListener('input', apply);
-  apply();
-  return label;
 }
 
 function renderProject(body) {
@@ -635,12 +570,17 @@ function renderProject(body) {
     return;
   }
   hideState();
-  if (view.kind === 'project') attachDiscardAll(els.changesMore, view, body, afterDiscard);
-  list.appendChild(summaryLine(files, body.counts || {}));
+  if (view.kind === 'project') setDiscardTarget(view, body, afterDiscard);
+  const summary = summaryLine(files, body.counts || {});
+  list.appendChild(summary);
   const tracked = files.filter(function (f) { return f.status !== 'U'; });
   const untracked = files.filter(function (f) { return f.status === 'U'; });
-  if (tracked.length) list.appendChild(group('Changes', tracked));
-  if (untracked.length) list.appendChild(group('Untracked', untracked));
+  const groups = [];
+  if (tracked.length) groups.push(group('Changes', tracked));
+  if (untracked.length) groups.push(group('Untracked', untracked));
+  groups.forEach(function (g) { list.appendChild(g.wrap); });
+  registerList(view, files, summary, body.counts || {}, '', groups);
+  narrow();
 }
 
 // "This turn · Whole session", only on a panel opened from a turn's
@@ -697,7 +637,7 @@ function fileList(files) {
   wrap.className = 'chg-group';
   const rows = files.map(fileRow);
   rows.forEach(function (r) { wrap.appendChild(r); });
-  return { wrap: wrap, rows: rows };
+  return { wrap: wrap, rows: rows, files: files };
 }
 
 // The turn's files, from the card that opened the panel: sorted like the
@@ -713,13 +653,16 @@ function renderTurn() {
   const c = files.reduce(function (s, f) {
     return { additions: s.additions + f.additions, deletions: s.deletions + f.deletions };
   }, { additions: 0, deletions: 0 });
-  list.appendChild(summaryLine(files, c, 'this turn'));
+  const summary = summaryLine(files, c, 'this turn');
+  list.appendChild(summary);
   list.appendChild(scopeSwitch());
   if (view.turn.partial) {
     list.insertAdjacentHTML('beforeend', note('Earlier steps of this turn aren’t loaded in Chat'));
   }
   const built = fileList(files);
   list.appendChild(built.wrap);
+  registerList(view, files, summary, c, 'this turn', [built]);
+  narrow();
   showFocus(files, built.rows);
 }
 
@@ -746,9 +689,9 @@ function renderSession(body, refocus) {
   }
   const built = fileList(files);
   list.appendChild(built.wrap);
-  if (files.length > FILTER_ABOVE_ROWS) {
-    built.wrap.before(fileFilter(files, built, summary, body.counts || {}, tail));
-  }
+  registerList(view, files, summary, body.counts || {}, tail, [built]);
+  if (files.length > FILTER_ABOVE_ROWS) built.wrap.before(fileFilter(files.length));
+  narrow();
   if (refocus !== false) showFocus(files, built.rows);
 }
 
@@ -827,18 +770,19 @@ function load() {
   view.session = null;
   view.since = null;
   fileMenu.close();   // the rows are rebuilt below
-  closeDiscardMenus(els.changesMore);   // its ⋮ shows again once a project's files are listed
+  barMenu.close();
+  clearDiscardTarget();   // a project's files can be discarded again once they are listed
+  forgetList();
   els.changesList.innerHTML = '';
   if (view.kind === 'session' && view.scope === 'turn') renderTurn();
   else if (view.kind === 'session') loadSession(seq);
   else loadProject(seq);
 }
 
-function open(next, refreshLabel) {
+function open(next) {
   if (!els.changesOverlay) return;
   view = next;
   els.changesTitle.textContent = next.name;
-  els.changesRefresh.title = refreshLabel;
   els.changesOverlay.hidden = false;
   load();
 }
@@ -846,7 +790,7 @@ function open(next, refreshLabel) {
 // `a`: a Coding-tab app ({id, name}), or a leftover worktree with its own `base`: read-only.
 export function openChanges(a, onDiscard) {
   const base = a.base || '/api/claude-code/changes/' + encodeURIComponent(a.id);
-  open({ kind: a.base ? 'worktree' : 'project', id: a.id, name: a.name, base: base, seq: 0, onDiscard: onDiscard || null }, 'Re-read the working tree');
+  open({ kind: a.base ? 'worktree' : 'project', id: a.id, name: a.name, base: base, seq: 0, onDiscard: onDiscard || null });
 }
 
 // `s` is a session as the list knows it ({session_id, name, project_dir, …}); `title`
@@ -855,21 +799,35 @@ export function openChanges(a, onDiscard) {
 // turn with the scope pair; `focus` is the recorded path to open.
 export function openSessionChanges(s, title, opts) {
   const o = opts || {};
-  open(
-    {
-      kind: 'session', sid: s.session_id, name: 'Changed files · ' + (title || s.name || 'session'), seq: 0,
-      project: s.project_dir || null,
-      turn: o.turn || null, scope: o.turn ? 'turn' : 'session', focus: o.focus || null,
-    },
-    'Re-read the transcript'
-  );
+  open({
+    kind: 'session', sid: s.session_id, name: 'Changed files · ' + (title || s.name || 'session'), seq: 0,
+    project: s.project_dir || null,
+    turn: o.turn || null, scope: o.turn ? 'turn' : 'session', focus: o.focus || null,
+  });
+}
+
+// The bar's ⋮: Re-read, the type filter, and (a project's) the Discard all
+// choices. One controller, wired once in `wireChanges`; each item reads `view`
+// when the menu opens, so it follows the panel on show. The chosen type lives
+// on the view: a new open starts on All files, Re-read keeps it.
+const barMenu = createRowMenu({ className: 'changes-menu' });
+
+function barItems() {
+  const items = [{
+    dataset: { item: 'chg-reread' }, glyph: 'rotate-ccw',
+    label: function () { return view && view.kind === 'session' ? 'Re-read the transcript' : 'Re-read the working tree'; },
+    onTap: function () { load(); },
+  }];
+  return items.concat(typeItems(function () { return view; }), discardAllItems());
 }
 
 export function closeChanges() {
   if (view) view.seq += 1;   // any in-flight response lands nowhere
   view = null;
   fileMenu.close();
-  closeDiscardMenus(els.changesMore);
+  barMenu.close();
+  clearDiscardTarget();
+  forgetList();
   if (!els.changesOverlay) return;
   els.changesOverlay.hidden = true;
   els.changesList.innerHTML = '';
@@ -879,7 +837,7 @@ export function closeChanges() {
 export function wireChanges() {
   if (!els.changesOverlay) return;
   els.changesClose.addEventListener('click', closeChanges);
-  els.changesRefresh.addEventListener('click', function () { load(); });
+  barMenu.attach('bar', els.changesMore, barItems()).dataset.surface = 'code.changes-bar-menu';
   document.addEventListener('keydown', function (ev) {
     if (view && ev.key === 'Escape' && !document.querySelector('dialog[open]')) closeChanges();   // an open sheet's own
   });
