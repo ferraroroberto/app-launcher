@@ -370,7 +370,10 @@ def test_server_catalog_populates_shared_model_selectors(
         _load_board_picker(authed_page)
         _open_projects(authed_page)
 
-        coding = authed_page.locator("#codingModelMenu button[data-value]")
+        # The Antigravity rows depend on this PC's `agy models`, so they are not counted.
+        coding = authed_page.locator(
+            "#codingModelMenu button[data-value^='claude:'], #codingModelMenu button[data-value^='codex:']"
+        )
         expect(coding).to_have_count(7, timeout=5_000)
         expect(
             authed_page.locator("#codingModelMenu [data-value='codex:gpt-6-luna']")
