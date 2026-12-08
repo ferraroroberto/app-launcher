@@ -346,7 +346,9 @@ async def session_image(
     """
     cfg: WebappConfig = request.app.state.webapp_config
     inline = request.query_params.get("inline") in ("1", "true")
+    started = time.perf_counter()
     content = await file.read()
+    received = time.perf_counter()
     try:
         result = await run_on(SESSION_HOST,
             session_client.upload_image,
@@ -359,6 +361,13 @@ async def session_image(
         )
     except session_client.SessionHostError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc))
+    # The read/forward split: a slow attach is either the phone's link (read)
+    # or the hop to the session-host (forward).
+    logger.info(
+        "ℹ️ image upload %s: %d B, read %.0f ms, forward %.0f ms",
+        sid[:8], len(content),
+        (received - started) * 1000, (time.perf_counter() - received) * 1000,
+    )
     await audit_off_loop(
         audit.session_log,
         sid, "image", path=result.get("path"), bytes=len(content), inline=inline,
