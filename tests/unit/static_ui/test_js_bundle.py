@@ -205,3 +205,42 @@ def test_the_app_answers_while_a_slow_bundle_build_is_still_running(monkeypatch:
     thread.join(timeout=10)
     assert app.state.js_bundle is bundle
     assert TestClient(app).get(f"/static/{js_bundle.BUNDLE_DIR}/main.js").status_code == 200
+
+
+def test_concurrent_builds_on_one_cache_root_leave_a_whole_bundle(tmp_path: Path) -> None:
+    """App instances in one process build on their own threads; none may wreck another's build."""
+    static = _tree(tmp_path)
+    for round_no in range(20):
+        cache, errors, start = tmp_path / f"cache-{round_no}", [], threading.Barrier(4)
+        slow = _fake_esbuild([])
+
+        def run(static_dir: Path, out_dir: Path) -> None:
+            slow(static_dir, out_dir)
+            # Hold the output a moment so the other builds overlap this one's.
+            threading.Event().wait(0.01)
+
+        def build() -> None:
+            start.wait(timeout=10)
+            try:
+                build_js_bundle(static, cache, _FLEET, run=run)
+            except Exception as exc:  # noqa: BLE001 - collected and asserted below
+                errors.append(exc)
+
+        threads = [threading.Thread(target=build) for _ in range(4)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=30)
+        assert errors == []
+        assert (cache / bundle_key(_FLEET) / "main.js").is_file()
+
+
+def test_a_cache_folder_marked_complete_without_its_entry_is_rebuilt(tmp_path: Path) -> None:
+    static, cache, calls = _tree(tmp_path), tmp_path / "cache", []
+    broken = cache / bundle_key(_FLEET)
+    broken.mkdir(parents=True)
+    (broken / ".complete").write_text(bundle_key(_FLEET), encoding="utf-8")
+    (broken / "chunk-AAAA.js").write_text("export {};\n", encoding="utf-8")
+    served = build_js_bundle(static, cache, _FLEET, run=_fake_esbuild(calls))
+    assert len(calls) == 1
+    assert "main.js" in served
