@@ -35,7 +35,7 @@ def _mock(page: Page) -> tuple[list, list, dict]:
     but left unanswered in ``route`` for the test to fulfill."""
     store: list = []
     favorite = ["claude"]
-    save: dict = {"hold": False, "route": None}
+    save: dict = {"hold": False, "route": None, "agy_installed": True}
 
     def config(route):
         request = route.request
@@ -54,6 +54,8 @@ def _mock(page: Page) -> tuple[list, list, dict]:
         payload = response.json()
         payload["launch_presets"] = list(store)
         payload["coding_favorite_agent"] = favorite[0]
+        payload.setdefault("model_catalog", {}).setdefault("antigravity", [
+            {"value": "gemini-4-neon", "label": "Gemini 4 Neon", "available": True, "efforts": []}])
         route.fulfill(response=response, body=json.dumps(payload))
 
     page.route("**/api/config", config)
@@ -61,7 +63,8 @@ def _mock(page: Page) -> tuple[list, list, dict]:
         status=200, content_type="application/json",
         body=json.dumps({"agents": [
             {"id": "claude", "label": "Claude Code", "available": True},
-            {"id": "codex", "label": "Codex", "available": True}]})))
+            {"id": "codex", "label": "Codex", "available": True},
+            {"id": "antigravity", "label": "Antigravity CLI", "available": save["agy_installed"]}]})))
     page.route("**/api/apps", lambda route: route.fulfill(
         status=200, content_type="application/json",
         body=json.dumps({"scan_root": "X", "apps": [
@@ -101,6 +104,25 @@ def _add_preset(page: Page, name: str, model: str, effort: str) -> None:
     page.locator("#launchPresetModel").select_option(model)
     page.locator("#launchPresetEffort").select_option(effort)
     page.locator("#launchPresetAdd").click()
+
+
+def _assert_row_tap_follows_the_pick(page: Page, base_url: str, save: dict) -> None:
+    """With Codex the favourite, a row tap launches the agent the picked model belongs to."""
+    # A pick naming another installed agent runs there: the row tap launches
+    # that agent with the pick, never the favourite with its default model.
+    _pick(page, "codingModel", "claude:sonnet")
+    payload = _launch(page, "codex")
+    assert (payload["agent"], payload["model"]) == ("claude", "claude:sonnet")
+    _pick(page, "codingModel", "antigravity:gemini-4-neon")
+    payload = _launch(page, "codex")
+    assert (payload["agent"], payload["model"]) == ("antigravity", "antigravity:gemini-4-neon")
+
+    # No installed agent runs the pick: it reaches the server as picked on the
+    # favourite, which refuses it.
+    save["agy_installed"] = False
+    _open_coding(page, base_url, "codex")
+    payload = _launch(page, "codex")
+    assert (payload["agent"], payload["model"]) == ("codex", "antigravity:gemini-4-neon")
 
 
 def test_presets_are_managed_in_settings_and_launch_with_their_effort(
@@ -183,7 +205,4 @@ def test_presets_are_managed_in_settings_and_launch_with_their_effort(
     payload = _launch(authed_page, "codex")
     assert (payload["model"], payload["effort"], payload["context"]) == ("codex:gpt-6-luna", "high", "extended")
 
-    # A pick naming another agent reaches the server as picked, which refuses
-    # it; the launch never swaps in the tapped agent's default model.
-    _pick(authed_page, "codingModel", "claude:sonnet")
-    assert _launch(authed_page, "codex")["model"] == "claude:sonnet"
+    _assert_row_tap_follows_the_pick(authed_page, base_url, save)
