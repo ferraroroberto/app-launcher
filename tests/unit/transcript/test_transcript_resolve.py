@@ -686,13 +686,13 @@ def test_bridge_id_reads_a_registry_folder_spelled_as_an_alias_of_the_session_fo
 
 def _agy_row(path: Path, sid: str) -> Dict[str, Any]:
     return {"transcript_path": str(path), "agent": "antigravity", "launcher_session_id": sid,
-            "cwd": r"E:\work\project", "updated_at": "2026-12-09T10:00:00Z"}
+            "cwd": _agy_session()["project_dir"], "updated_at": "2026-12-09T10:00:00Z"}
 
 
 def test_antigravity_row_transcript_prefers_the_full_log_and_never_scans(tmp_path: Path):
     from src.session_view import agy_log
 
-    flat = _agy_tree(tmp_path, r"E:\work\project", "595bd0ae-ec7f-41dd-a242-2fe7517ee288", full=False)
+    flat = _agy_tree(tmp_path, _agy_session()["project_dir"], "595bd0ae-ec7f-41dd-a242-2fe7517ee288", full=False)
     # The row names the full log, which is not written: the flat file beside it answers.
     named = flat.with_name("transcript_full.jsonl")
     assert agy_log.antigravity_row_transcript(str(named)) == flat
@@ -712,8 +712,8 @@ def test_two_antigravity_lanes_in_one_folder_each_read_their_own_log(tmp_path: P
     from src.session_view import transcript_locate
 
     monkeypatch.setattr(transcript_locate, "_AGY_ROOT", tmp_path)
-    first = _agy_tree(tmp_path, r"E:\work\project", "595bd0ae-ec7f-41dd-a242-2fe7517ee288")
-    second = _agy_tree(tmp_path, r"E:\work\project", "11111111-ec7f-41dd-a242-2fe7517ee288")
+    first = _agy_tree(tmp_path, _agy_session()["project_dir"], "595bd0ae-ec7f-41dd-a242-2fe7517ee288")
+    second = _agy_tree(tmp_path, _agy_session()["project_dir"], "11111111-ec7f-41dd-a242-2fe7517ee288")
     lane_a = _agy_session(session_id="a")
     lane_b = _agy_session(session_id="b")
     live = [lane_a, lane_b]
