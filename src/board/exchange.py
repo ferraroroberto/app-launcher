@@ -164,18 +164,9 @@ def resolve_exchange(
     into the answer it was meant to qualify.
     """
     agent = str(session.get("agent") or "claude").lower()
-    if agent == "antigravity":
-        # The row names this lane's own conversation log; Claude's reader
-        # would parse it as the wrong grammar.
-        agy = antigravity_last_exchange(
-            transcript_locate.antigravity_row_transcript(native_path)
-        )
-        if agy.get("available"):
-            return agy
-    else:
-        native = last_exchange(native_path)
-        if native.get("available"):
-            return {**native, "source": "native", "reason": None}
+    native = _row_exchange(agent, native_path)
+    if native is not None:
+        return native
 
     title_check: Optional[str] = None
     if not native_path and agent == "claude":
@@ -201,6 +192,22 @@ def resolve_exchange(
 
     reason = _unavailable_reason(fallback, native_path, launcher_capture_path)
     return _with_title_check(unavailable(reason), title_check)
+
+
+def _row_exchange(agent: str, native_path: Any) -> Optional[Dict[str, Any]]:
+    """The exchange from the log a hook row names, ``None`` when it answers nothing.
+
+    Antigravity's log has its own grammar, so Claude's reader is never run on it.
+    """
+    if agent == "antigravity":
+        found = antigravity_last_exchange(
+            transcript_locate.antigravity_row_transcript(native_path)
+        )
+        return found if found.get("available") else None
+    native = last_exchange(native_path)
+    if native.get("available"):
+        return {**native, "source": "native", "reason": None}
+    return None
 
 
 def _scanned_exchange(
