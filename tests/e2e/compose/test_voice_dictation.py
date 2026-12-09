@@ -57,9 +57,10 @@ _MEDIA_MOCK = """
 _STREAMING_MEDIA_MOCK = """
 (() => {
   window.__chunksEmitted = 0;
+  window.__tracksStopped = 0;
   navigator.mediaDevices = navigator.mediaDevices || {};
   navigator.mediaDevices.getUserMedia = async () => ({
-    getTracks: () => [{ stop: () => {} }],
+    getTracks: () => [{ stop: () => { window.__tracksStopped++; } }],
   });
 """ + RECORDER_BASE_JS + """  class StreamingRecorder extends FakeRecorder {
     _emit() {
@@ -300,8 +301,15 @@ def test_single_shot_fallback_when_no_session(
     #3005: so does a take stopped before its session opens. Recording no
     longer waits for the session, so the second take stops while the create
     is still unanswered: the session is dropped and the take goes up whole,
-    every chunk recorded, in one upload."""
+    every chunk recorded, in one upload.
+
+    The shared recorder (#3017) starts each take on the first tap, at the mic
+    grant and nothing else: the take's own timing line has no gap between its
+    `mic` and `recording` steps while the create is unanswered, and the mic is
+    released after every stop."""
     sid = launched_pty_session
+    lines: list[str] = []
+    authed_page.on("console", lambda m: lines.append(m.text) if m.type == "info" else None)
     authed_page.add_init_script(_STREAMING_MEDIA_MOCK)
     authed_page.add_init_script(_UPLOAD_CAPTURE)
     # The first create fails → fall back to /api/transcribe; the second is held.
@@ -346,6 +354,12 @@ def test_single_shot_fallback_when_no_session(
     expect(record).not_to_have_class(re.compile(r"\brecording\b"))
     emitted = authed_page.evaluate("window.__chunksEmitted")
     assert authed_page.evaluate("window.__uploaded") == "".join(f"chunk-{n}" for n in range(first, emitted))
+    assert authed_page.evaluate("window.__tracksStopped") == 2, "the mic was not released after each stop"
+    timing = [t for t in lines if t.startswith("[dictation] timing from tap:")][-1]
+    print("TIMING " + timing)
+    marks = {n.strip(): int(ms) for n, ms in re.findall(r"([a-z ]+) (\d+) ms", timing)}
+    assert marks["recording"] - marks["mic"] < 100, f"the recorder start waited on something: {timing}"
+    assert "still opening at the stop, single upload" in timing, timing
 
 
 def test_mic_shows_arming_then_recording_and_ignores_taps_meanwhile(
