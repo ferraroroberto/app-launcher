@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from typing import Any, Dict
 
-from src.clients import _loopback_http
+from src.clients import _loopback_http, llm
 
 _TIMEOUT = 5.0
 
@@ -29,7 +29,7 @@ def fetch(base_url: str, first: str, last: str, *, refresh: bool = False) -> Dic
         params["refresh"] = "true"
     body = _loopback_http.request(
         "GET", history_url(base_url), error=HubTokenHistoryError, service="local-llm-hub",
-        timeout=_TIMEOUT, allow_empty=False, params=params,
+        timeout=_TIMEOUT, allow_empty=False, params=params, headers=llm.client_headers("token-history"),
     )
     if not isinstance(body, dict) or not isinstance(body.get("days"), list) or not isinstance(body.get("cache"), dict):
         raise HubTokenHistoryError("local-llm-hub answered the token history with an unknown shape", status=502)

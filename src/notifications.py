@@ -204,6 +204,7 @@ def summarise_failure(
         summary = llm_client.summarize(
             hub.url,
             snippet,
+            feature="failure-summary",
             system_prompt=_FAILURE_SUMMARY_SYSTEM_PROMPT,
             max_tokens=_FAILURE_SUMMARY_MAX_TOKENS,
             timeout=LOCAL_LLM_TIMEOUT_SECONDS,

@@ -24,7 +24,7 @@ from typing import Any, Dict, Optional
 
 import requests  # noqa: F401 -- tests reach requests.* through this module
 
-from src.clients import _loopback_http
+from src.clients import _loopback_http, llm
 
 logger = logging.getLogger(__name__)
 
@@ -54,7 +54,7 @@ def health(base_url: str) -> bool:
     url = f"{base_url.rstrip('/')}/health"
     body = _loopback_http.request(
         "GET", url, error=TtsError, service="local-llm-hub",
-        timeout=_HEALTH_TIMEOUT, allow_empty=True,
+        timeout=_HEALTH_TIMEOUT, allow_empty=True, headers=llm.client_headers("tts-health"),
     )
     return bool(isinstance(body, dict) and body.get("status") == "ok")
 

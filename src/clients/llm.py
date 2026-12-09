@@ -16,7 +16,9 @@ router runs on the service-calls pool.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Optional
+import threading
+import time
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from src.clients import _loopback_http
 
@@ -45,8 +47,109 @@ SUMMARY_SYSTEM_PROMPT = (
 _SUMMARIZE_TIMEOUT = 60.0
 
 
+# Names this app to the hub on every call, so the hub's request log can say who
+# sent what: ``app-launcher/<feature>``.
+CLIENT_ID_HEADER = "X-Client-Id"
+_APP_ID = "app-launcher"
+
+# The model list is read at most this often per hub; a failed read is never cached.
+_MODELS_TTL = 60.0
+_MODELS_TIMEOUT = 5.0
+# A backend that only transcribes audio: its names are not chat models.
+_NON_CHAT_BACKENDS = frozenset({"whisper"})
+
+
 class LlmError(_loopback_http.LoopbackError):
     """Raised when the local-llm-hub chat endpoint is unreachable or errors."""
+
+
+class LlmSkipped(LlmError):
+    """No request was sent: the hub serves no model this feature can use."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, status=424)
+
+
+def client_headers(feature: str) -> Dict[str, str]:
+    """The caller identity the hub logs for ``feature``."""
+    return {CLIENT_ID_HEADER: f"{_APP_ID}/{feature}"}
+
+
+_noted_lock = threading.Lock()
+_noted: Set[Tuple[str, str]] = set()
+
+
+def _log_once(feature: str, message: str) -> None:
+    """Warn the first time ``feature`` meets ``message``; later repeats are debug lines."""
+    with _noted_lock:
+        first = (feature, message) not in _noted
+        _noted.add((feature, message))
+    logger.log(logging.WARNING if first else logging.DEBUG, "⚠️ hub client %s: %s", feature, message)
+
+
+def _models_url(base_url: str) -> str:
+    return f"{base_url.rstrip('/')}/v1/models"
+
+
+_models_lock = threading.Lock()
+_models_cache: Dict[str, Tuple[float, Optional[List[str]]]] = {}
+
+
+def served_chat_models(base_url: str, feature: str, *, now: Optional[float] = None) -> Optional[List[str]]:
+    """The chat model ids the hub lists, in its order; ``None`` when it gave no usable list.
+
+    ``None`` is *not confirmed*, not "none served": the caller then sends its
+    model as before. Raises :class:`LlmError` (503) when the hub is unreachable.
+    """
+    stamp = time.monotonic() if now is None else now
+    with _models_lock:
+        hit = _models_cache.get(base_url)
+    if hit is not None and stamp - hit[0] < _MODELS_TTL:
+        return hit[1]
+    try:
+        body = _loopback_http.request(
+            "GET", _models_url(base_url), error=LlmError, service="local-llm-hub", timeout=_MODELS_TIMEOUT,
+            headers=client_headers(feature),
+        )
+    except LlmError as exc:
+        if exc.status == 503:
+            raise
+        # The hub answered but has no model list to read (an HTTP error): not confirmed.
+        logger.debug("hub model list unreadable (HTTP %s): %s", exc.status, exc)
+        return None
+    rows = body.get("data") if isinstance(body, dict) else None
+    ids: Optional[List[str]] = None
+    if isinstance(rows, list) and rows:
+        ids = [
+            str(r["id"]) for r in rows
+            if isinstance(r, dict) and r.get("id") and str(r.get("backend") or "") not in _NON_CHAT_BACKENDS
+        ]
+    with _models_lock:
+        _models_cache[base_url] = (stamp, ids)
+    return ids
+
+
+def choose_model(base_url: str, feature: str, *, preferred: str = DEFAULT_MODEL, need_images: bool = False) -> str:
+    """The model ``feature`` sends: ``preferred``, else any served chat model.
+
+    ``need_images`` allows only ``preferred`` (the one id known to read images).
+    Raises :class:`LlmSkipped`, after one warning naming the feature, when
+    nothing served fits. A hub that lists no usable models gets ``preferred`` as before.
+    """
+    served = served_chat_models(base_url, feature)
+    if served is None or preferred in served:
+        return preferred
+    if need_images or not served:
+        reason = f"the hub serves no model for it (wants {preferred!r}; serves {', '.join(served) or 'no chat model'})"
+        _log_once(feature, f"call skipped, {reason}")
+        raise LlmSkipped(reason)
+    return served[0]
+
+
+def _note_refusal(feature: str, exc: LlmError) -> None:
+    """Log a 400/404 answer with the hub's reason once per feature (a bad model id lands here)."""
+    if exc.status in (400, 404):
+        _log_once(feature, f"the hub refused the call (HTTP {exc.status}): {exc}")
 
 
 def chat_url(base_url: str) -> str:
@@ -111,32 +214,43 @@ def summarize(
     text: str,
     model: Optional[str] = None,
     *,
+    feature: str,
     system_prompt: Optional[str] = None,
     max_tokens: Optional[int] = None,
     timeout: float = _SUMMARIZE_TIMEOUT,
 ) -> str:
     """Return a short response from the hub about ``text``.
 
+    ``feature`` names the caller to the hub. ``model`` defaults to Haiku when
+    the hub serves it, else a served chat model (see :func:`choose_model`).
+
     Defaults to the driving-mode reply summary (Coding tab read-aloud).
     ``system_prompt``/``max_tokens``/``timeout`` let a caller
     ask a different question through this same hub client — see
     :func:`build_summary_payload`.
 
-    Raises :class:`LlmError` (status 503) when the hub is unreachable, the
+    Raises :class:`LlmSkipped` when the hub serves nothing fitting,
+    :class:`LlmError` (status 503) when the hub is unreachable, the
     upstream status when it answers ``>= 400``, or 502 when it returns an
     unparseable / empty completion.
     """
-    body = _loopback_http.request(
-        "POST",
-        chat_url(base_url),
-        error=LlmError,
-        service="local-llm-hub",
-        timeout=timeout,
-        json=build_summary_payload(
-            text, model=model, system_prompt=system_prompt, max_tokens=max_tokens
-        ),
-        allow_empty=False,
-    )
+    chosen = model or choose_model(base_url, feature)
+    try:
+        body = _loopback_http.request(
+            "POST",
+            chat_url(base_url),
+            error=LlmError,
+            service="local-llm-hub",
+            timeout=timeout,
+            json=build_summary_payload(
+                text, model=chosen, system_prompt=system_prompt, max_tokens=max_tokens
+            ),
+            headers=client_headers(feature),
+            allow_empty=False,
+        )
+    except LlmError as exc:
+        _note_refusal(feature, exc)
+        raise
     summary = _extract_content(body)
     if not summary:
         raise LlmError("local-llm-hub returned an empty summary")
@@ -155,6 +269,7 @@ def ask_with_images(
     text: str,
     png_images: List[str],
     *,
+    feature: str,
     max_tokens: int,
     timeout: float,
 ) -> str:
@@ -163,27 +278,34 @@ def ask_with_images(
     The hub reads images only on its Anthropic-shape ``/v1/messages`` route
     (the OpenAI shape drops ``image_url`` parts on the way to Claude), so this
     call takes that route. ``png_images`` are base64 PNG payloads, without a
-    ``data:`` prefix. Raises :class:`LlmError` as :func:`summarize` does.
+    ``data:`` prefix. ``model`` is the image-reading id the hub must serve, else
+    :class:`LlmSkipped`. Raises :class:`LlmError` as :func:`summarize` does.
     """
+    model = choose_model(base_url, feature, preferred=model, need_images=True)
     content: List[Dict[str, Any]] = [
         {"type": "image", "source": {"type": "base64", "media_type": "image/png", "data": data}}
         for data in png_images
     ]
     content.append({"type": "text", "text": text})
-    body = _loopback_http.request(
-        "POST",
-        messages_url(base_url),
-        error=LlmError,
-        service="local-llm-hub",
-        timeout=timeout,
-        json={
-            "model": model,
-            "max_tokens": max_tokens,
-            "system": system_prompt,
-            "messages": [{"role": "user", "content": content}],
-        },
-        allow_empty=False,
-    )
+    try:
+        body = _loopback_http.request(
+            "POST",
+            messages_url(base_url),
+            error=LlmError,
+            service="local-llm-hub",
+            timeout=timeout,
+            json={
+                "model": model,
+                "max_tokens": max_tokens,
+                "system": system_prompt,
+                "messages": [{"role": "user", "content": content}],
+            },
+            headers=client_headers(feature),
+            allow_empty=False,
+        )
+    except LlmError as exc:
+        _note_refusal(feature, exc)
+        raise
     blocks = body.get("content") if isinstance(body, dict) else None
     reply = " ".join(
         str(b.get("text") or "") for b in blocks or [] if isinstance(b, dict) and b.get("type") == "text"

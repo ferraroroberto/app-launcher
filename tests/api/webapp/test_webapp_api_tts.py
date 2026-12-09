@@ -155,13 +155,18 @@ class TestTtsSpeak:
                 captured["method"] = method
                 captured["url"] = url
                 captured["json"] = kwargs.get("json")
+                captured["headers"] = kwargs.get("headers")
                 return _FakeStream()
 
         monkeypatch.setattr(voice_ocr_tts_router.httpx, "AsyncClient", _FakeClient)
         return captured
 
     def test_streams_pcm_with_orpheus_payload(self, webapp_client, monkeypatch):
-        client, _, _ = webapp_client
+        client, _, overrides = webapp_client
+        # The router's llm client is a mock; the header builder is the real one.
+        from src.clients import llm as real_llm
+
+        overrides["llm"].client_headers.side_effect = real_llm.client_headers
         captured = self._mock_httpx(monkeypatch, pcm=b"\xc2\xff\xc0\xff", sample_rate="24000")
         with client.stream("POST", "/api/tts/speak", json={"text": "ship it"}) as resp:
             assert resp.status_code == 200
@@ -178,6 +183,7 @@ class TestTtsSpeak:
         assert captured["json"]["input"] == "ship it"
         assert captured["json"]["response_format"] == "pcm"
         assert captured["json"]["stream_format"] == "audio"
+        assert captured["headers"] == {"X-Client-Id": "app-launcher/tts-speak"}
 
     def test_voice_forwarded(self, webapp_client, monkeypatch):
         client, _, _ = webapp_client
