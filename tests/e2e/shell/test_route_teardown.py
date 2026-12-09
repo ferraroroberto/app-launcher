@@ -1,4 +1,4 @@
-"""A route handler still running when its context closes fails nobody else's setup.
+"""A ``route.fetch()`` handler outlives a closing context and a reset connection.
 
 A ``route.fetch()`` handler (the ``/api/config`` overlay and the like) can be
 mid-flight when its test ends. Closing the context disposes the response it is
@@ -10,10 +10,12 @@ has closed, so the ordering is forced instead of left to box load.
 
 from __future__ import annotations
 
+import socketserver
+import threading
 import time
 
 import pytest
-from playwright.sync_api import Browser, BrowserContext, Error
+from playwright.sync_api import Browser, BrowserContext, Error, Page
 
 from tests.e2e.fixtures.routes import fulfill_edited_json
 from tests.e2e.fixtures.waits import wait_until
@@ -33,8 +35,8 @@ class _HeldRoute:
         self._pump = pump
         self._held = held
 
-    def fetch(self):
-        resp = self._route.fetch()
+    def fetch(self, **kwargs):
+        resp = self._route.fetch(**kwargs)
         self._held.append(True)
         deadline = time.monotonic() + _HOLD_LIMIT_S
         while not self._release and time.monotonic() < deadline:
@@ -46,7 +48,41 @@ class _HeldRoute:
         return getattr(self._route, name)
 
 
-def test_a_handler_mid_fetch_at_close_does_not_fail_the_next_api_call(
+class _ResetOnce(socketserver.ThreadingTCPServer):
+    """Drops its first connection unanswered, then serves a JSON body."""
+
+    daemon_threads = True
+    seen = 0
+
+    def __init__(self) -> None:
+        super().__init__(("127.0.0.1", 0), _ResetOnceHandler)
+
+
+class _ResetOnceHandler(socketserver.BaseRequestHandler):
+    def handle(self) -> None:
+        self.request.recv(65536)
+        self.server.seen += 1
+        if self.server.seen > 1:
+            self.request.sendall(
+                b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+                b"Content-Length: 2\r\nConnection: close\r\n\r\n{}"
+            )
+
+
+def _leg_a_reset_connection_still_answers_the_page(page: Page) -> None:
+    with _ResetOnce() as server:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        try:
+            url = f"http://127.0.0.1:{server.server_address[1]}/"
+            page.route(url, lambda route: fulfill_edited_json(
+                route, lambda body: body.update(edited=True)))
+            assert page.goto(url).json() == {"edited": True}
+            assert server.seen == 2
+        finally:
+            server.shutdown()
+
+
+def test_a_route_fetch_handler_survives_a_reset_connection_and_a_close(
     browser: Browser, browser_context_args: dict, base_url: str
 ) -> None:
     context = browser.new_context(**browser_context_args)
@@ -55,6 +91,7 @@ def test_a_handler_mid_fetch_at_close_does_not_fail_the_next_api_call(
     later = browser.new_context(**browser_context_args)
     try:
         page = context.new_page()
+        _leg_a_reset_connection_still_answers_the_page(page)
         page.goto(base_url, wait_until="domcontentloaded")
         held: list = []
         torn_down: list = []

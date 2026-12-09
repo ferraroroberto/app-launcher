@@ -23,9 +23,14 @@ def fulfill_edited_json(route: Route, edit: Callable[[Any], None]) -> None:
     next API call on the connection, which is the following test's fixture
     setup, far from the handler that caused it. The page is going away, so a
     handler that finds it so just stops; any other failure still raises.
+
+    The fetch is retried on a connection reset, which reusing a socket the
+    server is just closing gives: a handler that raises there leaves the page's
+    request unanswered, and a poll awaiting it never reads again. For reads
+    only, since a retried write could be applied twice.
     """
     try:
-        resp = route.fetch()
+        resp = route.fetch(max_retries=2)
         body = resp.json()
         edit(body)
         route.fulfill(response=resp, json=body)
