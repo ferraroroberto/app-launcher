@@ -2,9 +2,10 @@
 
 A source reads conversation captures for the tab. The app registers each one
 under a name (``"index"``: the Claude/Codex captures the fleet's shared parser
-reads) and a tab opens the one it wants with :func:`open_source`. A harness with
-no source yet (Copilot) is registered when its source exists; an unknown name is
-an error that lists the known ones, never a silent empty history.
+reads; ``"copilot"``: :mod:`src.skill_repo.copilot_history`) and a tab opens the
+one it wants with :func:`open_source`. A harness with no source yet is
+registered when its source exists; an unknown name is an error that lists the
+known ones, never a silent empty history.
 """
 
 from __future__ import annotations

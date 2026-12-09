@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any, Optional
 
 from src.runtime_data import runtime_data_dir
+from src.skill_repo import copilot_history  # noqa: F401  (registers the "copilot" source)
 from src.skill_repo.history import HistorySource, open_source, register_source
 from src.subprocess_flags import NO_WINDOW
 
