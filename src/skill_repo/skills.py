@@ -127,14 +127,16 @@ def scan_skills(checkout: Path, subdirs: SkillSubdirs = (CLAUDE_SKILLS,)) -> Lis
         folders.update(s.id.casefold() for s in found)
         commands.update(s.command.casefold() for s in found)
         results.extend(found)
-    results.sort(key=lambda s: s.name.lower())
+    # Folder id breaks a display-name tie so the order never rests on the listing.
+    results.sort(key=lambda s: (s.name.lower(), s.id))
     return results
 
 
 def _scan_root(skills_root: Path) -> List[Skill]:
-    """The skills directly under one skills root, unsorted."""
+    """The skills directly under one skills root, in folder-name order."""
     results: List[Skill] = []
-    for child in skills_root.iterdir():
+    # iterdir() order is the filesystem's (sorted on NTFS, arbitrary on APFS).
+    for child in sorted(skills_root.iterdir(), key=lambda p: p.name):
         try:
             if not child.is_dir():
                 continue

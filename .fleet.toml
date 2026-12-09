@@ -152,7 +152,7 @@ tray_lifecycle = { src = "scripts/tray_lifecycle.ps1", sha = "af465ff6e291e033f2
 # digest in the same PR, and name which consumers must re-vendor.
 [provides.skill_repo]
 path      = "src/skill_repo"
-digest    = "3dc8677c6794e6accbc59153deb4358a3bceba836a0d6175f7a1db78dccbdeaf"
+digest    = "ba8a224b77aa5dd2883b20739de0a3e3129c2681bca3b8d0d26f26ac97435f01"
 consumers = ["app-launcher-lite"]
 
 # ---------------------------------------------------------------------------
