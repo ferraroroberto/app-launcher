@@ -14,9 +14,9 @@ import logging
 import threading
 import time
 from collections import deque
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
-from src.agents import supports_type_ahead
+from src.agents import enqueue_key_for, supports_type_ahead
 from src.session_host_input import (
     BULK_POLL_S,
     INPUT_DEFER_FAILED,
@@ -29,6 +29,7 @@ from src.session_host_input import (
     INPUT_UNVERIFIED,
     InputOutcome,
     InputProtocol,
+    _normalize_echo,
     attach_converting,
     chip_visible,
 )
@@ -137,12 +138,24 @@ _TYPEAHEAD_LIVE_MS = 1000
 _QUEUED_MARKERS = ("queuedmessages", "tosendnow")
 _TYPEAHEAD_CONFIRM_MS = 10000
 
-# What released the deferred watcher's Enter: a quiet window, the
-# idle-with-background-agents screen, or a running turn on a
-# type-ahead agent. The last two confirm their CR afterwards.
+# Enqueue key. Copilot CLI queues the composer text as the next prompt on
+# Ctrl+Q (``Agent.enqueue_key``) and says so on its status row while a turn
+# runs and the composer holds text. The row is read off the screen mirror, not
+# the output stream: a differential renderer paints it once, when the text
+# lands, and never again. A probe on 1.0.121 (2026-12-06) saw it within a
+# second of a mid-turn paste, and after the key a "Queued (1)" block listing
+# the text with the composer empty. Normalized (see _normalize_echo).
+_ENQUEUE_OFFER_MARKER = "ctrl+qenqueue"
+_ENQUEUE_QUEUED_MARKERS = ("queued(",)
+
+# What released the deferred watcher's key: a quiet window, the
+# idle-with-background-agents screen, a running turn on a type-ahead agent, or
+# the enqueue offer on an agent with an enqueue key. All but the first confirm
+# their key afterwards.
 _DEFER_MODE_QUIET = "quiet"
 _DEFER_MODE_BG = "bg_waiting"
 _DEFER_MODE_TYPEAHEAD = "type_ahead"
+_DEFER_MODE_ENQUEUE = "enqueue"
 
 
 class DeferredSubmit(InputProtocol):
@@ -309,27 +322,27 @@ class DeferredSubmit(InputProtocol):
     ) -> Optional["InputOutcome"]:
         """Press Enter once the agent can take it — or don't.
 
-        This is the API's version of what a human does with a stranded
-        ``[Pasted text #N]`` chip: check the message is still sitting there
-        unsent, and press Enter once. It never resends the text (see
-        ``_DEFER_QUIET_MS``'s note).
+        The API's version of what a human does with a stranded ``[Pasted text
+        #N]`` chip: check the message is still sitting there unsent, press
+        Enter once, never resend the text (see ``_DEFER_QUIET_MS``'s note).
 
         When to press, the first of:
 
-        - **The agent's turn is running and it takes type-ahead**: a
-          main-turn spinner painted within ``_TYPEAHEAD_LIVE_MS`` on an agent
-          whose ``type_ahead`` was probed. Enter goes in now and the agent
-          queues the message; the CR is confirmed afterwards by the queued
-          markers (:meth:`_confirm_typeahead_submit`).
+        - **The turn is running on a type-ahead agent**: a main-turn spinner
+          painted within ``_TYPEAHEAD_LIVE_MS`` on an agent whose
+          ``type_ahead`` was probed. Enter goes in now, confirmed by the
+          queued markers (:meth:`_confirm_typeahead_submit`).
+        - **The agent offers its enqueue key** (``Agent.enqueue_key``): its
+          status row reads "ctrl+q enqueue" now. The key goes in instead of
+          Enter, confirmed by the queued block as above.
         - **A real quiet window** (``_DEFER_QUIET_MS``), inside
-          ``_DEFER_CAP_MS``. A working agent repaints far more often than
-          that, so quiet means its turn is genuinely over.
+          ``_DEFER_CAP_MS``: a working agent repaints far more often, so
+          quiet means its turn is genuinely over.
         - **Idle at its prompt with background agents running**
-          (``_bg_waiting``), a state whose agent rows repaint every second
-          forever. Its CR is confirmed afterwards too: the main turn has to
-          start (:meth:`_confirm_bg_submit`).
+          (``_bg_waiting``), whose agent rows repaint every second forever;
+          confirmed by the main turn starting (:meth:`_confirm_bg_submit`).
 
-        An image still being converted holds all three. Then two things have
+        An image still being converted holds all of them. Then two things have
         to hold before the CR is written, and either failing means *nothing*
         is written — the steer stays stranded and honestly reported:
 
@@ -346,9 +359,8 @@ class DeferredSubmit(InputProtocol):
            a bare CR into a permission or AskUserQuestion modal picks an
            option instead of submitting.
 
-        Returns ``None`` when a newer write superseded this watcher; the
-        caller then leaves ``last_input`` alone, since it now describes that
-        newer write.
+        Returns ``None`` when a newer write superseded this watcher: the
+        caller leaves ``last_input``, which now describes that write.
         """
         started_at = time.time()
         # Seeded with the pre-write mark so an agent that settles almost
@@ -392,7 +404,7 @@ class DeferredSubmit(InputProtocol):
     def _await_submit_moment(
         self, seq: int, mark: int, started_at: float, frames: "deque[int]"
     ) -> "str | InputOutcome | None":
-        """Poll until one of :meth:`_await_deferred_submit`'s three release
+        """Poll until one of :meth:`_await_deferred_submit`'s release
         conditions holds and return its ``_DEFER_MODE_*``, sampling
         ``_output_total`` into ``frames`` on every poll. An ``InputOutcome``
         when the watcher ends without pressing (the session exited, or
@@ -402,6 +414,7 @@ class DeferredSubmit(InputProtocol):
         quiet_s = _DEFER_QUIET_MS / 1000
         live_s = _TYPEAHEAD_LIVE_MS / 1000
         type_ahead = supports_type_ahead(self.agent)
+        enqueue = bool(enqueue_key_for(self.agent))
         while True:
             if self._defer_seq != seq:
                 return None
@@ -420,6 +433,12 @@ class DeferredSubmit(InputProtocol):
                 and not attach_converting(self._normalized_since(mark))
             ):
                 return _DEFER_MODE_TYPEAHEAD
+            if (
+                enqueue
+                and self._enqueue_offered()
+                and not attach_converting(self._normalized_since(mark))
+            ):
+                return _DEFER_MODE_ENQUEUE
             last_out = self._last_output_at
             if last_out and (now - last_out) >= quiet_s:
                 return _DEFER_MODE_QUIET
@@ -435,6 +454,12 @@ class DeferredSubmit(InputProtocol):
                 )
             frames.append(self._output_total)
             time.sleep(_DEFER_POLL_S)
+
+    def _enqueue_offered(self) -> bool:
+        """Does the agent's status row offer its enqueue key right now? Read
+        off the screen mirror, which holds the current frame."""
+        vt = self._vt
+        return vt is not None and _ENQUEUE_OFFER_MARKER in _normalize_echo(vt.screen_text())
 
     def _refuse_before_fire(
         self,
@@ -494,6 +519,11 @@ class DeferredSubmit(InputProtocol):
                 f"⌨️ PTY {sid} agent mid-turn — pressing Enter for it to "
                 f"queue (waited {waited_ms}ms, composer {composer})"
             )
+        elif mode == _DEFER_MODE_ENQUEUE:
+            logger.info(
+                f"⌨️ PTY {sid} agent offers its enqueue key — pressing it to "
+                f"queue the message (waited {waited_ms}ms, composer {composer})"
+            )
         return None
 
     def _confirm_deferred_cr(
@@ -507,6 +537,10 @@ class DeferredSubmit(InputProtocol):
                 return self._confirm_bg_submit(seq, cr_mark, waited_ms)
             if mode == _DEFER_MODE_TYPEAHEAD:
                 return self._confirm_typeahead_submit(seq, cr_mark, waited_ms)
+            if mode == _DEFER_MODE_ENQUEUE:
+                return self._confirm_typeahead_submit(
+                    seq, cr_mark, waited_ms, _ENQUEUE_QUEUED_MARKERS
+                )
         except Exception as exc:  # noqa: BLE001 — the CR is in; say so
             logger.info(
                 f"❔ PTY {self.session_id[:8]} deferred submit confirmation "
@@ -529,12 +563,17 @@ class DeferredSubmit(InputProtocol):
         )
 
     def _confirm_typeahead_submit(
-        self, seq: int, cr_mark: int, waited_ms: int
+        self,
+        seq: int,
+        cr_mark: int,
+        waited_ms: int,
+        markers: Tuple[str, ...] = _QUEUED_MARKERS,
     ) -> Optional["InputOutcome"]:
-        """Did the agent queue the message a mid-turn Enter sent?
+        """Did the agent queue the message a mid-turn Enter (or its enqueue
+        key) sent?
 
-        Confirmed by a queued-state marker (``_QUEUED_MARKERS``) painted after
-        the CR, within ``_TYPEAHEAD_CONFIRM_MS``. Without one the outcome is
+        Confirmed by a queued-state marker (``markers``) painted after
+        the key, within ``_TYPEAHEAD_CONFIRM_MS``. Without one the outcome is
         unverified with the submit unconfirmed, never ``ok``: a CR the agent
         absorbed as a newline would look exactly like that, and pressing
         again is the operator's call, not the watcher's. Runs outside
@@ -545,7 +584,11 @@ class DeferredSubmit(InputProtocol):
             if self._defer_seq != seq:
                 return None
             normalized = self._normalized_since(cr_mark)
-            if any(marker in normalized for marker in _QUEUED_MARKERS):
+            if any(marker in normalized for marker in markers):
+                if markers is _ENQUEUE_QUEUED_MARKERS and self._composer is not None:
+                    # The key emptied the composer, which the tracker reads
+                    # as an unknown control key.
+                    self._composer.mark_empty()
                 return InputOutcome(
                     reason=INPUT_OK,
                     ingested=True,
