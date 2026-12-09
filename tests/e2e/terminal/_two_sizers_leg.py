@@ -150,6 +150,68 @@ def _switching_devices(phone: Page, desktop: Page, grid: dict, pc_grid: dict) ->
     )
 
 
+# At the tail: xterm shows its last row, and the scroll area it keeps for the
+# scrollbar spans the whole buffer and sits at its end. A scroll area sized
+# while the box was short stays short when the box grows back, so a touch on it
+# would jump the view up the buffer.
+_AT_TAIL = """() => {
+  const t = window.__xterm, b = t.buffer.active;
+  const vp = document.querySelector('#terminalHost .xterm-viewport');
+  const cell = document.querySelector('#terminalHost .xterm-screen')
+    .getBoundingClientRect().height / t.rows;
+  return b.viewportY >= b.baseY
+    && vp.scrollTop + vp.clientHeight >= vp.scrollHeight - 1
+    && vp.scrollHeight - vp.clientHeight >= (b.baseY - 2) * cell;
+}"""
+
+_POSITION = """() => {
+  const b = window.__xterm.buffer.active;
+  const vp = document.querySelector('#terminalHost .xterm-viewport');
+  return {
+    viewportY: b.viewportY, baseY: b.baseY,
+    scrollTop: vp.scrollTop, scrollHeight: vp.scrollHeight, clientHeight: vp.clientHeight,
+  };
+}"""
+
+
+def _short_box_round_trip(page: Page, short: dict, full: dict, what: str) -> None:
+    """The box shrinks, the pane goes to Chat and back, then the box grows back."""
+    sent = page.evaluate(_SENT)
+    page.set_viewport_size(short)
+    page.locator("#sessionModeChat").click()
+    page.locator("#sessionModeTerminal").click()
+    page.set_viewport_size(full)
+    _two_reads(page)
+    assert page.evaluate(_SENT) == sent, f"{what} resized the PTY"
+
+
+def _expect_tail(page: Page, what: str) -> None:
+    try:
+        page.wait_for_function(_AT_TAIL, timeout=3000)
+    except Error:
+        pytest.fail(f"{what}: left off the tail {page.evaluate(_POSITION)}")
+
+
+def _leg_stays_at_the_tail_through_a_pane_switch(page: Page) -> None:
+    """A full-screen terminal shown again in a short box only pans. When the box
+    grows back a view at the tail is still at it, and one scrolled up stays."""
+    full = dict(page.viewport_size)
+    landscape = {"width": full["height"], "height": full["width"]}
+    keyboard = {"width": full["width"], "height": 480}
+    for short, what in ((landscape, "landscape"), (keyboard, "keyboard")):
+        page.evaluate("window.__xterm.scrollToBottom()")
+        _expect_tail(page, f"{what}: before")
+        _short_box_round_trip(page, short, full, what)
+        _expect_tail(page, f"{what}, Chat, Terminal")
+
+        page.evaluate("window.__xterm.scrollToTop()")
+        _short_box_round_trip(page, short, full, what)
+        pos = page.evaluate(_POSITION)
+        assert 0 == pos["viewportY"] < pos["baseY"], (
+            f"{what}: a view scrolled up was moved to {pos}"
+        )
+
+
 def leg_phone_terminal_survives_a_pc_browser_joining(
     page: Page, browser: Browser, base_url: str, sid: str
 ) -> None:
@@ -208,14 +270,7 @@ def leg_phone_terminal_survives_a_pc_browser_joining(
         )
         _expect_whole(page, "phone with a grown composer")
 
-        # Same device: turned, and shown again while turned, it only pans. Last,
-        # since xterm keeps the short box's scroll area after such a toggle.
         page.locator("#terminalComposeBar .composer-input").fill("")
-        sent, size = page.evaluate(_SENT), page.viewport_size
-        page.set_viewport_size({"width": size["height"], "height": size["width"]})
-        page.locator("#sessionModeChat").click()
-        page.locator("#sessionModeTerminal").click()
-        _two_reads(page)
-        assert page.evaluate(_SENT) == sent, "a rotation resized the PTY"
+        _leg_stays_at_the_tail_through_a_pane_switch(page)
     finally:
         pc.close()
