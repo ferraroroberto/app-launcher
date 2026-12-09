@@ -1836,6 +1836,7 @@ flowchart LR
   - loading and failed lines
   - empty: Nothing running on common app ports
   - on another device, a listener on this PC alone says this PC only, with Open and Copy URL greyed out
+  - the session host reads as "Session host", never as an app or with this PC only, and with Open and Copy URL greyed out
 - **Leads to:** [Listener menu](#appslistener-menu-listener-menu) (row kebab)
 
 ### `apps.listener-menu` Listener menu

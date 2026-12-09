@@ -29,6 +29,7 @@ const THIS_PC_ONLY_HINT = 'This PC only: the app does not listen on the network'
 
 // Why a row with a bound port has no URL.
 export function noUrlHint(item) {
+  if (item.role === 'session-host') return 'The session host serves no page: the app talks to it from this PC';
   return item.this_pc_only ? THIS_PC_ONLY_HINT : NO_ADDRESS_HINT;
 }
 
