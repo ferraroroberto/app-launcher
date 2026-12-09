@@ -1,4 +1,4 @@
-"""The gate's docs-, structure-, instruction-, doc-refs-, dead-code-, conventions-, runtime-write-, request-budget-, windows-only-, probe-fake-, port-host- and install-standard-ratchet stages fail on exit 3 and on a new finding, by name.
+"""The gate's docs-, structure-, instruction-, doc-refs-, dead-code-, conventions-, runtime-write-, request-budget-, windows-only-, probe-fake-, port-host-, install-standard- and start-here-ratchet stages fail on exit 3 and on a new finding, by name.
 
 The real stage text runs against a throwaway repo with `Fail` stubbed to exit 1; a bare
 `& $python scripts/<ratchet>.py` would let exit 3 ("not confirmed") pass."""
@@ -33,6 +33,14 @@ _EXTRA_KEYS = {
 }
 # The install standard ratchet lists `hits`, not the `entries` the others do.
 _NO_HITS = '{"version": 1, "hits": []}\n'
+# Both guide pages in the shape the start here ratchet reads, and a README linking the first.
+_GUIDE = {
+    "README.md": "# T\n\nInstall: [start here](docs/start-here.md).\n",
+    "docs/quick-reference.md": "# Quick reference\n\nPlain prose.\n",
+    "docs/start-here.md": ("# Start here\n\n## 1. Run it\n\n- **Check:** it runs.\n- **If it fails:** read the log.\n\n"
+                           "## For an agent\n\nWork the steps in order.\n"),
+    ".ratchets/start-here.json": _NO_HITS,
+}
 
 
 def _stage(name: str) -> str:
@@ -98,6 +106,10 @@ def _stage(name: str) -> str:
      ["install standard ratchet NOT CONFIRMED ("]),
     ("install_standard", {"docs/install.md": "## Install\n", ".ratchets/install-standard.json": _NO_HITS}, 1,
      ["install standard ratchet failed", "[installer-vendored] src/installer.py", "## Migrate"]),
+    ("start_here", {**_GUIDE, "README.md": b"\xff\xfe not utf-8"}, 1, ["start here ratchet NOT CONFIRMED ("]),
+    ("start_here", {"README.md": "# T\n", ".ratchets/start-here.json": _NO_HITS}, 1,
+     ["start here ratchet failed", "pages-present", "docs/start-here.md"]),
+    ("start_here", _GUIDE, 0, ["STAGE-PASSED"]),
 ])
 def test_stage_verdict(tmp_path, name: str, files: dict[str, str], code: int, expected: list[str]) -> None:
     (tmp_path / "scripts").mkdir()
@@ -123,7 +135,10 @@ def test_stage_verdict(tmp_path, name: str, files: dict[str, str], code: int, ex
     files[".fleet.toml"] = files.get(".fleet.toml", "") + f"[{name}_ratchet]\nenabled = true\n{_EXTRA_KEYS.get(name, '')}"
     for path, text in files.items():
         (tmp_path / path).parent.mkdir(exist_ok=True)
-        (tmp_path / path).write_text(text, encoding="utf-8")
+        if isinstance(text, bytes):  # a file that is not UTF-8 is the exit-3 case
+            (tmp_path / path).write_bytes(text)
+        else:
+            (tmp_path / path).write_text(text, encoding="utf-8")
     commands = [["init", "-q"], ["add", "."]]
     if name == "probe_fake":
         # --no-verify: a machine's global commit hooks judge real commits, not this throwaway repo's made-up author.
