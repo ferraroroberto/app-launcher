@@ -49,6 +49,7 @@ import { closeTerminalMenu, updateLatestPill } from './terminal/terminal-bar.js'
 import { syncContextRing, wireContextRing } from './context-ring.js';
 import { wireModelChip } from './terminal/model-chip.js';
 import { refreshTerminalTitle, setTerminalTitleText } from './terminal/terminal-mirror.js';
+import { setModelSwitchRefresh } from './terminal/model-chip.js';
 // Circular with this module, like terminal.js: nothing here runs at import time.
 import { reclaimPtySize } from './terminal/terminal-size.js';
 import { startPoll } from './_vendored/poll/poll.js';
@@ -270,6 +271,9 @@ function startViewRefresh() {
 export function kickViewRefresh() {
   if (viewPoll) viewPoll.kick();
 }
+
+// The model chip follows a switch by re-reading this row.
+setModelSwitchRefresh(kickViewRefresh);
 
 export function openSessionOverlay(session, wantMode) {
   if (!session || !session.session_id) return;

@@ -1661,16 +1661,16 @@ interval_s = 0.5
 why        = "bounded re-read of a terminal inside the owner's request until the expected screen shows or the timeout passes"
 
 [[request_budget.loops]]
-path       = "app/webapp/routers/session_screen.py"
+path       = "app/webapp/routers/session_model_switch/__init__.py"
 function   = "_switch_claude"
 interval_s = 0.5
-why        = "bounded wait inside a model-switch request for the agent to confirm the new model; ends after 10 s"
+why        = "bounded wait in the background task of one owner-tapped model switch for the agent to confirm the new model; ends after 10 s"
 
 [[request_budget.loops]]
-path       = "app/webapp/routers/session_screen.py"
+path       = "app/webapp/routers/session_model_switch/__init__.py"
 function   = "_switch_codex"
 interval_s = 0.5
-why        = "bounded wait inside a model-switch request for the agent to confirm the new model; ends after 10 s"
+why        = "bounded wait in the background task of one owner-tapped model switch for the agent to confirm the new model; ends after 10 s"
 
 [[request_budget.loops]]
 path       = "app/webapp/server.py"

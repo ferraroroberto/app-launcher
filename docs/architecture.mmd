@@ -76,8 +76,10 @@ request stats: src/request_timing.py (vendored), src/request_health"]
       R_TRANSCRIPT["session_transcript.py — /api/claude-code/sessions/{sid}/transcript\npaginated typed transcript page (#953)\n+ session_outbox_routes.py (agent-sent files, #1530;\na file a reply names: probe + read-only bytes)\n+ /background-tasks (a Claude session's launched tasks and their output tail)
 + /links (every URL a session mentioned, grouped)"]
       R_SCREEN["session_screen.py — /api/claude-code/sessions/{sid}/answer, plan-picker,
-resume, context, model
+resume, context
 reads the PTY screen + types keystrokes (#1424)"]
+      R_MODELSWITCH["session_model_switch/ — /api/claude-code/sessions/{sid}/model
+the model chip's switch: refuses at once, stores a job, types it in the background"]
       R_PERMISSION["session_permission/ — /api/claude-code/sessions/{sid}/permission-prompt, permission-answer
 the Board's permission card: the same screen read, owner's sessions only"]
       R_DESKTOP["desktop_screen.py — /api/screen/monitors, WS /api/screen/ws\nthe PC desktop, live, passkey-gated (#1520)\n+ click / drag / scroll / type on the same socket (#1521)"]
@@ -244,6 +246,7 @@ one machine-critical chief mailbox event per incident"]
   SESSPEEK --> SESSOUTBOX
   R_TRANSCRIPT --> SESSAUTO
   R_SCREEN --> SESSCLIENT
+  R_MODELSWITCH --> R_SCREEN
   R_PERMISSION --> R_SCREEN
   R_JOBS --> JOBSFACADE
   RUNJOBCMD --> JOBSFACADE

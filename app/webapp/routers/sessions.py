@@ -51,7 +51,7 @@ from app.webapp.routers._helpers import (
 )
 from app.webapp.terminal_input import KeystrokeTimer, audit_after_pending, audit_later
 from src import audit, board, instance_role
-from src.board import lane_steer, owner_checks
+from src.board import answer_jobs, lane_steer, owner_checks
 from src.chief import answers as chief_answers
 from src.clients import session as session_client
 from src.launching import launcher
@@ -193,7 +193,11 @@ async def _build_sessions_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[
             "attach_transcript_model", board.attach_transcript_model, sessions, state["rows"]
         )
         sessions = attach_models(sessions)
+        # A model switch under way or unconfirmed, so the chip follows it from
+        # the row it already reads and a reload shows the same state.
+        switches = await steps.run("read_model_switches", answer_jobs.model_switches)
         for sess in sessions:
+            sess["model_switch"] = switches.get(str(sess.get("session_id")))
             # A session-host that predates the composer fields sends none: that
             # is unknown, never "nothing typed".
             sess.setdefault("composer_dirty", None)

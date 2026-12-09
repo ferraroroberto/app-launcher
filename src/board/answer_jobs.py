@@ -1,9 +1,16 @@
-"""The answer sheet's sent answers, from the tap until their slow work lands.
+"""Sent answers and model switches, from the tap until their slow work lands.
 
 Send on the Board's answer sheet stores each answer here and replies at once;
 a background worker (:mod:`app.webapp.routers.board_owner`) then does the slow
 part: the GitHub write of an owner check, or typing the message into the
 chief. Each answer is one job, and the sheet shows one row per job.
+
+A session's model switch is the third kind (``model_switch``): the route
+refuses what it can before anything is typed, stores the job and replies, and
+the worker in :mod:`app.webapp.routers.session_screen` types the switch and
+waits for the agent to report the new model. The Board's sheet never lists
+it; the session view's chip reads it from the session's row
+(:func:`model_switches`).
 
 A job's ``state`` is one of:
 
@@ -11,7 +18,8 @@ A job's ``state`` is one of:
 * ``running``: its work is under way;
 * ``done``: the write landed, or the chief's terminal confirmed the message;
 * ``unconfirmed``: sent, but nothing confirmed it landed (the chief's terminal
-  did not confirm the submit, or the launcher restarted mid-write); it is
+  did not confirm the submit, the agent did not report the new model, or the
+  launcher restarted mid-write); it is
   never retried, since it may well have landed. A chief send becomes ``done``
   only once the message is found in the chief's chat
   (:mod:`src.board.chief_receipt`), and one with no sign of it can be dismissed;
@@ -59,7 +67,15 @@ FINISHED = (DONE, UNCONFIRMED, FAILED)
 
 OWNER_CHECK = "owner_check"
 CHIEF_SEND = "chief_send"
-KINDS = (OWNER_CHECK, CHIEF_SEND)
+MODEL_SWITCH = "model_switch"
+# The kinds the Board's answer sheet lists and its worker runs.
+BOARD_KINDS = (OWNER_CHECK, CHIEF_SEND)
+KINDS = (*BOARD_KINDS, MODEL_SWITCH)
+
+# A switch the agent did not confirm stays on its session's row this long:
+# long enough to find it again after a reload, short enough not to outlive
+# the question it raised.
+SWITCH_SHOWN_S = 30 * 60
 
 # A day covers a failed row the owner comes back to; older rows are history.
 KEEP_FINISHED_S = 24 * 3600
@@ -140,6 +156,37 @@ def accept(new_jobs: Iterable[Dict[str, Any]], path: Optional[Path] = None,
     return [dict(j) for j in out]
 
 
+def accept_switch(new: Dict[str, Any], path: Optional[Path] = None,
+                  now: Optional[float] = None) -> Dict[str, Any]:
+    """Store a ``model_switch`` job for its session; the job now holding that session.
+
+    The returned job is ``new``'s own (as on file) unless another switch of the
+    same session is still ``received`` or ``running``: then that one comes
+    back, and the caller refuses, so a session never has two switches typing
+    into it. ``new["payload"]["sid"]`` names the session.
+    """
+    moment = time.time() if now is None else now
+    target = _target(path)
+    sid = new["payload"]["sid"]
+    with _lock:
+        jobs = _read(target)
+        for job in jobs:
+            if job["key"] == new["key"]:
+                return dict(job)
+        for job in jobs:
+            if (job["kind"] == MODEL_SWITCH and job["payload"].get("sid") == sid
+                    and job["state"] in (RECEIVED, RUNNING)):
+                return dict(job)
+        job = {
+            "key": new["key"], "kind": MODEL_SWITCH, "label": new["label"],
+            "state": RECEIVED, "reason": "", "detail": "", "attempts": 0,
+            "created_at": moment, "updated_at": moment, "payload": new["payload"],
+        }
+        jobs.append(job)
+        _write(target, jobs, moment)
+    return dict(job)
+
+
 def update(key: str, state: str, *, reason: str = "", detail: str = "",
            path: Optional[Path] = None, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """Move job ``key`` to ``state``; the job, or ``None`` when it is not on file."""
@@ -179,8 +226,9 @@ def retry(key: str, path: Optional[Path] = None,
           now: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """Put a ``failed`` job back to ``received``; any other job is returned as it is.
 
-    ``None`` when ``key`` is not on file. Only a failed job runs again, so a
-    Retry of one that landed (or may have) sends nothing.
+    ``None`` when ``key`` is not on file. Only a failed Board job runs again,
+    so a Retry of one that landed (or may have) sends nothing, and a failed
+    model switch is picked again from the chip, never retried here.
     """
     moment = time.time() if now is None else now
     target = _target(path)
@@ -189,7 +237,7 @@ def retry(key: str, path: Optional[Path] = None,
         job = next((j for j in jobs if j["key"] == key), None)
         if job is None:
             return None
-        if job["state"] == FAILED:
+        if job["state"] == FAILED and job["kind"] in BOARD_KINDS:
             job.update(state=RECEIVED, reason="", detail="", updated_at=moment)
             _write(target, jobs, moment)
     return dict(job)
@@ -261,23 +309,29 @@ def recover(path: Optional[Path] = None, now: Optional[float] = None) -> List[st
     """After a restart: the keys still ``received``, to run again.
 
     A job left ``running`` was cut off mid-write by the restart and may have
-    landed, so it becomes ``unconfirmed`` rather than run twice.
+    landed, so it becomes ``unconfirmed`` rather than run twice. A model switch
+    still ``received`` never started typing, and the session it was meant for
+    may have moved on, so it ``failed`` for the owner to pick again.
     """
     moment = time.time() if now is None else now
     target = _target(path)
     with _lock:
         jobs = _read(target)
+        for job in jobs:
+            if job["kind"] == MODEL_SWITCH and job["state"] == RECEIVED:
+                job.update(state=FAILED, updated_at=moment,
+                           reason="the launcher restarted before the switch started: pick the model again")
         cut = [j for j in jobs if j["state"] == RUNNING]
         for job in cut:
             job.update(
                 state=UNCONFIRMED, updated_at=moment,
                 reason="the launcher restarted while this was being sent: check before answering again",
             )
+        _write(target, jobs, moment)
         if cut:
-            _write(target, jobs, moment)
             logger.warning("⚠️ answer jobs cut off by a restart, now unconfirmed: %s",
                            ", ".join(j["key"] for j in cut))
-    return [j["key"] for j in jobs if j["state"] == RECEIVED]
+    return [j["key"] for j in jobs if j["state"] == RECEIVED and j["kind"] in BOARD_KINDS]
 
 
 def public(job: Dict[str, Any]) -> Dict[str, Any]:
@@ -286,5 +340,28 @@ def public(job: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def snapshot(path: Optional[Path] = None) -> List[Dict[str, Any]]:
-    """Every job on file, oldest first, as the page reads them."""
-    return [public(j) for j in _read(_target(path))]
+    """Every Board job on file, oldest first, as the page reads them."""
+    return [public(j) for j in _read(_target(path)) if j["kind"] in BOARD_KINDS]
+
+
+def model_switches(path: Optional[Path] = None,
+                   now: Optional[float] = None) -> Dict[str, Dict[str, Any]]:
+    """Each session's newest model switch worth showing, by session id.
+
+    One still under way, or one the agent did not confirm that ended less than
+    :data:`SWITCH_SHOWN_S` ago. A ``done`` switch is not shown: the session's
+    own model is the proof of it.
+    """
+    moment = time.time() if now is None else now
+    newest: Dict[str, Dict[str, Any]] = {}
+    for job in sorted(_read(_target(path)), key=lambda j: float(j.get("created_at") or 0)):
+        sid = str((job.get("payload") or {}).get("sid") or "")
+        if job["kind"] == MODEL_SWITCH and sid:
+            newest[sid] = job
+    return {
+        sid: public(job) for sid, job in newest.items()
+        if job["state"] in (RECEIVED, RUNNING) or (
+            job["state"] in (UNCONFIRMED, FAILED)
+            and moment - float(job.get("updated_at") or 0) < SWITCH_SHOWN_S
+        )
+    }

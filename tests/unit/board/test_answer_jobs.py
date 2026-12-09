@@ -152,3 +152,52 @@ def test_the_chief_waits_for_owner_checks_another_request_is_still_applying(chie
     assert [text for _sid, text, _submit in sent] == [
         "Owner checks answered on the Board: Validate\n[own-slow-1] Validated"]
     assert board_owner._SETTLED == {}
+
+
+def _switch_job(key, sid="s1", label="Opus"):
+    return {"key": key, "label": label, "payload": {"sid": sid, "agent": "claude", "model": "opus"}}
+
+
+def test_a_session_has_one_model_switch_under_way_and_a_resubmit_is_the_same_job():
+    first = answer_jobs.accept_switch(_switch_job("sw-key-0001"), now=100.0)
+    assert first["state"] == "received"
+    # The same key again is the job on file, not a second one.
+    assert answer_jobs.accept_switch(_switch_job("sw-key-0001", label="Sonnet"))["label"] == "Opus"
+    # Another key for the same session is refused with the switch holding it.
+    assert answer_jobs.accept_switch(_switch_job("sw-key-0002"))["key"] == "sw-key-0001"
+    # Another session is free, and so is this one once its switch ended.
+    assert answer_jobs.accept_switch(_switch_job("sw-key-0003", sid="s2"))["key"] == "sw-key-0003"
+    answer_jobs.update("sw-key-0001", answer_jobs.DONE)
+    assert answer_jobs.accept_switch(_switch_job("sw-key-0004"))["key"] == "sw-key-0004"
+
+
+def test_a_model_switch_is_never_on_the_boards_sheet_or_retried_from_it():
+    answer_jobs.accept_switch(_switch_job("sw-key-0001"))
+    answer_jobs.update("sw-key-0001", answer_jobs.FAILED, reason="nothing reached the terminal")
+    assert answer_jobs.snapshot() == []
+    assert answer_jobs.retry("sw-key-0001")["state"] == "failed"
+
+
+def test_the_row_shows_a_switch_under_way_or_unconfirmed_and_never_a_landed_one():
+    answer_jobs.accept_switch(_switch_job("sw-key-0001", sid="s1"), now=100.0)
+    answer_jobs.accept_switch(_switch_job("sw-key-0002", sid="s2"), now=100.0)
+    answer_jobs.update("sw-key-0002", answer_jobs.UNCONFIRMED, reason="no report", now=110.0)
+    answer_jobs.accept_switch(_switch_job("sw-key-0003", sid="s3"), now=100.0)
+    answer_jobs.update("sw-key-0003", answer_jobs.DONE, now=110.0)
+    shown = answer_jobs.model_switches(now=120.0)
+    assert {sid: j["state"] for sid, j in shown.items()} == {"s1": "received", "s2": "unconfirmed"}
+    assert shown["s2"]["reason"] == "no report" and "payload" not in shown["s2"]
+    # An unconfirmed switch is forgotten after a while; one under way is not.
+    later = answer_jobs.model_switches(now=110.0 + answer_jobs.SWITCH_SHOWN_S + 1)
+    assert list(later) == ["s1"]
+
+
+def test_a_restart_fails_a_switch_that_never_started_and_leaves_it_off_the_boards_queue():
+    answer_jobs.accept_switch(_switch_job("sw-key-0001", sid="s1"))
+    answer_jobs.accept_switch(_switch_job("sw-key-0002", sid="s2"))
+    answer_jobs.claim("sw-key-0002", "switching")
+    answer_jobs.accept([_job("key-eeee-1")])
+    assert answer_jobs.recover() == ["key-eeee-1"]
+    assert answer_jobs.get("sw-key-0001")["state"] == "failed"
+    cut = answer_jobs.get("sw-key-0002")
+    assert cut["state"] == "unconfirmed" and "restarted" in cut["reason"]

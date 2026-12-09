@@ -73,6 +73,7 @@ from app.webapp.routers import (
     perf_timings,
     progress,
     screen_time,
+    session_model_switch,
     session_permission,
     session_screen,
     session_transcript,
@@ -730,6 +731,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(claude_code.router)
     app.include_router(session_transcript.router)
     app.include_router(session_screen.router)
+    app.include_router(session_model_switch.router)
     app.include_router(session_permission.router)
     app.include_router(desktop_screen.router)
     app.include_router(life_os.router)

@@ -1,5 +1,7 @@
 """``POST /api/claude-code/sessions/{sid}/model``: the Chat view's model chip
 switching a live session's model through the agent's own ``/model`` command.
+The route refuses what it can, stores a job and replies; the job's worker types
+the switch (the tests run it themselves, as the Board answer tests do).
 
 The PTY is a recorder that repaints the capture the way the probed terminals
 did (``tests/unit/sessions/test_model_switch.py`` holds the screens), and the
@@ -7,6 +9,7 @@ Claude transcript is a real file the fake terminal appends to."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 from typing import Any, Dict, List
 
@@ -35,9 +38,13 @@ def switch_client(picker_client, monkeypatch, tmp_path):
     terminal that answers ``/model`` with ``state["picker"]``. A pick there
     shows the "Switch model?" dialog when ``state["history"]`` (a
     conversation the switch must re-read) and applies at once otherwise."""
-    from app.webapp.routers import session_screen as router
+    from app.webapp.routers import session_model_switch as router
 
     client, session, _show, typed = picker_client
+    _HELD.clear()
+    # The test client ends each request's loop with the request, which would
+    # cancel the worker wherever it got to: the test runs it, in _switch.
+    monkeypatch.setattr(router, "_start_model_switch", lambda *args: _HELD.append(args))
     monkeypatch.setattr(router, "_MODEL_CONFIRM_S", 0.6)
     monkeypatch.setattr(router, "_MODEL_POLL_S", 0.02)
     capture = tmp_path / "s1.transcript"
@@ -84,8 +91,28 @@ def switch_client(picker_client, monkeypatch, tmp_path):
     return client, session, paint, typed, state
 
 
-def _post(client, model: Any = "opus"):
-    return client.post("/api/claude-code/sessions/s1/model", json={"model": model})
+_HELD: List[Any] = []
+_KEY = "switch-key-0001"
+
+
+def _post(client, model: Any = "opus", key: Any = _KEY):
+    return client.post("/api/claude-code/sessions/s1/model", json={"model": model, "key": key})
+
+
+def _switch(client, model: Any = "opus") -> Dict[str, Any]:
+    """Post a switch, run the worker it started, and say how its job ended."""
+    from app.webapp.routers import session_model_switch as router
+    from src.board import answer_jobs
+
+    r = _post(client, model)
+    assert r.status_code == 200, r.text
+    assert r.json()["job"]["state"] == "received"
+    for args in list(_HELD):
+        asyncio.run(router._run_model_switch(*args))
+    _HELD.clear()
+    job = answer_jobs.get(_KEY)
+    outcome = {"done": "switched"}.get(job["state"], job["state"])
+    return {"outcome": outcome, "model": job["label"], "detail": job["reason"] or None}
 
 
 def test_the_switch_route_is_passkey_gated():
@@ -97,18 +124,15 @@ def test_a_claude_switch_picks_for_this_session_only_then_confirms_the_dialog(sw
     """Claude's own ``/model <id>`` would save the pick as the default for
     every new session: the switch takes the picker's session-only key."""
     client, _, _, typed, _ = switch_client
-    r = _post(client)
-    assert r.status_code == 200, r.text
-    assert r.json() == {"ok": True, "outcome": "switched", "model": "Opus",
-                        "confirmed_dialog": True, "detail": None}
+    assert _switch(client) == {"outcome": "switched", "model": "Opus", "detail": None}
     assert [keys for _sid, keys in typed] == [[("/model", True)], PICK_OPUS, [("1", False)]]
 
 
 def test_a_claude_switch_with_no_history_is_switched_with_no_dialog(switch_client):
     client, _, _, typed, state = switch_client
     state["history"] = False
-    body = _post(client).json()
-    assert body["outcome"] == "switched" and body["confirmed_dialog"] is False
+    body = _switch(client)
+    assert body["outcome"] == "switched"
     assert [keys for _sid, keys in typed] == [[("/model", True)], PICK_OPUS]
 
 
@@ -117,7 +141,7 @@ def test_a_picker_with_no_session_only_key_is_closed_unpicked(switch_client):
     picker is closed with Esc and the reason reaches the sheet."""
     client, _, _, typed, state = switch_client
     state["picker"] = PICKER[:-1] + ["  Enter to confirm · Esc to exit"]
-    body = _post(client).json()
+    body = _switch(client)
     assert body["outcome"] == "unconfirmed" and "default is unchanged" in body["detail"]
     assert [keys for _sid, keys in typed] == [[("/model", True)], [("\x1b", False)]]
 
@@ -125,7 +149,7 @@ def test_a_picker_with_no_session_only_key_is_closed_unpicked(switch_client):
 def test_a_picker_that_never_opens_says_so(switch_client):
     client, _, _, typed, state = switch_client
     state["picker"] = ["❯"]
-    body = _post(client).json()
+    body = _switch(client)
     assert body["outcome"] == "unconfirmed" and "never opened" in body["detail"]
     assert [keys for _sid, keys in typed] == [[("/model", True)]]
 
@@ -133,7 +157,7 @@ def test_a_picker_that_never_opens_says_so(switch_client):
 def test_a_picker_that_never_opens_leaves_no_command_typed_in_the_prompt(switch_client):
     client, _, _, typed, state = switch_client
     state["picker"] = ["❯ /model"]
-    body = _post(client).json()
+    body = _switch(client)
     assert body["outcome"] == "unconfirmed" and "never opened" in body["detail"]
     assert [keys for _sid, keys in typed] == [[("/model", True)], [("\x1b", False), ("\x15", False)]]
 
@@ -146,7 +170,7 @@ def test_a_phone_width_picker_is_switched_session_only(switch_client):
     state["history"] = False
     # Cursor on Default (row 1): one down to Opus, then the session-only key.
     state["pick_keys"] = [("\x1b[B", False), ("s", False)]
-    body = _post(client).json()
+    body = _switch(client)
     assert body["outcome"] == "switched"
     assert [keys for _sid, keys in typed][1] == [("\x1b[B", False), ("s", False)]
 
@@ -154,7 +178,7 @@ def test_a_phone_width_picker_is_switched_session_only(switch_client):
 def test_a_switch_the_transcript_never_reports_is_not_confirmed(switch_client):
     client, _, _, _, state = switch_client
     state["applies"] = False
-    body = _post(client).json()
+    body = _switch(client)
     assert body["outcome"] == "unconfirmed" and body["model"] == "Opus"
     assert "didn't report" in body["detail"]
 
@@ -162,14 +186,14 @@ def test_a_switch_the_transcript_never_reports_is_not_confirmed(switch_client):
 def test_a_dialog_for_another_model_is_left_for_the_terminal(switch_client):
     client, _, _, typed, state = switch_client
     state["dialog"] = [line.replace("Opus 5.5", "Fable 5.2") for line in DIALOG]
-    body = _post(client).json()
+    body = _switch(client)
     assert body["outcome"] == "unconfirmed" and "Fable 5.2" in body["detail"]
     assert [keys for _sid, keys in typed] == [[("/model", True)], PICK_OPUS]
 
 
 def test_the_model_already_running_types_nothing(switch_client):
     client, _, _, typed, _ = switch_client
-    body = _post(client, "sonnet").json()
+    body = _switch(client, "sonnet")
     assert body["outcome"] == "switched" and body["model"] == "Sonnet"
     assert typed == []
 
@@ -185,16 +209,17 @@ def test_a_session_with_no_transcript_yet_is_confirmed_from_the_screen(switch_cl
     all the same, and Claude's own line under ``/model`` confirms it."""
     client, _, _, typed, state = switch_client
     state.update(no_transcript=why, history=history)
-    body = _post(client).json()
-    assert body["outcome"] == "switched" and body["confirmed_dialog"] is history
+    body = _switch(client)
+    assert body["outcome"] == "switched"
     assert [keys for _sid, keys in typed][:2] == [[("/model", True)], PICK_OPUS]
+    assert ([("1", False)] in [keys for _sid, keys in typed]) is history
 
 
 def test_no_transcript_and_a_silent_screen_is_not_confirmed(switch_client):
     client, _, _, typed, state = switch_client
     state.update(no_transcript="no_conversation_file", history=False, applies=False,
                  after=["❯ /model", "  ⎿  Kept model as Sonnet 5.5"])
-    body = _post(client).json()
+    body = _switch(client)
     assert body["outcome"] == "unconfirmed"
     assert "no transcript for this session yet" in body["detail"]
     assert len(typed) == 2
@@ -229,9 +254,7 @@ def test_nothing_is_typed_while_the_terminal_waits_on_something_else(switch_clie
 def test_a_codex_switch_is_confirmed_by_the_window_title(switch_client):
     client, session, _, typed, _ = switch_client
     session.list_sessions.return_value = [{**_live(agent="codex"), "live_title": "proj | GPT-5.6-Terra"}]
-    body = _post(client, "gpt-6-luna").json()
-    assert body == {"ok": True, "outcome": "switched", "model": "Luna",
-                    "confirmed_dialog": False, "detail": None}
+    assert _switch(client, "gpt-6-luna") == {"outcome": "switched", "model": "Luna", "detail": None}
     assert [keys for _sid, keys in typed] == [[("/model gpt-6-luna", True)]]
 
 
@@ -239,7 +262,7 @@ def test_a_codex_title_that_never_changes_is_not_confirmed(switch_client):
     client, session, _, _, state = switch_client
     state["applies"] = False
     session.list_sessions.return_value = [{**_live(agent="codex"), "live_title": "proj | GPT-5.6-Terra"}]
-    assert _post(client, "gpt-6-luna").json()["outcome"] == "unconfirmed"
+    assert _switch(client, "gpt-6-luna")["outcome"] == "unconfirmed"
 
 
 @pytest.mark.parametrize("live,model,status,detail", [
@@ -273,7 +296,7 @@ def test_the_switch_is_audited_without_the_conversation(switch_client, monkeypat
     client, _, _, _, _ = switch_client
     logged: List[Any] = []
     monkeypatch.setattr(audit, "session_log", lambda sid, event, **kw: logged.append((sid, event, kw)))
-    _post(client)
+    _switch(client)
     assert logged == [("s1", "model_switch", {"agent": "claude", "model": "opus",
                                               "confirmed_dialog": True, "reason": "switched"})]
 
@@ -287,3 +310,126 @@ def test_nothing_is_typed_while_claude_is_mid_turn(switch_client):
     r = _post(client)
     assert r.status_code == 409 and "working" in r.json()["detail"]
     assert typed == []
+
+
+def test_the_switch_is_accepted_before_anything_is_typed(switch_client):
+    """The reply is the stored job, at once: the worker has not typed a key and
+    the session still shows the model it had."""
+    from src.board import answer_jobs
+
+    client, _, _, typed, _ = switch_client
+    r = _post(client)
+    assert r.status_code == 200
+    job = r.json()["job"]
+    assert (job["key"], job["state"], job["label"]) == (_KEY, "received", "Opus")
+    assert "payload" not in job
+    assert typed == [] and len(_HELD) == 1
+    assert answer_jobs.model_switches()["s1"]["key"] == _KEY
+
+
+def test_a_resubmitted_key_types_the_switch_once(switch_client):
+    """Both requests may start a worker, but a job is claimed once."""
+    from app.webapp.routers import session_model_switch as router
+
+    client, _, _, typed, _ = switch_client
+    assert _post(client).status_code == 200
+    assert _post(client).status_code == 200
+    for args in list(_HELD):
+        asyncio.run(router._run_model_switch(*args))
+    assert [keys for _sid, keys in typed] == [[("/model", True)], PICK_OPUS, [("1", False)]]
+
+
+def test_a_session_already_switching_refuses_another_switch(switch_client):
+    client, _, _, _, _ = switch_client
+    assert _post(client).status_code == 200
+    r = _post(client, "sonnet", key="switch-key-0002")
+    assert r.status_code == 409 and "Already switching to Opus" in r.json()["detail"]
+    assert len(_HELD) == 1
+
+
+@pytest.mark.parametrize("key", [None, "short", "has spaces in it", 7])
+def test_a_switch_without_a_usable_key_is_refused_and_stores_nothing(switch_client, key):
+    from src.board import answer_jobs
+
+    client, _, _, typed, _ = switch_client
+    r = _post(client, key=key)
+    assert r.status_code == 400 and "key" in r.json()["detail"]
+    assert typed == [] and _HELD == [] and answer_jobs.model_switches() == {}
+
+
+def test_every_refusal_stores_no_job(switch_client):
+    """409s and 400s answer before the job is stored, so nothing is waiting."""
+    from src.board import answer_jobs
+
+    client, session, paint, typed, state = switch_client
+    paint(DIALOG)
+    assert _post(client).status_code == 409
+    paint(["❯"])
+    state["no_transcript"] = "no_dir_or_start"
+    assert _post(client).status_code == 409
+    del state["no_transcript"]
+    session.list_sessions.return_value = [{**_live(), "live_title": "⠐ Fixing the login"}]
+    assert _post(client).status_code == 409
+    session.list_sessions.return_value = [_live()]
+    assert _post(client, "gpt-6-luna").status_code == 400
+    assert typed == [] and _HELD == [] and answer_jobs.get(_KEY) is None
+
+
+def test_a_switch_the_agent_never_reports_ends_unconfirmed_with_its_reason_on_the_row(switch_client):
+    from src.board import answer_jobs
+
+    client, _, _, _, state = switch_client
+    state["applies"] = False
+    assert _post(client).status_code == 200
+    # While the worker has not run, the row says the switch is under way.
+    assert answer_jobs.model_switches()["s1"]["state"] == "received"
+    body = _switch(client)
+    assert body["outcome"] == "unconfirmed" and "didn't report" in body["detail"]
+    shown = answer_jobs.model_switches()["s1"]
+    assert shown["state"] == "unconfirmed" and "didn't report" in shown["reason"]
+
+
+def test_a_landed_switch_leaves_the_row_with_the_new_model(switch_client):
+    from src.board import answer_jobs
+    from src.session_model import _SWITCHED
+
+    client, _, _, _, _ = switch_client
+    _SWITCHED.pop("s1", None)
+    assert _switch(client)["outcome"] == "switched"
+    assert _SWITCHED["s1"] == "Opus"
+    assert answer_jobs.get(_KEY)["state"] == "done" and answer_jobs.model_switches() == {}
+    _SWITCHED.pop("s1", None)
+
+
+def test_a_switch_that_reached_no_key_fails_and_one_cut_part_way_is_unconfirmed(switch_client, monkeypatch):
+    from app.webapp.routers import session_model_switch as router
+
+    client, _, _, _, _ = switch_client
+    for sent, state_name in ((0, "failed"), (1, "unconfirmed")):
+        async def broken(port, sid, keys, _sent=sent):
+            raise router._PartialAnswer(_sent, 3, "socket closed")
+
+        monkeypatch.setattr(router, "_type_into_pty", broken)
+        _HELD.clear()
+        assert _post(client, key=f"switch-key-{sent}00000").status_code == 200
+        for args in list(_HELD):
+            asyncio.run(router._run_model_switch(*args))
+        from src.board import answer_jobs
+        job = answer_jobs.get(f"switch-key-{sent}00000")
+        assert job["state"] == state_name, job
+        assert ("nothing reached" if sent == 0 else "partly sent") in job["reason"]
+
+
+def test_the_sessions_list_carries_the_switch_for_the_chip(switch_client):
+    client, _, _, _, _ = switch_client
+    rows = client.get("/api/claude-code/sessions").json()["sessions"]
+    assert rows[0]["model_switch"] is None
+    assert _post(client).status_code == 200
+    row = client.get("/api/claude-code/sessions").json()["sessions"][0]
+    assert (row["model_switch"]["key"], row["model_switch"]["state"]) == (_KEY, "received")
+
+
+def test_a_model_switch_is_not_listed_on_the_boards_answer_sheet(switch_client):
+    client, _, _, _, _ = switch_client
+    assert _post(client).status_code == 200
+    assert client.get("/api/board").json()["answer_jobs"] == []
