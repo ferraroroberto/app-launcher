@@ -55,6 +55,21 @@ function favoriteAgentId() {
   return String(cfg.coding_favorite_agent || 'claude');
 }
 
+// The agent a row tap launches: the favourite, unless the picked launch model
+// belongs to another installed agent, which then runs it. Only a favourite
+// that takes a per-launch model follows the pick; Copilot, Grok and Pi would
+// otherwise be swapped out by a Claude pick they never asked for. A pick no
+// installed agent runs stays with the favourite, so the server refuses it.
+function rowLaunchAgentId(favorite, agents) {
+  const catalog = (state.config && state.config.model_catalog) || {};
+  if (!catalog[favorite.id]) return favorite.id;
+  const choice = document.getElementById('codingModelCombo');
+  const provider = String((choice && choice.dataset.value) || '').split(':')[0];
+  if (!provider || provider === favorite.id) return favorite.id;
+  const owner = agents.find(function (x) { return x.id === provider; });
+  return owner && owner.available && catalog[owner.id] ? owner.id : favorite.id;
+}
+
 // The Projects card's launch toolbar: model, Detached, Resume. The
 // shared component Life › Skills mounts too. Mounted at
 // load so claude-options.js wires its model combo by id and launchApp
@@ -292,7 +307,7 @@ export function renderCodingList(host, items) {
       label: favorite ? 'Launch ' + favorite.label + ' in ' + a.name : a.name,
       disabled: !favorite || !favorite.available,
       hint: favorite ? favorite.label + ' is not installed' : 'No launch agent',
-      onMain: function () { launchApp(a, favorite.id); },
+      onMain: function () { launchApp(a, rowLaunchAgentId(favorite, agents)); },
       favorite: { on: a.is_favorite, onToggle: function () { toggleFavorite(a); } },
       kebabClass: 'project-menu-anchor',
       kebabLabel: 'Project actions',

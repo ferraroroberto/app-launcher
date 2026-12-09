@@ -506,7 +506,7 @@ flowchart LR
   - one row per project with a star, the agent launch button, git chips and a kebab
   - a footer with when git was last checked
 - **Does:**
-  - tap an agent button launches it in the project
+  - tap an agent button launches it in the project, or the agent the picked model belongs to when that is another installed agent
   - the star pins a project to the top
   - Sync all fast-forwards every clean project that is only behind
 - **States:**
