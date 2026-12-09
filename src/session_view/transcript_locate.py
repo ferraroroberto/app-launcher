@@ -26,6 +26,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from src._log_once import log_once
 from src.board.transcript import _read_tail_bytes, strip_status_glyph
 from src.session_view import copilot_reopen
+from src.session_view.agy_log import AGY_LOG_NAMES
 from src.session_view.directory_names import normalize_dir as _normalize_dir
 from src.session_view.directory_names import same_directory
 
@@ -329,7 +330,7 @@ def find_antigravity_transcript(
         return None
 
     logs = _AGY_ROOT / "brain" / uuid / ".system_generated" / "logs"
-    for name in ("transcript_full.jsonl", "transcript.jsonl"):
+    for name in AGY_LOG_NAMES:
         path = logs / name
         try:
             written = path.stat().st_mtime
