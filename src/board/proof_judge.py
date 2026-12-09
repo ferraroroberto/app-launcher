@@ -260,7 +260,11 @@ def judge(owner: str, projects_dir: str, hub_url: str, repo: str, issue: int, pr
     try:
         reply = (ask or llm.ask_with_images)(hub_url, JUDGE_MODEL, SYSTEM_PROMPT,
                     build_question(report, criteria, issue_text, images),
-                    [s.data for s in images], max_tokens=JUDGE_MAX_TOKENS, timeout=JUDGE_TIMEOUT_S)
+                    [s.data for s in images], feature="proof-judge",
+                    max_tokens=JUDGE_MAX_TOKENS, timeout=JUDGE_TIMEOUT_S)
+    except llm.LlmSkipped as exc:
+        # The client already logged why, once.
+        return _not_judged(f"the model hub has no model for it ({exc})", **facts)
     except llm.LlmError as exc:
         logger.warning("⚠️ proof judge %s#%s: hub call failed: %s", repo, pr, exc)
         cause = "unreachable" if exc.status == 503 else f"status {exc.status}"

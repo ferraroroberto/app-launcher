@@ -293,7 +293,9 @@ async def tts_speak(request: Request) -> StreamingResponse:
     # The speech stream's length follows the text, so a read deadline would cut
     # a long reply short.
     client = httpx.AsyncClient(timeout=None)  # noqa: S113
-    stream_cm = client.stream("POST", upstream_url, json=payload)
+    stream_cm = client.stream(
+        "POST", upstream_url, json=payload, headers=llm_client.client_headers("tts-speak")
+    )
     try:
         upstream = await stream_cm.__aenter__()
     except httpx.HTTPError as exc:
@@ -349,7 +351,7 @@ async def tts_summarize(request: Request) -> Dict[str, Any]:
     if not text:
         raise HTTPException(status_code=400, detail="empty text")
     try:
-        summary = await run_on(SERVICE_CALLS, llm_client.summarize, base, text)
+        summary = await run_on(SERVICE_CALLS, llm_client.summarize, base, text, feature="tts-summary")
     except llm_client.LlmError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc))
     await audit_off_loop(

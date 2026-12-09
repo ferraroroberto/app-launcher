@@ -26,7 +26,7 @@ import threading
 import time
 from typing import Any, Dict, Iterable, List, Optional
 
-from src.clients import _loopback_http
+from src.clients import _loopback_http, llm
 
 breadcrumbs = logging.getLogger("launcher.slowreq")
 
@@ -218,7 +218,7 @@ def _fetch(base_url: str) -> Dict[str, Any]:
     try:
         body = _loopback_http.request(
             "GET", health_url(base_url), error=HubHealthError, service="local-llm-hub",
-            timeout=_TIMEOUT, allow_empty=False,
+            timeout=_TIMEOUT, allow_empty=False, headers=llm.client_headers("hub-health"),
         )
     except HubHealthError as exc:
         return _unknown("unreachable", str(exc))

@@ -19,7 +19,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from src import hub_endpoint
-from src.clients import _loopback_http
+from src.clients import _loopback_http, llm
 
 logger = logging.getLogger(__name__)
 
@@ -94,7 +94,7 @@ def check(base_url: str) -> None:
     try:
         body = _loopback_http.request(
             "GET", f"{base_url.rstrip('/')}/healthz", error=HubUrlError, service=HUB_SERVICE,
-            timeout=_TIMEOUT, allow_empty=False,
+            timeout=_TIMEOUT, allow_empty=False, headers=llm.client_headers("hub-check"),
         )
     except HubUrlError as exc:
         if exc.status != 503:

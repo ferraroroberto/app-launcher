@@ -342,6 +342,13 @@ def _judge(store, ask):
     return proof_judge.judge("me", store, "http://hub", "demo-app", 5, 21, ask=ask)
 
 
+def test_a_hub_without_the_image_model_leaves_the_card_not_judged(judged_store):
+    ask, _ = _ask(llm.LlmSkipped("the hub serves no model for it"))
+    out = _judge(judged_store, ask)
+    assert out["state"] != "ok"
+    assert "no model for it" in out["reason"]
+
+
 def test_the_report_parser_reads_screenshots_and_their_legs():
     report = proof_judge.parse_report(_page())
     assert report.title == "Toast change"
