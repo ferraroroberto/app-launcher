@@ -235,9 +235,9 @@ def test_channel_list_is_read_from_the_snapshot(webapp_client, monkeypatch):
     scans = {"n": 0}
     real = life_os_layout.scan_skills
 
-    def counting(path):
+    def counting(path, *rest):
         scans["n"] += 1
-        return real(path)
+        return real(path, *rest)
 
     monkeypatch.setattr(life_os_layout, "scan_skills", counting)
     first = client.get("/api/life-os/channels").json()

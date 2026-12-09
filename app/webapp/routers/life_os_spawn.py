@@ -31,7 +31,7 @@ from src.launching.model_catalog import (
     available_values,
 )
 from src.life_os.layout import LifeOsLayout
-from src.scanner import Skill
+from src.skill_repo.skills import Skill
 from src.webapp_config import WebappConfig
 
 # The launch choice comes from the same provider-qualified catalog used by

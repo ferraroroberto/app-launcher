@@ -2,7 +2,8 @@
 
 ``.fleet.toml`` ``[provides.skill_repo]`` declares the digest of the copy other
 repos hold; this tree must hash to it, and it may import only the standard
-library and itself, or the copy would not run where it lands.
+library, PyYAML (every consumer already depends on it for SKILL.md frontmatter)
+and itself, or the copy would not run where it lands.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from src.skill_repo.digest import tree_digest
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 _LIBRARY = _REPO_ROOT / "src" / "skill_repo"
+_THIRD_PARTY = {"yaml"}
 
 
 def _declared_digest() -> str:
@@ -35,8 +37,8 @@ def test_the_library_hashes_to_the_digest_the_consumers_pin() -> None:
     )
 
 
-def test_the_library_imports_only_the_standard_library_and_itself() -> None:
-    stdlib = set(sys.stdlib_module_names)
+def test_the_library_imports_only_the_standard_library_yaml_and_itself() -> None:
+    stdlib = set(sys.stdlib_module_names) | _THIRD_PARTY
     offenders = []
     for path in sorted(_LIBRARY.glob("*.py")):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):

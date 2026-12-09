@@ -87,7 +87,7 @@ from src.launching.channel_profiles import (
 from src.launching.flags import build_claude_flags
 from src.launching.launcher import close_mirror_window
 from src.life_os.layout import LifeOsLayout
-from src.scanner import Skill
+from src.skill_repo.skills import Skill
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)

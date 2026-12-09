@@ -47,7 +47,7 @@ app-launcher/
 │   ├── webapp_settings/        # webapp_config's parts: values.py (defaults and value sets), loaders.py (how each field is read), migrations.py (legacy keys), chief_timings.py
 │   ├── agents.py               # coding-agent registry (claude/codex/agy/copilot/pi/grok) + PATH detection
 │   ├── registry.py             # apps registry (load/save/scan) + live claude-code rows
-│   ├── scanner.py              # bat classifier + project-dir + life-os skill discovery
+│   ├── scanner.py              # bat classifier + project-dir discovery
 │   ├── session_host.py         # PtySession + SessionManager (ConPTY via pywinpty)
 │   ├── session_host_scan.py    # pure PTY-protocol byte scanning (OSC title, colour-OSC, bracketed-paste, prompt-title)
 │   ├── session_host_composer.py # typed-but-unsent composer state inferred from PTY input (composer_dirty)
