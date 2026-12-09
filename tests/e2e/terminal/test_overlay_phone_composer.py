@@ -94,12 +94,14 @@ _MEASURE = """
 
 
 class _BarStubs:
-    """The context ring's percentage and every session's ``model``, switched per leg."""
+    """The context ring's percentage and every session's ``model`` and
+    ``model_switch`` job, switched per leg."""
 
     def __init__(self, page: Page) -> None:
         self.percent = 42
         self.model: Optional[str] = None
         self.agent: Optional[str] = None
+        self.switch: Optional[dict] = None
         page.route(re.compile(r".*/api/claude-code/sessions/[^/]+/context$"), self._context)
         page.route(re.compile(r".*/api/claude-code/sessions$"), self._sessions)
 
@@ -114,6 +116,7 @@ class _BarStubs:
         body = resp.json()
         for sess in body.get("sessions", []):
             sess["model"] = self.model
+            sess["model_switch"] = self.switch
             if self.agent:
                 sess["agent"] = self.agent
         route.fulfill(response=resp, json=body)
@@ -283,17 +286,23 @@ def _leg_model_chip_switches_through_the_picker(
     agent's /model and its dialog) is pinned by
     ``tests/unit/board/test_model_switch_route.py``."""
     page.set_viewport_size({"width": 390, "height": 844})
-    stubs.model, stubs.agent = "Opus", None
+    stubs.model, stubs.agent, stubs.switch = "Opus", None, None
     _open_by_row(page, base_url, sid)
     posted = []
-    answer = {"outcome": "switched", "model": "Sonnet", "confirmed_dialog": True, "detail": None}
+    reply = {"status": 200, "job_state": "running", "reason": ""}
 
     def switch(route) -> None:
-        posted.append(route.request.post_data_json)
-        if answer["outcome"] == "switched":
-            stubs.model = answer["model"]  # the agent now reports it in the list too
+        body = route.request.post_data_json
+        posted.append(body)
+        if reply["status"] != 200:
+            route.fulfill(status=reply["status"], content_type="application/json",
+                          body=json.dumps({"detail": reply["reason"]}))
+            return
+        job = {"key": body["key"], "state": reply["job_state"], "label": body["model"].capitalize(),
+               "reason": reply["reason"], "detail": ""}
+        stubs.switch = job  # the session's row carries the job from here on
         route.fulfill(status=200, content_type="application/json",
-                      body=json.dumps({"ok": True, **answer}))
+                      body=json.dumps({"ok": True, "job": {**job, "state": "received"}}))
 
     page.route(re.compile(r".*/api/claude-code/sessions/[^/]+/model$"), switch)
     chip = page.locator("#terminalModel")
@@ -311,25 +320,38 @@ def _leg_model_chip_switches_through_the_picker(
     expect(rows.filter(has_text="Sonnet").locator(".settings-row-value")).to_have_count(0)
     rows.filter(has_text="Sonnet").click()
     expect(sheet).to_be_hidden()
-    expect(chip).to_have_text("Sonnet")
-    assert posted == [{"model": "sonnet"}]
+    # Accepted: the chip is switching and still names the model the agent runs.
+    expect(chip).to_have_attribute("data-switch", "switching")
+    expect(chip).to_have_text("Opus")
+    assert [p["model"] for p in posted] == ["sonnet"] and posted[0]["key"]
+    # A reload mid-switch shows the same state, from the row alone.
+    _open_by_row(page, base_url, sid)
+    expect(chip).to_have_attribute("data-switch", "switching")
+    expect(chip).to_have_text("Opus")
+    # The agent reports it: the chip takes the model and the mark goes.
+    stubs.model, stubs.switch = "Sonnet", None
+    expect(chip).to_have_text("Sonnet", timeout=15000)
+    expect(chip).not_to_have_attribute("data-switch", re.compile(".*"))
 
-    answer.update(model="Haiku")
-    chip.click()
-    rows.filter(has_text="Haiku").click()
-    expect(chip).to_have_text("Haiku")
-    assert posted[-1] == {"model": "haiku"}
-    answer.update(model="Sonnet")
-    chip.click()
-    rows.filter(has_text="Sonnet").click()
-    expect(chip).to_have_text("Sonnet")
-
-    answer.update(outcome="unconfirmed", model="Fable", detail="Claude didn't report the switch to Fable")
+    # The agent never reports it: the old model stays and the reason shows.
+    reply.update(job_state="unconfirmed", reason="Claude didn't report the switch to Fable")
     chip.click()
     rows.filter(has_text="Fable").click()
     expect(chip).to_have_attribute("data-switch", "unconfirmed")
     expect(chip).to_have_text("Sonnet")
     expect(page.locator("#toast")).to_contain_text("not confirmed")
+    _open_by_row(page, base_url, sid)  # the same after a reload
+    expect(chip).to_have_attribute("data-switch", "unconfirmed")
+    expect(chip).to_have_attribute("title", re.compile("didn't report the switch to Fable"))
+
+    # A refusal comes back with the reply: nothing was stored, the reason shows.
+    stubs.switch = None
+    reply.update(status=409, reason="Claude is working: switch the model once it is back at the prompt")
+    chip.click()
+    rows.filter(has_text="Haiku").click()
+    expect(chip).to_have_attribute("data-switch", "unconfirmed")
+    expect(chip).to_have_text("Sonnet")
+    expect(page.locator("#toast")).to_contain_text("Claude is working")
 
     stubs.model, stubs.agent = "Opus", "pi"
     _open_by_row(page, base_url, sid)

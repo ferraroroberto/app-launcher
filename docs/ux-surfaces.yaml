@@ -760,9 +760,10 @@ surfaces:
       - a note saying what a switch does for that agent
       - one row per model the agent offers
     does:
-      - a pick types the agent's own /model for this session only and waits for it to report the change
+      - "a pick is refused at once when the session cannot switch; otherwise it is accepted at once, the chip shows it under way, and the server types the agent's own /model for this session only and waits for the change"
       - Done closes
     states:
+      - a switch under way, the same after a reload, and never shown as done before the agent reported the model
       - a switch the server could not confirm leaves the old model showing and says why
 
   - id: terminal.bg-tasks-sheet
