@@ -99,8 +99,10 @@ export function applyTerminalSize(t, session) {
   }
   pinOverlayToKeyboard();
   if (t.isFullscreen && t.fsSized && t.lastSentSize) {
+    const atTail = wantsTail(t);
     growPinnedRows(t);
     panCanvas(t.term);
+    keepTail(t, atTail);
     return;
   }
   reflowTerminal(t);
@@ -210,6 +212,63 @@ function followsTail(t) {
     const b = t.term.buffer.active;
     return b.viewportY >= b.baseY - 1 - gained;
   } catch (_) { return false; }
+}
+
+function atBufferTail(term) {
+  try {
+    const b = term.buffer.active;
+    return b.viewportY >= b.baseY;
+  } catch (_) { return false; }
+}
+
+function hostHeight() {
+  return els.terminalHost ? els.terminalHost.clientHeight : 0;
+}
+
+// A pinned canvas keeps its rows while its box changes height, and xterm sizes
+// its scroll area against the box it last measured: a box that was short when
+// the pane was shown again leaves it short after the box grows back, and the
+// scrolled-to-the-end position no longer is the end. A box change can also
+// clamp the view off the tail before this code looks, so the answer is the
+// view's own while the box is the one last seen, and what the person last
+// chose (a scroll at that box, see watchTailIntent) once it has changed.
+function wantsTail(t) {
+  if (t.tailIntent !== undefined && hostHeight() !== t.tailBoxHeight) {
+    return t.tailIntent;
+  }
+  return atBufferTail(t.term);
+}
+
+// Scrolling off the tail by one row and back makes xterm measure the box
+// again; no PTY frame goes out. The view is checked once more a frame later,
+// since the browser clamps the scroll position after the box change has been
+// handled.
+function keepTail(t, atTail) {
+  const height = hostHeight();
+  const changed = height !== t.tailBoxHeight;
+  t.tailBoxHeight = height;
+  t.tailIntent = atTail;
+  if (!atTail || !changed || !height) return;
+  const pull = function () {
+    try {
+      if (t.term.buffer.active.baseY <= 0) return;
+      t.term.scrollLines(-1);
+      t.term.scrollToBottom();
+    } catch (_) { /* best effort */ }
+  };
+  pull();
+  requestAnimationFrame(function () {
+    if (t === state.terminal && !inChatMode() && !atBufferTail(t.term)) pull();
+  });
+}
+
+// A scroll in the box the view was last sized for is the person's (or new
+// output's); one after the box changed is the browser's clamp, which says
+// nothing about where they meant to be.
+function watchTailIntent(t) {
+  t.tailScrollSub = t.term.onScroll(function () {
+    if (hostHeight() === t.tailBoxHeight) t.tailIntent = atBufferTail(t.term);
+  });
 }
 
 function reflowTerminal(t) {
@@ -328,6 +387,7 @@ export function wireSizeTracking(t) {
     return;
   }
   setTimeout(applySize, 0);
+  watchTailIntent(t);
   t.onVisibility = function () {
     if (!document.hidden && t === state.terminal) recheckPtySize(t);
   };
@@ -387,6 +447,7 @@ export function watchHostSize() {
 // Drop every listener and timer wireSizeTracking and the resize settle armed.
 export function unwireSizeTracking(t) {
   if (t.stopSizePoll) t.stopSizePoll();
+  if (t.tailScrollSub) t.tailScrollSub.dispose();
   if (t.onVisibility) {
     document.removeEventListener('visibilitychange', t.onVisibility);
   }
