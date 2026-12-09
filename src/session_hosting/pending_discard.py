@@ -27,7 +27,7 @@ import logging
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from src.agents import supports_queue_edit, supports_type_ahead
+from src.agents import enqueue_key_for, supports_queue_edit, supports_type_ahead
 from src.session_host_input import (
     INPUT_DEFERRED,
     INPUT_DISCARD_PENDING,
@@ -217,8 +217,14 @@ class PendingInputProtocol(DeferredSubmit):
         entries leave it the moment the Enter is written, not when the
         watcher's confirmation ends: a discard in between must find them
         taken, never clear an input box they already left. Mid-turn they are
-        queued, awaiting the agent's queued markers, as for an immediate send."""
-        if not self._write_locked("\r"):
+        queued, awaiting the agent's queued markers, as for an immediate send.
+        An enqueue-key agent gets its own key in place of Enter."""
+        key = (
+            enqueue_key_for(self.agent)
+            if mode == deferred_submit._DEFER_MODE_ENQUEUE
+            else "\r"
+        )
+        if not self._write_locked(key):
             return False
         if mode == deferred_submit._DEFER_MODE_TYPEAHEAD:
             confirm_by = time.time() + deferred_submit._TYPEAHEAD_CONFIRM_MS / 1000

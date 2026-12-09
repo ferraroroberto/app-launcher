@@ -96,6 +96,16 @@ class Agent:
     instead of waiting for the turn to go quiet. ``False`` means *not
     probed*, and keeps the wait-for-quiet watcher.
 
+    ``enqueue_key`` is the key that queues the composer text as the agent's next
+    prompt without interrupting a running turn, or ``""`` when the agent has
+    none that was probed. Copilot CLI shows it on its status row while it
+    works and the composer holds text ("ctrl+q enqueue"); a probe on 1.0.121
+    (2026-12-06) pasted a steer mid-turn, pressed Ctrl+Q, saw it leave the
+    composer for a "Queued (1)" block within 1.5 s, and the agent answered it
+    when the turn ended. The session-host's deferred submit presses this key
+    at once for such an agent instead of waiting for the turn to go quiet,
+    which a long turn never does.
+
     ``composer_tracked`` records whether the agent's composer was probed for
     the keys :mod:`src.session_host_composer` reads (typed text,
     Backspace, Ctrl-U, Ctrl-C and Enter, idle and mid-turn, on Claude Code,
@@ -126,6 +136,7 @@ class Agent:
     per_launch_model: bool = False
     console_input: bool = False
     type_ahead: bool = False
+    enqueue_key: str = ""
     composer_tracked: bool = False
     backslash_newline: bool = False
     queue_edit: bool = False
@@ -155,6 +166,7 @@ AGENTS: Dict[str, Agent] = {
         id="copilot", label="GitHub Copilot CLI", command="copilot",
         quit_command="/exit", fullscreen=True, resume_token="--resume",
         native_name_flag="--name", console_input=True,
+        enqueue_key="\x11",  # Ctrl+Q
     ),
     # Pi coding agent, driven by the claude-agent-sdk provider —
     # the Claude **subscription** path (no API credits); see the launch flags
@@ -332,6 +344,13 @@ def supports_type_ahead(agent_id: str) -> bool:
     (``Agent.type_ahead``). Unknown ids are ``False``."""
     agent = SESSION_HOST_AGENTS.get(agent_id)
     return bool(agent is not None and agent.type_ahead)
+
+
+def enqueue_key_for(agent_id: str) -> str:
+    """The key that queues ``agent_id``'s composer mid-turn
+    (``Agent.enqueue_key``); ``""`` for an unknown id or an agent with none."""
+    agent = SESSION_HOST_AGENTS.get(agent_id)
+    return agent.enqueue_key if agent is not None else ""
 
 
 def supports_queue_edit(agent_id: str) -> bool:
