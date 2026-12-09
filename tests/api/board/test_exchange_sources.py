@@ -478,3 +478,49 @@ def test_state_row_for_session_matches_render_claim():
     assert board.state_row_for_session(live, rows, "new") is None
     assert board.state_row_for_session(live, rows, "old") is None
     assert board.state_row_for_session(live, rows, "ghost") is None
+
+
+def _agy_log(path: Path, prompt: str, reply: str, stamp: str) -> Path:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text("\n".join(json.dumps(step) for step in [
+        {"step_index": 0, "source": "USER_EXPLICIT", "type": "USER_INPUT", "status": "DONE",
+         "created_at": stamp, "content": f"<USER_REQUEST>\n{prompt}\n</USER_REQUEST>"},
+        {"step_index": 1, "source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE",
+         "created_at": stamp, "content": reply},
+    ]) + "\n", encoding="utf-8")
+    return path
+
+
+def test_antigravity_exchange_reads_the_exact_log_a_row_names(tmp_path: Path):
+    """``say --verify`` needs ``available`` and a timestamp from the lane's own
+    log: the exchange answers from the row's path, as ``native``."""
+    log = _agy_log(tmp_path / "a" / "transcript_full.jsonl", "ship it", "Shipped.", "2026-12-09T10:00:05Z")
+    capture = tmp_path / "exact.transcript"
+    capture.write_text("● Terminal text that must not win.\r\n", encoding="utf-8")
+    result = board_exchange.resolve_exchange(
+        {"agent": "antigravity", "project_dir": "E:/proj/app"}, str(log), capture,
+    )
+    assert result["source"] == "native"
+    assert result["user"] == {"text": "ship it", "timestamp": "2026-12-09T10:00:05Z"}
+    assert result["assistant"] == {"text": "Shipped.", "timestamp": "2026-12-09T10:00:05Z"}
+
+
+def test_two_antigravity_lanes_in_one_folder_read_their_own_exchange(tmp_path: Path):
+    first = _agy_log(tmp_path / "a" / "transcript_full.jsonl", "q1", "answer one", "2026-12-09T10:00:01Z")
+    second = _agy_log(tmp_path / "b" / "transcript_full.jsonl", "q2", "answer two", "2026-12-09T10:00:02Z")
+    for log, wanted in ((first, "answer one"), (second, "answer two")):
+        result = board_exchange.resolve_exchange(
+            {"agent": "antigravity", "project_dir": "E:/proj/app"}, str(log),
+            tmp_path / "missing.transcript",
+        )
+        assert result["assistant"]["text"] == wanted
+
+
+def test_antigravity_exchange_without_a_readable_log_falls_back_to_the_capture(tmp_path: Path):
+    capture = tmp_path / "exact.transcript"
+    capture.write_text("● Exact session reply.\r\n", encoding="utf-8")
+    session = {"agent": "antigravity", "project_dir": "E:/proj/app"}
+    for native in (None, str(tmp_path / "gone" / "transcript_full.jsonl")):
+        result = board_exchange.resolve_exchange(session, native, capture)
+        assert result["source"] == "launcher"
+        assert result["assistant"]["text"] == "Exact session reply."

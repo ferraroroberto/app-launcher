@@ -25,7 +25,7 @@ import logging
 import re
 import threading
 from pathlib import Path
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 import pyte
 
@@ -33,6 +33,7 @@ from src.board.transcript import _read_tail_bytes, _tail_lines
 from src.board.transcript_exchange import last_exchange
 from src.session_host_scan import _cook_input_line
 from src.session_view import plan_picker, transcript_locate
+from src.transcript_flavors.antigravity import antigravity_entries
 from src.transcript_flavors.codex import codex_entries
 
 logger = logging.getLogger(__name__)
@@ -50,6 +51,7 @@ _CAPTURE_TAIL_BYTES = 512 * 1024
 _INPUT_TAIL_BYTES = 256 * 1024
 _CAPTURE_HISTORY_LINES = 2500
 _CODEX_TAIL_BYTES = 4 * 1024 * 1024
+_AGY_TAIL_BYTES = 4 * 1024 * 1024
 _ASSISTANT_TEXT_CAP = 6000
 _USER_TEXT_CAP = 1500
 
@@ -123,6 +125,10 @@ def resolve_exchange(
     two guards — so an ambiguous folder still degrades to the
     rougher-but-honest answer rather than to a neighbour's text.
 
+    An Antigravity lane's row-named log is exact like Claude's, read through
+    :func:`antigravity_last_exchange`; with no row it falls to the capture
+    rather than scanning a folder cache that two lanes in one folder share.
+
     **The ranking's one cost, and how it is now bounded.** Claude
     Code fires ``SessionEnd`` on ``/resume`` too, so the rowless window
     opens the moment a session resumes a *different* conversation. Until
@@ -157,11 +163,20 @@ def resolve_exchange(
     establish a fact reports that as its own state instead of folding
     into the answer it was meant to qualify.
     """
-    native = last_exchange(native_path)
-    if native.get("available"):
-        return {**native, "source": "native", "reason": None}
-
     agent = str(session.get("agent") or "claude").lower()
+    if agent == "antigravity":
+        # The row names this lane's own conversation log; Claude's reader
+        # would parse it as the wrong grammar.
+        agy = antigravity_last_exchange(
+            transcript_locate.antigravity_row_transcript(native_path)
+        )
+        if agy.get("available"):
+            return agy
+    else:
+        native = last_exchange(native_path)
+        if native.get("available"):
+            return {**native, "source": "native", "reason": None}
+
     title_check: Optional[str] = None
     if not native_path and agent == "claude":
         scanned, title_check = _scanned_exchange(session, live)
@@ -243,12 +258,34 @@ def codex_last_exchange(path: Optional[Path]) -> Dict[str, Any]:
     prompt — harness plumbing such as ``<environment_context>`` is a ``system``
     entry there, never the "last prompt" shown here.
     """
+    return _entries_last_exchange(path, _CODEX_TAIL_BYTES, codex_entries, "codex")
+
+
+def antigravity_last_exchange(path: Optional[Path]) -> Dict[str, Any]:
+    """Read the newest Antigravity user/assistant messages from its log.
+
+    ``path`` is the conversation log the hook row names, so the answer is
+    exact (``source: "native"``) and carries the log's own timestamps — what
+    ``chief_ops say --verify`` compares against its send time. Reads through
+    :func:`transcript_flavors.antigravity.antigravity_entries`, the Chat
+    reader's own grammar, so a typed prompt is the request inside its
+    ``<USER_REQUEST>`` wrapper and a tool-call step carries no reply.
+    """
+    return _entries_last_exchange(path, _AGY_TAIL_BYTES, antigravity_entries, "native")
+
+
+def _entries_last_exchange(
+    path: Optional[Path], tail_bytes: int,
+    parse: Callable[..., List[Dict[str, Any]]], source: str,
+) -> Dict[str, Any]:
+    """The newest assistant message of a bounded JSONL tail and the typed
+    prompt before it, through one flavour's own entry grammar."""
     if path is None:
         return unavailable("native_unavailable")
-    raw = _read_tail(path, _CODEX_TAIL_BYTES)
+    raw = _read_tail(path, tail_bytes)
     if not raw:
         return unavailable("native_unavailable")
-    entries = codex_entries(list(enumerate(raw.splitlines())), uncapped=True)
+    entries = parse(list(enumerate(raw.splitlines())), uncapped=True)
     messages = [e for e in entries if e["kind"] in ("user", "assistant")]
     assistant_index = next(
         (index for index in range(len(messages) - 1, -1, -1)
@@ -265,7 +302,7 @@ def codex_last_exchange(path: Optional[Path]) -> Dict[str, Any]:
     assistant = messages[assistant_index]
     return {
         "available": True,
-        "source": "codex",
+        "source": source,
         "reason": None,
         "user": (
             {

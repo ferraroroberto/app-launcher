@@ -318,9 +318,9 @@ class TestTranscriptEndpoint:
     def test_antigravity_row_reads_its_conversation_log(
         self, webapp_client, _bypass_gate, monkeypatch
     ):
-        """An Antigravity session has no state row at all — the fleet's
-        `session_state` hook does not reach it — so the route resolves its
-        log from the filesystem and reports its own source name."""
+        """An Antigravity session with no state row yet (its first prompt has
+        not fired the hook) resolves its log from the filesystem and reports
+        its own source name."""
         from app.webapp.routers import session_transcript as router_mod
         client, _, overrides = webapp_client
         overrides["session"].list_sessions.return_value = [_live(agent="antigravity")]

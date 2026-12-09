@@ -107,6 +107,7 @@ from src.session_view.transcript import (
     transcript_tail,
 )
 from src.session_view.transcript_locate import (
+    antigravity_row_transcript,
     find_antigravity_transcript,
     find_codex_transcript,
     find_copilot_transcript,
@@ -170,15 +171,16 @@ def _resolve_path(
 
     The second element is ``""`` for every flavour but Claude, whose
     filesystem fallback says which source answered or which guard refused,
-    for the ``no_transcript`` log line.
+    and Antigravity, which says ``row`` when its row named the file, for the
+    ``no_transcript`` log line.
 
     Six shapes, in decreasing directness: the row carries the path
-    (Claude, Grok); the row's own *key* is the harness's session id and
-    names the file (Pi); or nothing on the row helps at all and the
+    (Claude, Grok, Antigravity); the row's own *key* is the harness's session
+    id and names the file (Pi); or nothing on the row helps at all and the
     file has to be correlated from the filesystem — by cwd + launch time
     (Codex), by the harness's own newest-conversation-per-folder cache,
     which needs ``live`` to refuse a folder hosting two sessions at once
-    (Antigravity), by cwd + launch time against the harness's own
+    (Antigravity, before its first prompt has written a row), by cwd + launch time against the harness's own
     per-session ``workspace.yaml`` sidecar (Copilot), or by newest
     conversation in the cwd's own project folder (Claude).
 
@@ -196,6 +198,10 @@ def _resolve_path(
     if flavor == "pi":
         return find_pi_transcript(str(state_sid or "")), ""
     if flavor == "antigravity":
+        # A row names its conversation exactly; with one, the folder cache is
+        # never consulted, so a neighbour's log cannot answer for it.
+        if (row or {}).get("transcript_path"):
+            return antigravity_row_transcript(row["transcript_path"]), "row"
         return find_antigravity_transcript(session, live), ""
     if flavor == "copilot":
         return find_copilot_transcript(session), ""
