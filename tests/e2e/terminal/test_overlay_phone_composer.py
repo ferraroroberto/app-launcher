@@ -48,7 +48,8 @@ import pytest
 from playwright.sync_api import Browser, Page, expect
 
 from tests.e2e.fixtures.env import autoboot_enabled
-from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS
+from tests.e2e.fixtures.routes import fulfill_edited_json
+from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, wait_until
 from tests.e2e.terminal._refit_legs import (
     leg_mirror_keeps_the_last_row_in_view,
     leg_terminal_grows_back_after_the_keyboard,
@@ -102,6 +103,8 @@ class _BarStubs:
         self.model: Optional[str] = None
         self.agent: Optional[str] = None
         self.switch: Optional[dict] = None
+        # The (model, switch) the last sessions read was answered with.
+        self.served: Optional[tuple] = None
         page.route(re.compile(r".*/api/claude-code/sessions/[^/]+/context$"), self._context)
         page.route(re.compile(r".*/api/claude-code/sessions$"), self._sessions)
 
@@ -112,14 +115,15 @@ class _BarStubs:
         )
 
     def _sessions(self, route) -> None:
-        resp = route.fetch()
-        body = resp.json()
-        for sess in body.get("sessions", []):
-            sess["model"] = self.model
-            sess["model_switch"] = self.switch
-            if self.agent:
-                sess["agent"] = self.agent
-        route.fulfill(response=resp, json=body)
+        def edit(body: dict) -> None:
+            for sess in body.get("sessions", []):
+                sess["model"] = self.model
+                sess["model_switch"] = self.switch
+                if self.agent:
+                    sess["agent"] = self.agent
+            self.served = (self.model, self.switch)
+
+        fulfill_edited_json(route, edit)
 
 
 def _open_by_row(page: Page, base_url: str, sid: str) -> None:
@@ -330,7 +334,9 @@ def _leg_model_chip_switches_through_the_picker(
     expect(chip).to_have_text("Opus")
     # The agent reports it: the chip takes the model and the mark goes.
     stubs.model, stubs.switch = "Sonnet", None
-    expect(chip).to_have_text("Sonnet", timeout=15000)
+    wait_until(page, lambda: stubs.served == ("Sonnet", None),
+               "a sessions read carrying the switched model", timeout_ms=15_000)
+    expect(chip).to_have_text("Sonnet")
     expect(chip).not_to_have_attribute("data-switch", re.compile(".*"))
 
     # The agent never reports it: the old model stays and the reason shows.
