@@ -11,6 +11,7 @@
 | `files.py` | the text-file and skip-folder rules, `walk_files`, the slug and rename helpers |
 | `stat_cache.py` | `DirListingCache`: a listing kept while its folders' mtimes hold |
 | `history.py` | the history-source registry: `register_source`, `open_source` |
+| `copilot_history.py` | the `"copilot"` history source: `CopilotHistory`, registered on import |
 | `links.py` | `is_link`, the one symlink-or-junction test every jail shares |
 | `digest.py` | `tree_digest`, so a consumer can prove its copy matches |
 
@@ -22,7 +23,7 @@ The scanner (`Skill`, `scan_skills`), the webapp config, the routes, the audit e
 
 ## History is a source
 
-A tab reads captures through `open_source(name, **config)`. This app registers `"index"` (the Claude and Codex captures the fleet's shared parser reads) in `src/life_os/history.py`. A harness with no source is not a silent empty history: an unknown name raises and lists the registered ones.
+A tab reads captures through `open_source(name, **config)`. This app registers `"index"` (the Claude and Codex captures the fleet's shared parser reads) in `src/life_os/history.py`. The library itself registers `"copilot"` (`copilot_history.py`): a capture whose header names agent `copilot` and a UUID session id, which is the folder name Copilot CLI keeps under its session-state directory and what `copilot --resume=<id>` reopens. Opened with a `state_dir`, it also requires that folder's `workspace.yaml` to carry the same id before it calls the capture resumable. A capture it cannot identify (no header, another harness, a bad id, no matching folder) still reads, with a `reason` and `native: false`; a file it cannot read comes back unreadable with its reason. A harness with no source is not a silent empty history: an unknown name raises and lists the registered ones.
 
 ## Changing it
 
