@@ -690,19 +690,19 @@ def _agy_row(path: Path, sid: str) -> Dict[str, Any]:
 
 
 def test_antigravity_row_transcript_prefers_the_full_log_and_never_scans(tmp_path: Path):
-    from src.session_view import transcript_locate
+    from src.session_view import agy_log
 
     flat = _agy_tree(tmp_path, r"E:\work\project", "595bd0ae-ec7f-41dd-a242-2fe7517ee288", full=False)
     # The row names the full log, which is not written: the flat file beside it answers.
     named = flat.with_name("transcript_full.jsonl")
-    assert transcript_locate.antigravity_row_transcript(str(named)) == flat
+    assert agy_log.antigravity_row_transcript(str(named)) == flat
     named.write_text("{}\n", encoding="utf-8")
-    assert transcript_locate.antigravity_row_transcript(str(named)) == named
-    assert transcript_locate.antigravity_row_transcript(str(flat)) == named
+    assert agy_log.antigravity_row_transcript(str(named)) == named
+    assert agy_log.antigravity_row_transcript(str(flat)) == named
     # Nothing named, or nothing on disk: no answer, and no neighbour's log.
-    assert transcript_locate.antigravity_row_transcript("") is None
-    assert transcript_locate.antigravity_row_transcript(None) is None
-    assert transcript_locate.antigravity_row_transcript(str(tmp_path / "gone" / "transcript_full.jsonl")) is None
+    assert agy_log.antigravity_row_transcript("") is None
+    assert agy_log.antigravity_row_transcript(None) is None
+    assert agy_log.antigravity_row_transcript(str(tmp_path / "gone" / "transcript_full.jsonl")) is None
 
 
 def test_two_antigravity_lanes_in_one_folder_each_read_their_own_log(tmp_path: Path, monkeypatch):

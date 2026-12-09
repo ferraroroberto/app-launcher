@@ -106,8 +106,8 @@ from src.session_view.transcript import (
     transcript_sent_file,
     transcript_tail,
 )
+from src.session_view.agy_log import antigravity_row_transcript
 from src.session_view.transcript_locate import (
-    antigravity_row_transcript,
     find_antigravity_transcript,
     find_codex_transcript,
     find_copilot_transcript,

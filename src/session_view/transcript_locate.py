@@ -26,6 +26,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 from src._log_once import log_once
 from src.board.transcript import _read_tail_bytes, strip_status_glyph
 from src.session_view import copilot_reopen
+from src.session_view.agy_log import AGY_LOG_NAMES
 from src.session_view.directory_names import normalize_dir as _normalize_dir
 from src.session_view.directory_names import same_directory
 
@@ -113,8 +114,6 @@ _AGY_CACHE_CAP_BYTES = 1024 * 1024
 # `started_at` when it spawns the PTY, the harness writes a moment later, and
 # clock granularity between the two is not worth a false negative.
 _AGY_MTIME_SLOP_SECONDS = 60
-# The two conversation logs, in the order a reader prefers them.
-_AGY_LOG_NAMES = ("transcript_full.jsonl", "transcript.jsonl")
 _CLAUDE_PROJECTS_DIR = Path.home() / ".claude" / "projects"
 # Claude Code's own per-process registry: one `<pid>.json` per running
 # interactive session, naming its conversation and its Remote Control bridge.
@@ -258,35 +257,6 @@ def _started_epoch(session: Dict[str, Any]) -> Optional[float]:
         return None
 
 
-def antigravity_row_transcript(raw: Any) -> Optional[Path]:
-    """The conversation log an Antigravity hook row names, exactly.
-
-    The row's ``transcript_path`` is the harness's own ``transcriptPath``,
-    stamped with the launcher's session id, so no other lane's log can answer
-    for this session. Prefers ``transcript_full.jsonl`` over the flat
-    ``transcript.jsonl`` beside it, for the reason
-    :func:`find_antigravity_transcript` gives; the flat file answers only for
-    a conversation that has no full one. ``None`` when the row names nothing
-    or neither file is on disk yet — never a scan, which could name a
-    neighbour's conversation.
-    """
-    text = str(raw or "").strip()
-    if not text:
-        return None
-    path = Path(text)
-    if path.name in _AGY_LOG_NAMES:
-        candidates = [path.with_name(name) for name in _AGY_LOG_NAMES]
-    else:
-        candidates = [path]
-    for candidate in candidates:
-        try:
-            if candidate.is_file():
-                return candidate
-        except OSError:
-            continue
-    return None
-
-
 def find_antigravity_transcript(
     session: Dict[str, Any], live: Iterable[Dict[str, Any]]
 ) -> Optional[Path]:
@@ -360,7 +330,7 @@ def find_antigravity_transcript(
         return None
 
     logs = _AGY_ROOT / "brain" / uuid / ".system_generated" / "logs"
-    for name in _AGY_LOG_NAMES:
+    for name in AGY_LOG_NAMES:
         path = logs / name
         try:
             written = path.stat().st_mtime

@@ -33,6 +33,7 @@ from src.board.transcript import _read_tail_bytes, _tail_lines
 from src.board.transcript_exchange import last_exchange
 from src.session_host_scan import _cook_input_line
 from src.session_view import plan_picker, transcript_locate
+from src.session_view.agy_log import antigravity_row_transcript
 from src.transcript_flavors.antigravity import antigravity_entries
 from src.transcript_flavors.codex import codex_entries
 
@@ -201,7 +202,7 @@ def _row_exchange(agent: str, native_path: Any) -> Optional[Dict[str, Any]]:
     """
     if agent == "antigravity":
         found = antigravity_last_exchange(
-            transcript_locate.antigravity_row_transcript(native_path)
+            antigravity_row_transcript(native_path)
         )
         return found if found.get("available") else None
     native = last_exchange(native_path)
