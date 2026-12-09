@@ -36,7 +36,8 @@ from src.life_os.skill_sources import (
     other_sources,
     validate_args,
 )
-from src.scanner import Skill, scan_skills
+from src.skill_repo.roots import skill_roots
+from src.skill_repo.skills import Skill, scan_skills
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -47,7 +48,7 @@ router = APIRouter()
 def _scan(source: SkillSource) -> List[Skill]:
     """The source's skills, or none when its folder is gone (the page shows it unavailable)."""
     root = Path(source.skills_dir)
-    return scan_skills(root) if (root / ".claude" / "skills").is_dir() else []
+    return scan_skills(root) if skill_roots(root) else []
 
 
 def _skill_to_api(skill: Skill) -> Dict[str, Any]:

@@ -18,7 +18,7 @@ from app.webapp.route_pools import LIFE_OS_FILES, run_on
 from src.launching.channel_profiles import ChannelProfile, load_channel_profiles
 from src.life_os import relay_registry
 from src.life_os.layout import LifeOsLayout
-from src.scanner import Skill
+from src.skill_repo.skills import Skill
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)

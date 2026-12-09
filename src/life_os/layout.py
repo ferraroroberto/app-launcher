@@ -3,8 +3,9 @@
 The engine (``life_os_dir``) keeps its own skills under ``.claude/skills``;
 each folder in ``life_os_packs`` is a skill pack holding more skills under its
 own ``.claude/skills``, read at its real path. The roots, the path jail and the
-page-path shape are :class:`src.skill_repo.roots.SkillRepo`'s; this adds the
-two things that need the app: reading the webapp config and scanning skills.
+page-path shape are :class:`src.skill_repo.roots.SkillRepo`'s and the skill scan
+is :func:`src.skill_repo.skills.scan_skills`'s; this adds the two things that
+need the app: reading the webapp config and merging the packs' skills.
 """
 
 from __future__ import annotations
@@ -13,9 +14,9 @@ import logging
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional
 
-from src.scanner import Skill, scan_skills
 from src.skill_repo.roots import SkillRepo, log_once
 from src.skill_repo.roots import skill_file as _skill_file
+from src.skill_repo.skills import Skill, scan_skills
 
 logger = logging.getLogger(__name__)
 
@@ -33,9 +34,9 @@ class LifeOsLayout(SkillRepo):
         """Engine skills plus every pack's, by display name; a pack's id wins."""
         by_id: Dict[str, Skill] = {}
         if self.skills_dirs():
-            by_id = {s.id: s for s in scan_skills(self.engine)}
+            by_id = {s.id: s for s in scan_skills(self.engine, self.skill_subdirs)}
         for pack in self.packs:
-            for skill in scan_skills(pack):
+            for skill in scan_skills(pack, self.skill_subdirs):
                 if skill.id in by_id:
                     log_once(("override", skill.id, str(pack)), logging.INFO,
                              f"ℹ️ Life OS skill {skill.id}: the pack {pack} wins over "

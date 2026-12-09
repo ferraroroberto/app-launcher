@@ -46,7 +46,7 @@ from src import runtime_files
 from src._json_io import atomic_write_json, read_json_or
 from src.git_utils import run_git
 from src.life_os.layout import LifeOsLayout
-from src.scanner import skills_dir_for
+from src.skill_repo.roots import CLAUDE_SKILLS
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -197,7 +197,7 @@ def plan_refresh(
     if not cfg.life_os_refresh_skill_instructions:
         return RefreshPlan("off")
     key = f"{skill_id}:{sid.lower()}"
-    skills_dir = skills_dir_for(Path(cfg.life_os_dir))
+    skills_dir = Path(cfg.life_os_dir).joinpath(*CLAUDE_SKILLS)
     skill = LifeOsLayout.from_config(cfg).skill(skill_id) if _SAFE_SKILL_ID.fullmatch(skill_id) else None
     home = skill.skill_dir if skill else None
     files = instruction_files(skills_dir, skill_id, home) if home else None

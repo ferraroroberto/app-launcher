@@ -83,9 +83,9 @@ from src.launching.flags import (
     build_resume_flags,
 )
 from src.life_os.layout import LifeOsLayout
-from src.scanner import Skill
 from src.skill_repo.files import walk_files
 from src.skill_repo.recap import recap_status as read_recap_status
+from src.skill_repo.skills import Skill
 from src.webapp_config import WebappConfig, update_webapp_config
 
 router = APIRouter()
@@ -104,7 +104,7 @@ router.include_router(life_os_search.router)
 # can't reach it. The Life OS tab surfaces it as a dedicated "Weekly recap"
 # tile instead: a staleness badge driven by the ledger's mtime, and a launch
 # that invokes ``/weekly-recap`` (the interactive review). A safe literal slug
-# (validated by construction — matches ``scanner._SKILL_SLUG_RE``); if the
+# (validated by construction — matches ``skill_repo.skills.SKILL_SLUG_RE``); if the
 # skill is ever renamed the tile 404s visibly rather than launching the wrong
 # thing.
 

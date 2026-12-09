@@ -25,8 +25,8 @@ from scripts import synthetic_gh
 from src.board import sessions as board_sessions
 from src.clients import github as github_client
 from src.jobs.config import load_jobs
-from src.scanner import scan_skills
 from src.session_view.transcript import claude_entries
+from src.skill_repo.skills import scan_skills
 from src.subprocess_flags import NO_WINDOW
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent

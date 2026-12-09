@@ -113,7 +113,7 @@ from src.life_os.bot_titles import bot_conversation_ids, bot_rule
 from src.life_os.layout import LifeOsLayout
 from src.life_os.relay_state import RelayState, steer_state
 from src.middleware import is_pc_itself
-from src.scanner import Skill
+from src.skill_repo.skills import Skill
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
