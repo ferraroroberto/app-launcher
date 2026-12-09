@@ -39,7 +39,7 @@ from src.board.transcript import (
     last_transcript_model,
     pending_decision_in,
 )
-from src.session_model import session_model_label
+from src.session_model import on_neon, session_model_label
 from src.session_view import permission_prompt, plan_picker
 
 logger = logging.getLogger(__name__)
@@ -647,6 +647,7 @@ def _live_card(
         "prompt_title": sess.get("prompt_title") or "",
         "manual_title": sess.get("manual_title") or "",
         "model": session_model_label(sess),
+        "neon": on_neon(sess),
         "shared_name": (row or {}).get("name"),
         "shared_name_source": (row or {}).get("name_source"),
         "project": project,

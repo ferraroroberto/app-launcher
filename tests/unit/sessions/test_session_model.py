@@ -5,7 +5,12 @@ from __future__ import annotations
 
 import pytest
 
-from src.session_model import attach_models, remember_switch, session_model_label
+from src.session_model import (
+    attach_models,
+    on_neon,
+    remember_switch,
+    session_model_label,
+)
 
 
 @pytest.mark.parametrize("session,expected", [
@@ -85,3 +90,17 @@ def test_antigravity_card_names_the_model_from_its_spawn_flags():
     assert session_model_label(session) == "Gemini 4 Neon"
     assert session_model_label({"agent": "antigravity", "flags": "--sandbox"}) is None
     assert session_model_label({"agent": "antigravity", "flags": "--model unlisted-model"}) is None
+
+
+@pytest.mark.parametrize("session,expected", [
+    ({"agent": "antigravity", "flags": "--model gemini-4-neon --effort xhigh"}, True),
+    ({"agent": "antigravity", "flags": "--model gemini-pro-orchestrator-neon"}, True),
+    # An agy lane on another model, or with no model flag, is not on Neon.
+    ({"agent": "antigravity", "flags": "--model gemini-3-pro"}, False),
+    ({"agent": "antigravity", "flags": "--sandbox"}, False),
+    # Only the Antigravity agent runs Neon; a Claude lane never does.
+    ({"agent": "claude", "flags": "--model neon"}, False),
+    ({"flags": "--model gemini-4-neon"}, False),
+])
+def test_on_neon_needs_an_antigravity_lane_launched_on_a_neon_model(session, expected):
+    assert on_neon(session) is expected

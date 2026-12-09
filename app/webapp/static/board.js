@@ -80,7 +80,7 @@ import { placePlanGate, planGateEl, prunePlanGates } from './board/plan-gate.js'
 import { permissionGateEl, prunePermissionGates } from './board/permission-gate.js';
 import { doneEarlierLoaded, renderDoneEarlier } from './board/done-earlier.js';
 import { doneActions, proofGapChips } from './board/proof-chip.js';
-import { appendSummary, laneTitle, prButton, stateChip } from './board/session-summary.js';
+import { appendSummary, laneTitle, modelChip, neonCount, prButton, stateChip } from './board/session-summary.js';
 import { withVerdict } from './board/proof-verdict.js';
 import { renderCiCard } from './board/ci-card.js';
 import { renderPartCard } from './board/parts/part-card.js';
@@ -176,6 +176,20 @@ function openUrl(url) {
   return url ? function () { window.open(url, '_blank', 'noopener'); } : null;
 }
 
+// The card's chips, in order: its state (or a remembered Pause), then the
+// exceptions, then where the lane runs. A card with a summary, or a Pause, says
+// its state as a chip instead of a meta word, so `parts.status` is emptied.
+function sessionChips(card, parts, chief, agentId, agentLabel) {
+  const chips = [stateChip(card, parts.status, chief), steerChip(card)].filter(Boolean);
+  if (chips.length) parts.status = '';
+  if (isChannelSession(card)) chips.push(chip(channelSessionName(card), 'neutral', 'session-channel-tag'));
+  if (isRelaySession(card)) chips.push(chip(card.label, 'neutral', 'session-relay-tag'));
+  if (card.status === 'stalled') chips.push(chip('stalled', 'danger', 'board-stalled-chip'));
+  if (card.kind === 'remote') chips.push(chip('detached', 'neutral', 'session-detached'));
+  chips.push(modelChip(card, agentId, agentLabel));
+  return chips;
+}
+
 // `openItem` is the open drawer's current <li> when renderBoard() can keep it
 // the card's fresh header is swapped into it instead of a new drawer.
 function renderSessionCard(card, openItem) {
@@ -184,23 +198,17 @@ function renderSessionCard(card, openItem) {
   // The shared session row, the same anatomy as the Coding tab's:
   // avatar with the agent's mark and alive badge (crown for the chief), a
   // one-line title, one meta line "repo · status · age". Status is plain
-  // meta; only an exception becomes a chip: stalled (danger), detached
-  // (neutral), a Telegram channel's name. No left-edge status
+  // meta; an exception becomes a chip: stalled (danger), detached
+  // (neutral), a Telegram channel's name; the last chip is always where the
+  // lane runs (agent and model, accented on Neon). No left-edge status
   // border, no dimming of an idle card. The Board includes every
   // launcher-owned agent, resolved against the same registry.
   const stalled = card.status === 'stalled';
   const parts = sessionStatusParts(card.status, card.age_seconds, { chief: chief, hideStatus: stalled });
-  // A card with a summary, or a remembered Pause, says its state as a chip
-  // instead of a meta word.
-  const chips = [stateChip(card, parts.status, chief), steerChip(card)].filter(Boolean);
-  if (chips.length) parts.status = '';
-  if (isChannelSession(card)) chips.push(chip(channelSessionName(card), 'neutral', 'session-channel-tag'));
-  if (isRelaySession(card)) chips.push(chip(card.label, 'neutral', 'session-relay-tag'));
-  if (stalled) chips.push(chip('stalled', 'danger', 'board-stalled-chip'));
-  if (card.kind === 'remote') chips.push(chip('detached', 'neutral', 'session-detached'));
-  const bits = [card.project || '', parts.status].filter(Boolean);
   const known = state.agents.find(function (a) { return a.id === card.agent; });
   const agentId = String(card.agent || 'claude');
+  const chips = sessionChips(card, parts, chief, agentId, known ? known.label : agentId);
+  const bits = [card.project || '', parts.status].filter(Boolean);
   const title = laneTitle(card, sessionLabel(card));
   const pr = prButton(card);
 
@@ -667,6 +675,8 @@ function renderBoardHead(body, ghLoaded, liveRead, visible) {
   if (failing) exceptions.push({ text: failing + ' failing', short: failing + ' fail', tone: 'danger' });
   const live = visible.your_turn.length + visible.claude_turn.length;
   const totals = [liveRead || live ? plural(live, 'session', 'sessions') : 'sessions unknown'];
+  const neon = neonCount(visible.your_turn.concat(visible.claude_turn));
+  if (neon) totals.push(neon + ' on Neon');
   if (ghLoaded) totals.push(plural(visible.backlog.length, 'issue', 'issues'));
   renderFittedHeadStatus(els.boardHeadStatus, exceptions, totals.join(' · '));
 }

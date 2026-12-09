@@ -1072,7 +1072,7 @@ surfaces:
     reach:
       - the Board tab
     holds:
-      - the page header
+      - the page header; its plain total counts the sessions and, while any runs on Neon, how many
       - a project filter, a refresh button and a collapse-all button
       - a status line and a fetch state line
       - the Overnight since 22:00 card, when one is offered
@@ -1345,6 +1345,7 @@ surfaces:
       - the Claude's turn card on the Board
     holds:
       - the live sessions that are working or about to be, including the chief, as session rows, counted in the card's summary
+      - on every session row, a chip naming its agent and model, accented while the lane runs on Neon
       - on a Claude session's row, its issue ahead of its name when it works one, its state as a chip, one line on what it is doing (Doing) or why it stopped (Stopped), and a PR chip when it opened one
     does:
       - tap a row opens its drawer
