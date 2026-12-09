@@ -118,6 +118,13 @@ class TestScanSkills:
         _make_skill(tmp_path, "plan-b", name="plan")
         assert [s.id for s in scan_skills(tmp_path)] == ["plan-a", "plan-b"]
 
+    def test_the_order_does_not_follow_the_directory_listing(self, tmp_path: Path, monkeypatch):
+        for folder in ("plan-a", "plan-b", "alpha", "zeta"):
+            _make_skill(tmp_path, folder, name="plan" if folder.startswith("plan") else folder)
+        real_iterdir = Path.iterdir
+        monkeypatch.setattr(Path, "iterdir", lambda self: iter(reversed(list(real_iterdir(self)))))
+        assert [s.id for s in scan_skills(tmp_path)] == ["alpha", "plan-a", "plan-b", "zeta"]
+
     def test_icon_is_kept_only_when_it_is_a_glyph_name(self, tmp_path: Path):
         for folder, icon in (("good", "Calendar-Check"), ("bad", "not a glyph")):
             skill = _make_skill(tmp_path, folder, name=folder)
