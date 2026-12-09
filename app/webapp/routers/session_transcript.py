@@ -86,6 +86,7 @@ from src.session_view import background_tasks as session_tasks
 from src.session_view import link_titles as session_link_titles
 from src.session_view import links as session_links
 from src.session_view import outbox as session_outbox
+from src.session_view.agy_log import antigravity_row_transcript
 from src.session_view.automatic_turns import mark_automatic
 from src.session_view.changes import (
     FileRefusal,
@@ -106,7 +107,6 @@ from src.session_view.transcript import (
     transcript_sent_file,
     transcript_tail,
 )
-from src.session_view.agy_log import antigravity_row_transcript
 from src.session_view.transcript_locate import (
     find_antigravity_transcript,
     find_codex_transcript,
