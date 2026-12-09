@@ -30,6 +30,8 @@ _EXTRA_KEYS = {
     "request_budget": 'browser_paths = ["static/**"]\n',
     # The throwaway repo has no origin/main; its own commit is the merge base.
     "probe_fake": 'probes = ["src/*.py"]\nbase_ref = "HEAD"\n',
+    # The start here ratchet calls ratchet_baseline.repo_root; this throwaway repo copies only the one script.
+    "dead_code": 'allow = ["scripts/ratchet_baseline.py:repo_root"]\n',
 }
 # The install standard ratchet lists `hits`, not the `entries` the others do.
 _NO_HITS = '{"version": 1, "hits": []}\n'
