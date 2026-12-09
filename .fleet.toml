@@ -62,6 +62,7 @@ segmented = { src = "app/webapp/static/_vendored/segmented", sha = "a43dfb7c90ac
 base = { src = "app/webapp/static/_vendored/base", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "app/webapp/static/_vendored/base" }
 action-row = { src = "app/webapp/static/_vendored/action-row", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "app/webapp/static/_vendored/action-row" }
 row-menu = { src = "app/webapp/static/_vendored/row-menu", sha = "a592025570c170c016e8af40a2d109c23523c53c", dest = "app/webapp/static/_vendored/row-menu" }
+recorder = { src = "app/webapp/static/_vendored/recorder", sha = "11e600bb00b2b0c3366afe9f9838f366478fad2f", dest = "app/webapp/static/_vendored/recorder" }
 # Every vendored web component above is byte-identical to the scaffold and declared;
 # tests/unit/repo/test_vendored_manifest.py pins that. icons joined on 2026-10-15 (the owner's
 # decision, project-scaffolding#390): the 16 app-launcher-only glyphs were upstreamed
