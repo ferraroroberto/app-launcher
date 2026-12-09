@@ -32,15 +32,7 @@ Every behaviour, per tab, is in [docs/features.md](docs/features.md); the deep r
 
 ## Install
 
-```powershell
-git clone https://github.com/ferraroroberto/app-launcher.git
-cd app-launcher
-.\setup.bat
-```
-
-`setup.bat` needs Python 3.11 or newer. It creates `.venv`, installs requirements, creates each missing config from its sample and ends with the required items and the optional features; it never overwrites what a PC has configured, a second run reports `unchanged`, and `-WhatIf` lists the changes without making them. Updating a configured PC is `git pull --ff-only` then `tray.bat --restart`. Install, update, migration (`setup.bat -Replace` from a fresh clone beside the install, in a plain terminal, or `-MigrateFrom <old folder>`) and uninstall: the [install playbook](docs/install.md).
-
-Each coding agent has its own CLI to install (Codex, Antigravity, Copilot, Pi, Grok Build): [docs/installing-agent-clis.md](docs/installing-agent-clis.md).
+Clone the repository and run `setup.bat` (Python 3.11 or newer); [docs/start-here.md](docs/start-here.md) takes a fresh clone to a running launcher in numbered steps, each with a success check. Update, migration and uninstall: the [install playbook](docs/install.md). Each coding agent has its own CLI to install: [docs/installing-agent-clis.md](docs/installing-agent-clis.md).
 
 ---
 
