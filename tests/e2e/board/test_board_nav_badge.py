@@ -112,6 +112,29 @@ def test_board_badge_counts_your_turn_from_every_tab(
     expect(tab).to_have_accessible_name("Board")
 
 
+def _assert_neon_count_reads_whole(page: Page, tmp_path) -> None:
+    """With nothing waiting, the header says how many lanes run on Neon, and a
+    phone's ellipsis may cut what follows that count, never the count."""
+    body = _board_payload()
+    lane = {"session_id": "s-neon", "kind": "pty", "agent": "antigravity", "name": "alpha",
+            "project": "alpha", "status": "working", "age_seconds": 60, "alive": True,
+            "model": "Gemini 4 Neon", "neon": True}
+    body["columns"] = {**body["columns"], "claude_turn": [lane], "your_turn": [], "other": []}
+    _mock_board(page, body, plan=_plan_with(tmp_path, []))
+    page.reload(wait_until="domcontentloaded")
+    page.locator("#tabBoard").click()
+    expect(page.locator("#boardHeadStatus")).to_contain_text("1 of 1 on Neon")
+    page.wait_for_function(
+        """() => {
+            const el = document.getElementById('boardHeadStatus');
+            const range = document.createRange();
+            range.setStart(el.firstChild, 0);
+            range.setEnd(el.firstChild, el.textContent.indexOf('on Neon') + 'on Neon'.length);
+            return range.getBoundingClientRect().right <= el.getBoundingClientRect().right + 0.5;
+        }"""
+    )
+
+
 @pytest.mark.iphone
 def test_board_badge_and_header_count_the_chiefs_open_questions(
     authed_page: Page, base_url: str, tmp_path
@@ -156,6 +179,7 @@ def test_board_badge_and_header_count_the_chiefs_open_questions(
         "() => { const el = document.getElementById('boardHeadStatus');"
         " return el.scrollWidth > el.clientWidth + 1; }")
     assert not clipped, "the Board header clips its two parts"
+    _assert_neon_count_reads_whole(authed_page, tmp_path)
 
 
 def _owner_section(marks: list) -> dict:

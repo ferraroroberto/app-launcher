@@ -94,17 +94,6 @@ def _assert_lanes_name_their_agent_and_neon(authed_page: Page, base_url: str) ->
     # A lane on its agent's default model names the agent.
     expect(chip("s-plain")).to_have_text("Claude")
     expect(authed_page.locator("#boardHeadStatus")).to_contain_text("1 of 3 on Neon")
-    # On a phone the ellipsis may cut what follows the Neon count, never the count.
-    authed_page.set_viewport_size({"width": 390, "height": 844})
-    authed_page.wait_for_function(
-        """() => {
-            const el = document.getElementById('boardHeadStatus');
-            const range = document.createRange();
-            range.setStart(el.firstChild, 0);
-            range.setEnd(el.firstChild, el.textContent.indexOf('on Neon') + 'on Neon'.length);
-            return range.getBoundingClientRect().right <= el.getBoundingClientRect().right + 0.5;
-        }"""
-    )
 
 
 def _external_card(name: str, *, job_run: bool) -> dict:
