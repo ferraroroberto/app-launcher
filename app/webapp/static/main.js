@@ -44,6 +44,7 @@ import { wireTelegramBots } from './settings/telegram-bots.js';
 import { wireScreenTime } from './screen/screen-time.js';
 import { wireActivityUsage } from './settings/activity-usage.js';
 import { openTerminal, wireTerminal } from './terminal.js';
+import { redrawModelPicker } from './terminal/model-chip.js';
 import { wireChatPane } from './chat/session-transcript.js';
 import { wireQuoteCopy } from './quote-copy.js';
 import { wireChanges } from './changes/changes-overlay.js';
@@ -261,6 +262,7 @@ function startListReads() {
 function listsAfterConfig(early) {
   redrawSessions();
   redrawBoard();
+  redrawModelPicker();
   const sessions = early.sessions.then(function (ok) {
     return ok ? null : safe(fetchSessions);
   });
