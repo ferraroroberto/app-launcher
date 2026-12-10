@@ -805,6 +805,7 @@ flowchart LR
 - **States:**
   - a switch under way, the same after a reload, and never shown as done before the agent reported the model
   - a switch the server could not confirm leaves the old model showing and says why
+  - opened before the app's settings have loaded, it says Loading models and lists none until they do
 
 ### `terminal.bg-tasks-sheet` Background tasks sheet
 

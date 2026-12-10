@@ -166,16 +166,23 @@ export function renderModelChip(session) {
   chip.setAttribute('aria-label', chip.title);
 }
 
-function openModelPicker(s) {
-  const sheet = els.modelSwitchSheet;
-  if (!sheet) return;
+// The session the open sheet picks for.
+let picking = null;
+
+// The catalog comes with /api/config, which a session's row can paint ahead
+// of: until it lands the sheet says so and offers nothing, never a part of
+// the list.
+function fillModelPicker() {
+  const s = picking;
   const agent = agentOf(s);
+  const ready = !!state.config;
   // The session reports its model by label; its own model is the running one.
   const own = modelValueForLabel(agent, state.config, String(s.model || ''));
-  els.modelSwitchSheetNote.textContent = SWITCH_NOTES[agent];
+  const choices = ready ? modelChoices(agent, state.config, own) : [];
+  els.modelSwitchSheetNote.textContent = ready ? SWITCH_NOTES[agent] : 'Loading models…';
   els.modelSwitchList.replaceChildren.apply(
     els.modelSwitchList,
-    modelChoices(agent, state.config, own).map(function (m) {
+    choices.map(function (m) {
       return modelPickRow(m, {
         own: own,
         current: own,
@@ -187,6 +194,18 @@ function openModelPicker(s) {
       });
     }),
   );
+}
+
+// Boot calls this once the config is in, for a sheet opened before it.
+export function redrawModelPicker() {
+  if (els.modelSwitchSheet && els.modelSwitchSheet.open) fillModelPicker();
+}
+
+function openModelPicker(s) {
+  const sheet = els.modelSwitchSheet;
+  if (!sheet) return;
+  picking = s;
+  fillModelPicker();
   if (!sheet.open) sheet.showModal();
 }
 
