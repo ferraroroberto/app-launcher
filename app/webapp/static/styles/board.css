@@ -564,6 +564,8 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
    in the title attribute), then what it needs from the owner on one line.
    Its PR is a trailing chip, the same 44px target as a Done row's. */
 .board-item-session > .action-row-main { flex-basis: 220px; }
+/* A lane's chips drop to a second line before its repo and age are cut. */
+.board-item-session .action-row-meta.has-chips { flex-wrap: wrap; row-gap: 2px; }
 .board-card-summary,
 .board-card-needs {
   color: var(--muted);

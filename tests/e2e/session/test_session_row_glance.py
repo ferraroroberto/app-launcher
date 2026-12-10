@@ -3,7 +3,7 @@
 The Code tab's session rows and the Board's session cards render one
 anatomy: an avatar holding the agent's mark with a green alive badge (a
 crown for the chief), a one-line title and a one-line meta line, chips only
-for exceptions. "full control" is gone, "detached" is a neutral chip, a
+for exceptions (a Board card also names where it runs). "full control" is gone, "detached" is a neutral chip, a
 stalled Board session carries a danger "stalled" chip, and nothing draws a
 left-edge status border or dims an idle card. A session carrying the shared
 cross-tab title shows that same title on both tabs.
@@ -196,7 +196,9 @@ def test_code_rows_and_board_cards_share_the_session_row(
         "demo-garden")
     expect(card("b-stalled").locator(".board-card-meta .action-row-meta-tail")).to_have_text(
         "5m")
-    expect(card("b-wait").locator(".chip")).to_have_count(0)
+    # A board card's only chip, with no exception to say, is where it runs.
+    expect(card("b-wait").locator(".chip:not(.board-model-chip)")).to_have_count(0)
+    expect(card("b-wait").locator(".board-model-chip")).to_have_count(1)
     expect(card("b-idle").locator('.avatar-badge[data-badge="alive"]')).to_have_count(1)
     expect(card("b-chief").locator('.avatar-badge[data-badge="crown"]')).to_have_count(1)
     for sid in ("b-chief", "b-idle", "b-stalled", "b-wait"):

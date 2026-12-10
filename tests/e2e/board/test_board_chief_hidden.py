@@ -8,6 +8,7 @@ session list and the config are route-mocked, with fictional sessions.
 
 from __future__ import annotations
 
+import copy
 import json
 import re
 import time
@@ -16,6 +17,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.board._chief_support import (
+    _WORKER_CARD,
     _board_payload,
     _mock_board,
     _open_board,
@@ -61,6 +63,37 @@ def _hide_managed_sessions(route) -> None:
     body = resp.json()
     body["hide_channel_sessions"] = True
     route.fulfill(response=resp, json=body)
+
+
+def _lane(sid: str, name: str, agent: str, model: str | None, *, neon: bool) -> dict:
+    """A worker card the server has stamped with its agent, model and Neon flag."""
+    card = copy.deepcopy(_WORKER_CARD)
+    card.update({"session_id": sid, "name": name, "project": name, "agent": agent,
+                 "model": model, "neon": neon})
+    return card
+
+
+def _assert_lanes_name_their_agent_and_neon(authed_page: Page, base_url: str) -> None:
+    """Every lane card names its agent and model; the header counts the lanes on Neon."""
+    payload = _board_payload(with_chief=False)
+    payload["columns"]["claude_turn"] = [
+        _lane("s-neon", "alpha", "antigravity", "Gemini 4 Neon", neon=True),
+        _lane("s-opus", "beta", "claude", "Opus", neon=False),
+        _lane("s-plain", "gamma", "claude", None, neon=False),
+    ]
+    _mock_board(authed_page, payload)
+    authed_page.route(re.compile(r".*/api/config$"), _hide_managed_sessions)
+    _open_board(authed_page, base_url)
+    chip = lambda sid: authed_page.locator(  # noqa: E731
+        f'li.board-item[data-session-id="{sid}"] .board-model-chip')
+    expect(chip("s-neon")).to_have_text("Neon")
+    expect(chip("s-neon")).to_have_attribute("title", re.compile(r"Antigravity.*Gemini 4 Neon"))
+    expect(chip("s-neon")).to_have_attribute("data-tone", "accent")
+    expect(chip("s-opus")).to_contain_text("Opus")
+    expect(chip("s-opus")).to_have_attribute("data-tone", "neutral")
+    # A lane on its agent's default model names the agent.
+    expect(chip("s-plain")).to_have_text("Claude")
+    expect(authed_page.locator("#boardHeadStatus")).to_contain_text("1 of 3 on Neon")
 
 
 def _external_card(name: str, *, job_run: bool) -> dict:
@@ -138,3 +171,5 @@ def test_chief_and_job_runs_leave_the_lanes_and_the_setting_brings_the_chief_bac
     _open_board(authed_page, base_url)
     expect(authed_page.locator("li.board-item-chief")).to_have_count(1)
     expect(authed_page.locator("#boardHeadStatus")).to_contain_text("2 sessions")
+
+    _assert_lanes_name_their_agent_and_neon(authed_page, base_url)

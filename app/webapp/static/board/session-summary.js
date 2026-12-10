@@ -54,6 +54,21 @@ export function appendSummary(column, card, chief) {
   return lines.map(function (el) { return el.textContent; });
 }
 
+// Where the lane runs, short enough that no chip is cut on a phone: "Neon" on a
+// Neon lane (accented), else its model ("Opus"), else its agent's name. The
+// full "agent · model" rides as the tooltip; the avatar carries the agent's mark.
+export function modelChip(card, agentId, agentLabel) {
+  const text = card.neon ? 'Neon' : (card.model || agentId.charAt(0).toUpperCase() + agentId.slice(1));
+  const el = chip(text, card.neon ? 'accent' : 'neutral', 'board-model-chip');
+  el.title = [agentLabel, card.model].filter(Boolean).join(' · ');
+  return el;
+}
+
+// How many of the cards run on Neon (the Board header's "N on Neon").
+export function neonCount(cards) {
+  return cards.filter(function (c) { return c.neon === true; }).length;
+}
+
 // The PR as a trailing chip button that opens it on GitHub; null without one.
 export function prButton(card) {
   const pr = card.summary && card.summary.pr;

@@ -1130,7 +1130,7 @@ flowchart LR
 - **Root:** `data-surface`
 - **Reach:** the Board tab
 - **Holds:**
-  - the page header
+  - the page header; its plain total counts the sessions, or while any runs on Neon how many of them do
   - a project filter, a refresh button and a collapse-all button
   - a status line and a fetch state line
   - the Overnight since 22:00 card, when one is offered
@@ -1350,6 +1350,7 @@ flowchart LR
 - **Reach:** the Claude's turn card on the Board
 - **Holds:**
   - the live sessions that are working or about to be, including the chief, as session rows, counted in the card's summary
+  - on every session row, a chip naming its agent and model, accented while the lane runs on Neon
   - on a Claude session's row, its issue ahead of its name when it works one, its state as a chip, one line on what it is doing (Doing) or why it stopped (Stopped), and a PR chip when it opened one
 - **Does:**
   - tap a row opens its drawer

@@ -90,6 +90,18 @@ def session_model_label(session: Mapping[str, Any]) -> Optional[str]:
     return None
 
 
+def on_neon(session: Mapping[str, Any]) -> bool:
+    """Whether an Antigravity session was launched on a Neon model family.
+
+    From the spawn ``--model`` flag, like :func:`session_model_label`: an
+    in-session ``/model`` switch is not seen here.
+    """
+    if str(session.get("agent") or "claude").lower() != "antigravity":
+        return False
+    value = _flag_value(str(session.get("flags") or ""), "--model")
+    return "neon" in (value or "").lower()
+
+
 # Confirmed in-session switches the session's transcript does not report yet,
 # by session id. A session with no prompt sent has no state row, so its model
 # would otherwise fall back to the spawn flag and undo the switch on screen.
