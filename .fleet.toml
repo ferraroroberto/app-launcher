@@ -118,6 +118,7 @@ auto-update = { src = "app/webapp/static/_vendored/auto-update", sha = "a5920255
 settings-group = { src = "app/webapp/static/_vendored/settings-group", sha = "a592025570c170c016e8af40a2d109c23523c53c", dest = "app/webapp/static/_vendored/settings-group" }
 login_lockout = { src = "src/login_lockout.py", sha = "ea4e1e80f83c4f5a1a6b33e8a029e46ca63150c5", dest = "src/login_lockout.py" }
 login_alert = { src = "src/login_alert.py", sha = "ce64203b017ba636c82737ee7f768c9ef6f422cd", dest = "src/login_alert.py" }
+listing_shuffle = { src = "tests/listing_shuffle/_listing_shuffle.py", sha = "664b8614e3277c6bc93a4bc44dedbf7afe990338", dest = "tests/listing_shuffle/_listing_shuffle.py" }
 password = { src = "src/password.py", sha = "1dfb7afd31a2e7e536c91729c559438037b99ef0", dest = "src/password.py" }
 webapp_serve = { src = "app/webapp/serve.py", sha = "b2aee10ff3db033495dc535e6993ec6a331b98b6", dest = "app/webapp/serve.py" }
 instruction_frontmatter = { src = "scripts/instruction_frontmatter.py", sha = "7c49213a6df844dc30987037913ba54e09de35d9", dest = "scripts/instruction_frontmatter.py" }
@@ -1872,4 +1873,13 @@ enabled  = true
 baseline = ".ratchets/start-here.json"
 
 [design_lint_ratchet]
+enabled = true
+
+# ---------------------------------------------------------------------------
+# [listing_shuffle] -- tests/listing_shuffle/_listing_shuffle.py, registered by
+# tests/conftest.py, returns directory listings in a seeded, never-sorted order
+# while a test body runs, so code that assumes NTFS's sorted order fails on
+# Windows instead of in the Mac nightly. LISTING_SHUFFLE_SEED=<n> replays a run.
+# Mechanism: project-scaffolding docs/listing-shuffle.md.
+[listing_shuffle]
 enabled = true
