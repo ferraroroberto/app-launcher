@@ -674,9 +674,10 @@ function renderBoardHead(body, ghLoaded, liveRead, visible) {
   if (yours) exceptions.push({ text: yours + ' needs you', short: yours + ' you', tone: 'attention' });
   if (failing) exceptions.push({ text: failing + ' failing', short: failing + ' fail', tone: 'danger' });
   const live = visible.your_turn.length + visible.claude_turn.length;
-  const totals = [liveRead || live ? plural(live, 'session', 'sessions') : 'sessions unknown'];
+  // "1 of 2 on Neon" says both counts and still reads whole at phone width.
   const neon = neonCount(visible.your_turn.concat(visible.claude_turn));
-  if (neon) totals.push(neon + ' on Neon');
+  const sessionsTotal = liveRead || live ? plural(live, 'session', 'sessions') : 'sessions unknown';
+  const totals = [neon ? neon + ' of ' + live + ' on Neon' : sessionsTotal];
   if (ghLoaded) totals.push(plural(visible.backlog.length, 'issue', 'issues'));
   renderFittedHeadStatus(els.boardHeadStatus, exceptions, totals.join(' · '));
 }
