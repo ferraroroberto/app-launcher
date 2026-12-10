@@ -182,6 +182,10 @@ $ratchetStages = @(
     @{ Name = "ux surface"; Argv = @("scripts/ux_surface_ratchet.py")
        NotConfirmed = "a web file could not be read, its JS never closed, git was unusable, or docs/ux-surfaces.yaml is outside the strict subset"
        Failed = "a surface root has no data-surface id, an id has no entry in docs/ux-surfaces.yaml (or the reverse), one id sits on two surfaces, a link names no entry, or docs/ux-surface-map.md is not what scripts/ux_surface_map.py generates; see the named hit above." }
+    # Design lint: a new design-system contract finding, or a vendored UI file edited here, fails the ship; exit 3 (not confirmed) fails too.
+    @{ Name = "design lint"; Argv = @("scripts/design_lint_ratchet.py")
+       NotConfirmed = "fleet-config, the scaffold checkout, the lint, the spec or git could not answer, so the design was not checked"
+       Failed = "a design contract finding or an in-app edit of a vendored file that .ratchets/design-lint.json does not hold; see the named finding above." }
     # Polling and background-loop waste only goes down: a new fixed-rate poll, sub-2 s poll, fast server loop, shared-pool submit or handler scan fails the ship.
     @{ Name = "request budget"; Argv = @("scripts/request_budget_ratchet.py")
        NotConfirmed = "a browser or Python file could not be read or parsed, its JS never closed, or git was unusable"

@@ -34,6 +34,7 @@
 /docs/comment-ratchet.md
 /docs/conventions-ratchet.md
 /docs/dead-code-ratchet.md
+/docs/design-lint-ratchet.md
 /docs/doc-refs-ratchet.md
 /docs/docs-ratchet.md
 /docs/fleet-glossary.md
@@ -59,6 +60,7 @@
 /scripts/conventions_readers.py
 /scripts/conventions_state.py
 /scripts/dead_code_ratchet.py
+/scripts/design_lint_ratchet.py
 /scripts/doc_refs/doc_refs_trees.py
 /scripts/doc_refs_ratchet.py
 /scripts/docs_ratchet.py
