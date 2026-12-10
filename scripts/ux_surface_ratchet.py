@@ -693,7 +693,7 @@ def _check(cfg: Config, found: dict[str, list[Hit]], current: Counts, baseline: 
     if added:
         _report_added(added, found, baseline)
         print(f"  Give each surface root a constant {ATTR} id and one entry in {cfg.map}, then regenerate "
-              f"{cfg.page} (docs/ux-surface-map.md); remove an entry with its surface. A hit that must stay carries "
+              f"{cfg.page} (docs/ux-surface-map.md; the rules: docs/ux-surface-ratchet.md); remove an entry with its surface. A hit that must stay carries "
               "`<rule>-exempt: <reason>`; or (reviewed) raise the baseline with `--update-baseline --allow-additions`.")
         return EXIT_RISE
     print(f"ux surface ratchet: PASS ({_total(current)} baselined hit(s) in {len(current)} file(s), none new; "
