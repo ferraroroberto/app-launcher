@@ -1,7 +1,6 @@
 {
   "version": 1,
   "entries": [
-    {"key": "contract: icon-set", "items": {"total 1": 2}},
     {"key": "contract: modal-header @ app/webapp/static/views/inspiration-sheet.html", "items": {"+": 1, "Cancel": 3, "a": 2, "app/webapp/static/views/inspiration-sheet.html": 1, "app/webapp/static/views/settings-sheets.html": 1, "button": 2, "close": 1, "contract": 1, "design.md": 1, "editor-modal": 1, "footer": 3, "header": 1, "heading-lg": 1, "in": 2, "its": 2, "modal": 1, "never": 1, "place": 2, "square": 1, "status FAIL": 1, "title": 1, "violated": 1, "wants": 1, "x": 1}},
     {"key": "contract: no-native-checkbox @ app/webapp/static/snapshot/snapshot-page.js", "items": {"total 1": 1}}
   ]

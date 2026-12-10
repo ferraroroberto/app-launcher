@@ -56,11 +56,11 @@ assert.deepEqual(terminalBlock({ kind: 'assistant', text: '**Done.**' }),
 assert.equal(terminalBlock({
   kind: 'tool_call', name: 'AskUserQuestion', result: '', answers: { 'Which?': 'Retry' },
   questions: [{ question: 'Which?', options: [{ label: 'Retry', description: 'once' }] }],
-}).text, 'Agent asks\nWhich?\n  1. Retry: once\n⎿ Answered: Retry');
+}).text, 'Agent asks\nWhich?\n  1. Retry: once\n└ Answered: Retry');
 assert.equal(terminalBlock({
   kind: 'tool_call', name: 'ExitPlanMode', plan: '## Step', result: '', plan_outcome: 'sent_back',
   plan_feedback: 'smaller',
-}).text, 'Plan for approval\n## Step\n⎿ Sent back with feedback: smaller');
+}).text, 'Plan for approval\n## Step\n└ Sent back with feedback: smaller');
 assert.equal(terminalBlock({ kind: 'file', file: { name: 'a.pdf', caption: 'The report' } }).text,
   'The report\nSent file: a.pdf');
 
