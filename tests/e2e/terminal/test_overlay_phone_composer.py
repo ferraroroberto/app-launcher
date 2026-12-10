@@ -281,6 +281,25 @@ def _leg_no_pill_when_the_model_is_unknown(
     expect(pill).to_have_text("")
 
 
+def _open_picker_before_the_config(page: Page, base_url: str, sid: str) -> None:
+    """The session row paints before ``/api/config`` lands, so the chip can be
+    tapped with no model catalog. Holding that read pins the order: no part of
+    the list shows, and the open sheet is left to fill once the read is let go."""
+    held: list = []
+    config_url = re.compile(r".*/api/config$")
+    page.route(config_url, lambda route: held.append(route))
+    _open_by_row(page, base_url, sid)
+    page.locator("#terminalModel").click()
+    sheet = page.locator("#modelSwitchSheet")
+    expect(sheet).to_be_visible()
+    wait_until(page, lambda: held, "the held config read")
+    expect(sheet.locator("#modelSwitchSheetNote")).to_have_text("Loading models…")
+    expect(sheet.locator(".model-switch-pick")).to_have_count(0)
+    page.unroute(config_url)
+    for route in held:
+        route.continue_()
+
+
 def _leg_model_chip_switches_through_the_picker(
     page: Page, base_url: str, sid: str, stubs: _BarStubs
 ) -> None:
@@ -291,12 +310,7 @@ def _leg_model_chip_switches_through_the_picker(
     ``tests/unit/board/test_model_switch_route.py``."""
     page.set_viewport_size({"width": 390, "height": 844})
     stubs.model, stubs.agent, stubs.switch = "Opus", None, None
-    # The session row paints before /api/config lands, so the chip can be
-    # tapped without a model catalog. Hold that read to pin the order.
-    held: list = []
-    config_url = re.compile(r".*/api/config$")
-    page.route(config_url, lambda route: held.append(route))
-    _open_by_row(page, base_url, sid)
+    _open_picker_before_the_config(page, base_url, sid)
     posted = []
     reply = {"status": 200, "job_state": "running", "reason": ""}
 
@@ -318,16 +332,6 @@ def _leg_model_chip_switches_through_the_picker(
     sheet = page.locator("#modelSwitchSheet")
     rows = sheet.locator(".model-switch-pick")
 
-    chip.click()
-    expect(sheet).to_be_visible()
-    # No part of the list while it is unknown; the open sheet fills when the
-    # config lands.
-    wait_until(page, lambda: held, "the held config read")
-    expect(sheet.locator("#modelSwitchSheetNote")).to_have_text("Loading models…")
-    expect(rows).to_have_count(0)
-    page.unroute(config_url)
-    for route in held:
-        route.continue_()
     # The same list and marks as the Life OS resume Model row: Haiku leads, and
     # the running model carries "Its own" and the check.
     expect(rows.locator(".settings-row-label")).to_have_text(["Haiku", "Sonnet", "Opus", "Fable"])
