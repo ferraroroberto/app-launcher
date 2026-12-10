@@ -29,6 +29,7 @@ import { wireModelCombo } from '../shared/model-combo.js';
 import { fetchConfig, patchConfig, USAGE_PROVIDER_LABELS, wireConfigSwitch } from './claude-options.js';
 import { refreshChiefExplainer } from './chief-explainer.js';
 import { wireDictationAutoStop } from './dictation-autostop.js';
+import { wirePhotoCompression } from './photo-compression.js';
 import { wireHubUrl } from './hub-url.js';
 import { wireMirrorBrowser } from './mirror-browser.js';
 import { terminalJsonApi } from '../webauthn.js';
@@ -623,6 +624,7 @@ export function wireSettingsSheets() {
   wireConfigSwitch(els.lifeOsRefreshSkillToggle, 'life_os_refresh_skill_instructions',
     { label: 'Skill refresh on resume' });
   wireDictationAutoStop();
+  wirePhotoCompression();
   wireMirrorBrowser();
   wireHubUrl();
   document.querySelectorAll('#paneSettings [data-sheet]').forEach(function (btn) {

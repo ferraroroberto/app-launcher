@@ -25,6 +25,7 @@ import { refreshChiefExplainer } from './chief-explainer.js';
 import { renderRemotePowerGuard } from './remote-power-guard.js';
 import { renderLidKeepAwake } from './lid-keep-awake.js';
 import { renderDictationAutoStop } from './dictation-autostop.js';
+import { renderPhotoCompression } from './photo-compression.js';
 import { renderLifeOsCalendar } from './life-os-calendar.js';
 import { renderHubUrl } from './hub-url.js';
 import { renderMirrorBrowser } from './mirror-browser.js';
@@ -286,6 +287,7 @@ export async function fetchConfig(shouldApply) {
     setSwitch(els.lifeOsRefreshSkillToggle, body.life_os_refresh_skill_instructions !== false);
   }
   renderDictationAutoStop(body);
+  renderPhotoCompression(body);
   renderLifeOsCalendar(body);
   renderMirrorBrowser(body);
   renderHubUrl(body);

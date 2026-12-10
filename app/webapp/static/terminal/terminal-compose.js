@@ -18,7 +18,7 @@ import { apiRawJson, sessionRoute } from '../api.js';
 import { readTerminalToken } from '../webauthn.js';
 import { mountComposer } from '../composer.js';
 import { largeFileLine, oversizeReason } from '../attach-batch.js';
-import { shrinkImage } from './image-shrink.js';
+import { shrinkImage, shrinkLevel } from './image-shrink.js';
 import { stopReading } from './terminal-readaloud.js';
 
 // Attachment settle (not a fixed 350 ms defer): a
@@ -151,10 +151,13 @@ export function sendSubmit(t, text, opts) {
 export async function uploadSessionFile(sid, file, signal, kind) {
   if (!sid || !file) throw new Error('no session to attach to');
   if (kind === 'large') return uploadLargeFile(sid, file, signal);
-  // A large photo is re-encoded smaller first: the bytes are the upload time.
-  const sent = await shrinkImage(file);
-  if (sent !== file) {
-    console.info('[composer] shrink', file.name, file.size + ' B -> ' + sent.size + ' B');
+  // A large photo is re-encoded smaller first (the bytes are the upload time),
+  // as far as Settings > Photo compression allows. Read per attach, so a change
+  // applies without a reload.
+  const level = shrinkLevel(state.config && state.config.photo_compression);
+  const sent = await shrinkImage(file, level);
+  if (/^image\//.test(file.type || '')) {
+    console.info('[composer] shrink', level, file.name, file.size + ' B -> ' + sent.size + ' B');
   }
   const fd = new FormData();
   fd.append('file', sent, sent.name || 'image.png');
