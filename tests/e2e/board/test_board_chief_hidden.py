@@ -73,6 +73,40 @@ def _lane(sid: str, name: str, agent: str, model: str | None, *, neon: bool) -> 
     return card
 
 
+def _assert_lanes_name_their_agent_and_neon(authed_page: Page, base_url: str) -> None:
+    """Every lane card names its agent and model; the header counts the lanes on Neon."""
+    payload = _board_payload(with_chief=False)
+    payload["columns"]["claude_turn"] = [
+        _lane("s-neon", "alpha", "antigravity", "Gemini 4 Neon", neon=True),
+        _lane("s-opus", "beta", "claude", "Opus", neon=False),
+        _lane("s-plain", "gamma", "claude", None, neon=False),
+    ]
+    _mock_board(authed_page, payload)
+    authed_page.route(re.compile(r".*/api/config$"), _hide_managed_sessions)
+    _open_board(authed_page, base_url)
+    chip = lambda sid: authed_page.locator(  # noqa: E731
+        f'li.board-item[data-session-id="{sid}"] .board-model-chip')
+    expect(chip("s-neon")).to_have_text("Neon")
+    expect(chip("s-neon")).to_have_attribute("title", re.compile(r"Antigravity.*Gemini 4 Neon"))
+    expect(chip("s-neon")).to_have_attribute("data-tone", "accent")
+    expect(chip("s-opus")).to_contain_text("Opus")
+    expect(chip("s-opus")).to_have_attribute("data-tone", "neutral")
+    # A lane on its agent's default model names the agent.
+    expect(chip("s-plain")).to_have_text("Claude")
+    expect(authed_page.locator("#boardHeadStatus")).to_contain_text("1 of 3 on Neon")
+    # On a phone the ellipsis may cut what follows the Neon count, never the count.
+    authed_page.set_viewport_size({"width": 390, "height": 844})
+    authed_page.wait_for_function(
+        """() => {
+            const el = document.getElementById('boardHeadStatus');
+            const range = document.createRange();
+            range.setStart(el.firstChild, 0);
+            range.setEnd(el.firstChild, el.textContent.indexOf('on Neon') + 'on Neon'.length);
+            return range.getBoundingClientRect().right <= el.getBoundingClientRect().right + 0.5;
+        }"""
+    )
+
+
 def _external_card(name: str, *, job_run: bool) -> dict:
     return {"session_id": None, "kind": "external", "agent": "claude",
             "project_dir": "E:/work/" + name, "name": name, "alive": None,
@@ -149,34 +183,4 @@ def test_chief_and_job_runs_leave_the_lanes_and_the_setting_brings_the_chief_bac
     expect(authed_page.locator("li.board-item-chief")).to_have_count(1)
     expect(authed_page.locator("#boardHeadStatus")).to_contain_text("2 sessions")
 
-    # Every lane card names its agent and model; the header counts the lanes on Neon.
-    payload = _board_payload(with_chief=False)
-    payload["columns"]["claude_turn"] = [
-        _lane("s-neon", "alpha", "antigravity", "Gemini 4 Neon", neon=True),
-        _lane("s-opus", "beta", "claude", "Opus", neon=False),
-        _lane("s-plain", "gamma", "claude", None, neon=False),
-    ]
-    _mock_board(authed_page, payload)
-    authed_page.route(re.compile(r".*/api/config$"), _hide_managed_sessions)
-    _open_board(authed_page, base_url)
-    chip = lambda sid: authed_page.locator(  # noqa: E731
-        f'li.board-item[data-session-id="{sid}"] .board-model-chip')
-    expect(chip("s-neon")).to_have_text("Neon")
-    expect(chip("s-neon")).to_have_attribute("title", re.compile(r"Antigravity.*Gemini 4 Neon"))
-    expect(chip("s-neon")).to_have_attribute("data-tone", "accent")
-    expect(chip("s-opus")).to_contain_text("Opus")
-    expect(chip("s-opus")).to_have_attribute("data-tone", "neutral")
-    # A lane on its agent's default model names the agent.
-    expect(chip("s-plain")).to_have_text("Claude")
-    expect(authed_page.locator("#boardHeadStatus")).to_contain_text("1 of 3 on Neon")
-    # On a phone the ellipsis may cut what follows the Neon count, never the count.
-    authed_page.set_viewport_size({"width": 390, "height": 844})
-    authed_page.wait_for_function(
-        """() => {
-            const el = document.getElementById('boardHeadStatus');
-            const range = document.createRange();
-            range.setStart(el.firstChild, 0);
-            range.setEnd(el.firstChild, el.textContent.indexOf('on Neon') + 'on Neon'.length);
-            return range.getBoundingClientRect().right <= el.getBoundingClientRect().right + 0.5;
-        }"""
-    )
+    _assert_lanes_name_their_agent_and_neon(authed_page, base_url)
