@@ -96,7 +96,7 @@ def _load_sibling(name: str) -> ModuleType:
 
 _baseline = _load_sibling("ratchet_baseline")  # where the baseline lives, and its move into .ratchets/
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = _baseline.repo_root(Path(__file__))
 
 RULES: tuple[str, ...] = ("win-module", "win-api", "win-env-read", "win-exe-lookup", "bare-exempt")
 BASELINE_VERSION = 1

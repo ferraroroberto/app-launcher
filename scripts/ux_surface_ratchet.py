@@ -95,7 +95,7 @@ smap = _load_sibling("ux_surface_map")
 _baseline = _load_sibling("ratchet_baseline")  # where the baseline lives, and its move into .ratchets/
 NotConfirmed: type[RuntimeError] = scan.NotConfirmed
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = _baseline.repo_root(Path(__file__))
 
 BASELINE_VERSION = 1
 DEFAULT_BASELINE = ".ratchets/ux-surface.json"

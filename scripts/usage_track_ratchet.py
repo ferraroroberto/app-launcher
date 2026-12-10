@@ -99,7 +99,7 @@ NotConfirmed: type[RuntimeError] = scan.NotConfirmed
 HTML_SUFFIXES: tuple[str, ...] = scan.HTML_SUFFIXES
 JS_SUFFIXES: tuple[str, ...] = scan.JS_SUFFIXES
 
-REPO_ROOT = Path(__file__).resolve().parent.parent
+REPO_ROOT = _baseline.repo_root(Path(__file__))
 
 BASELINE_VERSION = 1
 DEFAULT_BASELINE = ".ratchets/usage-track.json"
