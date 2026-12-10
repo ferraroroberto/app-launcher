@@ -84,6 +84,7 @@ from src.webapp_settings.values import (  # noqa: F401 — re-exported for webap
     DEFAULT_HOST,
     DEFAULT_LARGE_UPLOAD_MAX_MB,
     DEFAULT_MIRROR_BROWSER,
+    DEFAULT_PHOTO_COMPRESSION,
     DEFAULT_PI_EFFORT,
     DEFAULT_PI_MODEL,
     DEFAULT_PI_TRUST_MODE,
@@ -117,6 +118,7 @@ from src.webapp_settings.values import (  # noqa: F401 — re-exported for webap
     WEBAPP_CONFIG_PATH_ENV,
     check_dictation_auto_stop,
     check_mirror_browser,
+    check_photo_compression,
     is_coding_model_choice,
     valid_claude_efforts_for,
 )
@@ -457,6 +459,8 @@ class WebappConfig:
     desktop_browser: str = "chrome"
     # The browser a session's PC window opens in: "chrome", "edge" or "system" (the default browser).
     mirror_browser: str = DEFAULT_MIRROR_BROWSER
+    # How far the composer shrinks an attached photo: "off", "light" or "standard".
+    photo_compression: str = DEFAULT_PHOTO_COMPRESSION
     # Scrollback a full-screen agent replays on reconnect; evidence: DEFAULT_TERMINAL_HISTORY_LINES.
     terminal_history_lines: int = DEFAULT_TERMINAL_HISTORY_LINES
     terminal_timing_log: bool = False  # diagnostics: keystroke timings + loop lag to slow-requests.log
@@ -876,6 +880,7 @@ def _validate(cfg: WebappConfig) -> None:
         )
     check_dictation_auto_stop(cfg.dictation_auto_stop_seconds)
     check_mirror_browser(cfg.mirror_browser)
+    check_photo_compression(cfg.photo_compression)
     check_chief_timings(cfg)
     check_chief_triggers(cfg)
     threshold = cfg.chief_auto_compact_threshold

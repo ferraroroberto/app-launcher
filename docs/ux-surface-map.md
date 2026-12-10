@@ -2269,6 +2269,7 @@ flowchart LR
   - Sessions: Open in a new window switch, Window browser (Chrome, Edge, Default) and Open in Chat switch
   - Life OS: Refresh skills on resume switch
   - Google Calendar: the Google connection group, Writable calendars, and the Skills create events and Skills delete events switches (both off by default)
+  - Photo compression: Photos (Off, Light, Standard)
   - Dictation: Auto-stop (Off, 2 s, 3 s, 5 s)
   - Notifications: This device, one switch per kind and Quiet hours
   - Connections: Telegram, Context filter, Fleet scope, Inspiration, API tokens

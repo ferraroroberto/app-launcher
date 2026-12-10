@@ -135,6 +135,20 @@ def check_dictation_auto_stop(seconds: object) -> None:
         )
 
 
+# How far the composer shrinks a photo or screenshot before it uploads it; the sizes each level
+# stands for live in app/webapp/static/terminal/image-shrink.js.
+VALID_PHOTO_COMPRESSIONS = ("off", "light", "standard")
+DEFAULT_PHOTO_COMPRESSION = "light"
+
+
+def check_photo_compression(level: object) -> None:
+    """Raise ValueError unless ``level`` is one of the photo-compression levels."""
+    if level not in VALID_PHOTO_COMPRESSIONS:
+        raise ValueError(
+            f"photo_compression must be one of {VALID_PHOTO_COMPRESSIONS}; got {level!r}"
+        )
+
+
 # The browser a session's PC window opens in. "chrome" and "edge" open an app window in that
 # browser, falling back to the other and then to the Windows default when it is not installed;
 # "system" hands the page to the Windows default browser as an ordinary tab.
