@@ -116,6 +116,7 @@
      itself is the literal (min-width: 1100px) and (pointer: fine) — a media
      query can't read a custom property. */
   --layout-measure: 772px;
+  --measure: var(--layout-measure); /* the name the vendored components read */
   --layout-rail: 80px;
   /* typography roles — system stack; the six sizes cover every text need
      (nav labels keep the vendored nav-tabs.css's phone-validated 11px

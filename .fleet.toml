@@ -39,6 +39,8 @@ depends_on = ["local-llm-hub", "voice-transcriber", "photo-ocr", "task-os", "lif
 extra_junctions = ["webapp/certificates"]
 
 [vendored]
+design_lint_ratchet = { src = "scripts/ratchets/design_lint_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/design_lint_ratchet.py" }
+design_lint_ratchet_doc = { src = "docs/design-lint-ratchet.md", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "docs/design-lint-ratchet.md" }
 start_here_ratchet = { src = "scripts/ratchets/start_here_ratchet.py", sha = "94b65feb26562e2571acd21bd778f355544c9e9b", dest = "scripts/start_here_ratchet.py" }
 port_host_ratchet = { src = "scripts/ratchets/port_host_ratchet.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/port_host_ratchet.py" }
 installer = { src = "src/installer.py", sha = "1dfb7afd31a2e7e536c91729c559438037b99ef0", dest = "src/installer.py" }
@@ -1868,3 +1870,6 @@ enabled = true
 [start_here_ratchet]
 enabled  = true
 baseline = ".ratchets/start-here.json"
+
+[design_lint_ratchet]
+enabled = true
