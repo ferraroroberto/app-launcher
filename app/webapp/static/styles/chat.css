@@ -44,8 +44,9 @@
 }
 .chat-note .icon { width: var(--icon-inline); height: var(--icon-inline); }
 /* Terminal ⇄ Chat toggle in the bar: an inset track at the bar's
-   44px control height, icon-only so the title keeps most of a 390px phone
-   (labels were measured to crush it). A toolbar toggle,
+   44px control height, icon-only so the controls fit one phone row. Each
+   segment is 44px wide and reaches 44px tall through a ::before that stays
+   inside the track. A toolbar toggle,
    not a range, so it stays app-side rather than on the vendored segmented
    control. The active segment lifts on the card surface in accent; an
    unavailable one takes the fleet's one disabled recipe (canvas-subtle /
@@ -62,10 +63,11 @@
   gap: 2px;
 }
 .session-mode-btn {
+  position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-width: 40px;
+  min-width: 44px;
   padding: 0 8px;
   background: transparent;
   border: 1px solid transparent;
@@ -73,6 +75,7 @@
   color: var(--muted);
   cursor: pointer;
 }
+.session-mode-btn::before { content: ""; position: absolute; inset: -4px 0; }
 .session-mode-btn .icon { width: 18px; height: 18px; }
 .session-mode-btn[aria-pressed="true"] {
   background: var(--card);

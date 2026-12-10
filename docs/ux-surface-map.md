@@ -706,7 +706,7 @@ flowchart LR
   - a session drawer's Open on the Board
   - a link that carries a session id
 - **Holds:**
-  - a bar with Back, the title, the model chip, the context ring, a Terminal and Chat switch and the actions menu
+  - a bar with Back, the title, the model chip, the context ring, a Terminal and Chat switch and the actions menu; on a phone the title has its own line above the rest and wraps
   - the Chat pane or the terminal, one at a time
   - the composer under either
   - a status strip with the terminal's state and activity

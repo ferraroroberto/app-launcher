@@ -19,7 +19,9 @@ same page and PTY, each leg a former test kept as a named helper:
 
 * the model pill (#1383), formerly ``test_terminal_model_pill.py``: left of the
   context ring and level with it, absent (not blank) with no model, and at
-  360px the title takes the squeeze while the bar does not overflow;
+  360px the title sits on its own line while the bar does not overflow;
+* a long title (#3045): all of it on screen, and the layout lint finds nothing
+  in the bar;
 * the model chip's picker: a pick switches only on the server's confirmation,
   and an agent with no in-session switch keeps a chip that says why;
 * the bar's row fit (#514, #981), formerly ``test_terminal_bar_overflow.py``:
@@ -47,6 +49,7 @@ from typing import Optional
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
+from tests.e2e._layout_lint import lint_layout
 from tests.e2e.fixtures.env import autoboot_enabled
 from tests.e2e.fixtures.routes import fulfill_edited_json
 from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, wait_until
@@ -64,6 +67,9 @@ pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
 # 6.1" iPhone, and the SE — the narrowest composer the fleet still targets.
 _GEOMETRIES = [(430, 932), (390, 844), (375, 667)]
 _BUTTONS = ("composer-mic", "composer-keys", "composer-image", "composer-send")
+
+# Longer than any one-line title on a phone, within the 60 a rename allows.
+_LONG_TITLE = "Refactor the garden planner seed order export and tests"
 
 # The model pill's narrow phone, and the bar's narrowest one (iPhone SE 1st-gen).
 _PILL_PHONE = {"width": 360, "height": 740}
@@ -103,6 +109,7 @@ class _BarStubs:
         self.model: Optional[str] = None
         self.agent: Optional[str] = None
         self.switch: Optional[dict] = None
+        self.title: Optional[str] = None
         # The (model, switch) the last sessions read was answered with.
         self.served: Optional[tuple] = None
         page.route(re.compile(r".*/api/claude-code/sessions/[^/]+/context$"), self._context)
@@ -121,6 +128,8 @@ class _BarStubs:
                 sess["model_switch"] = self.switch
                 if self.agent:
                     sess["agent"] = self.agent
+                if self.title:
+                    sess["manual_title"] = self.title
             self.served = (self.model, self.switch)
 
         fulfill_edited_json(route, edit)
@@ -228,8 +237,7 @@ def _leg_model_pill_sits_left_of_the_ring_and_the_header_still_fits(
         " return p.scrollWidth > p.clientWidth; }"
     )
     assert not wide, "the model pill clips its own text at 390px"
-    # Then the narrow phone: there is no room left for the title, and the bar
-    # must still not overflow.
+    # Then the narrow phone: the bar must still not overflow.
     page.set_viewport_size(_PILL_PHONE)
 
     order = page.eval_on_selector_all(
@@ -262,10 +270,37 @@ def _leg_model_pill_sits_left_of_the_ring_and_the_header_still_fits(
     assert geo["groupScroll"] <= geo["groupClient"] + 1, geo
     assert geo["menu"]["right"] <= geo["vw"], f"⋮ pushed off-screen: {geo['menu']}"
     assert geo["back"]["left"] >= 0
-    # The title is what gave way, and it truncates rather than wraps.
-    assert geo["title"]["right"] <= geo["pill"]["left"] + 1
-    expect(page.locator("#terminalTitle")).to_have_css("text-overflow", "ellipsis")
-    expect(page.locator("#terminalTitle")).to_have_css("white-space", "nowrap")
+    # The title has its own line above the controls, which stay on one line.
+    assert geo["title"]["bottom"] <= geo["back"]["top"] + 1, geo
+    assert abs(geo["back"]["top"] - geo["menu"]["top"]) <= 2, geo
+
+
+def _leg_long_title_reads_in_full_and_the_bar_lints_clean(
+    page: Page, base_url: str, sid: str, stubs: _BarStubs
+) -> None:
+    """#3045: a long title is all on screen, and the layout lint (clipped text,
+    44px targets, overlap, spill) finds nothing in the bar, light and dark."""
+    page.set_viewport_size({"width": 390, "height": 844})
+    stubs.model, stubs.percent, stubs.title = "Sonnet", 42, _LONG_TITLE
+    _open_by_row(page, base_url, sid)
+    title = page.locator("#terminalTitle")
+    expect(title).to_have_text(_LONG_TITLE)
+    expect(page.locator("#terminalModel")).to_be_visible()
+    expect(page.locator("#contextRing")).to_be_visible()
+    for theme in ("light", "dark"):
+        page.evaluate("(t) => { document.documentElement.dataset.theme = t; }", theme)
+        assert title.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), f"{theme}: title cut"
+        in_bar = [
+            f.line()
+            for f in lint_layout(page)
+            if f.kind != "contrast"
+            and page.evaluate(
+                "(s) => !!document.querySelector(s)?.closest('#terminalOverlay .terminal-bar')",
+                f.element,
+            )
+        ]
+        assert in_bar == [], f"{theme}: {in_bar}"
+    stubs.title = None
 
 
 def _leg_no_pill_when_the_model_is_unknown(
@@ -550,6 +585,7 @@ def test_overlay_keeps_composer_reachable_on_a_phone(
 
     _leg_model_pill_sits_left_of_the_ring_and_the_header_still_fits(page, base_url, sid, stubs)
     _leg_no_pill_when_the_model_is_unknown(page, base_url, sid, stubs)
+    _leg_long_title_reads_in_full_and_the_bar_lints_clean(page, base_url, sid, stubs)
     _leg_model_chip_switches_through_the_picker(page, base_url, sid, stubs)
     if browser_name == "webkit":
         # Phone-width row fit only reproduces under the iPhone projection.

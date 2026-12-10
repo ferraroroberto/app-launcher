@@ -60,10 +60,7 @@ body.terminal-open {
   display: flex;
   align-items: center;
   /* 6px, matching .terminal-bar-actions' own gap, so every button
-     sits at one uniform distance. The session overlay's row is five 44px
-     controls at most (‹ Back · title · context ring · mode
-     toggle · ⋮), which leaves the title room on a 390px phone and a
-     few px more on a 320px one. */
+     sits at one uniform distance. */
   gap: 6px;
   padding: 8px 10px;
   background: var(--card);
@@ -106,10 +103,32 @@ body.terminal-open {
 }
 .terminal-bar-actions::-webkit-scrollbar { display: none; }
 /* The session overlay's bar no longer needs that scroller: with ✕ and
-   ↓ gone its group holds the context ring, the Terminal⇄Chat toggle
-and ⋮, which always fit beside a shrinking title. Only the Life OS
-   bars still scroll. */
+   ↓ gone its group holds the model chip, context ring, Terminal⇄Chat toggle
+   and ⋮, which always fit on the row (beside the title when wide, under it on
+   a phone). Only the Life OS bars still scroll. */
 #terminalOverlay .terminal-bar-actions { overflow-x: visible; }
+/* On a phone the session's controls take most of the row, so the title gets a
+   full-width line of its own above them and wraps: the whole name is on screen.
+   The group's zero basis keeps it beside Back on the narrowest phone, where the
+   model chip gives way instead of the group dropping to a third line. */
+@media (max-width: 520px) {
+  #terminalOverlay .terminal-bar {
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-top: 6px;
+  }
+  #terminalOverlay .terminal-title {
+    order: -1;
+    flex: 0 0 100%;
+    padding: 0 4px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #terminalOverlay .terminal-bar-actions {
+    flex: 1 1 0;
+    justify-content: flex-end;
+  }
+}
 .term-btn:not(.icon-button) {
   background: var(--card-2);
   color: var(--fg);
