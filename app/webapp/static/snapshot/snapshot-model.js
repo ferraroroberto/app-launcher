@@ -114,7 +114,7 @@ function questionText(e) {
       lines.push('  ' + (i + 1) + '. ' + opt.label + (opt.description ? ': ' + opt.description : ''));
     });
   });
-  lines.push('⎿ ' + answerText(e));
+  lines.push('└ ' + answerText(e));
   return lines.join('\n');
 }
 
@@ -131,7 +131,7 @@ function planText(e) {
     ? PLAN_WORDS[e.plan_outcome || (e.error === true ? 'declined' : 'answered')]
     : 'No answer recorded';
   const feedback = e.plan_feedback ? ': ' + e.plan_feedback : '';
-  return 'Plan for approval\n' + (e.plan || '') + '\n⎿ ' + (outcome || 'Answered') + feedback;
+  return 'Plan for approval\n' + (e.plan || '') + '\n└ ' + (outcome || 'Answered') + feedback;
 }
 
 function fileText(e) {
