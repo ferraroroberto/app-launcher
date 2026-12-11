@@ -223,11 +223,11 @@ _GIT_STATUS_RUNNING: Dict[Tuple[str, Tuple[str, ...]], "asyncio.Future[Dict[str,
 _GIT_STATUS_NEXT: Dict[Tuple[str, Tuple[str, ...]], "asyncio.Future[Dict[str, Any]]"] = {}
 
 
-# Served from memory while younger than this; the SPA's ~45 s poll and every
-# page-load boot read it without spawning git. 120 s is several polls, so a
-# phone that keeps polling never meets a blocking scan.
+# Served from memory as is while younger than this; the SPA's ~45 s poll and
+# every page-load boot read it without spawning git. An older answer is still
+# served at once (its age labelled in the SPA) while one scan refreshes it, so
+# a phone that opens the app after idle never waits on git.
 GIT_STATUS_FRESH_S = 10.0
-GIT_STATUS_STALE_MAX_S = 120.0
 # A scan this slow leaves a breadcrumb in slow-requests.log (the live app's
 # INFO logs for app.webapp.* are dropped, that file persists).
 _SLOW_SCAN_S = 1.0
@@ -314,11 +314,10 @@ async def claude_git_status(request: Request, fresh: bool = False) -> Dict[str, 
     Runs ``git`` once per project (branch + clean/dirty + default
     branch) — fanned out across worker threads. That is ~700 ms of process
     spawns for a fleet of repos, so the last scan is kept in memory: younger
-    than :data:`GIT_STATUS_FRESH_S` it is served as is; up to
-    :data:`GIT_STATUS_STALE_MAX_S` it is served at once while one scan
-    refreshes it behind the response; older (or none yet) the call waits for
-    a scan. Every answer carries ``age_seconds``, so the SPA states how old
-    the git state it shows is. A commit or branch switch therefore shows by
+    than :data:`GIT_STATUS_FRESH_S` it is served as is; older, at any age,
+    it is served at once while one scan refreshes it behind the response.
+    Only a process with no scan yet makes the call wait. Every answer carries
+    ``age_seconds``, so the SPA states how old the git state it shows is. A commit or branch switch therefore shows by
     the next poll after the refresh it triggered, about one ~45 s poll
     interval; ``?fresh=true`` (the Projects toolbar's refresh) always waits
     for a scan that starts after the call. A call that waits and overlaps a
@@ -335,11 +334,10 @@ async def claude_git_status(request: Request, fresh: bool = False) -> Dict[str, 
     cached = None if fresh else cache.get(key)
     if cached is not None:
         age = time.monotonic() - cached[0]
-        if age < GIT_STATUS_STALE_MAX_S:
-            running = _GIT_STATUS_RUNNING.get(key)
-            if age >= GIT_STATUS_FRESH_S and (running is None or running.done()):
-                start_or_join(key, _GIT_STATUS_RUNNING, _GIT_STATUS_NEXT, scan).add_done_callback(_consume)
-            return {**cached[1], "age_seconds": round(age, 1)}
+        running = _GIT_STATUS_RUNNING.get(key)
+        if age >= GIT_STATUS_FRESH_S and (running is None or running.done()):
+            start_or_join(key, _GIT_STATUS_RUNNING, _GIT_STATUS_NEXT, scan).add_done_callback(_consume)
+        return {**cached[1], "age_seconds": round(age, 1)}
     future = start_or_join(key, _GIT_STATUS_RUNNING, _GIT_STATUS_NEXT, scan)
     return {**await asyncio.shield(future), "age_seconds": 0.0}
 
