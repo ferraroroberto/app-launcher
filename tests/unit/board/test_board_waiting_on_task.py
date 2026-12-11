@@ -1,9 +1,12 @@
 """A session waiting on its own background task is not waiting on a human.
 
-Fixtures are the transcript tail a Claude lane leaves when its turn ends with a
+Claude fixtures are the transcript tail a Claude lane leaves when its turn ends with a
 backgrounded Bash plus a ``Monitor`` armed on it, in Claude Code's real line
 shapes: a ``Monitor`` ack carries ``toolUseResult.taskId``, a monitor event is
-a ``<task-notification>`` with no ``<status>``, and a monitor's end carries one.
+a ``<task-notification>`` with no ``<status>``, and a monitor's end carries one. Antigravity fixtures are its conversation-log
+steps: the launch step names the task id, the task reports back through a
+``SYSTEM_MESSAGE`` from ``sender=<id>``, and ``manage_task`` answers a status
+or kill call in a plain tool-result step.
 """
 
 from __future__ import annotations
@@ -25,6 +28,7 @@ from tests.unit.board._support import (
 )
 
 STAMP = NOW - timedelta(minutes=10)
+AGY_TASK = "conv-1/task-8"
 FILLER = (json.dumps({"type": "system", "content": "x" * 400}) + "\n") * 700  # past the tail window
 
 
@@ -103,3 +107,87 @@ def test_waiting_on_task_is_claude_turn_and_not_counted_as_needs_you():
     columns = board.build_board([card], {}, [])
     assert columns["claude_turn"] == [card]
     assert columns["your_turn"] == []
+
+
+# ------------------------------------------------ Antigravity tasks 
+
+def _agy_step(source: str, kind: str, status: str, ts: datetime, content: str) -> str:
+    return json.dumps({
+        "step_index": 0, "source": source, "type": kind, "status": status,
+        "created_at": _iso(ts), "content": content,
+    }) + "\n"
+
+
+def _agy_launch(ts: datetime = STAMP, *, task: str = AGY_TASK, description: str = "pytest -q") -> str:
+    return _agy_step("MODEL", "RUN_COMMAND", "RUNNING", ts, (
+        "Created At: x\nTool is running as a background task with task id: "
+        f"{task}\nTask Description: {description}"
+    ))
+
+
+def _agy_message(content: str, *, task: str = AGY_TASK) -> str:
+    return _agy_step("SYSTEM", "SYSTEM_MESSAGE", "DONE", STAMP, (
+        "The following is a <SYSTEM_MESSAGE> not actually sent by the user.\n\n<SYSTEM_MESSAGE>\n"
+        f"[Message] timestamp=x sender={task} priority=MESSAGE_PRIORITY_HIGH content={content}\n"
+        "</SYSTEM_MESSAGE>"
+    ))
+
+
+def _agy_tool_result(content: str) -> str:
+    return _agy_step("MODEL", "GENERIC", "DONE", STAMP, f"Created At: x\nCompleted At: x\n{content}")
+
+
+def _agy_reply(text: str) -> str:
+    return json.dumps({
+        "step_index": 0, "source": "MODEL", "type": "PLANNER_RESPONSE", "status": "DONE",
+        "created_at": _iso(STAMP), "content": text,
+    }) + "\n"
+
+
+def _agy_status(tmp_path: Path, content: str, *, minutes: int = 10) -> str:
+    row = _state_row(
+        "E:/x/y", status="needs-you", updated_min_ago=minutes,
+        agent="antigravity", launcher_session_id="aaa",
+    )
+    row["transcript_path"] = _transcript_file(tmp_path, NOW - timedelta(minutes=minutes), content)
+    live = _live("aaa", "E:/x/y", 90, agent="antigravity")
+    return board.merge_sessions([live], {"t": row}, now=NOW, active_issue_repos={"y"})[0]["status"]
+
+
+def test_agy_turn_ended_on_a_running_task_is_waiting_on_task(tmp_path: Path):
+    running = (
+        _agy_launch() + _agy_message("Background command is still running after 300s: pytest -q")
+        + _agy_tool_result(f"Task: {AGY_TASK}\nStatus: RUNNING\nLog: x") + _agy_reply("Still waiting for `task-8`.")
+    )
+    assert _agy_status(tmp_path, running) == "waiting-on-task"
+
+
+def test_agy_finished_or_canceled_task_returns_to_the_normal_status(tmp_path: Path):
+    for end in (
+        _agy_message(f'Task id "{AGY_TASK}" finished with result:\nCommand exited with code 0.'),
+        _agy_message(f'Task id "{AGY_TASK}" was canceled with result:\n'),
+        _agy_tool_result(f'Task "{AGY_TASK}" cancelled.'),
+        _agy_tool_result(f"Task: {AGY_TASK}\nStatus: DONE\nLog: x"),
+    ):
+        assert _agy_status(tmp_path, _agy_launch() + end + _agy_reply("Done.")) == "awaiting-input"
+
+
+def test_agy_timer_ends_when_it_fires_or_is_cancelled(tmp_path: Path):
+    timer = _agy_launch(description="Timer: 5s, Prompt: Check the gate")
+    assert _agy_status(tmp_path, timer + _agy_reply("Waiting.")) == "waiting-on-task"
+    for end in ("Check the gate", "Your scheduled timer was cancelled because you received another message."):
+        assert _agy_status(tmp_path, timer + _agy_message(end) + _agy_reply("Done.")) == "awaiting-input"
+
+
+def test_agy_running_proof_counts_when_the_launch_left_the_window(tmp_path: Path):
+    assert _agy_status(tmp_path, _agy_tool_result(f"Task: {AGY_TASK}\nStatus: RUNNING\nLog: x")) == "waiting-on-task"
+
+
+def test_agy_task_outstanding_past_thirty_minutes_is_stalled(tmp_path: Path):
+    assert _agy_status(tmp_path, _agy_launch(NOW - timedelta(minutes=35)), minutes=35) == "stalled"
+
+
+def test_agy_unreadable_tail_or_a_sub_agent_message_keeps_today_status(tmp_path: Path):
+    assert _agy_status(tmp_path, "not json at all\n") == "awaiting-input"
+    from_parent = _agy_message("Audit these files", task="conv-parent") + _agy_reply("Done.")
+    assert _agy_status(tmp_path, from_parent) == "awaiting-input"
