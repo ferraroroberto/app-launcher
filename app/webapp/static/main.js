@@ -278,6 +278,25 @@ function listsAfterConfig(early) {
   });
 }
 
+// Life OS is read at boot only when it is on screen or a ?convo=<skill>/<file>
+// link needs it: otherwise its tab and Settings read it when they open
+// (life-os.js). The link (a copied Life OS conversation) reopens that capture
+// in the viewer, over the Life OS tab, as soon as the skills land, never
+// behind the rest of boot: the git-status fan-out alone took 1–7 s on an
+// idle box, which is what timed the link out. Switching tab first lets the
+// tab's read and this one share a single request.
+function bootLifeOs(convo) {
+  const cut = convo ? convo.indexOf('/') : -1;
+  if (cut > 0) setTab('lifeos');
+  else if (state.tab !== 'lifeos') return Promise.resolve();
+  return safe(fetchSkills).then(function () {
+    if (cut <= 0) return;
+    openConvoByLink(convo.slice(0, cut), convo.slice(cut + 1)).catch(function (exc) {
+      console.warn('boot: conversation link failed', exc);
+    });
+  });
+}
+
 async function boot() {
   if (screenWindow === null) screenWindow = consumeUrlParam('screen') !== null;
   const { mirrorSid, sharedSessionSid } = consumeSessionParams();
@@ -302,7 +321,6 @@ async function boot() {
   const deepLinkSid = mirrorSid || sharedSessionSid;
   const boardSid = deepLinkSid ? null : consumeUrlParam('board');
   const convo = deepLinkSid ? null : consumeUrlParam('convo');
-  const cut = convo ? convo.indexOf('/') : -1;
 
   // Every panel fetch starts at once: awaited one by one they cost
   // the phone ~13 serial round trips over the tunnel before the git flags
@@ -310,22 +328,7 @@ async function boot() {
   // project lists render agent icons from state.agents, and fetchAgents
   // re-renders neither, so both wait for it.
   const lists = listsAfterConfig(early);
-  // ?convo=<skill>/<file>: a copied Life OS conversation link
-  // reopens that capture in the viewer, over the Life OS tab. It needs only
-  // the skills, so it opens as soon as they land, never behind the rest of
-  // boot: the git-status fan-out alone took 1–7 s on an idle box, which is
-  // what timed the link out.
-  // Life OS is read at boot only when it is on screen or the link needs it:
-  // otherwise its tab and Settings read it when they open (life-os.js).
-  // Switching tab first lets that read and this one share a single request.
-  const wantConvo = !boardSid && cut > 0;
-  if (wantConvo) setTab('lifeos');
-  const skills = !wantConvo && state.tab !== 'lifeos' ? Promise.resolve() : safe(fetchSkills).then(function () {
-    if (!wantConvo) return;
-    openConvoByLink(convo.slice(0, cut), convo.slice(cut + 1)).catch(function (exc) {
-      console.warn('boot: conversation link failed', exc);
-    });
-  });
+  const skills = bootLifeOs(boardSid ? null : convo);
   // The terminal deep link reads both: reachability and the passkey gate.
   const status = safe(fetchStatus);
   const webauthn = safe(fetchWebauthnStatus);
