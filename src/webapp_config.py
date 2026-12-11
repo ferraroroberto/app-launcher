@@ -116,6 +116,7 @@ from src.webapp_settings.values import (  # noqa: F401 — re-exported for webap
     VALID_PI_MODELS,
     VALID_PI_TRUST_MODES,
     WEBAPP_CONFIG_PATH_ENV,
+    check_board_dispatch_model,
     check_dictation_auto_stop,
     check_mirror_browser,
     check_photo_compression,
@@ -229,6 +230,9 @@ class WebappConfig:
     # Provider-qualified value shown in the Coding header's compact picker.
     # The provider's own model field remains the launch source of truth.
     coding_model_choice: str = DEFAULT_CODING_MODEL_CHOICE
+    # The Board's "Start with" model, saved when picked; the chief's dispatch reads it
+    # for a task it names no model for. "" = none saved (the Board starts on Sonnet).
+    board_dispatch_model: str = ""
     # Where the Apps tab scans recursively for launcher `.bat` files.
     apps_scan_root: str = field(default_factory=_default_projects_dir)
     # Folder of helper `.bat` files the Apps tab lists as its Mini apps group;
@@ -831,6 +835,7 @@ def _validate(cfg: WebappConfig) -> None:
             f"coding_model_choice must be one of {VALID_CODING_MODEL_CHOICES} or an "
             f"antigravity:<model>; got {cfg.coding_model_choice!r}"
         )
+    check_board_dispatch_model(cfg.board_dispatch_model)
     for field_name, allowed in _ENUM_VALIDATIONS:
         value = getattr(cfg, field_name)
         if value not in allowed:

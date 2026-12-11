@@ -225,8 +225,9 @@ def migrate_renamed_models(raw: Dict[str, Any]) -> Dict[str, Any]:
         carried = {RENAMED_CODEX_MODELS.get(k, k): v for k, v in efforts.items()}
         carried.update({k: v for k, v in efforts.items() if k not in RENAMED_CODEX_MODELS})
         migrated["codex_model_efforts"] = carried
-    if "coding_model_choice" in migrated:
-        migrated["coding_model_choice"] = _renamed_choice(migrated["coding_model_choice"])
+    for key in ("coding_model_choice", "board_dispatch_model"):
+        if key in migrated:
+            migrated[key] = _renamed_choice(migrated[key])
     hidden = migrated.get("hidden_models")
     if isinstance(hidden, list):
         migrated["hidden_models"] = [_renamed_choice(value) for value in hidden]
@@ -253,9 +254,9 @@ def visible_choice(
 def with_visible_defaults(cfg: Any, choices: Sequence[str]) -> Any:
     """``cfg`` with each saved default that is now hidden moved to a visible one.
 
-    Covers the Coding picker's ``coding_model_choice`` and the provider
-    defaults a launch reads (``claude_model``, ``codex_model`` with its
-    remembered ``codex_effort``).
+    Covers the Coding picker's ``coding_model_choice``, the Board's
+    ``board_dispatch_model`` and the provider defaults a launch reads
+    (``claude_model``, ``codex_model`` with its remembered ``codex_effort``).
     """
     hidden = list(cfg.hidden_models)
     changes: Dict[str, Any] = {}
@@ -268,7 +269,9 @@ def with_visible_defaults(cfg: Any, choices: Sequence[str]) -> Any:
         changes["codex_effort"] = cfg.codex_model_efforts.get(
             changes["codex_model"], cfg.codex_effort
         )
-    moved = visible_choice(cfg.coding_model_choice, hidden, choices)
-    if moved and moved != cfg.coding_model_choice:
-        changes["coding_model_choice"] = moved
+    for field_name in ("coding_model_choice", "board_dispatch_model"):
+        current = getattr(cfg, field_name)
+        moved = visible_choice(current, hidden, choices)
+        if moved and moved != current:
+            changes[field_name] = moved
     return replace(cfg, **changes) if changes else cfg

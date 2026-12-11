@@ -8,8 +8,8 @@
  *
  * - the lane toolbar's project combo, the kanban's card filter
  *   (`boardRepoFilter` / `matchesRepoFilter`, read by `renderBoard`);
- * - the Backlog lane's "Start with" model combo, which only feeds the issue
- *   rows' Start and YOLO;
+ * - the Backlog lane's "Start with" model combo, which feeds the issue rows'
+ *   Start and YOLO and saves a pick as `board_dispatch_model`;
  * - the fleet chief's lifecycle and send path (`ensureChief`,
  *   `runChiefAction`, `sendToChief`), used by the Code tab's chief row and
  *   the Board's answer sheet. The Board itself has no chief card or composer
@@ -37,6 +37,7 @@ import { wireModelCombo } from '../shared/model-combo.js';
 import { isChiefSession } from '../shared/session-kinds.js';
 import { confirmDialog } from '../confirm-dialog.js';
 import { renderBoard } from '../board.js';
+import { saveBoardDispatchModel } from '../settings/claude-options.js';
 
 // ---------------------------------------------------- fleet chief
 // The standing conversational orchestrator: one label="chief" PTY session.
@@ -52,12 +53,20 @@ export const isChiefCard = isChiefSession;
 
 let dispatchModelCombo = null;
 
+// What the combo starts on while no pick is saved.
+const DEFAULT_DISPATCH_MODEL = 'claude:sonnet';
+
+// A fresh model list, opened on the saved pick. A saved model the list does not
+// offer (its CLI's list unread) leaves the combo on what it already shows.
 export function setBoardDispatchModelOptions(items) {
-  if (dispatchModelCombo) dispatchModelCombo.setOptions(items);
+  if (!dispatchModelCombo) return;
+  dispatchModelCombo.setOptions(items);
+  const saved = state.config && state.config.board_dispatch_model;
+  dispatchModelCombo.setValue(saved || DEFAULT_DISPATCH_MODEL);
 }
 
 export function getBoardDispatchModel() {
-  return (dispatchModelCombo && dispatchModelCombo.getValue()) || 'claude:sonnet';
+  return (dispatchModelCombo && dispatchModelCombo.getValue()) || DEFAULT_DISPATCH_MODEL;
 }
 
 function findChiefCard() {
@@ -420,13 +429,13 @@ function wireRepoCombo() {
 export function wireDispatch() {
   if (!els.boardDispatchModel) return;
   wireRepoCombo();
-  // The Backlog lane's "Start with": a
-  // plain client-side control — no server config, read
-  // when an issue row's Start or YOLO is tapped.
-  dispatchModelCombo = wireModelCombo(els.boardDispatchModel, function () {
+  // The Backlog lane's "Start with": read when an issue row's Start or YOLO
+  // is tapped, and saved when picked.
+  dispatchModelCombo = wireModelCombo(els.boardDispatchModel, function (model) {
+    saveBoardDispatchModel(model);
     els.boardDispatchModel.dispatchEvent(new Event('change'));
   });
   // The config may have landed before this view loaded (lazy-views.js).
-  if (state.boardDispatchModelOptions) dispatchModelCombo.setOptions(state.boardDispatchModelOptions);
+  if (state.boardDispatchModelOptions) setBoardDispatchModelOptions(state.boardDispatchModelOptions);
   syncDispatchBar();
 }

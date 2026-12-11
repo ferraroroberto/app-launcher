@@ -492,6 +492,8 @@ def _refresh_chief_pointer_after_resume(
 def _chief_settings_payload(cfg: WebappConfig) -> Dict[str, Any]:
     return {
         "model": cfg.chief_model,
+        # The Board's "Start with" default, for a dispatch that names no model; "" = none saved.
+        "board_dispatch_model": cfg.board_dispatch_model,
         "worker_cap": cfg.chief_worker_cap,
         "worker_cap_scope": cfg.chief_worker_cap_scope,
         "grokbot_enabled": cfg.grokbot_enabled,
