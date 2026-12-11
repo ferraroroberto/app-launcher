@@ -143,11 +143,18 @@ _CHIP_ID_RE = re.compile(r"(\[(?:pastedtext|image)#)(\d+)")
 # of 2k+ timer-only frames with no flip) and a throwaway probe session. The
 # failure direction is safe: a missed wait line, or a spinner glyph that
 # isn't one, leaves the watcher on the quiet-window rule it had before.
+#
+# Antigravity CLI's main turn spins one of eight braille frames instead
+# ("⣟  Working...", "⡿  Generating..."), repainted for as long as the turn
+# runs and gone at the idle prompt (agy 1.5.28 ConPTY probe, 2026-12-11).
+# Only the eight frames of that cycle count, not the whole braille block, so
+# braille art in ordinary output is not taken for a running turn.
+_AGY_SPINNER_GLYPHS = "⣾⣽⣻⢿⡿⣟⣯⣷"
 _BG_WAIT_RE = re.compile(r"waitingfor\d+(?:backg|[a-z]{0,10}agent)")
-_MAIN_SPINNER_RE = re.compile(r"[✢✳✶✻✽](?!waitingfor)")
+_MAIN_SPINNER_RE = re.compile(rf"[✢✳✶✻✽{_AGY_SPINNER_GLYPHS}](?!waitingfor)")
 # Cheap pre-filter on the raw chunk: the reader thread sees every byte of
 # every session, and most chunks (timer ticks, echoes, titles) carry neither.
-_TURN_MARKER_HINTS = ("Waiting", "✢", "✳", "✶", "✻", "✽")
+_TURN_MARKER_HINTS = ("Waiting", "✢", "✳", "✶", "✻", "✽", *_AGY_SPINNER_GLYPHS)
 # An OSC (window title) cut off at the end of a read: _normalize_echo only
 # strips terminated ones, and Claude Code's idle title starts with "✳".
 _OSC_TAIL_RE = re.compile(r"\x1b\][^\x07\x1b]*$")

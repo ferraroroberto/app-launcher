@@ -91,7 +91,8 @@ class Agent:
     ``type_ahead`` records whether a CR typed while the agent is mid-turn was
     empirically shown to *queue* the composer for the agent rather than be
     lost (Claude Code v2.1.296 paints "Press up to edit queued
-    messages" and answers the message once the turn yields). The
+    messages" and answers the message once the turn yields; Antigravity
+    CLI 1.5.28 does the same, see its entry below). The
     session-host's deferred submit presses Enter at once for such an agent
     instead of waiting for the turn to go quiet. ``False`` means *not
     probed*, and keeps the wait-for-quiet watcher.
@@ -161,6 +162,17 @@ AGENTS: Dict[str, Agent] = {
         id="antigravity", label="Antigravity CLI", command="agy",
         quit_command="/quit", fullscreen=True, resume_token="--continue",
         per_launch_model=True, console_input=True,
+        # agy 1.5.28 ConPTY probe (2026-12-11): Enter mid-turn moves the
+        # composer into a "▸ <text>" queue row, paints "Press up to edit
+        # queued messages", and the agent answers it when the turn ends.
+        # So Enter is the queue key and no enqueue_key is needed (its
+        # "alt+m to send immediately" interrupts instead). queue_edit stays
+        # off: Up pulls every queued message back as one multi-line block,
+        # but Ctrl-U clears only the cursor's line, so the discard's
+        # Up + Ctrl-U would leave the rest in the composer. composer_tracked
+        # stays off: Ctrl-C on a draft arms exit (or interrupts a turn) and
+        # keeps the draft, where the tracker reads it as a clear.
+        type_ahead=True,
     ),
     "copilot": Agent(
         id="copilot", label="GitHub Copilot CLI", command="copilot",

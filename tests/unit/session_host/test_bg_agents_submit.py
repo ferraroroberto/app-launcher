@@ -300,6 +300,8 @@ def test_the_turn_state_follows_the_stream(scripted):
         pytest.param("Waiting for the gate to finish:", None, id="prose-waiting"),
         pytest.param("Waiting for 2 minutes then retrying", None, id="prose-count"),
         pytest.param("· thinking) * 42", None, id="common-text-glyphs"),
+        pytest.param("\x1b[31;1H⣟\x1b[31;4HWorking...", False, id="agy-spinner"),
+        pytest.param("⠿⠛ braille art ⣿", None, id="braille-outside-agy-cycle"),
     ],
 )
 def test_turn_state_markers(chunk, expected):

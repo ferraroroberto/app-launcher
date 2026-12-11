@@ -194,6 +194,17 @@ class TestDetectAgents:
         assert agents.supports_console_input("ssh") is False
         assert agents.supports_console_input("no-such-agent") is False
 
+    def test_antigravity_input_flags_match_its_probe(self):
+        # Only what the agy 1.5.28 probe showed: Enter queues mid-turn.
+        # Ctrl-U clears one line of a recalled queue and Ctrl-C keeps a draft,
+        # so queue edit and composer tracking stay unprobed.
+        agy = agents.AGENTS["antigravity"]
+        assert (
+            agy.type_ahead, agy.enqueue_key, agy.queue_edit, agy.composer_tracked
+        ) == (True, "", False, False)
+        assert agents.supports_type_ahead("antigravity") is True
+        assert agents.supports_queue_edit("antigravity") is False
+
     def test_availability_reflects_path(self, monkeypatch):
         # Only `claude` resolves; `agy` does not.
         monkeypatch.setattr(
