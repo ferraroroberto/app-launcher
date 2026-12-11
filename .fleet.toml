@@ -855,7 +855,11 @@ time_budget_s         = 1200
 # reloads on the Life tab and counts again; it needs the load row flushed on a real clock and every request recorded
 # in order, which no existing test serves (the Life tests run on a fake clock or never read the boot set). It
 # measures no layout.
-test_budget = 680
+# 2026-12-11: 680 -> 682, two nodes (chromium + webkit) for tests/e2e/board/test_board_journal_seen.py: one fake-clock
+# walk proves the Board's journal card stamps its look once after the dwell and never when out of view, scrolled away
+# or on a hidden page; the answer-sheet test runs on a real clock with a dialog over the card, so it cannot serve it.
+# It measures viewport visibility, so it runs on WebKit too.
+test_budget = 682
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

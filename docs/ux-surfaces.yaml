@@ -1206,6 +1206,12 @@ surfaces:
     holds:
       - a short journal of what changed
       - "an auto chip on an entry the launcher's autopilot wrote, auto · dry run on one that only says what it would do"
+    does:
+      - the card counts as read once it has been on screen for a few seconds with the Board up and the page visible; scrolling away or hiding the page starts the wait again
+      - the entries stay listed until the Board is left; sending the chief a message or submitting the answer sheet clears them at once
+    states:
+      - "nothing new: the one line Nothing new since you last looked."
+      - "a journal that cannot be read: one muted line, never a toast"
 
   - id: board.journal-auto
     area: board
