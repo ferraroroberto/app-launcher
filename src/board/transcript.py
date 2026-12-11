@@ -33,6 +33,7 @@ from typing import AbstractSet, Any, Dict, List, Optional, Tuple
 
 from src._log_once import log_once
 from src.board import card_status as cs
+from src.board.agy_tasks import outstanding_agy_task_stamps
 from src.board.dispatch_ids import (
     _launched_background_ids,
     _launched_bash_dispatch_ids,
@@ -616,7 +617,7 @@ def _outstanding_dispatch_stamps(tail: _ExchangeTail) -> Tuple[List[Optional[dat
         stamp for tid, stamp in bash_launched.items() if tid not in bash_completed
     ] + [
         stamp for tid, stamp in monitors.items() if tid not in monitors_ended
-    ]
+    ] + outstanding_agy_task_stamps(tail.objects())
     return outstanding_stamps, last_turn_pending_agent_count
 
 
@@ -656,6 +657,10 @@ def _pending_background_dispatch_launched_at(tail: _ExchangeTail) -> Optional[da
     its launch ack until a notification carrying ``<status>`` (or a timeout
     event) ends it. A bare monitor event never ends it, and counts as proof it
     is running when the launch line has left the tail window.
+
+    An Antigravity task is a fourth, keyed on the task id its log names
+    (:func:`src.board.agy_tasks.outstanding_agy_task_stamps`); the Claude
+    schemes find nothing in that log, nor it in Claude's.
 
     Reads :data:`_EXCHANGE_TAIL_BYTES` rather than the smaller
     ``_ACTIVITY_TAIL_BYTES``: a launch line can sit well behind one

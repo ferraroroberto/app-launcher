@@ -103,7 +103,7 @@ app-launcher/
 │   ├── board/                  # Board backend: kanban assembly (__init__.py), session-state join (state.py),
 │   │                           #   the morning digest's gate and read stamp (morning_digest.py),
 │   │                           #   live-session enumeration (sessions.py), the drawer's last exchange (exchange.py),
-│   │                           #   the transcript overlay (transcript.py, dispatch_ids.py, transcript_exchange.py)
+│   │                           #   the transcript overlay (transcript.py, dispatch_ids.py, agy_tasks.py, transcript_exchange.py)
 │   │                           #   a session card's own line, owner need, issue and PR, cached per transcript (card_summary.py)
 │   │                           #   the Done lane's proof reports (proof_reports.py: a read-only view of each repo's `.proof/` store)
 │   │                           #   the check of an unconfirmed message to the chief against its transcript (chief_receipt.py)
