@@ -77,6 +77,7 @@ def outstanding_agy_task_stamps(objects: List[Dict[str, Any]]) -> List[Optional[
         for task in _KILLED_RE.findall(content):
             open_tasks.pop(task, None)
         for task, status in _STATUS_RE.findall(content):
+            # state-literal-exempt: Antigravity's own manage_task word, read at the log boundary
             if status == "RUNNING":
                 open_tasks.setdefault(task, stamp)
             else:
