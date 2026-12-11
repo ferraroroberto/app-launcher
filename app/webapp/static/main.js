@@ -315,9 +315,13 @@ async function boot() {
   // the skills, so it opens as soon as they land, never behind the rest of
   // boot: the git-status fan-out alone took 1–7 s on an idle box, which is
   // what timed the link out.
-  const skills = safe(fetchSkills).then(function () {
-    if (boardSid || cut <= 0) return;
-    setTab('lifeos');
+  // Life OS is read at boot only when it is on screen or the link needs it:
+  // otherwise its tab and Settings read it when they open (life-os.js).
+  // Switching tab first lets that read and this one share a single request.
+  const wantConvo = !boardSid && cut > 0;
+  if (wantConvo) setTab('lifeos');
+  const skills = !wantConvo && state.tab !== 'lifeos' ? Promise.resolve() : safe(fetchSkills).then(function () {
+    if (!wantConvo) return;
     openConvoByLink(convo.slice(0, cut), convo.slice(cut + 1)).catch(function (exc) {
       console.warn('boot: conversation link failed', exc);
     });
@@ -325,9 +329,11 @@ async function boot() {
   // The terminal deep link reads both: reachability and the passkey gate.
   const status = safe(fetchStatus);
   const webauthn = safe(fetchWebauthnStatus);
-  // Git flags fill without a tap: one fetch at boot, then the slow
-  // poll below keeps them current while a git-reading tab is visible.
-  const git = safe(function () { return refreshGitStatus({ quiet: true }); });
+  // Git flags fill without a tap: one fetch at boot when Coding (the one
+  // tab that draws them) is on screen, else on its first open
+  // (wireGitOnOpen), then the slow poll below keeps them current while it is.
+  const git = state.tab !== 'claude' ? Promise.resolve()
+    : safe(function () { return refreshGitStatus({ quiet: true }); });
   const usage = Promise.all([safe(fetchRateLimits), safe(fetchContextFilter)]);
   const listeners = safe(fetchListeners);
   const running = safe(fetchRunningApps);
@@ -465,11 +471,22 @@ function armPolls(first) {
   }, BOARD_POLL_MS);
 }
 
+// A boot on another tab read no git status: the first open of Coding does,
+// rather than leave its flags blank until the slow poll's next tick.
+function wireGitOnOpen() {
+  document.addEventListener('launcher:tab', function (ev) {
+    if (ev.detail && ev.detail.tab === 'claude' && !state.gitStatus) {
+      refreshGitStatus({ quiet: true });
+    }
+  });
+}
+
 // --------------------------------------------------------- wire + go
 setSignInHandler(boot);
 wireUsageLog();
 const perfTiming = initPerfTiming({ headers: function () { return authHeaders(); } });
 wireTabs();
+wireGitOnOpen();
 wireClaudeOptions();
 wireChannelHide();
 wireChannelAutostart();

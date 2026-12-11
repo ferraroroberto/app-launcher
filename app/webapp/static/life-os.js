@@ -143,7 +143,18 @@ function retrySkills() {
   fetchSkills().catch(function () {});
 }
 
-export async function fetchSkills() {
+// One read at a time: a ?convo= link switches to the Life tab and needs the
+// skills itself, so both callers share the read in flight.
+let skillsInFlight = null;
+
+export function fetchSkills() {
+  if (!skillsInFlight) {
+    skillsInFlight = readSkills().finally(function () { skillsInFlight = null; });
+  }
+  return skillsInFlight;
+}
+
+async function readSkills() {
   if (!skillsReadAt) setAsyncState(els.lifeOsState, 'loading', { message: 'Reading skills…' });
   try {
     const body = await jsonApi('/api/life-os/skills');
@@ -156,8 +167,8 @@ export async function fetchSkills() {
     failedFetchState(els.lifeOsState, !!skillsReadAt, skillsReadAt, 'the skills', retrySkills);
   }
   // The skill sources beside Life OS and the Telegram profiles ride every
-  // skills refresh (tab open, Settings save, boot), so they never need a
-  // refresh point of their own.
+  // skills refresh (tab open, Settings save, a boot on the Life tab); Settings
+  // also reads the profiles when it opens.
   fetchSkillSources().catch(function () {});
   await fetchChannels();
 }
@@ -813,12 +824,17 @@ export function wireLifeOs() {
   // dropdown is its first row; wireModelCombo owns its
   // open/close.
   lifeOsModelCombo = wireModelCombo(document.getElementById('lifeOsModelCombo'));
-  // Refresh skills + recap staleness the moment the tab opens (cheap: a live
-  // directory scan + a single ledger stat).
-  if (els.tabLifeOS) {
-    els.tabLifeOS.addEventListener('click', function () {
+  // Boot reads none of this unless the Life tab is on screen: each open
+  // (tap, swipe or key) refreshes skills + recap staleness (cheap: a live
+  // directory scan + a single ledger stat), and Settings reads the Telegram
+  // profiles its card and header show.
+  document.addEventListener('launcher:tab', function (ev) {
+    const tab = ev.detail && ev.detail.tab;
+    if (tab === 'lifeos') {
       fetchSkills().catch(function () {});
       fetchRecapStatus().catch(function () {});
-    });
-  }
+    } else if (tab === 'settings') {
+      fetchChannels().catch(function () {});
+    }
+  });
 }

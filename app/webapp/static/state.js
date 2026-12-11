@@ -178,7 +178,6 @@ export const els = {
   settingsHeadStatus: document.getElementById('settingsHeadStatus'),
   tabApps: document.getElementById('tabApps'),
   tabJobs: document.getElementById('tabJobs'),
-  tabLifeOS: document.getElementById('tabLifeOS'),
   tabBoard: document.getElementById('tabBoard'),
 
   boardColumns: document.getElementById('boardColumns'),

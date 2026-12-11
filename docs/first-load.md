@@ -19,6 +19,8 @@ The session list is read beside `/api/config`, not after it, and so is the Board
 
 The Board and Jobs views are not in the boot module graph: `app/webapp/static/shared/lazy-views.js` imports each one (`board.js` with `board/`, `jobs.js` with `jobs/`) the first time its tab opens, wires it, paints the Board's last-known lanes and reads its data. Every static import is one more request queued on the browser's six HTTP/1.1 connections, and a launch shows one tab, so a view nobody opened costs nothing. Their polls run only once the view has loaded. Code is the default tab and stays static, and so do Life OS and Apps, whose modules serve every tab (the project list, the skills, the Telegram settings). A caller outside a lazy view goes through `loadView()` (the chief row's Start, Resume and Restart load the Board's chief lifecycle on the tap) or `ifViewLoaded()` (a Settings change repaints the Board only if it is loaded). The Board's tab badge never needs the view: `home-head.js` counts it from the sessions poll.
 
+Tab data follows the same rule. Boot reads the Life OS skills and Telegram profiles only when the Life tab is on screen or a `?convo=` link needs them, and the fleet-wide git status only when the Coding tab is; otherwise the Life tab reads its skills on each open, Settings reads the Telegram profiles when it opens, and the Coding tab reads git status on its first open. `tests/e2e/life_os/test_life_os_on_demand.py` pins it.
+
 On the server, boot reads that touch the disk (the agents' PATH check, the projects scan, the Life OS skills scan) run in a worker thread, so one slow disk read never queues every other request behind it on the event loop.
 
 ## Budgets and guards
