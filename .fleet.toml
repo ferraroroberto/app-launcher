@@ -850,7 +850,12 @@ time_budget_s         = 1200
 # card beside Life OS's list, opens a skill's launch sheet, sees a refused line of arguments stay under its field and
 # sends a good one; each step needs the sources list and a launch route answering twice, which no existing Life test
 # serves. It measures no layout.
-test_budget = 679
+# 2026-12-11: 679 -> 680, one node (chromium) for tests/e2e/life_os/test_life_os_on_demand.py: one walk counts the
+# requests a Coding boot sends before its load timing row, opens Settings and the Life tab on a held skills read, then
+# reloads on the Life tab and counts again; it needs the load row flushed on a real clock and every request recorded
+# in order, which no existing test serves (the Life tests run on a fake clock or never read the boot set). It
+# measures no layout.
+test_budget = 680
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

@@ -1,10 +1,10 @@
 """Boot reads only the tab on screen.
 
-A boot on the Coding tab sends no Life OS read before boot is done (the load
-timing row is its mark): the Life tab reads its skills when it opens, showing
-its loading state, and Settings reads the Telegram profiles when it opens. A
-boot on the Life tab still reads them, and reads no git status until Coding
-opens. The ``?convo=`` link's own read is pinned in
+One walk: a boot on the Coding tab sends no Life OS read before boot is done
+(the load timing row is its mark); Settings reads the Telegram profiles when
+it opens; the Life tab reads its skills when it opens, showing its loading
+state; a reload, now on the Life tab, reads them at boot and reads no git
+status until Coding opens. The ``?convo=`` link's own read is pinned in
 ``test_life_os_conversations.py``. Real clock: the fake one stubs
 ``performance``, so boot would send no load row under it.
 """
@@ -14,9 +14,12 @@ from __future__ import annotations
 import json as _json
 import re
 
+import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.life_os._support import _FAKE_SKILLS
+
+pytestmark = pytest.mark.smoke
 
 _LIFE_OS_READ = re.compile(r"/api/life-os/(skills|channels)(\?|$)")  # term-app-exempt: the Life OS API path
 _SKILLS_URL = re.compile(r".*/api/life-os/skills(\?.*)?$")  # term-app-exempt: the Life OS API path
@@ -45,7 +48,7 @@ _FLUSH_TIMINGS = """() => {
 
 
 def _record(page: Page) -> list[str]:
-    """Every request path, in order; the load timing row as ``LOAD``."""
+    """Every request URL, in order; each load timing row as ``LOAD``."""
     seen: list[str] = []
 
     def _timings(route) -> None:
@@ -68,18 +71,18 @@ def _settle(page: Page) -> None:
 
 
 def _before_boot_done(page: Page, seen: list[str]) -> list[str]:
-    """The requests sent before boot's load row, which boot queues the moment
-    its fetches settle (the network going idle)."""
+    """The requests this load sent before its load row, which boot queues the
+    moment its fetches settle (the network going idle). Clears ``seen``."""
     page.wait_for_load_state("networkidle")
     page.evaluate(_FLUSH_TIMINGS)
     _settle(page)
     assert "LOAD" in seen, f"boot sent no load row: {seen!r}"
-    return seen[:seen.index("LOAD")]
+    before = seen[:seen.index("LOAD")]
+    seen.clear()
+    return before
 
 
-def test_coding_boot_reads_life_os_only_when_its_tab_opens(
-    authed_page: Page, base_url: str
-) -> None:
+def test_boot_reads_only_the_tab_on_screen(authed_page: Page, base_url: str) -> None:
     page = authed_page
     seen = _record(page)
     held: list = []
@@ -91,43 +94,31 @@ def test_coding_boot_reads_life_os_only_when_its_tab_opens(
     assert [u for u in before if _GIT_READ.search(u)], "Coding boot read no git status"
     assert not held
 
+    # Settings › Telegram reads its profiles when Settings opens.
+    with page.expect_request(_CHANNELS_URL):
+        page.locator("#settingsOpen").click()
+    expect(page.locator("#paneSettings [data-settings-value='telegram']").first).to_have_text("1 profile")
+
+    # The Life tab reads its skills on open, loading state first.
     page.locator("#tabLifeOS").click()
     state = page.locator("#lifeOsState")
     expect(state).to_have_attribute("data-state", "loading")
     expect(state).to_contain_text("Reading skills")
     _settle(page)
     assert held, "opening Life OS read no skills"
-    held.pop().fulfill(status=200, content_type="application/json",
-                       body=_json.dumps(_FAKE_SKILLS))
+    held.pop().fulfill(status=200, content_type="application/json", body=_json.dumps(_FAKE_SKILLS))
     expect(page.locator("#lifeOsList li.lifeos-item")).to_have_count(2)
     expect(state).to_be_hidden()
 
-
-def test_settings_reads_telegram_profiles_when_it_opens(
-    authed_page: Page, base_url: str
-) -> None:
-    page = authed_page
-    _record(page)
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
-    with page.expect_request(_CHANNELS_URL):
-        page.locator("#settingsOpen").click()
-    expect(page.locator("#paneSettings")).to_be_visible()
-    expect(page.locator("#paneSettings [data-settings-value='telegram']").first).to_have_text("1 profile")
-
-
-def test_life_boot_reads_skills_and_no_git_until_coding_opens(
-    authed_page: Page, base_url: str
-) -> None:
-    page = authed_page
-    page.add_init_script("localStorage.setItem('app-launcher.tab', 'lifeos');")
-    seen = _record(page)
+    # Reloaded on the Life tab: its skills at boot, no git until Coding opens.
+    page.unroute(_SKILLS_URL)
     page.route(_SKILLS_URL, lambda route: route.fulfill(
         status=200, content_type="application/json", body=_json.dumps(_FAKE_SKILLS)))
-    page.goto(f"{base_url}/", wait_until="domcontentloaded")
-
+    seen.clear()
+    page.reload(wait_until="domcontentloaded")
     expect(page.locator("#lifeOsList li.lifeos-item")).to_have_count(2)
     before = _before_boot_done(page, seen)
+    assert [u for u in before if _SKILLS_URL.match(u)], "Life boot read no skills"
     assert not [u for u in before if _GIT_READ.search(u)], before
-
     with page.expect_request(_GIT_READ):
         page.locator("#tabClaude").click()
