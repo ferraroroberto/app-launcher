@@ -1152,7 +1152,7 @@ surfaces:
     reach:
       - the Start with picker on the Backlog card
     holds:
-      - the visible models grouped by agent
+      - the visible models grouped by agent, Antigravity's included
 
   - id: board.issue-menu
     area: board
