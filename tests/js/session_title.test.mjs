@@ -75,7 +75,7 @@ const { mirrorDocTitle } = await import('../../app/webapp/static/terminal.js');
 // still wins first.
 {
   const cmd = 'C:\\Windows\\system32\\cmd.EXE';
-  const base = { agent: 'antigravity', live_title: cmd, project_dir: 'C:/code/app-launcher', name: 'app-launcher' };
+  const base = { agent: 'antigravity', live_title: cmd, project_dir: 'C:/<root>/app-launcher', name: 'app-launcher' };
   const full = {
     ...base, manual_title: 'My rename',
     shared_name: 'Agent summary', shared_name_source: null,

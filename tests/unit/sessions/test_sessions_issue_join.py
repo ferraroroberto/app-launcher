@@ -12,9 +12,9 @@ def test_a_session_owning_an_issue_marker_carries_its_repo_and_number(webapp_cli
     client, app, overrides = webapp_client
     overrides["session"].list_sessions.return_value = [
         {"session_id": "s1", "kind": "pty", "agent": "antigravity", "alive": True,
-         "project_dir": "C:/code/proj", "live_title": "C:\\Windows\\system32\\cmd.EXE"},
+         "project_dir": "C:/<root>/proj", "live_title": "C:\\Windows\\system32\\cmd.EXE"},
         {"session_id": "s2", "kind": "pty", "agent": "claude", "alive": True,
-         "project_dir": "C:/code/proj"},
+         "project_dir": "C:/<root>/proj"},
     ]
     Path(app.state.webapp_config.sessions_state_file).with_name("active-issues.json").write_text(
         json.dumps({"proj#7": {
