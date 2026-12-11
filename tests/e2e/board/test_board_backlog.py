@@ -201,7 +201,6 @@ def test_backlog_issue_tile_is_flat_row_with_one_verb_and_yolo_in_kebab(
     assert body.get("mode") == "yolo", body
     assert body.get("number") == 301, body
     expect(menu).to_be_hidden()
-
     _assert_start_with_pick_survives_a_reload(authed_page, base_url)
 
     # Capture both rectangles in one browser task: separate locator reads can

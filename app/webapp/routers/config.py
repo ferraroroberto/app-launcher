@@ -128,7 +128,6 @@ async def get_config(request: Request) -> Dict[str, Any]:
         # every other visible one is a row in that row's ⋯ menu.
         "coding_favorite_agent": cfg.coding_favorite_agent,
         "coding_model_choice": cfg.coding_model_choice,
-        # The Board's saved "Start with" model; "" = none saved.
         "board_dispatch_model": cfg.board_dispatch_model,
         # Models the Projects, Skills and Board dropdowns leave out; the named model + effort presets they offer.
         "hidden_models": cfg.hidden_models, "launch_presets": cfg.launch_presets,
