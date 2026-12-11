@@ -104,6 +104,10 @@ function projectBasename(s) {
 //      "<project>-N" fallback — still better than a bare project echo since
 //      it distinguishes sibling sessions in the same directory.
 //   5. else the folder-echo live title, then the launch name.
+// A live title that is only a shell's path (Antigravity runs under cmd.exe and
+// never retitles it, so the terminal keeps "C:\Windows\system32\cmd.EXE")
+// names nothing, and every such lane would read the same. It is dropped, and
+// the session is named by ``shellTitleFallback`` instead.
 // Coding agents prefix their live title with a brand glyph (Claude's green ✳);
 // the per-session agent icon already identifies the agent, so strip any
 // leading run of non-alphanumeric characters.
@@ -116,6 +120,7 @@ export function sessionTitle(s) {
     .replace(/^[^\p{L}\p{N}]+/u, '')
     .trim();
   const prompt = String((s && s.prompt_title) || '').trim();
+  if (SHELL_PATH_TITLE.test(live)) return shellTitleFallback(s, shared, sharedDerived, prompt);
   const base = projectBasename(s);
   // A short live title containing the folder name is a project echo (Codex /
   // Pi), no more distinctive than the launch name. A real summary is longer
@@ -127,6 +132,26 @@ export function sessionTitle(s) {
   if (prompt) return prompt;
   if (shared) return shared;
   return live || (s && s.name) || (s && s.project) || 'session';
+}
+
+// A terminal title that is a shell executable, bare or with its directory:
+// what a console shows when the program in it never sets a title.
+const SHELL_PATH_TITLE = /^(?:.*[\\/])?(?:cmd|powershell|pwsh|bash|sh|zsh|wsl)(?:\.exe)?$/i;
+
+// The name for a session whose live title is a bare shell path, after the
+// manual rename has already been tried: the agent's own saved name, then the
+// session's issue (``repo#N`` from its active-issue marker), then its first
+// prompt, then the generic saved name, then "<Agent> · <repo>".
+function shellTitleFallback(s, shared, sharedDerived, prompt) {
+  if (shared && !sharedDerived) return shared;
+  const issue = String((s && s.issue) || '').trim();
+  if (issue) return issue;
+  if (prompt) return prompt;
+  if (shared) return shared;
+  const repo = projectFolder(s) || (s && s.name) || (s && s.project) || '';
+  const known = (state.agents || []).find(function (a) { return a.id === s.agent; });
+  const agent = known ? known.label : String((s && s.agent) || '');
+  return [agent, repo].filter(Boolean).join(' · ') || 'session';
 }
 
 // ------------------------------------------------- row action menu

@@ -51,7 +51,7 @@ from app.webapp.routers._helpers import (
 )
 from app.webapp.terminal_input import KeystrokeTimer, audit_after_pending, audit_later
 from src import audit, board, instance_role
-from src.board import answer_jobs, lane_steer, owner_checks
+from src.board import answer_jobs, card_summary, lane_steer, owner_checks
 from src.chief import answers as chief_answers
 from src.clients import session as session_client
 from src.launching import launcher
@@ -184,6 +184,17 @@ async def _build_sessions_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[
             "session_board_columns", _session_board_columns, cfg, sessions, state["rows"]
         )
         sessions = board.attach_shared_names(sessions, state["rows"])
+        # The Board card's `issue`, so sessionTitle() can name a session whose
+        # live title is a bare shell path the same way on both tabs.
+        active = await steps.run(
+            "read_active_issues", board.read_active_issues,
+            Path(cfg.sessions_state_file).with_name("active-issues.json"),
+        )
+        # No claim states: a marker is dead only when its owner is gone, and
+        # these owners are the live sessions themselves.
+        issues = card_summary.lane_issues(active["rows"], {})
+        for sess in sessions:
+            sess["issue"] = issues.get(str(sess.get("session_id") or ""))
         sessions = await steps.run(
             "attach_last_turn", board.attach_last_turn, sessions, state["rows"]
         )

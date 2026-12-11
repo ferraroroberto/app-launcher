@@ -70,6 +70,33 @@ const { mirrorDocTitle } = await import('../../app/webapp/static/terminal.js');
   }), 'wire up the API', 'an empty manual title does not shadow the precedence below it');
 }
 
+// A live title that is only a shell path (Antigravity under cmd.exe) names
+// nothing: each fallback source is tried in order, and the manual rename
+// still wins first.
+{
+  const cmd = 'C:\\Windows\\system32\\cmd.EXE';
+  const base = { agent: 'antigravity', live_title: cmd, project_dir: 'C:/code/app-launcher', name: 'app-launcher' };
+  const full = {
+    ...base, manual_title: 'My rename',
+    shared_name: 'Agent summary', shared_name_source: null,
+    issue: 'app-launcher#42', prompt_title: 'fix the parser',
+  };
+  assert.equal(sessionTitle(full), 'My rename', 'a manual rename still wins');
+  assert.equal(sessionTitle({ ...full, manual_title: '' }), 'Agent summary', 'then the agent’s own saved name');
+  assert.equal(sessionTitle({ ...full, manual_title: '', shared_name_source: 'derived' }),
+    'app-launcher#42', 'then the session’s issue, over a derived name');
+  assert.equal(sessionTitle({ ...full, manual_title: '', shared_name: '', issue: null }),
+    'fix the parser', 'then the first prompt');
+  assert.equal(sessionTitle({ ...base, shared_name: 'app-launcher-3', shared_name_source: 'derived' }),
+    'app-launcher-3', 'then the derived saved name');
+  assert.equal(sessionTitle(base), 'Antigravity CLI · app-launcher', 'last: agent and repo');
+  for (const shell of ['cmd.exe', 'C:/Program Files/PowerShell/7/pwsh.exe', 'powershell', '/usr/bin/bash', 'wsl.exe']) {
+    assert.equal(sessionTitle({ ...base, live_title: shell }), 'Antigravity CLI · app-launcher', `${shell} is a shell path`);
+  }
+  assert.equal(sessionTitle({ ...base, live_title: '✳ Fix cmd.exe quoting', prompt_title: 'x' }),
+    'Fix cmd.exe quoting', 'a real title that mentions a shell is kept');
+}
+
 // mirrorDocTitle: the human title leads the Windows title bar, and the
 // app-launcher-mirror-<sid> marker the launcher's EnumWindows scan matches
 // (as a substring) to close and reconcile the window always trails it.
