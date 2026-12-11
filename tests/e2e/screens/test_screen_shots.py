@@ -291,6 +291,7 @@ def _tier_hit(day: str, slug: str, topic: str, match_tier: str) -> dict:
             "date": f"2026-01-{day}", "slug": slug, "topic": topic, "summary": "", "match_tier": match_tier}
 
 
+_SEARCH_STATE = "life-os.convo-search"  # term-app-exempt: the state id its shots are named by
 #: query -> the hits it answers, in the server's rank order. The similar row is the newer one,
 #: so a date sort has to move it above the exact row.
 _TIER_HITS = {
@@ -319,7 +320,7 @@ def _shoot_life_tiers(page: Page, variant) -> None:
     page.locator("#lifeOsFilterInput").fill("bean")
     expect(dividers).to_have_text(["Did you mean"])
     expect(items).to_have_text([re.compile("bean rows"), "Did you mean", re.compile("shed beam")])
-    shot(page, SHOTS_DIR / f"life-os.convo-search-similar-{variant.slug}.png")
+    shot(page, SHOTS_DIR / f"{_SEARCH_STATE}-similar-{variant.slug}.png")
     page.locator("#lifeOsConvoSort [data-sort='interaction']").click()
     expect(dividers).to_have_count(0)
     expect(items).to_have_text([re.compile("shed beam.*Similar"), re.compile("bean rows")])
@@ -328,7 +329,7 @@ def _shoot_life_tiers(page: Page, variant) -> None:
     page.locator("#lifeOsFilterInput").fill("tulips")
     expect(dividers).to_have_text(["Nothing matched exactly — closest conversations"])
     expect(items).to_have_count(3)
-    shot(page, SHOTS_DIR / f"life-os.convo-search-closest-{variant.slug}.png")
+    shot(page, SHOTS_DIR / f"{_SEARCH_STATE}-closest-{variant.slug}.png")
 
 
 def test_life_search_shots(browser: Browser, base_url: str) -> None:

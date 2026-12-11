@@ -69,7 +69,8 @@ class TestConversationSearch:
         monkeypatch.setattr(
             stub_cli.subprocess, "run", lambda *a, **k: _completed(json.dumps(hits)),
         )
-        rows = client.get("/api/life-os/conversations/search?q=ferry").json()["results"]
+        url = "/api/life-os/conversations/search?q=ferry"  # term-app-exempt: the Life OS API path
+        rows = client.get(url).json()["results"]
         assert [row.get("match_tier") for row in rows] == sent[:4] + [None] * 3
 
     def test_maps_hits_and_rewrites_absolute_path(
