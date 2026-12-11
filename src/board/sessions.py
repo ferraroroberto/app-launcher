@@ -37,6 +37,7 @@ from src.board.transcript import (
     _refine_waiting_status,
     _transcript_overlay,
     last_transcript_model,
+    lift_agy_question,
     pending_decision_in,
 )
 from src.session_model import on_neon, session_model_label
@@ -126,7 +127,7 @@ _NO_PICKERS: _ScreenPickers = (False, None)
 
 # A card's ``decision`` by the pending tool it waits on (``_decision_kind``):
 # the Board answers a plan from its own card; a question is answered in Chat.
-_DECISION_KINDS = {"ExitPlanMode": "plan", "AskUserQuestion": "question"}
+_DECISION_KINDS = {"ExitPlanMode": "plan", "AskUserQuestion": "question", "ask_question": "question"}
 
 
 def _screen_pickers(sess: Dict[str, Any]) -> _ScreenPickers:
@@ -593,7 +594,7 @@ def derive_card_status(
         row, status, anchor, now=now, live_title=live_title,
         last_output_at=last_output_at, tail=tail, process_confirmed=process_confirmed,
     )
-    status = _refine_waiting_status(status, tail)
+    status = lift_agy_question(_refine_waiting_status(status, tail), tail, _row_agent(row or {}))
     if (
         picker_on_screen is not None
         and status in card_status.SCREEN_CHECKED
@@ -663,13 +664,19 @@ def _decision_kind(sess: Dict[str, Any], status: str, tail: _ExchangeTail) -> Op
     """What an ``awaiting-decision`` Claude card waits on: ``"plan"`` (the
     plan picker, offered on the Board as a plan card), ``"permission"`` (a
     permission prompt on screen, offered as a permission card to the owner's
-    own sessions only) or ``"question"`` (``AskUserQuestion``); ``None`` for
-    any other card, or when it can't be told. The screen is asked first (cached, and Claude can keep the
+    own sessions only) or ``"question"`` (``AskUserQuestion``, or
+    Antigravity's ``ask_question``); ``None`` for any other card, or when it
+    can't be told. The screen is asked first (cached, and Claude can keep the
     ``ExitPlanMode`` call off disk while its picker is up); a detached
-    session has no screen here, so its transcript decides."""
+    session has no screen here, so its transcript decides. An Antigravity
+    card has no screen reader, so its log decides."""
     if status != card_status.AWAITING_DECISION:
         return None
-    if str(sess.get("agent") or "claude").lower() != "claude":
+    agent = _session_agent(sess)
+    if agent == "antigravity":
+        call = pending_decision_in(tail)
+        return _DECISION_KINDS.get(call["name"]) if call else None
+    if agent != "claude":
         return None
     if _plan_picker_on_screen(sess):
         return "plan"

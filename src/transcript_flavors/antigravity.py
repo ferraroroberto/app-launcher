@@ -6,6 +6,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Set
 
+from src.session_view import agy_question
 from src.transcript_flavors import _shared
 from src.transcript_flavors._shared import (
     NO_CAP,
@@ -179,10 +180,21 @@ def antigravity_entries(lines: List[Line], *, uncapped: bool = False) -> List[En
         # only in English prose ("The command exited with code 1."). So the
         # flag is set from the status and the flavour stays `partial` —
         # rather than reading the prose, which no reader here does.
-        _attach_result(entries, open_calls, unanswered.pop(0) if unanswered else None,
-                       _AGY_RESULT_HEADER_RE.sub("", content), offset, ts, False,
-                       error=str(obj.get("status") or "") == "ERROR")
+        key = unanswered.pop(0) if unanswered else None
+        text = _AGY_RESULT_HEADER_RE.sub("", content)
+        _attach_result(entries, open_calls, key, text, offset, ts, False,
+                       error=str(obj.get("status") or "") == "ERROR",
+                       decision=_agy_decision(open_calls.get(key or ""), text))
     return entries
+
+
+def _agy_decision(call: Optional[Entry], text: str) -> Dict[str, Any]:
+    """The question card's ``answers`` out of an ``ask_question`` result;
+    empty for any other call."""
+    if call is None or not call.get("questions"):
+        return {}
+    answers = agy_question.answers_from_result(text, call["questions"])
+    return {"answers": answers} if answers is not None else {}
 
 
 def _agy_planner_response(
@@ -214,6 +226,14 @@ def _agy_planner_response(
             result=None, result_truncated=False, sidechain=False,
         ), _tool_action(str(_agy_arg(call.get("name")) or ""), unwrapped),
             _tool_description(unwrapped, "toolSummary"))
+        if entry["name"] == agy_question.TOOL_NAME:
+            # The Chat pane's question card, as for Claude's AskUserQuestion:
+            # the questions plus the id the answer route checks against. An
+            # input this reader doesn't recognise keeps the generic row.
+            questions = agy_question.questions_from_args(agy_question.plain_args(args))
+            if questions:
+                entry["questions"] = questions
+                entry["call_id"] = agy_question.call_id(obj.get("step_index"), index)
         entries.append(entry)
         open_calls[key] = entry
         unanswered.append(key)

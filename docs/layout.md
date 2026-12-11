@@ -114,7 +114,7 @@ app-launcher/
 │   │                           #   reminders.py (the tick's call that fires the plan's due follow-ups),
 │   │                           #   fleet_constants.py (the numbers fleet-config's chief enforces, parsed from its source)
 │   ├── session_view/           # a live Coding session's views: typed transcript pages, Changed files, the Chat outbox,
-│   │                           #   background tasks, the plan and `/resume` pickers, transcript-file location, the working-tree diff
+│   │                           #   background tasks, the plan and `/resume` pickers, Antigravity's ask_question, transcript-file location, the working-tree diff
 │   ├── transcript_flavors/     # per-harness transcript-line grammars (claude/codex/grok/pi/antigravity/copilot)
 │   ├── desktop/                # the Screen view's PC side: capture, input, cursor, clipboard, browser, session kind (Console or Remote Desktop), the lid close action (lid_keep_awake.py), the Prevent lock nudge (prevent_lock.py)
 │   ├── worktrees/              # leftover lane worktrees: contract.py (fleet-config's sweep + safe remover), facts.py, service.py (passes, Keep, Remove)

@@ -25,6 +25,7 @@ from src.ask_user_question import (
     questions_from_input,
 )
 from src.board import transcript as board_transcript
+from src.session_view import agy_question
 from src.session_view import transcript as st
 
 
@@ -321,3 +322,117 @@ def test_a_send_that_fails_part_way_says_how_far_it_got(answer_client):
     r = _post(client, {"tool_use_id": "t1", "answers": [{"option": 1}, {"option": 1}]})
     assert r.status_code == 502
     assert r.json()["detail"] == "Answer only partly sent (1 of 3 keys): check the PC console"
+
+
+# ------------------------------------------------- Antigravity ask_question
+#
+# The log shape and keystrokes below are as an agy 1.5.29 PTY wrote and took
+# them on a probe (evidence on #3074): a digit picks a single-select option
+# and moves on, a multi-select's digits tick and Enter submits, n + 1 opens
+# the write-in, Esc skips, and the result step reads "A<i>: <answer>".
+
+AGY_ARGS = {"questions": [
+    {"is_multi_select": False, "options": ["(Recommended) Green", "Red", "Blue"], "question": "Pick a color"},
+    {"is_multi_select": True, "options": ["Apple", "Pear", "Plum"], "question": "Pick fruits"},
+]}
+
+
+def _agy_step(step: int, step_type: str, **extra: Any) -> Dict[str, Any]:
+    row = {"step_index": step, "source": "MODEL", "type": step_type, "status": "DONE",
+           "created_at": "2026-12-11T20:35:39Z"}
+    row.update(extra)
+    return row
+
+
+def _agy_ask(step: int = 1, before: Any = ()) -> Dict[str, Any]:
+    calls = [{"name": name, "args": {"CommandLine": "x"}} for name in before]
+    calls.append({"name": "ask_question", "args": AGY_ARGS})
+    return _agy_step(step, "PLANNER_RESPONSE", tool_calls=calls)
+
+
+def _agy_result(step: int, text: str) -> Dict[str, Any]:
+    return _agy_step(step, "GENERIC", content=(
+        "Created At: 2026-12-11T21:35:48+01:00\nCompleted At: 2026-12-11T21:37:11+01:00\n"
+        "Duration: 1m23s\n" + text))
+
+
+@pytest.mark.parametrize("answers,keys", [
+    ([{"option": 2}, {"options": [1, 3]}], [("2", False), ("1", False), ("3", False), ("\r", False)]),
+    ([{"text": "Teal"}, {"options": [1], "text": "kiwi"}],
+     [("4", False), ("Teal", True), ("1", False), ("4", False), ("kiwi", True)]),
+    ([{"skip": True}, {"skip": True}], [("\x1b", False), ("\x1b", False)]),
+])
+def test_agy_keystrokes_match_the_probed_picker(answers, keys):
+    assert agy_question.answer_keystrokes(AGY_ARGS["questions"], answers) == keys
+
+
+def test_agy_malformed_answer_builds_no_keys():
+    with pytest.raises(ValueError, match="out of range"):
+        agy_question.answer_keystrokes(AGY_ARGS["questions"], [{"option": 4}, {"skip": True}])
+    with pytest.raises(ValueError, match="pick at least one"):
+        agy_question.answer_keystrokes(AGY_ARGS["questions"], [{"option": 1}, {"options": []}])
+
+
+def test_agy_entries_carry_the_question_recommended_and_answers():
+    rows = [_agy_ask(), _agy_result(2, "A1: Red\nA2: Apple, kiwi")]
+    entries = st.antigravity_entries([(i * 10, json.dumps(r)) for i, r in enumerate(rows)])
+    (call,) = entries
+    assert call["call_id"] == "agy-1-0"
+    assert call["questions"][0]["options"][0] == {"label": "Green", "description": "", "recommended": True}
+    assert call["questions"][1]["multiSelect"] is True
+    assert call["answers"] == {"Pick a color": "Red", "Pick fruits": "Apple, kiwi"}
+    # A skipped question has no answer; a recommended pick loses its prefix.
+    rows[1] = _agy_result(2, "A1: (Recommended) Green\nA2: User Skipped")
+    (call,) = st.antigravity_entries([(i * 10, json.dumps(r)) for i, r in enumerate(rows)])
+    assert call["answers"] == {"Pick a color": "Green"}
+
+
+def test_agy_flat_file_double_encoded_questions_still_read():
+    flat = _agy_step(1, "PLANNER_RESPONSE", tool_calls=[
+        {"name": "ask_question", "args": {"questions": json.dumps(AGY_ARGS["questions"])}}])
+    (call,) = st.antigravity_entries([(0, json.dumps(flat))])
+    assert call["questions"][0]["question"] == "Pick a color"
+    assert agy_question.pending_call([flat])["input"] == AGY_ARGS
+
+
+def test_agy_pending_only_while_its_own_call_is_unanswered(tmp_path: Path):
+    path = _jsonl(tmp_path / "t.jsonl", [_agy_ask(step=1)])
+    assert board_transcript.pending_decision_call(path) == {
+        "id": "agy-1-0", "name": "ask_question", "input": AGY_ARGS}
+    _jsonl(path, [_agy_ask(step=1), _agy_result(2, "A1: Red\nA2: Pear")])
+    assert board_transcript.pending_decision_call(path) is None
+    # An earlier call in the same step still running: not asked yet.
+    _jsonl(path, [_agy_ask(step=1, before=["run_command"])])
+    assert board_transcript.pending_decision_call(path) is None
+    _jsonl(path, [_agy_ask(step=1, before=["run_command"]), _agy_result(2, "ok"),
+                  _agy_step(3, "EPHEMERAL_MESSAGE", source="SYSTEM", content="reminder")])
+    assert board_transcript.pending_decision_call(path)["id"] == "agy-1-1"
+
+
+def test_agy_open_question_reads_awaiting_decision_on_the_board(tmp_path: Path):
+    """agy stamps `working` for the whole turn, so the log lifts it."""
+    from datetime import datetime, timezone
+
+    from src.board import card_status as cs
+    from src.board.sessions import derive_card_status
+
+    path = _jsonl(tmp_path / "t.jsonl", [_agy_ask()])
+    row = {"status": "working", "agent": "antigravity", "transcript_path": str(path),
+           "updated_at": "2026-12-11T20:35:40Z"}
+    now = datetime(2026, 12, 11, 20, 36, tzinfo=timezone.utc)
+    status, _ = derive_card_status(row, None, now=now, project="p", active_repos=frozenset())
+    assert status == cs.AWAITING_DECISION
+    _jsonl(path, [_agy_ask(), _agy_result(2, "A1: Red\nA2: Pear")])
+    status, _ = derive_card_status(row, None, now=now, project="p", active_repos=frozenset())
+    assert status == cs.WORKING
+
+
+def test_agy_answer_route_types_the_agy_keys(answer_client):
+    client, session, path, typed = answer_client
+    session.list_sessions.return_value = [_live(agent="antigravity")]
+    _jsonl(path, [_agy_ask()])
+    r = _post(client, {"tool_use_id": "agy-1-0", "answers": [{"skip": True}, {"options": [2]}]})
+    assert r.status_code == 200, r.text
+    assert typed == [("s1", [("\x1b", False), ("2", False), ("\r", False)])]
+    r = _post(client, {"tool_use_id": "agy-9-0", "answers": [{"option": 1}, {"skip": True}]})
+    assert r.status_code == 409

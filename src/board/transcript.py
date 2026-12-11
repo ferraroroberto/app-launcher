@@ -44,6 +44,7 @@ from src.board.dispatch_ids import (
     _notified_bash_dispatch_ids,
 )
 from src.board.state import parse_iso, utc_now
+from src.session_view import agy_question
 from src.session_view.model_switch import set_model_id
 
 logger = logging.getLogger(__name__)
@@ -821,7 +822,29 @@ def pending_decision_in(tail: _ExchangeTail) -> Optional[Dict[str, Any]]:
         if name in _PENDING_DECISION_TOOL_NAMES and block["id"] not in completed:
             raw = block.get("input")
             return {"id": block["id"], "name": name, "input": raw if isinstance(raw, dict) else {}}
-    return None
+    # An Antigravity log has no Claude lines, and a Claude one no agy steps.
+    return agy_question.pending_call(tail.objects())
+
+
+def lift_agy_question(status: str, tail: _ExchangeTail, agent: Any) -> str:
+    """``awaiting-decision`` while an Antigravity ``ask_question`` waits.
+
+    ``agy``'s hooks stamp ``working`` at turn start and nothing more until
+    the turn ends, and its question blocks mid-turn. So the stamp reads
+    "working" for as long as the user hasn't answered, and only the log
+    can tell. The statuses lifted are the ones that say nobody is waiting
+    on a decision; an unreadable tail keeps the status. Any other agent's
+    card returns before the tail is read, so a busy Claude card still pays
+    no read for its status.
+    """
+    if agent != "antigravity" or status not in _AGY_QUESTION_LIFTS:
+        return status
+    if agy_question.pending_call(tail.objects()) is None:
+        return status
+    return cs.AWAITING_DECISION
+
+
+_AGY_QUESTION_LIFTS = frozenset({cs.WORKING, cs.TOOL_PENDING, cs.AWAITING_INPUT, cs.IDLE_FINISHED})
 
 
 def _refine_waiting_status(status: str, tail: _ExchangeTail) -> str:
