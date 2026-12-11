@@ -539,8 +539,8 @@ function checkedAgo(ms) {
 // Runs git per project on the server, fanned out
 // across threads; caches the result in state and re-renders every surface
 // that reads it (Coding rows, the Projects summary and footer; the Board's
-// Backlog stopped drawing git state). Called at boot and on the
-// GIT_STATUS_POLL_MS interval in main.js (quiet — poll failures log, never
+// Backlog stopped drawing git state). Called at boot or on the Coding tab's
+// first open, and on the GIT_STATUS_POLL_MS interval in main.js (quiet — poll failures log, never
 // toast), and by the Projects toolbar's refresh button below (loud). The server
 // answers from memory with the answer's age; only the button asks for a scan
 // that starts now (`fresh`).
