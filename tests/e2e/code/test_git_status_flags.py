@@ -27,6 +27,8 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e import _fake_clock
+
 pytestmark = pytest.mark.smoke
 
 _BRANCH = "feat/regress-115"
@@ -132,3 +134,36 @@ def test_git_status_auto_annotates_tiles_without_tap(
     expect(head).not_to_contain_text("dirty")
     expect(head).not_to_contain_text("off-main")
     expect(head).not_to_contain_text("uncommitted")
+
+
+def test_git_footer_labels_an_hours_old_answer_and_the_next_poll_refreshes_it(
+    authed_page: Page, base_url: str
+) -> None:
+    """#3064: the server answers at once from a scan of any age; the footer
+    names that age, and the next poll after the background scan shows the
+    new state."""
+    canned = _canned_git_status(authed_page, base_url)
+    old = {"projects": [{**p, "dirty": False} for p in canned["projects"]], "age_seconds": 3600.0}
+    new = {**canned, "age_seconds": 0.0}
+    answers = [old]
+
+    def serve(route) -> None:
+        body = answers[0] if len(answers) == 1 else answers.pop(0)
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    _fake_clock.install(authed_page)
+    authed_page.route("**/api/claude-code/git-status", serve)
+    authed_page.route("**/api/ports/probe", lambda route: None)
+    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    authed_page.locator("details.projects-card").evaluate("el => { el.open = true; }")
+
+    footer = authed_page.locator("#gitCheckedFooter")
+    expect(footer).to_have_text("Git checked 1 h ago", timeout=10_000)
+    expect(authed_page.locator("#projectsSummaryMeta")).to_be_hidden()
+
+    answers[0] = new
+    _fake_clock.jump_interval(authed_page, 45_000, "refreshGitStatus")
+    expect(footer).to_have_text("Git checked just now")
+    expect(authed_page.locator("#projectsSummaryMeta")).to_have_text(
+        f"{len(canned['projects'])} uncommitted"
+    )
