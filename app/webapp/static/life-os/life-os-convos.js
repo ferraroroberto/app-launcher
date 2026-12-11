@@ -32,6 +32,7 @@ import {
   modelTag, resumedModelTag, refreshAfterLogChange, skillAvatar, skillsFilter, wireSheet,
 } from '../life-os.js';
 import { resetConvoModel, resumeModelFields, showConvoModel, wireConvoModel } from './life-os-convo-model.js';
+import { tieredItems } from './convo-match-tier.js';
 import { askName, closeDoc, loadFile, RENAME_TITLE_SHEET } from './life-os-content.js';
 import { syncFailed } from './title-sync.js';
 
@@ -418,7 +419,8 @@ function renderConvoRows(rows) {
     return;
   }
   els.lifeOsConvoCount.textContent = '(' + convoRows.length + ')';
-  els.lifeOsConvoList.replaceChildren.apply(els.lifeOsConvoList, convoRows.map(convoRow));
+  els.lifeOsConvoList.replaceChildren.apply(els.lifeOsConvoList,
+    tieredItems(convoRows, activeConvoSort() === 'relevance', convoRow));
 }
 
 // What a conversation is called: the owner's title when set, else the
@@ -449,7 +451,7 @@ function rowChevron(onTap) {
 // topic outright), and the one context line is when it was last touched (or
 // created, under that sort), which skill it is from when the group spans
 // several, and the start of its summary.
-function convoRow(r) {
+function convoRow(r, chips) {
   const name = convoName(r);
   const meta = [
     convoWhen(convoDateSort() === 'created' ? r.date : (r.last_interaction || r.date)),
@@ -462,6 +464,7 @@ function convoRow(r) {
     className: 'lifeos-convo-row',
     title: name,
     meta: meta,
+    chips: chips,
     avatar: convoAvatar(r),
     label: 'Open ' + name,
     onMain: open,
