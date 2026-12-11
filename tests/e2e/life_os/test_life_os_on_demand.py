@@ -18,7 +18,9 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e.life_os._support import _FAKE_SKILLS
 
-_LIFE_OS_READ = re.compile(r"/api/life-os/(skills|channels)(\?|$)")
+_LIFE_OS_READ = re.compile(r"/api/life-os/(skills|channels)(\?|$)")  # term-app-exempt: the Life OS API path
+_SKILLS_URL = re.compile(r".*/api/life-os/skills(\?.*)?$")  # term-app-exempt: the Life OS API path
+_CHANNELS_URL = re.compile(r".*/api/life-os/channels$")  # term-app-exempt: the Life OS API path
 _GIT_READ = re.compile(r"/api/claude-code/git-status(\?|$)")
 _SENTINEL = re.compile(r".*/__requests_seen$")
 
@@ -55,7 +57,7 @@ def _record(page: Page) -> list[str]:
     page.route(re.compile(r".*/api/perf/timings$"), _timings)
     page.route(_SENTINEL, lambda route: route.fulfill(status=204))
     page.on("request", lambda req: seen.append(req.url))
-    page.route(re.compile(r".*/api/life-os/channels$"), lambda route: route.fulfill(
+    page.route(_CHANNELS_URL, lambda route: route.fulfill(
         status=200, content_type="application/json", body=_json.dumps(_CHANNELS)))
     return seen
 
@@ -81,7 +83,7 @@ def test_coding_boot_reads_life_os_only_when_its_tab_opens(
     page = authed_page
     seen = _record(page)
     held: list = []
-    page.route(re.compile(r".*/api/life-os/skills(\?.*)?$"), lambda route: held.append(route))
+    page.route(_SKILLS_URL, lambda route: held.append(route))
     page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
     before = _before_boot_done(page, seen)
@@ -107,7 +109,7 @@ def test_settings_reads_telegram_profiles_when_it_opens(
     page = authed_page
     _record(page)
     page.goto(f"{base_url}/", wait_until="domcontentloaded")
-    with page.expect_request(re.compile(r".*/api/life-os/channels$")):
+    with page.expect_request(_CHANNELS_URL):
         page.locator("#settingsOpen").click()
     expect(page.locator("#paneSettings")).to_be_visible()
     expect(page.locator("#paneSettings [data-settings-value='telegram']").first).to_have_text("1 profile")
@@ -119,7 +121,7 @@ def test_life_boot_reads_skills_and_no_git_until_coding_opens(
     page = authed_page
     page.add_init_script("localStorage.setItem('app-launcher.tab', 'lifeos');")
     seen = _record(page)
-    page.route(re.compile(r".*/api/life-os/skills(\?.*)?$"), lambda route: route.fulfill(
+    page.route(_SKILLS_URL, lambda route: route.fulfill(
         status=200, content_type="application/json", body=_json.dumps(_FAKE_SKILLS)))
     page.goto(f"{base_url}/", wait_until="domcontentloaded")
 

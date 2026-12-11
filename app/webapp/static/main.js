@@ -279,9 +279,8 @@ function listsAfterConfig(early) {
 }
 
 // Life OS is read at boot only when it is on screen or a ?convo=<skill>/<file>
-// link needs it: otherwise its tab and Settings read it when they open
-// (life-os.js). The link (a copied Life OS conversation) reopens that capture
-// in the viewer, over the Life OS tab, as soon as the skills land, never
+// link needs it: otherwise its tab and Settings read it when they open.
+// The link (a copied Life OS conversation) reopens that capture in the viewer, over the Life OS tab, as soon as the skills land, never
 // behind the rest of boot: the git-status fan-out alone took 1–7 s on an
 // idle box, which is what timed the link out. Switching tab first lets the
 // tab's read and this one share a single request.
