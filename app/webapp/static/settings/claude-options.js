@@ -105,7 +105,7 @@ function visibleModels(options, prefix, keepWhenEmpty) {
 
 // Catalog models by agent, in dropdown order. Grok is listed only while its
 // CLI is on this host, and only the Board dispatches it; Antigravity's come
-// from its CLI and only the Coding tab launches them.
+// from its CLI.
 function modelGroups() {
   const config = state.config || {};
   const catalog = config.model_catalog || {};
@@ -139,11 +139,15 @@ function renderSharedModelSelectors() {
     const items = visibleModels(
       modelOptions(group.models, group.agent + ':', group.label + ' · ')
     );
-    // Only the Board can dispatch Grok and only the Coding tab launches
-    // Antigravity; Life OS keeps `options`.
+    // Only the Board can dispatch Grok, and Life OS (`options`) offers neither
+    // Grok nor Antigravity.
     if (group.agent !== 'grok' && group.agent !== 'antigravity') options = options.concat(items);
     if (group.agent !== 'grok') codingOptions = codingOptions.concat(items);
-    if (group.agent !== 'antigravity') boardOptions = boardOptions.concat(items);
+    // The Board's start route names the Antigravity provider `agy:`, while
+    // hidden_models and the Coding tab keep `antigravity:`.
+    boardOptions = boardOptions.concat(group.agent !== 'antigravity' ? items : items.map(function (item) {
+      return { ...item, value: item.value.replace('antigravity:', 'agy:') };
+    }));
   });
   if (codingModelCombo) codingModelCombo.setOptions(codingOptions);
   if (codingModelCombo) codingModelCombo.setValue(config.coding_model_choice);

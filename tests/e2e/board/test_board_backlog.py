@@ -63,6 +63,13 @@ def test_backlog_start_button_posts_issue_start(
         ),
     )
 
+    def _with_neon(route) -> None:
+        config = route.fetch().json()
+        config["model_catalog"]["antigravity"] = [{"value": "gemini-4-neon", "label": "Neon"}]
+        config["hidden_models"] = []
+        route.fulfill(json=config)
+
+    authed_page.route(re.compile(r".*/api/config$"), _with_neon)
     _open_board(authed_page, base_url)
     _unfold(authed_page, "boardColBacklog")
     # The Backlog's "Start with" model (#505, moved into the lane by #1436)
@@ -72,10 +79,10 @@ def test_backlog_start_button_posts_issue_start(
     # holds only the static Sonnet entry, and the options render that follows
     # closes an open menu (#1346). So wait for that option to exist before
     # opening the menu — on a loaded box the config lands after the tab is up.
-    fable = authed_page.locator("#boardDispatchModelMenu [data-value='claude:fable']")
-    expect(fable).to_be_attached()
+    neon = authed_page.locator("#boardDispatchModelMenu [data-value='agy:gemini-4-neon']")
+    expect(neon).to_be_attached()
     authed_page.locator("#boardDispatchModel .model-combo-trigger").click()
-    fable.click()
+    neon.click()
     expect(
         authed_page.locator("#boardColBacklog .board-lane-toolbar #boardDispatchModel")
     ).to_have_count(1)
@@ -96,7 +103,7 @@ def test_backlog_start_button_posts_issue_start(
     assert body.get("repo") == "app-launcher"
     assert body.get("number") == 301
     assert body.get("mode") == "start"
-    assert body.get("model") == "claude:fable"
+    assert body.get("model") == "agy:gemini-4-neon"
 
 
 @pytest.mark.iphone

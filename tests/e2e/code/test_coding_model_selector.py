@@ -397,9 +397,9 @@ def test_server_catalog_populates_shared_model_selectors(
             expect(root.locator(".model-combo-menu")).to_have_count(1)
 
         board = authed_page.locator("#boardDispatchModel")
-        # Grok Build is offered only where its CLI is installed, so count without it.
+        # Grok and Antigravity rows depend on this PC's CLIs, so count without them.
         expect(
-            board.locator("[role='option']:not([data-value^='grok:'])")
+            board.locator("[role='option']:not([data-value^='grok:']):not([data-value^='agy:'])")
         ).to_have_count(7)
         expect(
             board.locator("[data-value='codex:gpt-6-astra']")
@@ -443,8 +443,8 @@ def test_grok_is_offered_by_the_board_dispatch_picker_only(
 ) -> None:
     """Grok Build joins the Board's "Start with" picker when the server reports
     it installed, and leaves it when it is not; the Coding tab and Life OS
-    pickers never carry it. Antigravity's models are the reverse: only the
-    Coding tab launches them, so Life OS and the Board never list them."""
+    pickers never carry it. Antigravity's models are on the Coding tab and, as
+    ``agy:`` values, on the Board; Life OS never lists them."""
     body = _config("sonnet", "claude:sonnet")
     body["model_catalog"]["antigravity"] = [
         {"value": "gemini-4-neon", "label": "Gemini 4 Neon", "available": True,
@@ -477,7 +477,9 @@ def test_grok_is_offered_by_the_board_dispatch_picker_only(
         neon = authed_page.locator("#codingModelMenu button[data-value='antigravity:gemini-4-neon']")
         expect(neon).to_have_text("Antigravity · Gemini 4 Neon")
         expect(authed_page.locator("#lifeOsModelCombo [data-value^='antigravity:']")).to_have_count(0)
-        expect(authed_page.locator("#boardDispatchModel [data-value^='antigravity:']")).to_have_count(0)
+        expect(
+            authed_page.locator("#boardDispatchModel [data-value='agy:gemini-4-neon']")
+        ).to_have_text("Antigravity · Gemini 4 Neon")
 
 
 

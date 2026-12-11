@@ -1187,7 +1187,7 @@ flowchart LR
 
 - **Root:** `data-surface`
 - **Reach:** the Start with picker on the Backlog card
-- **Holds:** the visible models grouped by agent
+- **Holds:** the visible models grouped by agent, Antigravity's included
 
 ### `board.issue-menu` Issue row menu
 
