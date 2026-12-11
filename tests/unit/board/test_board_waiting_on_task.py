@@ -109,7 +109,7 @@ def test_waiting_on_task_is_claude_turn_and_not_counted_as_needs_you():
     assert columns["your_turn"] == []
 
 
-# ------------------------------------------------ Antigravity tasks 
+# --------------------------------------------------- Antigravity tasks
 
 def _agy_step(source: str, kind: str, status: str, ts: datetime, content: str) -> str:
     return json.dumps({
