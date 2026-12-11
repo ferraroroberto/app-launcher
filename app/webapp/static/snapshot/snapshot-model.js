@@ -23,7 +23,7 @@ export function snapshotFileName(repo, title, when) {
   return namePart(repo, 'repo') + '-' + namePart(title, 'session') + '-' + stamp + '.html';
 }
 
-const DECISIONS = ['AskUserQuestion', 'ExitPlanMode'];
+const DECISIONS = ['AskUserQuestion', 'ask_question', 'ExitPlanMode'];
 
 // A question or plan whose answer arrived on a later read carries it as a
 // separate tool_result. The snapshot keeps no tool results, so the outcome
@@ -148,7 +148,7 @@ export function terminalBlock(e) {
   if (e.kind === 'user') return { kind: 'user', mark: '>', text: e.text || '', images: images };
   let text = e.text || '';
   if (e.kind === 'file' || e.sent_files) text = fileText(e);
-  else if (e.name === 'AskUserQuestion') text = questionText(e);
+  else if (e.name === 'AskUserQuestion' || e.name === 'ask_question') text = questionText(e);
   else if (e.name === 'ExitPlanMode') text = planText(e);
   return { kind: 'assistant', mark: '•', text: text, images: images };
 }

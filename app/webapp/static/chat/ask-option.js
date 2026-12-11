@@ -15,7 +15,7 @@ function span(cls, text) {
 // A button of number (when `n` is given), label, optional description and,
 // with `mark`, the picked check. `extraClass` rides after `tr-ask-opt`. The
 // caller owns `dataset`, `disabled` and any state class on the returned node.
-export function askOption({ n, label, description, mark, extraClass, onTap, track }) {
+export function askOption({ n, label, description, mark, extraClass, onTap, track, recommended }) {
   const b = document.createElement('button');
   b.dataset.track = track;
   b.type = 'button';
@@ -23,6 +23,7 @@ export function askOption({ n, label, description, mark, extraClass, onTap, trac
   const body = document.createElement('span');
   body.className = 'tr-ask-opt-body';
   body.appendChild(span('tr-ask-label', label));
+  if (recommended) body.appendChild(span('tr-ask-rec', 'Recommended'));
   if (description) body.appendChild(span('tr-ask-desc', description));
   if (n != null) b.appendChild(span('tr-ask-num', String(n)));
   b.appendChild(body);

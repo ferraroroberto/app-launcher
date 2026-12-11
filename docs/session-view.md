@@ -216,6 +216,8 @@ When Claude Code calls `AskUserQuestion`, Chat shows the question with its numbe
 - The card locks until the agent's answer lands in the transcript, then shows what was picked and any typed text.
 - An older question, or one the agent has moved past, is plain history with nothing to tap. So is every card in the Life OS conversation viewer.
 
+Antigravity's `ask_question` gets the same card (`src/session_view/agy_question.py`). Its log names no call id, so the card's id is the step index plus the call's place in that step. The option the agent wrote as `(Recommended) …` carries a *Recommended* tag, and each question has a **Skip** button, which is the picker's Esc. The keys differ from Claude Code's. On a single-choice question a digit picks and moves on, with no review tab. On a multi-choice one the digits tick and Enter submits. A typed answer is digit `n + 1`, then the text, then Enter. The answer comes back as `A<i>:` lines in the call's result, where a skipped question reads *Skipped*. The Board reads an open `ask_question` as `awaiting-decision` even though `agy`'s hooks still say `working` (see [board.md](board.md)).
+
 ## Approving a plan from the phone
 
 A plan the agent asks you to approve is a card too. Claude Code's `ExitPlanMode` shows the whole plan rendered as markdown, like a reply, and how it was answered: *Approved* (or *Approved after your edits*), *Sent back with feedback* with your feedback quoted, *Not approved*, or *Never shown* when the agent called it outside plan mode.

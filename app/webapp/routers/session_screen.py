@@ -7,7 +7,8 @@ nothing with the transcript pager but the session lookup
 (``session_transcript.resolve_source``, used by ``/answer``).
 
 ``POST /api/claude-code/sessions/{sid}/answer`` answers the session's
-pending ``AskUserQuestion`` from the Chat pane's question card:
+pending ``AskUserQuestion`` (or Antigravity's ``ask_question``) from the
+Chat pane's question card:
 re-checks at send time that the call is still the one waiting, turns the
 pick into the picker's own keystrokes (``src.ask_user_question``) and types
 them — raw, one key per write — over the PTY socket, or one console-input
@@ -51,7 +52,7 @@ from src.board.transcript import (
     pending_decision_call,
 )
 from src.clients import session as session_client
-from src.session_view import plan_picker, resume_picker
+from src.session_view import agy_question, plan_picker, resume_picker
 from src.session_view.statusline_context import context_percent
 from src.webapp_config import WebappConfig
 
@@ -64,6 +65,12 @@ router = APIRouter()
 # landing in one read even on a loaded box, and a whole answer (at most four
 # questions) still types in a few seconds.
 _ANSWER_KEY_GAP_S = 0.35
+
+# Per transcript flavour: the question tool's name and its picker's keys.
+_ANSWER_KEYS = {
+    "claude": (ASK_TOOL_NAME, answer_keystrokes),
+    "antigravity": (agy_question.TOOL_NAME, agy_question.answer_keystrokes),
+}
 
 # The card shows the refusal as-is, so it is worded for the reader.
 _NOT_WAITING = "This question is no longer waiting for an answer"
@@ -129,10 +136,12 @@ async def _type_into_console(port: int, sid: str, keys: List[Tuple[str, bool]]) 
 
 @router.post("/api/claude-code/sessions/{sid}/answer")
 async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
-    """Answer the session's pending ``AskUserQuestion``.
+    """Answer the session's pending ``AskUserQuestion`` or ``ask_question``.
 
     Body: ``{"tool_use_id": str, "answers": [...]}`` — one answer per
-    question, shapes in :func:`src.ask_user_question.answer_keystrokes`.
+    question, shapes in :func:`src.ask_user_question.answer_keystrokes`
+    (Claude) and :func:`src.session_view.agy_question.answer_keystrokes`
+    (Antigravity, which also takes ``{"skip": true}``).
 
     Checked **at send time**, not trusted from the card: the call named must
     be the newest decision call still unresolved in the transcript
@@ -156,16 +165,19 @@ async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
     _refuse_if_host_unreachable(reason)
     if reason == "session_not_found":
         raise HTTPException(status_code=409, detail="This session is no longer running")
-    if flavor != "claude" or session is None:
-        # Only Claude Code has the tool; any other reason means there is no
-        # transcript to check against, which must stop the send all the same.
+    keys_for = _ANSWER_KEYS.get(flavor or "")
+    if keys_for is None or session is None:
+        # Only Claude Code and Antigravity have the tool; any other reason
+        # means there is no transcript to check against, which must stop the
+        # send all the same.
         raise HTTPException(status_code=409, detail=_NOT_WAITING)
+    tool_name, build_keys = keys_for
     pending = await run_on(SESSION_FILES, pending_decision_call, path)
-    if not pending or pending["name"] != ASK_TOOL_NAME or pending["id"] != call_id:
+    if not pending or pending["name"] != tool_name or pending["id"] != call_id:
         logger.info("ℹ️ answer %s refused: question ...%s is not the pending one", sid[:8], call_id[-8:])
         raise HTTPException(status_code=409, detail=_NOT_WAITING)
     try:
-        keys = answer_keystrokes(pending["input"].get("questions"), body.get("answers"))
+        keys = build_keys(pending["input"].get("questions"), body.get("answers"))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     kind = str(session.get("kind") or "pty")

@@ -856,12 +856,15 @@ flowchart LR
 ### `chat.question-card` Agent question card
 
 - **Root:** `data-surface`
-- **Reach:** the agent called AskUserQuestion
+- **Reach:** the agent called AskUserQuestion (Claude Code) or ask_question (Antigravity)
 - **Holds:**
   - the question with its numbered options and a typed answer field
+  - a Recommended tag on the option the agent recommends
+  - a Skip button on each Antigravity question
   - a Submit answers button for a multi-choice or several-question call
 - **Does:**
   - tapping an option answers a single-choice question at once
+  - Skip passes over a question; on a lone single-choice question it sends at once
   - the card locks until the agent's answer lands in the transcript, then shows what was picked
 - **States:** an older question is plain history with nothing to tap, as is every card in the Life conversation viewer
 

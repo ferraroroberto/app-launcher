@@ -162,10 +162,10 @@ def answer_keystrokes(questions: Any, answers: Any) -> List[Keystroke]:
         if q.get("multiSelect"):
             review = True
             picks = a.get("options", [])
-            text = _typed(a, i) if "text" in a else None
+            text = typed_answer(a, i) if "text" in a else None
             if not isinstance(picks, list) or (not picks and text is None):
                 raise ValueError(f"pick at least one option or type an answer for question {i}")
-            if any(not _valid_option(n, count) for n in picks) or len(set(picks)) != len(picks):
+            if any(not valid_option(n, count) for n in picks) or len(set(picks)) != len(picks):
                 raise ValueError(f"question {i} has an option out of range")
             keys.extend((str(n), False) for n in sorted(picks))
             if text is None:
@@ -178,12 +178,12 @@ def answer_keystrokes(questions: Any, answers: Any) -> List[Keystroke]:
             keys.append(("\t", True))
             continue
         if "text" in a:
-            text = _typed(a, i)
+            text = typed_answer(a, i)
             keys.append((str(count + 1), False))
             keys.append((text, True))
             continue
         n = a.get("option")
-        if not _valid_option(n, count):
+        if not valid_option(n, count):
             raise ValueError(f"question {i} has an option out of range")
         keys.append((str(n), False))
     if review:
@@ -191,7 +191,7 @@ def answer_keystrokes(questions: Any, answers: Any) -> List[Keystroke]:
     return keys
 
 
-def _typed(answer: Dict[str, Any], i: int) -> str:
+def typed_answer(answer: Dict[str, Any], i: int) -> str:
     """Question ``i``'s typed answer, whitespace-collapsed and length-checked."""
     text = " ".join(str(answer.get("text") or "").split())
     if not text:
@@ -201,5 +201,5 @@ def _typed(answer: Dict[str, Any], i: int) -> str:
     return text
 
 
-def _valid_option(n: Any, count: int) -> bool:
+def valid_option(n: Any, count: int) -> bool:
     return isinstance(n, int) and not isinstance(n, bool) and 1 <= n <= count

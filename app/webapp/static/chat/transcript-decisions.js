@@ -56,9 +56,19 @@ const ASK_NOT_WAITING = 'This question is no longer waiting for an answer';
 // The marker renderEntries takes from the Chat pane (and only from it).
 export const CHAT_ANSWERING = { chat: true };
 
+// Claude Code's AskUserQuestion and Antigravity's ask_question: the server
+// gives both the same `questions` shape (src/session_view/agy_question.py).
+export const QUESTION_TOOLS = ['AskUserQuestion', 'ask_question'];
+
 export function isQuestion(e) {
-  return !!e && e.kind === 'tool_call' && e.name === 'AskUserQuestion' && !e.sidechain &&
+  return !!e && e.kind === 'tool_call' && QUESTION_TOOLS.indexOf(e.name) !== -1 && !e.sidechain &&
     Array.isArray(e.questions) && e.questions.length > 0;
+}
+
+// Antigravity's picker skips a question on Esc, so its card offers Skip;
+// Claude Code's has no per-question skip.
+function skippable(e) {
+  return e.name === 'ask_question';
 }
 
 // The call's outcome: its paired result, or — when the call settled on an
@@ -122,7 +132,7 @@ export function renderQuestion(e, toolErrors, answering) {
   }
   card.appendChild(head);
   const simple = e.questions.length === 1 && !e.questions[0].multiSelect;
-  e.questions.forEach(function (q, qi) { card.appendChild(questionSection(li, q, qi, simple)); });
+  e.questions.forEach(function (q, qi) { card.appendChild(questionSection(li, q, qi, simple, skippable(e))); });
   const status = document.createElement('p');
   status.className = 'tr-ask-status';
   status.setAttribute('role', 'status');
@@ -157,7 +167,7 @@ export function renderQuestion(e, toolErrors, answering) {
 
 // One question's section of the card: its header chip, text, options and
 // the typed-answer row.
-function questionSection(li, q, qi, simple) {
+function questionSection(li, q, qi, simple, canSkip) {
   const sec = document.createElement('section');
   sec.className = 'tr-ask-q';
   sec.dataset.q = String(qi);
@@ -184,6 +194,7 @@ function questionSection(li, q, qi, simple) {
   q.options.forEach(function (opt, oi) {
     const b = askOption({
       n: oi + 1, label: opt.label, description: opt.description, mark: true, track: 'chat.ask-option',
+      recommended: opt.recommended === true,
       onTap: function () { onOptionTap(li, qi, oi + 1); },
     });
     b.dataset.n = String(oi + 1);
@@ -223,6 +234,15 @@ function questionSection(li, q, qi, simple) {
     });
     other.appendChild(send);
   }
+  if (canSkip) {
+    const skip = document.createElement('button');
+    skip.dataset.track = 'chat.ask-skip';
+    skip.type = 'button';
+    skip.className = 'button-tint tr-ask-skip';
+    skip.textContent = 'Skip';
+    skip.addEventListener('click', function () { onSkipTap(li, qi); });
+    other.appendChild(skip);
+  }
   sec.appendChild(other);
   const typed = document.createElement('p');
   typed.className = 'tr-ask-typed';
@@ -247,6 +267,7 @@ function draftComplete(e, draft) {
   return e.questions.every(function (q, i) {
     const a = draft[i];
     if (!a) return false;
+    if (a.skip) return true;
     if (q.multiSelect) return (a.options || []).length > 0 || !!(a.text && a.text.trim());
     return a.option != null || !!(a.text && a.text.trim());
   });
@@ -271,6 +292,22 @@ function onOptionTap(li, qi, n) {
     const input = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input');
     if (input) input.value = '';
   }
+  paintDraft(li);
+}
+
+// Skip one question (Esc in Antigravity's picker). A lone single-select
+// question sends at once, like an option tap; otherwise it toggles.
+function onSkipTap(li, qi) {
+  if (li.dataset.mode !== 'live') return;
+  const e = li._trAsk;
+  if (e.questions.length === 1 && !e.questions[0].multiSelect) {
+    submitAnswer(li, [{ skip: true }]);
+    return;
+  }
+  const draft = askDraft(li);
+  draft[qi] = draft[qi] && draft[qi].skip ? null : { skip: true };
+  const input = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input');
+  if (input && draft[qi]) input.value = '';
   paintDraft(li);
 }
 
@@ -316,6 +353,8 @@ function paintDraft(li) {
       const on = !!a && (q.multiSelect ? (a.options || []).indexOf(n) !== -1 : a.option === n);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
+    const skip = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-skip');
+    if (skip) skip.setAttribute('aria-pressed', a && a.skip ? 'true' : 'false');
     const input = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input');
     if (input && a && a.text != null && input.value !== a.text) input.value = a.text;
   });
@@ -359,8 +398,10 @@ function paintQuestion(li, mode, out, statusText) {
     const typed = sec.querySelector('.tr-ask-typed');
     const freeText = mode === 'answered' && answer
       ? (q.multiSelect ? typedPart(q, answer) : (matched ? '' : answer)) : '';
-    typed.hidden = !freeText;
-    typed.textContent = freeText ? 'Typed answer: “' + freeText + '”' : '';
+    // A skipped question has no answer line of its own.
+    const skipped = mode === 'answered' && answer == null && skippable(e);
+    typed.hidden = !freeText && !skipped;
+    typed.textContent = freeText ? 'Typed answer: “' + freeText + '”' : (skipped ? 'Skipped' : '');
   });
   const submit = li.querySelector('.tr-ask-submit');
   if (submit) submit.hidden = !live;

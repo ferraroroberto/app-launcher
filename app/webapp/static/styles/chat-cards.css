@@ -298,6 +298,17 @@
 .tr-ask-opt-body { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .tr-ask-label { font-size: var(--font-body); font-weight: 600; line-height: 1.35; overflow-wrap: anywhere; }
 .tr-ask-desc { font-size: var(--font-body-sm); color: var(--tr-desc, var(--muted)); line-height: 1.4; overflow-wrap: anywhere; }
+/* The option the agent recommends: the header chip's pill, so it reads as
+   a tag on the option rather than part of its label. */
+.tr-ask-rec {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: var(--radius-pill);
+  background: var(--neutral-soft);
+  color: var(--fg);
+  font-size: var(--font-caption);
+  font-weight: 600;
+}
 .tr-ask-mark { flex: none; visibility: hidden; color: var(--accent); }
 .tr-ask-mark .icon { width: 18px; height: 18px; }
 /* Selected (a live multi-part pick) and picked (the recorded answer) share
@@ -358,7 +369,11 @@
 .tr-ask-file-remove { --icon-btn-box: var(--hit-min); flex: none; }
 /* Row-sized: .button-tint stretches to width:100% for its full-width uses,
    which squeezed the text field beside it to a sliver. */
-.tr-ask-send { flex: none; width: auto; min-height: 44px; padding: 0 16px; }
+.tr-ask-send,
+.tr-ask-skip { flex: none; width: auto; min-height: 44px; padding: 0 16px; }
+/* A skipped question in a live multi-part draft: the picked number's fill,
+   since the resting tint button already wears the soft accent. */
+.tr-ask-skip[aria-pressed="true"] { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-fg); }
 .tr-ask-submit { width: 100%; margin-top: 12px; }
 /* ExitPlanMode card: the question card's frame around the plan,
    which is markdown like a reply (the shared `.tr-md` rules style it). */
