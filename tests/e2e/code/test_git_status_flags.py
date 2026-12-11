@@ -80,13 +80,16 @@ def test_git_status_auto_annotates_tiles_without_tap(
     canned = _canned_git_status(authed_page, base_url)
 
     # Install the intercept BEFORE goto — the boot fetch (#496) must consume
-    # it.
+    # it. The server answers at once from a scan of any age (#3064), so the
+    # first answer is an hour old and the footer must say so.
+    answers = [{**canned, "age_seconds": 3600.0}]
+    _fake_clock.install(authed_page)
     authed_page.route(
         "**/api/claude-code/git-status",
         lambda route: route.fulfill(
             status=200,
             content_type="application/json",
-            body=json.dumps(canned),
+            body=json.dumps(answers[0]),
         ),
     )
     # Boot's panel fetches run concurrently (#1258): one that never answers
@@ -107,9 +110,8 @@ def test_git_status_auto_annotates_tiles_without_tap(
 
     # No tap anywhere: the annotations arrive from the boot fetch alone
     # (expect auto-retries through the fetch + re-render).
-    expect(authed_page.locator("#gitCheckedFooter")).to_have_text(
-        "Git checked just now", timeout=10_000
-    )
+    footer = authed_page.locator("#gitCheckedFooter")
+    expect(footer).to_have_text("Git checked 1 h ago", timeout=10_000)
 
     row = authed_page.locator(f'.coding-item[data-id="{tile_id}"]')
     expect(row).to_have_attribute("data-git", "dirty")
@@ -135,35 +137,11 @@ def test_git_status_auto_annotates_tiles_without_tap(
     expect(head).not_to_contain_text("off-main")
     expect(head).not_to_contain_text("uncommitted")
 
-
-def test_git_footer_labels_an_hours_old_answer_and_the_next_poll_refreshes_it(
-    authed_page: Page, base_url: str
-) -> None:
-    """#3064: the server answers at once from a scan of any age; the footer
-    names that age, and the next poll after the background scan shows the
-    new state."""
-    canned = _canned_git_status(authed_page, base_url)
-    old = {"projects": [{**p, "dirty": False} for p in canned["projects"]], "age_seconds": 3600.0}
-    new = {**canned, "age_seconds": 0.0}
-    answers = [old]
-
-    def serve(route) -> None:
-        body = answers[0] if len(answers) == 1 else answers.pop(0)
-        route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
-
-    _fake_clock.install(authed_page)
-    authed_page.route("**/api/claude-code/git-status", serve)
-    authed_page.route("**/api/ports/probe", lambda route: None)
-    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
-    authed_page.locator("details.projects-card").evaluate("el => { el.open = true; }")
-
-    footer = authed_page.locator("#gitCheckedFooter")
-    expect(footer).to_have_text("Git checked 1 h ago", timeout=10_000)
-    expect(authed_page.locator("#projectsSummaryMeta")).to_be_hidden()
-
-    answers[0] = new
+    # The background scan behind that answer lands; the next poll shows it.
+    answers[0] = {
+        "projects": [{**p, "dirty": False} for p in canned["projects"]],
+        "age_seconds": 0.0,
+    }
     _fake_clock.jump_interval(authed_page, 45_000, "refreshGitStatus")
     expect(footer).to_have_text("Git checked just now")
-    expect(authed_page.locator("#projectsSummaryMeta")).to_have_text(
-        f"{len(canned['projects'])} uncommitted"
-    )
+    expect(summary).to_be_hidden()
