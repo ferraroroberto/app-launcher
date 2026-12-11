@@ -79,6 +79,7 @@ class TestChiefSettings:
         assert resp.status_code == 200
         assert resp.json()["settings"] == {
             "model": "fable",
+            "board_dispatch_model": "",
             "worker_cap": 3,
             "worker_cap_scope": "chief",
             "grokbot_enabled": True,
@@ -163,6 +164,7 @@ class TestChiefSettings:
         resp = client.put("/api/board/chief/settings", json={"worker_cap": 4})
         assert resp.json()["settings"] == {
             "model": "fable",
+            "board_dispatch_model": "",
             "worker_cap": 4,
             "worker_cap_scope": "chief",
             "grokbot_enabled": False,

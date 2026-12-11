@@ -64,6 +64,9 @@ def test_backlog_start_button_posts_issue_start(
     )
 
     def _with_neon(route) -> None:
+        if route.request.method != "GET":  # the pick's save goes to the server
+            route.fallback()
+            return
         config = route.fetch().json()
         config["model_catalog"]["antigravity"] = [{"value": "gemini-4-neon", "label": "Neon"}]
         config["hidden_models"] = []
@@ -104,6 +107,21 @@ def test_backlog_start_button_posts_issue_start(
     assert body.get("number") == 301
     assert body.get("mode") == "start"
     assert body.get("model") == "agy:gemini-4-neon"
+
+
+def _assert_start_with_pick_survives_a_reload(page: Page, base_url: str) -> None:
+    """A "Start with" pick is saved server-side, so a reload opens on it."""
+    opus = page.locator("#boardDispatchModelMenu [data-value='claude:opus']")
+    expect(opus).to_be_attached()
+    page.locator("#boardDispatchModel .model-combo-trigger").click()
+    with page.expect_response(
+        lambda r: r.url.endswith("/api/config") and r.request.method == "POST"
+    ) as saved:
+        opus.click()
+    assert saved.value.ok
+    _open_board(page, base_url)
+    _unfold(page, "boardColBacklog")
+    expect(page.locator("#boardDispatchModel .model-combo-trigger")).to_have_text("Claude · Opus")
 
 
 @pytest.mark.iphone
@@ -183,6 +201,7 @@ def test_backlog_issue_tile_is_flat_row_with_one_verb_and_yolo_in_kebab(
     assert body.get("mode") == "yolo", body
     assert body.get("number") == 301, body
     expect(menu).to_be_hidden()
+    _assert_start_with_pick_survives_a_reload(authed_page, base_url)
 
     # Capture both rectangles in one browser task: separate locator reads can
     # straddle a Board re-render (#868), and on the live node only (#1346).

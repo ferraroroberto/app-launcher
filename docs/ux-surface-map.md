@@ -1170,7 +1170,7 @@ flowchart LR
 - **Root:** `data-surface`
 - **Reach:** the Backlog card on the Board
 - **Holds:**
-  - a Start with picker that sets the model the rows launch with
+  - a Start with picker that sets the model the rows launch with and keeps the last pick, Claude Sonnet while none is saved
   - open issues across every repo of the owner, thin rows of repo, number, title and age
   - buckets that group the issues
 - **Does:**

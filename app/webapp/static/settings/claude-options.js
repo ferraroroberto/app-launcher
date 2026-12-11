@@ -39,7 +39,8 @@ let piModelCombo = null;
 let codingModelSelectionSequence = 0;
 let codingModelSaveQueue = Promise.resolve();
 
-// Ordered persistence for the coding-model picker. Quota rows no
+// Ordered persistence for the saved model pickers (Coding, and the Board's
+// Start with through saveBoardDispatchModel). Quota rows no
 // longer follow this selection — both agents are always shown — so
 // this is now purely about the selector settling on server truth.
 async function selectCodingModel(patch) {
@@ -66,6 +67,13 @@ async function selectCodingModel(patch) {
     }
   }
   return saved;
+}
+
+// The Board's "Start with" pick. state.config takes it at once, so a repaint
+// before the save lands keeps it; a refused save reads the old value back.
+export function saveBoardDispatchModel(value) {
+  if (state.config) state.config.board_dispatch_model = value;
+  return selectCodingModel({ board_dispatch_model: value });
 }
 
 function effortLabel(value) {

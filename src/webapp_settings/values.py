@@ -13,6 +13,7 @@ from typing import Tuple
 from src.launching.model_catalog import (
     CLAUDE_MODEL_SPECS,
     CODEX_MODEL_SPECS,
+    GROK_DISPATCH_MODEL_SPECS,
     PI_MODEL_SPECS,
     available_values,
 )
@@ -223,6 +224,28 @@ def is_coding_model_choice(value: str) -> bool:
     if value in VALID_CODING_MODEL_CHOICES:
         return True
     return value.startswith(ANTIGRAVITY_CHOICE_PREFIX) and len(value) > len(ANTIGRAVITY_CHOICE_PREFIX)
+
+
+# The Board's saved "Start with" model (``board_dispatch_model``), "" for none
+# saved: the provider-qualified values a Board start takes
+# (``board_spawn._agent_and_flags``). ``agy:<family>`` is accepted by shape, for
+# the same reason as the Coding tab's Antigravity pick.
+VALID_BOARD_DISPATCH_MODELS = VALID_CODING_MODEL_CHOICES + tuple(
+    f"grok:{model}" for model in available_values(GROK_DISPATCH_MODEL_SPECS)
+)
+BOARD_AGY_PREFIX = "agy:"
+
+
+def check_board_dispatch_model(value: object) -> None:
+    """Raise ValueError unless ``value`` may be saved as ``board_dispatch_model``."""
+    if value == "" or value in VALID_BOARD_DISPATCH_MODELS:
+        return
+    if isinstance(value, str) and value.startswith(BOARD_AGY_PREFIX) and value != BOARD_AGY_PREFIX:
+        return
+    raise ValueError(
+        f"board_dispatch_model must be empty, one of {VALID_BOARD_DISPATCH_MODELS} "
+        f"or an {BOARD_AGY_PREFIX}<model>; got {value!r}"
+    )
 
 
 # Permission mode for the `codex` launch, mirroring Claude's auto/skip.
