@@ -1,5 +1,6 @@
 """The screenshot baseline's capture: the five tabs, Settings, a Life search with its Archived
-group, plus a sent HTML document's card and viewer, at phone and desktop, light and dark.
+group and its weaker match tiers, plus a sent HTML document's card and viewer, at phone and
+desktop, light and dark.
 
 `scripts/shot_baseline.py` compares what this writes under `tests/e2e/shots`
 with the committed PNGs, so a move-only refactor proves it changed no pixel.
@@ -14,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from playwright.sync_api import Browser, Page, expect
@@ -283,15 +285,61 @@ _ARCHIVED = {"archived": [
      "title": "", "agent": "claude", "moved_at": "2026-01-12T04:00:00+01:00"}]}
 
 
-def test_life_archived_shots(browser: Browser, base_url: str) -> None:
-    """A Life search with the Archived group under its live hits, unfolded."""
+def _tier_hit(day: str, slug: str, topic: str, match_tier: str) -> dict:
+    file = f"2026-01-{day}-0900-{slug}.md"
+    return {**_LIFE_HIT, "file": file, "path": f".claude/skills/garden-notes/conversations/{file}",
+            "date": f"2026-01-{day}", "slug": slug, "topic": topic, "summary": "", "match_tier": match_tier}
+
+
+_SEARCH_STATE = "life-os.convo-search"  # term-app-exempt: the state id its shots are named by
+#: query -> the hits it answers, in the server's rank order. The similar row is the newer one,
+#: so a date sort has to move it above the exact row.
+_TIER_HITS = {
+    "seed": [_LIFE_HIT],
+    "bean": [_tier_hit("08", "bean-rows", "planting the bean rows", "exact"),
+             _tier_hit("13", "shed-beam", "painting the shed beam", "similar")],
+    "tulips": [_tier_hit("09", "tool-shed", "tidying the tool shed", "closest"),
+               _tier_hit("07", "compost-bin", "turning the compost bin", "closest")],
+}
+
+
+def _life_search_route(route) -> None:
+    query = parse_qs(urlsplit(route.request.url).query)["q"][0]
+    _json_route({"available": True, "query": query, "skill": "", "results": _TIER_HITS[query]})(route)
+
+
+def _life_archived_route(route) -> None:
+    query = parse_qs(urlsplit(route.request.url).query)["q"][0]
+    _json_route(_ARCHIVED if query == "seed" else {"archived": []})(route)
+
+
+def _shoot_life_tiers(page: Page, variant) -> None:
+    """The similar and closest dividers in rank order; in a date order a chip on the row instead."""
+    items = page.locator("#lifeOsConvoList > li")
+    dividers = page.locator("#lifeOsConvoList .lifeos-convo-tier")
+    page.locator("#lifeOsFilterInput").fill("bean")
+    expect(dividers).to_have_text(["Did you mean"])
+    expect(items).to_have_text([re.compile("bean rows"), "Did you mean", re.compile("shed beam")])
+    shot(page, SHOTS_DIR / f"{_SEARCH_STATE}-similar-{variant.slug}.png")
+    page.locator("#lifeOsConvoSort [data-sort='interaction']").click()
+    expect(dividers).to_have_count(0)
+    expect(items).to_have_text([re.compile("shed beam.*Similar"), re.compile("bean rows")])
+    expect(items.locator(".chip")).to_have_text(["Similar"])
+    page.locator("#lifeOsConvoSort [data-sort='relevance']").click()
+    page.locator("#lifeOsFilterInput").fill("tulips")
+    expect(dividers).to_have_text(["Nothing matched exactly — closest conversations"])
+    expect(items).to_have_count(3)
+    shot(page, SHOTS_DIR / f"{_SEARCH_STATE}-closest-{variant.slug}.png")
+
+
+def test_life_search_shots(browser: Browser, base_url: str) -> None:
+    """A Life search with the Archived group under its live hits, unfolded, then its weaker tiers."""
     for variant in variants():
         with variant_page(browser, variant) as page:
             page.add_init_script(f"localStorage.setItem('app-launcher.theme', '{variant.theme}');")
             _mock_data(page)
-            page.route(re.compile(r".*/api/life-os/conversations/search(\?.*)?$"), _json_route(
-                {"available": True, "query": "seed", "skill": "", "results": [_LIFE_HIT]}))
-            page.route(re.compile(r".*/api/life-os/archived(\?.*)?$"), _json_route(_ARCHIVED))
+            page.route(re.compile(r".*/api/life-os/conversations/search(\?.*)?$"), _life_search_route)
+            page.route(re.compile(r".*/api/life-os/archived(\?.*)?$"), _life_archived_route)
             _goto(page, base_url)
             page.locator("#tabLifeOS").click()
             page.locator("#lifeOsFilterInput").fill("seed")
@@ -299,6 +347,7 @@ def test_life_archived_shots(browser: Browser, base_url: str) -> None:
             page.locator(".lifeos-archived-summary").click()
             expect(page.locator("#lifeOsArchivedList .lifeos-archived-row")).to_be_visible()
             shot(page, SHOTS_DIR / f"life-archived-{variant.slug}.png")
+            _shoot_life_tiers(page, variant)
 
 
 def test_apps_perf_card_shots(browser: Browser, base_url: str) -> None:

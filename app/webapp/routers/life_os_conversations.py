@@ -83,6 +83,7 @@ from src.life_os.history import (
     write_handoff,
 )
 from src.life_os.layout import LifeOsLayout, skill_file
+from src.life_os.search_match import match_fields
 from src.life_os.skill_refresh import plan_refresh, record_refresh
 from src.life_os.title import run_title_cli as _run_title_cli
 from src.life_os.title_sync import TitleSync, title_sync
@@ -240,9 +241,7 @@ def _conversation_rows(
             "handoff_available": "body" in source,
             "handoff_truncated": len(source.get("body", "")) > MAX_HANDOFF_CHARS,
             "handoff_limit": MAX_HANDOFF_CHARS,
-            # A search hit's match tier, when the search sends one; index rows have none.
-            **({"tier": row["tier"]} if isinstance(row.get("tier"), int)
-               and not isinstance(row.get("tier"), bool) else {}),
+            **match_fields(row),
         })
     return result
 

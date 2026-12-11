@@ -2053,6 +2053,7 @@ flowchart LR
   - a Start new conversation button
   - a Relevance, Recent and Created switch
   - the conversations, each with its title and when it ran
+  - in a search, a divider above the partial, similar and closest hits in Relevance order, or a chip on each such row in a date order
   - Archived and System folds
 - **Does:** a row opens the conversation sheet
 - **States:** a status line for loading, empty and failed

@@ -59,6 +59,20 @@ class TestConversationSearch:
         row.update(over)
         return row
 
+    def test_carries_only_a_known_match_tier(self, life_os_client, stub_cli, monkeypatch):
+        client, _, overrides = life_os_client
+        sent = ["exact", "partial", "similar", "closest", "guess", 4, None]
+        hits = [
+            self._hit(overrides["life_os_dir"], f"2026-08-01-090{i}-ferry.md", match_tier=value)
+            for i, value in enumerate(sent)
+        ]
+        monkeypatch.setattr(
+            stub_cli.subprocess, "run", lambda *a, **k: _completed(json.dumps(hits)),
+        )
+        url = "/api/life-os/conversations/search?q=ferry"  # term-app-exempt: the Life OS API path
+        rows = client.get(url).json()["results"]
+        assert [row.get("match_tier") for row in rows] == sent[:4] + [None] * 3
+
     def test_maps_hits_and_rewrites_absolute_path(
         self, life_os_client, stub_cli, monkeypatch
     ):

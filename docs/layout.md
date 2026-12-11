@@ -118,7 +118,7 @@ app-launcher/
 │   ├── transcript_flavors/     # per-harness transcript-line grammars (claude/codex/grok/pi/antigravity/copilot)
 │   ├── desktop/                # the Screen view's PC side: capture, input, cursor, clipboard, browser, session kind (Console or Remote Desktop), the lid close action (lid_keep_awake.py), the Prevent lock nudge (prevent_lock.py)
 │   ├── worktrees/              # leftover lane worktrees: contract.py (fleet-config's sweep + safe remover), facts.py, service.py (passes, Keep, Remove)
-│   ├── life_os/                # Life OS: capture, history, title, the delete routine, the index, zombie sweep + backup, the relay registry, the calendar grant Settings reads (google_calendar.py), the skill sources beside Life OS and their launch arguments (skill_sources.py)
+│   ├── life_os/                # Life OS: capture, history, title, the delete routine, the index, a search hit's match fields (search_match.py), zombie sweep + backup, the relay registry, the calendar grant Settings reads (google_calendar.py), the skill sources beside Life OS and their launch arguments (skill_sources.py)
 │   ├── skill_repo/             # the skill-repo library shared byte for byte with the other launchers (docs/skill-repo.md): roots + path jail, recap status, file listing + rename rules, the stat-keyed directory listing cache, the history-source registry
 │   ├── progress/               # fleet progress: totals.py caches daily GitHub totals per repo (lines, PRs merged, issues opened/closed)
 │   │                           #   in webapp/progress-totals.json; snapshot() reads it with no GitHub call, refresh() is explicit;

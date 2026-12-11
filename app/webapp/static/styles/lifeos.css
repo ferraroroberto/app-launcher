@@ -281,6 +281,16 @@
 .lifeos-folder-chevron .icon { width: var(--icon-inline); height: var(--icon-inline); }
 .lifeos-folder-btn[aria-expanded="true"] .lifeos-folder-chevron { transform: rotate(90deg); }
 .lifeos-convo-list { margin: 0; }
+/* Above the first hit of a weaker search tier: a quiet line on a row's own
+   hairline, which the row below it then goes without. */
+.lifeos-convo-tier {
+  padding: var(--space-sm) 14px 2px;
+  border-top: 1px solid var(--line-muted);
+  font-size: var(--font-body-sm);
+  line-height: 1.45;
+  color: var(--muted);
+}
+.lifeos-convo-tier:first-child { border-top: 0; padding-top: 0; }
 /* The Archived and System groups: a quiet caption-size disclosure under the
    list, its chevron turning as the Board's parked group does. */
 /* Rows span the card like the list above; only the header is inset. */
