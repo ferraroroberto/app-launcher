@@ -25,7 +25,7 @@ has its own ``_TERMINAL_GUARD_RULES`` row.
 ``GET .../context`` reads the same screen for the session's context-window
 use: the ``NN%c`` the fleet statusline paints under Claude Code's
 prompt (``src.session_view.statusline_context``), which the overlay bar draws as a ring.
-Same screen read as the plan picker, same reasons, its own guard row.
+Same screen read as the plan picker, its own guard row.
 """
 
 from __future__ import annotations
@@ -53,7 +53,7 @@ from src.board.transcript import (
 )
 from src.clients import session as session_client
 from src.session_view import agy_question, plan_picker, resume_picker
-from src.session_view.statusline_context import context_percent
+from src.session_view.statusline_context import last_painted_percent, read_footer
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -221,6 +221,12 @@ async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
 # seconds leaves one line per change rather than one per tick.
 _PICKER_SEEN: Dict[str, str] = {}
 _CONTEXT_SEEN: Dict[str, str] = {}
+# The last context figure read per session, answered marked stale while a
+# later read can't see one.
+_CONTEXT_LAST: Dict[str, int] = {}
+# How far back the capture is searched for the last painted footer: a long
+# turn's spinner repaints push it past the rendered tail. ~26 ms at this size.
+_CONTEXT_SCAN_BYTES = 4 * 1024 * 1024
 
 
 def _no_picker(reason: str, resume_showing: bool = False) -> Dict[str, Any]:
@@ -646,16 +652,17 @@ async def _live_session(cfg: WebappConfig, sid: str) -> Dict[str, Any]:
 @router.get("/api/claude-code/sessions/{sid}/context")
 async def session_context(sid: str, request: Request) -> Dict[str, Any]:
     """How full the session's context window is, as its terminal's
-    statusline shows it now (Tailscale + passkey).
+    statusline shows it (Tailscale + passkey).
 
-    ``{"available", "percent", "reason"}``. ``percent`` is an int only when
-    the bottom-most statusline on screen shows ``NN%c``; ``reason`` tells
-    apart a session that is gone, a non-Claude agent, a detached one (no
-    screen to read), a capture that can't be read (``no_screen``), and a
-    screen whose footer shows no context figure (``not_showing``: no
-    statusline, or Claude Code's own null early on and right after
-    ``/compact``). The overlay bar polls it and draws nothing without a
-    number, so an unknown value is never shown as 0%.
+    ``{"available", "percent", "reason", "stale"}``. ``percent`` is the last
+    figure the statusline reported, ``stale: true`` when it can't be read off
+    the screen right now (covered, or not repainted in the rendered tail).
+    ``percent: null`` is unknown, and ``reason`` says why: ``not_reported``
+    (a statusline without ``%c``: Claude Code's own null early on and right
+    after ``/compact``, which also drops the remembered figure),
+    ``not_showing`` (no statusline found), a session that is gone, a non-Claude
+    agent, a detached one (no screen to read) or a capture that can't be read
+    (``no_screen``). The overlay bar draws unknown as "–", never as 0%.
 
     Built through a per-session :class:`app.webapp.hot_poll.HotPoll`
    : past its deadline the answer is the last good one, with
@@ -671,12 +678,32 @@ async def _build_context(cfg: WebappConfig, sid: str, steps: BuildSteps) -> Dict
     if reason is not None:
         if reason == "session_not_found":
             _CONTEXT_SEEN.pop(sid, None)
+            _CONTEXT_LAST.pop(sid, None)
         else:
             _log_screen(_CONTEXT_SEEN, "context", sid, reason)
-        return {"available": False, "percent": None, "reason": reason}
-    percent = context_percent(lines)
-    if percent is None:
-        _log_screen(_CONTEXT_SEEN, "context", sid, "not showing")
-        return {"available": True, "percent": None, "reason": "not_showing"}
-    _log_screen(_CONTEXT_SEEN, "context", sid, "showing", f"{percent}%")
-    return {"available": True, "percent": percent, "reason": None}
+        return _context_answer(sid, False, reason)
+    on_screen, percent = read_footer(lines)
+    if on_screen:
+        if percent is None:
+            _CONTEXT_LAST.pop(sid, None)
+            _log_screen(_CONTEXT_SEEN, "context", sid, "not reported")
+            return _context_answer(sid, True, "not_reported")
+        _CONTEXT_LAST[sid] = percent
+        _log_screen(_CONTEXT_SEEN, "context", sid, "showing", f"{percent}%")
+        return {"available": True, "percent": percent, "reason": None, "stale": False}
+
+    def scan() -> Optional[int]:
+        raw = plan_picker.read_capture_tail(audit.transcript_path(sid), _CONTEXT_SCAN_BYTES)
+        return None if raw is None else last_painted_percent(raw)
+
+    painted = await steps.run("scan_capture", scan)
+    if painted is not None:
+        _CONTEXT_LAST[sid] = painted
+    _log_screen(_CONTEXT_SEEN, "context", sid, "not showing")
+    return _context_answer(sid, True, "not_showing")
+
+
+def _context_answer(sid: str, available: bool, reason: str) -> Dict[str, Any]:
+    """An answer the screen gave no figure for: the remembered one, marked stale."""
+    last = _CONTEXT_LAST.get(sid)
+    return {"available": available, "percent": last, "reason": reason, "stale": last is not None}

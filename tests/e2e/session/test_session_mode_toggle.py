@@ -133,10 +133,20 @@ def _mock_context_unknown(page: Page, calls: list) -> None:
         calls.append(route.request.url)
         route.fulfill(
             status=200, content_type="application/json",
-            body=_json.dumps({"available": True, "percent": None, "reason": "not_showing"}),
+            body=_json.dumps({"available": True, "percent": None, "reason": "not_reported"}),
         )
 
     page.route(re.compile(r".*/api/claude-code/sessions/[^/]+/context$"), _handler)
+
+
+def _expect_unknown_ring(page: Page, why: str) -> None:
+    ring = page.locator("#contextRing")
+    expect(ring).to_be_visible()
+    expect(ring).to_have_text("–")
+    expect(ring).to_have_attribute("data-tier", "unknown")
+    expect(ring).to_have_attribute("title", re.compile(why))
+    expect(ring.locator(".context-ring-fill")).to_have_attribute(
+        "stroke-dasharray", re.compile(r"^0\.00 "))
 
 
 def _mock_git_status(page: Page) -> None:
@@ -250,10 +260,11 @@ def test_toggle_keeps_terminal_scrollback_and_socket(
     assert len(pages) == 1, f"the transcript was reloaded by a mode switch: {calls}"
 
     # The context ring (#1223) asked its own route for this session, in
-    # both modes, and got no number: nothing is drawn — never a 0% ring.
+    # both modes, and got no number: it says so ("–"), never a 0% ring and
+    # never a missing one.
     assert context_calls, "the context ring never asked for the session's context"
     assert all(f"/sessions/{sid}/context" in u for u in context_calls), context_calls
-    expect(authed_page.locator("#contextRing")).to_be_hidden()
+    _expect_unknown_ring(authed_page, "not reported yet")
 
 
 @pytest.mark.iphone
@@ -352,8 +363,8 @@ def test_detached_session_opens_in_chat_with_terminal_off(
     expect(authed_page.locator("#toast")).to_contain_text("Detached session — no terminal")
     expect(overlay).to_have_attribute("data-mode", "chat")
     # A detached session has no screen to read its context off (#1223): the
-    # ring is absent and its route is never even asked.
-    expect(authed_page.locator("#contextRing")).to_be_hidden()
+    # ring says it is unknown and its route is never even asked.
+    _expect_unknown_ring(authed_page, "detached session")
     assert context_calls == [], f"the ring polled a detached session: {context_calls}"
     # The row keeps its own action menu behind the kebab, and shows no
     # chevron and no gear (#1025).
