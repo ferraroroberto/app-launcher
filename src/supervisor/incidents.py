@@ -49,7 +49,10 @@ def read_open(path: Optional[Path] = None) -> Dict[str, str]:
 
 
 def build_event(status: PartStatus, first_seen: str, now: datetime) -> Dict[str, object]:
-    return {
+    # One named session fills the envelope's identity fields; several leave them
+    # null, since the event is then about none in particular.
+    only = status.sessions[0] if len(status.sessions) == 1 else {}
+    event: Dict[str, object] = {
         "v": EVENT_VERSION,
         "id": uuid.uuid4().hex,
         "kind": KIND,
@@ -59,13 +62,16 @@ def build_event(status: PartStatus, first_seen: str, now: datetime) -> Dict[str,
         "reason": status.flag or status.reason,
         "recover": status.recover or None,
         "first_seen": first_seen,
-        "launcher_sid": None,
-        "repo": None,
+        "launcher_sid": only.get("session_id") or None,
+        "repo": only.get("repo") or None,
         "number": None,
-        "agent": None,
+        "agent": only.get("agent") or None,
         "dispatch_id": None,
         "ts": _stamp(now),
     }
+    if status.sessions:
+        event["sessions"] = [dict(s) for s in status.sessions]
+    return event
 
 
 def observe(
