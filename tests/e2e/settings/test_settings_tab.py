@@ -40,6 +40,7 @@ from tests.e2e.fixtures.waits import (
     boot_retrying_static_failure,
     flush_requests,
 )
+from tests.e2e.settings._web_push_usage import walk_push_usage
 
 pytestmark = pytest.mark.smoke
 
@@ -244,6 +245,9 @@ def test_settings_pane_controls_and_theme_toggle(
         "document.documentElement.dataset.theme || 'light'"
     )
     assert after != before
+
+    # Last: it reloads the page behind stubbed push APIs.
+    walk_push_usage(authed_page, base_url)
 
 
 def _assert_a_failed_patch_does_not_report_success(authed_page: Page) -> None:

@@ -4,7 +4,9 @@ quiet hours, once per event, dead subscriptions and the canonical-only rule."""
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime
+from pathlib import Path
 from typing import Dict, List, Tuple
 
 import pytest
@@ -173,3 +175,11 @@ def test_a_non_canonical_instance_sends_nothing(monkeypatch):
     assert web_push.notify("chief_question", "q", "t", "b", local_now=NOON, transport=outbox) == 0
     assert outbox.sent == [] and not web_push.STATE_FILE.exists()
 
+
+
+def test_every_kind_has_its_own_push_open_usage_id():
+    """The page counts a notification open by kind; a kind it does not name
+    would be counted without one."""
+    source = (Path(__file__).resolve().parents[3] / "app/webapp/static/push/push-open.js").read_text(encoding="utf-8")
+    named = dict(re.findall(r"case '(\w+)': usage\.track\('push\.open\.(\w+)'\)", source))
+    assert named == {kind: kind for kind in web_push.KIND_DEFAULTS}

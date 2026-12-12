@@ -90,6 +90,7 @@ import { pollIdeas, renderIdeas, wireIdeas } from './board/ideas-card.js';
 import { openPlaybookStart, playbookCount, pollPlaybooks, wirePlaybooks } from './board/playbooks/playbooks.js';
 import { pollJournal, wireJournal } from './board/chief-journal.js';
 import { renderDigest, wireDigest } from './board/morning-digest.js';
+import { countShown } from './board/parts/shown-events.js';
 import { syncFoldAll, wireFoldAll } from './board/fold-all.js';
 import { pollWorktrees } from './board/worktrees-card.js';
 import { singleFlight } from './_vendored/poll/poll.js';
@@ -864,6 +865,7 @@ export function renderBoard() {
   // Keep the lane toolbar's project list in step with a project list that
   // may land after the first render (/api/apps).
   syncDispatchBar();
+  countShown(els.boardColumns);
 }
 
 // ----------------------------------------------------------------- fetch

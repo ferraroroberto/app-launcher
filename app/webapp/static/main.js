@@ -298,6 +298,7 @@ function bootLifeOs(convo) {
 
 async function boot() {
   if (screenWindow === null) screenWindow = consumeUrlParam('screen') !== null;
+  consumePushMarker();
   const { mirrorSid, sharedSessionSid } = consumeSessionParams();
   const early = screenWindow ? null : startListReads();
 
@@ -385,6 +386,16 @@ function warmSessionOpen() {
   };
   if (window.requestIdleCallback) window.requestIdleCallback(run, { timeout: 5000 });
   else window.setTimeout(run, 1000);
+}
+
+// A tapped notification opened this page (push-sw.js): strip its marker at once,
+// so a reload cannot count it again, and load the counter only then.
+function consumePushMarker() {
+  if (consumeUrlParam('from') !== 'push') return;
+  const kind = consumeUrlParam('kind');
+  import('./push/push-open.js')
+    .then(function (m) { m.trackPushOpen(kind); })
+    .catch(function (exc) { console.warn('push open not counted', exc); });
 }
 
 // Cache the URL's tokens and read its session links: ?terminal=<sid> (the
