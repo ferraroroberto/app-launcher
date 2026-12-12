@@ -11,7 +11,8 @@ accent bubble at most 85% of the column (560px on a wide one).
 Pinned here: one header per turn however many fragments it has, copy taking
 the whole turn, collapse folding the whole turn, a tool-call-only turn hiding
 with the tool calls, and the bubble's alignment and caps at 390px and 1440px
-in both themes. The live-refresh merge into the open turn is pinned in
+in both themes, and the header and foot times saying how old they are
+(#3083). The live-refresh merge into the open turn is pinned in
 ``chat/test_chat_live_refresh.py``; the Life OS viewer mount in
 ``life_os/test_life_os_viewer.py``.
 
@@ -22,6 +23,7 @@ from __future__ import annotations
 
 import json as _json
 import re
+from datetime import datetime, timedelta
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -127,6 +129,33 @@ def _check_the_bubble_geometry(page: Page, bubble) -> None:
         assert ratio >= 4.5, f"{theme}: prompt text at {ratio:.2f}:1 on its bubble"
 
 
+def _check_message_ages(page: Page) -> None:
+    """A time says how old it is, relabels past midnight and long-presses to
+    the full date (#3083). The label rules are pinned under Node
+    (``unit/static_ui/test_time_stamp.py``)."""
+    sent = datetime.fromisoformat("2026-09-20T09:00:00+00:00").astimezone()
+    foot = page.locator("#transcriptList .tr-user .tr-prompt-foot time").first
+    turn = page.locator("#transcriptList .tr-assistant").first
+    header = turn.locator(".tr-turn-summary time")
+    clock = r"\d{1,2}[:.]\d{2}.*"
+    # Each move lands on a later live read, as for a view left open.
+    for now, label in (
+        (sent, "^" + clock + "$"),
+        (sent + timedelta(days=1), "^Yesterday · " + clock + "$"),
+        (sent + timedelta(days=3), "^Sep 20$"),
+    ):
+        page.clock.set_fixed_time(now)
+        for stamp in (foot, header):
+            expect(stamp).to_have_text(re.compile(label), timeout=15_000)
+    expect(header).to_have_attribute("title", re.compile(r"Sep 20, 2026 · " + clock))
+
+    header.dispatch_event("pointerdown", {"pointerType": "touch"})
+    expect(header).to_have_text(header.get_attribute("title"))
+    header.dispatch_event("pointerup", {"pointerType": "touch"})
+    header.dispatch_event("click")
+    expect(turn).to_have_js_property("open", True)
+
+
 def test_the_prompt_is_a_right_aligned_bubble_and_a_turn_is_one_block_under_one_header(
     authed_page: Page, base_url: str
 ) -> None:
@@ -195,6 +224,7 @@ def test_the_prompt_is_a_right_aligned_bubble_and_a_turn_is_one_block_under_one_
         "## Fixed\n\nThe badge now goes back online."
     )
     expect(first).to_have_js_property("open", True)
+    _check_message_ages(page)
 
     # Collapse folds the whole turn to its header and first line. Closed-ness
     # is read off `open`: WebKit reports a closed details' children visible.

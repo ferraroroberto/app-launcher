@@ -8,7 +8,8 @@ import { sessionRoute } from '../api.js';
 import { terminalJsonApi } from '../webauthn.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { renderHunks } from '../changes/diff-view.js';
-import { baseName, deltaEl, fileParts, firstLine, fmtTime, pre } from './transcript-text.js';
+import { baseName, deltaEl, fileParts, firstLine, pre } from './transcript-text.js';
+import { timeEl } from '../shared/time-stamp.js';
 import { thumbs } from './transcript-media.js';
 
 // How far the open session's harness can be trusted to mark a failed tool
@@ -543,15 +544,6 @@ function runSpan(li) {
   return fmtSpan(Date.parse(runEnd(li).entry.timestamp) - Date.parse(li._trRun[0].timestamp));
 }
 
-// "07:30", or "Oct 30, 07:30" when the day is not today.
-function fmtWhen(ts) {
-  const d = new Date(ts);
-  const time = fmtTime(ts);
-  if (!time) return '';
-  if (d.toDateString() === new Date().toDateString()) return time;
-  return d.toLocaleDateString([], { month: 'short', day: 'numeric' }) + ', ' + time;
-}
-
 // Where an opened run sits: when it finished, how long it took, and the
 // session's age at that point. A run with no reply after it yet reads as
 // started, with the time so far, rather than a false finish. Each part is left
@@ -564,21 +556,26 @@ function runWhen(li) {
   const parts = [];
   const span = runSpan(li);
   if (!done) {
-    const began = fmtWhen(first.timestamp);
-    if (began) parts.push('started ' + began);
-    if (span) parts.push(span);
-    return parts.join(' · ');
+    const began = timeEl(first.timestamp);
+    if (began) parts.push(['started ', began]);
+    if (span) parts.push([span]);
+    return dotted(parts);
   }
   const end = Date.parse(entry.timestamp);
-  const finished = fmtWhen(entry.timestamp);
-  if (finished) parts.push('finished ' + finished);
-  if (span) parts.push('took ' + span);
+  const finished = timeEl(entry.timestamp);
+  if (finished) parts.push(['finished ', finished]);
+  if (span) parts.push(['took ' + span]);
   const origin = li._trSessionStart ? li._trSessionStart() : null;
   if (origin != null && end >= origin) {
     const age = fmtSpan(end - origin);
-    parts.push(age ? 'session ' + age : 'session start');
+    parts.push([age ? 'session ' + age : 'session start']);
   }
-  return parts.join(' · ');
+  return dotted(parts);
+}
+
+// The line's parts as nodes and text, a dot between them.
+function dotted(parts) {
+  return parts.flatMap(function (part, i) { return i ? [' · ', ...part] : part; });
 }
 
 // Filled only while the run is open: the session start it measures from can
@@ -586,9 +583,9 @@ function runWhen(li) {
 function syncRunWhen(li) {
   const d = li.querySelector(':scope > .tr-step');
   const el = d.querySelector(':scope > .tr-step-items > .tr-run-when');
-  const text = d.open ? runWhen(li) : '';
-  el.textContent = text;
-  el.hidden = !text;
+  const nodes = d.open ? runWhen(li) : [];
+  el.replaceChildren(...nodes);
+  el.hidden = !nodes.length;
 }
 
 // A run of consecutive folded entries → one quiet step line: a

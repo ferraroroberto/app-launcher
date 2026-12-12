@@ -736,6 +736,7 @@ flowchart LR
   - a session opened with Open a session in Chat on in Settings
 - **Holds:**
   - the transcript as a list of your prompts and the agent's replies, with tool calls and thinking folded into one step line per run
+  - each message's time, the clock today, Yesterday and the clock, else the date
   - a Load older button at the top and a Latest pill when scrolled away from the end
   - the live panels for a waiting plan and for the resume picker
   - a note for a detached session that has no terminal
@@ -744,6 +745,7 @@ flowchart LR
   - tap a file chip opens its menu (Open, Download, Show changes for an edited file, Copy path)
   - tap a folder chip opens the folder view
   - tap an image opens the lightbox
+  - hover or long-press a message's time shows its full date and time
 - **States:**
   - empty, loading and failed transcript are one status line each
   - a detached session says delivery is typed into the PC console and not confirmed

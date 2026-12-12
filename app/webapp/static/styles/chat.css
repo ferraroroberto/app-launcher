@@ -334,6 +334,14 @@
   font-weight: 600;
   color: var(--muted);
 }
+/* A message time: its long-press shows the full date, so the touch must not
+   start a selection or a callout; the padding only widens the target. */
+.tr-stamp {
+  padding: 10px 0;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
 .tr-turn-hint {
   flex: 1;
   min-width: 0;

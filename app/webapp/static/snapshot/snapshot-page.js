@@ -11,6 +11,7 @@
 import { appendEntries } from '../chat/transcript-render.js';
 import { foldGroups, syncAutomatic } from '../chat/automatic-fold.js';
 import { isSentFile } from '../chat/transcript-media.js';
+import { fullStamp } from '../shared/time-stamp.js';
 import { matchableSelector, splitSelectors, terminalBlock, themeSelector } from './snapshot-model.js';
 
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
@@ -205,6 +206,8 @@ function chatView(data) {
     pending: false, edited: false, session: null, live: null,
   });
   if (data.foldAutomatic) foldChat(list);
+  // A file is read on a later day than it was made: "today" would turn false.
+  list.querySelectorAll('time.tr-stamp').forEach(function (el) { el.textContent = fullStamp(el.dateTime); });
   makeInert(list);
   // After the inert pass, which would take the zoom's checkboxes with it.
   addImages(list, data.entries);

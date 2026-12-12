@@ -105,6 +105,7 @@ import { liveStep, renderStripLine, syncLiveStep } from './chat-activity.js';
 import { mergeFiles, oldestTime, releaseHeld, takeOutbox } from './chat-outbox.js';
 import { syncEditedCards, syncFileChips } from './chat-turn-cards.js';
 import { closePendingSheet, syncPendingChip, wirePendingChip } from './chat-pending.js';
+import { restamp } from '../shared/time-stamp.js';
 import { automaticDefault, rememberAutomatic, syncAutomatic } from './automatic-fold.js';
 import { isChiefSession } from '../shared/session-kinds.js';
 
@@ -603,6 +604,7 @@ async function readForward(target, manual) {
   }
   syncFileChips();
   syncPendingChip();
+  restamp(els.transcriptList);
   if (syncEditedCards() && stick) els.transcriptBody.scrollTop = els.transcriptBody.scrollHeight;
   // A tick that got an answer clears any reason line an earlier failed one
   // left on screen, so a condition that cleared by itself looks like it.
