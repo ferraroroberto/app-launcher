@@ -465,9 +465,7 @@ def test_the_context_route_serves_the_footers_percent(picker_client, tmp_path):
     client, _, _, _ = picker_client
     capture = tmp_path / "s1.transcript"
     _write_capture(capture, _footer_screen(FOOTER))
-    assert _get_context(client).json() == {
-        "available": True, "percent": 27, "reason": None, "stale": False,
-    }
+    assert _get_context(client).json() == {"available": True, "percent": 27, "reason": None}
     # A screen with no statusline on it keeps the figure, marked stale.
     _write_capture(capture, ["● Working"])
     assert _get_context(client).json() == {
@@ -475,7 +473,7 @@ def test_the_context_route_serves_the_footers_percent(picker_client, tmp_path):
     }
     # A statusline without %c (right after /compact) drops it.
     _write_capture(capture, _footer_screen(FOOTER_AFTER_COMPACT))
-    unknown = {"available": True, "percent": None, "reason": "not_reported", "stale": False}
+    unknown = {"available": True, "percent": None, "reason": "not_reported"}
     assert _get_context(client).json() == unknown
     _write_capture(capture, ["● Working"])
     assert _get_context(client).json() == {**unknown, "reason": "not_showing"}
@@ -495,7 +493,7 @@ def test_a_footer_behind_the_rendered_tail_is_still_read(picker_client, tmp_path
 
 def test_the_context_route_says_why_there_is_no_number(picker_client):
     client, session, _, _ = picker_client
-    unread = {"available": False, "percent": None, "stale": False}
+    unread = {"available": False, "percent": None}
     assert _get_context(client).json() == {**unread, "reason": "no_screen"}
     for live, reason in ((_live(kind="remote"), "detached"), (_live(agent="codex"), "unsupported_agent")):
         session.list_sessions.return_value = [live]

@@ -654,9 +654,9 @@ async def session_context(sid: str, request: Request) -> Dict[str, Any]:
     """How full the session's context window is, as its terminal's
     statusline shows it (Tailscale + passkey).
 
-    ``{"available", "percent", "reason", "stale"}``. ``percent`` is the last
-    figure the statusline reported, ``stale: true`` when it can't be read off
-    the screen right now (covered, or not repainted in the rendered tail).
+    ``{"available", "percent", "reason"}``. ``percent`` is the last figure the
+    statusline reported, with ``stale: true`` when it can't be read off the
+    screen right now (covered, or not repainted in the rendered tail).
     ``percent: null`` is unknown, and ``reason`` says why: ``not_reported``
     (a statusline without ``%c``: Claude Code's own null early on and right
     after ``/compact``, which also drops the remembered figure),
@@ -690,7 +690,7 @@ async def _build_context(cfg: WebappConfig, sid: str, steps: BuildSteps) -> Dict
             return _context_answer(sid, True, "not_reported")
         _CONTEXT_LAST[sid] = percent
         _log_screen(_CONTEXT_SEEN, "context", sid, "showing", f"{percent}%")
-        return {"available": True, "percent": percent, "reason": None, "stale": False}
+        return {"available": True, "percent": percent, "reason": None}
 
     def scan() -> Optional[int]:
         raw = plan_picker.read_capture_tail(audit.transcript_path(sid), _CONTEXT_SCAN_BYTES)
@@ -706,4 +706,5 @@ async def _build_context(cfg: WebappConfig, sid: str, steps: BuildSteps) -> Dict
 def _context_answer(sid: str, available: bool, reason: str) -> Dict[str, Any]:
     """An answer the screen gave no figure for: the remembered one, marked stale."""
     last = _CONTEXT_LAST.get(sid)
-    return {"available": available, "percent": last, "reason": reason, "stale": last is not None}
+    answer = {"available": available, "percent": last, "reason": reason}
+    return answer if last is None else {**answer, "stale": True}
