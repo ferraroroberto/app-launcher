@@ -368,6 +368,11 @@ def _last_activity(transcript_path: Any) -> Optional[datetime]:
     return None
 
 
+def last_activity_at(transcript_path: Any) -> Optional[datetime]:
+    """Public name for :func:`_last_activity`, for callers outside this module."""
+    return _last_activity(transcript_path)
+
+
 def last_transcript_model(transcript_path: Any) -> Optional[str]:
     """The Claude model the transcript tail says the session is on now.
 
