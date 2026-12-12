@@ -1,9 +1,11 @@
-/* The transcript renderer's building blocks: links in plain text, times,
+/* The transcript renderer's building blocks: links in plain text,
  * the meta line, capped text blocks, a path as "folder / name", an edit's
  * line counts and the turn chevron. Every part of the renderer
  * (transcript-render.js and the modules beside it) draws with these, and the
  * Board's answer sheet links its question text with the same linkify.
  */
+
+import { timeEl } from '../shared/time-stamp.js';
 
 // Bare URLs become links everywhere transcript text is shown — reply
 // prose (after markdown, so a markdown link is left alone), prompts, tool
@@ -51,28 +53,12 @@ export function linkify(root) {
   });
 }
 
-// One formatter for every entry. Building the first one loads the locale's
-// data (~50 ms on a throttled phone), so boot warms it in idle time rather
-// than the first chat paying for it.
-let timeFormat = null;
-
-export function warmTimeFormat() {
-  if (!timeFormat) timeFormat = new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' });
-  return timeFormat;
-}
-
-export function fmtTime(ts) {
-  if (!ts) return '';
-  const d = new Date(ts);
-  if (Number.isNaN(d.getTime())) return '';
-  return warmTimeFormat().format(d);
-}
-
 export function meta(label, ts) {
   const el = document.createElement('div');
   el.className = 'tr-meta';
-  const when = fmtTime(ts);
-  el.textContent = when ? label + ' · ' + when : label;
+  el.textContent = label;
+  const when = timeEl(ts);
+  if (when) el.append(' · ', when);
   return el;
 }
 

@@ -12,6 +12,7 @@
  */
 
 import { els } from '../state.js';
+import { timeEl } from '../shared/time-stamp.js';
 import { apiFailToast, sessionRoute, toast } from '../api.js';
 import { terminalJsonApi } from '../webauthn.js';
 import { pendingNotTaken } from './send-confirm.js';
@@ -33,13 +34,6 @@ const FIXED_NOTE = {
 
 // The rows the open sheet was last built from (see sheetKey).
 let renderedKey = null;
-
-function timeOf(at) {
-  const d = new Date(Number(at) * 1000);
-  return Number.isNaN(d.getTime())
-    ? ''
-    : d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-}
 
 // What the pane shows: the session's pending messages not yet taken, less
 // any this pane discarded, which a read already in flight at the discard
@@ -75,10 +69,11 @@ function rowFor(entry) {
   const meta = document.createElement('div');
   meta.className = 'pending-meta';
   const unconfirmed = isUnconfirmed(entry);
-  meta.textContent = [
-    unconfirmed ? 'Sent while the agent works' : (STATE_LABEL[entry.state] || entry.state),
-    timeOf(entry.at),
-  ].filter(Boolean).join(' · ');
+  meta.textContent = unconfirmed
+    ? 'Sent while the agent works'
+    : (STATE_LABEL[entry.state] || entry.state);
+  const stamp = timeEl(Number(entry.at) * 1000);
+  if (stamp) meta.append(' · ', stamp);
   const text = document.createElement('p');
   text.className = 'pending-text';
   text.textContent = entry.text + (entry.truncated ? '…' : '');

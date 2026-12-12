@@ -53,7 +53,7 @@ import { wireLinks } from './links/links-sheet.js';
 import { wireSnapshot } from './snapshot/snapshot-sheet.js';
 import { markMirrorWindowEarly } from './terminal/terminal-mirror.js';
 import { loadXtermScripts } from './terminal/xterm-loader.js';
-import { warmTimeFormat } from './chat/transcript-text.js';
+import { warmTimeFormat } from './shared/time-stamp.js';
 import { fetchWebauthnStatus, wireWebauthn, writeTerminalToken } from './webauthn.js';
 import { renderSettingsHead } from './home-head.js';
 import { isWideLayout } from './layout.js';

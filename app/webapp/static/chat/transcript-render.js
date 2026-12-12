@@ -31,7 +31,8 @@ import { terminalJsonApi } from '../webauthn.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { brandIcon } from '../dom-utils.js';
 import { isPlan, isQuestion, renderPlan, renderQuestion } from './transcript-decisions.js';
-import { chevron, firstLine, fmtTime, linkify } from './transcript-text.js';
+import { chevron, firstLine, linkify } from './transcript-text.js';
+import { timeEl } from '../shared/time-stamp.js';
 import { isSentFile, renderSentFiles, thumbs } from './transcript-media.js';
 import { renderItem, renderRun, syncRunSummary, tagKey } from './transcript-steps.js';
 
@@ -341,8 +342,9 @@ function renderPrompt(e, session) {
   foot.className = 'tr-prompt-foot';
   const when = document.createElement('span');
   when.className = 'tr-meta';
-  when.textContent = fmtTime(e.timestamp);
-  when.hidden = !when.textContent;
+  const stamp = timeEl(e.timestamp);
+  if (stamp) when.appendChild(stamp);
+  when.hidden = !stamp;
   foot.appendChild(when);
   foot.appendChild(copyButton('user', function () { return [e]; }, sid));
   const fold = document.createElement('button');
@@ -450,8 +452,8 @@ function renderAgentTurn(first, agent, edited, sid) {
 export function syncTurnHead(li, live) {
   li._trParts.querySelectorAll(':scope > .tr-run').forEach(function (run) { syncRunSummary(run, live); });
   const replies = turnReplies(li);
-  const time = fmtTime(li._trFirst && li._trFirst.timestamp);
-  li._trWhen.textContent = time ? '· ' + time : '';
+  const stamp = timeEl(li._trFirst && li._trFirst.timestamp);
+  li._trWhen.replaceChildren(...(stamp ? ['· ', stamp] : []));
   let hint = replies.length ? textHint(replies[0]) : '';
   if (!hint) {
     const title = li._trParts.querySelector('.tr-file-name, .tr-step-label');
