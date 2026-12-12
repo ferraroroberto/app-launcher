@@ -87,8 +87,8 @@ _live_state_guard.install()
 # pytest registers the hooks from this conftest; the summary is written from
 # `pytest_sessionfinish` below.
 from tests import _progress_log  # noqa: E402
-from tests._fixture_auth import AUTH, FIXTURE_TOKEN  # noqa: E402
 from tests._credential_hygiene import pytest_runtest_makereport  # noqa: E402,F401
+from tests._fixture_auth import AUTH, FIXTURE_TOKEN  # noqa: E402
 from tests._progress_log import (  # noqa: E402,F401
     pytest_runtest_logreport,
     pytest_runtest_logstart,
