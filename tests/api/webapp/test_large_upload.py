@@ -23,6 +23,7 @@ from fastapi.testclient import TestClient
 
 from app.webapp.session_host import server as sh_server
 from src.clients import session as real_session_client
+from tests._fixture_auth import AUTH
 
 _SID = "abc123"
 _DAY = 24 * 3600
@@ -222,7 +223,7 @@ def webapp(webapp_client):
         return {"ok": True, "path": f"C:/p/.launcher-tmp/large/{sid}/x-{name}", "bytes": len(data)}
 
     session.upload_large_file = fake_upload
-    return TestClient(app, client=_TAILNET), app, overrides, received
+    return TestClient(app, client=_TAILNET, headers=AUTH), app, overrides, received
 
 
 def test_webapp_relays_the_stream_and_audits(webapp) -> None:

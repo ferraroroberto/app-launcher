@@ -37,10 +37,24 @@ _PRIVATE_LAN = tuple(
 # Cloudflare's tunnel adds these headers — their presence means the
 # request came in over the public edge, never acceptable for a terminal.
 _CLOUDFLARE_HEADERS = ("cf-ray", "cf-connecting-ip")
+# What a reverse proxy on this PC (``tailscale serve``, Funnel, nginx, caddy)
+# adds when it forwards a request. The proxy dials the webapp over loopback,
+# so without this every caller it forwards would look like the PC; and the
+# address rewrite in ``app.webapp.serve`` cannot help when the proxy dials
+# ``::1`` or sends no ``X-Forwarded-For``.
+_PROXY_HEADERS = (
+    "x-forwarded-for", "x-forwarded-host", "forwarded", "x-real-ip",
+    "tailscale-user-login", "tailscale-funnel-request",
+)
 
 
 def via_cloudflare(headers: Mapping[str, str]) -> bool:
     return any(h in headers for h in _CLOUDFLARE_HEADERS)
+
+
+def via_proxy(headers: Mapping[str, str]) -> bool:
+    """Did a reverse proxy, local or at the edge, forward this request?"""
+    return via_cloudflare(headers) or any(h in headers for h in _PROXY_HEADERS)
 
 
 def is_pc_itself(client_host: str, headers: Mapping[str, str]) -> bool:
@@ -56,12 +70,13 @@ def is_pc_itself(client_host: str, headers: Mapping[str, str]) -> bool:
     not apply at all when the webapp is bound dual-stack and cloudflared
     resolves ``::1``.
 
-    The edge stamps its own headers on every request it forwards and a
+    A proxy stamps its own headers on every request it forwards and a
     caller cannot remove them, so they are the one signal that survives
-    however the client address resolves. A request carrying them is never
-    the PC, whatever it claims to be.
+    however the client address resolves. A request carrying any of them is
+    never the PC, whatever it claims to be: the PC's own callers talk to the
+    webapp directly and send none.
     """
-    return client_host in LOOPBACK_HOSTS and not via_cloudflare(headers)
+    return client_host in LOOPBACK_HOSTS and not via_proxy(headers)
 
 
 def is_browser_on_this_pc(client_host: str, headers: Mapping[str, str]) -> bool:

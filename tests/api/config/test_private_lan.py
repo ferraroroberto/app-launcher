@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 from src.middleware import trust
 from src.middleware.terminal_gate import client_allowed, ws_terminal_gate
 from src.webapp_config import WebappConfig, load_webapp_config
+from tests._fixture_auth import AUTH, FIXTURE_TOKEN
 
 LAN = "192.168.1.20"
 TAILNET = "100.64.0.5"
@@ -32,7 +33,7 @@ def _cfg(terminal: bool = False, screen: bool = False) -> WebappConfig:
 
 
 def _from(app, host: str) -> TestClient:
-    return TestClient(app, client=(host, 50000))
+    return TestClient(app, client=(host, 50000), headers=AUTH)
 
 
 class TestTrust:
@@ -128,7 +129,7 @@ def _ws(app, host: str, query=None) -> SimpleNamespace:
         app=app,
         client=SimpleNamespace(host=host),
         headers={},
-        query_params=query or {},
+        query_params={"token": FIXTURE_TOKEN} if query is None else query,
         url=SimpleNamespace(path="/ws"),
     )
 

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import pytest
 
+from tests._fixture_auth import FIXTURE_TOKEN
 from tests.api.jobs._support import _seed_one_job, _stub_path
 
 # ============================================================= run history
@@ -99,7 +100,7 @@ class TestRunHistory:
         run_id = client.post(f"/api/jobs/{created['id']}/run").json()["run_id"]
         run_dir = jobs_mod.runs_dir(created["id"]) / run_id
         with client.websocket_connect(
-            f"/api/jobs/{created['id']}/runs/{run_id}/stream"
+            f"/api/jobs/{created['id']}/runs/{run_id}/stream?token={FIXTURE_TOKEN}"
         ) as websocket:
             snapshot = websocket.receive_json()
             assert snapshot == {"type": "snapshot", "output": "", "status": "pending"}

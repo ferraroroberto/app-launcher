@@ -216,8 +216,9 @@ class TestScopeEnforcement:
     ):
         """auth_token empty + minted tokens present must NOT be an open gate."""
         client, app, _ = webapp_client
-        job_id = _seed_job(client, tmp_path, {})  # gate off pre-mint
+        job_id = _seed_job(client, tmp_path, {})
         body = _mint(client, {}, job_id)
+        app.state.webapp_config.auth_token = ""
         assert client.get("/api/jobs").status_code == 401
         # The scoped token still fires its job.
         assert (

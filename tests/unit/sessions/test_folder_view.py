@@ -19,6 +19,7 @@ from app.webapp.routers.session_outbox_routes import refusal_error
 from src.session_view import file_peek, folder_view
 from src.session_view.outbox import OutboxRefusal
 from src.webapp_config import SESSION_HOST_PORT_ENV
+from tests._fixture_auth import AUTH
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 _BASE = "/api/claude-code/sessions/s1/files/folder"
@@ -293,7 +294,7 @@ def test_list_then_read_then_open_on_the_pc(webapp_client, _bypass_gate, proj: P
 def test_a_remote_caller_lists_but_can_never_start_explorer(webapp_client, proj: Path, opened):
     _, app, overrides = webapp_client
     _serve(overrides, proj)
-    remote = TestClient(app, client=("100.64.0.9", 50000))
+    remote = TestClient(app, client=("100.64.0.9", 50000), headers=AUTH)
     listed = remote.get(_BASE, params={"path": str(proj)})
     assert listed.status_code == 200 and listed.json()["on_pc"] is False
     res = remote.post(_BASE + "/open", json={"path": str(proj)})

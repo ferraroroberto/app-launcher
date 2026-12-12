@@ -1,8 +1,8 @@
 """Auth middleware + terminal-gate helpers for the launcher webapp.
 
 The bearer-token middleware is the single auth choke point for the HTTP
-surface. Loopback callers (PC itself) bypass the token; non-loopback
-callers must present it, and terminal endpoints additionally require
+surface. The PC itself (loopback, not forwarded by a proxy) bypasses the
+token; every other caller must present it, and is refused when none is set, and terminal endpoints additionally require
 Tailscale (+ a passkey terminal token for interactive ones).
 
 WebSocket auth is re-applied by each terminal-grade router (``sessions``'s

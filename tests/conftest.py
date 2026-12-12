@@ -88,6 +88,7 @@ _live_state_guard.install()
 # `pytest_sessionfinish` below.
 from tests import _progress_log  # noqa: E402
 from tests._credential_hygiene import pytest_runtest_makereport  # noqa: E402,F401
+from tests._fixture_auth import AUTH, FIXTURE_TOKEN  # noqa: E402
 from tests._progress_log import (  # noqa: E402,F401
     pytest_runtest_logreport,
     pytest_runtest_logstart,
@@ -538,7 +539,7 @@ def _isolate_webapp_files(tmp_path: Path, monkeypatch) -> Dict[str, Path]:
                 "claude_model_efforts": {},
                 "claude_verbose": True,
                 "claude_debug": False,
-                "auth_token": "",
+                "auth_token": FIXTURE_TOKEN,
                 "auth_password": "",
                 "session_host_port": 8446,
                 # Board tab (issue #300): point the sessions-state file at a
@@ -739,8 +740,10 @@ def webapp_client(tmp_path: Path, monkeypatch) -> Iterator[tuple]:
       - ``overrides`` — dict of the mocks, so tests can configure return
         values / assert call args.
 
-    Auth is disabled by default (``auth_token = ""``, ``auth_password = ""``).
-    Auth tests opt back in by setting these on ``app.state.webapp_config``.
+    The client calls from a non-loopback address, so it carries
+    ``FIXTURE_TOKEN`` as its bearer: with no token set the webapp refuses
+    every remote caller. Auth tests set their own ``auth_token`` (the
+    fixture's header then no longer matches) or send their own header.
     """
     paths = _isolate_webapp_files(tmp_path, monkeypatch)
 
@@ -800,14 +803,11 @@ def webapp_client(tmp_path: Path, monkeypatch) -> Iterator[tuple]:
     # load_app_config / load_registry — all redirected above.
     app = server_mod.create_app()
 
-    # Auth off by default. Tests that want it on do:
-    #     app.state.webapp_config.auth_token = "secret"
-    #     app.state.webapp_config.auth_password = "hunter2"
-    app.state.webapp_config.auth_token = ""
+    app.state.webapp_config.auth_token = FIXTURE_TOKEN
     app.state.webapp_config.auth_password = ""
 
     from fastapi.testclient import TestClient
-    client = TestClient(app)
+    client = TestClient(app, headers=AUTH)
 
     overrides = {
         "session": session_mock,

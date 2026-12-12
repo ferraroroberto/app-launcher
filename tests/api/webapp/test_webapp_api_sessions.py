@@ -532,7 +532,7 @@ class TestMirrorSession:
         # Called with the loopback mirror URL (no cert in tests → http) + sid.
         url, sid = mock_open.call_args.args
         assert sid == "abc-123"
-        assert url.startswith("http") and url.endswith("/?terminal=abc-123")
+        assert url.startswith("http") and "/?terminal=abc-123" in url
 
     def test_focus_reports_focused(self, webapp_client, monkeypatch):
         client, app, _ = webapp_client

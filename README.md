@@ -117,20 +117,20 @@ A live view of the PC's screen that you can also click, drag, scroll and type in
 
 ## Auth
 
-Two layers, both optional. With nothing configured, the API is open (fine on a private tailnet).
+Two layers. With no token configured, remote access is off: every caller but the PC itself gets a 403 saying no access token is set, because the webapp listens on every interface.
 
 ### Bearer token (`auth_token`)
 
 ```powershell
 .\.venv\Scripts\python.exe scripts\gen_token.py            # first time
 .\.venv\Scripts\python.exe scripts\gen_token.py --force    # rotate
-.\.venv\Scripts\python.exe scripts\gen_token.py --clear    # disable
+.\.venv\Scripts\python.exe scripts\gen_token.py --clear    # remove (turns remote access off)
 .\.venv\Scripts\python.exe scripts\gen_token.py --show     # also echo the value
 ```
 
 - The generated value is written to `config/webapp_config.json` and is **not** printed unless you pass `--show`. The tray bakes it into the URL it copies (`Tray → Copy Cloudflare URL`), so the normal flow never needs to read it off the console — and a run inside a launcher PTY session has its whole stdout captured to a transcript kept for `session_retention_days`.
 
-- Loopback callers still bypass — *unless* the request carries Cloudflare's own edge headers. cloudflared runs on this PC and dials the webapp over loopback, so a tunnelled request only looks remote once the server rewrites the client address from `X-Forwarded-For`; the edge headers are the signal that survives however that address resolves.
+- Loopback callers still bypass — *unless* a proxy forwarded the request: Cloudflare's edge headers, or the headers a proxy on this PC adds (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `X-Forwarded-Host`, Tailscale serve's `Tailscale-User-Login` and Funnel's `Tailscale-Funnel-Request`). A proxy on this PC dials the webapp over loopback, so its headers are the signal that survives however the client address resolves (`::1`, or no address rewrite at all).
 - Remote (tailnet, Cloudflare) callers must present `Authorization: Bearer <token>` *or* `?token=…`. This includes the terminal WebSocket, which re-applies the same gate by hand (Starlette middleware never sees a WS handshake) — a full-scope minted token works there exactly as it does on HTTP, and a job-scoped one is refused there exactly as it is on HTTP.
 - The tray menu's **Copy …** items bake the token into the copied URL automatically. Paste once on the phone, the page stashes it in `localStorage`, strips it from the visible URL, you're in.
 - **Settings → API tokens** mints additional *job-scoped* bearer tokens: each can only fire its chosen Jobs-tab job (`POST /api/jobs/<id>/run`) and is rejected everywhere else, so the URL baked into a Stream Deck button no longer carries full-SPA access. The raw token is shown once at mint; revoke + re-mint to rotate without touching `auth_token`. See `docs/jobs-tab.md` → "Scoped API tokens".

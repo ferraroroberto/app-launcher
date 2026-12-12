@@ -7,6 +7,7 @@ import json
 import pytest
 
 from src.webapp_config import update_webapp_config
+from tests._fixture_auth import FIXTURE_TOKEN
 
 
 class TestPatchConfig:
@@ -829,7 +830,7 @@ class TestPatchConfig:
         )
         assert resp.status_code == 200
         # auth_token is NOT in the allow-list and must not be patched here.
-        assert app.state.webapp_config.auth_token == ""
+        assert app.state.webapp_config.auth_token == FIXTURE_TOKEN
 
 
 class TestPreventLockSwitch:
