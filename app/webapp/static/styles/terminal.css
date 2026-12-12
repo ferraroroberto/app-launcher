@@ -108,21 +108,22 @@ body.terminal-open {
    a phone). Only the Life OS bars still scroll. */
 #terminalOverlay .terminal-bar-actions { overflow-x: visible; }
 /* On a phone the session's controls take most of the row, so the title gets a
-   full-width line of its own above them and wraps: the whole name is on screen.
-   The group's zero basis keeps it beside Back on the narrowest phone, where the
-   model chip gives way instead of the group dropping to a third line. */
+   full-width row of its own above them. That row is as tall as the controls' row
+   and the bar keeps the desktop padding, so the title sits as far from the top as
+   it does on a PC; its 14px inset (the page-header's) lines it up with the Back
+   glyph. One line, ellipsized by the base rule. The group's zero basis keeps it
+   beside Back on the narrowest phone, where the model chip gives way instead of
+   the group dropping to a third line. */
 @media (max-width: 520px) {
   #terminalOverlay .terminal-bar {
     flex-wrap: wrap;
     row-gap: 0;
-    padding-top: 6px;
   }
   #terminalOverlay .terminal-title {
     order: -1;
     flex: 0 0 100%;
-    padding: 0 4px;
-    white-space: normal;
-    overflow-wrap: anywhere;
+    padding: 0 14px;
+    line-height: var(--hit-min);
   }
   #terminalOverlay .terminal-bar-actions {
     flex: 1 1 0;

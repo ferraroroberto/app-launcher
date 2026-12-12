@@ -20,8 +20,8 @@ same page and PTY, each leg a former test kept as a named helper:
 * the model pill (#1383), formerly ``test_terminal_model_pill.py``: left of the
   context ring and level with it, absent (not blank) with no model, and at
   360px the title sits on its own line while the bar does not overflow;
-* a long title (#3045): all of it on screen, and the layout lint finds nothing
-  in the bar;
+* a long title (#3084): one ellipsized line under the desktop bar's padding,
+  and the layout lint finds nothing in the bar;
 * the model chip's picker: a pick switches only on the server's confirmation,
   and an agent with no in-session switch keeps a chip that says why;
 * the bar's row fit (#514, #981), formerly ``test_terminal_bar_overflow.py``:
@@ -275,11 +275,17 @@ def _leg_model_pill_sits_left_of_the_ring_and_the_header_still_fits(
     assert abs(geo["back"]["top"] - geo["menu"]["top"]) <= 2, geo
 
 
-def _leg_long_title_reads_in_full_and_the_bar_lints_clean(
+def _leg_long_title_is_one_line_and_the_bar_lints_clean(
     page: Page, base_url: str, sid: str, stubs: _BarStubs
 ) -> None:
-    """#3045: a long title is all on screen, and the layout lint (clipped text,
-    44px targets, overlap, spill) finds nothing in the bar, light and dark."""
+    """#3084: a long title is one ellipsized line in a row as tall as the
+    controls', under the desktop bar's padding, and the layout lint (clipped
+    text, 44px targets, overlap, spill) finds nothing in the bar, light and dark."""
+    bar_padding = "el => getComputedStyle(el).padding"
+    bar = page.locator("#terminalOverlay .terminal-bar")
+    page.set_viewport_size({"width": 1280, "height": 800})
+    _open_by_row(page, base_url, sid)
+    desktop_padding = bar.evaluate(bar_padding)
     page.set_viewport_size({"width": 390, "height": 844})
     stubs.model, stubs.percent, stubs.title = "Sonnet", 42, _LONG_TITLE
     _open_by_row(page, base_url, sid)
@@ -289,7 +295,11 @@ def _leg_long_title_reads_in_full_and_the_bar_lints_clean(
     expect(page.locator("#contextRing")).to_be_visible()
     for theme in ("light", "dark"):
         page.evaluate("(t) => { document.documentElement.dataset.theme = t; }", theme)
-        assert title.evaluate("el => el.scrollWidth <= el.clientWidth + 1"), f"{theme}: title cut"
+        assert bar.evaluate(bar_padding) == desktop_padding, f"{theme}: not the desktop padding"
+        height, cut = title.evaluate(
+            "el => [el.getBoundingClientRect().height, el.scrollWidth > el.clientWidth]"
+        )
+        assert cut and abs(height - 44) <= 1, f"{theme}: not one ellipsized line: {height}px"
         in_bar = [
             f.line()
             for f in lint_layout(page)
@@ -585,7 +595,7 @@ def test_overlay_keeps_composer_reachable_on_a_phone(
 
     _leg_model_pill_sits_left_of_the_ring_and_the_header_still_fits(page, base_url, sid, stubs)
     _leg_no_pill_when_the_model_is_unknown(page, base_url, sid, stubs)
-    _leg_long_title_reads_in_full_and_the_bar_lints_clean(page, base_url, sid, stubs)
+    _leg_long_title_is_one_line_and_the_bar_lints_clean(page, base_url, sid, stubs)
     _leg_model_chip_switches_through_the_picker(page, base_url, sid, stubs)
     if browser_name == "webkit":
         # Phone-width row fit only reproduces under the iPhone projection.

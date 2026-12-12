@@ -88,6 +88,8 @@ export function setTerminalTitleText(session) {
   renderModelChip(session);
   if (!els.terminalTitle) return title;
   els.terminalTitle.textContent = '';
+  // The bar shows one line, so a long name is ellipsized: keep it whole here.
+  els.terminalTitle.title = title;
   if (isChiefSession(session)) {
     const crown = document.createElement('span');
     crown.className = 'terminal-title-crown';
