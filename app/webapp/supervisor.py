@@ -156,6 +156,7 @@ def tick_once(
                 part.id[len(session_parts.PART_PREFIX):]
                 if part.id.startswith(session_parts.PART_PREFIX) else ""
             ),
+            sessions=probe.sessions,
         ))
     engine.forget_except([p.id for p in owned])
     channel = parts.channel_plugin_statuses(heal_state)

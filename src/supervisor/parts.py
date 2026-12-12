@@ -25,7 +25,7 @@ import requests
 from src.board.card_status import WORKING
 from src.board.sessions import state_row_for_session
 from src.board.state import parse_iso, read_sessions_state
-from src.board.transcript import live_title_is_busy, live_title_is_idle
+from src.board.transcript import _last_activity, live_title_is_busy, live_title_is_idle
 from src.chief.hook_state import missing_note
 from src.clients import _loopback_http
 from src.clients import session as session_client
@@ -46,6 +46,10 @@ HOOK_AGENTS = frozenset({"claude", "codex"})
 # A turn can run for many minutes with no hook event, so this long unchanged
 # is only suspect once a session has also ended a turn the file never recorded.
 HOOK_QUIET_SECONDS = 600.0
+# The user line that opens a turn is stamped within moments of its hook row; a
+# transcript whose newest conversation line is no later than this past the row's
+# stamp holds no reply, so no turn ended after the row was written.
+HOOK_TURN_GRACE_SECONDS = 5.0
 HOOK_RELAY_HINT = "check the hook setup in fleet-config (docs/cross-agent-parity.md)"
 # A healthy host answers /healthz in milliseconds; a host past this is busy
 # or wedged, which the probe cannot tell apart, so it reads as unknown.
@@ -108,6 +112,29 @@ def _state_file_changed_at(path: Path, state: Dict[str, Any]) -> Optional[float]
     return max(stamps) if stamps else None
 
 
+def _missed_turn_end(row: Dict[str, Any], stamp_epoch: float) -> bool:
+    """Whether a turn can have ended after ``row`` was written.
+
+    A row left ``working`` by a session that has had no turn since (a resumed or
+    never-prompted one, or a turn interrupted at once, which fires no Stop) has
+    nothing to record, so it is no evidence against the hooks. An unreadable
+    transcript proves nothing, so it keeps the session counted.
+    """
+    last_turn = _last_activity(row.get("transcript_path"))
+    return last_turn is None or last_turn.timestamp() - stamp_epoch > HOOK_TURN_GRACE_SECONDS
+
+
+def _named(sess: Dict[str, Any]) -> Dict[str, str]:
+    """The identity a flag names a counted session by."""
+    project = str(sess.get("project_dir") or "")
+    return {
+        "session_id": str(sess.get("session_id") or ""),
+        "repo": Path(project).name if project else "",
+        "label": str(sess.get("manual_title") or sess.get("name") or ""),
+        "agent": str(sess.get("agent") or "claude").strip().lower(),
+    }
+
+
 def probe_hook_relay(
     state_file: str, list_sessions: Callable[[], List[Dict[str, Any]]],
     now: Optional[float] = None,
@@ -142,7 +169,7 @@ def probe_hook_relay(
     except Exception as exc:  # noqa: BLE001 — a host that cannot answer is not evidence
         return Probe(UNKNOWN, f"the session list could not be read ({type(exc).__name__})")
     rows = state["rows"]
-    missed = 0
+    missed: List[Dict[str, str]] = []
     agreeing = 0
     for sess in sessions:
         if not sess.get("alive") or str(sess.get("agent") or "claude").strip().lower() not in HOOK_AGENTS:
@@ -159,8 +186,12 @@ def probe_hook_relay(
             agreeing += 1
         else:
             stamp = parse_iso(row.get("updated_at"))
-            if stamp is not None and moment - stamp.timestamp() > HOOK_QUIET_SECONDS:
-                missed += 1
+            if (
+                stamp is not None
+                and moment - stamp.timestamp() > HOOK_QUIET_SECONDS
+                and _missed_turn_end(row, stamp.timestamp())
+            ):
+                missed.append(_named(sess))
     if not missed:
         if agreeing:
             return Probe(OK, "session rows agree with what the sessions show")
@@ -169,7 +200,10 @@ def probe_hook_relay(
     if changed is not None and moment - changed <= HOOK_QUIET_SECONDS:
         return Probe(OK, "the state file keeps up; one idle session still reads working")
     quiet = "never changed" if changed is None else f"unchanged for {int((moment - changed) // 60)} min"
+    names = ", ".join(
+        f"{m['label'] or m['repo'] or m['session_id']} ({m['agent']})" for m in missed
+    )
     return Probe(DOWN, (
-        f"{missed} live session(s) ended a turn the sessions state file never "
-        f"recorded, and it {quiet}; {HOOK_RELAY_HINT}"
-    ))
+        f"{len(missed)} live session(s) ended a turn the sessions state file never "
+        f"recorded ({names}), and it {quiet}; {HOOK_RELAY_HINT}"
+    ), sessions=tuple(missed))

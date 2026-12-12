@@ -20,7 +20,7 @@ flagged incident. The lifespan loop that runs them is
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Optional
+from typing import Dict, Optional, Tuple
 
 OK = "ok"
 DOWN = "down"
@@ -30,9 +30,14 @@ STATES = (OK, DOWN, UNKNOWN)
 
 @dataclass(frozen=True)
 class Probe:
-    """One probe's answer: a state from :data:`STATES` and why."""
+    """One probe's answer: a state from :data:`STATES` and why.
+
+    ``sessions`` names the hosted sessions the answer is about (``session_id``,
+    ``repo``, ``label``, ``agent``), empty when it is about none in particular.
+    """
     state: str
     reason: str = ""
+    sessions: Tuple[Dict[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -43,6 +48,7 @@ class PartStatus:
     nobody. ``recover`` is the command the owner runs when the supervisor may
     not, empty when there is none to show. ``restart_session`` is the hosted
     session id a flagged part's Restart action resumes, empty when it has none.
+    ``sessions`` is the probe's, carried into the part-down event.
     """
     id: str
     label: str
@@ -51,3 +57,4 @@ class PartStatus:
     flag: Optional[str] = None
     recover: str = ""
     restart_session: str = ""
+    sessions: Tuple[Dict[str, str], ...] = ()

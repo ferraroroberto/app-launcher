@@ -7,6 +7,7 @@ from __future__ import annotations
 import json
 import os
 import time
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -264,4 +265,88 @@ def test_sessions_mid_turn_send_no_part_down_event(monkeypatch, tmp_path):
     statuses, _, inbox = _tick_relay(monkeypatch, tmp_path, BUSY, 20 * 60)
     relay = next(s for s in statuses if s.id == parts.HOOK_RELAY_ID)
     assert relay.state == OK and not relay.flag
+    assert not list(inbox.glob("*.json"))
+
+
+def _transcript(tmp_path, at: float):
+    """A transcript whose newest conversation line is stamped ``at``."""
+    path = tmp_path / "t.jsonl"
+    path.write_text(json.dumps({
+        "type": "assistant", "message": {"role": "assistant"}, "timestamp": _iso(at),
+    }) + "\n", encoding="utf-8")
+    return str(path)
+
+
+def _row_with_transcript(path, transcript: str, age_s: float):
+    data = json.loads(path.read_text(encoding="utf-8"))
+    data["s1"]["transcript_path"] = transcript
+    path.write_text(json.dumps(data), encoding="utf-8")
+    os.utime(path, (NOW - age_s, NOW - age_s))
+
+
+def test_a_flagged_hook_relay_names_the_session_it_counted(monkeypatch, tmp_path):
+    statuses, _, inbox = _tick_relay(monkeypatch, tmp_path, IDLE, 5000)
+    relay = next(s for s in statuses if s.id == parts.HOOK_RELAY_ID)
+    assert relay.sessions[0]["session_id"] == "a" and relay.sessions[0]["agent"] == "claude"
+    [event] = [json.loads(p.read_text(encoding="utf-8")) for p in inbox.glob("*.json")]
+    assert event["sessions"] == [dict(relay.sessions[0])]
+    assert event["launcher_sid"] == "a" and event["agent"] == "claude"
+    assert "(claude)" in event["reason"]
+
+
+def test_several_counted_sessions_are_all_named_and_none_fills_the_envelope(tmp_path):
+    rows = {
+        f"s{i}": {"status": "working", "updated_at": _iso(NOW - 5000),
+                  "launcher_session_id": sid, "agent": "claude"}
+        for i, sid in enumerate(("a", "b"))
+    }
+    path = tmp_path / "s.json"
+    path.write_text(json.dumps(rows), encoding="utf-8")
+    os.utime(path, (NOW - 5000, NOW - 5000))
+    live = [
+        _live(IDLE, NOW, session_id=sid, name=f"lane {sid}", project_dir=f"C:/x/repo-{sid}")
+        for sid in ("a", "b")
+    ]
+    probe = parts.probe_hook_relay(str(path), lambda: live, now=NOW)
+    assert [(s["session_id"], s["repo"], s["label"]) for s in probe.sessions] == [
+        ("a", "repo-a", "lane a"), ("b", "repo-b", "lane b"),
+    ]
+    assert "lane a (claude), lane b (claude)" in probe.reason
+    event = incidents.build_event(
+        supervisor.PartStatus("hook-relay", "x", DOWN, probe.reason, probe.reason, sessions=probe.sessions),
+        "t", datetime.now(timezone.utc),
+    )
+    assert event["launcher_sid"] is None and len(event["sessions"]) == 2
+
+
+def test_a_session_with_no_turn_since_its_row_was_written_is_not_counted(tmp_path):
+    # Idle title, row still "working", file quiet: but the transcript holds
+    # nothing after the row, so no turn ended that the hooks could have missed.
+    path = _write_state(tmp_path / "s.json", 5000, NOW)
+    _row_with_transcript(path, _transcript(tmp_path, NOW - 6000), 5000)
+    probe = parts.probe_hook_relay(str(path), lambda: [_live(IDLE, NOW)], now=NOW)
+    assert probe.state == UNKNOWN and probe.sessions == ()
+
+
+def test_a_session_that_replied_after_its_row_was_written_is_counted(tmp_path):
+    path = _write_state(tmp_path / "s.json", 5000, NOW)
+    _row_with_transcript(path, _transcript(tmp_path, NOW - 4000), 5000)
+    probe = parts.probe_hook_relay(str(path), lambda: [_live(IDLE, NOW)], now=NOW)
+    assert probe.state == DOWN and [s["session_id"] for s in probe.sessions] == ["a"]
+
+
+def test_a_session_with_no_turn_raises_no_part_down_event(monkeypatch, tmp_path):
+    state = _write_state(tmp_path / "s.json", 5000, time.time())
+    _row_with_transcript(state, _transcript(tmp_path, time.time() - 6000), 5000)
+    monkeypatch.setattr(parts, "probe_session_host", lambda _port: Probe(OK, "answering"))
+    monkeypatch.setattr(
+        supervisor.session_client, "list_sessions", lambda _port: [_live(IDLE, time.time())],
+    )
+    cfg = SimpleNamespace(
+        session_host_port=1, chief_inbox_dir=str(tmp_path / "inbox"), sessions_state_file=str(state),
+    )
+    eng, inbox = Engine(), tmp_path / "inbox"
+    supervisor.tick_once(cfg, eng, None, inbox, now=T0)
+    statuses, _ = supervisor.tick_once(cfg, eng, None, inbox, now=LATER)
+    assert next(s for s in statuses if s.id == parts.HOOK_RELAY_ID).flag is None
     assert not list(inbox.glob("*.json"))
