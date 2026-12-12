@@ -4,7 +4,7 @@
  * Hovering shows the full date and time; on a touch screen a long-press puts
  * it in place of the label for a few seconds (iOS never shows a `title`).
  * stampLabel() is a plain function of the timestamp and "now", pinned under
- * Node by tests/js/time_stamp.test.mjs.
+ * Node by tests/js/chat/time_stamp.test.mjs.
  */
 
 const PRESS_MS = 500;

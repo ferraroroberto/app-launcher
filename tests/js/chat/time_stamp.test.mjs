@@ -5,7 +5,7 @@
 
 import assert from 'node:assert/strict';
 
-const { stampLabel, fullStamp } = await import('../../app/webapp/static/shared/time-stamp.js');
+const { stampLabel, fullStamp } = await import('../../../app/webapp/static/shared/time-stamp.js');
 
 const clock = (d) => new Intl.DateTimeFormat([], { hour: '2-digit', minute: '2-digit' }).format(d);
 const check = (d, now, want) => assert.equal(stampLabel(d.toISOString(), now), want);
