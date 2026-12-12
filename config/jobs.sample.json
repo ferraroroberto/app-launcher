@@ -41,6 +41,17 @@
       "mutex_group": "fleet-weekly"
     },
     {
+      "id": "memory-review-fleet",
+      "name": "Monthly Memory Review (fleet)",
+      "script_path": "C:\\path\\to\\your\\projects-root\\fleet-config\\.claude\\skills\\memory-review\\run-weekly.bat",
+      "args": "",
+      "schedule": { "type": "monthly", "day": "WED", "at": "23:00" },
+      "visible": true,
+      "alert_on_failure": true,
+      "cooldown_seconds": 3600,
+      "mutex_group": "fleet-weekly"
+    },
+    {
       "id": "codebase-audit-fleet",
       "name": "Monthly Codebase Audit (fleet)",
       "script_path": "C:\\path\\to\\your\\projects-root\\fleet-config\\.claude\\skills\\audit-fleet\\run-weekly.bat",
