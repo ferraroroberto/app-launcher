@@ -25,7 +25,11 @@ import requests
 from src.board.card_status import WORKING
 from src.board.sessions import state_row_for_session
 from src.board.state import parse_iso, read_sessions_state
-from src.board.transcript import last_activity_at, live_title_is_busy, live_title_is_idle
+from src.board.transcript import (
+    last_activity_at,
+    live_title_is_busy,
+    live_title_is_idle,
+)
 from src.chief.hook_state import missing_note
 from src.clients import _loopback_http
 from src.clients import session as session_client
