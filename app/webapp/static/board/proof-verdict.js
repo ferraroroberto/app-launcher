@@ -84,6 +84,7 @@ export function verdictBlock(card) {
   const head = verdictHead(v);
   const block = el('div', 'board-verdict');
   block.dataset.state = v.state;
+  block.dataset.proofKey = card.repo + '#' + card.number;
   const line = el('div', 'board-verdict-head');
   line.dataset.tone = head[1];
   line.innerHTML = icon(head[0]);

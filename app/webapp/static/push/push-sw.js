@@ -1,4 +1,6 @@
 /* The push service worker: it shows a Board notification and opens its card.
+ * The address it opens carries `from=push` and the notification's kind, which
+ * the booting page counts and strips (push-open.js).
  *
  * It handles push and notificationclick and nothing else. With no fetch
  * handler and no Cache Storage it never stands between the page and the
@@ -18,13 +20,16 @@ self.addEventListener('push', function (event) {
     tag: data.tag || undefined,
     icon: '/static/icon-192.png',
     badge: '/static/icon-192.png',
-    data: { url: data.url || '/' },
+    data: { url: data.url || '/', kind: data.kind || '' },
   }));
 });
 
 self.addEventListener('notificationclick', function (event) {
   event.notification.close();
-  const target = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin);
+  const data = event.notification.data || {};
+  const target = new URL(data.url || '/', self.location.origin);
+  target.searchParams.set('from', 'push');
+  if (data.kind) target.searchParams.set('kind', data.kind);
   event.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (wins) {
     // An open app window navigates to the card, so the deep link boots fresh;
     // a window this worker does not control cannot be navigated, so a new one opens.

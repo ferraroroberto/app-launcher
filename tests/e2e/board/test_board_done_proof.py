@@ -16,7 +16,8 @@ from tests.e2e.board._support import (
     _open_board,
     _unfold,
 )
-from tests.e2e.fixtures.waits import stable_eval
+from tests.e2e.fixtures.usage_events import capture_taps
+from tests.e2e.fixtures.waits import stable_eval, wait_until
 
 pytestmark = pytest.mark.smoke
 
@@ -144,11 +145,16 @@ def test_done_rows_show_proof_no_proof_or_nothing_and_the_judges_verdict(
 
     authed_page.route(re.compile(r".*/api/board/proof/demo-project/21$"), serve_report)
     authed_page.set_viewport_size({"width": 390, "height": 844})
+    sent = capture_taps(authed_page)
     _open_board(authed_page, base_url)
-    _unfold(authed_page, "boardColDone")
 
     rows = authed_page.locator("#boardColDone li.board-item")
     expect(rows).to_have_count(7)
+    # A verdict in a folded lane has not been shown yet.
+    assert sent("board.verdict-shown") == []
+    _unfold(authed_page, "boardColDone")
+    wait_until(authed_page, lambda: len(sent("board.verdict-shown")) == 4,
+               "one shown event per judged row", interval_ms=100)
     with_report, without, plain = rows.nth(0), rows.nth(1), rows.nth(2)
     # A row with no stored report has no verdict; "no proof" stays its own chip.
     expect(without.locator(".board-verdict")).to_have_count(0)
@@ -187,3 +193,5 @@ def test_done_rows_show_proof_no_proof_or_nothing_and_the_judges_verdict(
         assert title >= 200, f"title is {title}px wide at {width}px"
     authed_page.set_viewport_size({"width": 390, "height": 844})
     _check_verdicts(authed_page, payload)
+    # Through every repaint since, once per card.
+    assert sent("board.verdict-shown") == ["board.verdict-shown"] * 4

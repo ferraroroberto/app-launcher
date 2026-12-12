@@ -11,6 +11,7 @@
  */
 import { apiFailToast, jsonApi, toast } from '../api.js';
 import { setSwitch } from '../_vendored/switch/switch.js';
+import { usage } from '../usage.js';
 import { terminalJsonApi, terminalTokenAtHand } from '../webauthn.js';
 
 const SW_URL = '/push-sw.js';
@@ -167,12 +168,14 @@ async function subscribeDevice() {
   const body = await terminalJsonApi('/api/web-push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
   view.sub = sub;
   view.prefs = body.prefs;
+  usage.track('push.subscribed');
   toast('Board notifications are on for this device.', 'good');
 }
 
 async function unsubscribeDevice() {
   const endpoint = view.sub.endpoint;
   await terminalJsonApi('/api/web-push/unsubscribe', { method: 'POST', body: { endpoint: endpoint } });
+  usage.track('push.unsubscribed');
   await view.sub.unsubscribe();
   view.sub = null;
   view.prefs = null;
