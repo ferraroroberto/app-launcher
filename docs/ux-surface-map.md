@@ -844,7 +844,9 @@ flowchart LR
   - Extract text (OCR), hidden when photo-ocr is not configured
   - Attach file (to context)
   - Attach large file (not read)
-- **Does:** each opens the device's picker, and the result stages in the composer
+- **Does:**
+  - each opens the device's picker, and the result stages in the composer
+  - an attach that works adds its path to the message and shows no toast; a failed or cancelled one says so in a toast
 
 ### `terminal.keys-popover` On-screen keys
 

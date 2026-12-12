@@ -29,12 +29,6 @@ assert.equal(oversizeReason(file('a.zip', 40 * MB), 30 * MB), '40 MB, limit 30 M
   assert.equal(line.split('\n').pop(), '/p/large/x.zip', 'the path sits alone on the last line');
 }
 
-assert.deepEqual(summarize(1, 1, []), {
-  text: 'Uploaded 1 file — path added to the message.', tone: 'good',
-});
-assert.deepEqual(summarize(3, 3, []), {
-  text: 'Uploaded 3 files — paths added to the message.', tone: 'good',
-});
 assert.deepEqual(summarize(9, 10, [{ name: 'IMG_1.jpg', reason: 'file exceeds 12 MB' }]), {
   text: 'Uploaded 9 of 10 — 1 failed: IMG_1.jpg (file exceeds 12 MB)', tone: 'error',
 });

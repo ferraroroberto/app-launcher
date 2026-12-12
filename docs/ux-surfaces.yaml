@@ -819,6 +819,7 @@ surfaces:
       - Attach large file (not read)
     does:
       - each opens the device's picker, and the result stages in the composer
+      - an attach that works adds its path to the message and shows no toast; a failed or cancelled one says so in a toast
 
   - id: terminal.keys-popover
     area: terminal

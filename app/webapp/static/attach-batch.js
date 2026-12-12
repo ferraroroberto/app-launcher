@@ -7,7 +7,7 @@
 // interleaved: the append order is the pick order. Progress is reported as
 // "N of M" over everything queued since the queue last went idle, so a second
 // pick just grows M. A failure is recorded with its reason and the queue moves
-// on; the summary is one message for the whole run, not one per file.
+// on; the run settles once, not once per file.
 //
 // cancel() ends a run at once: the upload in flight is aborted through
 // the AbortSignal it was handed, the rest of the queue is dropped, and the run
@@ -49,17 +49,9 @@ export function largeFileLine(path, bytes) {
     path;
 }
 
-// The one toast a run ends with: `{text, tone}`. All good keeps the wording
-// the composer has always used; anything else counts and names what failed.
+// The toast a run with failures ends with: `{text, tone}`, counting and naming
+// what failed. A clean run has no summary; the caller decides what it shows.
 export function summarize(ok, total, failures) {
-  if (!failures.length) {
-    const plural = ok > 1;
-    return {
-      text: 'Uploaded ' + ok + ' file' + (plural ? 's' : '') +
-        ' — path' + (plural ? 's' : '') + ' added to the message.',
-      tone: 'good',
-    };
-  }
   const named = failures.slice(0, MAX_NAMED_FAILURES).map(function (f) {
     return f.name + ' (' + f.reason + ')';
   });

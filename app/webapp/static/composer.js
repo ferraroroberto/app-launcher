@@ -104,8 +104,9 @@
  * tick so iOS keeps the keyboard up (WebKit honours .focus()→keyboard only
  * inside a user-activation tick). The queue itself is attach-batch.js: a
  * pick made mid-batch queues behind it in pick order, an oversize file is
- * refused before any byte is sent, and one summary toast ends the run,
- * naming each failure. While it runs the image button shows an hourglass
+ * refused before any byte is sent. A clean run ends with no toast (the path
+ * in the message is its feedback, and a toast would sit on the mic); a run
+ * with a failure ends in one summary toast naming each. While it runs the image button shows an hourglass
  * with "N/M" and a status line above the textarea says "Uploading N of M"
  * (neither takes focus, so the keyboard stays up). A tap on the busy image
  * button cancels the run: the upload in flight is aborted, the rest of
@@ -489,7 +490,8 @@ function createComposerAttachQueue(c) {
     onAppend: function (path, kind, file) { appendPath(c, path, kind, file); },
     onProgress: function (p) { showUploadProgress(c, p); },
     onSettle: function (r) {
-      if (!r.total) return;
+      // Silent on a clean run: a toast here would sit on the mic the user taps next.
+      if (!r.total || (!r.cancelled && !r.failures.length)) return;
       const s = r.cancelled ? cancelledSummary(r.ok, r.total) : summarize(r.ok, r.total, r.failures);
       toast(s.text, s.tone, { icon: 'paperclip' });
     },
