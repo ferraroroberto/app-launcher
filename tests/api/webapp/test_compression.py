@@ -6,6 +6,8 @@ import asyncio
 
 import pytest
 
+from tests._fixture_auth import AUTH
+
 GZIP = {"Accept-Encoding": "gzip"}
 IDENTITY = {"Accept-Encoding": "identity"}
 
@@ -69,7 +71,8 @@ async def _first_chunk(app, path: str):
 
     scope = {
         "type": "http", "method": "GET", "path": path, "raw_path": path.encode(),
-        "query_string": b"", "headers": [(b"accept-encoding", b"gzip")],
+        "query_string": b"",
+        "headers": [(b"accept-encoding", b"gzip"), (b"authorization", AUTH["Authorization"].encode())],
         "client": ("testclient", 50000), "server": ("testserver", 80),
         "scheme": "http", "root_path": "", "http_version": "1.1",
         "state": {},

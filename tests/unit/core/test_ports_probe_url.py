@@ -26,6 +26,7 @@ from src.ports import app_links
 from src.ports.listeners import ListenerSampler, _Snapshot
 from src.ports_scan import Listener
 from src.request_timing import TimedExecutor
+from tests._fixture_auth import AUTH
 
 PRIVATE = "192.0.2.10"
 PHONE = "pc.example-tailnet.ts.net"
@@ -214,7 +215,7 @@ def test_a_loopback_only_app_is_linked_only_for_this_pc(
 ):
     _, app, _ = webapp_client
     _fake_machine(monkeypatch, bound)
-    client = TestClient(app, client=(caller, 50000))
+    client = TestClient(app, client=(caller, 50000), headers=AUTH)
     headers = {"host": f"{page}:8445"}
 
     rows = [
@@ -241,7 +242,7 @@ def test_the_configured_session_host_port_reads_as_the_session_host_with_no_open
     sampler._snapshot = _Snapshot(tuple(owners), sampler._clock())
     monkeypatch.setattr(misc, "SAMPLER", sampler)
     monkeypatch.setattr(app_links, "probe_scheme", lambda _port: "http")
-    client = TestClient(app, client=(caller, 50000))
+    client = TestClient(app, client=(caller, 50000), headers=AUTH)
 
     rows = {r["port"]: r for r in client.get("/api/ports/probe", headers={"host": f"{PRIVATE}:8445"}).json()["listeners"]}
 

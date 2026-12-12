@@ -1,8 +1,9 @@
 """Refuse everyone but the PC itself while the settings file cannot be read.
 
-Unreadable settings load as defaults, and the default access token is empty,
-which switches the bearer check off. One gate in front of every HTTP route and
-WebSocket keeps that from opening the app to the network.
+Unreadable settings load as defaults, whose empty access token would leave
+remote callers only the bearer gate's generic refusal, and the page shell and
+webhooks would still answer. One gate in front of every HTTP route and
+WebSocket refuses them all and says why.
 """
 
 from __future__ import annotations

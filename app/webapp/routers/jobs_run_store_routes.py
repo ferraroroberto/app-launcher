@@ -13,7 +13,6 @@ from app.webapp.routers._helpers import known_run_dir, maybe_json
 from src import jobs as jobs_mod
 from src.middleware import (
     credential_accepted,
-    credential_required,
     is_pc_itself,
 )
 
@@ -65,23 +64,20 @@ async def stream_job_run(websocket: WebSocket, job_id: str, run_id: str) -> None
     # Starlette middleware never sees a WebSocket handshake, so the HTTP
     # choke point's gate is re-applied inline here. Go through the shared
     # helpers rather than keeping a local copy of the rule: `is_pc_itself`
-    # declines to treat an edge-forwarded request as the PC however its
-    # client address happens to resolve, and `credential_required` /
-    # `credential_accepted` honour both credential classes with the scope
-    # re-checked per request. Same credential leg `sessions.proxy_session_ws`
+    # declines to treat a proxy-forwarded request as the PC however its
+    # client address happens to resolve, and `credential_accepted` honours
+    # both credential classes with the scope re-checked per request; with
+    # no credential configured it accepts nothing, so remote access is off. Same credential leg `sessions.proxy_session_ws`
     # runs — that socket is terminal-grade and adds Tailscale + passkey legs
     # on top; this one is not, so the shape it owes is the HTTP choke point's.
     # The shared contract is pinned by tests/api/webapp/test_ws_gate_contract.py.
     if not is_pc_itself(client_host, websocket.headers):
-        if credential_required(cfg):
-            presented = websocket.query_params.get("token", "").strip()
-            if not credential_accepted(
-                cfg, presented, "GET", websocket.url.path
-            ):
-                await websocket.close(
-                    code=4401, reason="missing or invalid bearer token"
-                )
-                return
+        presented = websocket.query_params.get("token", "").strip()
+        if not credential_accepted(cfg, presented, "GET", websocket.url.path):
+            await websocket.close(
+                code=4401, reason="missing or invalid bearer token"
+            )
+            return
     run_dir = known_run_dir(job_id, run_id)
     if run_dir is None:
         await websocket.close(code=4404, reason="unknown job or run")

@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from src.auth.webauthn_gate import WebAuthnGate
 from src.middleware import trust
-from src.middleware.credentials import credential_accepted, credential_required
+from src.middleware.credentials import credential_accepted
 from src.middleware.routes import is_screen_path, terminal_guard_level
 
 
@@ -76,10 +76,10 @@ def ws_terminal_gate(
     The one gate for every WebSocket this strict — today
     ``sessions.proxy_session_ws`` and ``desktop_screen.screen_ws`` — in the
     same order as :func:`terminal_http_gate`'s HTTP siblings: the PC itself
-    (loopback with no edge header) bypasses; anything else must not have
+    (loopback with no proxy header) bypasses; anything else must not have
     come over the public edge, must be on the tailnet, must present a
-    credential when one is configured, and must hold a passkey terminal
-    token when the passkey gate is configured. WebSocket handshakes
+    credential (with none configured, none is accepted), and must hold a
+    passkey terminal token when the passkey gate is configured. WebSocket handshakes
     re-apply this inline because Starlette middleware never sees them.
 
     ``label`` names the service in the closed-socket reason text
@@ -93,10 +93,10 @@ def ws_terminal_gate(
         return 4403, f"{label} is Tailscale-only — blocked on the public tunnel"
     if not client_allowed(client_host, cfg, screen=label == "screen"):
         return 4403, f"{label} is Tailscale-only"
-    if credential_required(cfg):
-        presented = websocket.query_params.get("token", "").strip()
-        if not credential_accepted(cfg, presented, "GET", websocket.url.path):
-            return 4401, "missing or invalid bearer token"
+    # With no credential configured nothing is accepted: remote access is off.
+    presented = websocket.query_params.get("token", "").strip()
+    if not credential_accepted(cfg, presented, "GET", websocket.url.path):
+        return 4401, "missing or invalid bearer token"
     if WebAuthnGate.configured(cfg):
         gate: WebAuthnGate = websocket.app.state.webauthn_gate
         tt = websocket.query_params.get("tt", "").strip()

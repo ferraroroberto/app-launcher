@@ -23,9 +23,19 @@ from src.middleware.terminal_gate import terminal_http_gate
 # tray, so every delegate-token request is reviewable after the fact.
 auth_logger = logging.getLogger("launcher.auth")
 
+# Goes to remote callers, so it names no setting path or file.
+NO_CREDENTIAL_REFUSAL = (
+    "Remote access is off: no access token is set on the PC. "
+    "Generate one on the PC, then open the launcher with it."
+)
+
 
 class BearerTokenMiddleware(BaseHTTPMiddleware):
-    """Require Authorization: Bearer <token> on API endpoints (non-loopback only).
+    """Require Authorization: Bearer <token> from everyone but the PC itself.
+
+    Fails closed: with no credential configured, a caller that is not the PC
+    is refused rather than let through, because the webapp listens on every
+    interface.
 
     Two credential classes: the legacy ``auth_token`` (full
     access, unchanged) and minted ``api_tokens`` records — full-scope
@@ -64,20 +74,24 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
         if is_webhook_hook_path(path):
             return await call_next(request)
 
-        token = (getattr(cfg, "auth_token", "") or "").strip()
-        minted = getattr(cfg, "api_tokens", None) or []
-        # Auth is enforced when EITHER credential class is configured —
-        # a config with only minted tokens must not be an open gate.
-        # The accept rule below is the reporting form of
-        # `credential_accepted`, which the WS gate uses; changing one means
-        # changing both.
-        if not credential_required(cfg) or is_loopback:
+        if is_loopback:
             return await call_next(request)
 
         if path in AUTH_EXEMPT_EXACT or any(
             path.startswith(p) for p in AUTH_EXEMPT_PREFIXES
         ):
             return await call_next(request)
+
+        # Either credential class turns remote access on; neither means it
+        # is off, never open. The accept rule below is the reporting form of
+        # `credential_accepted`, which the WS gates use; changing one means
+        # changing both.
+        if not credential_required(cfg):
+            auth_logger.info(f"🔒 {client_host}: {request.method} {path} → 403, no access token set")
+            return JSONResponse(status_code=403, content={"detail": NO_CREDENTIAL_REFUSAL})
+
+        token = (getattr(cfg, "auth_token", "") or "").strip()
+        minted = getattr(cfg, "api_tokens", None) or []
 
         presented = presented_credential(request)
         if presented and token and constant_time_equals(presented, token):
