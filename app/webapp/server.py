@@ -715,6 +715,8 @@ def _budget_overrides(app: FastAPI):
 def _mount_routers(app: FastAPI) -> None:
     app.include_router(misc.router)
     app.include_router(auth.router)
+    # Settings › Security: the Password row's route.
+    app.include_router(auth.build_security_router(app))
     app.include_router(config.router)
     app.include_router(context_filter.router)
     app.include_router(fleet_scope.router)

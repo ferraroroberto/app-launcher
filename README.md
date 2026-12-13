@@ -138,6 +138,8 @@ Two layers. With no token configured, remote access is off: every caller but the
 
 ### Login password
 
+Set it from **Settings → Security → Password**: type it twice and save. Every sign-in from then on uses it, with no restart. The sheet needs a signed-in device (or this PC); a minted API token cannot set it. The terminal setter is the fallback, and both write the same hash:
+
 ```powershell
 .\.venv\Scripts\python.exe -m src.password set
 ```

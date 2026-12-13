@@ -209,6 +209,38 @@ surfaces:
       - wrong password, locked out after repeated failures, signed in
     why: the fleet's vendored sign-in; the app only calls it from the HTTP layer
 
+  - id: shared.security
+    area: settings
+    title: Security group
+    root: data-surface
+    reach:
+      - Settings › Security
+    holds:
+      - the Password row, reading Set, Not set (attention tone) or Unknown when it could not be read
+      - the Passkeys and API tokens rows
+    links:
+      - to: shared.set-password
+        via: Password
+      - to: settings.passkeys
+        via: Passkeys
+      - to: settings.tokens
+        via: API tokens
+    why: the fleet's vendored Security group
+
+  - id: shared.set-password
+    area: settings
+    title: Set password sheet
+    root: data-surface
+    reach:
+      - Settings › Security › Password
+    holds:
+      - New password and Confirm fields, one error line and Save
+    does:
+      - Save stores the new password; every later sign-in uses it
+    states:
+      - the two entries differ, saving, saved (Done), saved and waiting for a restart (Restart now, Later)
+    why: the fleet's vendored security-settings; this app never needs the restart
+
   - id: chrome.build-footer
     area: chrome
     title: Build readout
@@ -2316,8 +2348,9 @@ surfaces:
       - "Photo compression: Photos (Off, Light, Standard)"
       - "Dictation: Auto-stop (Off, 2 s, 3 s, 5 s)"
       - "Notifications: This device, one switch per kind and Quiet hours"
-      - "Connections: Telegram, Context filter, Fleet scope, Inspiration, API tokens"
-      - "This PC: Folders, Passkeys, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed and Prevent lock switches"
+      - "Connections: Telegram, Context filter, Fleet scope, Inspiration"
+      - "Security: the Password row (Set, Not set, or Unknown), Passkeys and API tokens"
+      - "This PC: Folders, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed and Prevent lock switches"
       - Voice, in a Remote Desktop session only
     does:
       - a row that shows a value opens its sheet; a switch saves when you tap anywhere on its row
@@ -2352,6 +2385,8 @@ surfaces:
         via: Fleet scope
       - to: settings.inspiration
         via: Inspiration
+      - to: shared.set-password
+        via: Password
       - to: settings.tokens
         via: API tokens
       - to: settings.folders
@@ -2714,7 +2749,7 @@ surfaces:
     title: API tokens sheet
     root: data-surface
     reach:
-      - Settings › Connections › API tokens
+      - Settings › Security › API tokens
     holds:
       - tokens that each run one job from a link, with a label and the job to bind, and a Create token button
       - the new token's value, shown once, with a Copy button
@@ -2759,7 +2794,7 @@ surfaces:
     title: Passkeys sheet
     root: data-surface
     reach:
-      - Settings › This PC › Passkeys
+      - Settings › Security › Passkeys
     holds:
       - Enroll this device, with the steps to open the enrollment window from the tray menu
       - the enrolled passkeys, each removable

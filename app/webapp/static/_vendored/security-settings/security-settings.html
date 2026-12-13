@@ -1,0 +1,18 @@
+<!-- Fleet Security group — markup skeleton (copy and adapt). Goes inside the
+     settings-group page body, in the same place in every app. Needs
+     settings-group/, modal/, button/, select-native/, icon-button/ and icons/
+     (i-lock, i-chevron-right, i-x) beside it. The Set password sheet has no
+     markup here: security-settings.js builds it. -->
+<h3 class="settings-group-label" id="settingsGroupSecurity">Security</h3>
+<section class="card settings-group" aria-labelledby="settingsGroupSecurity" data-surface="shared.security">
+
+  <!-- Value + chevron: the row opens the Set password sheet. -->
+  <button type="button" class="settings-row" id="securityPasswordRow" aria-haspopup="dialog" data-track="security.password">
+    <svg class="icon settings-row-icon" aria-hidden="true"><use href="#i-lock"></use></svg>
+    <span class="settings-row-label">Password</span>
+    <span class="settings-row-value" data-security-password-state></span>
+    <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-right"></use></svg>
+  </button>
+
+  <!-- The app's other security rows (remote access, tokens) follow here. -->
+</section>
