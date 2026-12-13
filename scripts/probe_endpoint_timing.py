@@ -43,6 +43,7 @@ def _percentile(values: List[float], pct: float) -> float:
 def probe(base: str, samples: int, interval_s: float) -> Dict[str, Dict[str, object]]:
     """Time each endpoint ``samples`` times; return per-endpoint stats."""
     results: Dict[str, Dict[str, object]] = {}
+    # security-exempt: times this launcher's own webapp, which serves a self-signed cert
     with httpx.Client(base_url=base, verify=False, timeout=60.0) as client:
         for path in ENDPOINTS:
             timings: List[float] = []

@@ -94,6 +94,7 @@ def run(base: str, count: int, interval_s: float, session: Optional[str],
     """Time every probe ``count`` times; a probe that cannot run is reported with why."""
     started = time.monotonic()
     results: Dict[str, Any] = {}
+    # security-exempt: times this launcher's own webapp, which serves a self-signed cert
     with httpx.Client(base_url=base, verify=False, timeout=60.0) as client:
         for name, path in (("board", "/api/board"), ("session-list", "/api/claude-code/sessions"),
                            ("git-status", "/api/claude-code/git-status")):

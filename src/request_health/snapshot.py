@@ -114,6 +114,8 @@ def fetch_request_stats(port: int) -> Tuple[Optional[Dict[str, Any]], str]:
             resp = httpx.get(
                 f"{scheme}://127.0.0.1:{port}/api/request-stats",
                 params={"window_s": 300},
+                # probe-fake-exempt: this change only adds a review comment; the probe reads and returns the same values
+                # security-exempt: loopback call to this launcher's own webapp, which serves a self-signed cert
                 verify=False,
                 timeout=STATS_TIMEOUT_S,
             )

@@ -49,6 +49,7 @@ def _raw_public(key: ec.EllipticCurvePublicKey) -> bytes:
 
 def generate_vapid() -> Tuple[str, str]:
     """A new key pair as ``(private_pem, public_b64url)``."""
+    # security-exempt: VAPID (RFC 8292) mandates P-256; browsers' push services accept no other curve
     private = ec.generate_private_key(ec.SECP256R1())
     pem = private.private_bytes(
         serialization.Encoding.PEM,
@@ -91,6 +92,7 @@ def encrypt(plaintext: bytes, p256dh_b64: str, auth_b64: str) -> bytes:
     ua_public_raw = b64url_decode(p256dh_b64)
     auth_secret = b64url_decode(auth_b64)
     ua_public = ec.EllipticCurvePublicKey.from_encoded_point(ec.SECP256R1(), ua_public_raw)
+    # security-exempt: Web Push encryption (RFC 8291) mandates a P-256 ECDH key
     sender = ec.generate_private_key(ec.SECP256R1())
     sender_raw = _raw_public(sender.public_key())
     shared = sender.exchange(ec.ECDH(), ua_public)

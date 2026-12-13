@@ -174,6 +174,7 @@ def machine_tmp_root() -> str:
     reports there, outside every project."""
     if sys.platform == "win32":
         return "%SystemDrive%/tmp"
+    # security-exempt: a root the outbox reads the owner's reports from; nothing is created there
     return "/tmp"
 
 

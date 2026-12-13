@@ -18,6 +18,7 @@ from src.launching.model_catalog import (
     available_values,
 )
 
+# security-exempt: the default LAN bind; every request through it passes BearerTokenMiddleware, which refuses an unauthenticated one
 DEFAULT_HOST = "0.0.0.0"
 DEFAULT_PORT = 8445
 # Loopback port the PTY session-host binds. Never network-reachable.

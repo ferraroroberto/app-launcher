@@ -34,6 +34,8 @@ UNKNOWN = "unknown"
 
 # The addresses a loopback probe reaches and that keep the webapp from binding 0.0.0.0. A listener
 # bound to one other address (Tailscale serving the same port on the tailnet) coexists with it.
+# probe-fake-exempt: this change only adds a review comment; the probe reads and returns the same values
+# security-exempt: addresses matched against a port scan, never bound
 _PROBE_ADDRESSES = frozenset({"0.0.0.0", "::", "127.0.0.1", "::1"})
 
 

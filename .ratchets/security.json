@@ -1,28 +1,4 @@
 {
   "version": 1,
-  "entries": [
-    {"key": "ruff:S104:app/cli/commands/webapp_cmd.py:6e4d93a7a0ed", "file": "app/cli/commands/webapp_cmd.py"},
-    {"key": "ruff:S104:app/webapp/manager.py:07f974d97ff3", "file": "app/webapp/manager.py"},
-    {"key": "ruff:S104:app/webapp/manager.py:25f1e135c7c6", "file": "app/webapp/manager.py"},
-    {"key": "ruff:S104:app/webapp/manager.py:3348acc42d74", "file": "app/webapp/manager.py"},
-    {"key": "ruff:S104:app/webapp/manager.py:4060270259a6", "file": "app/webapp/manager.py"},
-    {"key": "ruff:S104:app/webapp/manager.py:5e85ebab2aba", "file": "app/webapp/manager.py"},
-    {"key": "ruff:S104:src/diagnostics.py:3faf9675cf2e", "file": "src/diagnostics.py"},
-    {"key": "ruff:S104:src/launching/process_checkout.py:4aecd5e582e5", "file": "src/launching/process_checkout.py"},
-    {"key": "ruff:S104:src/session_view/links.py:cb230404b2f8", "file": "src/session_view/links.py"},
-    {"key": "ruff:S104:src/webapp_settings/values.py:8c5c3aca9696", "file": "src/webapp_settings/values.py"},
-    {"key": "ruff:S108:src/session_view/file_peek.py:3136be78eb91", "file": "src/session_view/file_peek.py"},
-    {"key": "ruff:S323:src/diagnostics.py:8cf40f1f9a78", "file": "src/diagnostics.py"},
-    {"key": "ruff:S501:app/webapp/routers/voice_ocr_tts.py:a3b9d19c8a0e", "file": "app/webapp/routers/voice_ocr_tts.py"},
-    {"key": "ruff:S501:scripts/bench_requests.py:cedaf2173028", "file": "scripts/bench_requests.py"},
-    {"key": "ruff:S501:scripts/probe_endpoint_timing.py:cedaf2173028", "file": "scripts/probe_endpoint_timing.py"},
-    {"key": "ruff:S501:src/request_health/snapshot.py:534154d6f718", "file": "src/request_health/snapshot.py"},
-    {"key": "semgrep:python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size:src/web_push/crypto.py:78904d2c1cf3", "file": "src/web_push/crypto.py"},
-    {"key": "semgrep:python.cryptography.security.insufficient-ec-key-size.insufficient-ec-key-size:src/web_push/crypto.py:dba97fe83143", "file": "src/web_push/crypto.py"},
-    {"key": "semgrep:python.lang.security.audit.dangerous-subprocess-use-tainted-env-args.dangerous-subprocess-use-tainted-env-args:src/process_restart.py:4a76543f2f6d", "file": "src/process_restart.py"},
-    {"key": "semgrep:python.lang.security.audit.insecure-transport.requests.request-session-with-http.request-session-with-http:src/clients/_loopback_http.py:cb236368847e", "file": "src/clients/_loopback_http.py"},
-    {"key": "semgrep:python.lang.security.audit.logging.logger-credential-leak.python-logger-credential-disclosure:src/progress/tokens.py:4244c1cecb13", "file": "src/progress/tokens.py"},
-    {"key": "semgrep:python.lang.security.unverified-ssl-context.unverified-ssl-context:src/diagnostics.py:8cf40f1f9a78", "file": "src/diagnostics.py"},
-    {"key": "semgrep:sql-built-from-values:src/jobs/index.py:dace16f7e3f7", "file": "src/jobs/index.py"}
-  ]
+  "entries": []
 }

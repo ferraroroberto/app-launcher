@@ -59,6 +59,7 @@ def _note(failing: bool, reason: str = "") -> None:
     """One breadcrumb per change of state, not one per poll."""
     global _failing
     if failing and not _failing:
+        # security-exempt: "tokens" are LLM usage counts and reason is a fetch error, no credential
         logger.warning("⚠️ progress tokens: hub history unavailable: %s", reason)
     elif _failing and not failing:
         logger.info("✅ progress tokens: hub history readable again")
