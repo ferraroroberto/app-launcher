@@ -59,7 +59,7 @@ export function renderHubUrl(body, overFocus) {
   const url = (body && body.llm_hub_url) || '';
   const inUse = (body && body.llm_hub_in_use) || { url: '', source: 'unknown', reason: '' };
   document.querySelectorAll('[data-settings-value="hub"]').forEach(function (el) {
-    el.textContent = summary(inUse);
+    el.textContent = el.title = summary(inUse);
   });
   const source = document.getElementById('llmHubSource');
   if (source) source.textContent = inUseText(inUse);

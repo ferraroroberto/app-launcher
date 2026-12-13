@@ -183,10 +183,11 @@ const AGENT_SUMMARY = {
 };
 
 // `tone` (optional) colours an exception, e.g. 'attention'; a plain value
-// clears it.
+// clears it. The row ellipsizes a long value, so the title carries it whole.
 function setValue(key, text, tone) {
   document.querySelectorAll('[data-settings-value="' + key + '"]').forEach(function (el) {
     el.textContent = text;
+    el.title = text;
     if (tone) el.dataset.tone = tone;
     else delete el.dataset.tone;
   });
