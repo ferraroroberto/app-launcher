@@ -76,7 +76,7 @@ A value + chevron row opens a detail sheet: the vendored modal with `settings-sh
 </dialog>
 ```
 
-The sheet always fits the visible screen (a `dvh` cap less both safe-area insets), its title and close stay pinned at the top, only `.settings-sheet-body` scrolls, and the Done footer stays pinned at the bottom with the home-indicator inset under it. Every sheet has the footer; a read-only sheet's footer holds Done alone.
+The sheet always fits the visible screen (a `dvh` cap less both safe-area insets), its title and close stay pinned at the top, only `.settings-sheet-body` scrolls, and the Done footer stays pinned at the bottom with the home-indicator inset under it. Every sheet has the footer; a read-only sheet's footer holds Done alone. The body pads its own top and bottom (`--space-sm` under the header's margin, `--space-md` above the footer), so its first and last child, a lone `+ New` button included, clear both edges by the spacing step; an app's e2e test proves it with `assert_clearances` from the vendored `_geometry.py`.
 
 ## Adopting over an `overline` Settings pane
 

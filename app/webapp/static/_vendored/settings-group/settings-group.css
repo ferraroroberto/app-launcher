@@ -343,7 +343,10 @@ dialog.detail-dialog.settings-sheet[open] { display: flex; flex-direction: colum
   flex: 1 1 auto;
   min-height: 0;
   margin: 0 -18px;   /* the card's padding, so the scrollbar sits on its edge */
-  padding: 0 18px;
+  /* The footer drops the modal's 14px top margin, so the body's own bottom
+     padding is what keeps a last control off the footer's divider; the top
+     adds to the header's 10px margin so the first child clears it too. */
+  padding: var(--space-sm) 18px var(--space-md);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
