@@ -20,7 +20,12 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.fixtures.ui import close_settings, close_settings_sheets, open_settings_sheet, open_tab
+from tests.e2e.fixtures.ui import (
+    close_settings,
+    close_settings_sheets,
+    open_settings_sheet,
+    open_tab,
+)
 from tests.e2e.fixtures.waits import boot_retrying_static_failure, stable_eval
 
 pytestmark = pytest.mark.smoke

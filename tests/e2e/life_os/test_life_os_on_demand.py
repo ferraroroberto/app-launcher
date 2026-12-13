@@ -16,8 +16,8 @@ import re
 
 import pytest
 from playwright.sync_api import Page, expect
-from tests.e2e.fixtures.ui import close_settings
 
+from tests.e2e.fixtures.ui import close_settings
 from tests.e2e.life_os._support import _FAKE_SKILLS
 
 pytestmark = pytest.mark.smoke
