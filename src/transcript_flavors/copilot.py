@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
+from src.session_view import copilot_ask
 from src.transcript_flavors import _shared
 from src.transcript_flavors._shared import (
     NO_CAP,
@@ -166,19 +167,37 @@ def copilot_entries(lines: List[Line], *, uncapped: bool = False) -> List[Entry]
     user_cap = NO_CAP if uncapped else _shared.USER_TEXT_CAP
     entries: List[Entry] = []
     open_calls: Dict[str, Entry] = {}
+    # ask_user answers by call id, recorded just before the call completes.
+    answers: Dict[str, Dict[str, str]] = {}
     for offset, raw in lines:
         obj = _loads(raw)
         if obj is None:
             continue
         data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
-        _copilot_event(entries, open_calls, obj.get("type"), data, offset, obj.get("timestamp"),
-                       assistant_cap, user_cap)
+        _copilot_event(entries, open_calls, answers, obj.get("type"), data, offset,
+                       obj.get("timestamp"), assistant_cap, user_cap)
     return entries
 
 
+def _ask_card(entry: Entry, data: Dict[str, Any]) -> None:
+    """Give an ``ask_user`` call the Chat pane's question card: its questions
+    and the id the answer route checks against. A sub-agent's question is not
+    the session's, and a form the card can't draw keeps the generic row."""
+    if entry["name"] != copilot_ask.TOOL_NAME or data.get("parentToolCallId"):
+        return
+    form = copilot_ask.form_from_arguments(data.get("arguments"))
+    questions = copilot_ask.questions_for_card(form)
+    if not questions or not data.get("toolCallId"):
+        return
+    entry["questions"] = questions
+    entry["call_id"] = str(data["toolCallId"])
+    if len(form.fields) > 1 and form.message:
+        entry["ask_message"] = form.message
+
+
 def _copilot_event(
-    entries: List[Entry], open_calls: Dict[str, Entry], kind: Any, data: Dict[str, Any],
-    offset: int, ts: Any, assistant_cap: int, user_cap: int,
+    entries: List[Entry], open_calls: Dict[str, Entry], answers: Dict[str, Dict[str, str]],
+    kind: Any, data: Dict[str, Any], offset: int, ts: Any, assistant_cap: int, user_cap: int,
 ) -> None:
     """Append what one event contributes; plumbing events add nothing."""
     if kind == "user.message":
@@ -208,16 +227,27 @@ def _copilot_event(
             summary=_tool_summary(data.get("arguments")),
             result=None, result_truncated=False, sidechain=False,
         ), _tool_action(str(data.get("toolName") or ""), data.get("arguments")), _tool_description(data.get("arguments")))
+        _ask_card(entry, data)
         entries.append(entry)
         if call_id:
             open_calls[call_id] = entry
         return
 
+    if kind == "human_response.recorded":
+        recorded = copilot_ask.response_answers(data)
+        if recorded is not None:
+            answers[recorded[0]] = recorded[1]
+        return
+
     if kind == "tool.execution_complete":
         text, failed = _copilot_outcome(data)
+        # A declined or cancelled question carries no answers, so its card
+        # reads as dismissed.
+        given = answers.pop(str(data.get("toolCallId") or ""), None)
+        decision = {"answers": given} if given is not None and copilot_ask.accepted(data) else None
         _attach_result(
             entries, open_calls, data.get("toolCallId"),
-            text, offset, ts, False, error=failed,
+            text, offset, ts, False, error=failed, decision=decision,
         )
         return
 

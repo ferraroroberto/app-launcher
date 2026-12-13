@@ -7,12 +7,14 @@ nothing with the transcript pager but the session lookup
 (``session_transcript.resolve_source``, used by ``/answer``).
 
 ``POST /api/claude-code/sessions/{sid}/answer`` answers the session's
-pending ``AskUserQuestion`` (or Antigravity's ``ask_question``) from the
-Chat pane's question card:
+pending ``AskUserQuestion`` (or Antigravity's ``ask_question``, or Copilot's
+``ask_user``) from the Chat pane's question card:
 re-checks at send time that the call is still the one waiting, turns the
 pick into the picker's own keystrokes (``src.ask_user_question``) and types
 them — raw, one key per write — over the PTY socket, or one console-input
-call per key for a detached session. Same gate as ``/input``; its own
+call per key for a detached session. Copilot's form takes no fixed keys, so
+it is answered off the terminal's screen, field by field
+(``session_answer_copilot``). Same gate as ``/input``; its own
 ``_TERMINAL_GUARD_RULES`` row.
 
 ``GET .../plan-picker`` and ``POST .../plan-answer`` answer Claude Code's
@@ -42,6 +44,7 @@ from websockets.exceptions import InvalidHandshake, WebSocketException
 
 from app.webapp.hot_poll import BuildSteps, run_on_session_files, session_poll
 from app.webapp.route_pools import SESSION_FILES, SESSION_HOST, run_on
+from app.webapp.routers import session_answer_copilot
 from app.webapp.routers._helpers import audit_off_loop, maybe_json
 from app.webapp.routers.board_spawn import SESSION_HOST_UNREACHABLE, read_live_sessions
 from app.webapp.routers.session_transcript import resolve_source
@@ -52,7 +55,7 @@ from src.board.transcript import (
     pending_decision_call,
 )
 from src.clients import session as session_client
-from src.session_view import agy_question, plan_picker, resume_picker
+from src.session_view import agy_question, copilot_ask, plan_picker, resume_picker
 from src.session_view.statusline_context import last_painted_percent, read_footer
 from src.webapp_config import WebappConfig
 
@@ -136,12 +139,15 @@ async def _type_into_console(port: int, sid: str, keys: List[Tuple[str, bool]]) 
 
 @router.post("/api/claude-code/sessions/{sid}/answer")
 async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
-    """Answer the session's pending ``AskUserQuestion`` or ``ask_question``.
+    """Answer the session's pending ``AskUserQuestion``, ``ask_question`` or
+    ``ask_user``.
 
     Body: ``{"tool_use_id": str, "answers": [...]}`` — one answer per
     question, shapes in :func:`src.ask_user_question.answer_keystrokes`
-    (Claude) and :func:`src.session_view.agy_question.answer_keystrokes`
-    (Antigravity, which also takes ``{"skip": true}``).
+    (Claude), :func:`src.session_view.agy_question.answer_keystrokes`
+    (Antigravity, which also takes ``{"skip": true}``) and
+    :func:`src.session_view.copilot_ask.targets` (Copilot, whose answer
+    :mod:`app.webapp.routers.session_answer_copilot` types).
 
     Checked **at send time**, not trusted from the card: the call named must
     be the newest decision call still unresolved in the transcript
@@ -165,17 +171,23 @@ async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
     _refuse_if_host_unreachable(reason)
     if reason == "session_not_found":
         raise HTTPException(status_code=409, detail="This session is no longer running")
+    copilot = flavor == "copilot"
     keys_for = _ANSWER_KEYS.get(flavor or "")
-    if keys_for is None or session is None:
-        # Only Claude Code and Antigravity have the tool; any other reason
-        # means there is no transcript to check against, which must stop the
-        # send all the same.
+    if (keys_for is None and not copilot) or session is None:
+        # Only Claude Code, Antigravity and Copilot have the tool; any other
+        # reason means there is no transcript to check against, which must
+        # stop the send all the same.
         raise HTTPException(status_code=409, detail=_NOT_WAITING)
-    tool_name, build_keys = keys_for
+    tool_name = copilot_ask.TOOL_NAME if copilot else keys_for[0]
     pending = await run_on(SESSION_FILES, pending_decision_call, path)
     if not pending or pending["name"] != tool_name or pending["id"] != call_id:
         logger.info("ℹ️ answer %s refused: question ...%s is not the pending one", sid[:8], call_id[-8:])
         raise HTTPException(status_code=409, detail=_NOT_WAITING)
+    if copilot:
+        return await session_answer_copilot.answer(
+            cfg, session, path, pending, body.get("answers"), _type_into_pty, _PartialAnswer,
+        )
+    build_keys = keys_for[1]
     try:
         keys = build_keys(pending["input"].get("questions"), body.get("answers"))
     except ValueError as exc:

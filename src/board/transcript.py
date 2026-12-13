@@ -44,7 +44,7 @@ from src.board.dispatch_ids import (
     _notified_bash_dispatch_ids,
 )
 from src.board.state import parse_iso, utc_now
-from src.session_view import agy_question
+from src.session_view import agy_question, copilot_ask
 from src.session_view.model_switch import set_model_id
 
 logger = logging.getLogger(__name__)
@@ -827,8 +827,10 @@ def pending_decision_in(tail: _ExchangeTail) -> Optional[Dict[str, Any]]:
         if name in _PENDING_DECISION_TOOL_NAMES and block["id"] not in completed:
             raw = block.get("input")
             return {"id": block["id"], "name": name, "input": raw if isinstance(raw, dict) else {}}
-    # An Antigravity log has no Claude lines, and a Claude one no agy steps.
-    return agy_question.pending_call(tail.objects())
+    # An Antigravity log has no Claude lines, a Claude one no agy steps, and
+    # neither holds Copilot events.
+    objects = tail.objects()
+    return agy_question.pending_call(objects) or copilot_ask.pending_call(objects)
 
 
 def lift_agy_question(status: str, tail: _ExchangeTail, agent: Any) -> str:

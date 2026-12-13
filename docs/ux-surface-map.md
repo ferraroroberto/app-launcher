@@ -860,12 +860,13 @@ flowchart LR
 ### `chat.question-card` Agent question card
 
 - **Root:** `data-surface`
-- **Reach:** the agent called AskUserQuestion (Claude Code) or ask_question (Antigravity)
+- **Reach:** the agent called AskUserQuestion (Claude Code), ask_question (Antigravity) or ask_user (Copilot CLI)
 - **Holds:**
   - the question with its numbered options and a typed answer field
   - a Recommended tag on the option the agent recommends
   - a Skip button on each Antigravity question
   - a Submit answers button for a multi-choice or several-question call
+  - a Copilot form's message above its fields, one question per field; a text or number field has only the typed answer field
 - **Does:**
   - tapping an option answers a single-choice question at once
   - Skip passes over a question; on a lone single-choice question it sends at once

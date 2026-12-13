@@ -197,6 +197,10 @@ def stop(port: int, session_id: str, mode: str = "quit") -> Dict[str, Any]:
     )
 
 
+def resize(port: int, session_id: str, rows: int, cols: int) -> Dict[str, Any]:
+    return _request("POST", port, f"/sessions/{session_id}/resize", json={"rows": rows, "cols": cols})
+
+
 def rename(port: int, session_id: str, title: str) -> Dict[str, Any]:
     """Set (empty ``title`` clears) a manual title override."""
     return _request(
