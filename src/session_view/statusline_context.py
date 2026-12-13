@@ -1,4 +1,7 @@
-"""A Claude session's context-window use, read off its terminal's footer.
+"""A session's context-window use, read off its terminal's footer.
+
+Claude and Antigravity (``agy``) each paint it in their own way; both are
+read here.
 
 Nothing Claude Code writes to disk states how full a session's context
 window is: the transcript's ``message.usage`` counts tokens but never names
@@ -27,6 +30,17 @@ shows one: it is rendered from the capture's last 96 KB, and a long turn
 fills that with spinner repaints that never redraw the unchanged footer
 (probed: the last footer paint sat 545 KB back). :func:`last_painted_percent`
 reads it from the raw capture instead.
+
+Antigravity paints its own figure on the divider under the prompt once its
+``usageIndicators`` setting holds ``"context"`` (the launcher passes that per
+session through ``--settings``, ``src.launching.flags``)::
+
+    ──────────────────────────────── ctx 5% ──
+
+agy computes it against its auto-compaction ceiling (``agy changelog``
+1.5.30). agy is a differential full-screen TUI whose rendered tail wraps
+that row unreliably, so :func:`last_agy_percent` reads the last paint from
+the raw capture instead, at every width: probed at 120 and 46 columns.
 
 Pure: the caller renders the screen (``src.session_view.plan_picker.screen_lines``)
 and reads the capture (``plan_picker.read_capture_tail``).
@@ -63,4 +77,16 @@ def read_footer(lines: List[str]) -> Tuple[bool, Optional[int]]:
 def last_painted_percent(raw: str) -> Optional[int]:
     """The last ``NN%c`` the statusline painted anywhere in ``raw`` PTY output."""
     painted = _PAINT_RE.findall(raw)
+    return int(painted[-1]) if painted else None
+
+
+# agy's divider figure as painted: a colour escape before " ctx ", another
+# before the number. The escapes are what tell the divider from "ctx 5%"
+# quoted in a reply.
+_AGY_PAINT_RE = re.compile(r"\x1b\[[0-9;]*m ctx \x1b\[[0-9;]*m(\d{1,3})%")
+
+
+def last_agy_percent(raw: str) -> Optional[int]:
+    """The last ``ctx NN%`` agy painted on its divider in ``raw`` PTY output."""
+    painted = _AGY_PAINT_RE.findall(raw)
     return int(painted[-1]) if painted else None

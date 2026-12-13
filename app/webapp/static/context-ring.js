@@ -3,11 +3,12 @@
  * How full the open session's context window is, as a ring whose border
  * fills with the percentage, with the number beside it, just before the
  * Terminal ⇄ Chat toggle. A tap toasts the same in words. The value is the
- * one Claude Code itself reports: the server reads the fleet statusline's
- * `NN%c` off the session's terminal (GET
- * /api/claude-code/sessions/{sid}/context).
+ * one the agent itself reports, read off the session's terminal (GET
+ * /api/claude-code/sessions/{sid}/context): the fleet statusline's `NN%c`
+ * for Claude Code, the prompt divider's `ctx NN%` for Antigravity.
  *
- * Every Claude session has the ring, always: a missing one says nothing.
+ * Every Claude and Antigravity session has the ring, always: a missing one
+ * says nothing.
  * An unknown value is an empty muted ring labelled "–" (never 0%), with the
  * reason in its title; a figure that can't be re-read right now stays, marked
  * stale. A detached session has no screen to read and is never asked.
@@ -36,6 +37,7 @@ const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 const UNKNOWN_WHY = {
   not_reported: 'not reported yet (new session or just compacted)',
   not_showing: 'no statusline on screen',
+  no_indicator: 'agy does not report context use in this session (started before the launcher turned its indicator on)',
   detached: 'a detached session has no screen to read',
   no_screen: 'the terminal screen can’t be read',
   session_not_found: 'the session is no longer running',
@@ -58,9 +60,11 @@ function viewSession() {
   return (state.sessions || []).find(function (x) { return x.session_id === sid; }) || v.session;
 }
 
-// Only Claude Code reports a context percentage to its statusline.
+// The agents that paint a context percentage the server can read.
+const RING_AGENTS = ['claude', 'antigravity'];
+
 function ringAllowed(s) {
-  return !!s && String(s.agent || 'claude').toLowerCase() === 'claude';
+  return !!s && RING_AGENTS.includes(String(s.agent || 'claude').toLowerCase());
 }
 
 function render(percent, stale, reason) {
