@@ -143,7 +143,7 @@ $ratchetStages = @(
        NotConfirmed = "git was unusable or a file could not be read"
        Failed = "the test-to-code ratio is above .fleet.toml [test_weight] ratio_ceiling, or the table is malformed." }
     # Duplicate blocks (jscpd via npx) and unused imports/variables (ruff).
-    @{ Name = "static"; Argv = @("scripts/static_ratchet.py")
+    @{ Name = "static"; Argv = @("scripts/static_ratchet_run.py")
        NotConfirmed = "a detector could not run: Node/npx or ruff missing, or output unparseable"
        Failed = "a new duplicate block or unused import/variable, or a baseline problem; see .ratchets/static.json." }
     # README size and history markers (issue references, dated and changelog headings).
