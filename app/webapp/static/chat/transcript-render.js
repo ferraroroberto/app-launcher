@@ -522,7 +522,9 @@ export function appendEntries(container, entries, opts) {
       addPart(turn, renderSentFiles(e, opts.session));
     } else {
       const last = turn._trParts.lastElementChild;
-      if (last && last.classList.contains('tr-run') && (!opts.pending || ownRuns.has(last))) {
+      // A `step_head` entry (an Antigravity thought) opens the harness's own
+      // next step, so it starts a step line rather than joining the last one.
+      if (last && last.classList.contains('tr-run') && !e.step_head && (!opts.pending || ownRuns.has(last))) {
         last.querySelector('.tr-step-items').appendChild(renderItem(e, opts));
         last._trRun.push(e);
       } else {
