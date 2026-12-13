@@ -20,7 +20,11 @@ from typing import Any, Dict, List
 import pytest
 
 from src.session_view import plan_picker as pp
-from src.session_view.statusline_context import last_agy_percent, last_painted_percent, read_footer
+from src.session_view.statusline_context import (
+    last_agy_percent,
+    last_painted_percent,
+    read_footer,
+)
 
 RULE = "\u2500" * 40
 DASH = "\u254c" * 40
