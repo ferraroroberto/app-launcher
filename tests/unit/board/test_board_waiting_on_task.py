@@ -144,14 +144,14 @@ def _agy_reply(text: str) -> str:
     }) + "\n"
 
 
-def _agy_status(tmp_path: Path, content: str, *, minutes: int = 10) -> str:
+def _agy_status(tmp_path: Path, content: str, *, minutes: int = 10, active_repos=frozenset({"y"})) -> str:
     row = _state_row(
         "E:/x/y", status="needs-you", updated_min_ago=minutes,
         agent="antigravity", launcher_session_id="aaa",
     )
     row["transcript_path"] = _transcript_file(tmp_path, NOW - timedelta(minutes=minutes), content)
     live = _live("aaa", "E:/x/y", 90, agent="antigravity")
-    return board.merge_sessions([live], {"t": row}, now=NOW, active_issue_repos={"y"})[0]["status"]
+    return board.merge_sessions([live], {"t": row}, now=NOW, active_issue_repos=active_repos)[0]["status"]
 
 
 def test_agy_turn_ended_on_a_running_task_is_waiting_on_task(tmp_path: Path):
@@ -173,7 +173,7 @@ def test_agy_finished_or_canceled_task_returns_to_the_normal_status(tmp_path: Pa
 
 
 def test_agy_timer_ends_when_it_fires_or_is_cancelled(tmp_path: Path):
-    timer = _agy_launch(description="Timer: 5s, Prompt: Check the gate")
+    timer = _agy_launch(description="Timer: 1h 15m, Prompt: Check the gate")
     assert _agy_status(tmp_path, timer + _agy_reply("Waiting.")) == "waiting-on-task"
     for end in ("Check the gate", "Your scheduled timer was cancelled because you received another message."):
         assert _agy_status(tmp_path, timer + _agy_message(end) + _agy_reply("Done.")) == "awaiting-input"
@@ -191,3 +191,21 @@ def test_agy_unreadable_tail_or_a_sub_agent_message_keeps_today_status(tmp_path:
     assert _agy_status(tmp_path, "not json at all\n") == "awaiting-input"
     from_parent = _agy_message("Audit these files", task="conv-parent") + _agy_reply("Done.")
     assert _agy_status(tmp_path, from_parent) == "awaiting-input"
+
+
+def test_agy_timer_past_its_own_length_is_over_even_with_no_fire_message(tmp_path: Path):
+    # A timer that never logged firing (its wake was overtaken) cannot still be
+    # running hours past its length: the finished turn reads finished, not stalled.
+    timer = _agy_launch(NOW - timedelta(hours=6), description="Timer: 20m, Prompt: Check the run")
+    finished = timer + _agy_reply("All done.")
+    assert _agy_status(tmp_path, finished, minutes=300, active_repos=frozenset()) == "idle-finished"
+    # A log ending on a tool step is no proof of a clean stop.
+    unproven = timer + _agy_tool_result("Command exited with code 0.")
+    assert _agy_status(tmp_path, unproven, minutes=300, active_repos=frozenset()) == "awaiting-input"
+
+
+def test_agy_timer_within_its_length_or_of_unreadable_length_is_still_waiting(tmp_path: Path):
+    within = _agy_launch(NOW - timedelta(minutes=50), description="Timer: 1h 15m, Prompt: Check the run")
+    assert _agy_status(tmp_path, within + _agy_reply("Waiting."), minutes=50) == "stalled"
+    unreadable = _agy_launch(NOW - timedelta(hours=6), description="Timer: soon, Prompt: Check the run")
+    assert _agy_status(tmp_path, unreadable + _agy_reply("Waiting."), minutes=300) == "waiting-on-task"
