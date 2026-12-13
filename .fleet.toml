@@ -39,6 +39,9 @@ depends_on = ["local-llm-hub", "voice-transcriber", "photo-ocr", "task-os", "lif
 extra_junctions = ["webapp/certificates"]
 
 [vendored]
+security_ratchet = { src = "scripts/ratchets/security_ratchet.py", sha = "b7faf613f8203f45b02579aa2250c144dbd4e936", dest = "scripts/security_ratchet.py" }
+security_rules = { src = "scripts/ratchets/security_rules.yaml", sha = "b7faf613f8203f45b02579aa2250c144dbd4e936", dest = "scripts/security_rules.yaml" }
+security_ratchet_doc = { src = "docs/security-ratchet.md", sha = "b7faf613f8203f45b02579aa2250c144dbd4e936", dest = "docs/security-ratchet.md" }
 design_lint_ratchet = { src = "scripts/ratchets/design_lint_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/design_lint_ratchet.py" }
 design_lint_ratchet_doc = { src = "docs/design-lint-ratchet.md", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "docs/design-lint-ratchet.md" }
 start_here_ratchet = { src = "scripts/ratchets/start_here_ratchet.py", sha = "94b65feb26562e2571acd21bd778f355544c9e9b", dest = "scripts/start_here_ratchet.py" }
@@ -1893,3 +1896,16 @@ enabled = true
 # Mechanism: project-scaffolding docs/listing-shuffle.md.
 [listing_shuffle]
 enabled = true
+
+# ---------------------------------------------------------------------------
+# Security ratchet. scripts/security_ratchet.py runs maintained scanners (ruff's
+# bandit codes, Semgrep with the registry packs and scripts/security_rules.yaml,
+# pip-audit), keys their findings into one list and fails on a new High finding
+# or a new finding in a file the change touches, beyond .ratchets/security.json.
+# A listed tool that is not installed is exit 3 (not run), never a pass. semgrep
+# and pip-audit are isolated tools on PATH, not packages of this venv.
+# Mechanism + limits: docs/security-ratchet.md.
+[security_ratchet]
+enabled  = true
+baseline = ".ratchets/security.json"
+tools    = ["ruff", "semgrep", "pip-audit"]
