@@ -33,7 +33,7 @@ from typing import AbstractSet, Any, Dict, List, Optional, Tuple
 
 from src._log_once import log_once
 from src.board import card_status as cs
-from src.board.agy_tasks import outstanding_agy_task_stamps
+from src.board.agy_tasks import agy_turn_ended_clean, outstanding_agy_task_stamps
 from src.board.dispatch_ids import (
     _launched_background_ids,
     _launched_bash_dispatch_ids,
@@ -534,7 +534,7 @@ def _transcript_overlay(
         if activity is not None and activity - updated > _RESUME_EPSILON:
             return cs.WORKING, activity
     pending_since = _pending_background_dispatch_launched_at(
-        tail if tail is not None else _ExchangeTail(transcript)
+        tail if tail is not None else _ExchangeTail(transcript), now,
     )
     if pending_since is not None:
         if (
@@ -550,7 +550,9 @@ def _transcript_overlay(
 
 
 
-def _outstanding_dispatch_stamps(tail: _ExchangeTail) -> Tuple[List[Optional[datetime]], Optional[int]]:
+def _outstanding_dispatch_stamps(
+    tail: _ExchangeTail, now: Optional[datetime] = None,
+) -> Tuple[List[Optional[datetime]], Optional[int]]:
     """Launch stamps of every dispatch the tail never saw end, plus the last
     ``turn_duration`` line's ``pendingBackgroundAgentCount``.
 
@@ -623,11 +625,13 @@ def _outstanding_dispatch_stamps(tail: _ExchangeTail) -> Tuple[List[Optional[dat
         stamp for tid, stamp in bash_launched.items() if tid not in bash_completed
     ] + [
         stamp for tid, stamp in monitors.items() if tid not in monitors_ended
-    ] + outstanding_agy_task_stamps(tail.objects())
+    ] + outstanding_agy_task_stamps(tail.objects(), now)
     return outstanding_stamps, last_turn_pending_agent_count
 
 
-def _pending_background_dispatch_launched_at(tail: _ExchangeTail) -> Optional[datetime]:
+def _pending_background_dispatch_launched_at(
+    tail: _ExchangeTail, now: Optional[datetime] = None,
+) -> Optional[datetime]:
     """The earliest still-outstanding background dispatch's own launch
     timestamp, or ``None`` if nothing is pending (the ``stalled`` status
     needs *how long* a dispatch has been outstanding, not just whether one
@@ -666,7 +670,8 @@ def _pending_background_dispatch_launched_at(tail: _ExchangeTail) -> Optional[da
 
     An Antigravity task is a fourth, keyed on the task id its log names
     (:func:`src.board.agy_tasks.outstanding_agy_task_stamps`); the Claude
-    schemes find nothing in that log, nor it in Claude's.
+    schemes find nothing in that log, nor it in Claude's. ``now`` lets that
+    scheme end a timer past its own length.
 
     Reads :data:`_EXCHANGE_TAIL_BYTES` rather than the smaller
     ``_ACTIVITY_TAIL_BYTES``: a launch line can sit well behind one
@@ -688,7 +693,7 @@ def _pending_background_dispatch_launched_at(tail: _ExchangeTail) -> Optional[da
 
     Any failure degrades to "nothing pending" — callers keep the hook status.
     """
-    outstanding_stamps, last_turn_pending_agent_count = _outstanding_dispatch_stamps(tail)
+    outstanding_stamps, last_turn_pending_agent_count = _outstanding_dispatch_stamps(tail, now)
     if not outstanding_stamps:
         if last_turn_pending_agent_count:
             return _UNKNOWN_LAUNCH_STAMP
@@ -776,12 +781,14 @@ def _pending_tool_use_names(tail: _ExchangeTail) -> Optional["set[str]"]:
     — empty set when the tail was read and genuinely has nothing
     pending; ``None`` when there was no usable signal at all (no path,
     missing file, or an unparseable tail) — the caller must not conflate the
-    two."""
+    two. An Antigravity log has no such lines: its clean stop
+    (:func:`src.board.agy_tasks.agy_turn_ended_clean`) reads as nothing
+    pending, anything else as no usable signal."""
     if not tail.path:
         return None
     launched, completed, saw_message = _tail_tool_use_pairs(tail)
     if not saw_message:
-        return None
+        return set() if agy_turn_ended_clean(tail.objects()) else None
     return {name for tid, name in launched.items() if tid not in completed}
 
 

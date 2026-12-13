@@ -74,7 +74,7 @@ def _one_card(setattr_: Callable[..., None], *, kind: str, raw: str, title: str,
     setattr_(board_transcript, "_transcript_mtime", lambda _p: mtime)
     setattr_(board_transcript, "_last_activity", lambda _p: activity)
     setattr_(board_transcript, "_pending_background_dispatch_launched_at",
-             lambda _t: _DISPATCHES[dispatch])
+             lambda _t, _now=None: _DISPATCHES[dispatch])
     setattr_(board_transcript, "_pending_tool_use_names", lambda _t: _TOOLS[tools])
     setattr_(board_sessions, "_plan_picker_on_screen", lambda _s: _SCREENS[screen])
     setattr_(board_sessions, "_external_row_liveness", lambda *_a, **_k: (True, "golden"))
