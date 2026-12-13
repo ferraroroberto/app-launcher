@@ -493,3 +493,36 @@ def test_looks_fine_is_remembered_and_only_on_a_doubt(webapp_client, _bypass_gat
 def test_looks_fine_is_a_passkey_route():
     from src import middleware
     assert middleware._terminal_guard_level("/api/board/proof/demo-app/21/accept") == "passkey"
+
+
+@pytest.mark.parametrize("reply, state, field", [
+    ('{"criteria": [], "doubts": [], "summary": "fine"}', "ok", None),
+    ('{"criteria": [], "doubts": ["Clipped label on the phone shot"]}', "doubt", "doubts"),
+    ("not json", "not_judged", "reason"),
+])
+def test_the_judge_route_judges_before_merge_and_stores_it(
+        webapp_client, _bypass_gate, judged_store, monkeypatch, reply, state, field):
+    client, _app, _overrides = webapp_client
+    monkeypatch.setattr(llm, "ask_with_images", _ask(reply)[0])
+    res = client.post("/api/board/proof/demo-app/21/judge", json={"issue": 5})
+    assert res.status_code == 200 and res.json()["state"] == state
+    if field:
+        assert res.json()["verdict"][field]
+    assert proof_verdicts.get("demo-app", 21)["state"] == state
+
+
+def test_a_verdict_judged_before_merge_is_not_judged_again_on_done(
+        webapp_client, _bypass_gate, judged_store, inline_worker, monkeypatch):
+    client, _app, _overrides = webapp_client
+    ask, calls = _ask('{"criteria": [], "doubts": ["d"]}')
+    monkeypatch.setattr(llm, "ask_with_images", ask)
+    assert client.post("/api/board/proof/demo-app/21/judge", json={"issue": 5}).json()["state"] == "doubt"
+    proof_judge.start(_cfg(judged_store), [_card(5, pr=21)])
+    assert len(calls) == 1
+
+
+def test_the_judge_route_is_loopback_only_and_wants_an_issue(webapp_client, _bypass_gate, store):
+    client, _app, _overrides = webapp_client
+    assert client.post("/api/board/proof/demo-app/21/judge", json={}).status_code == 400
+    assert client.post("/api/board/proof/demo-app/21/judge",
+                       headers={"X-Forwarded-For": "203.0.113.9"}, json={"issue": 5}).status_code == 403
