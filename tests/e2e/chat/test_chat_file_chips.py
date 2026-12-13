@@ -31,10 +31,12 @@ from __future__ import annotations
 
 import json as _json
 import re
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, expect
 
+from src.transcript_flavors.antigravity import antigravity_entries
 from tests.e2e import _fake_clock
 from tests.e2e.chat import _folder_view
 from tests.e2e.chat.test_chat_edited_card import (
@@ -342,3 +344,37 @@ def test_a_file_edited_after_the_reply_named_it_links_when_the_edit_arrives(
     _next_tick(page, stub)
     expect(menu).to_have_count(0)
 
+
+
+_AGY_FIXTURE = Path(__file__).resolve().parents[2] / "js" / "fixtures" / "agy_file_links.jsonl"
+
+
+class _LinkStub(_Stub):
+    """Answers the probe for the fixture's link targets; one is out of reach."""
+
+    def __init__(self, *args, **kw) -> None:
+        super().__init__(*args, **kw)
+        shown = ("src/loader.py", "assets", "out/preview.html", "REPORT.md", "lora_output/char_v1/train_log.log")
+        paths = ["E:/x/demo/" + p for p in shown] + ["E:/x/name.md", "E:/x/name.log"]
+        self.probe = {p: {"ok": True, "path": p, "kind": "text", "size": 1} for p in paths}
+        self.probe["E:/x/demo/out/manifest.json"] = {"ok": False, "reason": "out_of_root", "message": "outside"}
+
+
+def test_an_antigravity_reply_s_file_links_are_chips_labelled_by_the_link(
+    authed_page: Page, base_url: str
+) -> None:
+    """#3107 — Antigravity names a file as a ``file:`` markdown link."""
+    page = authed_page
+    lines = list(enumerate(_AGY_FIXTURE.read_text(encoding="utf-8").splitlines(), start=1))
+    _boot(page, base_url, [_turn("user", "report", 0), *antigravity_entries(lines)],
+          cursor=None, stub_cls=_LinkStub)
+    chips = page.locator("#transcriptList .tr-reply .tr-file-chip")
+    expect(chips.locator(".tr-file-chip-name")).to_have_text([
+        "loader.py", "assets", "preview.html", "manifest.json", "the report",
+        "name.md", "name.log", "train_log.log",
+    ])
+    expect(chips.nth(4)).to_have_attribute("title", "E:/x/demo/REPORT.md")
+    expect(chips.nth(3)).to_have_class(re.compile(r"tr-file-chip-off"))
+    for reply in _replies(page).all():
+        expect(reply).not_to_contain_text("](")
+        expect(reply).not_to_contain_text("file:")

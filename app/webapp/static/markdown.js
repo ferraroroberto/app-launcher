@@ -34,22 +34,58 @@ const DOC_LINK = /(<code>.*?<\/code>)|(!?)\[([^\]]+)\]\(([^\s()]+)\)/g;
 // Two characters or more before the colon: a single one is a Windows drive.
 const URL_SCHEME = /^[a-z][a-z0-9+.-]+:/i;
 
+// A `file:` link, as Antigravity names a file: the label becomes a code chip
+// carrying the target's path, which Chat's chip pass (transcript-chips.js)
+// turns into a file chip. The first branch steps over a code span, so a quoted
+// link stays as written.
+const FILE_LINK = /(`[^`]+`)|!?\[((?:`[^`]*`|\[[^\][`]*\]|[^\][`])+)\]\(\s*file:\/\/(?:localhost)?(\/(?:[^()]|\([^()]*\))+)\)/g;
+
+function fileLink(label, target) {
+  const path = target.trim()
+    .replace(/#L\d+(?:-L?\d+)?$/, '')
+    .replace(/(?:%[0-9a-f]{2})+/gi, function (run) {
+      try { return escapeHtml(decodeURIComponent(run)); } catch (_) { return run; }
+    })
+    .replace(/^\/(?=[a-z]:)/i, '');
+  return '<code class="md-file-link" data-file-path="' + path + '" title="' + path + '">'
+    + label.replace(/`/g, '') + '</code>';
+}
+
+// An agent's hard wrap can break a `file:` target; it is rejoined before the
+// lines are walked. A fenced listing (the first branch) is not touched.
+const SPLIT_TARGET = /^([ \t]*```[\s\S]*?(?:^[ \t]*```|(?![\s\S])))|\]\(\s*file:(?:[^()\r\n]|\([^()\r\n]*\)|\r?\n(?![ \t]*\r?\n))*\)/gm;
+
+function joinSplitTargets(text) {
+  return String(text).replace(SPLIT_TARGET, function (whole, fence) {
+    return fence || whole.replace(/\s*\n\s*/g, '');
+  });
+}
+
 function inlineMd(s, docLinks) {
-  const html = s
+  // File links are held out while the other rules run, so none of them can
+  // rewrite a path inside its attribute.
+  const held = [];
+  const rest = s.replace(FILE_LINK, function (whole, code, label, target) {
+    return code || '\u0000' + (held.push(fileLink(label, target)) - 1) + '\u0000';
+  });
+  const restore = function (html) {
+    return html.replace(/\u0000(\d+)\u0000/g, function (whole, i) { return held[i] || ''; });
+  };
+  const html = rest
     .replace(/`([^`]+)`/g, '<code>$1</code>')
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
       '<a href="$2" target="_blank" rel="noopener">$1</a>');
-  if (!docLinks) return html;
-  return html.replace(DOC_LINK, function (whole, code, bang, label, href) {
+  if (!docLinks) return restore(html);
+  return restore(html.replace(DOC_LINK, function (whole, code, bang, label, href) {
     if (code || bang) return whole;
     if (!Object.prototype.hasOwnProperty.call(docLinks, href)) {
       return URL_SCHEME.test(href) ? whole : label;
     }
     return '<a href="#" class="md-doc-link" data-track="document.link" data-doc-link="'
       + escapeHtml(docLinks[href]) + '">' + label + '</a>';
-  });
+  }));
 }
 
 // GFM tables. A row's cells split on `|`, except inside a backtick
@@ -211,7 +247,7 @@ export function renderMarkdown(text, opts) {
   const docLinks = (opts && opts.docLinks) || null;
   // A file saved with Windows line endings must read like any other: a stray
   // `\r` would stop every line pattern below (a heading's `.*$`) from matching.
-  const lines = escapeHtml(text).split(/\r\n|\r|\n/);
+  const lines = escapeHtml(joinSplitTargets(text)).split(/\r\n|\r|\n/);
   const out = [];
   let inCode = false;
   let fenceInfo = '';

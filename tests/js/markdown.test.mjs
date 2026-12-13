@@ -3,6 +3,7 @@
 // pane and Life OS import. Invoked by tests/unit/static_ui/test_markdown_tables.py.
 
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { renderMarkdown } from '../../app/webapp/static/markdown.js';
 import { escapeHtml } from '../../app/webapp/static/dom-utils.js';
 
@@ -259,3 +260,26 @@ console.log('markdown docLinks: OK');
   assert.ok(!renderMarkdown('---\nno end', { frontmatter: true }).includes('md-block'));
 }
 console.log('markdown frontmatter: OK');
+
+// A `file:` link, as Antigravity writes one, is one code label carrying its
+// path, never raw markdown. The fixture's link shapes come from an agy log.
+{
+  const link = (path, label) => '<code class="md-file-link" data-file-path="' + path
+    + '" title="' + path + '">' + label + '</code>';
+  const [plain, ticked, split] = readFileSync(new URL('./fixtures/agy_file_links.jsonl', import.meta.url), 'utf8')
+    .trim().split('\n').map((line) => renderMarkdown(JSON.parse(line).content));
+  for (const html of [plain, ticked, split]) assert.ok(!html.includes('](') && !html.includes('file:'), html);
+  assert.ok(plain.includes('<strong>' + link('E:/x/demo/assets', 'assets') + '</strong>'), plain);
+  assert.ok(plain.includes('(' + link('E:/x/demo/out/preview.html', 'preview.html') + ', '), plain);
+  assert.ok(ticked.includes(link('E:/x/name.md', 'name.md') + ' and ' + link('E:/x/name.log', 'name.log')), ticked);
+  assert.ok(split.includes(link('E:/x/demo/lora_output/char_v1/train_log.log', 'train_log.log')), split);
+
+  // Escapes are decoded and re-escaped; a line anchor is no part of the path.
+  assert.ok(renderMarkdown('[a](file:///E:/My%20Files/a%22.ts#L3-L9)')
+    .includes('data-file-path="E:/My Files/a&quot;.ts"'));
+  assert.ok(renderMarkdown('[h](file:///home/u/C#/a(1).cs)').includes(link('/home/u/C#/a(1).cs', 'h')));
+  // Quoted as code, the markdown stays as written.
+  assert.ok(renderMarkdown('`[a](file:///E:/x/a)`').includes('<code>[a](file:///E:/x/a)</code>'));
+  assert.ok(renderMarkdown('```\n[a](file:///E:/x/\na)\n```').includes('[a](file:///E:/x/\na)</code>'));
+}
+console.log('markdown file links: OK');
