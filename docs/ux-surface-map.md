@@ -67,7 +67,7 @@ flowchart LR
   s109(["Life tab · Life tab"])
   s96(["Apps tab · Apps tab"])
   s85(["Jobs tab · Jobs tab"])
-  s125(["Settings pane · Settings"])
+  s125(["Settings page · Settings"])
   s51(["Screen view · Screen view"])
   s17(["Session row menu · Code tab"])
   s18(["Chief row menu · Code tab"])
@@ -154,7 +154,7 @@ flowchart LR
 - **Why:** Settings left the nav so five tabs keep readable labels; the CPU reading answers "is the PC loaded" from any tab
 - **Leads to:**
   - [PC load sheet](#chromecpu-sheet-pc-load-sheet) (CPU reading)
-  - [Settings pane](#settingspane-settings-pane) (gear)
+  - [Settings page](#settingspane-settings-page) (gear)
 
 ### `chrome.cpu-sheet` PC load sheet
 
@@ -2195,7 +2195,7 @@ flowchart LR
 
 ```mermaid
 flowchart LR
-  s125["Settings pane"]
+  s125["Settings page"]
   s126["Screen time sheet"]
   s127["Usage sheet"]
   s128["Document sheet"]
@@ -2271,19 +2271,21 @@ flowchart LR
   s153 -->|"switch on"| s154
 ```
 
-### `settings.pane` Settings pane
+### `settings.pane` Settings page
 
 - **Root:** `data-surface`
 - **Reach:** the gear in any page header
 - **Holds:**
+  - Header: the title and Close; under it, only when something needs a hand, that line, else the build
   - Activity: Screen time and Usage
-  - Documents: the list of documents under named sections (Start here, This app, Chief, Fleet, Other), the Chief section folded with its count, with Retry when it could not be read
+  - Documents: the list of documents under named sections (Documents · Start here, · This app, · Fleet, · Other), the Chief section folded with its count, with Retry when it could not be read
   - Data structure: one row per launcher database
   - Appearance: Text size (Small, Default, Large) and Usage meter
   - Agents: Launch defaults and Chief
   - Sessions: Open in a new window switch, Window browser (Chrome, Edge, Default) and Open in Chat switch
   - Life OS: Refresh skills on resume switch
-  - Google Calendar: the Google connection group, Writable calendars, and the Skills create events and Skills delete events switches (both off by default)
+  - Google Calendar: the Google connection group
+  - Calendar access: Writable calendars, and the Skills create events and Skills delete events switches (both off by default)
   - Photo compression: Photos (Off, Light, Standard)
   - Dictation: Auto-stop (Off, 2 s, 3 s, 5 s)
   - Notifications: This device, one switch per kind and Quiet hours
@@ -2291,8 +2293,8 @@ flowchart LR
   - This PC: Folders, Passkeys, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed and Prevent lock switches
   - Voice, in a Remote Desktop session only
 - **Does:**
-  - a row that shows a value opens its sheet; a switch saves when you tap it
-  - tapping any tab leaves Settings
+  - a row that shows a value opens its sheet; a switch saves when you tap anywhere on its row
+  - Close or Escape returns to the tab underneath
 - **States:**
   - the Voice group is absent outside a Remote Desktop session
   - the lid and shut-down switches show a status line saying what Windows reported
@@ -2750,7 +2752,7 @@ flowchart LR
 | [Nav](#chromenav-nav) | Apps | [Apps tab](#appstab-apps-tab) |
 | [Nav](#chromenav-nav) | Jobs | [Jobs tab](#jobstab-jobs-tab) |
 | [Page header](#chromepage-head-page-header) | CPU reading | [PC load sheet](#chromecpu-sheet-pc-load-sheet) |
-| [Page header](#chromepage-head-page-header) | gear | [Settings pane](#settingspane-settings-pane) |
+| [Page header](#chromepage-head-page-header) | gear | [Settings page](#settingspane-settings-page) |
 | [PC load sheet](#chromecpu-sheet-pc-load-sheet) | Screen | [Screen view](#screenview-screen-view) |
 | [PC load sheet](#chromecpu-sheet-pc-load-sheet) | Restart on a flagged process | [Confirm dialog](#chromeconfirm-confirm-dialog) |
 | [Code tab](#codetab-code-tab) | Usage card | [Usage card](#codeusage-usage-card) |
@@ -2915,26 +2917,26 @@ flowchart LR
 | [Conversation viewer](#lifeosconvo-viewer-conversation-viewer) | close returns to the sheet it opened under | [Conversation sheet](#lifeosconvo-sheet-conversation-sheet) |
 | [Skill browser](#lifeosbrowser-skill-browser) | a file | [File viewer](#lifeosdoc-file-viewer) |
 | [File viewer](#lifeosdoc-file-viewer) | Delete log | [Confirm dialog](#chromeconfirm-confirm-dialog) |
-| [Settings pane](#settingspane-settings-pane) | Screen time | [Screen time sheet](#settingsscreen-time-screen-time-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Usage | [Usage sheet](#settingsusage-usage-sheet) |
-| [Settings pane](#settingspane-settings-pane) | a document | [Document sheet](#settingsdocument-document-sheet) |
-| [Settings pane](#settingspane-settings-pane) | the Data structure group | [Data structure group](#settingsdata-structure-data-structure-group) |
-| [Settings pane](#settingspane-settings-pane) | Usage meter | [Usage meter sheet](#settingsusage-shows-usage-meter-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Launch defaults | [Launch defaults sheet](#settingslaunch-defaults-launch-defaults-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Chief | [Chief sheet](#settingschief-chief-sheet) |
-| [Settings pane](#settingspane-settings-pane) | the Google Calendar group | [Google connection group](#settingsgoogle-google-connection-group) |
-| [Settings pane](#settingspane-settings-pane) | Writable calendars | [Writable calendars sheet](#settingslife-os-calendars-writable-calendars-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Telegram | [Telegram sheet](#settingschannels-telegram-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Context filter | [Context filter sheet](#settingscontext-filter-context-filter-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Fleet scope | [Fleet scope sheet](#settingsfleet-scope-fleet-scope-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Inspiration | [Inspiration sheet](#settingsinspiration-inspiration-sheet) |
-| [Settings pane](#settingspane-settings-pane) | API tokens | [API tokens sheet](#settingstokens-api-tokens-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Folders | [Folders sheet](#settingsfolders-folders-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Passkeys | [Passkeys sheet](#settingspasskeys-passkeys-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Terminal | [Terminal sheet](#settingsterminal-terminal-sheet) |
-| [Settings pane](#settingspane-settings-pane) | PC load | [PC load sheet](#settingspc-load-pc-load-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Local hub | [Local hub sheet](#settingshub-local-hub-sheet) |
-| [Settings pane](#settingspane-settings-pane) | Hide shut down remotely, when Windows needs administrator rights | [Admin rights needed sheet](#settingsremote-power-guard-admin-rights-needed-sheet) |
+| [Settings page](#settingspane-settings-page) | Screen time | [Screen time sheet](#settingsscreen-time-screen-time-sheet) |
+| [Settings page](#settingspane-settings-page) | Usage | [Usage sheet](#settingsusage-usage-sheet) |
+| [Settings page](#settingspane-settings-page) | a document | [Document sheet](#settingsdocument-document-sheet) |
+| [Settings page](#settingspane-settings-page) | the Data structure group | [Data structure group](#settingsdata-structure-data-structure-group) |
+| [Settings page](#settingspane-settings-page) | Usage meter | [Usage meter sheet](#settingsusage-shows-usage-meter-sheet) |
+| [Settings page](#settingspane-settings-page) | Launch defaults | [Launch defaults sheet](#settingslaunch-defaults-launch-defaults-sheet) |
+| [Settings page](#settingspane-settings-page) | Chief | [Chief sheet](#settingschief-chief-sheet) |
+| [Settings page](#settingspane-settings-page) | the Google Calendar group | [Google connection group](#settingsgoogle-google-connection-group) |
+| [Settings page](#settingspane-settings-page) | Writable calendars | [Writable calendars sheet](#settingslife-os-calendars-writable-calendars-sheet) |
+| [Settings page](#settingspane-settings-page) | Telegram | [Telegram sheet](#settingschannels-telegram-sheet) |
+| [Settings page](#settingspane-settings-page) | Context filter | [Context filter sheet](#settingscontext-filter-context-filter-sheet) |
+| [Settings page](#settingspane-settings-page) | Fleet scope | [Fleet scope sheet](#settingsfleet-scope-fleet-scope-sheet) |
+| [Settings page](#settingspane-settings-page) | Inspiration | [Inspiration sheet](#settingsinspiration-inspiration-sheet) |
+| [Settings page](#settingspane-settings-page) | API tokens | [API tokens sheet](#settingstokens-api-tokens-sheet) |
+| [Settings page](#settingspane-settings-page) | Folders | [Folders sheet](#settingsfolders-folders-sheet) |
+| [Settings page](#settingspane-settings-page) | Passkeys | [Passkeys sheet](#settingspasskeys-passkeys-sheet) |
+| [Settings page](#settingspane-settings-page) | Terminal | [Terminal sheet](#settingsterminal-terminal-sheet) |
+| [Settings page](#settingspane-settings-page) | PC load | [PC load sheet](#settingspc-load-pc-load-sheet) |
+| [Settings page](#settingspane-settings-page) | Local hub | [Local hub sheet](#settingshub-local-hub-sheet) |
+| [Settings page](#settingspane-settings-page) | Hide shut down remotely, when Windows needs administrator rights | [Admin rights needed sheet](#settingsremote-power-guard-admin-rights-needed-sheet) |
 | [Data structure group](#settingsdata-structure-data-structure-group) | a database row | [Data structure sheet](#settingsdata-structure-sheet-data-structure-sheet) |
 | [Launch defaults sheet](#settingslaunch-defaults-launch-defaults-sheet) | an agent | [Agent sheet](#settingsagent-agent-sheet) |
 | [Launch defaults sheet](#settingslaunch-defaults-launch-defaults-sheet) | preset kebab | [Launch preset menu](#settingspreset-menu-launch-preset-menu) |

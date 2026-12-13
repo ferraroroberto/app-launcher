@@ -16,7 +16,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.compose.test_mic_single_tap import _open_composer
-from tests.e2e.fixtures.ui import open_settings
+from tests.e2e.fixtures.ui import close_settings, open_settings
 
 pytestmark = pytest.mark.smoke
 
@@ -94,9 +94,9 @@ def test_settings_voice_line_shows_only_for_a_remote_session_on_this_pc(
         expect(authed_page.locator("#voiceRemoteHelp")).to_contain_text(
             "Record from this computer"
         )
-        authed_page.locator("#tabClaude").click()
+        close_settings(authed_page)
 
         answer["body"] = session
         open_settings(authed_page)
         expect(parts.locator("visible=true")).to_have_count(0)
-        authed_page.locator("#tabClaude").click()
+        close_settings(authed_page)

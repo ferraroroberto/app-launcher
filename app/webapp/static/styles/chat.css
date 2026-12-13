@@ -143,6 +143,9 @@
   color: var(--muted);
   font-size: var(--font-body-sm);
 }
+/* The check ends the row, after "Its own" when the row carries it. */
+.model-switch-pick > .model-switch-current { margin-left: auto; }
+.model-switch-pick > .settings-row-value + .model-switch-current { margin-left: 0; }
 .model-switch-current {
   flex: none;
   display: inline-flex;

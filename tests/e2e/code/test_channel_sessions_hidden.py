@@ -30,6 +30,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
 from tests.e2e.fixtures.ui import (
+    close_settings,
     close_settings_sheets,
     open_row_menu,
     open_settings_sheet,
@@ -323,7 +324,7 @@ def test_autostart_saves_at_once_and_switching_hiding_off_restores_rows_cards_an
     # An open sheet makes the nav inert: close it, then back on the Coding
     # tab: today's behaviour — every row, tags, no summary.
     close_settings_sheets(authed_page)
-    authed_page.locator("#tabClaude").click()
+    close_settings(authed_page)
     expect(authed_page.locator("#sessionsList li.session-item")).to_have_count(3)
     expect(authed_page.locator("#sessionsList .session-channel-tag")).to_have_count(2)
     expect(authed_page.locator("#sessionsChannelSummary")).to_be_hidden()

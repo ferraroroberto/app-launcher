@@ -22,7 +22,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.fixtures.routes import fulfill_edited_json
-from tests.e2e.fixtures.ui import open_row_menu, open_settings
+from tests.e2e.fixtures.ui import close_settings, open_row_menu, open_settings
 from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, wait_until
 
 pytestmark = pytest.mark.smoke
@@ -97,7 +97,7 @@ def test_settings_switches_save_as_they_change_and_a_window_tap_then_mirrors(
 
     # Window on, Chat off: the first tap of a never-opened row resolves to
     # Terminal, which the switch sends to the window.
-    authed_page.locator("#tabClaude").click()
+    close_settings(authed_page)
     expect(row).to_be_visible()
     with authed_page.expect_response(
         lambda r: r.request.method == "POST"

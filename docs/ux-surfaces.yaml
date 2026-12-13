@@ -2298,19 +2298,21 @@ surfaces:
   # ---------------------------------------------------------------- settings
   - id: settings.pane
     area: settings
-    title: Settings pane
+    title: Settings page
     root: data-surface
     reach:
       - the gear in any page header
     holds:
+      - "Header: the title and Close; under it, only when something needs a hand, that line, else the build"
       - "Activity: Screen time and Usage"
-      - "Documents: the list of documents under named sections (Start here, This app, Chief, Fleet, Other), the Chief section folded with its count, with Retry when it could not be read"
+      - "Documents: the list of documents under named sections (Documents · Start here, · This app, · Fleet, · Other), the Chief section folded with its count, with Retry when it could not be read"
       - "Data structure: one row per launcher database"
       - "Appearance: Text size (Small, Default, Large) and Usage meter"
       - "Agents: Launch defaults and Chief"
       - "Sessions: Open in a new window switch, Window browser (Chrome, Edge, Default) and Open in Chat switch"
       - "Life OS: Refresh skills on resume switch"
-      - "Google Calendar: the Google connection group, Writable calendars, and the Skills create events and Skills delete events switches (both off by default)"
+      - "Google Calendar: the Google connection group"
+      - "Calendar access: Writable calendars, and the Skills create events and Skills delete events switches (both off by default)"
       - "Photo compression: Photos (Off, Light, Standard)"
       - "Dictation: Auto-stop (Off, 2 s, 3 s, 5 s)"
       - "Notifications: This device, one switch per kind and Quiet hours"
@@ -2318,8 +2320,8 @@ surfaces:
       - "This PC: Folders, Passkeys, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed and Prevent lock switches"
       - Voice, in a Remote Desktop session only
     does:
-      - a row that shows a value opens its sheet; a switch saves when you tap it
-      - tapping any tab leaves Settings
+      - a row that shows a value opens its sheet; a switch saves when you tap anywhere on its row
+      - Close or Escape returns to the tab underneath
     states:
       - the Voice group is absent outside a Remote Desktop session
       - the lid and shut-down switches show a status line saying what Windows reported

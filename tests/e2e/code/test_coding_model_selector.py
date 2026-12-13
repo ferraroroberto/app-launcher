@@ -211,14 +211,15 @@ def _assert_long_pi_menu_stays_reachable(authed_page: Page) -> None:
     # The picker now lives in a modal Settings sheet (#1435), and the shared
     # controller deliberately leaves a menu inside a native <dialog> in that
     # dialog's top layer instead of portaling it to <body> (model-combo.js
-    # open()). So the menu is not height-capped itself; the sheet is the
-    # scroll container. The original intent still holds in that shape: the
+    # open()). So the menu is not height-capped itself; the sheet's body is the
+    # scroll container (the vendored settings-group fit). The original intent still holds in that shape: the
     # sheet fits the short viewport, and the long menu stays reachable by
     # scrolling it, with every option landing inside the viewport.
     sheet = authed_page.locator("#agentSheet")
     client, scroll, sheet_bottom, room = sheet.evaluate(
-        "el => [el.clientHeight, el.scrollHeight, el.getBoundingClientRect().bottom,"
-        " document.documentElement.clientHeight]"
+        "el => { const body = el.querySelector('.settings-sheet-body');"
+        " return [body.clientHeight, body.scrollHeight, el.getBoundingClientRect().bottom,"
+        " document.documentElement.clientHeight]; }"
     )
     assert sheet_bottom <= room, f"settings sheet runs off the viewport: {sheet_bottom} > {room}"
     assert scroll > client, f"sheet does not scroll to the long menu: {client}/{scroll}"

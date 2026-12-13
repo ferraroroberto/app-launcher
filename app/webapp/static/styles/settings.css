@@ -1,82 +1,25 @@
-/* ---------- Settings: inset groups ---------- */
-/* iOS-Settings-style groups under overline headers: each row is a lead
-   icon, a label, the current value in muted text and a chevron, and opens
-   a sheet. A row that holds its control inline (Text size, Start at log
-   on) drops the value and chevron. */
-.settings-overline,
-.jobs-agenda-day,
-.lifeos-group-head {
-  margin: 4px 14px 6px;
-  font-size: var(--font-caption);
-  font-weight: 600;
-  line-height: 1.1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--muted);
-}
-.card.settings-group { padding: 0; overflow: hidden; }
-.settings-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: 100%;
-  min-height: var(--row-md);
-  padding: 4px 14px;
-  background: transparent;
-  color: var(--fg);
-  border: 0;
-  font: inherit;
-  font-size: var(--font-body);
-  text-align: left;
-}
-.settings-row + .settings-row { border-top: 1px solid var(--line-muted); }
-button.settings-row { cursor: pointer; }
-button.settings-row:active { background: var(--card-2); }
-.settings-row-icon {
-  flex: none;
-  width: var(--icon-title);
-  height: var(--icon-title);
-  color: var(--muted);
-}
-.settings-row-label {
-  flex: 1 1 auto;
-  min-width: 0;
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.settings-row-value {
-  flex: 0 1 auto;
-  min-width: 0;
-  max-width: 55%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--font-body-sm);
-  color: var(--muted);
-}
-.settings-row-chevron {
-  flex: none;
-  width: var(--icon-inline);
-  height: var(--icon-inline);
-  color: var(--muted);
-}
-/* Text size: the label beside the vendored segmented control. */
-.settings-row--inline .text-size-label { flex: none; }
-.text-size-card .segmented { flex: 1; min-width: 0; }
-.dictation-autostop-row .settings-row-label, .mirror-browser-row .settings-row-label,
-.photo-compression-row .settings-row-label { flex: none; }
-.dictation-autostop-row .segmented, .mirror-browser-row .segmented,
-.photo-compression-row .segmented { flex: 1; min-width: 0; }
-/* A row's value that is an exception (settings-sheets.js setValue). */
-.settings-row-value[data-tone="attention"] { color: var(--attention-text); }
-/* The note under a group (This PC, Life OS): it wraps, unlike a one-line group footer. */
-.settings-footnote { margin: calc(-1 * var(--gap) + 6px) 14px 0; }
-/* A footnote mid-pane keeps the next group's overline off its last line. */
-.settings-footnote + .settings-overline { margin-top: 16px; }
-/* A second footnote under the same group follows the first, not the card. */
-.settings-footnote + .settings-footnote { margin-top: 6px; }
+/* ---------- Settings ---------- */
+/* The page, its groups, its rows and the sheets' fit are the vendored
+   settings-group's; only what is this app's own lives here. */
+
+/* What needs a hand, else the running build, above the first group. */
+.settings-page-status { margin-top: var(--space-md); }
+.settings-page-status .head-exception[data-tone="attention"] { color: var(--attention-text); }
+.settings-page-status .head-exception[data-tone="danger"] { color: var(--danger-text); }
+.settings-page-status:empty { display: none; }
+.settings-page-status:empty + .settings-group-label { margin-top: var(--space-md); }
+/* A wrapper's first label counts as a first child, so the wrapper supplies the
+   rest of the 30px a group label keeps above itself. */
+.settings-subgroup { padding-top: calc(30px - var(--space-md)); }
+/* Until the route answers, the Update automatically row is hidden and its
+   group goes with it rather than leaving an empty card. */
+.settings-auto-update:has(.auto-update-row[hidden]) { display: none; }
+/* A segmented track is a row's trailing item: on the card's inner edge. */
+.settings-row > .segmented { flex: 0 1 auto; min-width: 0; margin-left: auto; }
+/* Short labels ("2 s") must not take a segment under the touch target. */
+.settings-row > .segmented .segmented-item { min-width: var(--hit-min, 44px); }
+/* A field's error under a group sits on the footnote's content edge. */
+.settings-page-body .field-error { margin: var(--space-sm) var(--settings-pad) 0; }
 /* Launch defaults' per-agent rows: the same rows, boxed inside the sheet. */
 .settings-group--nested {
   border: 1px solid var(--line);
@@ -85,21 +28,9 @@ button.settings-row:active { background: var(--card-2); }
 }
 .settings-group--nested .agent-icon { width: var(--icon-title); height: var(--icon-title); }
 
-/* A Settings sheet: the vendored modal shell at full height, a back button
-   before the title, and the Done footer pinned to the bottom however short
-   the body. */
-.settings-sheet {
-  width: min(480px, calc(100vw - 24px));
-  height: 92vh;
-  height: 92dvh;
-}
-.settings-sheet .detail-card {
-  display: flex;
-  flex-direction: column;
-  min-height: 100%;
-  box-sizing: border-box;
-}
-.settings-sheet-body { flex: 1 0 auto; }
+/* A sheet's header adds a back button before its title. The toast a sheet
+   carries is placed against its footer, so the footer stays positioned. */
+.settings-sheet .detail-actions { position: relative; }
 .settings-sheet-head { justify-content: flex-start; gap: 4px; }
 /* The ✕'s invisible 44px hit area (34px box + 5px each side) reaches 5px past
    the header's right edge; the header owns that inset as padding and gives the
@@ -349,41 +280,10 @@ button.settings-row:active { background: var(--card-2); }
 .bot-banner strong { display: block; }
 
 /* ---------- Documents ---------- */
-/* A document row: the title over a muted line (repo, when it last changed).
-   The label keeps the group's one-line ellipsis; the sub line does the same. */
-.settings-row--doc { padding-top: 8px; padding-bottom: 8px; }
-/* The sections are stacked cards under their own overline, the Chief's a fold
-   whose rows run edge to edge like the other groups'. */
-.documents-groups { display: flex; flex-direction: column; gap: 12px; }
-.documents-groups > .settings-overline { margin-bottom: -6px; }
+/* One group per section, the Chief's a fold whose rows run edge to edge like
+   the other groups'. */
+.card.document-fold { margin-top: var(--space-md); }
 .document-fold > .collapse-body { padding: 0; }
-.settings-row-text {
-  flex: 1 1 auto;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-/* The vendored Update automatically row's hint: the muted line under its label,
-   wrapping rather than clipping because it is a sentence. */
-.settings-row-hint {
-  font-size: var(--font-body-sm);
-  line-height: 1.4;
-  color: var(--muted);
-}
-.settings-row > .toggle { flex: none; }
-/* Until the route answers the row is hidden, and its group and heading go with it
-   rather than leaving an empty card. */
-.settings-group:has(> .auto-update-row[hidden]),
-.settings-overline:has(+ .settings-group > .auto-update-row[hidden]) { display: none; }
-.settings-row-sub {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--font-body-sm);
-  color: var(--muted);
-}
 /* The reading sheet's body: wide content (a table, a diagram) scrolls inside
    its own box (chat.css `.md-table-wrap`, `.md-diagram`), never the sheet. */
 .document-sheet-body { min-width: 0; }
@@ -395,6 +295,8 @@ button.settings-row:active { background: var(--card-2); }
    dialog's height and the body takes what is left. */
 .detail-dialog.document-sheet {
   width: min(900px, calc(100vw - 48px));
+  height: 92vh;
+  height: 92dvh;
   overflow: hidden;
 }
 .document-sheet .detail-card { height: 100%; min-height: 0; }
@@ -434,7 +336,7 @@ button.settings-row:active { background: var(--card-2); }
 /* At phone width the sheet is the whole screen: the card loses its inset and
    its corners, and the header and footer clear the notch and the home bar. */
 @media (max-width: 520px) {
-  .detail-dialog.document-sheet {
+  dialog.detail-dialog.settings-sheet.document-sheet {
     width: 100vw;
     max-width: 100vw;
     height: 100vh;

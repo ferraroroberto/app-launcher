@@ -16,6 +16,7 @@ import re
 
 import pytest
 from playwright.sync_api import Page, expect
+from tests.e2e.fixtures.ui import close_settings
 
 from tests.e2e.life_os._support import _FAKE_SKILLS
 
@@ -100,6 +101,7 @@ def test_boot_reads_only_the_tab_on_screen(authed_page: Page, base_url: str) -> 
     expect(page.locator("#paneSettings [data-settings-value='telegram']").first).to_have_text("1 profile")
 
     # The Life tab reads its skills on open, loading state first.
+    close_settings(page)
     page.locator("#tabLifeOS").click()
     state = page.locator("#lifeOsState")
     expect(state).to_have_attribute("data-state", "loading")

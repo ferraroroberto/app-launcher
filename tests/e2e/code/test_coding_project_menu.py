@@ -38,6 +38,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
 from tests.e2e.fixtures.ui import (
+    close_settings,
     close_settings_sheets,
     open_row_menu,
     open_settings_sheet,
@@ -307,7 +308,7 @@ def _assert_the_favorite_dropdown_moves_the_button(authed_page: Page, base_url: 
     # An open modal sheet makes the rows and the ⋯ anchor inert: close it and
     # return from Settings to the Coding tab before touching the row.
     close_settings_sheets(authed_page)
-    authed_page.locator("#tabClaude").click()
+    close_settings(authed_page)
     expect(
         authed_page.locator(
             '.coding-item[data-id="alpha"] .action-row-main[data-agent="codex"]'

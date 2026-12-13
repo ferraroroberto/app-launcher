@@ -31,6 +31,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.fixtures.ui import (
+    close_settings,
     close_settings_sheets,
     open_settings,
     open_settings_sheet,
@@ -201,15 +202,13 @@ def test_settings_pane_controls_and_theme_toggle(
     # -- was test_settings_tab_opens_pane_with_controls --
     authed_page.locator(".pane:not([hidden]) .settings-open-btn").click()
     expect(authed_page.locator("#paneSettings")).to_be_visible()
-    expect(authed_page.locator("#paneClaude")).to_be_hidden()
-    # No tab is selected while Settings shows (#1131: it has no tab).
-    expect(authed_page.locator("nav.tabs .tab[aria-selected='true']")).to_have_count(0)
-    expect(authed_page.locator("nav.tabs .tab.active")).to_have_count(0)
-    expect(authed_page.locator("nav.tabs")).not_to_have_attribute("data-active-tab", re.compile(".*"))
+    # A full page over the tab underneath (#1131: Settings has no tab), so it
+    # covers the nav and the tab keeps its selection for the way back.
+    expect(authed_page.locator("#tabClaude")).to_have_attribute("aria-selected", "true")
 
     # -- was test_theme_toggle_lives_on_coding_tab_and_flips_theme (part 2) --
-    # Not duplicated into the Settings pane.
-    expect(toggle).to_be_hidden()
+    # Not duplicated into the Settings page: its header is title and close.
+    expect(authed_page.locator("#paneSettings .theme-toggle-btn")).to_have_count(0)
 
     # (test_settings_tab_opens_pane_with_controls, continued)
     # Each Settings sheet is closed until its row is tapped (issue #719,
@@ -229,8 +228,8 @@ def test_settings_pane_controls_and_theme_toggle(
 
     # -- was test_settings_panel_absent_from_other_tabs (part 2) --
     # (every sheet is closed above — an open one would leave the nav inert)
+    close_settings(authed_page)
     authed_page.locator("#tabApps").click()
-    expect(authed_page.locator("#paneSettings")).to_be_hidden()
 
     # -- was test_theme_toggle_lives_on_coding_tab_and_flips_theme (part 3, last:
     # the only step that mutates page state) --
