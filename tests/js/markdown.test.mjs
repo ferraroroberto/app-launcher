@@ -266,7 +266,7 @@ console.log('markdown frontmatter: OK');
 {
   const link = (path, label) => '<code class="md-file-link" data-file-path="' + path
     + '" title="' + path + '">' + label + '</code>';
-  const [plain, ticked, split] = readFileSync(new URL('./fixtures/agy_file_links.jsonl', import.meta.url), 'utf8')
+  const [plain, ticked, split] = readFileSync(new URL('../fixtures/agy_file_links.jsonl', import.meta.url), 'utf8')
     .trim().split('\n').map((line) => renderMarkdown(JSON.parse(line).content));
   for (const html of [plain, ticked, split]) assert.ok(!html.includes('](') && !html.includes('file:'), html);
   assert.ok(plain.includes('<strong>' + link('E:/x/demo/assets', 'assets') + '</strong>'), plain);

@@ -346,7 +346,7 @@ def test_a_file_edited_after_the_reply_named_it_links_when_the_edit_arrives(
 
 
 
-_AGY_FIXTURE = Path(__file__).resolve().parents[2] / "js" / "fixtures" / "agy_file_links.jsonl"
+_AGY_FIXTURE = Path(__file__).resolve().parents[2] / "fixtures" / "agy_file_links.jsonl"
 
 
 class _LinkStub(_Stub):
