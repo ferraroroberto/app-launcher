@@ -158,6 +158,11 @@ def test_the_capture_is_rendered_at_the_ptys_size():
     assert pp.parse_picker(lines)["cursor"] == 2
 
 
+def test_a_private_device_status_query_does_not_stop_the_render():
+    lines = pp.screen_lines("\x1b[?996nafter the query", rows=5, cols=40)
+    assert lines[0] == "after the query"
+
+
 def test_the_capture_tail_undoes_text_mode_newlines(tmp_path: Path):
     """The session-host writes the capture in text mode: ``\\n`` is on disk
     as ``os.linesep``. The reader recovers the agent's bytes exactly, lone

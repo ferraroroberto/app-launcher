@@ -36,6 +36,7 @@ from src.session_view import plan_picker, transcript_locate
 from src.session_view.agy_log import antigravity_row_transcript
 from src.transcript_flavors.antigravity import antigravity_entries
 from src.transcript_flavors.codex import codex_entries
+from src.vt_snapshot import MutedHistoryScreen
 
 logger = logging.getLogger(__name__)
 
@@ -412,7 +413,7 @@ def _store_rows(
 
 
 def _terminal_rows(raw: str, *, rows: int, cols: int) -> List[Tuple[str, str]]:
-    screen = pyte.HistoryScreen(cols, rows, history=_CAPTURE_HISTORY_LINES)
+    screen = MutedHistoryScreen(cols, rows, history=_CAPTURE_HISTORY_LINES)
     pyte.Stream(screen).feed(raw)
     all_rows: Iterable[Any] = list(screen.history.top) + [
         screen.buffer[y] for y in range(screen.lines)
