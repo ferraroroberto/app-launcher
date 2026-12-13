@@ -18,7 +18,9 @@ import { baseName } from './transcript-text.js';
 // that no other edited file ends with. A code span holding a path with a
 // folder that the probe refused becomes a muted chip whose menu says why, so
 // an out-of-reach, secret or missing file is never read and never silently plain.
-// Everything else stays the plain code chip. A post-render DOM pass, like
+// A `file:` link (markdown.js) is judged by its target and keeps the link's
+// text as the chip's label. Everything else stays the plain code chip. A
+// post-render DOM pass, like
 // linkify(), so the markdown renderer stays string-only; the Life OS viewer
 // has no session to open a panel against and never runs it. Which files count
 // as edited, what the probe said, and what a tap opens, are the Chat pane's
@@ -67,9 +69,16 @@ function editedFile(name, files) {
   return hits.length === 1 ? hits[0] : null;
 }
 
-// What chip, if any, `text` gets: `{name, ref, edited, probe, off}` or null.
-function resolveChip(text, files, probes, bare) {
-  const p = pathName(text, bare);
+// What a code element names: a file link's target, a path whatever it holds,
+// else its text.
+function codeName(code) {
+  const target = code.dataset.filePath;
+  if (!target) return pathName(code.textContent, false);
+  return target.length > MAX_NAME ? null : { name: target, ref: '', folder: true };
+}
+
+// What chip, if any, name `p` gets: `{name, ref, edited, probe, off}` or null.
+function resolveChip(p, files, probes, bare) {
   if (!p) return null;
   const edited = files.length ? editedFile(p.name, files) : null;
   // An edited file's answer is kept under its own path: the reply's name may
@@ -89,7 +98,7 @@ export function pathCandidates(body) {
   const out = new Set();
   body.querySelectorAll('code').forEach(function (code) {
     if (code.closest('pre, a, button')) return;
-    const p = pathName(code.textContent, false);
+    const p = codeName(code);
     if (probeable(p)) out.add(p.name);
   });
   textNodes(body).forEach(function (node) {
@@ -107,7 +116,7 @@ export function pathCandidates(body) {
 // `onChip(chip, hit)` wires the chip's menu.
 function fileChip(hit, orig, onChip) {
   const path = hit.edited ? hit.edited.path : (hit.probe && hit.probe.path) || hit.name;
-  const base = baseName(path);
+  const base = hit.label || baseName(path);
   const folder = !!hit.probe && hit.probe.ok && hit.probe.kind === 'folder';
   const chip = document.createElement('button');
   chip.dataset.track = 'chat.file-chip';
@@ -151,8 +160,10 @@ function textNodes(body) {
 export function chipFiles(body, files, probes, onChip) {
   body.querySelectorAll('code').forEach(function (code) {
     if (code.closest('pre, a, button')) return;
-    const hit = resolveChip(code.textContent, files, probes, false);
-    if (hit) code.replaceWith(fileChip(hit, code, onChip));
+    const hit = resolveChip(codeName(code), files, probes, false);
+    if (!hit) return;
+    if (code.dataset.filePath) hit.label = code.textContent;
+    code.replaceWith(fileChip(hit, code, onChip));
   });
   textNodes(body).forEach(function (textNode) {
     const text = textNode.nodeValue;
@@ -162,7 +173,7 @@ export function chipFiles(body, files, probes, onChip) {
     PATH_RUN_RE.lastIndex = 0;
     while ((m = PATH_RUN_RE.exec(text))) {
       const run = m[0].replace(PATH_TRAIL_RE, '');
-      const hit = run && resolveChip(run, files, probes, true);
+      const hit = run && resolveChip(pathName(run, true), files, probes, true);
       if (!hit) continue;
       if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
       frag.appendChild(fileChip(hit, document.createTextNode(run), onChip));

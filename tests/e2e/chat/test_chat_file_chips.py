@@ -16,6 +16,8 @@ synthetic):
 * a name the probe says may be shown (not edited) is a chip whose menu opens
   or downloads it; a path the probe refused, a secret file among them, is a
   muted chip whose menu says why and never fetches it;
+* an Antigravity reply's ``file:`` link (#3107) is a chip judged by its
+  target and named by its text, a target broken across lines included;
 * a folder's chip is in the link colour and opens the folder view with no
   menu (``_folder_view.py``); bare prose punctuation is never asked about;
 * a file edited after the reply named it links on the tick the edit arrives;
@@ -31,10 +33,12 @@ from __future__ import annotations
 
 import json as _json
 import re
+from pathlib import Path
 
 import pytest
 from playwright.sync_api import Page, expect
 
+from src.transcript_flavors.antigravity import antigravity_entries
 from tests.e2e import _fake_clock
 from tests.e2e.chat import _folder_view
 from tests.e2e.chat.test_chat_edited_card import (
@@ -72,6 +76,17 @@ _NEWEST = [
     _turn("assistant", "They are in `C:/tmp/shots/`, not ./ or / alone.", 120),
 ]
 
+# Antigravity names a file as a ``file:`` markdown link: the fixture's steps,
+# read by its own flavour, after the replies above.
+_AGY_STEPS = (Path(__file__).resolve().parents[2] / "fixtures" / "agy_file_links.jsonl").read_text("utf-8")
+_NEWEST += [
+    _turn("user", "and the run?", 130),
+    *antigravity_entries([(131 + i, line) for i, line in enumerate(_AGY_STEPS.splitlines())]),
+]
+_AGY_SHOWN = ["E:/x/demo/" + p for p in (
+    "src/loader.py", "assets", "out/preview.html", "REPORT.md", "lora_output/char_v1/train_log.log",
+)] + ["E:/x/name.md", "E:/x/name.log"]
+
 _MD = b"# Weekly report\n\nAll green.\n"
 _QUEUE = _ROOT + "/src/net/queue.ts"   # the edited file `queue.ts` names
 
@@ -97,6 +112,8 @@ class _ProbeStub(_Stub):
             "C:/tmp/shots/": _folder_view.PROBE,
             "app/.env": {"ok": False, "reason": "secret_file",
                          "message": "secret files (keys, .env, credentials) are not opened here"},
+            "E:/x/demo/out/manifest.json": {"ok": False, "reason": "out_of_root", "message": "outside"},
+            **{p: {"ok": True, "path": p, "kind": "text", "size": 1} for p in _AGY_SHOWN},
         }
         self.raw = {"C:/tmp/report.md": ("text/plain", _MD),
                     _QUEUE: ("text/plain", b"edited queue"),
@@ -173,11 +190,25 @@ def test_a_reply_links_named_files_and_each_chip_menu_offers_what_it_can(
     expect(page.locator("#changesOverlay")).to_be_hidden()
     _edited_chips_open_the_edited_file(page, stub)
     _probed_chips_open_download_or_say_why(page, stub)
+    _file_links_are_chips_named_by_the_link(page)
     assert not {"./", "/"} & set(stub.probes[0]), stub.probes
     _folder_view.check_folder_view(
         page, _SID, _replies(page).nth(3).locator(".tr-file-chip"),
         _replies(page).nth(2).locator(".tr-file-chip-off").first,
     )
+
+
+def _file_links_are_chips_named_by_the_link(page: Page) -> None:
+    """The Antigravity replies, after the four above."""
+    chips = page.locator("#transcriptList .tr-reply .tr-file-chip[title^='E:/x/']")
+    expect(chips.locator(".tr-file-chip-name")).to_have_text([
+        "loader.py", "assets", "preview.html", "manifest.json", "the report",
+        "name.md", "name.log", "train_log.log",
+    ])
+    expect(chips.nth(3)).to_have_class(re.compile(r"tr-file-chip-off"))
+    for i in (4, 5, 6):
+        expect(_replies(page).nth(i)).not_to_contain_text("](")
+        expect(_replies(page).nth(i)).not_to_contain_text("file:")
 
 
 def _edited_chips_open_the_edited_file(page: Page, stub: _ProbeStub) -> None:
@@ -341,4 +372,3 @@ def test_a_file_edited_after_the_reply_named_it_links_when_the_edit_arrives(
     reply.evaluate("r => r.querySelector('.tr-file-chip').remove()")
     _next_tick(page, stub)
     expect(menu).to_have_count(0)
-

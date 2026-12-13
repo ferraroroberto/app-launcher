@@ -140,6 +140,8 @@ A reply that names a file, in a code span or as a bare path in its text, shows a
 - **Show changes**, only for a file this session edited, opens its diff in [Changed files](#changed-files): on **This turn** when the chip's own turn edited the file, as its Edited card row does, otherwise on the whole session, focused on the file either way.
 - **Copy path** copies the full path.
 
+A markdown link with a `file:` target, as Antigravity names a file, is judged by that target and labelled by the link's text, even when the target is broken across two lines. Where no chip applies (and in any other markdown viewer) it reads as a code chip with that text, its path on hover.
+
 The menu is read-only: nothing in it writes, renames or deletes. It stays open while the Chat refreshes live, and closes only if its chip leaves the page.
 
 - **Where a file may come from.** The session's folder, a worktree of it (a sibling folder named `<project>-wt-<N>`), the `outbox_scratch_roots` folders ([config.md](config.md)), and the machine's top-level temp folder (`C:\tmp` on Windows, `/tmp` elsewhere). A relative name is taken against the session's folder. The checks are the outbox's (*Files an agent sends to Chat* in [interactive-terminal.md](interactive-terminal.md)): the path is fully resolved, `..`, symlinks and junctions included, before it is compared with those folders, and a worktree folder counts only as it resolves, so a `<project>-wt-<N>` junction to another folder admits nothing. Images, PDF, Markdown, HTML and archives are typed by their bytes as a sent file is; any other extension opens only when its bytes are UTF-8 text. 15 MB at most, 25 MB for HTML.
