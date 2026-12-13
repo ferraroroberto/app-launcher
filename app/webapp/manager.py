@@ -63,6 +63,7 @@ _PORT_PROBE_TIMEOUT_S = 0.2
 # room to spare; it only stops a hung renewal from blocking startup.
 _CERT_CHECK_TIMEOUT_S = 90
 # The webapp's default LAN bind, which the phone reaches over the tailnet.
+# probe-fake-exempt: names the bind sentinel once; every probe compares the same value as before
 # security-exempt: every request through this bind passes BearerTokenMiddleware, which refuses an unauthenticated one
 ALL_INTERFACES = "0.0.0.0"
 

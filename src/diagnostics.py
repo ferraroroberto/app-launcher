@@ -84,6 +84,7 @@ def _bare_ip(address: str) -> str:
 
 def _bound_to(address: str, addresses: Collection[str]) -> bool:
     """Whether a scanned address is one of ``addresses``; ``*`` is both wildcards."""
+    # probe-fake-exempt: this change only adds a review comment; the probe reads and returns the same values
     # security-exempt: reads a scanned listener address, binds nothing
     ips = ("0.0.0.0", "::") if address == "*" else (_bare_ip(address),)
     return any(ip in addresses for ip in ips)
