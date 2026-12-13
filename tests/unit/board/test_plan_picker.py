@@ -20,7 +20,7 @@ from typing import Any, Dict, List
 import pytest
 
 from src.session_view import plan_picker as pp
-from src.session_view.statusline_context import last_painted_percent, read_footer
+from src.session_view.statusline_context import last_agy_percent, last_painted_percent, read_footer
 
 RULE = "\u2500" * 40
 DASH = "\u254c" * 40
@@ -500,6 +500,27 @@ def test_the_context_route_says_why_there_is_no_number(picker_client):
         assert _get_context(client).json() == {**unread, "reason": reason}
     session.list_sessions.return_value = []
     assert _get_context(client).json()["reason"] == "session_not_found"
+
+
+# agy's prompt divider with its context indicator on, as a 1.5.30 PTY paints it.
+def _agy_divider(percent: int) -> str:
+    return f"──\x1b[38;5;109m ctx \x1b[38;5;111m{percent}%\x1b[38;5;109m \x1b[38;5;238m──\x1b[m"
+
+
+def test_agys_figure_is_the_last_divider_paint():
+    raw = _agy_divider(5) + "\r\nsaid ctx 9% here\r\n" + _agy_divider(12) + "\r\nthe ctx 40% quoted"
+    assert last_agy_percent(raw) == 12
+    assert last_agy_percent("the ctx 40% quoted") is None
+
+
+def test_an_antigravity_session_reads_its_divider(picker_client, tmp_path):
+    client, session, _, _ = picker_client
+    session.list_sessions.return_value = [_live(agent="antigravity")]
+    capture = tmp_path / "s1.transcript"
+    _write_capture(capture, ["auto · Gemini 4 Neon"])
+    assert _get_context(client).json() == {"available": True, "percent": None, "reason": "no_indicator"}
+    _write_capture(capture, [_agy_divider(0), "> hello", _agy_divider(7)])
+    assert _get_context(client).json() == {"available": True, "percent": 7, "reason": None}
 
 
 def test_the_context_route_logs_a_change_not_a_tick(picker_client, tmp_path, caplog):
