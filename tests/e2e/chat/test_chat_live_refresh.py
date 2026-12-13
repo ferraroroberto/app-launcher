@@ -181,6 +181,43 @@ def _check_multi_select_takes_typed_text(page: Page, tr, answers: list) -> None:
     expect(card).to_have_attribute("data-mode", "answered", timeout=OVERLAY_OPEN_MS)
     expect(card.locator(".tr-ask-opt--picked .tr-ask-label")).to_have_text("Banana")
     expect(card.locator(".tr-ask-typed")).to_have_text("Typed answer: “Teal blue”")
+    _check_copilot_form_card(page, tr, answers)
+
+
+def _check_copilot_form_card(page: Page, tr, answers: list) -> None:
+    """Cover a Copilot ask_user form as the same card: its message once, a
+    choice field and a text field with only the typed row."""
+    # #3092 — the server gives Copilot's form the question shape, one
+    # question per field (src/session_view/copilot_ask.py).
+    tr.append(dict(
+        _question("call_form", 770), name="ask_user", ask_message="Plan lunch",
+        questions=[
+            {"question": "Dish", "header": "", "multiSelect": False,
+             "options": [{"label": lab, "description": ""} for lab in ("Pizza", "Soup")]},
+            {"question": "Notes", "header": "", "multiSelect": False, "options": []},
+        ],
+    ))
+    _tick(page, tr)
+    card = page.locator('#transcriptList .tr-ask-item[data-call-id="call_form"]')
+    expect(card).to_have_attribute("data-mode", "live", timeout=OVERLAY_OPEN_MS)
+    expect(card.locator(".tr-ask > .tr-ask-question")).to_have_text("Plan lunch")
+    notes = card.locator('.tr-ask-q[data-q="1"]')
+    expect(notes.locator(".tr-ask-opt")).to_have_count(0)
+    card.locator('.tr-ask-q[data-q="0"] .tr-ask-opt').nth(1).click()
+    notes.locator(".tr-ask-input").fill("no onions")
+    card.locator(".tr-ask-submit").click()
+    expect(card).to_have_attribute("data-mode", "sent")
+    assert answers[-1] == {
+        "tool_use_id": "call_form", "answers": [{"option": 2}, {"text": "no onions"}],
+    }, answers
+    tr.append({
+        "kind": "tool_result", "timestamp": "2026-09-19T10:01:11Z",
+        "text": "User responded", "truncated": False, "tool_use_id": "call_form",
+        "answers": {"Dish": "Soup", "Notes": "no onions"}, "sidechain": False, "offset": 780,
+    }, _turn("assistant", "soup it is", 790))
+    _tick(page, tr)
+    expect(card).to_have_attribute("data-mode", "answered", timeout=OVERLAY_OPEN_MS)
+    expect(notes.locator(".tr-ask-typed")).to_have_text("Typed answer: “no onions”")
 
 
 def _check_plan_cards_arrive(page: Page, tr, live):
