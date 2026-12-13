@@ -511,12 +511,13 @@ def _leg_terminal_bar_fits_at_once_on_default_phone(
     ring = page.locator("#contextRing")
     expect(ring).to_be_visible()
     expect(ring).to_have_attribute("data-tier", "danger")
+    expect(ring).to_have_text("87%")
 
-    # Equal-size contract: the Back button is the same 44px target as every
-    # other bar button (the #496 64px widening is what tipped the row over),
-    # the ring included.
+    # Equal-size contract: the Back button is the same 44px target as ⋮
+    # (the #496 64px widening is what tipped the row over). The ring is wider,
+    # by its percentage label, and never under the same floor.
     widths = page.evaluate(
-        "() => ['#terminalBack', '#contextRing', '#terminalMenu']"
+        "() => ['#terminalBack', '#terminalMenu']"
         ".map(s => document.querySelector(s).getBoundingClientRect().width)"
     )
     assert max(widths) - min(widths) <= 1, f"bar buttons unequal widths: {widths}"

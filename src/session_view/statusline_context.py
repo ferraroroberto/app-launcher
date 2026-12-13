@@ -17,17 +17,25 @@ usage first so it survives a narrow PTY), and at 120 columns Claude Code may
 print its own text on the same row to the right (``... 316677 tokens``).
 
 Only the bottom-most statusline row counts: an older frame or a quoted
-footer higher up says nothing about now. A footer without ``%c`` is ``None``
-rather than whatever an older row showed. If the statusline's format
-changes, this reads ``None`` (the ring goes blank), never a wrong number.
+footer higher up says nothing about now. A footer without ``%c`` is "not
+reported" rather than whatever an older row showed. If the statusline's
+format changes, this reads nothing (the ring shows unknown), never a wrong
+number.
 
-Pure: the caller renders the screen (``src.session_view.plan_picker.screen_lines``).
+The rendered screen can hold no statusline at all while the terminal still
+shows one: it is rendered from the capture's last 96 KB, and a long turn
+fills that with spinner repaints that never redraw the unchanged footer
+(probed: the last footer paint sat 545 KB back). :func:`last_painted_percent`
+reads it from the raw capture instead.
+
+Pure: the caller renders the screen (``src.session_view.plan_picker.screen_lines``)
+and reads the capture (``plan_picker.read_capture_tail``).
 """
 
 from __future__ import annotations
 
 import re
-from typing import List, Optional
+from typing import List, Optional, Tuple
 
 # A statusline row: its first token is one of the usage figures. ``s`` is the
 # retired 5-hour figure, still painted by a session started before the
@@ -37,11 +45,22 @@ from typing import List, Optional
 _FOOTER_RE = re.compile(r"^\s*(\d{1,3})%([csw])(?![\w%])")
 
 
-def context_percent(lines: List[str]) -> Optional[int]:
-    """The context-window percentage the bottom-most statusline shows, or
-    ``None`` when there is no statusline on screen or it shows no ``%c``."""
+# The same figure as the script paints it, in its green / yellow / red. The
+# colour escape is what tells a painted footer from "27%c" quoted in a reply.
+_PAINT_RE = re.compile(r"\x1b\[3[123]m(\d{1,3})%c")
+
+
+def read_footer(lines: List[str]) -> Tuple[bool, Optional[int]]:
+    """``(on_screen, percent)`` for the bottom-most statusline: whether there
+    is one, and its context-window percentage (``None``: it shows no ``%c``)."""
     for line in reversed(lines):
         m = _FOOTER_RE.match(line)
         if m:
-            return int(m.group(1)) if m.group(2) == "c" else None
-    return None
+            return True, int(m.group(1)) if m.group(2) == "c" else None
+    return False, None
+
+
+def last_painted_percent(raw: str) -> Optional[int]:
+    """The last ``NN%c`` the statusline painted anywhere in ``raw`` PTY output."""
+    painted = _PAINT_RE.findall(raw)
+    return int(painted[-1]) if painted else None

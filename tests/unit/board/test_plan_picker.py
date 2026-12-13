@@ -20,7 +20,7 @@ from typing import Any, Dict, List
 import pytest
 
 from src.session_view import plan_picker as pp
-from src.session_view.statusline_context import context_percent
+from src.session_view.statusline_context import last_painted_percent, read_footer
 
 RULE = "\u2500" * 40
 DASH = "\u254c" * 40
@@ -251,6 +251,7 @@ def picker_client(webapp_client, monkeypatch, tmp_path):
     monkeypatch.setattr(router, "_ANSWER_KEY_GAP_S", 0)
     router._PICKER_SEEN.clear()
     router._CONTEXT_SEEN.clear()
+    router._CONTEXT_LAST.clear()
     typed: List[Any] = []
 
     async def fake_pty(port, sid, keys):
@@ -416,7 +417,7 @@ def _write_capture(path: Path, lines: List[str]) -> None:
     (["", " Nothing to see", ""], None),
 ])
 def test_context_is_the_statuslines_percent_c(lines, expected):
-    assert context_percent(lines) == expected
+    assert read_footer(lines)[1] == expected
 
 
 def test_only_the_bottom_most_statusline_counts():
@@ -424,13 +425,13 @@ def test_only_the_bottom_most_statusline_counts():
     nothing about now: the newest row wins, and one without %c is None
     rather than the stale figure above it."""
     older = ["  71%c 79%w | opus | proj", ""]
-    assert context_percent(older + _footer_screen(FOOTER)) == 27
-    assert context_percent(older + _footer_screen(FOOTER_AFTER_COMPACT)) is None
+    assert read_footer(older + _footer_screen(FOOTER)) == (True, 27)
+    assert read_footer(older + _footer_screen(FOOTER_AFTER_COMPACT)) == (True, None)
 
 
 def test_text_that_only_looks_like_a_footer_is_not_one():
     for line in ("  12%cache hit rate", "  5%status", "  context at 40%c", "  1234%c | x"):
-        assert context_percent(_footer_screen(line)) is None, line
+        assert read_footer(_footer_screen(line)) == (False, None), line
 
 
 def test_context_reads_off_the_rendered_capture():
@@ -440,7 +441,15 @@ def test_context_reads_off_the_rendered_capture():
         "● Done.", "", *PROMPT,
         "  \x1b[33m64%c\x1b[0m 79%w | opus | proj (main)", MODE_LINE,
     ])
-    assert context_percent(pp.screen_lines(raw, rows=12, cols=60)) == 64
+    assert read_footer(pp.screen_lines(raw, rows=12, cols=60)) == (True, 64)
+
+
+def test_the_last_painted_figure_is_read_off_raw_output():
+    """A footer paint is coloured; "91%c" quoted in a reply is not one."""
+    paint = "\x1b[32m35%c\x1b[38;2;153;153;153m \x1b[9G23%w | opus"
+    later = "\x1b[33m62%c\x1b[38;2;153;153;153m 23%w | opus"
+    assert last_painted_percent(paint + "\r\n" + later + "\r\nsaid 91%c") == 62
+    assert last_painted_percent("said 91%c") is None
 
 
 def _get_context(client):
@@ -457,22 +466,38 @@ def test_the_context_route_serves_the_footers_percent(picker_client, tmp_path):
     capture = tmp_path / "s1.transcript"
     _write_capture(capture, _footer_screen(FOOTER))
     assert _get_context(client).json() == {"available": True, "percent": 27, "reason": None}
-    _write_capture(capture, _footer_screen(FOOTER_AFTER_COMPACT))
+    # A screen with no statusline on it keeps the figure, marked stale.
+    _write_capture(capture, ["● Working"])
     assert _get_context(client).json() == {
-        "available": True, "percent": None, "reason": "not_showing",
+        "available": True, "percent": 27, "reason": "not_showing", "stale": True,
+    }
+    # A statusline without %c (right after /compact) drops it.
+    _write_capture(capture, _footer_screen(FOOTER_AFTER_COMPACT))
+    unknown = {"available": True, "percent": None, "reason": "not_reported"}
+    assert _get_context(client).json() == unknown
+    _write_capture(capture, ["● Working"])
+    assert _get_context(client).json() == {**unknown, "reason": "not_showing"}
+
+
+def test_a_footer_behind_the_rendered_tail_is_still_read(picker_client, tmp_path):
+    """A long turn's repaints push the last footer paint out of the 96 KB the
+    screen is rendered from."""
+    client, _, _, _ = picker_client
+    painted = "\x1b[32m35%c\x1b[38;2;153;153;153m 23%w | opus | proj"
+    spinner = "\r\x1b[2K* Working" * (pp.CAPTURE_TAIL_BYTES // 8)
+    _write_capture(tmp_path / "s1.transcript", [painted, spinner])
+    assert _get_context(client).json() == {
+        "available": True, "percent": 35, "reason": "not_showing", "stale": True,
     }
 
 
 def test_the_context_route_says_why_there_is_no_number(picker_client):
     client, session, _, _ = picker_client
-    assert _get_context(client).json() == {
-        "available": False, "percent": None, "reason": "no_screen",
-    }
+    unread = {"available": False, "percent": None}
+    assert _get_context(client).json() == {**unread, "reason": "no_screen"}
     for live, reason in ((_live(kind="remote"), "detached"), (_live(agent="codex"), "unsupported_agent")):
         session.list_sessions.return_value = [live]
-        assert _get_context(client).json() == {
-            "available": False, "percent": None, "reason": reason,
-        }
+        assert _get_context(client).json() == {**unread, "reason": reason}
     session.list_sessions.return_value = []
     assert _get_context(client).json()["reason"] == "session_not_found"
 
@@ -487,4 +512,4 @@ def test_the_context_route_logs_a_change_not_a_tick(picker_client, tmp_path, cap
         _write_capture(capture, _footer_screen(FOOTER_AFTER_COMPACT))
         _get_context(client)
     lines = [r.getMessage() for r in caplog.records if "context s1" in r.getMessage()]
-    assert lines == ["ℹ️ context s1: showing (27%)", "ℹ️ context s1: not showing"]
+    assert lines == ["ℹ️ context s1: showing (27%)", "ℹ️ context s1: not reported"]
