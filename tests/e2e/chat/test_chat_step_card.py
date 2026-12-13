@@ -98,6 +98,30 @@ def _bash(offset: int, ts: str, command: str, *, label: str, result=None, error=
     return e
 
 
+def _agy_turn(stamp: str) -> list[dict]:
+    """#3093: an Antigravity turn, parsed by the real flavour reader (offsets
+    10..70, ahead of a test's own entries): two planner thoughts, so two
+    step lines, each titled in plain words, never a raw call's path."""
+    from src.transcript_flavors.antigravity import antigravity_entries
+
+    rows = [
+        {"type": "USER_INPUT", "source": "USER_EXPLICIT",
+         "content": "<USER_REQUEST>\nfind the bug\n</USER_REQUEST>"},
+        {"type": "PLANNER_RESPONSE", "source": "MODEL", "thinking": "Two files hold the loader.",
+         "tool_calls": [{"name": "read_file", "args": {"Path": "C:\\w\\src\\a.py"}},
+                        {"name": "read_file", "args": {"Path": "C:\\w\\src\\b.py"}}]},
+        {"type": "GENERIC", "source": "MODEL", "content": "a"},
+        {"type": "GENERIC", "source": "MODEL", "content": "b"},
+        {"type": "PLANNER_RESPONSE", "source": "MODEL", "thinking": "Run the tests to confirm.",
+         "tool_calls": [{"name": "run_command", "args": {"CommandLine": "pytest -q",
+                                                         "toolSummary": "Run the tests"}}]},
+        {"type": "GENERIC", "source": "MODEL", "content": "1 passed"},
+        {"type": "PLANNER_RESPONSE", "source": "MODEL", "content": "The bug is in b.py."},
+    ]
+    return antigravity_entries([((i + 1) * 10, _json.dumps({
+        "step_index": i, "status": "DONE", "created_at": stamp, **r})) for i, r in enumerate(rows)])
+
+
 def _since(page: Page, seconds: int) -> str:
     """An ISO stamp ``seconds`` before the page's (fake) now."""
     return page.evaluate("(s) => new Date(Date.now() - s * 1000).toISOString()", seconds)
@@ -123,7 +147,7 @@ def test_the_step_in_progress_reads_as_its_description_and_counts_up(
 ) -> None:
     page = authed_page
     tr = _boot(page, base_url)
-    tr.entries = [
+    tr.entries = _agy_turn(_since(page, 120)) + [
         _turn("user", "run the e2e suite", 100, _since(page, 70)),
         _bash(200, _since(page, 65), "pytest tests/e2e -q", label="Run the e2e suite on Chromium"),
     ]
@@ -131,7 +155,15 @@ def test_the_step_in_progress_reads_as_its_description_and_counts_up(
                    "last": "Run the e2e suite on Chromium", "working": True}
     _open_chat(page)
 
-    step = page.locator("#transcriptList .tr-step")
+    # The earlier Antigravity turn: a step line per thought, in plain words.
+    steps = page.locator("#transcriptList .tr-step")
+    expect(steps).to_have_count(3)
+    expect(steps.nth(0).locator(".tr-step-now")).to_have_text("Read b.py")
+    expect(steps.nth(0).locator(".tr-step-counts")).to_have_text(" · Read 2 files, 1 thinking")
+    expect(steps.nth(1).locator(".tr-step-now")).to_have_text("Run the tests")
+    expect(page.locator("#transcriptList .tr-step-line", has_text="C:\\")).to_have_count(0)
+
+    step = steps.last
     line = step.locator("summary.tr-step-line")
     expect(line.locator(".tr-step-now")).to_have_text("Run the e2e suite on Chromium")
     live = line.locator(".tr-step-live")
@@ -154,14 +186,14 @@ def test_the_step_in_progress_reads_as_its_description_and_counts_up(
 
     # The result lands (the agent still working): the counter goes and the
     # run's duration comes back in its place.
-    tr.entries[1]["result"] = "3 passed in 1.2s"
+    tr.entries[-1]["result"] = "3 passed in 1.2s"
     tr.entries.append(_turn("assistant", "All green.", 300, _since(page, 0)))
     for _ in range(5):
         _fake_clock.advance(page, _POLL_MS + 1)
         if tr.forward > before:
             break
     expect(page.locator("#transcriptList .tr-step-live")).to_have_count(0)
-    expect(page.locator("#transcriptList .tr-step-dur")).to_be_visible()
+    expect(step.locator(".tr-step-dur")).to_be_visible()
 
 
 @pytest.mark.iphone
@@ -358,40 +390,3 @@ def test_an_opened_run_says_when_it_ran_and_where_it_sits_in_the_session(
 
     _check_multi_day_and_untimed_runs(page, tr)
 
-
-def test_antigravity_steps_split_per_thought_and_read_without_raw_paths(
-    authed_page: Page, base_url: str
-) -> None:
-    """#3093: an Antigravity turn, parsed by the real flavour reader, shows
-    one step line per planner thought, each titled in plain words ("Read
-    b.py") rather than a raw ``read_file <absolute path>``."""
-    from src.transcript_flavors.antigravity import antigravity_entries
-
-    page = authed_page
-    tr = _boot(page, base_url)
-    stamp = _since(page, 30)
-    rows = [
-        {"type": "USER_INPUT", "source": "USER_EXPLICIT",
-         "content": "<USER_REQUEST>\nfind the bug\n</USER_REQUEST>"},
-        {"type": "PLANNER_RESPONSE", "source": "MODEL", "thinking": "Two files hold the loader.",
-         "tool_calls": [{"name": "read_file", "args": {"Path": "C:\\w\\src\\a.py"}},
-                        {"name": "read_file", "args": {"Path": "C:\\w\\src\\b.py"}}]},
-        {"type": "GENERIC", "source": "MODEL", "content": "a"},
-        {"type": "GENERIC", "source": "MODEL", "content": "b"},
-        {"type": "PLANNER_RESPONSE", "source": "MODEL", "thinking": "Run the tests to confirm.",
-         "tool_calls": [{"name": "run_command", "args": {"CommandLine": "pytest -q",
-                                                         "toolSummary": "Run the tests"}}]},
-        {"type": "GENERIC", "source": "MODEL", "content": "1 passed"},
-        {"type": "PLANNER_RESPONSE", "source": "MODEL", "content": "The bug is in b.py."},
-    ]
-    lines = [((i + 1) * 100, _json.dumps({"step_index": i, "status": "DONE",
-                                          "created_at": stamp, **r})) for i, r in enumerate(rows)]
-    tr.entries = antigravity_entries(lines)
-    _open_chat(page)
-
-    steps = page.locator("#transcriptList .tr-step")
-    expect(steps).to_have_count(2)
-    expect(steps.nth(0).locator(".tr-step-now")).to_have_text("Read b.py")
-    expect(steps.nth(0).locator(".tr-step-counts")).to_have_text(" · Read 2 files, 1 thinking")
-    expect(steps.nth(1).locator(".tr-step-now")).to_have_text("Run the tests")
-    expect(page.locator("#transcriptList .tr-step-line", has_text="C:\\")).to_have_count(0)
