@@ -651,6 +651,7 @@ export const els = {
   listenersCheckAgain: document.getElementById('listenersCheckAgain'),
   statusReadout: document.getElementById('statusReadout'),
   configError: document.getElementById('configError'),
+  settingsConfigError: document.getElementById('settingsConfigError'),
   buildReadout: document.getElementById('buildReadout'),
   autoUpdateRow: document.getElementById('autoUpdateRow'),
 

@@ -43,7 +43,7 @@ state.
   way (`app/webapp/demand_cache.py`): a write through their own routes marks the
   snapshot stale, anything else shows within one tick. The SPA fetches it via `jsonApi`
   (auth-gated like every other API) and renders `Build: <sha> · <ts>` at the
-  bottom of the Settings panel — visible proof of which build the phone is
+  bottom of every tab — visible proof of which build the phone is
   running.
 
 ## Why fleet-hash, not per-file hash

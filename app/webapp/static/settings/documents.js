@@ -57,7 +57,7 @@ function rowFor(doc) {
   const row = els.documentRowTemplate.content.firstElementChild.cloneNode(true);
   row.dataset.docId = doc.id;
   row.querySelector('.settings-row-label').textContent = doc.title;
-  row.querySelector('.settings-row-sub').textContent = doc.repo + ' · ' + changedText(doc.updated);
+  row.querySelector('.settings-row-hint').textContent = doc.repo + ' · ' + changedText(doc.updated);
   return row;
 }
 
@@ -96,20 +96,18 @@ function foldFor(name, rows) {
   return fold;
 }
 
+// One group per section: its label, which says Documents too once there is
+// more than one section, over its card.
 function cardFor(name, rows, titled) {
-  const nodes = [];
-  if (titled) {
-    const heading = document.createElement('h3');
-    heading.className = 'settings-overline';
-    heading.textContent = name;
-    nodes.push(heading);
-  }
-  const card = document.createElement('div');
+  const heading = document.createElement('h3');
+  heading.className = 'settings-group-label';
+  heading.textContent = titled ? 'Documents \u00b7 ' + name : 'Documents';
+  const card = document.createElement('section');
   card.className = 'card settings-group';
   card.dataset.section = name;
+  card.setAttribute('aria-label', heading.textContent);
   card.append(...rows);
-  nodes.push(card);
-  return nodes;
+  return [heading, card];
 }
 
 function renderList() {
@@ -119,7 +117,7 @@ function renderList() {
     if (!groups.has(name)) groups.set(name, []);
     groups.get(name).push(rowFor(doc));
   }
-  // A list with one section and no fold reads as it did before sections: no sub-heading.
+  // A list with one section and no fold is one group, labelled Documents.
   const titled = groups.size > 1;
   const nodes = [];
   for (const [name, rows] of groups) {

@@ -35,7 +35,11 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.fixtures.ui import close_settings_sheets, open_settings_sheet
+from tests.e2e.fixtures.ui import (
+    close_settings,
+    close_settings_sheets,
+    open_settings_sheet,
+)
 from tests.e2e.fixtures.waits import BUILD_READOUT_MS, stable_read
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
@@ -177,7 +181,7 @@ def _assert_settings_header_names_a_problem_else_the_build(page: Page, channels:
     close_settings_sheets(page)
     expect(status).to_have_text("Build a1b2c3d")
     expect(status.locator(".head-exception")).to_have_count(0)
-    expect(page.locator("#paneSettings > .home-head .home-title")).to_have_text("Settings")
+    expect(page.locator("#paneSettings .settings-page-title")).to_have_text("Settings")
 
     # A profile that needs setup: the attention exception, on one line.
     channels["body"]["profiles"].append(_channel_profile("Beta", False))
@@ -211,8 +215,8 @@ def test_every_pane_opens_with_its_header_and_a_settings_gear(
     # The Coding tab is the default: pin its #496 anatomy before any tab moves.
     _assert_home_head_is_first_card_with_stats_and_toggle(page)
     _assert_options_card_is_gone_and_toggles_live_on_projects_card(page)
-    # Leaves the Settings pane open; the first tab tap below leaves it.
     _assert_settings_header_names_a_problem_else_the_build(page, channels)
+    close_settings(page)
 
     for tab, (pane, title) in _TABS.items():
         page.locator(tab).click()
@@ -225,13 +229,10 @@ def test_every_pane_opens_with_its_header_and_a_settings_gear(
         expect(head.locator(".home-title")).to_have_text(title)
         expect(head.locator(".theme-toggle-btn")).to_be_visible()
 
-        # One tap to Settings from here, and any tab leads back out.
+        # One tap to Settings from here, and its close leads back to this tab.
         head.locator(".settings-open-btn").click()
         expect(page.locator("#paneSettings")).to_be_visible()
-        expect(page.locator(pane)).to_be_hidden()
-        expect(page.locator("nav.tabs .tab[aria-selected='true']")).to_have_count(0)
-        page.locator(tab).click()
-        expect(page.locator("#paneSettings")).to_be_hidden()
+        close_settings(page)
         expect(page.locator(pane)).to_be_visible()
         expect(page.locator(tab)).to_have_attribute("aria-selected", "true")
 

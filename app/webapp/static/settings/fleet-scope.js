@@ -31,6 +31,7 @@ function summary(repos) {
 function setRowValue(text) {
   document.querySelectorAll('[data-settings-value="fleet-scope"]').forEach(function (el) {
     el.textContent = text;
+    el.title = text;
   });
 }
 

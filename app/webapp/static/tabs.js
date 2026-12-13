@@ -1,7 +1,7 @@
 /* Five-tab switcher: Board | Code | Life | Apps | Jobs (six
  * exceeded the five a bottom bar holds, forcing 11px labels). Settings is
- * no tab: every page header's gear opens its pane, and choosing any tab
- * leaves it.
+ * no tab: every page header's gear opens it as a full page over the current
+ * tab, and closing it returns there.
  *
  * Wraps the vendored _vendored/nav/nav-tabs.js — that file owns
  * tab/pane discovery, ARIA + roving tabindex, the scroll reset on a tab
@@ -38,23 +38,35 @@ export function setTabBadge(tab, count, noun) {
   if (nav) nav.setBadge(tab, count, noun);
 }
 
-// Show the Settings pane over the current tab. The vendored nav
-// only manages its own tabs' panes, so this hides them here and leaves no
-// tab selected; the nav's next setTab (any tab tap) shows that tab's pane
-// again, and onChange below hides this one.
+// The Settings page is a modal <dialog>, and its top layer covers everything
+// outside it: the page's one toast rides inside while the page is open.
+function moveToast(into) {
+  const toast = document.getElementById('toast');
+  if (toast && toast.parentElement !== into) into.appendChild(toast);
+}
+
+// Show the Settings page over the current tab. The tab underneath keeps its
+// pane and its nav selection; state.tab says 'settings' so its polls pause.
 export function openSettings() {
   const settings = document.getElementById('paneSettings');
   if (!settings) return;
-  document.querySelectorAll('main.app > section.pane').forEach(function (pane) {
-    pane.hidden = pane !== settings;
-  });
-  if (nav) nav.setTab(null);
+  if (!settings.open) {
+    settings.showModal();
+    settings.scrollTop = 0;
+    moveToast(settings);
+  }
   state.tab = 'settings';
   announceTab('settings');
   refreshRemoteVoiceNote();
-  const scroller = document.querySelector('.app');
-  if (scroller) scroller.scrollTop = 0;
-  window.scrollTo(0, 0);
+}
+
+// The close button or Escape: back to the tab underneath. A tab switch that
+// closed the page has already announced its own tab.
+function onSettingsClosed(settings) {
+  moveToast(document.body);
+  if (settings.open || state.tab !== 'settings' || !nav) return;
+  state.tab = nav.getTab();
+  announceTab(state.tab);
 }
 
 // Settings, opened at one field or sheet: an empty
@@ -82,11 +94,15 @@ export function wireTabs() {
     onChange: function (tab) {
       state.tab = tab;
       const settings = document.getElementById('paneSettings');
-      if (settings) settings.hidden = true;
+      if (settings && settings.open) settings.close();
       announceTab(tab);
     },
   });
   document.querySelectorAll('.settings-open-btn').forEach(function (btn) {
     btn.addEventListener('click', openSettings);
   });
+  const page = document.getElementById('paneSettings');
+  if (!page) return;
+  page.addEventListener('close', function () { onSettingsClosed(page); });
+  page.querySelector('.settings-page-close').addEventListener('click', function () { page.close(); });
 }

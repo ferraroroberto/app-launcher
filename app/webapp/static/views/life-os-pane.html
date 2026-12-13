@@ -53,7 +53,7 @@
           <button data-track="life-os.convo-scope" id="lifeOsConvoScope" type="button" class="lifeos-convo-scope" hidden><span class="chip"><span id="lifeOsConvoScopeName"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg></span></button>
         </label>
         <div id="lifeOsState" class="empty-state" role="status" hidden></div>
-        <h4 id="lifeOsSkillsHead" class="lifeos-group-head" hidden>Skills <span id="lifeOsSkillsCount" class="lifeos-group-count"></span></h4>
+        <h4 id="lifeOsSkillsHead" class="lifeos-group-head overline" hidden>Skills <span id="lifeOsSkillsCount" class="lifeos-group-count"></span></h4>
         <ul id="lifeOsList" class="card-list action-rows" aria-label="Life OS skills"></ul>
         <div id="lifeOsFilterEmpty" class="empty-state" hidden>
           <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
@@ -72,7 +72,7 @@
              searching. -->
         <section id="lifeOsConvoGroup" class="lifeos-convo-group" data-surface="lifeos.conversations" aria-labelledby="lifeOsConvoHead" hidden>
           <div class="lifeos-group-bar">
-            <h4 id="lifeOsConvoHead" class="lifeos-group-head">Conversations <span id="lifeOsConvoCount" class="lifeos-group-count"></span></h4>
+            <h4 id="lifeOsConvoHead" class="lifeos-group-head overline">Conversations <span id="lifeOsConvoCount" class="lifeos-group-count"></span></h4>
             <!-- #1588: while the group shows (a skill's list, or a search
                  with hits or none), start a fresh conversation from here. A plain + (the fleet's icon-button,
                  fleet-config#1420): narrowed to a skill it starts that one;
@@ -94,7 +94,7 @@
                opens the reader with Restore as its one primary. -->
           <details id="lifeOsArchived" class="lifeos-archived" data-surface="lifeos.archived" hidden>
             <summary class="lifeos-group-bar lifeos-archived-summary" data-track="life-archived-toggle">
-              <span class="lifeos-group-head">Archived <span id="lifeOsArchivedCount" class="lifeos-group-count"></span></span>
+              <span class="lifeos-group-head overline">Archived <span id="lifeOsArchivedCount" class="lifeos-group-count"></span></span>
               <span class="lifeos-archived-chevron" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg></span>
             </summary>
             <ul id="lifeOsArchivedList" class="card-list action-rows lifeos-convo-list" aria-label="Archived conversations"></ul>
@@ -105,7 +105,7 @@
                from here). -->
           <details id="lifeOsSystem" class="lifeos-archived lifeos-system" data-surface="lifeos.system" hidden>
             <summary class="lifeos-group-bar lifeos-system-summary" data-track="life-system-toggle">
-              <span class="lifeos-group-head">System <span id="lifeOsSystemCount" class="lifeos-group-count"></span></span>
+              <span class="lifeos-group-head overline">System <span id="lifeOsSystemCount" class="lifeos-group-count"></span></span>
               <span class="lifeos-archived-chevron" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg></span>
             </summary>
             <ul id="lifeOsSystemList" class="card-list action-rows lifeos-convo-list" aria-label="System conversations"></ul>

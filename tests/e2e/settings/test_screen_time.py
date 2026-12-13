@@ -201,7 +201,7 @@ def test_row_and_sheet_draw_each_period(authed_page: Page, base_url: str) -> Non
     open_settings(page)
 
     # Activity is its own group, first, and the row reads today's total.
-    expect(page.locator("#paneSettings .settings-overline").first).to_have_text("Activity")
+    expect(page.locator("#paneSettings .settings-group-label").first).to_have_text("Activity")
     expect(page.locator('#paneSettings [data-settings-value="screen-time"]')).to_have_text("1 h 25 m")
     assert "1:day" in seen
 

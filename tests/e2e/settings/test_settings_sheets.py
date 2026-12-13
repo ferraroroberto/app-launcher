@@ -37,7 +37,7 @@ from tests.e2e.fixtures.ui import (
 pytestmark = pytest.mark.smoke
 
 _GROUPS = [
-    "Activity", "Data structure", "Appearance", "Agents", "Sessions", "Life OS", "Google Calendar",
+    "Activity", "Data structure", "Appearance", "Agents", "Sessions", "Life OS", "Google Calendar", "Calendar access",
     "Photo compression", "Dictation",
     "Notifications", "Connections", "This PC", "Updates",
 ]
@@ -73,8 +73,29 @@ def _value(page: Page, key: str):
     return page.locator(f'#paneSettings [data-settings-value="{key}"]')
 
 
+def _assert_groups_wear_the_vendored_contract(page: Page) -> None:
+    """#3109: the computed style, not the class names, so a local override of
+    the vendored settings-group fails here."""
+    look = page.evaluate("""() => {
+      const shown = sel => [...document.querySelectorAll('#paneSettings ' + sel)]
+        .filter(el => el.getClientRects().length);
+      const each = (sel, props) => [...new Set(shown(sel).map(el =>
+        props.map(p => getComputedStyle(el)[p]).join(' ')))];
+      return {
+        label: each('.settings-group-label', ['textTransform', 'fontSize', 'fontWeight', 'letterSpacing']),
+        card: each('.settings-group', ['borderTopWidth', 'borderTopLeftRadius', 'paddingTop', 'paddingLeft']),
+        row: each('.settings-row', ['columnGap', 'paddingTop', 'paddingLeft', 'paddingRight', 'minHeight']),
+      };
+    }""")
+    assert look == {
+        "label": ["none 16px 700 normal"],
+        "card": ["0px 20px 0px 0px"],
+        "row": ["12px 4px 16px 16px 52px"],
+    }, look
+
+
 def _assert_groups_render_with_values_matching_the_saved_config(authed_page: Page, cfg: dict) -> None:
-    expect(authed_page.locator("#paneSettings .settings-overline:visible")).to_have_text(_GROUPS)
+    expect(authed_page.locator("#paneSettings .settings-group-label:visible")).to_have_text(_GROUPS)
     # This browser cannot get pushes from the gate's webapp (not the installed
     # launcher; a headless engine also blocks them): a reason shows, no switch.
     expect(authed_page.locator("#webPushStatus")).to_contain_text(re.compile("notifications", re.I))
@@ -118,7 +139,7 @@ def _assert_groups_render_with_values_matching_the_saved_config(authed_page: Pag
     expect(_value(authed_page, "context-filter")).to_have_text(mode)
 
     # Start at log on is the vendored switch, inline on its row.
-    toggle = authed_page.locator("#paneSettings .settings-row--inline #bootAutostartToggle")
+    toggle = authed_page.locator("#paneSettings label.settings-row #bootAutostartToggle")
     expect(toggle).to_have_attribute("role", "switch")
     expect(toggle).to_have_class("toggle" if toggle.get_attribute("aria-checked") != "true" else "toggle on")
 
@@ -197,6 +218,7 @@ def test_every_sheet_opens_and_closes(authed_page: Page, base_url: str, auth_tok
     authed_page.goto(base_url, wait_until="domcontentloaded")
     open_settings(authed_page)
     _assert_groups_render_with_values_matching_the_saved_config(authed_page, cfg)
+    _assert_groups_wear_the_vendored_contract(authed_page)
     surface(authed_page, "settings.pane")
 
     for sheet_id in _SHEETS:

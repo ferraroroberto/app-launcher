@@ -61,6 +61,7 @@
   <link rel="stylesheet" href="/static/_vendored/select-native/select-native.css">
   <link rel="stylesheet" href="/static/_vendored/segmented/segmented.css">
   <link rel="stylesheet" href="/static/_vendored/modal/modal.css">
+  <link rel="stylesheet" href="/static/_vendored/settings-group/settings-group.css">
   <link rel="stylesheet" href="/static/_vendored/sign-in/sign-in.css">
   <link rel="stylesheet" href="/static/_vendored/action-row/action-row.css">
   <link rel="stylesheet" href="/static/_vendored/row-menu/row-menu.css">
@@ -753,7 +754,9 @@
        it (issue #404, mirrors the nav's own #355 fix above). A fixed
        descendant of the .app content wrapper can get trapped/clipped behind
        the equally body-level floating nav bar on real iOS WebKit instead of
-       escaping to the physical viewport. -->
+       escaping to the physical viewport. While the Settings page is open it
+       rides inside that modal page instead (tabs.js): a modal's top layer
+       covers everything outside it. -->
   <div id="toast" class="toast" data-surface="chrome.toast" role="status" aria-live="polite" hidden></div>
 
   <!-- @include views/detail-empty-panes.html -->

@@ -20,7 +20,12 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.fixtures.ui import close_settings_sheets, open_settings_sheet, open_tab
+from tests.e2e.fixtures.ui import (
+    close_settings,
+    close_settings_sheets,
+    open_settings_sheet,
+    open_tab,
+)
 from tests.e2e.fixtures.waits import boot_retrying_static_failure, stable_eval
 
 pytestmark = pytest.mark.smoke
@@ -485,7 +490,7 @@ def _assert_the_setting_saves_and_repaints_the_card(page: Page, posted: list) ->
     expect(card).not_to_have_attribute("hidden", "")
     # An open sheet makes the nav inert: close it before leaving Settings.
     close_settings_sheets(page)
-    page.locator("#tabClaude").click()
+    close_settings(page)
     expect(card).to_be_visible()
     expect(page.locator("#codingUsage .um-codex")).to_have_count(0)
     expect(page.locator("#codingUsage .um-note")).to_have_text("$15.66 today")

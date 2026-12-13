@@ -31,6 +31,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.fixtures.ui import (
+    close_settings,
     close_settings_sheets,
     open_row_menu,
     open_settings_sheet,
@@ -94,7 +95,7 @@ def _open_visibility(page: Page) -> None:
 def _back_to_coding(page: Page) -> None:
     """Close the sheet and return from the Settings pane to the Coding tab."""
     close_settings_sheets(page)
-    page.locator("#tabClaude").click()
+    close_settings(page)
     expect(page.locator(".coding-item")).to_be_visible()
 
 

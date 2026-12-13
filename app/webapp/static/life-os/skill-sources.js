@@ -45,7 +45,7 @@ function sourceCard(source) {
   const bar = document.createElement('div');
   bar.className = 'lifeos-group-bar';
   const head = document.createElement('h4');
-  head.className = 'lifeos-group-head';
+  head.className = 'lifeos-group-head overline';
   head.textContent = source.label + ' ';
   const count = document.createElement('span');
   count.className = 'lifeos-group-count';

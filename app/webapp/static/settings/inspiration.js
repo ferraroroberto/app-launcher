@@ -39,6 +39,7 @@ function group(kind) { return body().querySelector('.opt-group[data-kind="' + ki
 function setRowValue(text) {
   document.querySelectorAll('[data-settings-value="inspiration"]').forEach(function (el) {
     el.textContent = text;
+    el.title = text;
   });
 }
 

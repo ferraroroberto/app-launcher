@@ -433,6 +433,17 @@ html, body {
   justify-content: center;
   gap: 8px;
 }
+/* The overline role (design.md): date and list group headers, the one caps use. */
+.overline {
+  margin: 4px 14px 6px;
+  font-size: var(--font-caption);
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
 /* A hairline divider between the card's sections, the same recipe the rest
    of the app uses, in place of two bare <hr>s. */
 .settings-section {

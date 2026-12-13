@@ -166,6 +166,12 @@ def open_settings(page: Page) -> None:
     expect(page.locator("#paneSettings")).to_be_visible()
 
 
+def close_settings(page: Page) -> None:
+    """Close the Settings page; the tab underneath is what shows again."""
+    page.locator("#paneSettings .settings-page-close").click()
+    expect(page.locator("#paneSettings")).to_be_hidden()
+
+
 def open_settings_sheet(page: Page, sheet_id: str) -> None:
     """Open Settings and tap the row that opens ``sheet_id`` (#1435).
 
