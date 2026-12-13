@@ -62,6 +62,9 @@ _PORT_PROBE_TIMEOUT_S = 0.2
 # The cert check may renew over the network, so this is an admitted guess with
 # room to spare; it only stops a hung renewal from blocking startup.
 _CERT_CHECK_TIMEOUT_S = 90
+# The webapp's default LAN bind, which the phone reaches over the tailnet.
+# security-exempt: every request through this bind passes BearerTokenMiddleware, which refuses an unauthenticated one
+ALL_INTERFACES = "0.0.0.0"
 
 
 @dataclass(frozen=True)
@@ -69,7 +72,7 @@ class WebappManagerConfig:
     """Runtime knobs read from config/config.json's `webapp` section."""
 
     enabled: bool = True
-    host: str = "0.0.0.0"
+    host: str = ALL_INTERFACES
     port: int = 8445
     startup_timeout_seconds: float = 15.0
     request_timeout_seconds: float = 1.0
@@ -102,7 +105,7 @@ def load_config(raw: Optional[Dict[str, Any]] = None) -> WebappManagerConfig:
         )
     return WebappManagerConfig(
         enabled=bool(raw.get("enabled", True)),
-        host=str(raw.get("host", "0.0.0.0")),
+        host=str(raw.get("host", ALL_INTERFACES)),
         port=int(raw.get("port", 8445)),
         startup_timeout_seconds=float(raw.get("startup_timeout_seconds", 15.0)),
         request_timeout_seconds=float(raw.get("request_timeout_seconds", 1.0)),
@@ -121,7 +124,7 @@ def cert_paths(project_root: Optional[Path] = None) -> Optional[tuple[Path, Path
 
 
 def _probe_url(scheme: str, host: str, port: int) -> str:
-    return f"{scheme}://{host if host != '0.0.0.0' else '127.0.0.1'}:{port}"
+    return f"{scheme}://{host if host != ALL_INTERFACES else '127.0.0.1'}:{port}"
 
 
 def check_tailscale_cert() -> None:
@@ -198,7 +201,7 @@ class WebappManager:
     def is_port_in_use(self) -> bool:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.settimeout(_PORT_PROBE_TIMEOUT_S)
-            host = self.config.host if self.config.host != "0.0.0.0" else "127.0.0.1"
+            host = self.config.host if self.config.host != ALL_INTERFACES else "127.0.0.1"
             return s.connect_ex((host, self.config.port)) == 0
 
     def probe_health(self) -> str:
@@ -437,7 +440,7 @@ class WebappManager:
 
     def _refuse_another_checkout(self) -> None:
         """Raise unless the process answering on the port runs from this checkout."""
-        host = "" if self.config.host == "0.0.0.0" else self.config.host
+        host = "" if self.config.host == ALL_INTERFACES else self.config.host
         owner = port_owner(self.config.port, PROJECT_ROOT, host=host)
         logger.info(f"ℹ️  webapp port owner: {owner.state} ({owner.detail})")
         if owner.state == OURS:

@@ -106,6 +106,7 @@ async def transcribe_events(vid: str, request: Request) -> StreamingResponse:
         try:
             # A partial-transcript stream stays open as long as the dictation does,
             # so a read deadline would cut a live stream.
+            # security-exempt: voice-transcriber serves a self-signed cert with no CA to check it against, as in src/clients/voice.py
             async with httpx.AsyncClient(verify=False, timeout=None) as client:  # noqa: S113
                 async with client.stream("GET", url) as upstream:
                     if upstream.status_code >= 400:

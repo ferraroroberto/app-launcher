@@ -50,6 +50,7 @@ _POOL_SIZE = 20
 
 SESSION = requests.Session()
 _adapter = HTTPAdapter(pool_connections=_POOL_SIZE, pool_maxsize=_POOL_SIZE)
+# security-exempt: siblings such as the hub serve plain HTTP on loopback only
 SESSION.mount("http://", _adapter)
 SESSION.mount("https://", _adapter)
 
