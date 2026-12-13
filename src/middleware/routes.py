@@ -242,7 +242,8 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "passkey",
         "Board Done proof chip: a merged UI PR's walkthrough, real-app screenshots "
         "read from the machine-local store: the transcript's own sensitivity; "
-        "and the owner's Looks fine on the proof judge's doubt.",
+        "and the owner's Looks fine on the proof judge's doubt. The lane's "
+        "on-demand judge is loopback-only in its handler.",
     ),
     (
         lambda p: p == "/api/board/issues/start",
