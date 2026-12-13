@@ -79,21 +79,18 @@ _HISTORY_LINES = 10_000
 _FEED_ERROR_LOG_INTERVAL = 30.0
 
 
-class _MutedQueryScreen(pyte.HistoryScreen):
-    """A ``pyte.HistoryScreen`` that never answers terminal queries.
+class _MutedQueries:
+    """Makes a pyte screen ignore private device-status queries.
 
-    :class:`VtSnapshot` is a passive mirror with no reply channel — the same
+    Every pyte screen here is a passive mirror with no reply channel: the same
     principle behind the session-host's OSC 10/11/12 colour-reply stripping
-    (``_strip_color_osc``). ``report_device_status`` is the CSI
-    analogue: pyte dispatches *any* private CSI as
+    (``_strip_color_osc``). pyte dispatches *any* private CSI as
     ``csi_dispatch[char](*params, private=True)`` (``pyte/streams.py``), but
     upstream ``Screen.report_device_status(self, mode)`` doesn't accept that
     keyword and raises ``TypeError``. A real terminal answers a private DSR
-    (e.g. Copilot CLI 1.0.77's ``ESC[?996n`` light/dark colour-scheme query)
-    over its PTY input; this mirror has no such channel, so the only correct
-    behaviour is to no-op rather than crash or answer. Non-private DSRs
-    (``mode`` without ``private=True``) still delegate to the real
-    implementation, matching pyte's own default behaviour.
+    (e.g. Copilot CLI's ``ESC[?996n`` light/dark colour-scheme query) over its
+    PTY input; a mirror cannot, so it no-ops. Non-private DSRs still delegate
+    to pyte's own implementation.
     """
 
     def report_device_status(self, mode: int = 0, **kwargs) -> None:
@@ -102,12 +99,20 @@ class _MutedQueryScreen(pyte.HistoryScreen):
         super().report_device_status(mode)
 
 
+class MutedScreen(_MutedQueries, pyte.Screen):
+    """A ``pyte.Screen`` that never answers terminal queries."""
+
+
+class MutedHistoryScreen(_MutedQueries, pyte.HistoryScreen):
+    """A ``pyte.HistoryScreen`` that never answers terminal queries."""
+
+
 class VtSnapshot:
     """Thread-safe headless VT screen mirroring one PTY session's output."""
 
     def __init__(self, rows: int, cols: int, history: int = _HISTORY_LINES) -> None:
         self._lock = threading.Lock()
-        self._screen = _MutedQueryScreen(cols, rows, history=history)
+        self._screen = MutedHistoryScreen(cols, rows, history=history)
         self._stream = pyte.Stream(self._screen)
         self._last_feed_error_at = 0.0
 

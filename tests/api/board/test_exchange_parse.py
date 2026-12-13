@@ -244,3 +244,12 @@ def test_launcher_exchange_reads_only_the_bounded_capture_tail(
         capture, prompt_fallback="latest?", rows=10, cols=80
     )
     assert result["assistant"]["text"] == "New reply is inside the bounded tail."
+
+
+def test_copilot_exchange_survives_a_private_device_status_query(tmp_path: Path):
+    """#3091: Copilot CLI writes ``ESC[?996n``, which a plain pyte screen
+    raises on."""
+    capture = tmp_path / "copilot.transcript"
+    capture.write_text("\x1b[?996n● The Copilot answer.\r\n", encoding="utf-8")
+    result = board_exchange.resolve_exchange({"agent": "copilot"}, None, capture)
+    assert result["assistant"]["text"] == "The Copilot answer."
