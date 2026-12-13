@@ -277,7 +277,7 @@ console.log('markdown frontmatter: OK');
   // Escapes are decoded and re-escaped; a line anchor is no part of the path.
   assert.ok(renderMarkdown('[a](file:///E:/My%20Files/a%22.ts#L3-L9)')
     .includes('data-file-path="E:/My Files/a&quot;.ts"'));
-  assert.ok(renderMarkdown('[h](file:///home/u/C#/a(1).cs)').includes(link('/home/u/C#/a(1).cs', 'h')));
+  assert.ok(renderMarkdown('[h](file:///srv/C#/a(1).cs)').includes(link('/srv/C#/a(1).cs', 'h')));
   // Quoted as code, the markdown stays as written.
   assert.ok(renderMarkdown('`[a](file:///E:/x/a)`').includes('<code>[a](file:///E:/x/a)</code>'));
   assert.ok(renderMarkdown('```\n[a](file:///E:/x/\na)\n```').includes('[a](file:///E:/x/\na)</code>'));
