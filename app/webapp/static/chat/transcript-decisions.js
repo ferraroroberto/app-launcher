@@ -56,9 +56,10 @@ const ASK_NOT_WAITING = 'This question is no longer waiting for an answer';
 // The marker renderEntries takes from the Chat pane (and only from it).
 export const CHAT_ANSWERING = { chat: true };
 
-// Claude Code's AskUserQuestion and Antigravity's ask_question: the server
-// gives both the same `questions` shape (src/session_view/agy_question.py).
-export const QUESTION_TOOLS = ['AskUserQuestion', 'ask_question'];
+// Claude Code's AskUserQuestion, Antigravity's ask_question and Copilot's
+// ask_user: the server gives all three the same `questions` shape
+// (src/session_view/agy_question.py, src/session_view/copilot_ask.py).
+export const QUESTION_TOOLS = ['AskUserQuestion', 'ask_question', 'ask_user'];
 
 export function isQuestion(e) {
   return !!e && e.kind === 'tool_call' && QUESTION_TOOLS.indexOf(e.name) !== -1 && !e.sidechain &&
@@ -131,6 +132,13 @@ export function renderQuestion(e, toolErrors, answering) {
     head.appendChild(chip);
   }
   card.appendChild(head);
+  // A Copilot form of several fields asks one message above them all.
+  if (e.ask_message) {
+    const message = document.createElement('p');
+    message.className = 'tr-ask-question';
+    message.textContent = e.ask_message;
+    card.appendChild(message);
+  }
   const simple = e.questions.length === 1 && !e.questions[0].multiSelect;
   e.questions.forEach(function (q, qi) { card.appendChild(questionSection(li, q, qi, simple, skippable(e))); });
   const status = document.createElement('p');

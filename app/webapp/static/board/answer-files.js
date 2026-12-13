@@ -102,8 +102,8 @@ function paintUploadProgress(button, status, p) {
     : icon('paperclip');
 }
 
-// The one toast a run ends with; the queue's own wording says "added to the
-// message", which an answer sheet's files are not.
+// The one toast a run ends with. Unlike the composer, a clean run says so: the
+// summary helpers only word a failed or cancelled one.
 function settleToast(r) {
   if (!r.total) return;
   if (!r.cancelled && !r.failures.length) {

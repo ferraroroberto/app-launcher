@@ -224,7 +224,7 @@ def test_feed_survives_private_device_status_query(caplog):
 
 def test_feed_swallows_unexpected_parser_error_and_logs_breadcrumb(caplog):
     """The private-DSR trigger above is now handled cleanly (no exception at
-    all) by ``_MutedQueryScreen`` — this pins the *generic* safety net in
+    all) by ``MutedHistoryScreen`` — this pins the *generic* safety net in
     ``feed()`` itself, for whatever pyte parser error isn't specifically
     muted. A real reader thread must never die from this; a breadcrumb is
     the only observable trace."""

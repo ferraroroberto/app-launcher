@@ -1,8 +1,8 @@
 """Composer attach progress (#1354): a multi-file pick says what it is doing.
 
 The image button swaps to an hourglass over "N/M" and a status line above the
-textarea reads "Uploading N of M · name" while the queue runs; one summary
-toast ends the run and names every failure; a file over the host's 12 MB
+textarea reads "Uploading N of M · name" while the queue runs; a clean run
+ends with no toast (#3090), one with a failure in one toast naming each; a file over the host's 12 MB
 limit never leaves the browser; a second pick made mid-batch queues behind
 the first, in pick order, with nothing sent twice; a tap on the busy image
 button cancels the run (#1413) and the next pick works without a reload.
@@ -31,6 +31,7 @@ from tests.e2e.compose.test_compose_bar import (
     _PNG_1x1,
     _show_composer,
 )
+from tests.e2e.compose.test_voice_dictation import _MEDIA_MOCK
 from tests.e2e.fixtures.ui import HeldUploads
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
@@ -50,7 +51,7 @@ def _path(name: str) -> str:
 
 def _reset_message(page: Page) -> None:
     """Empty the composer's message and the toast between two runs on one
-    page, so the next run's paths and summary are its own."""
+    page, so what the next run shows (or does not) is its own."""
     page.locator(INPUT).fill("")
     page.evaluate("() => { document.getElementById('toast').textContent = ''; }")
 
@@ -66,6 +67,7 @@ def test_progress_shows_then_clears_and_a_second_pick_mid_batch_queues_in_order(
     authed_page: Page, base_url: str, launched_pty_session: str
 ) -> None:
     held = _ready(authed_page, base_url, launched_pty_session)
+    _reset_message(authed_page)
     authed_page.locator(ATTACH_INPUT).set_input_files(
         files=[_png("e2e-stub-a.png"), _png("e2e-stub-b.png"), _png("e2e-stub-c.png")]
     )
@@ -99,9 +101,9 @@ def test_progress_shows_then_clears_and_a_second_pick_mid_batch_queues_in_order(
     expect(authed_page.locator(INPUT)).to_have_value(
         "\n\n".join(_path(n) for n in ("e2e-stub-a.png", "e2e-stub-b.png", "e2e-stub-c.png"))
     )
-    expect(authed_page.locator("#toast")).to_contain_text(
-        "Uploaded 3 files — paths added to the message."
-    )
+    # #3090: the run settles in the tick that hides the status, so an empty
+    # toast here means none was raised.
+    expect(authed_page.locator("#toast")).to_have_text("")
 
     # A second pick that lands while the first file is still uploading.
     _reset_message(authed_page)
@@ -125,7 +127,7 @@ def test_progress_shows_then_clears_and_a_second_pick_mid_batch_queues_in_order(
     expect(authed_page.locator(INPUT)).to_have_value(
         "\n\n".join(_path(n) for n in ("e2e-stub-d.png", "e2e-stub-e.png", "e2e-stub-f.png"))
     )
-    expect(authed_page.locator("#toast")).to_contain_text("Uploaded 3 files")
+    expect(authed_page.locator("#toast")).to_have_text("")
     assert held.count == 6, "each file is uploaded exactly once"
 
 
@@ -173,7 +175,10 @@ def test_a_tap_on_the_busy_button_cancels_and_a_fresh_pick_works(
     """#1413: an upload that hangs used to strand the button busy until the
     app was closed. A second tap on it now aborts the upload in flight, drops
     the rest of the queue and puts the button back at rest with a toast; the
-    held request is never answered, and a fresh pick then uploads normally."""
+    held request is never answered, and a fresh pick then uploads normally,
+    with no toast, so the mic takes a tap at once (#3090)."""
+    authed_page.add_init_script(_MEDIA_MOCK)
+    authed_page.route("**/api/transcribe/sessions", lambda route: None)
     held = _ready(authed_page, base_url, launched_pty_session)
     authed_page.locator(ATTACH_INPUT).set_input_files(
         files=[_png("e2e-stub-a.png"), _png("e2e-stub-b.png")]
@@ -197,9 +202,14 @@ def test_a_tap_on_the_busy_button_cancels_and_a_fresh_pick_works(
     assert held.count == 1, "the dropped file must never be requested"
 
     # A fresh pick, same page: it uploads and its path lands.
+    _reset_message(authed_page)
+    mic = authed_page.locator(f"{COMPOSER} .composer-mic")
+    mic.evaluate("b => { b.disabled = false; }")
     authed_page.locator(ATTACH_INPUT).set_input_files(files=[_png("e2e-stub-c.png")])
     held.wait_for(2)
     held.ok(1, _path("e2e-stub-c.png"))
     expect(authed_page.locator(INPUT)).to_have_value(_path("e2e-stub-c.png"))
-    expect(authed_page.locator("#toast")).to_contain_text("Uploaded 1 file")
     expect(button).not_to_have_attribute("aria-busy", "true")
+    expect(authed_page.locator("#toast")).to_have_text("")
+    mic.click()
+    expect(mic).to_have_attribute("aria-pressed", "true")

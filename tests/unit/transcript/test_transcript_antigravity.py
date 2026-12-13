@@ -200,3 +200,53 @@ def test_antigravity_entry_full_text_is_uncapped(tmp_path: Path, monkeypatch):
     assert full["text"] == long_reply.strip() and full["truncated"] is False
     assert st.entry_full_text(path, 3, "antigravity") is None       # mid-line
     assert st.entry_full_text(path, 99_999, "antigravity") is None  # past EOF
+
+
+def test_antigravity_steps_read_as_reads_edits_and_one_step_per_thought():
+    """An Antigravity turn's file tools carry the argument keys measured on
+    its own logs (``read_file`` ``Path``, ``write_file`` ``Path``/``Content``,
+    ``edit_file`` ``Path``/``Target``/``Replacement`` or an ``Edits`` list), so
+    the Chat counts them as reads and edits rather than "other tool calls"
+    titled with a raw path; each thought marks a new step (#3093)."""
+    rows = [
+        _agy_prompt("look into it"),
+        _agy(1, "MODEL", "PLANNER_RESPONSE", thinking="The config loader reads two files.",
+             tool_calls=[{"name": "read_file", "args": {"Path": "C:\\w\\src\\a.py"}},
+                         {"name": "read_file", "args": {"Path": "C:\\w\\src\\b.py",
+                                                         "StartLine": 1, "EndLine": 9}}]),
+        _agy(2, "MODEL", "GENERIC", content="a"),
+        _agy(3, "MODEL", "GENERIC", content="b"),
+        _agy(4, "MODEL", "PLANNER_RESPONSE", thinking="The bug is in b.py.",
+             tool_calls=[{"name": "edit_file", "args": {
+                 "Path": "C:\\w\\src\\b.py",
+                 "Edits": [{"Target": "x = 1", "Replacement": "x = 2\ny = 3"}]}},
+                 {"name": "edit_file", "args": {"Path": "C:\\w\\src\\a.py",
+                                                "Target": "old", "Replacement": "new"}},
+                 {"name": "write_file", "args": {"Path": "C:\\w\\n.txt", "Content": "1\n2"}}]),
+    ]
+    lines = [(i * 100, json.dumps(r)) for i, r in enumerate(rows)]
+    entries = st.antigravity_entries(lines)
+    calls = [e for e in entries if e["kind"] == "tool_call"]
+    verbs = [(c["action"]["verb"], c["action"]["path"].rsplit("\\", 1)[-1]) for c in calls]
+    assert verbs == [("read", "a.py"), ("read", "b.py"), ("edited", "b.py"),
+                     ("edited", "a.py"), ("wrote", "n.txt")]
+    assert (calls[2]["action"]["added"], calls[2]["action"]["removed"]) == (2, 1)
+    assert (calls[4]["action"]["added"], calls[4]["action"]["removed"]) == (2, 0)
+    thoughts = [e for e in entries if e["kind"] == "thinking"]
+    assert [t.get("step_head") for t in thoughts] == [True, True]
+
+
+def test_antigravity_activity_shows_the_newest_thought_between_calls():
+    """While Antigravity works, the activity line reads its newest thought
+    (the Terminal's status line) where it would say "Thinking"; a call still
+    running keeps its own label (#3093)."""
+    rows = [
+        _agy_prompt("look into it"),
+        _agy(1, "MODEL", "PLANNER_RESPONSE", thinking="The loader   reads\ntwo files.",
+             tool_calls=[{"name": "read_file", "args": {"Path": "a.py"}}]),
+        _agy(2, "MODEL", "GENERIC", content="a"),
+    ]
+    entries = st.antigravity_entries([(i, json.dumps(r)) for i, r in enumerate(rows)])
+    assert st.turn_activity(entries)["last"] == "The loader reads two files."
+    running = st.antigravity_entries([(i, json.dumps(r)) for i, r in enumerate(rows[:2])])
+    assert st.turn_activity(running)["last"] == "Reading a file"

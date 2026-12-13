@@ -1,17 +1,17 @@
 /* Context ring in the session overlay's bar.
  *
  * How full the open session's context window is, as a ring whose border
- * fills with the percentage, just before the Terminal ⇄ Chat toggle. A tap
- * toasts the number. The value is the one Claude Code itself reports: the
- * server reads the fleet statusline's `NN%c` off the session's terminal
- * screen (GET /api/claude-code/sessions/{sid}/context, the same screen read
- * as Chat's plan picker). Nothing on disk names a context-window size, so
- * there is no second source to fall back on.
+ * fills with the percentage, with the number beside it, just before the
+ * Terminal ⇄ Chat toggle. A tap toasts the same in words. The value is the
+ * one the agent itself reports, read off the session's terminal (GET
+ * /api/claude-code/sessions/{sid}/context): the fleet statusline's `NN%c`
+ * for Claude Code, the prompt divider's `ctx NN%` for Antigravity.
  *
- * Shown only while the number is known. A detached or non-Claude session
- * has no screen to read and is never asked; an answer without a number
- * (no statusline on screen, Claude Code's null early on and right after
- * /compact) or a failed request hides the ring rather than drawing 0%.
+ * Every Claude and Antigravity session has the ring, always: a missing one
+ * says nothing.
+ * An unknown value is an empty muted ring labelled "–" (never 0%), with the
+ * reason in its title; a figure that can't be re-read right now stays, marked
+ * stale. A detached session has no screen to read and is never asked.
  *
  * Polled on its own route, never the transcript, so a window sitting on
  * Terminal still fetches no chat: once on open and on every mode
@@ -32,10 +32,24 @@ const CONTEXT_POLL_MS = 10000;
 const RING_RADIUS = 9;
 const RING_LENGTH = 2 * Math.PI * RING_RADIUS;
 
-// The viewed session's poll, and the session it reads. The id also keeps a
-// number read for one session from showing over another.
+// Why there is no figure, by the server's reason (plus the states only this
+// side knows).
+const UNKNOWN_WHY = {
+  not_reported: 'not reported yet (new session or just compacted)',
+  not_showing: 'no statusline on screen',
+  no_indicator: 'agy does not report context use in this session (started before the launcher turned its indicator on)',
+  detached: 'a detached session has no screen to read',
+  no_screen: 'the terminal screen can’t be read',
+  session_not_found: 'the session is no longer running',
+  session_host_unreachable: 'the session host isn’t answering',
+  loading: 'not read yet',
+  failed: 'the launcher didn’t answer',
+};
+
+// The session the ring is showing, and the poll that reads it. The id also
+// keeps a number read for one session from showing over another.
+let ringSid = null;
 let poll = null;
-let pollSid = null;
 
 // The open session as the list knows it (kind / agent), falling back to the
 // object the overlay was opened with — the same resolution as the ⋮ menu.
@@ -46,38 +60,38 @@ function viewSession() {
   return (state.sessions || []).find(function (x) { return x.session_id === sid; }) || v.session;
 }
 
-// Only a full-control Claude session has a statusline on a screen the
-// server can read (the plan picker's rule, session-transcript.js).
+// The agents that paint a context percentage the server can read.
+const RING_AGENTS = ['claude', 'antigravity'];
+
 function ringAllowed(s) {
-  return !!s && String(s.agent || 'claude').toLowerCase() === 'claude' && s.kind !== 'remote';
+  return !!s && RING_AGENTS.includes(String(s.agent || 'claude').toLowerCase());
 }
 
-function render(percent) {
+function render(percent, stale, reason) {
   const btn = els.contextRing;
   if (!btn) return;
-  if (typeof percent !== 'number' || !isFinite(percent)) {
-    btn.hidden = true;
-    delete btn.dataset.percent;
-    return;
-  }
-  const filled = Math.max(0, Math.min(100, percent));
+  const known = typeof percent === 'number' && isFinite(percent);
+  const filled = known ? Math.max(0, Math.min(100, percent)) : 0;
   const dash = (RING_LENGTH * filled / 100).toFixed(2);
   btn.querySelector('.context-ring-fill')
     .setAttribute('stroke-dasharray', dash + ' ' + RING_LENGTH.toFixed(2));
   // Same 60/80 tiers as every other usage figure in the app.
-  const tier = usageTier(percent);
-  btn.dataset.tier = tier === 'warn' || tier === 'danger' ? tier : 'normal';
-  btn.dataset.percent = String(percent);
-  const label = 'Context window ' + percent + '% used';
+  const tier = known ? usageTier(percent) : 'unknown';
+  btn.dataset.tier = ['warn', 'danger', 'unknown'].includes(tier) ? tier : 'normal';
+  if (known) btn.dataset.percent = String(percent);
+  else delete btn.dataset.percent;
+  btn.dataset.stale = String(known && !!stale);
+  btn.querySelector('.context-ring-label').textContent = known ? percent + '%' : '–';
+  const label = known
+    ? 'Context window ' + percent + '% used' + (stale ? ' (last reported)' : '')
+    : 'Context window unknown: ' + (UNKNOWN_WHY[reason] || UNKNOWN_WHY.not_showing);
   btn.title = label;
   btn.setAttribute('aria-label', label);
-  btn.hidden = false;
 }
 
 function dropPoll() {
   if (poll) poll.stop();
   poll = null;
-  pollSid = null;
 }
 
 async function readContext(sid) {
@@ -85,25 +99,35 @@ async function readContext(sid) {
   try {
     body = await jsonApi(sessionRoute(sid, '/context'));
   } catch (_) {
-    body = null;   // unknown is not 0%: the ring hides, the next tick asks again
+    body = null;
   }
-  if (sid !== pollSid) return;   // the overlay moved on meanwhile
-  render(body && typeof body.percent === 'number' ? body.percent : null);
+  if (sid !== ringSid) return;   // the overlay moved on meanwhile
+  if (body) {
+    render(body.percent, body.stale, body.reason);
+  } else {
+    // A failed request says nothing about the window: keep the figure shown.
+    const shown = els.contextRing.dataset.percent;
+    render(shown == null ? null : Number(shown), true, 'failed');
+  }
   // A session that is gone won't come back: stop asking until it is reopened.
   if (body && body.reason === 'session_not_found') dropPoll();
 }
 
-// Called whenever the answer to "should the ring be polling, and for which
-// session?" may have changed: open, mode switch, close.
+// Called whenever the answer to "which session's ring, if any?" may have
+// changed: open, mode switch, close.
 export function syncContextRing() {
   const s = viewSession();
   const sid = ringAllowed(s) ? s.session_id : null;
-  if (sid !== pollSid) {
+  if (sid !== ringSid) {
     dropPoll();
-    render(null);
+    ringSid = sid;
+    if (els.contextRing) els.contextRing.hidden = !sid;
     if (sid) {
-      pollSid = sid;
-      poll = startPoll(function () { return readContext(sid); }, CONTEXT_POLL_MS);
+      const detached = s.kind === 'remote';
+      render(null, false, detached ? 'detached' : 'loading');
+      if (!detached) {
+        poll = startPoll(function () { return readContext(sid); }, CONTEXT_POLL_MS);
+      }
     }
   }
   if (poll) poll.kick();
@@ -113,8 +137,6 @@ export function wireContextRing() {
   if (!els.contextRing) return;
   bindLongPressHint(els.contextRing);
   els.contextRing.addEventListener('click', function () {
-    const pct = els.contextRing.dataset.percent;
-    if (pct == null) return;
-    toast('Context window ' + pct + '% used');
+    toast(els.contextRing.title);
   });
 }

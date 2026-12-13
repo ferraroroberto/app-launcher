@@ -113,9 +113,11 @@ _COMMAND_TOOLS = {
     "run_command": "CommandLine",                    # Antigravity
 }
 _RAW_COMMAND_TOOLS = frozenset({"exec"})             # Codex custom tool: the input is the command
+# A read tool's path key; a tuple where one name carries different keys per
+# harness (Grok's ``read_file`` takes ``target_file``, Antigravity's ``Path``).
 _READ_TOOLS = {
-    "Read": "file_path", "read": "path", "read_file": "target_file",
-    "view_file": "AbsolutePath", "view": "path",
+    "Read": ("file_path",), "read": ("path",), "read_file": ("target_file", "Path"),
+    "view_file": ("AbsolutePath",), "view": ("path",),
 }
 # Each argument is a tuple of key names, the first one present wins: the same
 # tool name carries different keys per harness (Pi's ``write`` takes ``path``,
@@ -126,13 +128,17 @@ _WRITE_TOOLS = {
     "write": (("path", "file_path"), ("content",)),    # Pi / Grok
     "write_to_file": (("TargetFile",), ("CodeContent",)),
     "create": (("path",), ("file_text",)),             # Copilot
+    "write_file": (("Path",), ("Content",)),           # Antigravity
 }
 _EDIT_TOOLS = {
     "Edit": (("file_path",), ("old_string",), ("new_string",)),
     "MultiEdit": (("file_path",), ("old_string",), ("new_string",)),   # Claude: a list under `edits`
     "edit": (("path",), ("oldText", "old_str"), ("newText", "new_str")),   # Pi (one pair, or a list under `edits`) / Copilot
     "search_replace": (("file_path",), ("old_string",), ("new_string",)),  # Grok
+    "edit_file": (("Path",), ("Target",), ("Replacement",)),   # Antigravity (or a list under `Edits`)
 }
+# Where a multi-edit keeps its list of old/new pairs.
+_EDIT_LIST_KEYS = ("edits", "Edits")
 ACTION_COMMAND_CAP = 2_000
 
 # Per-step diffs. An edit/write action carries ``diff``: ``hunks``,
@@ -275,7 +281,7 @@ def _tool_action(name: str, inputs: Any, *, raw_text: bool = False) -> Optional[
         command = text((_COMMAND_TOOLS[name],))
         return {"verb": "ran", "command": _cap(command.strip(), ACTION_COMMAND_CAP)[0]} if command else None
     if name in _READ_TOOLS:
-        path = text((_READ_TOOLS[name],))
+        path = text(_READ_TOOLS[name])
         return {"verb": "read", "path": path} if path else None
     if name in _WRITE_TOOLS:
         path_keys, body_keys = _WRITE_TOOLS[name]
@@ -290,7 +296,10 @@ def _tool_action(name: str, inputs: Any, *, raw_text: bool = False) -> Optional[
     if name in _EDIT_TOOLS:
         path_keys, old_keys, new_keys = _EDIT_TOOLS[name]
         path = text(path_keys)
-        edits = [inputs] if first(old_keys, inputs) else [e for e in inputs.get("edits") or [] if isinstance(e, dict)]
+        list_key = first(_EDIT_LIST_KEYS, inputs)
+        listed = inputs.get(list_key) if list_key else None
+        edits = [inputs] if first(old_keys, inputs) else [
+            e for e in (listed if isinstance(listed, list) else []) if isinstance(e, dict)]
         pairs = []
         for e in edits:
             old_key, new_key = first(old_keys, e), first(new_keys, e)

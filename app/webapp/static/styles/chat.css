@@ -150,23 +150,38 @@
 }
 .model-switch-current .icon { width: var(--icon-title); height: var(--icon-title); }
 /* Context ring: the session's context-window use, just before the
-   toggle. A real 44×44 term-btn (the bar is a cluster, so no expanded hit
-   area), holding an 18px SVG ring — the toggle's own glyph size. The track
+   toggle. A real term-btn at least 44×44 (the bar is a cluster, so no
+   expanded hit area), holding an 18px SVG ring — the toggle's own glyph
+   size — and a quiet percentage label. The track
    is the hairline; the fill is accent, stepping to attention / danger at
    the app's 60 / 80 usage tiers (context-ring.js sets data-tier). SVG
    rather than a conic-gradient so the arc stays crisp on iOS WebKit. */
-.context-ring {
+.terminal-bar .context-ring {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: none;
-  width: 44px;
-  padding: 0;
+  gap: 4px;
+  width: auto;
+  padding: 0 4px;
   color: var(--accent);
 }
-.context-ring[data-tier="warn"] { color: var(--attention); }
-.context-ring[data-tier="danger"] { color: var(--danger); }
-.context-ring-svg { width: 18px; height: 18px; pointer-events: none; }
+.terminal-bar .context-ring[data-tier="warn"] { color: var(--attention); }
+.terminal-bar .context-ring[data-tier="danger"] { color: var(--danger); }
+.terminal-bar .context-ring[hidden] { display: none; }
+.context-ring-svg { flex: none; width: 18px; height: 18px; pointer-events: none; }
+/* The label stays muted whatever the tier; its minimum width keeps the bar
+   from shifting between "–" and a figure. */
+.context-ring-label {
+  min-width: 4ch;
+  color: var(--muted);
+  font-size: var(--font-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.context-ring[data-stale="true"] .context-ring-fill { opacity: 0.5; }
 .context-ring-track,
 .context-ring-fill {
   fill: none;

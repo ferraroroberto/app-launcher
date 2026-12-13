@@ -714,7 +714,7 @@ flowchart LR
   - Back closes the view
   - the switch changes mode and remembers it per session
   - the title and the model chip follow the session while the view is open, in either mode
-  - a tap on the context ring toasts how full the window is, and the ring hides while the number is unknown
+  - a tap on the context ring toasts how full the window is; a Claude or Antigravity session always shows the ring with its percentage beside it, or a dash and the reason while the number is unknown
   - the terminal takes more rows when its box grows; a full-screen agent pans up when it shrinks, as does the PC mirror window
   - opening or returning to the terminal re-fits it to this screen when another device on the same session had resized it
   - a phone takes the terminal's size back when a desktop browser on the same session changed it, so its screen never stays garbled
@@ -735,7 +735,7 @@ flowchart LR
   - the Chat side of the switch in the session view
   - a session opened with Open a session in Chat on in Settings
 - **Holds:**
-  - the transcript as a list of your prompts and the agent's replies, with tool calls and thinking folded into one step line per run
+  - the transcript as a list of your prompts and the agent's replies, with tool calls and thinking folded into one step line per run (an Antigravity run splits at each planner thought)
   - each message's time, the clock today, Yesterday and the clock, else the date
   - a Load older button at the top and a Latest pill when scrolled away from the end
   - the live panels for a waiting plan and for the resume picker
@@ -844,7 +844,9 @@ flowchart LR
   - Extract text (OCR), hidden when photo-ocr is not configured
   - Attach file (to context)
   - Attach large file (not read)
-- **Does:** each opens the device's picker, and the result stages in the composer
+- **Does:**
+  - each opens the device's picker, and the result stages in the composer
+  - an attach that works adds its path to the message and shows no toast; a failed or cancelled one says so in a toast
 
 ### `terminal.keys-popover` On-screen keys
 
@@ -858,12 +860,13 @@ flowchart LR
 ### `chat.question-card` Agent question card
 
 - **Root:** `data-surface`
-- **Reach:** the agent called AskUserQuestion (Claude Code) or ask_question (Antigravity)
+- **Reach:** the agent called AskUserQuestion (Claude Code), ask_question (Antigravity) or ask_user (Copilot CLI)
 - **Holds:**
   - the question with its numbered options and a typed answer field
   - a Recommended tag on the option the agent recommends
   - a Skip button on each Antigravity question
   - a Submit answers button for a multi-choice or several-question call
+  - a Copilot form's message above its fields, one question per field; a text or number field has only the typed answer field
 - **Does:**
   - tapping an option answers a single-choice question at once
   - Skip passes over a question; on a lone single-choice question it sends at once

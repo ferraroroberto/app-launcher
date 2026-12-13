@@ -7,12 +7,14 @@ nothing with the transcript pager but the session lookup
 (``session_transcript.resolve_source``, used by ``/answer``).
 
 ``POST /api/claude-code/sessions/{sid}/answer`` answers the session's
-pending ``AskUserQuestion`` (or Antigravity's ``ask_question``) from the
-Chat pane's question card:
+pending ``AskUserQuestion`` (or Antigravity's ``ask_question``, or Copilot's
+``ask_user``) from the Chat pane's question card:
 re-checks at send time that the call is still the one waiting, turns the
 pick into the picker's own keystrokes (``src.ask_user_question``) and types
 them — raw, one key per write — over the PTY socket, or one console-input
-call per key for a detached session. Same gate as ``/input``; its own
+call per key for a detached session. Copilot's form takes no fixed keys, so
+it is answered off the terminal's screen, field by field
+(``session_answer_copilot``). Same gate as ``/input``; its own
 ``_TERMINAL_GUARD_RULES`` row.
 
 ``GET .../plan-picker`` and ``POST .../plan-answer`` answer Claude Code's
@@ -25,7 +27,7 @@ has its own ``_TERMINAL_GUARD_RULES`` row.
 ``GET .../context`` reads the same screen for the session's context-window
 use: the ``NN%c`` the fleet statusline paints under Claude Code's
 prompt (``src.session_view.statusline_context``), which the overlay bar draws as a ring.
-Same screen read as the plan picker, same reasons, its own guard row.
+Same screen read as the plan picker, its own guard row.
 """
 
 from __future__ import annotations
@@ -42,6 +44,7 @@ from websockets.exceptions import InvalidHandshake, WebSocketException
 
 from app.webapp.hot_poll import BuildSteps, run_on_session_files, session_poll
 from app.webapp.route_pools import SESSION_FILES, SESSION_HOST, run_on
+from app.webapp.routers import session_answer_copilot
 from app.webapp.routers._helpers import audit_off_loop, maybe_json
 from app.webapp.routers.board_spawn import SESSION_HOST_UNREACHABLE, read_live_sessions
 from app.webapp.routers.session_transcript import resolve_source
@@ -52,8 +55,12 @@ from src.board.transcript import (
     pending_decision_call,
 )
 from src.clients import session as session_client
-from src.session_view import agy_question, plan_picker, resume_picker
-from src.session_view.statusline_context import context_percent
+from src.session_view import agy_question, copilot_ask, plan_picker, resume_picker
+from src.session_view.statusline_context import (
+    last_agy_percent,
+    last_painted_percent,
+    read_footer,
+)
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -136,12 +143,15 @@ async def _type_into_console(port: int, sid: str, keys: List[Tuple[str, bool]]) 
 
 @router.post("/api/claude-code/sessions/{sid}/answer")
 async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
-    """Answer the session's pending ``AskUserQuestion`` or ``ask_question``.
+    """Answer the session's pending ``AskUserQuestion``, ``ask_question`` or
+    ``ask_user``.
 
     Body: ``{"tool_use_id": str, "answers": [...]}`` — one answer per
     question, shapes in :func:`src.ask_user_question.answer_keystrokes`
-    (Claude) and :func:`src.session_view.agy_question.answer_keystrokes`
-    (Antigravity, which also takes ``{"skip": true}``).
+    (Claude), :func:`src.session_view.agy_question.answer_keystrokes`
+    (Antigravity, which also takes ``{"skip": true}``) and
+    :func:`src.session_view.copilot_ask.targets` (Copilot, whose answer
+    :mod:`app.webapp.routers.session_answer_copilot` types).
 
     Checked **at send time**, not trusted from the card: the call named must
     be the newest decision call still unresolved in the transcript
@@ -165,17 +175,23 @@ async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
     _refuse_if_host_unreachable(reason)
     if reason == "session_not_found":
         raise HTTPException(status_code=409, detail="This session is no longer running")
+    copilot = flavor == "copilot"
     keys_for = _ANSWER_KEYS.get(flavor or "")
-    if keys_for is None or session is None:
-        # Only Claude Code and Antigravity have the tool; any other reason
-        # means there is no transcript to check against, which must stop the
-        # send all the same.
+    if (keys_for is None and not copilot) or session is None:
+        # Only Claude Code, Antigravity and Copilot have the tool; any other
+        # reason means there is no transcript to check against, which must
+        # stop the send all the same.
         raise HTTPException(status_code=409, detail=_NOT_WAITING)
-    tool_name, build_keys = keys_for
+    tool_name = copilot_ask.TOOL_NAME if copilot else keys_for[0]
     pending = await run_on(SESSION_FILES, pending_decision_call, path)
     if not pending or pending["name"] != tool_name or pending["id"] != call_id:
         logger.info("ℹ️ answer %s refused: question ...%s is not the pending one", sid[:8], call_id[-8:])
         raise HTTPException(status_code=409, detail=_NOT_WAITING)
+    if copilot:
+        return await session_answer_copilot.answer(
+            cfg, session, path, pending, body.get("answers"), _type_into_pty, _PartialAnswer,
+        )
+    build_keys = keys_for[1]
     try:
         keys = build_keys(pending["input"].get("questions"), body.get("answers"))
     except ValueError as exc:
@@ -214,13 +230,20 @@ async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
 # call can stay off disk until it is answered) or how full the context
 # window is (it never names the window's size), so these routes read the
 # terminal's screen instead: the session's PTY capture rendered at the PTY's
-# own size (src.session_view.plan_picker). Full-control Claude sessions only — a detached
+# own size (src.session_view.plan_picker). Full-control sessions only (the plan
+# picker Claude only, context use Claude and Antigravity) — a detached
 # one has no screen here to read, so its plan is answered in the PC console.
 
 # The last state logged per session, one map per route, so a poll every few
 # seconds leaves one line per change rather than one per tick.
 _PICKER_SEEN: Dict[str, str] = {}
 _CONTEXT_SEEN: Dict[str, str] = {}
+# The last context figure read per session, answered marked stale while a
+# later read can't see one.
+_CONTEXT_LAST: Dict[str, int] = {}
+# How far back the capture is searched for the last painted footer: a long
+# turn's spinner repaints push it past the rendered tail. ~26 ms at this size.
+_CONTEXT_SCAN_BYTES = 4 * 1024 * 1024
 
 
 def _no_picker(reason: str, resume_showing: bool = False) -> Dict[str, Any]:
@@ -230,36 +253,55 @@ def _no_picker(reason: str, resume_showing: bool = False) -> Dict[str, Any]:
             "resume_picker": resume_showing}
 
 
+def _agent(session: Dict[str, Any]) -> str:
+    return str(session.get("agent") or "claude").lower()
+
+
+async def _screen_session(
+    cfg: WebappConfig, sid: str, run: Any, agents: Tuple[str, ...]
+) -> Tuple[Optional[str], Optional[Dict[str, Any]]]:
+    """``(reason, session)``: the live full-control session whose screen
+    can be read, or why not (``session_not_found`` /
+    ``session_host_unreachable`` / ``unsupported_agent`` for an agent outside
+    ``agents`` / ``detached``)."""
+    live, host_error = await run("read_live_sessions", read_live_sessions, cfg.session_host_port)
+    session = next((s for s in live if str(s.get("session_id")) == str(sid)), None)
+    if session is None:
+        return (SESSION_HOST_UNREACHABLE if host_error else "session_not_found"), None
+    if _agent(session) not in agents:
+        return "unsupported_agent", session
+    if str(session.get("kind") or "pty") == "remote":
+        return "detached", session
+    return None, session
+
+
 async def _read_screen(
     cfg: WebappConfig, sid: str, steps: Optional[BuildSteps] = None
 ) -> Tuple[Optional[str], Optional[Dict[str, Any]], Optional[List[str]]]:
-    """``(reason, session, lines)``: ``reason`` says why there is no screen
-    to read (``session_not_found`` / ``session_host_unreachable`` /
-    ``unsupported_agent`` / ``detached`` / ``no_screen``); otherwise ``lines``
-    is the screen as the PTY shows it.
+    """``(reason, session, lines)``: ``reason`` is :func:`_screen_session`'s
+    for a Claude session, or ``no_screen``; otherwise ``lines`` is the screen
+    as the PTY shows it.
 
     ``steps`` is a polled route's build: its reads then run on the
     per-session pool. Without it (a send-time re-read or another on-demand
     call) they run on the session-files pool."""
     run = steps.run if steps is not None else run_on_session_files
-    live, host_error = await run("read_live_sessions", read_live_sessions, cfg.session_host_port)
-    session = next((s for s in live if str(s.get("session_id")) == str(sid)), None)
-    if session is None:
-        return (SESSION_HOST_UNREACHABLE if host_error else "session_not_found"), None, None
-    if str(session.get("agent") or "claude").lower() != "claude":
-        return "unsupported_agent", session, None
-    if str(session.get("kind") or "pty") == "remote":
-        return "detached", session, None
+    reason, session = await _screen_session(cfg, sid, run, ("claude",))
+    if reason is not None:
+        return reason, session, None
+    lines = await _render_screen(sid, session, run)
+    return ("no_screen" if lines is None else None), session, lines
+
+
+async def _render_screen(sid: str, session: Dict[str, Any], run: Any) -> Optional[List[str]]:
+    """The session's capture rendered at its PTY size; ``None``: unreadable."""
 
     def read() -> Optional[List[str]]:
         rows = int(session.get("rows") or 40)
         cols = int(session.get("cols") or 120)
         return plan_picker.read_screen(audit.transcript_path(sid), rows, cols)
 
-    lines = await run("read_capture_tail", read)
-    if lines is None:
-        return "no_screen", session, None
-    return None, session, lines
+    return await run("read_capture_tail", read)
 
 
 async def _read_picker(
@@ -646,16 +688,20 @@ async def _live_session(cfg: WebappConfig, sid: str) -> Dict[str, Any]:
 @router.get("/api/claude-code/sessions/{sid}/context")
 async def session_context(sid: str, request: Request) -> Dict[str, Any]:
     """How full the session's context window is, as its terminal's
-    statusline shows it now (Tailscale + passkey).
+    statusline shows it (Tailscale + passkey).
 
-    ``{"available", "percent", "reason"}``. ``percent`` is an int only when
-    the bottom-most statusline on screen shows ``NN%c``; ``reason`` tells
-    apart a session that is gone, a non-Claude agent, a detached one (no
-    screen to read), a capture that can't be read (``no_screen``), and a
-    screen whose footer shows no context figure (``not_showing``: no
-    statusline, or Claude Code's own null early on and right after
-    ``/compact``). The overlay bar polls it and draws nothing without a
-    number, so an unknown value is never shown as 0%.
+    ``{"available", "percent", "reason"}``. ``percent`` is the last figure the
+    statusline reported, with ``stale: true`` when it can't be read off the
+    screen right now (covered, or not repainted in the rendered tail).
+    ``percent: null`` is unknown, and ``reason`` says why: ``not_reported``
+    (a statusline without ``%c``: Claude Code's own null early on and right
+    after ``/compact``, which also drops the remembered figure),
+    ``not_showing`` (no statusline found), a session that is gone, an agent
+    other than Claude or Antigravity, a detached one (no screen to read) or a
+    capture that can't be read (``no_screen``). An Antigravity session's figure
+    is the last ``ctx NN%`` its prompt divider painted, ``no_indicator`` when
+    it paints none (launched before the launcher turned the indicator on).
+    The overlay bar draws unknown as "–", never as 0%.
 
     Built through a per-session :class:`app.webapp.hot_poll.HotPoll`
    : past its deadline the answer is the last good one, with
@@ -667,16 +713,62 @@ async def session_context(sid: str, request: Request) -> Dict[str, Any]:
 
 
 async def _build_context(cfg: WebappConfig, sid: str, steps: BuildSteps) -> Dict[str, Any]:
-    reason, _session, lines = await _read_screen(cfg, sid, steps)
+    reason, session = await _screen_session(cfg, sid, steps.run, ("claude", "antigravity"))
+    if reason is None and _agent(session) == "antigravity":
+        return await _agy_context(sid, steps)
+    lines: Optional[List[str]] = None
+    if reason is None:
+        lines = await _render_screen(sid, session, steps.run)
+        if lines is None:
+            reason = "no_screen"
     if reason is not None:
         if reason == "session_not_found":
             _CONTEXT_SEEN.pop(sid, None)
+            _CONTEXT_LAST.pop(sid, None)
         else:
             _log_screen(_CONTEXT_SEEN, "context", sid, reason)
-        return {"available": False, "percent": None, "reason": reason}
-    percent = context_percent(lines)
+        return _context_answer(sid, False, reason)
+    on_screen, percent = read_footer(lines)
+    if on_screen:
+        if percent is None:
+            _CONTEXT_LAST.pop(sid, None)
+            _log_screen(_CONTEXT_SEEN, "context", sid, "not reported")
+            return _context_answer(sid, True, "not_reported")
+        _CONTEXT_LAST[sid] = percent
+        _log_screen(_CONTEXT_SEEN, "context", sid, "showing", f"{percent}%")
+        return {"available": True, "percent": percent, "reason": None}
+
+    def scan() -> Optional[int]:
+        raw = plan_picker.read_capture_tail(audit.transcript_path(sid), _CONTEXT_SCAN_BYTES)
+        return None if raw is None else last_painted_percent(raw)
+
+    painted = await steps.run("scan_capture", scan)
+    if painted is not None:
+        _CONTEXT_LAST[sid] = painted
+    _log_screen(_CONTEXT_SEEN, "context", sid, "not showing")
+    return _context_answer(sid, True, "not_showing")
+
+
+async def _agy_context(sid: str, steps: BuildSteps) -> Dict[str, Any]:
+    """An Antigravity session's figure: the last ``ctx NN%`` its divider
+    painted. The latest paint is the current figure, so it is never stale;
+    ``no_indicator`` is a session launched without the indicator on."""
+
+    def scan() -> Tuple[bool, Optional[int]]:
+        raw = plan_picker.read_capture_tail(audit.transcript_path(sid), _CONTEXT_SCAN_BYTES)
+        return raw is not None, (None if raw is None else last_agy_percent(raw))
+
+    readable, percent = await steps.run("scan_capture", scan)
     if percent is None:
-        _log_screen(_CONTEXT_SEEN, "context", sid, "not showing")
-        return {"available": True, "percent": None, "reason": "not_showing"}
+        reason = "no_indicator" if readable else "no_screen"
+        _log_screen(_CONTEXT_SEEN, "context", sid, reason)
+        return {"available": readable, "percent": None, "reason": reason}
     _log_screen(_CONTEXT_SEEN, "context", sid, "showing", f"{percent}%")
     return {"available": True, "percent": percent, "reason": None}
+
+
+def _context_answer(sid: str, available: bool, reason: str) -> Dict[str, Any]:
+    """An answer the screen gave no figure for: the remembered one, marked stale."""
+    last = _CONTEXT_LAST.get(sid)
+    answer = {"available": available, "percent": last, "reason": reason}
+    return answer if last is None else {**answer, "stale": True}
