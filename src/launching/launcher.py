@@ -38,6 +38,11 @@ from src.runtime_data import runtime_data_dir
 from src.subprocess_flags import NO_WINDOW
 from src.webapp_settings.values import DEFAULT_MIRROR_BROWSER
 
+# agy's per-session settings that turn on its "Context window" usage indicator.
+# No spaces and no backslashes, so the JSON reaches agy as one argument through
+# the session-host's pywinpty `cmd /c` spawn (probed).
+AGY_CONTEXT_SETTINGS = '{"usageIndicators":["context"]}'
+
 logger = logging.getLogger(__name__)
 
 # `cmd /c start` returns as soon as it has created the app's console; this
@@ -210,6 +215,13 @@ def spawn_claude_session(
             "ℹ️ Codex PTY input: disabled fallback paste-burst detection; "
             "launcher bracketed-paste framing is authoritative"
         )
+    # agy paints its own context figure ("ctx 5%") on the prompt divider once
+    # its usage indicator is on; the overlay's context ring reads it off the
+    # PTY. `--settings` holds for this session only and is never saved. PTY
+    # only: a detached console's `cmd /c` strips the JSON's quotes and agy
+    # then refuses to start, and a detached session has no screen to read.
+    if agent == "antigravity" and kind == "pty" and "--settings" not in flags:
+        flags = f"--settings {AGY_CONTEXT_SETTINGS} {flags}".strip()
     session = session_client.create_session(
         session_host_port, str(project_dir), name, flags,
         kind=kind, agent=agent, rows=rows, cols=cols,

@@ -53,11 +53,6 @@ from src.webapp_config import (
 # start that plugin's server and inject the chat's messages into the session.
 CHANNEL_PLUGIN = "plugin:telegram@claude-plugins-official"
 
-# agy's per-session settings: its "Context window" usage indicator. No spaces
-# and no backslashes, so the JSON survives the session-host's `cmd /c` string
-# spawn as one argument (probed: agy receives it intact).
-AGY_CONTEXT_SETTINGS = '{"usageIndicators":["context"]}'
-
 
 def default_effort(agent: str, model: str) -> str:
     """The catalog ``default_effort`` of ``model``, else ``high``."""
@@ -176,12 +171,8 @@ def build_antigravity_flags(
     model, as before. There is no verbose flag, so the rest is the two opt-in
     switches. ``unattended`` (a Board dispatch) forces skip-permissions on, since
     nobody is at the keyboard to answer a prompt.
-
-    Every launch also turns on agy's context indicator for that session only
-    (``--settings`` is never saved), so its prompt divider paints the
-    ``ctx NN%`` the overlay's context ring reads.
     """
-    parts: list[str] = ["--settings", AGY_CONTEXT_SETTINGS]
+    parts: list[str] = []
     if model_override:
         parts.extend(["--model", model_override])
         if effort_override:
