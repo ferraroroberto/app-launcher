@@ -735,7 +735,7 @@ flowchart LR
   - the Chat side of the switch in the session view
   - a session opened with Open a session in Chat on in Settings
 - **Holds:**
-  - the transcript as a list of your prompts and the agent's replies, with tool calls and thinking folded into one step line per run
+  - the transcript as a list of your prompts and the agent's replies, with tool calls and thinking folded into one step line per run (an Antigravity run splits at each planner thought)
   - each message's time, the clock today, Yesterday and the clock, else the date
   - a Load older button at the top and a Latest pill when scrolled away from the end
   - the live panels for a waiting plan and for the resume picker

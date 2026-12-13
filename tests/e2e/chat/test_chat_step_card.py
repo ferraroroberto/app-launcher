@@ -357,3 +357,41 @@ def test_an_opened_run_says_when_it_ran_and_where_it_sits_in_the_session(
     assert colors["light"] != colors["dark"], colors
 
     _check_multi_day_and_untimed_runs(page, tr)
+
+
+def test_antigravity_steps_split_per_thought_and_read_without_raw_paths(
+    authed_page: Page, base_url: str
+) -> None:
+    """#3093: an Antigravity turn, parsed by the real flavour reader, shows
+    one step line per planner thought, each titled in plain words ("Read
+    b.py") rather than a raw ``read_file <absolute path>``."""
+    from src.transcript_flavors.antigravity import antigravity_entries
+
+    page = authed_page
+    tr = _boot(page, base_url)
+    stamp = _since(page, 30)
+    rows = [
+        {"type": "USER_INPUT", "source": "USER_EXPLICIT",
+         "content": "<USER_REQUEST>\nfind the bug\n</USER_REQUEST>"},
+        {"type": "PLANNER_RESPONSE", "source": "MODEL", "thinking": "Two files hold the loader.",
+         "tool_calls": [{"name": "read_file", "args": {"Path": "C:\\w\\src\\a.py"}},
+                        {"name": "read_file", "args": {"Path": "C:\\w\\src\\b.py"}}]},
+        {"type": "GENERIC", "source": "MODEL", "content": "a"},
+        {"type": "GENERIC", "source": "MODEL", "content": "b"},
+        {"type": "PLANNER_RESPONSE", "source": "MODEL", "thinking": "Run the tests to confirm.",
+         "tool_calls": [{"name": "run_command", "args": {"CommandLine": "pytest -q",
+                                                         "toolSummary": "Run the tests"}}]},
+        {"type": "GENERIC", "source": "MODEL", "content": "1 passed"},
+        {"type": "PLANNER_RESPONSE", "source": "MODEL", "content": "The bug is in b.py."},
+    ]
+    lines = [((i + 1) * 100, _json.dumps({"step_index": i, "status": "DONE",
+                                          "created_at": stamp, **r})) for i, r in enumerate(rows)]
+    tr.entries = antigravity_entries(lines)
+    _open_chat(page)
+
+    steps = page.locator("#transcriptList .tr-step")
+    expect(steps).to_have_count(2)
+    expect(steps.nth(0).locator(".tr-step-now")).to_have_text("Read b.py")
+    expect(steps.nth(0).locator(".tr-step-counts")).to_have_text(" · Read 2 files, 1 thinking")
+    expect(steps.nth(1).locator(".tr-step-now")).to_have_text("Run the tests")
+    expect(page.locator("#transcriptList .tr-step-line", has_text="C:\\")).to_have_count(0)

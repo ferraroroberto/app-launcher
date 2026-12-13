@@ -659,6 +659,9 @@ ACTIVITY_FRESH_S = 120
 _ACTIVITY_TURN_STEPS = (2, 8, 32)
 # `action.verb` is the flavour-normalised classification of a tool call.
 _ACTION_LABELS = {"edited": "Editing a file", "wrote": "Editing a file", "read": "Reading a file"}
+# A thought shown as the status keeps one phone line's worth; the step's own
+# card carries the whole of it.
+_STATUS_LINE_CAP = 120
 
 
 def _step_label(entry: Entry) -> str:
@@ -694,12 +697,28 @@ def turn_activity(entries: List[Entry], *, tool_calls: bool = True) -> Optional[
         return None
     turn = [e for e in top[start + 1:] if e.get("kind") in ("assistant", "thinking", "tool_call")]
     newest = turn[-1] if turn else None
+    last = _step_label(newest) if newest else "Thinking"
+    if last == "Thinking":
+        last = _status_line(turn) or last
     return {
         "since": top[start]["timestamp"],
         "actions": sum(1 for e in turn if e["kind"] == "tool_call") if tool_calls else None,
-        "last": _step_label(newest) if newest else "Thinking",
+        "last": last,
         "open": newest is None or newest["kind"] != "assistant",
     }
+
+
+def _status_line(turn: List[Entry]) -> str:
+    """The newest ``step_head`` thought of ``turn`` as one line, else ``""``.
+
+    A harness that writes each thought as a short finding (Antigravity) has
+    a status worth reading between calls, which a bare "Thinking" hides.
+    """
+    for entry in reversed(turn):
+        if entry.get("kind") == "thinking" and entry.get("step_head"):
+            text = " ".join(str(entry.get("text") or "").split())
+            return text if len(text) <= _STATUS_LINE_CAP else text[:_STATUS_LINE_CAP - 1].rstrip() + "…"
+    return ""
 
 
 # The last read per file, so a tick that finds the file unchanged (every idle

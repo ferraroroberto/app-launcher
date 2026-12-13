@@ -205,9 +205,14 @@ def _agy_planner_response(
     content = str(obj.get("content") or "")
     thinking = str(obj.get("thinking") or "").strip()
     if thinking:
+        # Each planner thought is one sentence on where the work stands, and
+        # it opens the planning step whose calls follow: the Terminal draws a
+        # new step line there and shows the sentence as its live status. So
+        # the Chat starts a new step group at it, and the activity line reads
+        # it in place of a bare "Thinking".
         entries.append(_agy_mark(_text_entry(
             "thinking", offset, ts, thinking, THINKING_TEXT_CAP,
-            sidechain=False), "thinking", cut))
+            sidechain=False, step_head=True), "thinking", cut))
     if content.strip():
         entries.append(_agy_mark(_text_entry(
             "assistant", offset, ts, content, assistant_cap,
