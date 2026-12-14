@@ -248,3 +248,17 @@ def test_feed_non_private_device_status_still_delegates():
     vt.feed("\x1b[5n")  # DSR mode 5, not private — pyte's default is a no-op
     vt.feed("still works\r\n")
     assert "still works" in vt.render()
+
+
+def test_mode_sequences_pyte_does_not_model_leave_no_trace():
+    """The startup of agy 1.5.30, whose ``CSI > 4;2 m`` pyte applied as
+    underline and whose ``CSI = 5;1 u`` it printed. Fed a byte at a time too:
+    a PTY read can cut a sequence anywhere."""
+    startup = "\x1b[>4;2m\x1b[=5;1u\x1b[<u\x1b[1mok"
+    for chunks in ([startup], list(startup)):
+        vt = VtSnapshot(3, 20)
+        for chunk in chunks:
+            vt.feed(chunk)
+        cell = vt._screen.buffer[0][0]
+        assert vt.screen_text().splitlines()[0].rstrip() == "ok"
+        assert (cell.bold, cell.underscore) == (True, False)

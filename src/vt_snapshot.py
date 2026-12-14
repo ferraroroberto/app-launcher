@@ -33,6 +33,7 @@ A single lock serializes all three against pyte's mutable screen state.
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from typing import Optional
@@ -107,13 +108,36 @@ class MutedHistoryScreen(_MutedQueries, pyte.HistoryScreen):
     """A ``pyte.HistoryScreen`` that never answers terminal queries."""
 
 
+# A CSI opened by ``<``, ``=`` or ``>`` sets or queries a terminal mode
+# (XTMODKEYS, the kitty keyboard protocol). pyte models none of them and
+# misreads them: ``CSI > 4;2 m`` turns underline on, ``CSI = 5;1 u`` prints
+# "5;1u" as text. A mirror needs none, so they never reach the parser.
+_MODE_CSI = re.compile(r"\x1b\[[<=>][0-?]*[ -/]*[@-~]")
+# The head of such a sequence, cut off at the end of a chunk.
+_CUT_MODE_CSI = re.compile(r"\x1b(?:\[(?:[<=>][0-?]*[ -/]*)?)?\Z")
+
+
+class MirrorStream(pyte.Stream):
+    """The ``pyte.Stream`` every passive mirror feeds its screen through."""
+
+    def __init__(self, screen: pyte.Screen) -> None:
+        super().__init__(screen)
+        self._cut = ""
+
+    def feed(self, data: str) -> None:
+        data = _MODE_CSI.sub("", self._cut + data)
+        cut = _CUT_MODE_CSI.search(data)
+        self._cut = cut.group() if cut else ""
+        super().feed(data[: len(data) - len(self._cut)])
+
+
 class VtSnapshot:
     """Thread-safe headless VT screen mirroring one PTY session's output."""
 
     def __init__(self, rows: int, cols: int, history: int = _HISTORY_LINES) -> None:
         self._lock = threading.Lock()
         self._screen = MutedHistoryScreen(cols, rows, history=history)
-        self._stream = pyte.Stream(self._screen)
+        self._stream = MirrorStream(self._screen)
         self._last_feed_error_at = 0.0
 
     def feed(self, chunk: str) -> None:

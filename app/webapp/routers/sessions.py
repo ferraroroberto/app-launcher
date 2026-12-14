@@ -54,7 +54,7 @@ from src import audit, board, instance_role
 from src.board import answer_jobs, card_summary, lane_steer, owner_checks
 from src.chief import answers as chief_answers
 from src.clients import session as session_client
-from src.launching import launcher
+from src.launching import agy_models, launcher
 from src.middleware import ws_terminal_gate
 from src.session_host_paths import sha_contains_commit
 from src.session_model import attach_models
@@ -203,6 +203,13 @@ async def _build_sessions_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[
         sessions = await steps.run(
             "attach_transcript_model", board.attach_transcript_model, sessions, state["rows"]
         )
+        # An agy session's model name comes from the CLI's catalog, which
+        # otherwise only a config load fills: after a restart the pill would be
+        # missing until one had landed.
+        if agy_models.never_read() and any(
+            s.get("agent") == agy_models.AGENT_ID for s in sessions
+        ):
+            await steps.run("read_agy_models", agy_models.antigravity_specs)
         sessions = attach_models(sessions)
         # A model switch under way or unconfirmed, so the chip follows it from
         # the row it already reads and a reload shows the same state.
