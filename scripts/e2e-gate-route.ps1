@@ -168,6 +168,9 @@ function Get-E2EWorkerArgs {
 # 8: ~43 s, 16: ~45 s, measured 2026-10-12). 6 keeps most of the gain and
 # leaves cores for whatever else the box is running. A test that only passes
 # serially is order-dependent; fix the test, or set UNIT_WORKERS=1 to confirm.
+# A test marked `serial` is load-sensitive in a way that is not its fault (it
+# drives real process trees with real timeouts): the workers skip it and a
+# second pass runs it alone afterwards, as the e2e phase does.
 $UnitDefaultWorkers = 6
 
 function Get-UnitWorkerArgs {
@@ -175,9 +178,13 @@ function Get-UnitWorkerArgs {
 
     $workers = Resolve-WorkerCount -Setting $Setting -Default $UnitDefaultWorkers -Name "UNIT_WORKERS"
     if ($workers -le 1) {
-        return [pscustomobject]@{ Workers = 1; Args = @() }
+        return [pscustomobject]@{ Workers = 1; Args = @(); SerialArgs = @() }
     }
-    return [pscustomobject]@{ Workers = $workers; Args = @("-n", [string]$workers) }
+    return [pscustomobject]@{
+        Workers    = $workers
+        Args       = @("-n", [string]$workers, "-m", "not serial")
+        SerialArgs = @("-m", "serial")
+    }
 }
 
 # Waits on the machine-wide e2e gate mutex. A holder that exits

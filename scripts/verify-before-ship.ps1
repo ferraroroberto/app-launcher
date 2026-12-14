@@ -259,6 +259,12 @@ try {
     Phase "pytest (non-e2e, $unitLabel)..."
     & $python -m pytest -q --ignore=tests/e2e @($unitPlan.Args)
     if ($LASTEXITCODE -ne 0) { Fail "non-e2e pytest suite failed." }
+    if (@($unitPlan.SerialArgs).Count -gt 0) {
+        Phase "pytest (non-e2e serial pass, tests marked serial, after the workers)..."
+        & $python -m pytest -q --ignore=tests/e2e @($unitPlan.SerialArgs)
+        # Exit 5 is "collected nothing": no serial test is not a failure.
+        if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 5) { Fail "non-e2e pytest serial pass failed." }
+    }
 
     # Diff-proportionate e2e routing. Classify the branch's
     # changed files vs main and run an e2e slice proportionate to the diff:
