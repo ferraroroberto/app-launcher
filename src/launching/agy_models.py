@@ -166,6 +166,11 @@ def _read_cached(*, refresh: bool) -> Dict[str, Dict[str, Any]]:
         return families
 
 
+def never_read() -> bool:
+    """Whether no read has been tried yet, so no model has a name to show."""
+    return _cache is None and not _last_error
+
+
 def last_error() -> str:
     """Why the last read failed, ``""`` when it did not."""
     return _last_error

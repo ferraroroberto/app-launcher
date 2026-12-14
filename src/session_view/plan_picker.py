@@ -49,10 +49,8 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-import pyte
-
 from src.ask_user_question import FREE_TEXT_MAX, Keystroke
-from src.vt_snapshot import MutedScreen
+from src.vt_snapshot import MirrorStream, MutedScreen
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +112,7 @@ def read_capture_tail(path: Path, n_bytes: int = CAPTURE_TAIL_BYTES) -> Optional
 def screen_lines(text: str, rows: int, cols: int) -> List[str]:
     """``text`` rendered on a ``cols`` x ``rows`` screen, one string a row."""
     screen = MutedScreen(max(20, int(cols)), max(5, int(rows)))
-    pyte.Stream(screen).feed(text)
+    MirrorStream(screen).feed(text)
     return [line.rstrip() for line in screen.display]
 
 

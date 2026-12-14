@@ -54,6 +54,17 @@ class TestListSessions:
         sessions = client.get("/api/claude-code/sessions").json()["sessions"]
         assert [s["model"] for s in sessions] == ["Opus", None]
 
+    def test_an_agy_row_is_named_before_any_config_load(self, webapp_client):
+        """The catalog is cold here, as after a restart."""
+        client, _, overrides = webapp_client
+        overrides["session"].list_sessions.return_value = [
+            {"session_id": "a", "kind": "pty", "agent": "antigravity",
+             "name": "p", "project_dir": "C:\\stub",
+             "flags": "--model gemini-4-neon --effort low"},
+        ]
+        sessions = client.get("/api/claude-code/sessions").json()["sessions"]
+        assert sessions[0]["model"] == "Gemini 4 Neon"
+
     def test_session_host_error_returns_empty_not_500(self, webapp_client):
         """When session-host is down, the SPA should still render — the
         list endpoint logs and returns empty rather than 500ing."""

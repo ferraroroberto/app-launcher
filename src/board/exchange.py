@@ -27,8 +27,6 @@ import threading
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-import pyte
-
 from src.board.transcript import _read_tail_bytes, _tail_lines
 from src.board.transcript_exchange import last_exchange
 from src.session_host_scan import _cook_input_line
@@ -36,7 +34,7 @@ from src.session_view import plan_picker, transcript_locate
 from src.session_view.agy_log import antigravity_row_transcript
 from src.transcript_flavors.antigravity import antigravity_entries
 from src.transcript_flavors.codex import codex_entries
-from src.vt_snapshot import MutedHistoryScreen
+from src.vt_snapshot import MirrorStream, MutedHistoryScreen
 
 logger = logging.getLogger(__name__)
 
@@ -414,7 +412,7 @@ def _store_rows(
 
 def _terminal_rows(raw: str, *, rows: int, cols: int) -> List[Tuple[str, str]]:
     screen = MutedHistoryScreen(cols, rows, history=_CAPTURE_HISTORY_LINES)
-    pyte.Stream(screen).feed(raw)
+    MirrorStream(screen).feed(raw)
     all_rows: Iterable[Any] = list(screen.history.top) + [
         screen.buffer[y] for y in range(screen.lines)
     ]
