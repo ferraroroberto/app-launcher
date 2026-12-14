@@ -11,11 +11,14 @@ import os
 import subprocess
 import sys
 import textwrap
+import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
 from tests import _load_retry as retry
+from tests.e2e.fixtures.waits import wait_until
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 
@@ -32,6 +35,14 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 ])
 def test_timeouts_and_connection_errors_are_load_shaped(text: str) -> None:
     assert retry.is_load_shaped(text)
+
+
+def test_the_suites_own_wait_running_out_is_load_shaped() -> None:
+    """Raised by the real helper, so a reworded message cannot drift from the rule."""
+    page = SimpleNamespace(wait_for_timeout=lambda ms: time.sleep(ms / 1000))
+    with pytest.raises(AssertionError) as caught:
+        wait_until(page, lambda: False, "the setting to be requested", timeout_ms=1)
+    assert retry.is_load_shaped(f"E   AssertionError: {caught.value}")
 
 
 @pytest.mark.parametrize("text", [
