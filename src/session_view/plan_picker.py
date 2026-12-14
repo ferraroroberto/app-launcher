@@ -49,7 +49,6 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-
 from src.ask_user_question import FREE_TEXT_MAX, Keystroke
 from src.vt_snapshot import MirrorStream, MutedScreen
 
