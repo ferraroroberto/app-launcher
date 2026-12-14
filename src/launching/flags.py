@@ -37,7 +37,6 @@ from src.launching.model_catalog import (
     context_tokens,
 )
 from src.webapp_config import (
-    ALWAYS_ON_ANTIGRAVITY_FLAGS,
     ALWAYS_ON_CLAUDE_FLAGS,
     DEFAULT_CLAUDE_EFFORT,
     DEFAULT_PI_MODEL,
@@ -49,6 +48,7 @@ from src.webapp_config import (
     WebappConfig,
     valid_claude_efforts_for,
 )
+from src.webapp_settings.values import ALWAYS_ON_ANTIGRAVITY_FLAGS
 
 # The Claude Code Telegram channel plugin. ``--channels`` makes Claude
 # start that plugin's server and inject the chat's messages into the session.
