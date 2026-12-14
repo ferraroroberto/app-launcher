@@ -6,13 +6,14 @@ setup, call or teardown report is appended to it as one JSON line: the node
 id and whether its failure text carries a load signature.
 
 A load signature is an operation that ran out of time or socket resources: a
-Playwright action, navigation or ``expect()`` wait that timed out, a
+Playwright action, navigation or ``expect()`` wait that timed out, the
+suite's own ``wait_until`` running out, a
 ``requests`` read or connect timeout, a bare socket ``timed out``, or
 Chromium's ``ERR_NO_BUFFER_SPACE`` / ``ERR_ADDRESS_IN_USE`` /
 ``ERR_TIMED_OUT``. On this host the whole box stalls for 25-30 s at a time
 when other lanes run: every worker's own disposable webapp misses its 15 s
 ``goto`` and 30 s read budget in the same second, and a CPU-heavy render (a
-Mermaid diagram) misses a 5 s ``expect()``. A plain Python assertion, a
+Mermaid diagram) misses a 5 s ``expect()``. Any other Python assertion, a
 refused connection or a crashed worker is not a load signature, so it stays
 red. A real bug that only shows as a timeout fails its one retry too, and the
 second red is red.
@@ -52,6 +53,8 @@ _LOAD_SIGNATURES = re.compile(
     r"|Expect \"\w+\"[^\n]* with timeout \d+ms"
     r"|requests\.exceptions\.(?:ReadTimeout|ConnectTimeout)"
     r"|TimeoutError: timed out"
+    # tests/e2e/fixtures/waits.py ``wait_until`` running out of time.
+    r"|AssertionError: timed out after \d+ ms waiting for "
     r"|net::ERR_(?:NO_BUFFER_SPACE|ADDRESS_IN_USE|TIMED_OUT)\b")
 
 
