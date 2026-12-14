@@ -114,9 +114,10 @@ $units = @{}
 foreach ($u in ($env:UNIT_WORKER_CASES | ConvertFrom-Json)) {
     try {
         $plan = Get-UnitWorkerArgs -Setting $u.setting
-        $units[$u.name] = [pscustomobject]@{ Workers = $plan.Workers; Args = (@($plan.Args) -join ' '); Error = '' }
+        $units[$u.name] = [pscustomobject]@{ Workers = $plan.Workers; Args = (@($plan.Args) -join ' ')
+            SerialArgs = (@($plan.SerialArgs) -join ' '); Error = '' }
     } catch {
-        $units[$u.name] = [pscustomobject]@{ Workers = 0; Args = ''; Error = $_.Exception.Message }
+        $units[$u.name] = [pscustomobject]@{ Workers = 0; Args = ''; SerialArgs = ''; Error = $_.Exception.Message }
     }
 }
 $out['__units__'] = $units
@@ -238,6 +239,21 @@ def test_gate_runs_the_helper_verdict() -> None:
     assert "@($workerPlan.SerialArgs)" in gate
     assert "Get-UnitWorkerArgs -Setting $env:UNIT_WORKERS" in gate
     assert "--ignore=tests/e2e @($unitPlan.Args)" in gate
+    assert "--ignore=tests/e2e @($unitPlan.SerialArgs)" in gate
+
+
+def test_the_tree_kill_launch_test_runs_alone_after_the_unit_workers() -> None:
+    """#3123: it drives real process trees with real timeouts, so under a
+    loaded box among the workers it hung until pytest-timeout ended its
+    worker. Its `serial` mark keeps it out of the parallel unit pass."""
+    import importlib.util
+
+    path = REPO_ROOT / "tests" / "unit" / "launching" / "test_spawn_bat_survives_tree_kill.py"
+    spec = importlib.util.spec_from_file_location("_tree_kill_under_check", path)
+    tree_kill = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tree_kill)
+    test = tree_kill.test_launched_app_child_survives_a_tree_kill_of_its_launcher
+    assert "serial" in {mark.name for mark in getattr(test, "pytestmark", [])}
 
 
 def test_dual_projection_tiers_run_on_three_workers_by_default(routes: dict) -> None:
@@ -271,11 +287,16 @@ def test_a_bad_worker_count_fails_loudly_instead_of_guessing(routes: dict) -> No
 
 def test_non_browser_phase_runs_on_six_workers_by_default(routes: dict) -> None:
     """#1512: the ~3,000 non-browser tests spread over xdist workers;
-    UNIT_WORKERS overrides the count, 0 or 1 runs them serially."""
-    assert _UNIT_PLANS["unit-default"] == {"Workers": 6, "Args": "-n 6", "Error": ""}
-    assert _UNIT_PLANS["unit-three"]["Args"] == "-n 3"
+    UNIT_WORKERS overrides the count, 0 or 1 runs them serially. #3123: the
+    workers skip `serial` tests and a second pass runs them alone after."""
+    assert _UNIT_PLANS["unit-default"] == {
+        "Workers": 6, "Args": "-n 6 -m not serial", "SerialArgs": "-m serial", "Error": "",
+    }
+    assert _UNIT_PLANS["unit-three"]["Args"] == "-n 3 -m not serial"
+    assert _UNIT_PLANS["unit-three"]["SerialArgs"] == "-m serial"
     for case in ("unit-one", "unit-zero"):
-        assert (_UNIT_PLANS[case]["Workers"], _UNIT_PLANS[case]["Args"]) == (1, ""), case
+        plan = _UNIT_PLANS[case]
+        assert (plan["Workers"], plan["Args"], plan["SerialArgs"]) == (1, "", ""), case
     assert "UNIT_WORKERS must be a whole number" in _UNIT_PLANS["unit-word"]["Error"]
 
 

@@ -85,18 +85,24 @@ def find_child_process(
     found again. The create-time floor (minus ``tolerance``) rules out an
     older process that happens to name a since-reused PID as its parent.
     ``None`` when psutil is unavailable or no such child exists.
+
+    Only the name is read of every process; age and then parent are read of
+    the few that match it. On Windows psutil's ``ppid()`` snapshots every
+    process on the machine per call, and so does ``create_time()`` of a
+    process it may not open, so reading either of every process took minutes
+    on a busy box.
     """
     if psutil is None:
         return None
     floor = created_after - tolerance
-    for proc in psutil.process_iter(["pid", "ppid", "name", "create_time"]):
-        info = proc.info
-        if (
-            info.get("ppid") == parent_pid
-            and str(info.get("name") or "").lower() == name.lower()
-            and (info.get("create_time") or 0.0) >= floor
-        ):
-            return int(info["pid"])
+    for proc in psutil.process_iter(["name"]):
+        if str(proc.info.get("name") or "").lower() != name.lower():
+            continue
+        try:
+            if proc.create_time() >= floor and proc.ppid() == parent_pid:
+                return int(proc.pid)
+        except (psutil.NoSuchProcess, psutil.AccessDenied):
+            continue
     return None
 
 
