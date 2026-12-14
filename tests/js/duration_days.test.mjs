@@ -37,4 +37,7 @@ assert.equal(formatDuration(24 * H), '1d 0h');
 assert.equal(formatDuration(268 * H + 12 * 60), '11d 4h');
 assert.equal(formatDuration(2 * H), '2h');
 
+// A start time that is not a number is unknown, never "NaNd NaNh".
+assert.equal(fmtDuration('2026-09-16T08:00:00Z', { fromEpoch: true, granular: true }), '');
+
 console.log('OK');

@@ -153,6 +153,7 @@ def test_the_step_in_progress_reads_as_its_description_and_counts_up(
     ]
     tr.activity = {"since": _since(page, 70), "actions": 1,
                    "last": "Run the e2e suite on Chromium", "working": True}
+    expect(_row(page, _SID)).to_contain_text(re.compile(r"up 2h \dm"))
     _open_chat(page)
 
     # The earlier Antigravity turn: a step line per thought, in plain words.
