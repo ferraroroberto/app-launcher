@@ -654,6 +654,7 @@ export const els = {
   settingsConfigError: document.getElementById('settingsConfigError'),
   buildReadout: document.getElementById('buildReadout'),
   autoUpdateRow: document.getElementById('autoUpdateRow'),
+  securityPasswordRow: document.getElementById('securityPasswordRow'),
 
   scanDialog: document.getElementById('scanDialog'),
   scanResults: document.getElementById('scanResults'),

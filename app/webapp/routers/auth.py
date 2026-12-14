@@ -12,7 +12,7 @@ import logging
 import time
 from typing import Any, Callable, Dict, Optional
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, FastAPI, HTTPException, Request
 
 from app.webapp.observability import ensure_file_log_handler
 from app.webapp.routers._helpers import PROJECT_ROOT, maybe_json
@@ -21,6 +21,7 @@ from src.login_alert import build_login_alert
 from src.login_lockout import LoginLockout, retry_after_header
 from src.middleware import trust
 from src.notify import Notifier, TelegramConfig, build_notifier
+from src.security_routes import security_router
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -69,6 +70,34 @@ def build_login_lockout(
         else build_login_alert(APP_NAME, notifier_source, run=spawn)
     )
     return LoginLockout(on_alert=on_alert, clock=clock)
+
+
+def password_change_guard(request: Request) -> None:
+    """Who may read or set the sign-in password, on top of the auth middleware.
+
+    A minted API token is for automation: one that set the password could sign
+    in with it and keep the permanent token after being revoked. A write must
+    be declared JSON, which a page on another origin cannot send to the PC's
+    unauthenticated loopback without a preflight.
+    """
+    if getattr(request.state, "token_id", None):
+        raise HTTPException(status_code=403, detail="an API token cannot manage the password")
+    content_type = request.headers.get("content-type", "")
+    if request.method == "POST" and not content_type.startswith("application/json"):
+        raise HTTPException(status_code=415, detail="send application/json")
+
+
+def build_security_router(app: FastAPI) -> APIRouter:
+    """``GET``/``POST /api/security/password`` for the Settings Security group.
+
+    Every sign-in reads the stored hash, so a new password never needs a
+    restart. ``legacy`` follows a config reload.
+    """
+    return security_router(
+        guard=password_change_guard,
+        restart_needed=lambda: False,
+        legacy=lambda: app.state.webapp_config.auth_password,
+    )
 
 
 def _client_key(client_host: str, headers: Any) -> str:

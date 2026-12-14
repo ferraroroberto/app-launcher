@@ -18,6 +18,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from scripts import static_ratchet_run
+
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 _VENDORED_DIR = _REPO_ROOT / "app" / "webapp" / "static" / "_vendored"
 
@@ -64,3 +66,13 @@ def test_excluded_components_are_not_declared():
         "component(s) declared in [vendored] despite being locally modified: "
         + ", ".join(f"{n} ({_EXCLUDED[n]})" for n in wrongly)
     )
+
+
+def test_the_static_ratchet_ignore_list_still_fits_on_windows():
+    """Two globs per entry go on jscpd's command line, and cmd.exe stops near
+    8,000 characters, so the gate's runner drops the ones the exclude covers."""
+    text = (_REPO_ROOT / ".fleet.toml").read_text(encoding="utf-8")
+    declared = static_ratchet_run.static_ratchet.vendored_globs(text)
+    kept = static_ratchet_run.uncovered_globs(text)
+    assert all("/_vendored/" in glob for glob in set(declared) - set(kept))
+    assert len(",".join(kept)) < 6500, "the jscpd ignore list is near the Windows limit again"

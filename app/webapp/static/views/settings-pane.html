@@ -274,6 +274,25 @@
           <span class="settings-row-value" data-settings-value="inspiration"></span>
           <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
         </button>
+      </section>
+
+      <!-- Security (vendored security-settings): the Password row and its Set
+           password sheet, which the component builds, then what else grants
+           access to this launcher. -->
+      <h3 class="settings-group-label" id="settingsGroupSecurity">Security</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupSecurity" data-surface="shared.security">
+        <button type="button" class="settings-row" id="securityPasswordRow" aria-haspopup="dialog" data-track="security.password">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
+          <span class="settings-row-label">Password</span>
+          <span class="settings-row-value" data-security-password-state></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <button type="button" class="settings-row" data-sheet="passkeysSheet" data-track="settings.passkeys" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
+          <span class="settings-row-label">Passkeys</span>
+          <span class="settings-row-value" data-settings-value="passkeys"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
         <button type="button" class="settings-row" data-sheet="tokensSheet" data-track="settings.tokens" aria-haspopup="dialog">
           <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-link"></use></svg>
           <span class="settings-row-label">API tokens</span>
@@ -288,12 +307,6 @@
           <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-folder"></use></svg>
           <span class="settings-row-label">Folders</span>
           <span class="settings-row-value" data-settings-value="folders"></span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-        <button type="button" class="settings-row" data-sheet="passkeysSheet" data-track="settings.passkeys" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
-          <span class="settings-row-label">Passkeys</span>
-          <span class="settings-row-value" data-settings-value="passkeys"></span>
           <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
         </button>
         <button type="button" class="settings-row" data-sheet="terminalSheet" data-track="settings.terminal" aria-haspopup="dialog">

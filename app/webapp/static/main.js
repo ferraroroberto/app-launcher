@@ -34,6 +34,7 @@ import { wireTokens } from './settings/tokens.js';
 import { wireFleetScope } from './settings/fleet-scope.js';
 import { wireInspiration } from './settings/inspiration.js';
 import { wireDataStructure } from './settings/data-structure.js';
+import { wireSecurity } from './settings/security.js';
 import { wireWebPush } from './settings/web-push.js';
 import { wireDocuments } from './settings/documents.js';
 import { wireLifeOsCalendar } from './settings/life-os-calendar.js';
@@ -351,6 +352,7 @@ async function boot() {
     safe(function () { return wireBuildRestart(els.buildReadout); }),
     safe(wireStartupUpdate),
     safe(function () { return wireAutoUpdate(els.autoUpdateRow); }),
+    safe(function () { return wireSecurity(els.securityPasswordRow); }),
   ];
   // The Board card link fetches the Board itself, so it needs none of these.
   if (boardSid) {

@@ -22,7 +22,7 @@ cd app-launcher
 
 Setup has succeeded when it ends with `Setup complete` and exits 0; an optional feature that is `off` never changes that. The optional features, each needed only for what it unlocks:
 
-- **Sign-in password**, for remote sign-in: `.venv\Scripts\python.exe -m src.password set`.
+- **Sign-in password**, for remote sign-in: Settings → Security → Password on this PC, or `.venv\Scripts\python.exe -m src.password set`.
 - **HTTPS certificate**, for phone access: `.venv\Scripts\python.exe scripts\gen_tailscale_cert.py` (see the README's HTTPS section).
 - **Tray helper**, for `tray.bat --restart` and for a migration: `tray.bat` uses the shared copy from `fleet-config` when present, otherwise `scripts\tray_lifecycle.ps1`, which this checkout carries.
 - **Claude Code CLI, GitHub CLI, Node.js:** install the ones you use.

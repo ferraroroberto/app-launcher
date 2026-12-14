@@ -492,6 +492,18 @@ function wireSheet(sheet, targets, deps, reload, offerUpdate) {
   };
 }
 
+// The opener initRestartSheet wired, so another control (the Security sheet's
+// "Restart now") reaches the same declared restart; null until it is wired.
+let openSheet = null;
+
+// Opens the restart sheet. Resolves to true when it opened, false when this
+// page offers no restart (initRestartSheet resolved false or has not run).
+export async function openRestartSheet() {
+  if (!openSheet) return false;
+  await openSheet();
+  return true;
+}
+
 // Wires the restart onto the build readout. Resolves to true when the app
 // offers a restart, false when it does not (no route, no targets, a refused
 // read), in which case the readout is left untouched.
@@ -525,6 +537,7 @@ export async function initRestartSheet(opts) {
 
   const sheet = buildSheet(targets);
   document.body.appendChild(sheet.dialog);
-  makeTappable(readout, wireSheet(sheet, targets, deps, reload, offerUpdate));
+  openSheet = wireSheet(sheet, targets, deps, reload, offerUpdate);
+  makeTappable(readout, openSheet);
   return true;
 }
