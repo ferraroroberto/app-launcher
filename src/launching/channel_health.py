@@ -59,21 +59,49 @@ class ProcRow:
 
 def snapshot() -> Optional[List[ProcRow]]:
     """The process table, or ``None`` when it cannot be read at all. A
-    process whose command line is denied keeps its row with no arguments."""
-    rows: List[ProcRow] = []
+    process whose command line is denied keeps its row with no arguments.
+
+    Only the rows on the path from a Bun server up to the nearest Claude
+    process carry their parent; every other row has ``ppid`` 0. On Windows
+    psutil reads a parent by snapshotting the whole machine, so reading every
+    row's parent costs minutes on a busy box, while :func:`server_states`
+    needs only these few links."""
+    rows: Dict[int, ProcRow] = {}
+    procs: Dict[int, Any] = {}
     try:
-        for proc in psutil.process_iter(["pid", "ppid", "name", "cmdline"]):
+        for proc in psutil.process_iter(["pid", "name", "cmdline"]):
             info = proc.info
-            rows.append(ProcRow(
-                pid=int(info.get("pid") or 0),
-                ppid=int(info.get("ppid") or 0),
+            pid = int(info.get("pid") or 0)
+            procs[pid] = proc
+            rows[pid] = ProcRow(
+                pid=pid,
+                ppid=0,
                 name=str(info.get("name") or "").lower(),
                 cmdline=tuple(info.get("cmdline") or ()),
-            ))
+            )
     except (psutil.Error, OSError) as exc:
         logger.warning(f"⚠️ channel health: process table unreadable ({exc})")
         return None
-    return rows
+    linked: set = set()
+    for row in list(rows.values()):
+        if row.name in SERVER_NAMES:
+            _link_up(row.pid, rows, procs, linked)
+    return list(rows.values())
+
+
+def _link_up(
+    pid: int, rows: Dict[int, ProcRow], procs: Mapping[int, Any], linked: set
+) -> None:
+    """Fill the parent of ``pid`` and of each ancestor in ``rows``, stopping
+    at a Claude process, a row already linked, or a parent not in the table."""
+    while pid in rows and pid not in linked and rows[pid].name not in _CLAUDE_NAMES:
+        linked.add(pid)
+        try:
+            parent = int(procs[pid].ppid() or 0)
+        except (psutil.Error, OSError):
+            return
+        rows[pid] = ProcRow(rows[pid].pid, parent, rows[pid].name, rows[pid].cmdline)
+        pid = parent
 
 
 def _profile_of(row: ProcRow, profile_ids: Collection[str]) -> str:
