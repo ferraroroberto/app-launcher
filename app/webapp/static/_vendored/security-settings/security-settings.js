@@ -31,6 +31,7 @@ const TEXT = {
   saving: 'Saving…',
   appliesNow: 'Sign-ins use the new password from now on.',
   appliesOnRestart: 'The new password takes effect when the app restarts. Until then, nothing changes.',
+  tokenCreated: 'Sign-in from other devices is set up too.',
 };
 
 /* The fixed message set: the same condition reads the same in every app. */
@@ -80,9 +81,10 @@ export function refusalText(answer) {
   return MESSAGES.failed(answer.status);
 }
 
-/** What the sheet says after a save, from the server's `restart_needed`. */
-export function savedText(restartNeeded) {
-  return restartNeeded ? TEXT.appliesOnRestart : TEXT.appliesNow;
+/** What the sheet says after a save, from the server's `restart_needed` and `access_token_created`. */
+export function savedText(restartNeeded, tokenCreated = false) {
+  const applies = restartNeeded ? TEXT.appliesOnRestart : TEXT.appliesNow;
+  return tokenCreated ? `${applies} ${TEXT.tokenCreated}` : applies;
 }
 
 let sheets = 0;
@@ -169,10 +171,10 @@ function showEntry(s) {
 }
 
 // The sheet after a save: what is true now, and the restart when one is needed and the app has one.
-function showSaved(s, restartNeeded, canRestart) {
+function showSaved(s, restartNeeded, tokenCreated, canRestart) {
   clearFields(s);
   s.title.textContent = TEXT.savedTitle;
-  s.hint.textContent = savedText(restartNeeded);
+  s.hint.textContent = savedText(restartNeeded, tokenCreated);
   s.fields.hidden = true;
   s.error.hidden = true;
   s.save.hidden = true;
@@ -206,7 +208,7 @@ function wireSave(s, endpoint, postJson, restart, onSaved) {
       return;
     }
     onSaved();
-    showSaved(s, answer.body.restart_needed, Boolean(restart));
+    showSaved(s, answer.body.restart_needed, answer.body.access_token_created === true, Boolean(restart));
   });
 }
 
