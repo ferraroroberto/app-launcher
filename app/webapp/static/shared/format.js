@@ -35,7 +35,7 @@ export function fmtDuration(value, opts) {
   const o = opts || {};
   let secs;
   if (o.fromEpoch) {
-    if (!value) return '';
+    if (!value || isNaN(value)) return '';
     secs = Math.max(0, Math.floor(Date.now() / 1000 - value));
   } else {
     if (value == null || isNaN(value)) return '';
