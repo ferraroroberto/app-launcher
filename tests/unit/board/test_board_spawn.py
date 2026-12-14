@@ -181,7 +181,7 @@ class TestAntigravityDispatch:
         cfg.antigravity_skip_permissions = False
         agent, flags = board_spawn._agent_and_flags(cfg, "agy:gemini-4-neon", "xhigh")
         assert agent == "antigravity"
-        assert flags == "--model gemini-4-neon --effort xhigh --dangerously-skip-permissions"
+        assert flags == "--remote-control --model gemini-4-neon --effort xhigh --dangerously-skip-permissions"
         assert board_spawn.applied_effort(agent, flags, "xhigh") == "xhigh"
 
     def test_effort_the_family_lacks_is_a_400_naming_the_allowed_ones(self):
