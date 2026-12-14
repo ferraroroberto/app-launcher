@@ -106,6 +106,28 @@ def test_windows_keeps_the_exited_parents_pid_so_the_child_is_found(on):
     assert app_runtime.find_child_process(7, "python.exe", created_after=100.0) == 10
 
 
+def test_age_and_parent_are_read_only_of_processes_matching_by_name(on, monkeypatch):
+    """#3123: Windows psutil snapshots the whole machine per ``ppid()``, and
+    per ``create_time()`` of a process it may not open, so reading them of
+    every process took minutes on a busy box and hung ``spawn_bat``. Only the
+    name matches pay for the age, and only one of the right age for the parent."""
+    asked = {"ppid": [], "create_time": []}
+    for attr in asked:
+        real = getattr(Proc, attr)
+
+        def counting(self, _attr=attr, _real=real):
+            asked[_attr].append(self.pid)
+            return _real(self)
+
+        monkeypatch.setattr(Proc, attr, counting)
+    others = [Proc(pid, name_="svchost.exe", create_time_=100.0) for pid in range(20, 60)]
+    older = Proc(11, name_="cmd.exe", ppid_=7, create_time_=10.0)
+    child = Proc(12, name_="cmd.exe", ppid_=7, create_time_=100.0)
+    on(app_runtime, WINDOWS, *others, older, child)
+    assert app_runtime.find_child_process(7, "cmd.exe", created_after=100.0) == 12
+    assert asked == {"ppid": [12], "create_time": [11, 12]}
+
+
 @pytest.mark.parametrize("platform", (MACOS, LINUX), ids=("darwin", "linux"))
 def test_an_orphan_reparented_to_pid_one_is_not_claimed(on, platform):
     on(app_runtime, platform, Proc(10, name_=platform.python_name, ppid_=1, create_time_=100.0))
