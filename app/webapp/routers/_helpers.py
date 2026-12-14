@@ -9,6 +9,7 @@ import logging
 import os
 import re
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlencode
@@ -292,6 +293,24 @@ _SESSION_LINK_SCAN_BYTES = 512 * 1024
 # comes first; measured under 60 characters).
 _CLAUDE_CARD_RE = re.compile(r"/remote-control\s*is\s*active")
 _CARD_URL_SPAN = 1024
+# Antigravity's Remote Control (``agy --remote-control``) prints "Remote
+# control on for this session." then "Open https://antigravity.google.com/r/
+# <uuid>-v<n> on another device to take over." The visible link wraps at the
+# terminal width, but the OSC-8 hyperlink target around it carries the whole
+# URL unbroken at any width, so a strict match is enough.
+_AGY_WEB_URL_RE = re.compile(
+    r"https://antigravity\.google\.com/r/"
+    r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}-v[0-9]+"
+    r"(?![0-9A-Za-z])"
+)
+_AGY_CARD_RE = re.compile(r"Remote control on for this session")
+# agy's welcome line when it has no account; Remote Control needs one.
+_AGY_SIGNED_OUT = b"You are currently not signed in"
+AGY_LINK_NOTE_SIGNED_OUT = "Remote link unavailable: agy is signed out, so Remote Control is off"
+AGY_LINK_NOTE_PENDING = (
+    "Remote link unavailable: agy has not printed one. Remote Control may be "
+    "off in agy's settings or not set up on this machine"
+)
 # Re-read between chunks so a card cut by a boundary is still seen whole.
 _CARD_OVERLAP_BYTES = 4096
 
@@ -307,6 +326,9 @@ _CARD_OVERLAP_BYTES = 4096
 # multi-second stall once measured); one that has grown is scanned again.
 _PROVIDER_URL_CACHE: Dict[str, str] = {}
 _PROVIDER_URL_MISSES: Dict[str, Tuple[int, int]] = {}
+# Why an agent that should print a link has not, kept beside the miss so a
+# cached miss still answers with its reason.
+_PROVIDER_URL_NOTES: Dict[str, str] = {}
 _PROVIDER_URL_CACHE_MAX = 512
 # A session that prints its card late (a long first replay) pushes it past the
 # head window, and later output pushes it out of the tail. When both windows
@@ -336,10 +358,12 @@ def provider_web_url(agent: str, transcript: Path) -> str:
     Claude's remote-control card often wraps between ``session_`` and its
     24-character identifier, with cursor-control sequences around the second
     line. Read bounded head and tail windows, strip CSI, and join only the
-    whitespace inside that known URL shape. Codex local sessions deliberately
+    whitespace inside that known URL shape. Antigravity's link is matched
+    whole (see ``_AGY_WEB_URL_RE``). Codex local sessions deliberately
     return no URL: its remote-control surface is not available on the web.
     """
-    if agent != "claude":
+    shape = _CARD_SHAPES.get(agent)
+    if shape is None:
         return ""
     try:
         with transcript.open("rb") as stream:
@@ -355,8 +379,8 @@ def provider_web_url(agent: str, transcript: Path) -> str:
         return ""
 
     text = _ANSI_CSI_RE.sub("", (head + b"\n" + tail).decode("utf-8", errors="replace"))
-    match = _CLAUDE_WEB_URL_RE.search(text)
-    return _claude_session_url(match) if match else ""
+    match = shape.url_re.search(text)
+    return shape.build(match) if match else ""
 
 
 def _claude_session_url(match: "re.Match[str]") -> str:
@@ -364,7 +388,42 @@ def _claude_session_url(match: "re.Match[str]") -> str:
     return f"https://claude.ai/code/session_{session_token}"
 
 
-def _claude_card_url(transcript: Path, start: int) -> Tuple[str, int]:
+@dataclass(frozen=True)
+class _CardShape:
+    """How one agent's remote-control card names its link.
+
+    ``marker`` is a cheap byte test before a chunk is decoded, ``card_re`` the
+    card's own words, ``url_re`` its link, turned into the URL by ``build``.
+    """
+
+    marker: bytes
+    card_re: "re.Pattern[str]"
+    url_re: "re.Pattern[str]"
+    build: Callable[["re.Match[str]"], str]
+
+
+_CARD_SHAPES: Dict[str, _CardShape] = {
+    "claude": _CardShape(
+        b"remote-control", _CLAUDE_CARD_RE, _CLAUDE_WEB_URL_RE, _claude_session_url
+    ),
+    "antigravity": _CardShape(
+        b"Remote control on", _AGY_CARD_RE, _AGY_WEB_URL_RE, lambda m: m.group(0)
+    ),
+}
+
+
+def agy_link_note(transcript: Path) -> str:
+    """Why an agy session has no remote link, for the client's tooltip."""
+    try:
+        with transcript.open("rb") as stream:
+            head = stream.read(_SESSION_LINK_SCAN_BYTES)
+    except OSError as exc:
+        logger.debug(f"agy link note transcript read failed: {exc}")
+        return AGY_LINK_NOTE_PENDING
+    return AGY_LINK_NOTE_SIGNED_OUT if _AGY_SIGNED_OUT in head else AGY_LINK_NOTE_PENDING
+
+
+def _card_url(shape: _CardShape, transcript: Path, start: int) -> Tuple[str, int]:
     """The remote-control card's link at or after byte ``start``.
 
     Returns ``(url, next_start)``; ``url`` is ``""`` when no card was found,
@@ -378,14 +437,14 @@ def _claude_card_url(transcript: Path, start: int) -> Tuple[str, int]:
             while True:
                 stream.seek(offset)
                 chunk = stream.read(_SESSION_LINK_SCAN_BYTES)
-                if b"remote-control" in chunk:
+                if shape.marker in chunk:
                     text = _ANSI_CSI_RE.sub("", chunk.decode("utf-8", errors="replace"))
-                    for card in _CLAUDE_CARD_RE.finditer(text):
-                        match = _CLAUDE_WEB_URL_RE.search(
+                    for card in shape.card_re.finditer(text):
+                        match = shape.url_re.search(
                             text, card.end(), card.end() + _CARD_URL_SPAN
                         )
                         if match:
-                            return _claude_session_url(match), offset
+                            return shape.build(match), offset
                 if len(chunk) < _SESSION_LINK_SCAN_BYTES:
                     return "", max(start, offset + len(chunk) - _CARD_OVERLAP_BYTES)
                 offset += len(chunk) - _CARD_OVERLAP_BYTES
@@ -432,15 +491,18 @@ def attach_provider_web_urls(
 ) -> None:
     """Enrich live full-control rows without requiring a session-host restart.
 
-    Every row gets a ``web_url`` key so the client never has to distinguish
-    "no link" from "field absent"; only ``kind == "pty"`` rows are resolved:
-    Claude's from its captured remote-control card, Copilot's from the
-    signed-in host (or ``cfg.copilot_web_url_prefix``) plus its task id. Blocking
-    file IO — callers run it on a named pool.
+    Every row gets ``web_url`` and ``web_url_note`` keys so the client never
+    has to distinguish "no link" from "field absent"; only ``kind == "pty"``
+    rows are resolved: Claude's and Antigravity's from their captured
+    remote-control card, Copilot's from the signed-in host (or
+    ``cfg.copilot_web_url_prefix``) plus its task id. ``web_url_note`` says why
+    an Antigravity session has no link, ``""`` otherwise. Blocking file IO —
+    callers run it on a named pool.
     """
     copilot_override = cfg.copilot_web_url_prefix if cfg is not None else ""
     for session in sessions:
         session["web_url"] = ""
+        session["web_url_note"] = ""
         if session.get("kind") != "pty":
             continue
         if session.get("agent") == "copilot":
@@ -453,23 +515,32 @@ def attach_provider_web_urls(
             continue
         agent = str(session.get("agent") or "")
         transcript = audit.transcript_path(sid)
-        identity = _transcript_identity(transcript) if agent == "claude" and sid else None
+        shape = _CARD_SHAPES.get(agent)
+        identity = _transcript_identity(transcript) if shape is not None and sid else None
         if identity is not None and _PROVIDER_URL_MISSES.get(sid) == identity:
+            session["web_url_note"] = _PROVIDER_URL_NOTES.get(sid, "")
             continue
         url = provider_web_url(agent, transcript)
-        if not url and identity is not None and identity[0] > _SESSION_LINK_SCAN_BYTES:
-            url = _late_card_url(sid, transcript)
+        grown = identity is not None and identity[0] > _SESSION_LINK_SCAN_BYTES
+        if not url and shape is not None and grown:
+            url = _late_card_url(sid, shape, transcript)
         session["web_url"] = url
         if url and sid:
             _remember(_PROVIDER_URL_CACHE, sid, url)
             _PROVIDER_URL_MISSES.pop(sid, None)
-        elif identity is not None:
+            _PROVIDER_URL_NOTES.pop(sid, None)
+            continue
+        if agent == "antigravity":
+            session["web_url_note"] = agy_link_note(transcript)
+        if identity is not None:
             _remember(_PROVIDER_URL_MISSES, sid, identity)
+            if session["web_url_note"]:
+                _remember(_PROVIDER_URL_NOTES, sid, session["web_url_note"])
 
 
-def _late_card_url(sid: str, transcript: Path) -> str:
+def _late_card_url(sid: str, shape: _CardShape, transcript: Path) -> str:
     """The card link both scan windows missed, searching only unread output."""
-    url, scanned = _claude_card_url(transcript, _PROVIDER_CARD_SCANNED.get(sid, 0))
+    url, scanned = _card_url(shape, transcript, _PROVIDER_CARD_SCANNED.get(sid, 0))
     if url:
         _PROVIDER_CARD_SCANNED.pop(sid, None)
         logger.info(f"ℹ️ provider link for session {sid[:8]} found outside the scan windows")

@@ -62,6 +62,7 @@ from src.webapp_settings.chief_triggers import DEFAULT_LABEL_NAME, check_chief_t
 from src.webapp_settings.loaders import load_field, retention_problem
 from src.webapp_settings.migrations import migrate_legacy_keys
 from src.webapp_settings.values import (  # noqa: F401 — re-exported for webapp_config.<name> callers
+    ALWAYS_ON_ANTIGRAVITY_FLAGS,
     ALWAYS_ON_CLAUDE_FLAGS,
     CREDENTIAL_KEYS,
     DEFAULT_CHANNEL_MODEL,

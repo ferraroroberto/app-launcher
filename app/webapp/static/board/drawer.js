@@ -81,6 +81,7 @@ function overlaySession(card) {
     model: card.model,
     // Copy link falls back to this while the sessions list lacks the row.
     web_url: card.web_url,
+    web_url_note: card.web_url_note,
   };
 }
 
