@@ -616,13 +616,19 @@ let sessionLinkFeedbackTimer = null;
 
 // The provider-native session URL, resolved per agent by the server as
 // `web_url` (Claude's captured `claude.ai/code/session_…` remote-control
-// link, Copilot's configured web view plus its task id) — '' when this
-// session has none. It is the link that keeps working without this
-// launcher, so every copy affordance — this dialog and both ⋮ Copy link
-// items — resolves through here and can never hand back two different
-// strings for one session.
+// link, Antigravity's `antigravity.google.com/r/…` Remote Control link,
+// Copilot's configured web view plus its task id) — '' when this session has
+// none. It is the link that keeps working without this launcher, so every
+// copy affordance — this dialog and both ⋮ Copy link items — resolves
+// through here and can never hand back two different strings for one session.
 export function providerWebUrl(s) {
   return s ? String(s.web_url || '') : '';
+}
+
+// The server's reason a session has no provider link (`web_url_note`, set for
+// Antigravity) — '' when it has one or the agent states none.
+export function providerLinkNote(s) {
+  return s && !providerWebUrl(s) ? String(s.web_url_note || '') : '';
 }
 
 // ⋮ Copy link, from a list row and from the session bar alike. The
@@ -635,7 +641,7 @@ export function providerWebUrl(s) {
 //
 // The list's own row wins over `s`, which may be older than the last poll, or
 // the bare {session_id, name} a ?session= deep link opens with.
-const PROVIDER_NAMES = { claude: 'Claude', copilot: 'Copilot' };
+const PROVIDER_NAMES = { claude: 'Claude', copilot: 'Copilot', antigravity: 'Antigravity' };
 
 export function copySessionLink(s) {
   const row = (state.sessions || []).find(function (x) {
@@ -644,9 +650,11 @@ export function copySessionLink(s) {
   const web = providerWebUrl(row);
   const url = web || window.location.origin + window.location.pathname +
     '?session=' + encodeURIComponent(row.session_id);
+  const note = providerLinkNote(row);
+  const fallback = 'Launcher link copied: works only while the launcher runs, on the tailnet';
   const message = web
     ? (PROVIDER_NAMES[row.agent] || 'Provider') + ' web link copied'
-    : 'Launcher link copied: works only while the launcher runs, on the tailnet';
+    : (note ? note + '. ' + fallback : fallback);
   // iOS only allows a clipboard write inside the tap gesture: the write
   // starts synchronously from the click handler.
   writeClipboard(url).then(
@@ -670,7 +678,7 @@ export function openSessionAwaitsLink() {
 
 // Agents whose Rename dialog carries the link row: the ones with a web view
 // of their sessions (Codex keeps the row to say it has none yet).
-const LINK_ROW_AGENTS = ['claude', 'codex', 'copilot'];
+const LINK_ROW_AGENTS = ['claude', 'codex', 'copilot', 'antigravity'];
 
 export function openSessionRename(s, onDone) {
   renameSessionTarget = s;
@@ -681,8 +689,9 @@ export function openSessionRename(s, onDone) {
   els.sessionRenameHeading.textContent = supportsLinkRow ? 'Rename / link' : 'Rename session';
   els.sessionLinkRow.hidden = !supportsLinkRow;
   els.sessionLinkInput.value = webUrl || 'Not available yet';
+  els.sessionLinkInput.title = providerLinkNote(s);
   els.sessionLinkCopy.disabled = !webUrl;
-  els.sessionLinkCopy.title = webUrl ? 'Copy link' : 'Web link not available yet';
+  els.sessionLinkCopy.title = webUrl ? 'Copy link' : (providerLinkNote(s) || 'Web link not available yet');
   els.sessionLinkCopy.setAttribute(
     'aria-label', webUrl ? 'Copy session link' : 'Session web link not available yet'
   );

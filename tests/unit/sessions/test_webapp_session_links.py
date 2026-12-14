@@ -26,11 +26,13 @@ def _clear_provider_url_cache():
     """The memo is module state — no test may inherit another's entries."""
     _helpers._PROVIDER_URL_CACHE.clear()
     _helpers._PROVIDER_URL_MISSES.clear()
+    _helpers._PROVIDER_URL_NOTES.clear()
     _helpers._PROVIDER_CARD_SCANNED.clear()
     _helpers._COPILOT_FOLDERS.clear()
     yield
     _helpers._PROVIDER_URL_CACHE.clear()
     _helpers._PROVIDER_URL_MISSES.clear()
+    _helpers._PROVIDER_URL_NOTES.clear()
     _helpers._PROVIDER_CARD_SCANNED.clear()
     _helpers._COPILOT_FOLDERS.clear()
 
@@ -40,6 +42,58 @@ def test_claude_web_url_is_recovered_from_wrapped_terminal_output(tmp_path):
     transcript.write_text(_WRAPPED_CARD, encoding="utf-8")
 
     assert provider_web_url("claude", transcript) == _LINK
+
+
+# agy's Remote Control card at a narrow width, shaped like a probe of agy
+# 1.5.30: the visible link wraps across three lines, while each OSC-8 target
+# around it carries the whole URL. Synthetic id, never a captured one.
+_AGY_LINK = "https://antigravity.google.com/r/00000000-1111-4222-8333-444444444444-v2"
+_AGY_CARD = (
+    "\x1b[38;5;146mRemote control on for this session.\x1b[m\x1b[K\n"
+    "\x1b[36D\x1b[1K Hostname: synthetic-host\x1b[m\x1b[K\n Open\n"
+    f"\x1b]8;id=x;{_AGY_LINK}\x07https://antigravity.google.com/r/\x1b]8;;\x07\n"
+    f"\x1b]8;id=x;{_AGY_LINK}\x0700000000-1111-4222-8333-444444444444-v\x1b]8;;\x07\n"
+    f"\x1b]8;id=x;{_AGY_LINK}\x072\x1b]8;;\x07\n on another device to take over.\n"
+)
+
+
+def test_agy_remote_link_is_read_whole_from_a_wrapped_card(tmp_path):
+    transcript = tmp_path / "agy.transcript"
+    transcript.write_text(_AGY_CARD, encoding="utf-8")
+
+    assert provider_web_url("antigravity", transcript) == _AGY_LINK
+
+
+def test_an_agy_session_without_a_link_says_why_and_keeps_saying_it(monkeypatch, tmp_path):
+    """Copy link falls back to the launcher link; the note is the tooltip's
+    reason. A cached miss (unchanged transcript) still carries it, and a
+    Claude row never gets one."""
+    _stub_transcripts(monkeypatch, tmp_path, {
+        "s-out": "Welcome to the Antigravity CLI. You are currently not signed in.\n",
+        "s-off": "> hello\n",
+        "s-on": _AGY_CARD,
+        "s-claude": "no card yet",
+    })
+    rows = [
+        {"session_id": "s-out", "kind": "pty", "agent": "antigravity"},
+        {"session_id": "s-off", "kind": "pty", "agent": "antigravity"},
+        {"session_id": "s-on", "kind": "pty", "agent": "antigravity"},
+        {"session_id": "s-claude", "kind": "pty", "agent": "claude"},
+    ]
+    expected_notes = [
+        _helpers.AGY_LINK_NOTE_SIGNED_OUT, _helpers.AGY_LINK_NOTE_PENDING, "", "",
+    ]
+
+    attach_provider_web_urls(rows)
+    assert [r["web_url"] for r in rows] == ["", "", _AGY_LINK, ""]
+    assert [r["web_url_note"] for r in rows] == expected_notes
+
+    monkeypatch.setattr(
+        _helpers, "provider_web_url", lambda a, t: pytest.fail("rescanned an unchanged miss")
+    )
+    again = [dict(r) for r in rows]
+    attach_provider_web_urls(again)
+    assert [r["web_url_note"] for r in again] == expected_notes
 
 
 def test_codex_has_no_web_session_url(tmp_path):

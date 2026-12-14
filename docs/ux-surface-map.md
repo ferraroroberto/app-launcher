@@ -460,7 +460,7 @@ flowchart LR
   - Restart, on a Claude session the server says can resume
   - Stop, last, behind a divider
 - **Does:**
-  - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which
+  - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which, with the reason when an Antigravity session has no link
   - Restart asks first, naming the session, then quits it and resumes the same conversation in a new session in the same folder
   - Stop asks the agent to quit cleanly, then force-terminates as a fallback, with no confirm for an ordinary session
 - **States:**
@@ -793,6 +793,7 @@ flowchart LR
   - a name field that says Leave blank for the automatic title
   - a read-only link field with a Copy link button, shown for a session that has a shareable link
 - **Does:** Save stores the name and shows it in the list, the Board and the bar
+- **States:** an Antigravity session with no remote link says Not available yet, and its tooltip says why
 
 ### `terminal.model-sheet` Switch model sheet
 

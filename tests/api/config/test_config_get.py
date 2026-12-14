@@ -73,8 +73,8 @@ class TestGetConfig:
         assert set(ag) == {"skip_permissions", "sandbox", "computed_flags"}
         assert isinstance(ag["skip_permissions"], bool)
         assert isinstance(ag["sandbox"], bool)
-        # All-default config → the CLI is launched bare.
-        assert ag["computed_flags"] == ""
+        # All-default config → only the always-on remote control.
+        assert ag["computed_flags"] == "--remote-control"
 
     def test_grok_block_shape(self, webapp_client):
         client, _, _ = webapp_client

@@ -295,13 +295,14 @@ For a detached session, Send types the text into the session's console window on
 
 ## Rename and link
 
-The menu's pencil opens **Rename / link** for Claude, Codex and GitHub Copilot full-control sessions:
+The menu's pencil opens **Rename / link** for Claude, Codex, Antigravity and GitHub Copilot full-control sessions:
 
 - Claude exposes and copies the provider-native `claude.ai/code/session_…` remote-control URL captured from its terminal. A session started without remote control prints no such card, so it has no link.
 - Copilot exposes `https://<host>/copilot/tasks/<task id>` (for example `https://ghe.example.com/copilot/tasks/<task id>`): the host is the GitHub Enterprise host the Copilot CLI is signed in to, read from its own `~/.copilot/config.json`. The task id is `mc_task_id` in the `workspace.yaml` of Copilot's own session folder, matched to the launch by folder and start time; Copilot writes it once the session is shared remotely (`/remote on`), at any point of the session. It is not the session id the folder is named by: GitHub's task API answers "not found" for that one (probed on CLI 1.0.114). `copilot_web_url_prefix` overrides the prefix ([config](config.md)). A github.com sign-in with no override, no single matching folder, or no task id yet says **Not available yet**, and **Copy link** falls back to the launcher link. Whether the built link opens on a GitHub Enterprise host is `unknown`: no such account has been tried.
+- Antigravity exposes the `https://antigravity.google.com/r/<id>` Remote Control link it prints after `Remote control on for this session.`: every agy launch and resume carries `--remote-control`, and the link is read whole from the terminal's hyperlink target, so a wrapped line does not break it. Signed out, or with Remote Control not set up, agy still starts and prints no link: the field says **Not available yet**, its tooltip, the **Copy link** toast and the snapshot's notes give the reason (`web_url_note`), and **Copy link** falls back to the launcher link. The one-time setup is the owner's: [Antigravity Remote Control](installing-agent-clis.md#antigravity-remote-control).
 - Codex says **Not available yet**, because its local sessions currently have no web URL.
 
-The server resolves the link per agent as the session's `web_url`, so this dialog and both ⋮ **Copy link** items (the session bar's and the sessions-list row's) always agree. Claude's card is looked for in the first and last 512 KB of the terminal output; when neither holds a link, the rest is searched once for the card itself, then only new output. While an open session has no link yet, the sessions list keeps being read under the view, so **Copy link** picks it up as soon as the agent writes it.
+The server resolves the link per agent as the session's `web_url`, so this dialog and both ⋮ **Copy link** items (the session bar's and the sessions-list row's) always agree. Claude's and Antigravity's cards are looked for in the first and last 512 KB of the terminal output; when neither holds a link, the rest is searched once for the card itself, then only new output. While an open session has no link yet, the sessions list keeps being read under the view, so **Copy link** picks it up as soon as the agent writes it.
 
 Detached sessions and other agents keep the rename-only dialog.
 
