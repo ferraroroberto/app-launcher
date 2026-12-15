@@ -212,18 +212,27 @@ def list_app_listeners() -> Union[List[PortOwner], ScanUnknown]:
         found[port] = owner
 
     owners = [found[p] for p in sorted(found)]
-    _assign_parents(owners, _psutil_ppid)
+    _assign_parents(owners, _ppid_lookup())
     return owners
 
 
-def _psutil_ppid(pid: int) -> Optional[int]:
-    """Parent PID of ``pid`` via psutil, or ``None`` if unknown/denied."""
+def _ppid_lookup() -> Callable[[int], Optional[int]]:
+    """Parent-PID lookup over one snapshot of the process table.
+
+    On Windows psutil's ``Process.ppid()`` snapshots the whole process table
+    on every call, about 0.2 s on a box running a thousand processes, and the
+    ancestry walk asks once per hop of every listener, so asking psutil per
+    hop costs a scan dozens of snapshots. One snapshot serves the whole walk.
+    A pid missing from it reads ``None``, the top of the walk.
+    """
     if psutil is None:
-        return None
+        return lambda pid: None
     try:
-        return int(psutil.Process(pid).ppid())
-    except (psutil.NoSuchProcess, psutil.AccessDenied, ValueError):
-        return None
+        parents = dict(psutil._ppid_map())
+    except (psutil.Error, OSError) as exc:
+        logger.info("ℹ️ parent-pid snapshot failed (%s); listeners stay top-level", exc)
+        return lambda pid: None
+    return parents.get
 
 
 def _assign_parents(

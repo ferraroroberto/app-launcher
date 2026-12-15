@@ -100,13 +100,23 @@ def _chief_automations_payload(cfg: WebappConfig) -> Dict[str, Any]:
 async def _antigravity_catalog() -> List[Dict[str, Any]]:
     """Antigravity's model rows for the pickers, ``[]`` when agy is not installed.
 
-    The CLI is asked off the event loop (a cold read is a subprocess); a read
-    that fails leaves the pickers without Antigravity models and is logged by
-    :mod:`src.launching.agy_models`, which also tells a launch why it was refused.
+    The PATH lookup and the CLI are both asked off the event loop: every page
+    boot reads this route, and a PATH walk on a loaded box stalls every other
+    request for as long as it takes. A read that fails leaves the pickers
+    without Antigravity models and is logged by :mod:`src.launching.agy_models`,
+    which also tells a launch why it was refused.
     """
-    if not is_installed(agy_models.AGENT_ID):
+    if not await run_on(OUTBOUND, is_installed, agy_models.AGENT_ID):
         return []
     return catalog_payload(await run_on(OUTBOUND, agy_models.antigravity_specs))
+
+
+async def _board_dispatch_models() -> Dict[str, List[Dict[str, Any]]]:
+    """Models only the Board dispatch picker adds to the shared catalog's
+    choices; a provider is empty while its CLI is not on this host, which is
+    looked up off the event loop like Antigravity's."""
+    grok_installed = await run_on(OUTBOUND, is_installed, "grok")
+    return {"grok": catalog_payload(GROK_DISPATCH_MODEL_SPECS) if grok_installed else []}
 
 
 @router.get("/api/config")
@@ -187,11 +197,7 @@ async def get_config(request: Request) -> Dict[str, Any]:
             # Read from `agy models`; empty while agy is not installed or its list could not be read.
             "antigravity": agy_catalog,
         },
-        # Models only the Board dispatch picker adds to the shared catalog's
-        # choices; a provider is empty while its CLI is not on this host.
-        "board_dispatch_models": {
-            "grok": catalog_payload(GROK_DISPATCH_MODEL_SPECS) if is_installed("grok") else [],
-        },
+        "board_dispatch_models": await _board_dispatch_models(),
         "auth_password_set": password.is_configured(legacy=cfg.auth_password),
         # Boot-autostart toggle: live-queried, not stored in
         # webapp_config.json — the Startup-folder wrapper bat's presence

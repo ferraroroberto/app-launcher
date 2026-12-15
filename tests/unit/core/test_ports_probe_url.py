@@ -186,7 +186,7 @@ def _fake_machine(monkeypatch, bound) -> None:
     monkeypatch.setattr(diagnostics, "psutil", SimpleNamespace(
         AccessDenied=PermissionError, NoSuchProcess=LookupError, Process=_PyProc,
     ))
-    monkeypatch.setattr(diagnostics, "_psutil_ppid", lambda _pid: None)
+    monkeypatch.setattr(diagnostics, "_ppid_lookup", lambda: lambda _pid: None)
     owners = diagnostics.list_app_listeners()
     sampler = ListenerSampler(lambda: owners)
     sampler._snapshot = _Snapshot(tuple(owners), sampler._clock())
