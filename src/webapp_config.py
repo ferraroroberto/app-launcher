@@ -570,12 +570,10 @@ class WebappConfig:
     session_retention_days: int = 365
     # --- Job secrets ----------------------------------
     # One gitignored place for secret values, referenced from jobs.json by
-    # opaque "$secret:<key>" strings resolved at fire time
-    # (src.jobs.secrets): a job's webhook.secret and every
-    # Job.env value both draw from this dict, so a rotated
-    # credential lives here and never in jobs.json. Loaded from the
-    # "secrets" key, falling back to the legacy "webhook_secrets" key this
-    # block shipped under before it was generalized. Empty by default.
+    # opaque "$secret:<key>" strings resolved at fire time (src.jobs.secrets):
+    # a job's webhook.secret and every Job.env value draw from this dict, so a
+    # rotated credential lives here and never in jobs.json. Loaded from
+    # "secrets", or the legacy "webhook_secrets" key. Empty by default.
     secrets: Dict[str, str] = field(default_factory=dict)
     # --- Scoped bearer tokens, from Settings > API tokens ---
     # Salted-hash records only; each raw token is shown once and discarded.
@@ -585,6 +583,8 @@ class WebappConfig:
     # {} = off; it may only read the Board and file issues.
     api_tokens: list = field(default_factory=list)
     delegate_token: dict = field(default_factory=dict)
+    # Raw block for src.voice_connector.config.parse; a field so a save keeps it.
+    voice_connector: dict = field(default_factory=dict)
 
 
 def _apply_session_host_override(cfg: WebappConfig) -> WebappConfig:

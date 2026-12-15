@@ -9,6 +9,7 @@ from .scan_cmd import ScanCommand
 from .session_host_cmd import SessionHostCommand
 from .tray_cmd import TrayCommand
 from .usage_export_cmd import UsageExportCommand
+from .voice_connector_cmd import VoiceConnectorCommand
 from .webapp_cmd import WebappCommand
 
 COMMANDS = {
@@ -21,6 +22,7 @@ COMMANDS = {
     "perf-summary": PerfSummaryCommand,
     "life-os-zombie-cleanup": LifeOsZombieCommand,
     "health": HealthCommand,
+    "voice-connector": VoiceConnectorCommand,
 }
 
 

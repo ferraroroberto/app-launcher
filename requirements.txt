@@ -86,3 +86,8 @@ pytest-playwright>=0.5
 # 1.60 and older ship WebKit build 2287, whose network process sticks mid-exit
 # when a test closes its context and cannot be killed until reboot (#1671).
 playwright>=1.61
+
+# Voice connector (docs/voice-connector.md): the official MCP SDK serves its
+# streamable HTTP endpoints; PyJWT checks Cloudflare Access's signed token.
+mcp>=2.3.0
+PyJWT[crypto]>=2.8
