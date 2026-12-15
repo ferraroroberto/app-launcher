@@ -43,8 +43,9 @@ a restart from a signed-in browser.
 ``POST /api/restart/check`` fetches the remote default branch and says where
 the checkout stands (up to date, behind, ahead, diverged, dirty, on another
 branch, or unknown with the reason); ``POST /api/restart/pull`` fast-forwards a
-clean checkout that is only behind, and refuses when the range would delete a
-live file it stops tracking. The same check also runs once on a background
+clean checkout that is only behind; a live file the range stops tracking is
+copied aside, the merge runs, and the copy is put back and named in the
+answer. The same check also runs once on a background
 thread when the app starts (a startup handler on the router, so never at
 import and never blocking boot), and ``GET /api/restart/startup-check`` serves
 its cached result. A mounted sub-app or a disabled lifespan never runs that
@@ -87,6 +88,7 @@ import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -416,14 +418,17 @@ def _untracked_live_paths(root: Path, remote: str) -> Union[list[str], _GitResul
     """Paths the range removes that exist on disk and the target's ignore rules ignore.
 
     A merge that untracks a machine-local file deletes the live copy even
-    though the file is ignored afterwards; those paths refuse the pull. The
-    target's root ``.gitignore`` is checked on top of the current rules.
+    though the file is ignored afterwards, so the pull keeps a copy of each of
+    these and puts it back. The target's root ``.gitignore`` is checked on top
+    of the current rules.
     """
-    removed = _git(root, "diff", "--name-status", "-M", "--diff-filter=DR", f"HEAD..{remote}")
+    # quotePath off: a non-ASCII name prints as itself, not as a quoted octal escape.
+    removed = _git(root, "-c", "core.quotePath=false", "diff", "--name-status", "-M", "--diff-filter=DR",
+                   f"HEAD..{remote}")
     if not removed.ok:
         return removed
     paths = [line.split("\t")[1] for line in removed.out.splitlines() if "\t" in line]
-    on_disk = [path for path in paths if (root / path).exists()]
+    on_disk = [path for path in paths if (root / path).is_file()]
     if not on_disk:
         return []
     target_ignore = _git(root, "show", f"{remote}:.gitignore")
@@ -444,11 +449,40 @@ def _untracked_live_paths(root: Path, remote: str) -> Union[list[str], _GitResul
     return live
 
 
+def _copy_file(source: Path, dest: Path) -> None:
+    """Copy one live file, bytes and timestamps: aside before the merge, back after it."""
+    # runtime-write-exempt: the temp stash, or the live file's own place in the checkout
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    # runtime-write-exempt: the temp stash, or the live file's own place in the checkout
+    shutil.copy2(source, dest)
+
+
+def _restore_kept(root: Path, stash: Path, paths: list[str]) -> tuple[list[str], list[str]]:
+    """``(restored, kept_aside)``: each kept path the merge removed, put back or not."""
+    restored: list[str] = []
+    kept_aside: list[str] = []
+    for path in paths:
+        target = root / path
+        if target.exists():
+            continue  # the merge kept or re-added it: nothing was lost
+        try:
+            _copy_file(stash / path, target)
+        except OSError as exc:
+            logger.warning("⚠️ update could not put back %s: %s", path, exc)
+            kept_aside.append(path)
+        else:
+            restored.append(path)
+    return restored, kept_aside
+
+
 def pull_update(root: Path, restart_running: bool = False) -> dict[str, Any]:
     """Fast-forward to the fetched remote default branch, or say why not.
 
-    Answers ``pulled`` (with the new short SHA), ``refused`` (nothing was
-    changed) or ``failed`` (git refused the merge itself, reported as is).
+    Answers ``pulled`` (with the new short SHA, and ``restored``: the live
+    files the range stops tracking, kept and put back), ``refused`` (nothing
+    was changed), ``failed`` (git refused the merge itself, reported as is) or
+    ``kept-aside`` (the merge landed but a live file it untracked could not be
+    put back; its copy stays in ``stash``).
     """
     def refused(reason: str, **extra: Any) -> dict[str, Any]:
         return dict(extra, state="refused", reason=reason)
@@ -467,15 +501,34 @@ def pull_update(root: Path, restart_running: bool = False) -> dict[str, Any]:
     live = _untracked_live_paths(root, remote)
     if isinstance(live, _GitResult):
         return refused(f"could not tell whether the pull removes a live file: {live.reason}", check=check)
+    stash: Optional[Path] = None
     if live:
-        return refused("the pull would delete live files it stops tracking: " + ", ".join(live), check=check)
+        stash = Path(tempfile.mkdtemp(prefix="self-restart-keep-"))
+        for path in live:
+            try:
+                _copy_file(root / path, stash / path)
+            except OSError as exc:
+                shutil.rmtree(stash, ignore_errors=True)
+                return refused(f"could not keep a copy of {path}, which the pull stops tracking: {exc}; "
+                               "nothing was changed", check=check)
     merged = _git(root, "merge", "--ff-only", "--quiet", remote, timeout=_MERGE_TIMEOUT_S)
+    # Runs after a failed merge too: a file missing for any reason goes back.
+    restored, kept_aside = _restore_kept(root, stash, live) if stash else ([], [])
+    if stash and not kept_aside:
+        shutil.rmtree(stash, ignore_errors=True)
+    sha = _git(root, "rev-parse", "--short", "HEAD")
+    if kept_aside:
+        reason = f"could not put back {', '.join(kept_aside)}; a copy is kept in {stash}"
+        logger.warning("⚠️ update pull: %s", reason)
+        return {"state": "kept-aside", "reason": reason, "sha": sha.out if sha.ok else None,
+                "restored": restored, "kept_aside": kept_aside, "stash": str(stash)}
     if not merged.ok:
         logger.warning("⚠️ update pull failed: %s", merged.reason)
         return {"state": "failed", "reason": merged.reason}
-    sha = _git(root, "rev-parse", "--short", "HEAD")
     logger.info("ℹ️ update pulled %s commit(s) onto %s", check["behind"], check["branch"])
-    return {"state": "pulled", "sha": sha.out if sha.ok else None, "pulled": check["behind"]}
+    for path in restored:
+        logger.info("ℹ️ update kept %s, which the pull stops tracking", path)
+    return {"state": "pulled", "sha": sha.out if sha.ok else None, "pulled": check["behind"], "restored": restored}
 
 
 class AutoUpdateSetting:
