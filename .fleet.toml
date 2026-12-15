@@ -62,7 +62,7 @@ nav = { src = "app/webapp/static/_vendored/nav", sha = "f911e1c5adc679fee1522e74
 select-native = { src = "app/webapp/static/_vendored/select-native", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "app/webapp/static/_vendored/select-native" }
 empty-state = { src = "app/webapp/static/_vendored/empty-state", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "app/webapp/static/_vendored/empty-state" }
 modal = { src = "app/webapp/static/_vendored/modal", sha = "01922b364a39ee759cf096685402dd19d2370182", dest = "app/webapp/static/_vendored/modal" }
-sign-in = { src = "app/webapp/static/_vendored/sign-in", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "app/webapp/static/_vendored/sign-in" }
+sign-in = { src = "app/webapp/static/_vendored/sign-in", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "app/webapp/static/_vendored/sign-in" }
 text-size = { src = "app/webapp/static/_vendored/text-size", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "app/webapp/static/_vendored/text-size" }
 segmented = { src = "app/webapp/static/_vendored/segmented", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "app/webapp/static/_vendored/segmented" }
 base = { src = "app/webapp/static/_vendored/base", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "app/webapp/static/_vendored/base" }
@@ -121,7 +121,7 @@ security-settings = { src = "app/webapp/static/_vendored/security-settings", sha
 security_routes = { src = "src/security_routes.py", sha = "df9cce398c7fbabbe6751495f1e467583a438c8c", dest = "src/security_routes.py" }
 auto-update = { src = "app/webapp/static/_vendored/auto-update", sha = "a592025570c170c016e8af40a2d109c23523c53c", dest = "app/webapp/static/_vendored/auto-update" }
 settings-group = { src = "app/webapp/static/_vendored/settings-group", sha = "3af2ddd093e691c69e931df6c9414ca5471161cc", dest = "app/webapp/static/_vendored/settings-group" }
-login_lockout = { src = "src/login_lockout.py", sha = "ea4e1e80f83c4f5a1a6b33e8a029e46ca63150c5", dest = "src/login_lockout.py" }
+login_lockout = { src = "src/login_lockout.py", sha = "849acbe6f263a59799079863d6d5d6d1f4b78ba1", dest = "src/login_lockout.py" }
 login_alert = { src = "src/login_alert.py", sha = "ce64203b017ba636c82737ee7f768c9ef6f422cd", dest = "src/login_alert.py" }
 listing_shuffle = { src = "tests/listing_shuffle/_listing_shuffle.py", sha = "664b8614e3277c6bc93a4bc44dedbf7afe990338", dest = "tests/listing_shuffle/_listing_shuffle.py" }
 password = { src = "src/password.py", sha = "1dfb7afd31a2e7e536c91729c559438037b99ef0", dest = "src/password.py" }
