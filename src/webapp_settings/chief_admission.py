@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import Dict
 
-from src.webapp_settings.chief_timings import ChiefTiming, check_whole_numbers
+from src.webapp_settings.chief_timings import ChiefTiming
 
 CHIEF_ADMISSION: Dict[str, ChiefTiming] = {
     # Heavy lanes that may run at once; past it only light work starts.
@@ -20,11 +20,6 @@ CHIEF_ADMISSION: Dict[str, ChiefTiming] = {
     # The same, for free memory.
     "admission_free_mem_min_gb": ChiefTiming(4, 1, 256, "GB"),
 }
-
-
-def check_chief_admission(cfg: object) -> None:
-    """Raise ValueError unless every admission limit is a whole number in its range."""
-    check_whole_numbers(cfg, CHIEF_ADMISSION)
 
 
 def chief_admission_payload(cfg: object) -> Dict[str, int]:

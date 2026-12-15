@@ -31,11 +31,6 @@ CHIEF_TIMINGS: Dict[str, ChiefTiming] = {
 }
 
 
-def check_chief_timings(cfg: object) -> None:
-    """Raise ValueError unless every chief timing is a whole number in its range."""
-    check_whole_numbers(cfg, CHIEF_TIMINGS)
-
-
 def check_whole_numbers(cfg: object, specs: Mapping[str, ChiefTiming]) -> None:
     """Raise ValueError unless each setting in ``specs`` is a whole number in its range.
 
