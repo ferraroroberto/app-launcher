@@ -415,15 +415,15 @@ class WebappConfig:
     # only takes effect while the first is on. Both off by default.
     terminal_allow_private_lan: bool = False
     screen_allow_private_lan: bool = False
-    # Folders, besides a session's own, that an agent may send a file to the
-    # Chat pane from: its outbox and Claude's SendUserFile. %VAR% and ~
-    # expand, so a temp-dir root needs no machine path. Defaults to Claude's
-    # scratch base, where its SendUserFile files live; a configured non-empty
-    # list replaces it (an empty one reads as unset, like every list setting).
-    # Settings > Folders > Chat file folders edits it, checking each
-    # folder on save; this file's load stays lenient about a folder that has
-    # since gone.
+    # Folders, besides a session's own, an agent may send a Chat file from (its
+    # outbox, Claude's SendUserFile); %VAR% and ~ expand. Defaults to Claude's
+    # scratch base; a non-empty list replaces it, an empty one reads as unset.
+    # Settings > Folders > Chat file folders checks each folder on save; this
+    # load stays lenient about a folder that has since gone.
     outbox_scratch_roots: list = field(default_factory=lambda: ["%TEMP%/claude"])
+    # Settings > Folders > Open files anywhere: any local-drive file joins the
+    # roots above, but for src.session_view.protected_paths. Off by default.
+    outbox_allow_any_local_path: bool = False
     # Settings > Documents: the allowlist of files the reading sheet may show,
     # each {id, title, repo, path} with `repo` a folder under `projects_dir`.
     # src.documents checks a row's fields when it is used and drops a bad one,

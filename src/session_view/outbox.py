@@ -17,7 +17,11 @@ transcript instead (``/transcript/file``); its listed paths go through
 * ``out_of_root`` — the path, fully resolved (``..``, symlinks and
   junctions included), must sit under the session's own folder or a declared
   scratch root (``outbox_scratch_roots``). Compared by path components, so
-  ``proj-evil`` is not inside ``proj``.
+  ``proj-evil`` is not inside ``proj``. The owner's
+  ``outbox_allow_any_local_path`` setting (:class:`Roots`) lets any file on a
+  local drive through; a network or device path stays refused.
+* ``secret_file`` — with that setting on, a path on the fixed list
+  :mod:`src.session_view.protected_paths` never opens.
 * ``not_found`` / ``not_a_file`` — nothing there, or a directory.
 * ``too_large`` — over the kind's cap (:data:`MAX_FILE_BYTES`, or
   :data:`MAX_HTML_BYTES` for HTML), checked on the stat *and* on
@@ -44,6 +48,7 @@ import logging
 import os
 import re
 import shutil
+import sys
 import threading
 import time
 import uuid
@@ -54,6 +59,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from src import runtime_files
 from src._json_io import atomic_write_json, read_json_or
 from src.audit import AUDIT_DIR_ENV, PROJECT_ROOT
+from src.session_view import protected_paths
 from src.session_view.image_sniff import IMAGE_MAGIC, sniff_image
 
 logger = logging.getLogger(__name__)
@@ -190,11 +196,59 @@ def check_root(raw: str, others: Iterable[str] = (), *, forgive_missing: bool = 
             raise ValueError(f"{label}: that folder is already in the list.")
 
 
-def allowed_roots(project_dir: Optional[str], scratch_roots: Iterable[str]) -> List[Path]:
+NETWORK_MESSAGE = "network and device paths are not accepted"
+OUTSIDE_MESSAGE = "the file is outside the session's folder and every declared scratch root"
+# What the refusal says while the setting that would open the file is off.
+ANYWHERE_HINT = "turn on “Open files anywhere” in Settings › Folders to open it"
+# GetDriveTypeW answers naming a drive on this PC: removable, fixed, CD, RAM.
+# A network drive and an unestablished one are not on the list.
+_LOCAL_DRIVE_TYPES = (2, 3, 5, 6)
+
+
+class Roots(List[Path]):
+    """The folders a file may be opened from. ``anywhere`` is the owner's
+    "open files anywhere" setting: any local drive then counts, and
+    :mod:`src.session_view.protected_paths` stays closed. ``keep_closed`` adds
+    paths the settings name as secrets."""
+
+    def __init__(
+        self, folders: Iterable[Path] = (), *, anywhere: bool = False, keep_closed: Iterable[str] = (),
+    ) -> None:
+        super().__init__(folders)
+        self.anywhere = anywhere
+        self.keep_closed = tuple(keep_closed)
+        self._profiles: Dict[Path, bool] = {}
+
+    def never_opened(self, resolved: Path) -> Optional[str]:
+        """Why ``resolved`` is on the fixed list, or None."""
+        return protected_paths.never_opened(resolved, self.keep_closed, self._profiles)
+
+    def plus(self, folder: Path) -> "Roots":
+        """These roots and ``folder``, under the same setting."""
+        return Roots([*self, folder], anywhere=self.anywhere, keep_closed=self.keep_closed)
+
+
+def on_local_drive(resolved: Path) -> bool:
+    """Is the resolved path on a drive of this PC, not a share, a mapped
+    network drive or a device?"""
+    if _is_network_or_device(str(resolved)):
+        return False
+    if sys.platform != "win32":
+        return True
+    import ctypes
+
+    return ctypes.windll.kernel32.GetDriveTypeW(resolved.anchor) in _LOCAL_DRIVE_TYPES
+
+
+def allowed_roots(
+    project_dir: Optional[str], scratch_roots: Iterable[str], *,
+    anywhere: bool = False, keep_closed: Iterable[str] = (),
+) -> Roots:
     """The resolved folders a sent file may come from: the session's own
     folder, then each declared scratch root (``%VAR%`` and ``~`` expanded).
-    A root that does not resolve is left out rather than guessed at."""
-    roots: List[Path] = []
+    A root that does not resolve is left out rather than guessed at.
+    ``anywhere`` and ``keep_closed`` are :class:`Roots`'s."""
+    roots = Roots(anywhere=anywhere, keep_closed=keep_closed)
     for raw in [project_dir or "", *scratch_roots]:
         if not str(raw or "").strip():
             continue
@@ -278,9 +332,10 @@ def read_source(
 
 def resolve_inside(path: str, base_dir: Optional[str], roots: List[Path]) -> Path:
     """The fully resolved file or folder ``path`` names, when it is inside one
-    of ``roots``, else raises :class:`OutboxRefusal` (``bad_request``,
-    ``not_found`` or ``out_of_root``). The path half of every guard here, so a
-    folder listing and a file read cannot disagree about what is in reach."""
+    of ``roots`` (or anywhere local, when they say so), else raises
+    :class:`OutboxRefusal` (``bad_request``, ``not_found``, ``out_of_root`` or
+    ``secret_file``). The path half of every guard here, so a folder listing
+    and a file read cannot disagree about what is in reach."""
     text = str(path or "").strip()
     if not text:
         raise OutboxRefusal("bad_request", "no path given")
@@ -294,18 +349,29 @@ def resolve_inside(path: str, base_dir: Optional[str], roots: List[Path]) -> Pat
     # remote host means an SMB/WebDAV connection that hands it the user's
     # NTLM hash. A path from a transcript is model-written, so refuse lexically.
     if _is_network_or_device(str(candidate)):
-        raise OutboxRefusal("out_of_root", "network and device paths are not accepted")
+        raise OutboxRefusal("out_of_root", NETWORK_MESSAGE)
     try:
         resolved = candidate.resolve(strict=True)
     except FileNotFoundError:
         raise OutboxRefusal("not_found", "no file at that path") from None
     except (OSError, RuntimeError):
         raise OutboxRefusal("not_found", "the path does not resolve") from None
-    if not roots or not any(is_inside(resolved, root) for root in roots):
-        raise OutboxRefusal(
-            "out_of_root", "the file is outside the session's folder and every declared scratch root"
-        )
-    return resolved
+    reach = roots if isinstance(roots, Roots) else Roots(roots)
+    inside = any(is_inside(resolved, root) for root in reach)
+    if reach.anywhere:
+        if not inside and not on_local_drive(resolved):
+            raise OutboxRefusal("out_of_root", NETWORK_MESSAGE)
+        why = reach.never_opened(resolved)
+        if why is not None:
+            raise OutboxRefusal("secret_file", why)
+        return resolved
+    if inside:
+        return resolved
+    message = OUTSIDE_MESSAGE
+    # Named only where turning it on would open the file.
+    if on_local_drive(resolved) and reach.never_opened(resolved) is None:
+        message = f"{OUTSIDE_MESSAGE}; {ANYWHERE_HINT}"
+    raise OutboxRefusal("out_of_root", message)
 
 
 def locate_source(

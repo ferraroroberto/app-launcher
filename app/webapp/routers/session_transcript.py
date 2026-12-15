@@ -874,7 +874,9 @@ async def session_transcript_file(
         raise HTTPException(status_code=404, detail={"reason": "file_not_found", "message": "no sent file there"})
     sent, line_cwd = found
     project_dir = str((session or {}).get("project_dir") or "") or None
-    roots = session_outbox.allowed_roots(project_dir, cfg.outbox_scratch_roots)
+    roots = session_outbox.allowed_roots(
+        project_dir, cfg.outbox_scratch_roots, **session_outbox_routes.reach_settings(cfg),
+    )
     try:
         resolved, data, _kind, media = await run_on(SESSION_FILES,
             session_outbox.read_source, sent, line_cwd or project_dir, roots,

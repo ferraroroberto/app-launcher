@@ -15,6 +15,10 @@ writes, renames or deletes.
 * the outbox's declared scratch roots (``outbox_scratch_roots``);
 * the machine's top-level temp folder (:func:`machine_tmp_root`).
 
+With the owner's ``outbox_allow_any_local_path`` setting on
+(:class:`~src.session_view.outbox.Roots`), any file on a local drive is in
+reach too, but for the fixed list in :mod:`src.session_view.protected_paths`.
+
 The guards are the outbox's (:func:`src.session_view.outbox.locate_source`
 and :func:`~src.session_view.outbox.read_source`): the path is fully
 resolved, ``..``, symlinks and junctions included, before it is compared
@@ -48,6 +52,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from src.installer_declaration import read_fleet_toml
 from src.session_view import outbox
+from src.session_view.protected_paths import CREDENTIAL_SUFFIXES, is_secret_name
 
 logger = logging.getLogger(__name__)
 
@@ -55,23 +60,6 @@ logger = logging.getLogger(__name__)
 # asked for in batches of this size.
 MAX_PROBE_PATHS = 64
 MAX_PATH_CHARS = 1024
-
-# A "credentials" name is a secret only as a data file: source code that
-# handles credentials stays readable.
-_CREDENTIAL_SUFFIXES = ("", ".csv", ".ini", ".json", ".toml", ".txt", ".xml", ".yaml", ".yml")
-
-
-def is_secret_name(name: str) -> bool:
-    """Is ``name`` a secret-bearing file's: ``.env*``, ``*.key``, ``*.pem``,
-    or a credentials file?"""
-    low = name.lower()
-    stem, suffix = os.path.splitext(low)
-    return (
-        low.startswith(".env")
-        or suffix in (".key", ".pem")
-        or ("credentials" in stem and suffix in _CREDENTIAL_SUFFIXES)
-    )
-
 
 _SECRET_MESSAGE = "secret files (keys, .env, credentials, config) are not opened here"
 
@@ -91,7 +79,7 @@ def is_hidden_name(name: str) -> bool:
     if any(marker in low for marker in _SCAN_SAMPLE_MARKERS):
         return False
     stem, suffix = os.path.splitext(low)
-    if "password" in stem and suffix in _CREDENTIAL_SUFFIXES:
+    if "password" in stem and suffix in CREDENTIAL_SUFFIXES:
         return True
     return any(fnmatch.fnmatchcase(low, pattern) for pattern in _SCAN_NAME_GLOBS)
 
@@ -127,8 +115,14 @@ def is_hidden_path(resolved: Path, roots: List[Path], seen: Dict[Path, List[str]
     """Is any part of ``resolved`` below its root a hidden name, or is it (or a
     backup of it) declared secret by a repo holding it? Names are judged below
     the deepest root, so the root's own folder name never hides everything in
-    it. ``seen`` is :func:`_declared_secrets`'s memory."""
+    it, and below the drive for a path only the "anywhere" setting reaches.
+    ``seen`` is :func:`_declared_secrets`'s memory."""
     holding = [root for root in roots if outbox.is_inside(resolved, root)]
+    if isinstance(roots, outbox.Roots) and roots.anywhere:
+        if roots.never_opened(resolved) is not None:
+            return True
+        if not holding and outbox.on_local_drive(resolved):
+            holding = [Path(resolved.anchor)]
     if not holding:
         return True
     root = max(holding, key=lambda r: len(r.parts))
@@ -178,10 +172,15 @@ def machine_tmp_root() -> str:
     return "/tmp"
 
 
-def roots_for(project_dir: Optional[str], scratch_roots: Iterable[str]) -> List[Path]:
+def roots_for(
+    project_dir: Optional[str], scratch_roots: Iterable[str], *,
+    anywhere: bool = False, keep_closed: Iterable[str] = (),
+) -> outbox.Roots:
     """The resolved roots every chip may read from (no worktree: that one
     depends on the path asked about, :func:`_worktree_root`)."""
-    return outbox.allowed_roots(project_dir, [*scratch_roots, machine_tmp_root()])
+    return outbox.allowed_roots(
+        project_dir, [*scratch_roots, machine_tmp_root()], anywhere=anywhere, keep_closed=keep_closed,
+    )
 
 
 def _worktree_root(candidate: Path, project_dir: Optional[str]) -> Optional[Path]:
@@ -217,7 +216,9 @@ def _candidate(path: str, project_dir: Optional[str]) -> Path:
 def roots_with_worktree(path: str, project_dir: Optional[str], roots: List[Path]) -> List[Path]:
     """``roots`` plus the worktree ``path`` sits in, when it sits in one."""
     tree = _worktree_root(_candidate(path, project_dir), project_dir)
-    return [*roots, tree] if tree is not None else roots
+    if tree is None:
+        return roots
+    return roots.plus(tree) if isinstance(roots, outbox.Roots) else [*roots, tree]
 
 
 def probe(
@@ -262,13 +263,16 @@ def read(path: str, project_dir: Optional[str], roots: List[Path]) -> Tuple[Path
     return outbox.read_source(path, project_dir, reach, any_text=True, check=partial(_refuse_hidden, reach, {}))
 
 
-def probe_many(paths: List[str], project_dir: Optional[str], scratch_roots: Iterable[str]) -> Dict[str, Dict[str, Any]]:
+def probe_many(
+    paths: List[str], project_dir: Optional[str], scratch_roots: Iterable[str], *,
+    anywhere: bool = False, keep_closed: Iterable[str] = (),
+) -> Dict[str, Dict[str, Any]]:
     """:func:`probe` for each of ``paths``, keyed by the path as asked."""
-    roots = roots_for(project_dir, scratch_roots)
+    roots = roots_for(project_dir, scratch_roots, anywhere=anywhere, keep_closed=keep_closed)
     seen: Dict[Path, List[str]] = {}
     found = {p: probe(p, project_dir, roots, seen) for p in paths}
     logger.info(
-        "ℹ️ file peek probe: %d paths, %d shown, roots=%d",
-        len(found), sum(1 for f in found.values() if f["ok"]), len(roots),
+        "ℹ️ file peek probe: %d paths, %d shown, roots=%d, anywhere=%s",
+        len(found), sum(1 for f in found.values() if f["ok"]), len(roots), anywhere,
     )
     return found

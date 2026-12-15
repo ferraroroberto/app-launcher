@@ -131,6 +131,8 @@ async def get_config(request: Request) -> Dict[str, Any]:
         # Folders, besides a session's own, an agent may send Chat files from:
         # the text as typed, so Settings shows what the owner wrote.
         "outbox_scratch_roots": cfg.outbox_scratch_roots,
+        # Settings > Folders: open any local file, secrets aside.
+        "outbox_allow_any_local_path": cfg.outbox_allow_any_local_path,
         # Coding-row buttons the user hid — agent ids plus the
         # pseudo-id `github`. The SPA filters the row strip on this.
         "coding_hidden_agents": cfg.coding_hidden_agents,
@@ -438,6 +440,7 @@ _SWITCH_KEYS = (
     "grok_auto_switch",
     "process_auto_restart",
     "prevent_lock",
+    "outbox_allow_any_local_path",
 )
 
 
@@ -448,6 +451,7 @@ _PATCH_KEYS = frozenset({
     "projects_dir",
     "projects_ignore",
     "outbox_scratch_roots",
+    "outbox_allow_any_local_path",
     "coding_hidden_agents",
     "coding_favorite_agent",
     "coding_model_choice",

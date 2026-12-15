@@ -110,6 +110,11 @@ def outbox_fields(sid: str, seen_rev: Optional[int]) -> Dict[str, Any]:
     return out
 
 
+def reach_settings(cfg: WebappConfig) -> Dict[str, Any]:
+    """The "open files anywhere" setting, as every reader of the roots takes it."""
+    return {"anywhere": cfg.outbox_allow_any_local_path}
+
+
 async def _live_project_dir(sid: str, cfg: WebappConfig) -> Optional[str]:
     """The live session's folder, else the HTTP error saying why there is none."""
     live, host_error = await run_on(SESSION_HOST, read_live_sessions, cfg.session_host_port)
@@ -148,7 +153,7 @@ async def post_outbox(sid: str, request: Request) -> Dict[str, Any]:
         )
     cfg: WebappConfig = request.app.state.webapp_config
     project_dir = await _live_project_dir(sid, cfg)
-    roots = session_outbox.allowed_roots(project_dir, cfg.outbox_scratch_roots)
+    roots = session_outbox.allowed_roots(project_dir, cfg.outbox_scratch_roots, **reach_settings(cfg))
     try:
         entry = await run_on(SESSION_FILES,
             session_outbox.post, sid, body["path"], body.get("caption"), project_dir, roots,
@@ -204,7 +209,9 @@ async def probe_files(sid: str, request: Request) -> Dict[str, Any]:
         )
     cfg: WebappConfig = request.app.state.webapp_config
     project_dir = await _live_project_dir(sid, cfg)
-    found = await run_on(SESSION_FILES, file_peek.probe_many, paths, project_dir, cfg.outbox_scratch_roots)
+    found = await run_on(
+        SESSION_FILES, file_peek.probe_many, paths, project_dir, cfg.outbox_scratch_roots, **reach_settings(cfg),
+    )
     return {"session_id": sid, "files": found}
 
 
@@ -218,7 +225,7 @@ async def raw_file(
     served under :func:`file_headers`; ``download`` makes it an attachment."""
     cfg: WebappConfig = request.app.state.webapp_config
     project_dir = await _live_project_dir(sid, cfg)
-    roots = file_peek.roots_for(project_dir, cfg.outbox_scratch_roots)
+    roots = file_peek.roots_for(project_dir, cfg.outbox_scratch_roots, **reach_settings(cfg))
     try:
         resolved, data, kind, media = await run_on(SESSION_FILES, file_peek.read, path, project_dir, roots)
     except session_outbox.OutboxRefusal as exc:
@@ -244,7 +251,7 @@ async def list_named_folder(
     caller may also open it in Explorer, so the page offers that only then."""
     cfg: WebappConfig = request.app.state.webapp_config
     project_dir = await _live_project_dir(sid, cfg)
-    roots = file_peek.roots_for(project_dir, cfg.outbox_scratch_roots)
+    roots = file_peek.roots_for(project_dir, cfg.outbox_scratch_roots, **reach_settings(cfg))
     try:
         listed = await run_on(SESSION_FILES, folder_view.list_folder, path, project_dir, roots)
     except session_outbox.OutboxRefusal as exc:
@@ -262,7 +269,7 @@ async def folder_file(
     under its narrower rules: viewable types, tighter caps, hidden names."""
     cfg: WebappConfig = request.app.state.webapp_config
     project_dir = await _live_project_dir(sid, cfg)
-    roots = file_peek.roots_for(project_dir, cfg.outbox_scratch_roots)
+    roots = file_peek.roots_for(project_dir, cfg.outbox_scratch_roots, **reach_settings(cfg))
     try:
         resolved, data, kind, media = await run_on(
             SESSION_FILES, folder_view.read_file, path, project_dir, roots,
@@ -298,7 +305,7 @@ async def open_named_folder(sid: str, request: Request) -> Dict[str, Any]:
         )
     cfg: WebappConfig = request.app.state.webapp_config
     project_dir = await _live_project_dir(sid, cfg)
-    roots = file_peek.roots_for(project_dir, cfg.outbox_scratch_roots)
+    roots = file_peek.roots_for(project_dir, cfg.outbox_scratch_roots, **reach_settings(cfg))
     try:
         folder = await run_on(SESSION_FILES, file_peek.locate_folder, path, project_dir, roots)
     except session_outbox.OutboxRefusal as exc:
