@@ -10,6 +10,9 @@
  *               is tapped, and the server then tells the chief). Either answer
  *               is an outcome for every doubt, so the row leaves the Board;
  *               the server leaves it out of every later poll too;
+ *   doubt-unresolved
+ *               a doubt the lane could not clear and merged over: "Merged with
+ *               N open doubts" in the danger colour, otherwise as doubt;
  *   not_judged  "Not judged" and why. Never shown as a pass.
  * A row with no stored proof has no verdict ("no proof" is proof-chip.js's).
  */
@@ -33,6 +36,7 @@ export function verdictFacts(v) {
   if (typeof v.additions === 'number' && typeof v.deletions === 'number') {
     facts.push('+' + v.additions + ' −' + v.deletions);
   }
+  if (v.merge_record === 'unknown') facts.push('merge record not confirmed');
   return facts.join(' · ');
 }
 
@@ -41,6 +45,9 @@ export function verdictHead(v) {
   const doubts = (v.doubts || []).length;
   if (v.state === 'ok') return ['circle-check', 'success', 'Judge ok'];
   if (v.state === 'doubt') return ['triangle-alert', 'attention', 'Judge: ' + plural(doubts, 'doubt', 'doubts')];
+  if (v.state === 'doubt-unresolved') {
+    return ['triangle-alert', 'danger', 'Merged with ' + plural(doubts, 'open doubt', 'open doubts')];
+  }
   return ['circle-help', 'neutral', 'Not judged'];
 }
 
@@ -92,14 +99,15 @@ export function verdictBlock(card) {
   block.appendChild(line);
   const facts = verdictFacts(v);
   if (facts) block.appendChild(el('div', 'board-verdict-facts', facts));
+  const doubted = v.state === 'doubt' || v.state === 'doubt-unresolved';
   if (v.state === 'not_judged') {
     block.appendChild(el('p', 'board-verdict-reason', v.reason || 'no reason was recorded'));
-  } else if (v.state === 'doubt') {
+  } else if (doubted) {
     (v.doubts || []).forEach(function (d) { block.appendChild(quote(d)); });
   } else if (v.summary) {
     block.appendChild(quote(v.summary));
   }
-  if (v.state === 'doubt') {
+  if (doubted) {
     const actions = el('div', 'board-verdict-actions');
     actions.append(
       verdictButton('Open proof', 'button-tint',

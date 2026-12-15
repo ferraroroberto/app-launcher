@@ -80,6 +80,12 @@ def _check_verdicts(page: Page, payload: dict) -> None:
     expect(ok.locator(".board-verdict-btn")).to_have_count(0)
     expect(doubt.locator(".board-verdict-head")).to_have_text("Judge: 1 doubt")
     expect(doubt.locator(".board-verdict-btn")).to_have_text(["Open proof", "Looks fine", "File a fix"])
+    merged = rows.filter(has_text="merged over a doubt")
+    expect(merged.locator(".board-verdict-head")).to_have_text("Merged with 1 open doubt")
+    expect(merged.locator(".board-verdict-btn")).to_have_text(["Open proof", "Looks fine", "File a fix"])
+    colours = [stable_eval(row.locator(".board-verdict-head"), "el => getComputedStyle(el).color")
+               for row in (doubt, merged)]
+    assert colours[0] != colours[1], f"both doubt headings are {colours[0]}"
     expect(unjudged.locator(".board-verdict-head")).to_have_text("Not judged")
     expect(unjudged.locator(".board-verdict-reason")).to_have_text("the model hub did not answer")
     # The verdict takes its own line under the row's title, the row's full width.
@@ -107,8 +113,8 @@ def _check_verdicts(page: Page, payload: dict) -> None:
     leaves(32, "judged with a doubt")
 
     # Looks fine records the owner's call, and that row leaves too.
-    rows.filter(has_text="a second doubt").locator(".board-verdict-btn", has_text="Looks fine").click()
-    leaves(34, "a second doubt")
+    merged.locator(".board-verdict-btn", has_text="Looks fine").click()
+    leaves(34, "merged over a doubt")
     assert accepted == ["POST"]
 
 
@@ -133,8 +139,8 @@ def test_done_rows_show_proof_no_proof_or_nothing_and_the_judges_verdict(
                 verdict=_verdict("doubt", doubts=[DOUBT])),
         _closed(33, "not judged", now - timedelta(minutes=18), proof_pr=43, pr=43, **judged,
                 verdict=_verdict("not_judged", reason="the model hub did not answer")),
-        _closed(34, "a second doubt", now - timedelta(minutes=19), proof_pr=44, pr=44, **judged,
-                verdict=_verdict("doubt", doubts=[DOUBT])),
+        _closed(34, "merged over a doubt", now - timedelta(minutes=19), proof_pr=44, pr=44, **judged,
+                verdict=_verdict("doubt-unresolved", doubts=[DOUBT])),
     ]
     _mock_board(authed_page, payload)
     fetched: list = []

@@ -17,6 +17,9 @@ A verdict's ``state`` is one of:
   ``reason`` says which. Never shown as a pass. It is tried again after
   :data:`RETRY_AFTER_S`, at most :data:`MAX_ATTEMPTS` times in all.
 
+The Board also shows ``doubt-unresolved``, never stored here: a ``doubt`` the
+lane merged over (:func:`src.board.proof_judge.annotate`).
+
 The Board's poll reads the file through one ``stat`` while it is unchanged.
 A missing or corrupt file reads as no verdicts; a failed write raises
 :class:`OSError` to the caller.
@@ -45,6 +48,8 @@ OK = "ok"
 DOUBT = "doubt"
 NOT_JUDGED = "not_judged"
 STATES = (OK, DOUBT, NOT_JUDGED)
+# Shown, not stored; fleet-config's name for it.
+DOUBT_UNRESOLVED = "doubt-unresolved"
 
 # A hub that was down or a gh call that failed is worth another try, but a
 # report the judge cannot read stays unreadable, so the tries are capped.
