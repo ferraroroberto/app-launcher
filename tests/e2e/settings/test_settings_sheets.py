@@ -602,6 +602,14 @@ def test_chat_file_folders_add_remove_and_refuse(
     expect(rows).to_have_count(len(before))
     assert _config(base_url, auth_token)["outbox_scratch_roots"] == before
 
+    # Open files anywhere: off by default, saved on each tap.
+    anywhere = page.locator("#openAnywhereToggle")
+    expect(anywhere).to_have_attribute("aria-checked", "false")
+    for state, said in ((True, "on."), (False, "off.")):
+        anywhere.click()
+        expect(page.locator("#toast")).to_contain_text("Open files anywhere " + said)
+        assert _config(base_url, auth_token)["outbox_allow_any_local_path"] is state
+
     if len(before) == 1:
         # The last folder cannot be removed: an empty list reads as unset.
         rows.first.locator(".icon-button").click()

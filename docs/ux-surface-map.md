@@ -926,6 +926,7 @@ flowchart LR
 - **Does:** read-only; nothing here writes, renames or deletes
 - **States:**
   - a path out of reach, missing or secret shows a muted chip; its menu greys Open and Download and says why
+  - for a path the Open files anywhere setting would open, the reason names that setting
   - an edited file out of reach, missing or secret keeps its chip; its menu greys Open and Download and says why
   - open, it stays open while the Chat refreshes live, and closes if its chip leaves the page
 - **Leads to:**
@@ -2638,6 +2639,7 @@ flowchart LR
   - the Projects, Apps, Life OS and fleet-config folders
   - the hidden projects, one per line
   - the chat file folders, with an Add button and a kebab per folder
+  - the Open files anywhere on this computer switch, with what it never opens
   - the skill sources beside Life OS, each with its name, skills folder and working folder and a kebab, and a form (name, skills folder, working folder) with Add source, Save source and Cancel
 
 ### `settings.skill-source-menu` Skill source menu
