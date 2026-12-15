@@ -69,8 +69,8 @@ Phone-first launcher hub for the rest of the home stack. Five tabs: **Coding**, 
   - /          (Coding · Apps · Jobs · Life OS · Board tabs, plus the Settings pane)
 
 ## CI expectations
-- Workflow `.github/workflows/e2e.yml`, job `verify-before-ship`, on every PR and push to `main`. **Advisory, not required** — the local gate is the contract.
-- **CI is the clean-machine half only (#1041): byte-compile plus the non-e2e pytest suite, no browser suite** (`e2e-gate-route.ps1` routes CI to tier `skip`, pinned by `tests/unit/repo/test_verify_gate_route.py`). It covers what a local run cannot: a fresh `.venv` from `requirements.txt` against committed files only. A browser-visible change is proven only by the local gate on this box. The job self-caps at 10 min.
+- **No hosted workflow.** The fleet's Mac Mini nightly (`nightly-mac` in project-scaffolding, configured by this repo's `.fleet.toml` `[ci.nightly]` table) is this repo's only CI: a fresh `.venv` from `requirements.txt` and the committed samples, the unit suite without the `windows_only` tests, then the e2e suite on WebKit. Detail: [`docs/verification.md`](docs/verification.md), "The Mac nightly".
+- **It checks `main` after the fact and gates nothing.** The Windows local gate stays the contract: it runs every test, and a browser-visible change is proven only by it on this box. A red `app-launcher` job in a night is fixed first, before anything else lands on that surface.
 
 ## E2E browser suite — local gate only
 Reasoning and examples: [`docs/e2e-conventions.md`](docs/e2e-conventions.md).

@@ -219,10 +219,10 @@ def launched_claude_pty_session(
 
 
 # ----------------------------------------------------- input-delivery polling
-# Env-aware so the slow hosted CI runner gets headroom without slowing local
+# Env-aware so a slow or loaded machine can get headroom without slowing local
 # runs (issue #184, finishing #58): the ConPTY round-trip (keystroke → session
-# host → log flush) lands well within 5 s locally but can exceed it on a loaded
-# windows-2025 runner. e2e.yml sets E2E_LOG_POLL_DEADLINE_MS larger for CI.
+# host → log flush) lands well within 5 s locally but can exceed it under load.
+# Set E2E_LOG_POLL_DEADLINE_MS larger there.
 _LOG_POLL_DEADLINE_MS = int(os.environ.get("E2E_LOG_POLL_DEADLINE_MS", "5000"))
 
 

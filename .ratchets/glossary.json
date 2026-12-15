@@ -2,7 +2,6 @@
   "version": 1,
   "entries": [
     {"key": ".fleet.toml", "counts": {"avoided-word": 3}},
-    {"key": ".github/workflows/e2e.yml", "counts": {"avoided-word": 2}},
     {"key": "CLAUDE.md", "counts": {"avoided-word": 2}},
     {"key": "README.md", "counts": {"avoided-word": 4}},
     {"key": "app/webapp/chief_doorbell.py", "counts": {"avoided-word": 1}},
@@ -26,7 +25,6 @@
     {"key": "config/webapp_config.sample.json", "counts": {"avoided-word": 1}},
     {"key": "docs/architecture.mmd", "counts": {"avoided-word": 1}},
     {"key": "docs/board.md", "counts": {"avoided-word": 15}},
-    {"key": "docs/ci-github-actions.md", "counts": {"avoided-word": 1}},
     {"key": "docs/config.md", "counts": {"avoided-word": 11}},
     {"key": "docs/features.md", "counts": {"avoided-word": 5}},
     {"key": "docs/interactive-terminal.md", "counts": {"avoided-word": 4}},
