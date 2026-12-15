@@ -171,7 +171,7 @@
             <input id="admissionFreeMemMinGb" type="number" class="input-native" inputmode="numeric" min="1" max="256" step="1" aria-describedby="admissionFreeMemMinGbHelp">
           </label>
           <p id="admissionFreeMemMinGbHelp" class="field-help">Past the heavy limit, light work starts only while at least this much memory is free. 1 to 256, default 4.</p>
-          <p id="admissionWeightHelp" class="field-help">What counts as heavy: work in a repo with an end-to-end test suite, and a change carried across many repos at once. Light: documentation work (issues labelled <code>documentation</code> or <code>docs</code>), work in a repo without one, and any plan row set to <code>--weight light</code>.</p>
+          <p id="admissionWeightHelp" class="field-help">What counts as heavy: work in a repo with an end-to-end test suite, and a change carried across many repos at once. Light: documentation work (issues labelled <code>documentation</code> or <code>docs</code>), work in a repo without one, and any plan row whose weight is set to light.</p>
           <h3 class="opt-group-title" id="chiefRulesTitle">How the chief works</h3>
           <!-- Drawn by settings/chief-explainer.js from GET /api/config/chief-explainer. -->
           <p id="chiefExplainerError" class="field-error" role="alert" hidden>The launcher could not be read, so how the chief works right now is unknown.</p>
