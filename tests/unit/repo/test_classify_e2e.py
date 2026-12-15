@@ -81,7 +81,7 @@ def test_real_fleet_toml_declares_usable_e2e_table(cfg: E2EConfig) -> None:
         ("README.md", Category.NONE),
         ("scripts/verify-before-ship.ps1", Category.NONE),
         ("config/apps.sample.json", Category.NONE),
-        (".github/workflows/e2e.yml", Category.NONE),
+        (".github/workflows/ci.yml", Category.NONE),
         (".ratchets/comment.json", Category.NONE),
         (".ratchets/static.json", Category.NONE),
         (".ratchets/docs.json", Category.NONE),

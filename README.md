@@ -338,7 +338,6 @@ The gate also runs a static ratchet (new duplicate blocks and unused imports fai
 | [docs/architecture.mmd](docs/architecture.mmd) | Internal architecture diagram |
 | [docs/verification.md](docs/verification.md) | Pytest, Playwright, design review and the pre-ship gate |
 | [docs/e2e-conventions.md](docs/e2e-conventions.md) | Rules for writing browser tests, and the flaky legs |
-| [docs/ci-github-actions.md](docs/ci-github-actions.md) | What CI runs and why |
 | [docs/cache-hygiene-asset-hashing.md](docs/cache-hygiene-asset-hashing.md) | Content-hash asset stamping |
 | [docs/iphone-debugging.md](docs/iphone-debugging.md) | Debugging real-iPhone Safari from the PC |
 | [docs/launcher-owned-pty.md](docs/launcher-owned-pty.md) | The launcher-owned PTY terminal |

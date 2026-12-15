@@ -46,8 +46,8 @@ pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
 # So the hide budget is network + up to 5 s grace + force + shutdown signal +
 # network — a fixed 12 s could be exceeded on a loaded WebKit/iPhone projection,
 # the same timing-flake class as the PTY-input-delivery tests (#58/#184). Env-
-# tunable like ``E2E_LOG_POLL_DEADLINE_MS`` so the slow hosted runner gets
-# headroom (e2e.yml widens it on CI) without slowing the local pass.
+# tunable like ``E2E_LOG_POLL_DEADLINE_MS`` so a loaded machine can get
+# headroom without slowing the local pass.
 _STOP_OVERLAY_HIDE_MS = int(os.environ.get("E2E_STOP_OVERLAY_HIDE_MS", "20000"))
 
 
