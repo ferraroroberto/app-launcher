@@ -18,8 +18,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from src.chief.reminders import cli_argv
-from src.webapp_settings.chief_admission import chief_admission_payload
 from src.subprocess_flags import NO_WINDOW
+from src.webapp_settings.chief_admission import chief_admission_payload
 
 logger = logging.getLogger(__name__)
 

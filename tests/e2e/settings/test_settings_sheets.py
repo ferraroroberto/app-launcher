@@ -26,7 +26,6 @@ from tests.e2e._contrast import contrast_ratio
 from tests.e2e._surface import surface
 from tests.e2e.fixtures.pages import loopback
 from tests.e2e.fixtures.sessions import auth_headers
-from tests.e2e.fixtures.waits import wait_until
 from tests.e2e.fixtures.ui import (
     close_settings_sheets,
     open_agent_sheet,
@@ -34,6 +33,7 @@ from tests.e2e.fixtures.ui import (
     open_settings,
     open_settings_sheet,
 )
+from tests.e2e.fixtures.waits import wait_until
 
 pytestmark = pytest.mark.smoke
 
