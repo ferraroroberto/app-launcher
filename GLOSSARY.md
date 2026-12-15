@@ -8,3 +8,6 @@ This app's own words. Read it, and the fleet glossary (`docs/fleet-glossary.md`)
 _Avoid_: gizmo panel\
 _Spellings_: widget sheet
 -->
+
+**Voice connector**: The launcher's public MCP endpoint that a vendor's voice assistant calls to list, read and steer sessions. It is off until switched on.\
+_Avoid_: voice door, voice MCP

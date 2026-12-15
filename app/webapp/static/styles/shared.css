@@ -39,9 +39,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  border-bottom: 1px solid var(--line);
+  border-top: 1px solid var(--line);
 }
-.outbox-roots > li:first-child { border-top: 1px solid var(--line); }
 .outbox-root-path {
   flex: 1;
   min-width: 0;

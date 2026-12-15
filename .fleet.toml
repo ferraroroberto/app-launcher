@@ -7,13 +7,17 @@ icon        = "🚀"
 port        = ":8445"
 description = "<b>Where I live</b> — phone-first hub: Coding · Apps · Jobs · Life OS · Board."
 shape       = "webapp-tray"
+# The voice connector's loopback listener, off unless config/webapp_config.json
+# switches it on (docs/voice-connector.md).
+chips       = ["voice connector :8454 (off by default)"]
 # Contracts with the rest of the fleet (schema: fleet-config architecture/README.md).
 interfaces = [
   { name = "jobs", kind = "http", doc = "docs/jobs-tab.md" },
   { name = "board", kind = "http", doc = "docs/board.md" },
   { name = "sessions", kind = "http", doc = "docs/session-view.md" },
+  { name = "voice-connector", kind = "http", doc = "docs/voice-connector.md" },
 ]
-owns       = ["launcher webapp", "agent sessions", "job scheduling", "Board"]
+owns       = ["launcher webapp", "agent sessions", "job scheduling", "Board", "voice connector"]
 not_owns   = ["LLM routing", "agent config and skills", "app code it launches"]
 depends_on = ["local-llm-hub", "voice-transcriber", "photo-ocr", "task-os", "life-os", "fleet-config", "automation", "content-management"]
 
@@ -84,7 +88,7 @@ icon-button = { src = "app/webapp/static/_vendored/icon-button", sha = "a43dfb7c
 notify = { src = "src/notify", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "src/notify" }
 usage-log = { src = "app/webapp/static/_vendored/usage-log", sha = "78635aa74a92b9622326cb53992e0634fbaf6246", dest = "app/webapp/static/_vendored/usage-log" }
 usage_log = { src = "src/usage_log.py", sha = "78635aa74a92b9622326cb53992e0634fbaf6246", dest = "src/usage_log.py" }
-self_restart = { src = "src/self_restart.py", sha = "a592025570c170c016e8af40a2d109c23523c53c", dest = "src/self_restart.py" }
+self_restart = { src = "src/self_restart.py", sha = "dcfcefa36c39a0359e33561f8cd55c18f2dfa734", dest = "src/self_restart.py" }
 surface_capture = { src = "tests/e2e/_surface.py", sha = "c52594aa8229d12e99c71e7553bb392eae65ec15", dest = "tests/e2e/_surface.py" }
 comment_ratchet = { src = "scripts/ratchets/comment_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/comment_ratchet.py" }
 static_ratchet = { src = "scripts/ratchets/static_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/static_ratchet.py" }
@@ -116,7 +120,7 @@ single_instance = { src = "app/tray/single_instance.py", sha = "f911e1c5adc679fe
 shot_capture = { src = "tests/e2e/_shot.py", sha = "160b54e2e0bcf76541d0a5f9bb4d6265dd493c31", dest = "tests/e2e/_shot.py" }
 shot_baseline = { src = "scripts/shot_baseline.py", sha = "4a06ca84fc9c5005d4be7fa505c9d0e7c0472dba", dest = "scripts/shot_baseline.py" }
 layout_lint = { src = "tests/e2e/_layout_lint.py", sha = "d650fd33d779c20a27a13456156b87924b6c097c", dest = "tests/e2e/_layout_lint.py" }
-page-foot = { src = "app/webapp/static/_vendored/page-foot", sha = "df9cce398c7fbabbe6751495f1e467583a438c8c", dest = "app/webapp/static/_vendored/page-foot" }
+page-foot = { src = "app/webapp/static/_vendored/page-foot", sha = "dcfcefa36c39a0359e33561f8cd55c18f2dfa734", dest = "app/webapp/static/_vendored/page-foot" }
 security-settings = { src = "app/webapp/static/_vendored/security-settings", sha = "df9cce398c7fbabbe6751495f1e467583a438c8c", dest = "app/webapp/static/_vendored/security-settings" }
 security_routes = { src = "src/security_routes.py", sha = "df9cce398c7fbabbe6751495f1e467583a438c8c", dest = "src/security_routes.py" }
 auto-update = { src = "app/webapp/static/_vendored/auto-update", sha = "a592025570c170c016e8af40a2d109c23523c53c", dest = "app/webapp/static/_vendored/auto-update" }
@@ -437,6 +441,9 @@ allow_refs = [
   # sibling voice-transcriber and photo-ocr apps, the session-host this repo
   # spawns, task-os, and the Chrome DevTools port the iPhone debugging doc uses.
   ":8000", ":8443", ":8444", ":8446", ":8448", ":9221",
+  # The voice connector's sample port, named in its setup steps; it listens
+  # only while switched on, so a tree check never finds it.
+  ":8454",
   # `:12` is the example line reference in a file chip's description, not a port.
   ":12",
   # Another repo's files, named as pointers (fleet-config's chief skill, life-os's

@@ -16,7 +16,7 @@
  */
 
 import {
-  defaultFetchJson, defaultPostJson, pullText, runRestart, RESTART_TIMEOUT_MS, updateText,
+  defaultFetchJson, defaultPostJson, keptText, pullText, runRestart, RESTART_TIMEOUT_MS, updateText,
 } from './restart-sheet.js';
 
 // While the server still says `checking`, the page asks again this often, for
@@ -45,7 +45,10 @@ export function startupPrompt(answer) {
   const pull = a.pull || null;
   if (pull) {
     // state-literal-exempt: the pull endings declared by the server's state machine in src/self_restart.py
-    if (pull.state === 'pulled') return { text: 'Update downloaded', tone: '', action: 'restart' };
+    if (pull.state === 'pulled') {
+      const kept = keptText(pull);
+      return { text: kept ? 'Update downloaded. ' + kept : 'Update downloaded', tone: '', action: 'restart' };
+    }
     return { text: 'Not updated automatically. ' + pullText({ status: 200, body: pull }), tone: 'warning', action: null };
   }
   // state-literal-exempt: the check states declared by the server's state machine in src/self_restart.py
