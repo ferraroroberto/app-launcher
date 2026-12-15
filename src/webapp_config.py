@@ -54,6 +54,7 @@ from src.restart_window import (
     validate_window,
 )
 from src.usage.providers import DEFAULT_USAGE_PROVIDERS
+from src.webapp_settings.chief_admission import CHIEF_ADMISSION, check_chief_admission
 from src.webapp_settings.chief_timings import (
     CHIEF_TIMINGS,
     check_chief_timings,
@@ -367,6 +368,10 @@ class WebappConfig:
     chief_reoffer_minutes: int = CHIEF_TIMINGS["chief_reoffer_minutes"].default
     chief_hold_minutes: int = CHIEF_TIMINGS["chief_hold_minutes"].default
     chief_stall_minutes: int = CHIEF_TIMINGS["chief_stall_minutes"].default
+    # The admission limits fleet-config's chief reads; src.webapp_settings.chief_admission.
+    admission_heavy_max: int = CHIEF_ADMISSION["admission_heavy_max"].default
+    admission_cpu_max_pct: int = CHIEF_ADMISSION["admission_cpu_max_pct"].default
+    admission_free_mem_min_gb: int = CHIEF_ADMISSION["admission_free_mem_min_gb"].default
     # Queue drain for unattended audit issues. On by default: the chief
     # adds them to its plan and dispatches into a free worker slot.
     # Settings > Chief turns it off; readers take auto_drain from the
@@ -887,6 +892,7 @@ def _validate(cfg: WebappConfig) -> None:
     check_mirror_browser(cfg.mirror_browser)
     check_photo_compression(cfg.photo_compression)
     check_chief_timings(cfg)
+    check_chief_admission(cfg)
     check_chief_triggers(cfg)
     threshold = cfg.chief_auto_compact_threshold
     if threshold != 0 and not (

@@ -154,6 +154,24 @@
             <input id="chiefStallMinutes" type="number" class="input-native" inputmode="numeric" min="15" max="240" step="1" aria-describedby="chiefStallMinutesHelp">
           </label>
           <p id="chiefStallMinutesHelp" class="field-help">An unattended run that prints nothing for this long is stopped as stuck. Long enough for a slow test run. 15 to 240, default 45.</p>
+          <h3 class="opt-group-title" id="chiefAdmissionTitle">Admission</h3>
+          <p class="opt-hint">Why a worker slot can be free while nothing starts: past the heavy limit, the chief starts only light work, and only while the machine is not busy. Each saves when you leave the field. An unreadable CPU or memory reading counts as busy.</p>
+          <label class="row">
+            <span>Heavy lanes max</span>
+            <input id="admissionHeavyMax" type="number" class="input-native" inputmode="numeric" min="1" max="20" step="1" aria-describedby="admissionHeavyMaxHelp">
+          </label>
+          <p id="admissionHeavyMaxHelp" class="field-help">How many heavy lanes may run at once; past it only light work starts. 1 to 20, default 3. The chief applies it once its own admission rule reads this value.</p>
+          <label class="row">
+            <span>CPU busy above (%)</span>
+            <input id="admissionCpuMaxPct" type="number" class="input-native" inputmode="numeric" min="10" max="100" step="1" aria-describedby="admissionCpuMaxPctHelp">
+          </label>
+          <p id="admissionCpuMaxPctHelp" class="field-help">Past the heavy limit, light work starts only while CPU use is at or under this. 10 to 100, default 75.</p>
+          <label class="row">
+            <span>Free memory needed (GB)</span>
+            <input id="admissionFreeMemMinGb" type="number" class="input-native" inputmode="numeric" min="1" max="256" step="1" aria-describedby="admissionFreeMemMinGbHelp">
+          </label>
+          <p id="admissionFreeMemMinGbHelp" class="field-help">Past the heavy limit, light work starts only while at least this much memory is free. 1 to 256, default 4.</p>
+          <p id="admissionWeightHelp" class="field-help">What counts as heavy: work in a repo with an end-to-end test suite, and a change carried across many repos at once. Light: documentation work (issues labelled <code>documentation</code> or <code>docs</code>), work in a repo without one, and any plan row set to <code>--weight light</code>.</p>
           <h3 class="opt-group-title" id="chiefRulesTitle">How the chief works</h3>
           <!-- Drawn by settings/chief-explainer.js from GET /api/config/chief-explainer. -->
           <p id="chiefExplainerError" class="field-error" role="alert" hidden>The launcher could not be read, so how the chief works right now is unknown.</p>

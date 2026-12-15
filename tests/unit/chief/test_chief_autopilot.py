@@ -26,6 +26,7 @@ from app.webapp.chief_fallback import Facts, Fallback
 from src.chief import autopilot
 from src.chief.autopilot import HOLD_SECONDS, RECHECK_SECONDS, AutopilotCheck
 from src.chief.reminders import ReminderCheck
+from src.webapp_settings.chief_admission import CHIEF_ADMISSION
 
 LOG = logging.getLogger("test.autopilot")
 DONE = (0, "AUTOPILOT_EVENT id=a ref=r#1 action=closed reason=ok\nAUTOPILOT=done closed=1 left=0 unknown=0\n", "")
@@ -52,10 +53,13 @@ class _Runner:
         return answer
 
 
+ADMISSION_DEFAULTS = {name: spec.default for name, spec in CHIEF_ADMISSION.items()}
+
+
 def _cfg(tmp_path: Path, mode="on", **kw) -> SimpleNamespace:
     base = dict(chief_autopilot=mode, chief_inbox_dir=str(tmp_path / "inbox"),
                 chief_plan_file=str(tmp_path / "plan.json"), fleet_config_dir=str(tmp_path / "fleet"),
-                chief_fallback_minutes=30)
+                chief_fallback_minutes=30, **ADMISSION_DEFAULTS)
     return SimpleNamespace(**{**base, **kw})
 
 

@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from src.chief.reminders import cli_argv
+from src.webapp_settings.chief_admission import chief_admission_payload
 from src.subprocess_flags import NO_WINDOW
 
 logger = logging.getLogger(__name__)
@@ -38,8 +39,10 @@ _CARD_FIELDS = ("session_id", "project", "alive", "kind", "label")
 
 def admission_settings(cfg: Any) -> Dict[str, Any]:
     """The chief settings dispatch reads for admission, under the
-    ``/api/board/chief/settings`` names: what its live-lane count counts."""
-    return {"worker_cap": cfg.chief_worker_cap, "worker_cap_scope": cfg.chief_worker_cap_scope}
+    ``/api/board/chief/settings`` names: what its live-lane count counts and
+    the admission limits."""
+    return {"worker_cap": cfg.chief_worker_cap, "worker_cap_scope": cfg.chief_worker_cap_scope,
+            **chief_admission_payload(cfg)}
 
 
 def _run_probe(fleet_config_dir: str, plan_file: str, stdin: str) -> Tuple[int, str, str]:

@@ -451,11 +451,19 @@ export const CHIEF_TIMING_FIELDS = [
   ['chiefHoldMinutes', 'chief_hold_minutes', 'Hold turn end'],
   ['chiefStallMinutes', 'chief_stall_minutes', 'Stall watchdog'],
 ];
+// Settings › Chief › Admission: fleet-config's admission rule reads these keys
+// from GET /api/board/chief/settings; ranges in src/webapp_settings/chief_admission.py.
+export const CHIEF_ADMISSION_FIELDS = [
+  ['admissionHeavyMax', 'admission_heavy_max', 'Heavy lanes max'],
+  ['admissionCpuMaxPct', 'admission_cpu_max_pct', 'CPU busy above'],
+  ['admissionFreeMemMinGb', 'admission_free_mem_min_gb', 'Free memory needed'],
+];
 const NUMBER_FIELDS = [
   ['terminalHistoryLines', 'terminal_history_lines', 'Terminal history'],
   ['largeUploadMaxMb', 'large_upload_max_mb', 'Large file limit'],
   ['chiefFallbackMinutes', 'chief_fallback_minutes', 'Fallback check'],
   ...CHIEF_TIMING_FIELDS,
+  ...CHIEF_ADMISSION_FIELDS,
 ];
 
 // `change` fires once an edited field loses focus (or on Enter), never per

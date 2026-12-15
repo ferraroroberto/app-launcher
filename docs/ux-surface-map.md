@@ -2504,6 +2504,7 @@ flowchart LR
   - Autopilot (Off, Dry run or On, off by default): the launcher closes out a finished lane without waking the chief
   - Queue triggers, each off by default: Label (with its label name), Red CI and Schedule (with its entries, one per line: daily or a weekday, a time, the issue, an optional brief)
   - Timings, one number each: Re-ring after, Re-offer mail after, Hold turn end once per and Stall watchdog
+  - Admission, one number each: Heavy lanes max, CPU busy above and Free memory needed, then a read-only line on what counts as heavy
   - a one-line explanation under every control
   - How the chief works, read-only: the loop strip (Lane ends, Doorbell, Inbox, Verify, Stop and plan, Drain next)
   - Right now: the live values (worker cap, doorbell, fallback ring, auto-drain, compact and the four timings), each a button to its setting
@@ -2515,6 +2516,7 @@ flowchart LR
   - the Autopilot choice saves on change and is read by the next 30 s check
   - the trigger label and schedule entries save on change; a schedule line that cannot be read is refused and named
   - each timing saves on change, and a value outside its range is refused with its range named
+  - each admission limit saves on change, a value outside its range is refused with its range named, and the chief reads it from its settings block
   - tapping a loop step shows one sentence about it, and tapping it again hides it
   - tapping a Right now value scrolls to its setting and focuses it
   - a saved setting updates Right now without a reload

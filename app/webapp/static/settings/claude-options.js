@@ -20,7 +20,7 @@ import { syncLaunchPresets } from '../shared/launch-presets.js';
 import { renderLaunchPresetsEditor, wireLaunchPresets } from './launch-presets-settings.js';
 import { setSwitch, switchEl } from '../_vendored/switch/switch.js';
 import { setUsageShows } from '../usage-meter.js';
-import { CHIEF_TIMING_FIELDS, renderSettingsValues } from './settings-sheets.js';
+import { CHIEF_ADMISSION_FIELDS, CHIEF_TIMING_FIELDS, renderSettingsValues } from './settings-sheets.js';
 import { refreshChiefExplainer } from './chief-explainer.js';
 import { renderRemotePowerGuard } from './remote-power-guard.js';
 import { renderLidKeepAwake } from './lid-keep-awake.js';
@@ -379,7 +379,6 @@ function renderChiefAutoCompact(body) {
   field.disabled = value === 0;
 }
 
-// Settings › Chief's two wakes (the doorbell switch, the fallback minutes) and its timings.
 // The queue triggers: each switch is on only when the server says so.
 function renderChiefTriggers(body) {
   if (els.chiefTriggerLabelToggle) setSwitch(els.chiefTriggerLabelToggle, body.chief_trigger_label === true);
@@ -393,8 +392,9 @@ function renderChiefTriggers(body) {
   }
 }
 
+// Settings › Chief's two wakes (the doorbell switch, the fallback minutes), its timings and admission limits.
 function renderChiefWake(body) {
-  CHIEF_TIMING_FIELDS.forEach(function (f) {
+  CHIEF_TIMING_FIELDS.concat(CHIEF_ADMISSION_FIELDS).forEach(function (f) {
     const input = document.getElementById(f[0]);
     if (input && body[f[1]] != null) setFieldValue(input, String(body[f[1]]));
   });
