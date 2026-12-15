@@ -41,6 +41,11 @@
      word. */
   width: max-content;
   max-width: min(calc(100vw - 24px), 560px);
+  /* The ceiling includes padding and border, and an unbroken path or token
+     wraps: either one would otherwise spill past the screen, in an app with no
+     global box-sizing reset too. */
+  box-sizing: border-box;
+  overflow-wrap: anywhere;
   padding: 12px 18px;
   border-radius: var(--radius-md);
   font-size: var(--font-label);

@@ -36,6 +36,19 @@
   display: none;
 }
 
+/* With no action the prompt is a message and its dismiss. An equal space on
+   the other side keeps the message centred in the toast, not pushed aside by
+   the button. */
+.toast.build-prompt:has(> .build-prompt-reload[hidden]) {
+  padding-inline-start: 6px;
+}
+
+.toast.build-prompt:has(> .build-prompt-reload[hidden])::before {
+  content: "";
+  flex: none;
+  width: var(--icon-btn-box, 28px);
+}
+
 .build-prompt-reload {
   min-height: var(--hit-min, 44px);
   flex: none;
