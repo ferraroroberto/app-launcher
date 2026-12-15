@@ -62,7 +62,7 @@ from src.chief.autopilot import AutopilotCheck, SlotReading
 from src.chief.plan import read_plan_index
 from src.chief.queue_status import QueueStatus, queue_status
 from src.chief.reminders import ReminderCheck
-from src.chief.startable import StartableCheck
+from src.chief.startable import StartableCheck, admission_settings
 
 logger = logging.getLogger(f"{chief_doorbell.__name__}.fallback")
 
@@ -206,7 +206,8 @@ async def observe(cfg: Any, plan: Optional[Dict[str, Any]] = None,
         if slots and queued and not mail_waited and obs.idle is True and obs.dirty is not True:
             check = startable or StartableCheck()
             can_start = await run_on(OUTBOUND, check.check, str(cfg.fleet_config_dir),
-                                     str(cfg.chief_plan_file), obs.chief_sid, cards)
+                                     str(cfg.chief_plan_file), obs.chief_sid, cards,
+                                     admission_settings(cfg))
     held = autopilot is not None and autopilot.holds_slot_ring(cfg, (slots, queued, can_start))
     return Facts(oldest_age=oldest, queued=queued, free_slots=slots, chief=obs,
                  startable=can_start, slots_held=held)

@@ -313,19 +313,80 @@ def live_state_skip(row):
     return {"#3": "issue-closed", "#4": "label-needs-owner", "#5": "state-unknown"}.get(row["ref"])
 """
 
+_STUB_RAILS = """
+def repo_occupancy(columns, exclude_sid=None, managed=None):
+    return {c['project']: c for c in columns['claude_turn'] if c['session_id'] != exclude_sid}
+
+def alive_worker_count(columns, exclude_sid=None, managed_sids=None):
+    return sum(1 for c in columns['claude_turn'] if c['session_id'] != exclude_sid)
+
+def chief_lanes_in_flight(columns, managed, exclude_sid, now):
+    return []
+"""
+
+# Past three lanes heavy work waits and light work needs a readable, idle machine.
+_STUB_ADMISSION = """
+import os
+
+WAIT_PREFIX = "queued: "
+
+class Load:
+    def __init__(self, error=""):
+        self.error = error
+
+def read_load():
+    return Load(os.environ.get("STUB_LOAD_ERROR", ""))
+
+def thresholds(settings):
+    return 75.0, 4.0, ""
+
+def brief_text(path):
+    return None
+
+def refusal(lanes, weight, settings, load=None):
+    if lanes < 3:
+        return None, None
+    value, _ = weight()
+    if value == "heavy":
+        return WAIT_PREFIX + "heavy slots full", "WEIGHT=heavy"
+    taken = (load or read_load)()
+    if taken.error:
+        return WAIT_PREFIX + "machine busy (load unknown)", "WEIGHT=light"
+    return (WAIT_PREFIX + "machine busy cpu=99%" if os.environ.get("STUB_BUSY") else None), "WEIGHT=light"
+"""
+
+_STUB_DISPATCH = """
+def _worker_cap_inputs(settings):
+    return 3, None, ""
+
+def _lane_weight(args, brief):
+    return (args.weight, "given") if args.weight else ("heavy", "default")
+"""
+
+# GitHub answers nothing in one batch, so each issue falls back to its own read.
+_STUB_LAUNCHER = """
+from types import SimpleNamespace
+
+DEFAULT_OWNER = "owner"
+git_run = SimpleNamespace(run_gh=lambda args, stdin=None: SimpleNamespace(stdout="{}"))
+
+def fetch_issue_state(repo, number, owner=DEFAULT_OWNER):
+    return {}
+"""
+
 
 def _stub_fleet_lib(root: Path) -> Path:
     lib = root / "skills" / "_lib"
     (lib / "chief").mkdir(parents=True)
     (lib / "chief" / "__init__.py").write_text("", encoding="utf-8")
     (lib / "chief" / "drain.py").write_text(_STUB_DRAIN, encoding="utf-8")
-    (lib / "chief" / "rails.py").write_text(
-        "def repo_occupancy(columns, exclude_sid=None, managed=None):\n"
-        "    return {c['project']: c for c in columns['claude_turn']"
-        " if c['session_id'] != exclude_sid}\n", encoding="utf-8")
+    (lib / "chief" / "rails.py").write_text(_STUB_RAILS, encoding="utf-8")
+    (lib / "chief" / "admission.py").write_text(_STUB_ADMISSION, encoding="utf-8")
+    (lib / "chief" / "dispatch.py").write_text(_STUB_DISPATCH, encoding="utf-8")
+    (lib / "chief" / "launcher.py").write_text(_STUB_LAUNCHER, encoding="utf-8")
     (lib / "chief_managed.py").write_text("def read_marks():\n    return {}, ''\n", encoding="utf-8")
     (lib / "chief_plan.py").write_text(
-        "import json\n\ndef load(path):\n"
+        "import json\n\nLIGHT = 'light'\n\ndef load(path):\n"
         "    return json.loads(path.read_text(encoding='utf-8'))\n", encoding="utf-8")
     return lib
 
@@ -353,4 +414,32 @@ def test_the_script_answers_with_the_drain_rule(tmp_path, monkeypatch, rows, ask
     ]
     check = startable.StartableCheck()
 
-    assert check.check(cfg.fleet_config_dir, cfg.chief_plan_file, "chief-sid", cards) is answer
+    assert check.check(cfg.fleet_config_dir, cfg.chief_plan_file, "chief-sid", cards,
+                       startable.admission_settings(cfg)) is answer
+
+
+_THREE_LANES = [
+    {"session_id": "chief-sid", "project": "fleet", "alive": True, "kind": "pty"},
+    *({"session_id": f"w{n}", "project": f"busy{n}", "alive": True, "kind": "pty"} for n in (1, 2, 3)),
+]
+
+
+@pytest.mark.parametrize("rows, load_error, busy, answer, why", [
+    ([_row(1)], "", "", False, "r#1 admission (heavy slots full)"),
+    ([_row(1), _row(2, weight="light")], "", "", True, "r#2"),
+    ([_row(1), _row(2, weight="light")], "", "1", False, "every queued row: admission (machine busy"),
+    ([_row(2, weight="light")], "pdh unreadable", "", None, "every queued row: admission unknown"),
+], ids=["heavy-held", "light-starts", "busy-holds-all", "load-unreadable"])
+def test_the_script_honours_admission(tmp_path, monkeypatch, rows, load_error, busy, answer, why):
+    """Past three live lanes the drain's admission rule decides, so a row it
+    holds back does not ring, and a reading it cannot take still does."""
+    lib = _stub_fleet_lib(tmp_path / "fleet")
+    monkeypatch.setattr(startable, "cli_argv", lambda _dir: [sys.executable, str(lib / "chief_ops.py")])
+    monkeypatch.setenv("STUB_LOAD_ERROR", load_error)
+    monkeypatch.setenv("STUB_BUSY", busy)
+    cfg = _cfg(tmp_path)
+    _queued_plan(cfg, *rows)
+    stdin = json.dumps({"chief_sid": "chief-sid", "cards": _THREE_LANES, "settings": {}})
+
+    got, said = startable._ask(cfg.fleet_config_dir, cfg.chief_plan_file, stdin)
+    assert (got, said.startswith(why)) == (answer, True), said

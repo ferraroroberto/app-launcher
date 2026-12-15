@@ -15,7 +15,7 @@ import os
 import subprocess
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from src.chief.reminders import cli_argv
 from src.subprocess_flags import NO_WINDOW
@@ -34,6 +34,12 @@ _PREFIX = "STARTABLE="
 _VERDICTS = {"yes": True, "no": False, "unknown": None}
 #: The card fields fleet-config's repo occupancy reads.
 _CARD_FIELDS = ("session_id", "project", "alive", "kind", "label")
+
+
+def admission_settings(cfg: Any) -> Dict[str, Any]:
+    """The chief settings dispatch reads for admission, under the
+    ``/api/board/chief/settings`` names: what its live-lane count counts."""
+    return {"worker_cap": cfg.chief_worker_cap, "worker_cap_scope": cfg.chief_worker_cap_scope}
 
 
 def _run_probe(fleet_config_dir: str, plan_file: str, stdin: str) -> Tuple[int, str, str]:
@@ -78,14 +84,14 @@ class StartableCheck:
         self._logged: Optional[str] = None
 
     def check(self, fleet_config_dir: str, plan_file: str, chief_sid: Optional[str],
-              cards: List[Dict[str, Any]]) -> Optional[bool]:
+              cards: List[Dict[str, Any]], settings: Mapping[str, Any]) -> Optional[bool]:
         """``True`` a queued row can start, ``False`` none can, ``None`` unknown."""
         live = sorted(
             ({field: card.get(field) for field in _CARD_FIELDS}
              for card in cards if card.get("alive") is True),
             key=lambda card: str(card["session_id"]),
         )
-        stdin = json.dumps({"chief_sid": chief_sid, "cards": live})
+        stdin = json.dumps({"chief_sid": chief_sid, "cards": live, "settings": dict(settings)})
         try:
             stat = os.stat(plan_file)
             plan_mark = f"{stat.st_mtime_ns}:{stat.st_size}"
