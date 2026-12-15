@@ -16,6 +16,7 @@ from fastapi.testclient import TestClient
 
 from src import password
 from src.auth import api_tokens
+from src.webapp_config import load_webapp_config
 
 
 class TestLogin:
@@ -118,7 +119,7 @@ def test_set_then_sign_in_without_a_restart(signed_in, caplog):
     assert client.get(_ROUTE, headers=_AUTH).json() == {"configured": False}
 
     resp = client.post(_ROUTE, json={"password": _NEW}, headers=_AUTH)
-    assert (resp.status_code, resp.json()) == (200, {"restart_needed": False})
+    assert (resp.status_code, resp.json()) == (200, {"restart_needed": False, "access_token_created": False})
 
     assert client.get(_ROUTE, headers=_AUTH).json() == {"configured": True}
     assert client.post("/api/login", json={"password": _NEW}).json() == {"token": "secret-token"}
@@ -144,3 +145,28 @@ def test_who_cannot_set_it(signed_in):
     plain = dict(_AUTH, **{"Content-Type": "text/plain"})
     assert client.post(_ROUTE, content=b'{"password": "x"}', headers=plain).status_code == 415
     assert not password.is_configured()
+
+
+def test_the_first_password_creates_the_access_token(signed_in, caplog):
+    client, app = signed_in
+    caplog.set_level(logging.DEBUG)
+    app.state.webapp_config.auth_token = ""
+    # With no token only this PC reaches the app, so the save comes from loopback.
+    this_pc = TestClient(app, client=("127.0.0.1", 50000))
+    phone = TestClient(app)
+    assert phone.post("/api/login", json={"password": _NEW}).status_code == 503
+
+    resp = this_pc.post(_ROUTE, json={"password": _NEW})
+    assert (resp.status_code, resp.json()) == (200, {"restart_needed": False, "access_token_created": True})
+
+    token = app.state.webapp_config.auth_token
+    assert token and token not in resp.text and token not in caplog.text
+    assert load_webapp_config().auth_token == token
+    assert phone.post("/api/login", json={"password": _NEW}).json() == {"token": token}
+
+
+def test_an_existing_access_token_is_kept(signed_in):
+    client, app = signed_in
+    resp = client.post(_ROUTE, json={"password": _NEW}, headers=_AUTH)
+    assert resp.json()["access_token_created"] is False
+    assert app.state.webapp_config.auth_token == "secret-token"

@@ -10,7 +10,7 @@ The conventions ratchet's `password-input-vendored` rule ([docs/conventions-ratc
 
 | File | Role |
 | --- | --- |
-| `security-settings.js` | `bindSecuritySettings(row, opts)`: reads the route into the row's value, builds the sheet once (a direct `<body>` child), checks the two entries match before any request, posts `{password}`, maps each refusal to its fixed message, shows the busy state and the outcome. Also exports the pure `refusalText(answer)` and `savedText(restartNeeded)`. |
+| `security-settings.js` | `bindSecuritySettings(row, opts)`: reads the route into the row's value, builds the sheet once (a direct `<body>` child), checks the two entries match before any request, posts `{password}`, maps each refusal to its fixed message, shows the busy state and the outcome. Also exports the pure `refusalText(answer)` and `savedText(restartNeeded, tokenCreated)`. |
 | `security-settings.css` | What the sheet adds to the settings-group detail sheet: the hint line, the error line and the stacked footer. Tokens only. |
 | `security-settings.html` | The group skeleton to paste into the Settings page: the label, the card and the Password row. |
 | `src/security_routes.py` | The server half (manifest key `security_routes`, which requires `password`): `GET`/`POST /api/security/password`. |
@@ -27,6 +27,9 @@ The conventions ratchet's `password-input-vendored` rule ([docs/conventions-ratc
        guard=require_auth,
        restart_needed=lambda: bind.state == remote_bind.STATE_NO_PASSWORD,
        legacy=lambda: cfg.auth_password,   # omit when the app has no old plaintext password
+       # Only when sign-in from another device also needs an access token:
+       read_access_token=lambda: cfg.auth_token,
+       store_access_token=save_token,      # persists it and updates the running app's config
    ))
    ```
 3. Link the CSS with its companions, and keep `i-lock`, `i-chevron-right` and `i-x` in the app's icons sprite:
@@ -80,15 +83,17 @@ Nothing else is configurable: the title, the labels, the messages and the markup
 - **After a save** the fields go away, the title reads "Password saved", the row reads Set, and the sheet says what is true for this app:
   - `restart_needed: false`: "Sign-ins use the new password from now on." and **Done**.
   - `restart_needed: true`: "The new password takes effect when the app restarts. Until then, nothing changes." with **Restart now** (opens the app's restart sheet, which asks before it runs) and **Later**; with no `restart` option, **Done** alone.
+  - `access_token_created: true` adds "Sign-in from other devices is set up too." to either line.
 
 ## Server side — `src/security_routes.py`
 
 | Route | Answer |
 | --- | --- |
 | `GET /api/security/password` | `{"configured": bool}`: a hash is stored, or the app still has its old plaintext password (`legacy`). |
-| `POST /api/security/password` `{"password": "..."}` | `200 {"restart_needed": bool}` once the hash is stored; `422` when the body is not an object with a non-empty password string of at most 1,024 characters, storing nothing. |
+| `POST /api/security/password` `{"password": "..."}` | `200 {"restart_needed": bool, "access_token_created": bool}` once the hash is stored; `422` when the body is not an object with a non-empty password string of at most 1,024 characters, storing nothing; `415` before the body is read when the request is not declared `application/json`. |
 
 - **Who may call it** is the app's `guard`, required, the same dependency as its other write routes: a signed-in caller, or this PC.
 - **The store** is `src/password.py`'s: the same file (`APP_PASSWORD_FILE` or `config/app_password.json`) and the same `pbkdf2_sha256` format as the script. The hash runs off the event loop.
 - **A new password applies at once:** every login reads the stored hash. `restart_needed` covers state the app fixed when it started, chiefly the bind `src/remote_bind.py` chose.
-- **Never logged or echoed.** Replies carry no part of the password, and `src/password.py` logs only that a hash was stored.
+- **The access token comes with the password.** An app whose sign-in from another device also needs an access token passes `read_access_token` and `store_access_token` (both or neither). A save that finds no token makes one with `secrets.token_urlsafe(32)`, as the token scripts do, and hands it to `store_access_token`, which persists it and updates the running app's config so sign-in works without a restart. An existing token is never replaced, and two saves at once make at most one.
+- **Never logged or echoed.** Replies carry no part of the password or the access token, and `src/password.py` logs only that a hash was stored.

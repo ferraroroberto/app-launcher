@@ -22,7 +22,7 @@ from src.login_lockout import LoginLockout, retry_after_header
 from src.middleware import trust
 from src.notify import Notifier, TelegramConfig, build_notifier
 from src.security_routes import security_router
-from src.webapp_config import WebappConfig
+from src.webapp_config import WebappConfig, load_webapp_config, save_webapp_config
 
 logger = logging.getLogger(__name__)
 auth_logger = logging.getLogger("launcher.auth")
@@ -91,13 +91,25 @@ def build_security_router(app: FastAPI) -> APIRouter:
     """``GET``/``POST /api/security/password`` for the Settings Security group.
 
     Every sign-in reads the stored hash, so a new password never needs a
-    restart. ``legacy`` follows a config reload.
+    restart. ``legacy`` follows a config reload. Sign-in from another device
+    also needs the access token, so the first password save creates it.
     """
     return security_router(
         guard=password_change_guard,
         restart_needed=lambda: False,
         legacy=lambda: app.state.webapp_config.auth_password,
+        read_access_token=lambda: app.state.webapp_config.auth_token,
+        store_access_token=lambda token: store_access_token(app, token),
     )
+
+
+def store_access_token(app: FastAPI, token: str) -> None:
+    """Persist a new access token and hand it to the running app, so sign-in works without a restart."""
+    # Re-read the file so every other setting stays as it is on disk.
+    cfg = load_webapp_config()
+    cfg.auth_token = token
+    save_webapp_config(cfg)
+    app.state.webapp_config.auth_token = token
 
 
 def _client_key(client_host: str, headers: Any) -> str:
