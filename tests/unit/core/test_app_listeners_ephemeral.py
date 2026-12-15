@@ -44,7 +44,7 @@ def fake_scan(monkeypatch):
         monkeypatch.setattr(diagnostics, "scan_listeners", lambda port=None: listeners, raising=False)
         fake = SimpleNamespace(AccessDenied=PermissionError, NoSuchProcess=LookupError, Process=_Proc)
         monkeypatch.setattr(diagnostics, "psutil", fake)
-        monkeypatch.setattr(diagnostics, "_psutil_ppid", lambda pid: None)
+        monkeypatch.setattr(diagnostics, "_ppid_lookup", lambda: lambda pid: None)
 
     return install
 
@@ -60,3 +60,33 @@ def test_loopback_ephemerals_are_hidden_and_real_listeners_kept(fake_scan) -> No
     ])
     ports = [owner.port for owner in diagnostics.list_app_listeners()]
     assert ports == [8501, 49151, 50001]
+
+
+def test_one_scan_takes_one_process_table_snapshot_for_every_ancestry_hop(monkeypatch) -> None:
+    """psutil's per-process ``ppid()`` snapshots the whole process table on
+    Windows, so the ancestry walk reads parents from one snapshot per scan."""
+    snapshots = []
+
+    class _NoPerProcessPpid(_Proc):
+        def ppid(self) -> int:
+            raise AssertionError("a per-process ppid() is a whole-table snapshot")
+
+    def ppid_map() -> dict:
+        snapshots.append(1)
+        # 30 -> 20 -> 10 -> 1: two hops to the parent listener, three to the top.
+        return {30: 25, 25: 20, 20: 15, 15: 10, 10: 1, 11: 1}
+
+    monkeypatch.setattr(diagnostics, "scan_listeners", lambda port=None: [
+        Listener("0.0.0.0", 8000, 10), Listener("0.0.0.0", 8001, 20),
+        Listener("0.0.0.0", 8002, 30), Listener("0.0.0.0", 8003, 11),
+    ], raising=False)
+    monkeypatch.setattr(diagnostics, "psutil", SimpleNamespace(
+        AccessDenied=PermissionError, NoSuchProcess=LookupError, Error=Exception,
+        Process=_NoPerProcessPpid, _ppid_map=ppid_map,
+    ))
+
+    owners = {o.port: o for o in diagnostics.list_app_listeners()}
+
+    assert len(snapshots) == 1
+    assert owners[8001].parent_pid == 10 and owners[8002].parent_pid == 20
+    assert owners[8000].parent_pid is None

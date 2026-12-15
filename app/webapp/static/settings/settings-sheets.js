@@ -262,6 +262,8 @@ export function renderSettingsValues() {
     .filter(function (v) { return v && String(v).trim(); }).length;
   setValue('folders', folders + ' set');
   renderOutboxRoots(cfg.outbox_scratch_roots || []);
+  const anywhere = openAnywhereSwitch();
+  if (anywhere) setSwitch(anywhere, !!cfg.outbox_allow_any_local_path);
   renderSkillSources();
   setValue('pc-load', cfg.process_auto_restart
     ? 'Night restart ' + cfg.process_auto_restart_start + '–' + cfg.process_auto_restart_end
@@ -386,6 +388,33 @@ async function saveOutboxRoots(roots, message) {
   input.value = '';
   await fetchConfig().catch(function () {});
   toast(message, 'good');
+}
+
+// The "open files anywhere" switch, built on first use rather than in the
+// sheet's markup: that markup is part of the first paint, which has no bytes to
+// spare, and this module loads only when a sheet opens.
+let openAnywhereToggle = null;
+
+function openAnywhereSwitch() {
+  const anchor = document.getElementById('outboxRootsHelp');
+  if (openAnywhereToggle || !anchor) return openAnywhereToggle;
+  const row = document.createElement('div');
+  row.className = 'toggles';
+  row.innerHTML = '<span class="switch-row"><span>Open files anywhere on this computer</span>'
+    + '<button data-track="folders.open-anywhere" type="button" id="openAnywhereToggle" class="toggle"'
+    + ' role="switch" aria-checked="false" aria-label="Open files anywhere on this computer"'
+    + ' aria-describedby="openAnywhereHelp"><span class="knob"></span>'
+    + '<span class="toggle-label">OFF</span></button></span>';
+  const help = document.createElement('p');
+  help.id = 'openAnywhereHelp';
+  help.className = 'field-help';
+  help.textContent = 'On, a session’s files open from any folder on this PC’s own drives. Never opened: '
+    + '.env files, SSH and cloud credentials, browser profiles, password and key stores, this app’s own '
+    + 'secrets, and network paths.';
+  anchor.after(row, help);
+  openAnywhereToggle = row.querySelector('button');
+  wireConfigSwitch(openAnywhereToggle, 'outbox_allow_any_local_path', { label: 'Open files anywhere' });
+  return openAnywhereToggle;
 }
 
 function wireOutboxRoots() {

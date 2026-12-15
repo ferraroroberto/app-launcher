@@ -9,8 +9,9 @@ still ``running`` takes a file, so a stale id cannot add to an old run.
 The file goes through :func:`src.session_view.outbox.store` — the session
 outbox's guards, caps, refusal reasons and entry shape — into
 ``<run_dir>/outbox/``, so it is pruned with the run. Roots: the run's own
-``JOB_ARTIFACT_DIR`` plus the declared ``outbox_scratch_roots``; a relative
-path is taken against the artifact folder.
+``JOB_ARTIFACT_DIR`` plus the declared ``outbox_scratch_roots``, widened by
+``outbox_allow_any_local_path`` as a session's are; a relative path is taken
+against the artifact folder.
 
 ``GET .../outbox`` lists a run's entries and ``GET .../outbox/{entry_id}``
 serves one entry's bytes with the session outbox's headers; both sit behind
@@ -30,7 +31,11 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 
 from app.webapp.route_pools import JOBS_FILES, run_on
-from app.webapp.routers.session_outbox_routes import file_headers, refusal_error
+from app.webapp.routers.session_outbox_routes import (
+    file_headers,
+    reach_settings,
+    refusal_error,
+)
 from src import jobs as jobs_mod
 from src.jobs.config import get_by_id, load_jobs
 from src.jobs.run_status import RunStatus, run_status
@@ -84,7 +89,7 @@ async def post_job_outbox(job_id: str, run_id: str, request: Request) -> Dict[st
         raise _refuse(409, "run_not_running", "that run has finished; only a running Job can send a file")
     cfg: WebappConfig = request.app.state.webapp_config
     artifact_dir = str(run_dir / "artifacts")
-    roots = session_outbox.allowed_roots(artifact_dir, cfg.outbox_scratch_roots)
+    roots = session_outbox.allowed_roots(artifact_dir, cfg.outbox_scratch_roots, **reach_settings(cfg))
     try:
         entry = await run_on(JOBS_FILES,
             session_outbox.store, run_dir / "outbox", body["path"], body.get("caption"), artifact_dir, roots,

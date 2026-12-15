@@ -460,7 +460,7 @@ flowchart LR
   - Restart, on a Claude session the server says can resume
   - Stop, last, behind a divider
 - **Does:**
-  - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which
+  - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which, with the reason when an Antigravity session has no link
   - Restart asks first, naming the session, then quits it and resumes the same conversation in a new session in the same folder
   - Stop asks the agent to quit cleanly, then force-terminates as a fallback, with no confirm for an ordinary session
 - **States:**
@@ -793,6 +793,7 @@ flowchart LR
   - a name field that says Leave blank for the automatic title
   - a read-only link field with a Copy link button, shown for a session that has a shareable link
 - **Does:** Save stores the name and shows it in the list, the Board and the bar
+- **States:** an Antigravity session with no remote link says Not available yet, and its tooltip says why
 
 ### `terminal.model-sheet` Switch model sheet
 
@@ -925,6 +926,7 @@ flowchart LR
 - **Does:** read-only; nothing here writes, renames or deletes
 - **States:**
   - a path out of reach, missing or secret shows a muted chip; its menu greys Open and Download and says why
+  - for a path the Open files anywhere setting would open, the reason names that setting
   - an edited file out of reach, missing or secret keeps its chip; its menu greys Open and Download and says why
   - open, it stays open while the Chat refreshes live, and closes if its chip leaves the page
 - **Leads to:**
@@ -2637,6 +2639,7 @@ flowchart LR
   - the Projects, Apps, Life OS and fleet-config folders
   - the hidden projects, one per line
   - the chat file folders, with an Add button and a kebab per folder
+  - the Open files anywhere on this computer switch, with what it never opens
   - the skill sources beside Life OS, each with its name, skills folder and working folder and a kebab, and a form (name, skills folder, working folder) with Add source, Save source and Cancel
 
 ### `settings.skill-source-menu` Skill source menu

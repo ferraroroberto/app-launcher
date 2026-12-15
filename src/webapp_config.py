@@ -415,15 +415,15 @@ class WebappConfig:
     # only takes effect while the first is on. Both off by default.
     terminal_allow_private_lan: bool = False
     screen_allow_private_lan: bool = False
-    # Folders, besides a session's own, that an agent may send a file to the
-    # Chat pane from: its outbox and Claude's SendUserFile. %VAR% and ~
-    # expand, so a temp-dir root needs no machine path. Defaults to Claude's
-    # scratch base, where its SendUserFile files live; a configured non-empty
-    # list replaces it (an empty one reads as unset, like every list setting).
-    # Settings > Folders > Chat file folders edits it, checking each
-    # folder on save; this file's load stays lenient about a folder that has
-    # since gone.
+    # Folders, besides a session's own, an agent may send a Chat file from (its
+    # outbox, Claude's SendUserFile); %VAR% and ~ expand. Defaults to Claude's
+    # scratch base; a non-empty list replaces it, an empty one reads as unset.
+    # Settings > Folders > Chat file folders checks each folder on save; this
+    # load stays lenient about a folder that has since gone.
     outbox_scratch_roots: list = field(default_factory=lambda: ["%TEMP%/claude"])
+    # Settings > Folders > Open files anywhere: any local-drive file joins the
+    # roots above, but for src.session_view.protected_paths. Off by default.
+    outbox_allow_any_local_path: bool = False
     # Settings > Documents: the allowlist of files the reading sheet may show,
     # each {id, title, repo, path} with `repo` a folder under `projects_dir`.
     # src.documents checks a row's fields when it is used and drops a bad one,
@@ -570,12 +570,10 @@ class WebappConfig:
     session_retention_days: int = 365
     # --- Job secrets ----------------------------------
     # One gitignored place for secret values, referenced from jobs.json by
-    # opaque "$secret:<key>" strings resolved at fire time
-    # (src.jobs.secrets): a job's webhook.secret and every
-    # Job.env value both draw from this dict, so a rotated
-    # credential lives here and never in jobs.json. Loaded from the
-    # "secrets" key, falling back to the legacy "webhook_secrets" key this
-    # block shipped under before it was generalized. Empty by default.
+    # opaque "$secret:<key>" strings resolved at fire time (src.jobs.secrets):
+    # a job's webhook.secret and every Job.env value draw from this dict, so a
+    # rotated credential lives here and never in jobs.json. Loaded from
+    # "secrets", or the legacy "webhook_secrets" key. Empty by default.
     secrets: Dict[str, str] = field(default_factory=dict)
     # --- Scoped bearer tokens, from Settings > API tokens ---
     # Salted-hash records only; each raw token is shown once and discarded.
@@ -585,6 +583,8 @@ class WebappConfig:
     # {} = off; it may only read the Board and file issues.
     api_tokens: list = field(default_factory=list)
     delegate_token: dict = field(default_factory=dict)
+    # Raw block for src.voice_connector.config.parse; a field so a save keeps it.
+    voice_connector: dict = field(default_factory=dict)
 
 
 def _apply_session_host_override(cfg: WebappConfig) -> WebappConfig:

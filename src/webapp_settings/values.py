@@ -329,3 +329,7 @@ DEFAULT_GROK_PERMISSION_MODE = "auto"
 # it off without breaking the workflow. The permission flag used to live
 # here too; it is now user-selectable via `claude_permission_mode`.
 ALWAYS_ON_CLAUDE_FLAGS = ("--remote-control",)
+# The same for agy: every session joins agy's Remote Control web console, and
+# the launcher reads the link it prints for Copy link. Signed out, or with
+# Remote Control off, agy still starts and only prints no link.
+ALWAYS_ON_ANTIGRAVITY_FLAGS = ("--remote-control",)

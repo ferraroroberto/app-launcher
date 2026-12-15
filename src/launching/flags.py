@@ -48,6 +48,7 @@ from src.webapp_config import (
     WebappConfig,
     valid_claude_efforts_for,
 )
+from src.webapp_settings.values import ALWAYS_ON_ANTIGRAVITY_FLAGS
 
 # The Claude Code Telegram channel plugin. ``--channels`` makes Claude
 # start that plugin's server and inject the chat's messages into the session.
@@ -168,11 +169,12 @@ def build_antigravity_flags(
     route. They go out as ``--model <family> --effort <level>``, the pair the
     CLI accepts; a suffixed id with another ``--effort`` is refused by agy.
     Neither is persisted, so a launch with no pick runs the CLI's own default
-    model, as before. There is no verbose flag, so the rest is the two opt-in
-    switches. ``unattended`` (a Board dispatch) forces skip-permissions on, since
-    nobody is at the keyboard to answer a prompt.
+    model, as before. ``ALWAYS_ON_ANTIGRAVITY_FLAGS`` always leads; there is
+    no verbose flag, so the rest is the two opt-in switches. ``unattended`` (a
+    Board dispatch) forces skip-permissions on, since nobody is at the
+    keyboard to answer a prompt.
     """
-    parts: list[str] = []
+    parts: list[str] = list(ALWAYS_ON_ANTIGRAVITY_FLAGS)
     if model_override:
         parts.extend(["--model", model_override])
         if effort_override:

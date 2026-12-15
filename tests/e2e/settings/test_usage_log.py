@@ -21,7 +21,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.fixtures.ui import close_settings, wait_view_wired
-from tests.e2e.fixtures.waits import flush_requests, wait_until
+from tests.e2e.fixtures.waits import DEFAULT_TIMEOUT_MS, flush_requests, wait_until
 
 pytestmark = pytest.mark.smoke
 
@@ -103,6 +103,13 @@ def _assert_a_tracked_sheet_and_its_controls_reach_the_summary(
     page: Page, base_url: str, auth_token: str,
 ) -> None:
     """A sheet's view and the taps inside it land in ``/api/usage/summary``."""
+    # The server records a batch before it answers the POST, so a finished
+    # POST carrying the tap is when the summary holds it. The client sends on
+    # its own timer as well as on the hidden flush, so every POST from here on
+    # counts, not only the flush's.
+    landed: list[str] = []
+    page.on("requestfinished", lambda r: landed.append(r.post_data or "")
+            if _USAGE.match(r.url) else None)
     close_settings(page)
     wait_view_wired(page, "#paneJobs")
     page.locator('[data-track="jobs-filters"]').click()
@@ -111,20 +118,21 @@ def _assert_a_tracked_sheet_and_its_controls_reach_the_summary(
     sheet.locator('[data-track="jobs-sort.name"]').click()
     sheet.locator('[data-track="jobs-sort.done"]').click()
     expect(sheet).to_be_hidden()
+    page.evaluate(
+        "Object.defineProperty(document, 'visibilityState',"
+        " { value: 'hidden', configurable: true });"
+        " document.dispatchEvent(new Event('visibilitychange'));"
+    )
+    wait_until(page, lambda: any("jobs-sort.done" in body for body in landed),
+               "the POST carrying the sheet taps to finish", timeout_ms=DEFAULT_TIMEOUT_MS)
     headers = {"Authorization": f"Bearer {auth_token}"} if auth_token else {}
 
     def summary(scope: str = "scripted") -> dict:
-        page.evaluate(
-            "Object.defineProperty(document, 'visibilityState',"
-            " { value: 'hidden', configurable: true });"
-            " document.dispatchEvent(new Event('visibilitychange'));"
-        )
         return page.request.get(
             f"{base_url}/api/usage/summary?days=1&scope={scope}", headers=headers).json()
 
-    wait_until(page, lambda: "jobs-sort.done" in summary()["controls"], "the sheet taps in the summary",
-               interval_ms=250)
     report = summary()
+    assert "jobs-sort.done" in report["controls"], report
     assert report["views"].get("sheet.jobs-sort", 0) >= 1
     assert report["controls"].get("jobs-sort.name", 0) >= 1
     # The harness's browser says it is automated, so none of this is yours.

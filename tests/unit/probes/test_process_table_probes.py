@@ -71,6 +71,28 @@ def test_a_refused_macos_command_line_keeps_the_row_and_claims_nothing(on):
     assert channel_health.server_states(["main"], rows) == {"main": None}
 
 
+def test_a_snapshot_reads_parents_only_from_a_server_up_to_its_claude(on, monkeypatch):
+    """#3124: Windows psutil snapshots the whole machine per ``ppid()``, so
+    reading every row's parent cost minutes on a busy box. Only the links
+    from a Bun server up to its Claude process are read."""
+    asked = []
+    real = Proc.ppid
+
+    def counting(self):
+        asked.append(self.pid)
+        return real(self)
+
+    monkeypatch.setattr(Proc, "ppid", counting)
+    others = [Proc(pid, name_="svchost.exe", ppid_=4) for pid in range(20, 60)]
+    claude = Proc(10, name_="claude.exe", ppid_=5, cmdline_=["claude", "--settings", _SETTINGS["win32"]])
+    shell = Proc(11, name_="cmd.exe", ppid_=10)
+    server = Proc(12, name_="bun.exe", ppid_=11)
+    on(channel_health, WINDOWS, *others, claude, shell, server)
+    rows = channel_health.snapshot()
+    assert channel_health.server_states(["main"], rows) == {"main": True}
+    assert sorted(asked) == [11, 12]
+
+
 # -------------------------------------------------------- process_restart
 
 _HEALTH = {"verdict": "act", "fix": "Restart wavelink.exe"}

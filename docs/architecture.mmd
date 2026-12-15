@@ -14,6 +14,7 @@ flowchart TB
     TRAYCMD["tray_cmd.py"]
     WEBAPPCMD["webapp_cmd.py"]
     HOSTCMD["session_host_cmd.py"]
+    VOICECMD["voice_connector_cmd.py"]
     SCANCMD["scan_cmd.py"]
     RUNJOBCMD["run_job_cmd.py\n(job executor: orchestration + CLI)"]
     RUNJOBSUP["run_job_supervision.py\noutput tee, resource sampler, watchdog (#723)"]
@@ -22,6 +23,7 @@ flowchart TB
   CLIMAIN --> TRAYCMD
   CLIMAIN --> WEBAPPCMD
   CLIMAIN --> HOSTCMD
+  CLIMAIN --> VOICECMD
   CLIMAIN --> SCANCMD
   CLIMAIN --> RUNJOBCMD
 
@@ -40,6 +42,16 @@ health probes, bounded restart"]
   TRAY -->|spawns, owns subtree :T kill/T restart| WEBAPPPROC["webapp process :8445"]
   TRAY -->|spawns DETACHED, re-adopts on start\nexcluded from tray reclaim sweep| HOSTPROC["session-host process :8446"]
   TRAY -->|optional| TUNNEL["cloudflared tunnel"]
+  TRAY -->|"spawns only while voice_connector.enabled\nchild of the tray, restarts with it\n(app/tray/voice_connector.py)"| VOICEPROC["voice connector process :8454"]
+  TUNNEL -->|"voice hostname, behind Cloudflare Access"| VOICEPROC
+
+  subgraph voiceconnector["app/webapp/voice_connector/ — MCP, loopback-only, :8454"]
+    VOICESERVER["server.py\nAccessGate: Cf-Access-Jwt-Assertion check on every request\none MCP endpoint per vendor: /claude /grok /chatgpt /gemini"]
+    VOICELOGIC["src/voice_connector/\nconfig, access token check, tool replies, call log"]
+  end
+  VOICECMD --> VOICESERVER
+  VOICEPROC --> VOICESERVER
+  VOICESERVER --> VOICELOGIC
 
   subgraph webapp["app/webapp/ — FastAPI, :8445"]
     WSERVER["server.py\nlifespan, static mount, asset hashing"]

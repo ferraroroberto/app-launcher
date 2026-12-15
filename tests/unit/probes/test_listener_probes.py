@@ -21,7 +21,7 @@ def on(monkeypatch):
         machine = Machine(platform, *procs)
         monkeypatch.setattr(diagnostics, "psutil", machine)
         monkeypatch.setattr(diagnostics, "scan_listeners", machine.scan_listeners, raising=False)
-        monkeypatch.setattr(diagnostics, "_psutil_ppid", lambda pid: None)
+        monkeypatch.setattr(diagnostics, "_ppid_lookup", lambda: lambda pid: None)
         return machine
 
     return install
