@@ -48,16 +48,10 @@ from src.launching.model_catalog import (
     migrate_renamed_models,
     with_visible_defaults,
 )
-from src.restart_window import (
-    DEFAULT_END,
-    DEFAULT_START,
-    validate_window,
-)
+from src.restart_window import DEFAULT_END, DEFAULT_START, validate_window
 from src.usage.providers import DEFAULT_USAGE_PROVIDERS
-from src.webapp_settings.chief_timings import (
-    CHIEF_TIMINGS,
-    check_chief_timings,
-)
+from src.webapp_settings.chief_admission import CHIEF_ADMISSION
+from src.webapp_settings.chief_timings import CHIEF_TIMINGS, check_whole_numbers
 from src.webapp_settings.chief_triggers import DEFAULT_LABEL_NAME, check_chief_triggers
 from src.webapp_settings.loaders import load_field, retention_problem
 from src.webapp_settings.migrations import migrate_legacy_keys
@@ -362,11 +356,14 @@ class WebappConfig:
     # a mailbox event, or a free slot beside queued work, has waited this long,
     # so a missed doorbell never strands it (app.webapp.chief_fallback).
     chief_fallback_minutes: int = 30
-    # The chief's tunable timings; defaults and ranges: src.webapp_settings.chief_timings.
+    # The chief's timings and admission limits; defaults and ranges: src.webapp_settings.
     chief_rering_seconds: int = CHIEF_TIMINGS["chief_rering_seconds"].default
     chief_reoffer_minutes: int = CHIEF_TIMINGS["chief_reoffer_minutes"].default
     chief_hold_minutes: int = CHIEF_TIMINGS["chief_hold_minutes"].default
     chief_stall_minutes: int = CHIEF_TIMINGS["chief_stall_minutes"].default
+    admission_heavy_max: int = CHIEF_ADMISSION["admission_heavy_max"].default
+    admission_cpu_max_pct: int = CHIEF_ADMISSION["admission_cpu_max_pct"].default
+    admission_free_mem_min_gb: int = CHIEF_ADMISSION["admission_free_mem_min_gb"].default
     # Queue drain for unattended audit issues. On by default: the chief
     # adds them to its plan and dispatches into a free worker slot.
     # Settings > Chief turns it off; readers take auto_drain from the
@@ -886,7 +883,7 @@ def _validate(cfg: WebappConfig) -> None:
     check_dictation_auto_stop(cfg.dictation_auto_stop_seconds)
     check_mirror_browser(cfg.mirror_browser)
     check_photo_compression(cfg.photo_compression)
-    check_chief_timings(cfg)
+    check_whole_numbers(cfg, {**CHIEF_TIMINGS, **CHIEF_ADMISSION})
     check_chief_triggers(cfg)
     threshold = cfg.chief_auto_compact_threshold
     if threshold != 0 and not (

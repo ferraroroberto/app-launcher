@@ -72,6 +72,7 @@ from src.webapp_config import (
     WebappConfig,
     update_webapp_config,
 )
+from src.webapp_settings.chief_admission import CHIEF_ADMISSION, chief_admission_payload
 from src.webapp_settings.chief_timings import CHIEF_TIMINGS, chief_timings_payload
 from src.webapp_settings.chief_triggers import checked_schedules, chief_triggers_config
 
@@ -179,6 +180,7 @@ async def get_config(request: Request) -> Dict[str, Any]:
         "chief_doorbell": cfg.chief_doorbell,
         "chief_fallback_minutes": cfg.chief_fallback_minutes,
         **chief_timings_payload(cfg),
+        **chief_admission_payload(cfg),
         **_chief_automations_payload(cfg),
         # The Grok Bot on/off switch; on by default.
         "grokbot_enabled": cfg.grokbot_enabled,
@@ -483,6 +485,7 @@ _PATCH_KEYS = frozenset({
     "chief_doorbell",
     "chief_fallback_minutes",
     *CHIEF_TIMINGS,
+    *CHIEF_ADMISSION,
     "chief_auto_drain",
     "chief_job_failures",
     "chief_ci_failures",
@@ -586,7 +589,8 @@ def _refuse_mistyped_scalars(patch: Dict[str, Any]) -> None:
     and the chief's minutes and seconds) or a switch that is not a real boolean:
     either is a client bug."""
     whole_numbers = {"large_upload_max_mb": "MB", "chief_fallback_minutes": "minutes",
-                     **{name: spec.unit for name, spec in CHIEF_TIMINGS.items()}}
+                     **{name: spec.unit for name, spec in CHIEF_TIMINGS.items()},
+                     **{name: spec.unit for name, spec in CHIEF_ADMISSION.items()}}
     for key, unit in whole_numbers.items():
         value = patch.get(key)
         if key in patch and (isinstance(value, bool) or not isinstance(value, int)):

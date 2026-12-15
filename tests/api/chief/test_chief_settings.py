@@ -70,6 +70,11 @@ TODAY_TIMINGS = {
     "chief_hold_minutes": 10, "chief_stall_minutes": 45,
 }
 
+# fleet-config's admission defaults; an absent key there means these (fleet-config#2593).
+TODAY_ADMISSION = {
+    "admission_heavy_max": 3, "admission_cpu_max_pct": 75, "admission_free_mem_min_gb": 4,
+}
+
 
 class TestChiefSettings:
 
@@ -89,6 +94,7 @@ class TestChiefSettings:
             "chief_autopilot": "off",
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
+            **TODAY_ADMISSION,
             **TRIGGERS_OFF,
         }
 
@@ -174,18 +180,22 @@ class TestChiefSettings:
             "chief_autopilot": "off",
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
+            **TODAY_ADMISSION,
             **TRIGGERS_OFF,
         }
 
     @pytest.mark.parametrize(("key", "low", "high"), [
         ("chief_rering_seconds", 30, 600), ("chief_reoffer_minutes", 10, 120),
         ("chief_hold_minutes", 5, 60), ("chief_stall_minutes", 15, 240),
+        ("admission_heavy_max", 1, 20), ("admission_cpu_max_pct", 10, 100),
+        ("admission_free_mem_min_gb", 1, 256),
     ])
-    def test_timings_are_stored_in_range_and_returned(
+    def test_numbers_are_stored_in_range_and_returned(
         self, webapp_client, _bypass_gate, key, low, high,
     ):
-        """Settings > Chief > Timings (#2619): each edge saves, persists and
-        reaches the chief's block; anything else is a 400 that changes nothing."""
+        """Settings > Chief > Timings (#2619) and Admission: each edge saves,
+        persists and reaches the chief's block under the key fleet-config
+        reads; anything else is a 400 that changes nothing."""
         client, app, _ = webapp_client
         for good in (low, high):
             assert client.post("/api/config", json={key: good}).status_code == 200

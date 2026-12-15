@@ -33,6 +33,7 @@ from tests.e2e.fixtures.ui import (
     open_settings,
     open_settings_sheet,
 )
+from tests.e2e.fixtures.waits import wait_until
 
 pytestmark = pytest.mark.smoke
 
@@ -201,6 +202,32 @@ def _assert_chief_explainer_expands_links_and_follows_a_save(page: Page) -> None
     close_settings_sheets(page)
 
 
+def _assert_admission_limits_show_and_save(page: Page, cfg: dict) -> None:
+    """Settings > Chief > Admission: the three limits show the saved values
+    beside the heavy line, and a change saves under fleet-config's key."""
+    posted: list = []
+
+    def _config(route):
+        if route.request.method != "POST":
+            route.continue_()
+            return
+        posted.append(route.request.post_data_json)
+        route.fulfill(content_type="application/json", body=json.dumps({"ok": True}))
+
+    page.route("**/api/config", _config)
+    open_settings_sheet(page, "chiefSheet")
+    for field, key in (("#admissionHeavyMax", "admission_heavy_max"),
+                       ("#admissionCpuMaxPct", "admission_cpu_max_pct"),
+                       ("#admissionFreeMemMinGb", "admission_free_mem_min_gb")):
+        expect(page.locator(field)).to_have_value(str(cfg[key]))
+    expect(page.locator("#admissionWeightHelp")).to_contain_text("Heavy: work in a repo")
+    cpu = page.locator("#admissionCpuMaxPct")
+    cpu.fill("60")
+    cpu.blur()
+    wait_until(page, lambda: {"admission_cpu_max_pct": 60} in posted, "the CPU limit save")
+    close_settings_sheets(page)
+
+
 def _route_password(page: Page) -> list:
     """Answer ``/api/security/password`` from memory (the route itself, set then
     sign in, is ``tests/api/webapp/test_webapp_api_security_password.py``). The
@@ -299,6 +326,7 @@ def test_every_sheet_opens_and_closes(authed_page: Page, base_url: str, auth_tok
     expect(authed_page.locator("#paneSettings")).to_be_visible()
 
     _assert_chief_explainer_expands_links_and_follows_a_save(authed_page)
+    _assert_admission_limits_show_and_save(authed_page, cfg)
     _assert_password_is_set_from_the_security_group(authed_page, posted)
 
 

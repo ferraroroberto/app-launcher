@@ -19,6 +19,7 @@ from app.webapp import chief_fallback as fb
 from app.webapp.chief_doorbell import CLAIM_STALE_MS, Observation, SkipLog
 from app.webapp.chief_fallback import Facts, Fallback
 from src.chief import startable
+from src.webapp_settings.chief_admission import CHIEF_ADMISSION
 
 NOW_MS = 1_800_000_000_000
 MIN = 60.0
@@ -36,6 +37,7 @@ def _cfg(tmp_path: Path, minutes: int = 30, **kw) -> SimpleNamespace:
         chief_inbox_dir=str(tmp_path / "inbox"), chief_plan_file=str(tmp_path / "plan.json"),
         chief_managed_file=str(tmp_path / "managed.json"), session_host_port=1,
         fleet_config_dir=str(tmp_path / "fleet"),
+        **{name: spec.default for name, spec in CHIEF_ADMISSION.items()},
     )
     return SimpleNamespace(**{**base, **kw})
 

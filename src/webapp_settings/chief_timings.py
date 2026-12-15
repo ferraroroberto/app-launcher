@@ -9,7 +9,7 @@ values live; the hold and stall values are read by fleet-config's chief.
 
 from __future__ import annotations
 
-from typing import Dict, NamedTuple
+from typing import Dict, Mapping, NamedTuple
 
 
 class ChiefTiming(NamedTuple):
@@ -31,13 +31,13 @@ CHIEF_TIMINGS: Dict[str, ChiefTiming] = {
 }
 
 
-def check_chief_timings(cfg: object) -> None:
-    """Raise ValueError unless every chief timing is a whole number in its range.
+def check_whole_numbers(cfg: object, specs: Mapping[str, ChiefTiming]) -> None:
+    """Raise ValueError unless each setting in ``specs`` is a whole number in its range.
 
     The type test is exact: a JSON ``true`` is an int in Python, and no
     Settings field sends one.
     """
-    for name, spec in CHIEF_TIMINGS.items():
+    for name, spec in specs.items():
         value = getattr(cfg, name)
         if type(value) is not int or not spec.minimum <= value <= spec.maximum:
             raise ValueError(
