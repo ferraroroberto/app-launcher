@@ -220,7 +220,7 @@ def _assert_admission_limits_show_and_save(page: Page, cfg: dict) -> None:
                        ("#admissionCpuMaxPct", "admission_cpu_max_pct"),
                        ("#admissionFreeMemMinGb", "admission_free_mem_min_gb")):
         expect(page.locator(field)).to_have_value(str(cfg[key]))
-    expect(page.locator("#admissionWeightHelp")).to_contain_text("What counts as heavy")
+    expect(page.locator("#admissionWeightHelp")).to_contain_text("Heavy: work in a repo")
     cpu = page.locator("#admissionCpuMaxPct")
     cpu.fill("60")
     cpu.blur()
