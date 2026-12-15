@@ -62,6 +62,7 @@ The tray icon menu has:
 |---|---|---|
 | webapp code, static assets, `config/config.json` | `tray.bat --restart` | Reclaims `:8445`, keeps the `:8446` sessions; confirm `/api/version`'s `git_sha` ([procedure](docs/restart-and-liveness.md)) |
 | a session-host path (`CLAUDE.md`'s `## session-host`) | `.venv\Scripts\python.exe -m src.launching.ps_script scripts\restart-session-host.ps1 -Confirm` | Operator only: it ends every live terminal. The build line's restart sheet runs the same script and shows the live session count first ([run-troubleshooting](docs/run-troubleshooting.md)) |
+| the voice connector's code or its `voice_connector` config block | `tray.bat --restart` | The connector is a child of the tray and restarts with it; it runs only while `enabled` is true ([voice connector](docs/voice-connector.md)) |
 | HTTP/2 misbehaving (fallback) | set `"server": "uvicorn"` in `config/config.json`'s `webapp`, then `tray.bat --restart` | The HTTP/1.1 server the webapp ran on before; same TLS, proxy trust and auth. Delete the key and restart to go back to HTTP/2 |
 
 
@@ -246,6 +247,7 @@ The **Prevent lock** switch in **Settings** (off by default) keeps the PC from l
 - Tailscale already gates network access; the bearer token + password add a second factor in case a tailnet device is compromised.
 - **The interactive terminal is gated harder than the rest of the app.** It is Tailscale-only (refused over the Cloudflare tunnel) and, when WebAuthn is configured, requires a platform passkey on an enrolled device. The enrolled-device whitelist (`config/webauthn_devices.json`) is yours to maintain; every terminal action is audited. See [Interactive terminal](#interactive-terminal-from-the-phone).
 - The session-host binds `127.0.0.1` only — the PTYs are never directly reachable; the webapp is the sole way in.
+- The voice connector, off by default, binds `127.0.0.1` too; its public hostname sits behind Cloudflare Access, and it checks Access's signed token on every request itself ([docs/voice-connector.md](docs/voice-connector.md)).
 - The launcher only ever runs bats from the registered list (id is checked against `config/apps.json`) or `claude` in a registered project_dir — it can't be coerced into running an arbitrary path.
 - The smart-kill endpoint accepts any port in range but only acts on PIDs LISTENing on that port — a port no one is using is a no-op.
 - Local TLS is the Tailscale LE cert, issued for the ts.net name only. Cloudflare terminates public TLS at the edge; the tunnel handshake to the webapp uses `noTLSVerify: true` because the origin cert doesn't cover the public hostname.
@@ -323,6 +325,7 @@ The gate also runs a static ratchet (new duplicate blocks and unused imports fai
 | [docs/documents.md](docs/documents.md) | Settings › Documents: the fleet's repo documents, grouped in sections, rendered live, Mermaid included |
 | [docs/remote-power-guard.md](docs/remote-power-guard.md) | Settings › Hide shut down remotely: no power options over Remote Desktop |
 | [docs/lid-keep-awake.md](docs/lid-keep-awake.md) | Settings › Awake with lid closed: the power plan's lid close action |
+| [docs/voice-connector.md](docs/voice-connector.md) | The voice connector: an MCP server a vendor's voice mode calls, behind Cloudflare Access, off by default |
 | [docs/prevent-lock.md](docs/prevent-lock.md) | Settings › Prevent lock: a 1 px pointer nudge and a keep-awake request |
 | [docs/install.md](docs/install.md) | Install, update, migrate, uninstall |
 | [docs/start-here.md](docs/start-here.md) | Install and first run as numbered steps, with an agent block |
