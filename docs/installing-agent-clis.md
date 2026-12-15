@@ -63,6 +63,26 @@ self-updates in the background thereafter. Verify with `agy --version`.
 > restart — they are deliberately orphaned out of the tray's process tree so
 > the `taskkill /T` teardown can't reach them.
 
+### Antigravity Remote Control
+
+Every agy session the launcher starts carries `--remote-control`, so it joins
+agy's Remote Control web console and prints a link the launcher uses for
+**Copy link** and the snapshot. agy only connects once the owner has done this
+one-time setup; the launcher never does any of it:
+
+- [ ] Sign in: `agy login` with the Google account Remote Control should use.
+- [ ] Optionally install the headless daemon: `agy remote-control start`
+      ([docs](https://antigravity.google/docs/remote-control/?tab=cli#install-remote-control-headless-daemon)).
+      A launched session's own link does not need it: on agy 1.5.30 the link
+      printed while `agy remote-control status` said `not registered`.
+- [ ] Switch **Remote Control** on in agy's settings.
+- [ ] Check: start an agy session from the Coding tab; it prints
+      `Remote control on for this session.` and an
+      `https://antigravity.google.com/r/<id>` link, and appears in the web console.
+
+Until then agy still launches; the session simply has no remote link, and the
+launcher says why.
+
 ## Installing the GitHub Copilot CLI
 
 The Coding tab can also launch the **GitHub Copilot CLI** (`copilot`) — GitHub's

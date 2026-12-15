@@ -37,6 +37,7 @@ from typing import Optional
 from app.tray import registered_trays, tailscale
 from app.tray.self_heal import RestartBudget, SelfHealer, should_heal_webapp
 from app.tray.single_instance import SingleInstance
+from app.tray.voice_connector import VoiceConnectorProcess
 from app.tray.watchdog import (
     DEFAULT_FAILURES_TO_ALERT,
     HealthWatchdog,
@@ -226,6 +227,7 @@ class TrayApp:
         self.tunnel_hostname = read_tunnel_hostname(TUNNEL_CONFIG_PATH)
         self.tunnel_proc: Optional[subprocess.Popen] = None
         self.starter_exc: Optional[Exception] = None
+        self.voice_connector = VoiceConnectorProcess()
 
         # Health watchdog: a wedged uvicorn still LISTENs, so
         # only a real /healthz round-trip can tell "up" from "hung". A
@@ -348,6 +350,10 @@ class TrayApp:
             msg = f"{error} — session-host on :{port} may still be running"
             logger.warning(f"⚠️  {msg}")
             _notify("Session host stop failed", msg)
+
+    def _start_voice_connector(self) -> None:
+        # The tray has no console: the outcome, "off" included, goes to its durable log.
+        _wd_log(self.voice_connector.start())
 
     # -- webapp lifecycle ----------------------------------------------------
 
@@ -671,6 +677,7 @@ class TrayApp:
         logger.info("👋 Tray quit requested")
         self.watchdog_stop.set()
         self._stop_tunnel()
+        self.voice_connector.stop()
         self._stop_session_host()
         try:
             self.manager.stop()
@@ -691,6 +698,7 @@ class TrayApp:
 
         threading.Thread(target=self._start_session_host, daemon=True).start()
         threading.Thread(target=self._start, daemon=True).start()
+        threading.Thread(target=self._start_voice_connector, daemon=True).start()
         for watchdog in (self.watchdog, self.session_host_watchdog):
             threading.Thread(
                 target=watchdog.run, args=(self.watchdog_stop,), daemon=True

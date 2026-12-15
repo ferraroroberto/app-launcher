@@ -6,8 +6,8 @@ app-launcher/
 ├── setup.bat                  # install or update this PC; runs src/installer.py (docs/install.md)
 │
 ├── app/
-│   ├── cli/                   # argparse dispatcher: tray | webapp | scan | session-host
-│   ├── tray/                  # pystray icon — owns webapp + cloudflared + session-host
+│   ├── cli/                   # argparse dispatcher: tray | webapp | scan | session-host | voice-connector
+│   ├── tray/                  # pystray icon — owns webapp + cloudflared + session-host (+ the voice connector while it is on)
 │   └── webapp/
 │       ├── server.py          # FastAPI routes + Tailscale gating + WS proxy
 │       ├── manager.py         # adopt-or-spawn webapp lifecycle
@@ -21,6 +21,8 @@ app-launcher/
 │       ├── supervisor.py      # the lifespan loop that probes each moving part of a session and flags it (src/supervisor/)
 │       ├── session_host/      # loopback PTY host on :8446 — owns every claude ConPTY; a second HTTP
 │       │                      #   surface with its own server.py, so the webapp mounts nothing from it
+│       ├── voice_connector/   # the voice connector's MCP listener, loopback only, off by default; every request
+│       │                      #   passes the Cloudflare Access token check first (docs/voice-connector.md)
 │       ├── routers/           # split API routers (config, sessions, life_os, board, …)
 │       └── static/            # SPA shell + PWA manifest + icons + vendored xterm.js
 │           ├── views/         # each view's markup (panes, dialogs, overlays), spliced into index.html when served
@@ -88,6 +90,7 @@ app-launcher/
 │   ├── git_upstream/           # ahead/behind against origin, the fetch ledger, Sync all's guarded fast-forward, ref_memo.py (a ref answer kept until the ref files change)
 │   ├── notifications.py        # notify_on_failure dispatch
 │   ├── notify/                 # vendored provider package behind notifications.py (Telegram, …)
+│   ├── voice_connector/        # the voice connector's logic: config block, Access token check, tool replies, call log
 │   ├── web_push/               # web push: VAPID keys and encryption (crypto.py), devices, switches, quiet hours, delivery (__init__.py)
 │   ├── usage_log.py            # vendored: local view/tap log router + SQLite store
 │   ├── self_restart.py         # vendored: /api/restart routes, the detached restart runner and its run record

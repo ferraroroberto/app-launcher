@@ -7,13 +7,17 @@ icon        = "🚀"
 port        = ":8445"
 description = "<b>Where I live</b> — phone-first hub: Coding · Apps · Jobs · Life OS · Board."
 shape       = "webapp-tray"
+# The voice connector's loopback listener, off unless config/webapp_config.json
+# switches it on (docs/voice-connector.md).
+chips       = ["voice connector :8454 (off by default)"]
 # Contracts with the rest of the fleet (schema: fleet-config architecture/README.md).
 interfaces = [
   { name = "jobs", kind = "http", doc = "docs/jobs-tab.md" },
   { name = "board", kind = "http", doc = "docs/board.md" },
   { name = "sessions", kind = "http", doc = "docs/session-view.md" },
+  { name = "voice-connector", kind = "http", doc = "docs/voice-connector.md" },
 ]
-owns       = ["launcher webapp", "agent sessions", "job scheduling", "Board"]
+owns       = ["launcher webapp", "agent sessions", "job scheduling", "Board", "voice connector"]
 not_owns   = ["LLM routing", "agent config and skills", "app code it launches"]
 depends_on = ["local-llm-hub", "voice-transcriber", "photo-ocr", "task-os", "life-os", "fleet-config", "automation", "content-management"]
 
@@ -437,6 +441,9 @@ allow_refs = [
   # sibling voice-transcriber and photo-ocr apps, the session-host this repo
   # spawns, task-os, and the Chrome DevTools port the iPhone debugging doc uses.
   ":8000", ":8443", ":8444", ":8446", ":8448", ":9221",
+  # The voice connector's sample port, named in its setup steps; it listens
+  # only while switched on, so a tree check never finds it.
+  ":8454",
   # `:12` is the example line reference in a file chip's description, not a port.
   ":12",
   # Another repo's files, named as pointers (fleet-config's chief skill, life-os's

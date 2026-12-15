@@ -52,7 +52,12 @@ from playwright.sync_api import Browser, Page, expect
 from tests.e2e._layout_lint import lint_layout
 from tests.e2e.fixtures.env import autoboot_enabled
 from tests.e2e.fixtures.routes import fulfill_edited_json
-from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, wait_until
+from tests.e2e.fixtures.waits import (
+    DEFAULT_TIMEOUT_MS,
+    OVERLAY_OPEN_MS,
+    flush_requests,
+    wait_until,
+)
 from tests.e2e.terminal._refit_legs import (
     leg_mirror_keeps_the_last_row_in_view,
     leg_terminal_grows_back_after_the_keyboard,
@@ -110,8 +115,10 @@ class _BarStubs:
         self.agent: Optional[str] = None
         self.switch: Optional[dict] = None
         self.title: Optional[str] = None
-        # The (model, switch) the last sessions read was answered with.
+        # The (model, switch) the last sessions read was answered with, and
+        # how many reads have been answered.
         self.served: Optional[tuple] = None
+        self.reads = 0
         page.route(re.compile(r".*/api/claude-code/sessions/[^/]+/context$"), self._context)
         page.route(re.compile(r".*/api/claude-code/sessions$"), self._sessions)
 
@@ -131,15 +138,32 @@ class _BarStubs:
                 if self.title:
                     sess["manual_title"] = self.title
             self.served = (self.model, self.switch)
+            self.reads += 1
 
         fulfill_edited_json(route, edit)
 
 
-def _open_by_row(page: Page, base_url: str, sid: str) -> None:
+def _open_by_row(
+    page: Page, base_url: str, sid: str, stubs: Optional[_BarStubs] = None
+) -> None:
+    """With ``stubs``, the row opens only once a live sessions read has served them.
+
+    The list first paints the rows this device last saved, which only the
+    list's own reads update, and the open view keeps the row it opened with
+    until its own poll's first read, a full poll later. A row opened from the
+    saved list can predate the stubs a leg just set.
+    """
     # The session-list row tap is the phone path: the ?terminal= deep link
     # would classify this loopback open as a PC mirror window (#241) and hide
     # parts of the bar, undercounting the row's real phone width.
+    if stubs is not None:
+        flush_requests(page)  # a read the last page sent is counted before the reload
+        reads = stubs.reads
     page.goto(base_url, wait_until="domcontentloaded")
+    if stubs is not None:
+        wait_until(page, lambda: stubs.reads > reads, "a live sessions read after the reload",
+                   timeout_ms=DEFAULT_TIMEOUT_MS)
+        flush_requests(page)  # and the page has taken it in
     page.locator(
         f'#sessionsList li.session-item[data-session-id="{sid}"] .session-open'
     ).click()
@@ -391,7 +415,7 @@ def _leg_model_chip_switches_through_the_picker(
     expect(chip).to_have_text("Opus")
     assert [p["model"] for p in posted] == ["sonnet"] and posted[0]["key"]
     # A reload mid-switch shows the same state, from the row alone.
-    _open_by_row(page, base_url, sid)
+    _open_by_row(page, base_url, sid, stubs)
     expect(chip).to_have_attribute("data-switch", "switching")
     expect(chip).to_have_text("Opus")
     # The agent reports it: the chip takes the model and the mark goes.
@@ -408,7 +432,7 @@ def _leg_model_chip_switches_through_the_picker(
     expect(chip).to_have_attribute("data-switch", "unconfirmed")
     expect(chip).to_have_text("Sonnet")
     expect(page.locator("#toast")).to_contain_text("not confirmed")
-    _open_by_row(page, base_url, sid)  # the same after a reload
+    _open_by_row(page, base_url, sid, stubs)  # the same after a reload
     expect(chip).to_have_attribute("data-switch", "unconfirmed")
     expect(chip).to_have_attribute("title", re.compile("didn't report the switch to Fable"))
 
@@ -422,7 +446,7 @@ def _leg_model_chip_switches_through_the_picker(
     expect(page.locator("#toast")).to_contain_text("Claude is working")
 
     stubs.model, stubs.agent = "Opus", "pi"
-    _open_by_row(page, base_url, sid)
+    _open_by_row(page, base_url, sid, stubs)
     expect(chip).to_have_attribute("aria-disabled", "true")
     chip.dispatch_event("click")  # a tap still lands; Playwright refuses aria-disabled
     expect(page.locator("#toast")).to_contain_text("can't switch model")

@@ -71,6 +71,28 @@ def test_a_refused_macos_command_line_keeps_the_row_and_claims_nothing(on):
     assert channel_health.server_states(["main"], rows) == {"main": None}
 
 
+def test_a_snapshot_reads_parents_only_from_a_server_up_to_its_claude(on, monkeypatch):
+    """#3124: Windows psutil snapshots the whole machine per ``ppid()``, so
+    reading every row's parent cost minutes on a busy box. Only the links
+    from a Bun server up to its Claude process are read."""
+    asked = []
+    real = Proc.ppid
+
+    def counting(self):
+        asked.append(self.pid)
+        return real(self)
+
+    monkeypatch.setattr(Proc, "ppid", counting)
+    others = [Proc(pid, name_="svchost.exe", ppid_=4) for pid in range(20, 60)]
+    claude = Proc(10, name_="claude.exe", ppid_=5, cmdline_=["claude", "--settings", _SETTINGS["win32"]])
+    shell = Proc(11, name_="cmd.exe", ppid_=10)
+    server = Proc(12, name_="bun.exe", ppid_=11)
+    on(channel_health, WINDOWS, *others, claude, shell, server)
+    rows = channel_health.snapshot()
+    assert channel_health.server_states(["main"], rows) == {"main": True}
+    assert sorted(asked) == [11, 12]
+
+
 # -------------------------------------------------------- process_restart
 
 _HEALTH = {"verdict": "act", "fix": "Restart wavelink.exe"}
@@ -104,6 +126,28 @@ def test_no_other_platforms_process_is_restartable(on, platform, name, exe):
 def test_windows_keeps_the_exited_parents_pid_so_the_child_is_found(on):
     on(app_runtime, WINDOWS, Proc(10, name_="Python.exe", ppid_=7, create_time_=100.0))
     assert app_runtime.find_child_process(7, "python.exe", created_after=100.0) == 10
+
+
+def test_age_and_parent_are_read_only_of_processes_matching_by_name(on, monkeypatch):
+    """#3123: Windows psutil snapshots the whole machine per ``ppid()``, and
+    per ``create_time()`` of a process it may not open, so reading them of
+    every process took minutes on a busy box and hung ``spawn_bat``. Only the
+    name matches pay for the age, and only one of the right age for the parent."""
+    asked = {"ppid": [], "create_time": []}
+    for attr in asked:
+        real = getattr(Proc, attr)
+
+        def counting(self, _attr=attr, _real=real):
+            asked[_attr].append(self.pid)
+            return _real(self)
+
+        monkeypatch.setattr(Proc, attr, counting)
+    others = [Proc(pid, name_="svchost.exe", create_time_=100.0) for pid in range(20, 60)]
+    older = Proc(11, name_="cmd.exe", ppid_=7, create_time_=10.0)
+    child = Proc(12, name_="cmd.exe", ppid_=7, create_time_=100.0)
+    on(app_runtime, WINDOWS, *others, older, child)
+    assert app_runtime.find_child_process(7, "cmd.exe", created_after=100.0) == 12
+    assert asked == {"ppid": [12], "create_time": [11, 12]}
 
 
 @pytest.mark.parametrize("platform", (MACOS, LINUX), ids=("darwin", "linux"))

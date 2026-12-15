@@ -309,7 +309,7 @@ class TestAntigravityPresets:
             "agent": "antigravity", "model": "antigravity:gemini-4-neon", "effort": "xhigh",
         })
         assert resp.status_code == 200, resp.text
-        assert spawn_args["flags"] == "--model gemini-4-neon --effort xhigh"
+        assert spawn_args["flags"] == "--remote-control --model gemini-4-neon --effort xhigh"
 
 
 class TestAntigravityLaunch:
@@ -326,7 +326,7 @@ class TestAntigravityLaunch:
             "agent": "antigravity", "model": "antigravity:gemini-4-neon",
         })
         assert resp.status_code == 200, resp.text
-        assert spawn_args["flags"] == "--model gemini-4-neon"
+        assert spawn_args["flags"] == "--remote-control --model gemini-4-neon"
 
     @pytest.mark.parametrize("body", [
         {"model": "antigravity:no-such-model"},

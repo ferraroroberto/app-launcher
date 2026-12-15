@@ -729,7 +729,7 @@ class TestAntigravityDispatch:
         assert resp.status_code == 200 and resp.json()["effort"] == "xhigh"
         assert _spawn["agent"] == "antigravity"
         assert _spawn["flags"].startswith(
-            "--model gemini-4-neon --effort xhigh --dangerously-skip-permissions")
+            "--remote-control --model gemini-4-neon --effort xhigh --dangerously-skip-permissions")
         assert _spawn["flags"].endswith('-i "/issue-start 5"')
 
     def test_an_unknown_model_or_effort_is_a_400_and_spawns_nothing(self, _bypass_gate, _spawn, _agy):

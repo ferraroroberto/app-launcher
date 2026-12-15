@@ -186,8 +186,8 @@ class TestClaudeCodeDiscovery:
         )
         assert resp.status_code == 200
         assert spawn_args["agent"] == "antigravity"
-        # All-default config → Antigravity launches bare.
-        assert spawn_args["flags"] == ""
+        # All-default config → Antigravity launches with only remote control.
+        assert spawn_args["flags"] == "--remote-control"
         assert resp.json()["agent"] == "antigravity"
 
     def test_launch_antigravity_honours_config_toggles(

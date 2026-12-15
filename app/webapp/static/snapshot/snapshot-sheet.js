@@ -12,13 +12,13 @@ import { setAsyncState } from '../async-state.js';
 import { saveFile } from '../dom-utils.js';
 import { formatBytes } from '../shared/format.js';
 import { isChiefSession } from '../shared/session-kinds.js';
-import { projectFolder, providerWebUrl, sessionTitle } from '../sessions.js';
+import { projectFolder, providerLinkNote, providerWebUrl, sessionTitle } from '../sessions.js';
 import { automaticDefault } from '../chat/automatic-fold.js';
 import { snapshotFileName } from './snapshot-model.js';
 import { buildSnapshotHtml } from './snapshot-page.js';
 import { SnapshotCancelled, readConversation } from './snapshot-read.js';
 
-const WEB_NAMES = { claude: 'claude.ai', copilot: 'GitHub Copilot' };
+const WEB_NAMES = { claude: 'claude.ai', copilot: 'GitHub Copilot', antigravity: 'Antigravity' };
 
 // Bumped by every open and close, so a build the reader left lands nowhere.
 let run = 0;
@@ -61,8 +61,10 @@ function describe(row, entries, taken) {
 }
 
 // What the file is missing, said in the file and in the sheet alike.
-function gaps(read) {
+function gaps(read, row) {
   const notes = [];
+  const linkNote = providerLinkNote(row);
+  if (linkNote) notes.push(linkNote + '.');
   if (read.cutMessages) {
     notes.push(read.cutMessages + (read.cutMessages === 1 ? ' long message is' : ' long messages are') + ' cut short.');
   }
@@ -99,7 +101,7 @@ async function build() {
     }
     const taken = new Date();
     const meta = describe(row, read.entries, taken);
-    const notes = gaps(read);
+    const notes = gaps(read, row);
     const html = buildSnapshotHtml({
       meta: meta, notes: notes, entries: read.entries, toolErrors: read.toolErrors,
       agent: meta.agent,
