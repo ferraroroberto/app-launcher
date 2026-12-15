@@ -111,11 +111,18 @@ async def _antigravity_catalog() -> List[Dict[str, Any]]:
     return catalog_payload(await run_on(OUTBOUND, agy_models.antigravity_specs))
 
 
+async def _board_dispatch_models() -> Dict[str, List[Dict[str, Any]]]:
+    """Models only the Board dispatch picker adds to the shared catalog's
+    choices; a provider is empty while its CLI is not on this host, which is
+    looked up off the event loop like Antigravity's."""
+    grok_installed = await run_on(OUTBOUND, is_installed, "grok")
+    return {"grok": catalog_payload(GROK_DISPATCH_MODEL_SPECS) if grok_installed else []}
+
+
 @router.get("/api/config")
 async def get_config(request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
     agy_catalog = await _antigravity_catalog()
-    grok_installed = await run_on(OUTBOUND, is_installed, "grok")
     return {
         "host": cfg.host,
         "port": cfg.port,
@@ -190,11 +197,7 @@ async def get_config(request: Request) -> Dict[str, Any]:
             # Read from `agy models`; empty while agy is not installed or its list could not be read.
             "antigravity": agy_catalog,
         },
-        # Models only the Board dispatch picker adds to the shared catalog's
-        # choices; a provider is empty while its CLI is not on this host.
-        "board_dispatch_models": {
-            "grok": catalog_payload(GROK_DISPATCH_MODEL_SPECS) if grok_installed else [],
-        },
+        "board_dispatch_models": await _board_dispatch_models(),
         "auth_password_set": password.is_configured(legacy=cfg.auth_password),
         # Boot-autostart toggle: live-queried, not stored in
         # webapp_config.json — the Startup-folder wrapper bat's presence
