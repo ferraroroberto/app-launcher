@@ -1,18 +1,18 @@
-# UX surface map: the single source for docs/ux-surface-map.md.
+# UX surface map: the single source. `python scripts/ux_surface_map.py` writes it as a readable page.
 #
 # Every screen, drill-in, menu, sheet, dialog, popover, Settings row, state, gesture and key a person can
 # reach in app-launcher, one entry per surface. The convention is project-scaffolding's docs/ux-surface-map.md.
-# Edit this file, never the generated page; then run `python scripts/ux_surface_map.py`.
+# Edit this file, never the generated page, which is git-ignored and never committed.
 #
 # A change that adds, removes, renames or reshapes a user-visible surface updates its entry here in the same
-# change, adds or removes the matching `data-surface` attribute in the code, and regenerates the page.
+# change, and adds or removes the matching `data-surface` attribute in the code.
 
 app: app-launcher
 
 notes: |
   The checklist of everything a person can see and do in app-launcher: every tab, card, drill-in, menu, sheet, dialog, gesture and key, with how it is reached and what is on it.
 
-  **Keeping it true.** A change that adds, removes, renames or reshapes a user-visible surface updates its entry in this file in the same PR, adds or removes the matching `data-surface` attribute, and regenerates the page with `python scripts/ux_surface_map.py`. `scripts/ux_surface_ratchet.py` holds the markup, the JS and this file together and fails a page that is not what the file generates.
+  **Keeping it true.** A change that adds, removes, renames or reshapes a user-visible surface updates its entry in this file in the same PR, and adds or removes the matching `data-surface` attribute. `scripts/ux_surface_ratchet.py` holds the markup, the JS and this file together and fails a map that does not render; `python scripts/ux_surface_map.py` writes the readable page locally.
 
   **Ids.** `<area>.<surface>`, lowercase words joined by `.` or `-`, the same form the e2e `surface(page, "<id>")` hook takes. An id never changes when a title is reworded. The vendored row menu builds its own element, so its call sites stamp the id on what `attach` returns; the vendored sign-in sheet and update banner stamp their own fixed ids.
 
