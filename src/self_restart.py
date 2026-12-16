@@ -45,7 +45,10 @@ the checkout stands (up to date, behind, ahead, diverged, dirty, on another
 branch, or unknown with the reason); ``POST /api/restart/pull`` fast-forwards a
 clean checkout that is only behind; a live file the range stops tracking is
 copied aside, the merge runs, and the copy is put back and named in the
-answer. The same check also runs once on a background
+answer. Every answer but ``pulled`` carries ``recovery``, the next step for its
+cause; where the app could not finish the pull, that step is the same pull
+from a terminal (``python -m src.self_update pull`` in the app's folder),
+which keeps live files aside just the same. The same check also runs once on a background
 thread when the app starts (a startup handler on the router, so never at
 import and never blocking boot), and ``GET /api/restart/startup-check`` serves
 its cached result. A mounted sub-app or a disabled lifespan never runs that
@@ -75,7 +78,9 @@ Wiring (in the app, not here):
 Vendor-verbatim: adopters copy this file byte-identical into their own
 ``src/`` (manifest key ``self_restart``). It imports nothing from the app or
 from ``src.runtime_data``: the status folder is a call-site argument. The
-runner is ``python -m src.self_restart run <spec>``. Stdlib-only at import;
+runner is ``python -m src.self_restart run <spec>``; the terminal pull is
+``python -m src.self_update pull`` (the update half lives in
+``src/self_update.py``, manifest key ``self_update``). Stdlib-only at import;
 FastAPI is imported only inside :func:`restart_router`.
 """
 
@@ -88,10 +93,8 @@ import json
 import logging
 import os
 import re
-import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 import time
 import uuid
@@ -101,6 +104,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Literal, Optional, Union
 from urllib.parse import urlsplit
+
+from src.self_update import FETCH_TIMEOUT_S, MERGE_TIMEOUT_S, inspect_update, pull_update, run_git
 
 if TYPE_CHECKING:
     from fastapi import APIRouter
@@ -290,245 +295,12 @@ def run_spec(spec_path: Path) -> str:
             out.write(f"restart recipe could not start: {exc}\n")
     # The commit the restarted app should be serving, read now rather than
     # remembered from a pull: the checkout can move by any other route.
-    head = _git(Path(spec["root"]), "rev-parse", "--short", "HEAD")
+    head = run_git(Path(spec["root"]), "rev-parse", "--short", "HEAD")
     if not head.ok:
         logger.warning("⚠️ restart %s: could not read the checkout's commit: %s", restart_id, head.reason)
     store.finish(restart_id, state, exit_code, {"head": head.out if head.ok else None})
     logger.info("ℹ️ restart %s (%s) ended: %s exit=%s", restart_id, spec.get("target"), state, exit_code)
     return state
-
-
-#: Where a check stands. ``unknown`` means a git step failed or timed out: it
-#: is never read as ``up-to-date``. Only ``behind`` offers a pull.
-UpdateState = Literal["up-to-date", "behind", "ahead", "diverged", "dirty", "wrong-branch", "unknown"]
-#: A fetch crosses the network; every other git step is local.
-_FETCH_TIMEOUT_S = 30
-_GIT_TIMEOUT_S = 10
-_MERGE_TIMEOUT_S = 60
-#: Enough subjects to say what a pull brings without flooding a phone screen.
-_MAX_SUBJECTS = 20
-
-
-@dataclass(frozen=True)
-class _GitResult:
-    ok: bool
-    out: str
-    reason: str
-    #: The exit code; ``None`` when git did not run to an exit.
-    code: Optional[int] = None
-
-
-def _git(root: Path, *args: str, timeout: float = _GIT_TIMEOUT_S) -> _GitResult:
-    """One git call: no optional locks, no prompt, no console, bounded.
-
-    ``GIT_OPTIONAL_LOCKS=0`` keeps a read from leaving an index lock behind;
-    ``GIT_TERMINAL_PROMPT=0`` makes a fetch that needs credentials fail rather
-    than wait for a prompt nobody can answer.
-    """
-    env = dict(os.environ, GIT_OPTIONAL_LOCKS="0", GIT_TERMINAL_PROMPT="0", GCM_INTERACTIVE="never")
-    try:
-        done = subprocess.run(
-            ["git", "-C", str(root), *args], stdin=subprocess.DEVNULL, capture_output=True,
-            text=True, encoding="utf-8", errors="replace", timeout=timeout, env=env,
-            creationflags=_NO_WINDOW, check=False,
-        )
-    except subprocess.TimeoutExpired:
-        return _GitResult(False, "", f"git {args[0]} did not finish within {timeout:g}s")
-    except OSError as exc:
-        return _GitResult(False, "", f"git could not start: {exc}")
-    if done.returncode != 0:
-        lines = [line.strip() for line in (done.stderr or done.stdout).splitlines() if line.strip()]
-        detail = lines[-1] if lines else f"exit {done.returncode}"
-        return _GitResult(False, done.stdout, f"git {args[0]} failed: {detail}", done.returncode)
-    return _GitResult(True, done.stdout.strip(), "", 0)
-
-
-def default_branch(root: Path) -> str:
-    """The remote's default branch from ``origin/HEAD``, else ``main``."""
-    head = _git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD")
-    if head.ok and head.out.startswith("origin/"):
-        return head.out[len("origin/"):]
-    return "main"
-
-
-def _counts(root: Path, remote: str) -> Union[tuple[int, int], _GitResult]:
-    """``(behind, ahead)`` of HEAD against ``remote``, or the failed git result."""
-    counts = _git(root, "rev-list", "--left-right", "--count", f"HEAD...{remote}")
-    if not counts.ok:
-        return counts
-    try:
-        ahead, behind = (int(part) for part in counts.out.split())
-    except ValueError:
-        return _GitResult(False, counts.out, f"unexpected rev-list answer: {counts.out!r}")
-    return behind, ahead
-
-
-def inspect_update(root: Path, *, fetch: bool) -> dict[str, Any]:
-    """Where the checkout stands against its remote default branch.
-
-    ``fetch`` refreshes the remote branch first; the pull re-inspects without
-    it, so it acts on exactly what the user was shown. Every failed git step
-    answers ``unknown`` with its reason.
-    """
-    branch_name = default_branch(root)
-    remote = f"origin/{branch_name}"
-    base: dict[str, Any] = {"branch": branch_name, "behind": 0, "ahead": 0, "subjects": []}
-
-    def unknown(result: _GitResult) -> dict[str, Any]:
-        return dict(base, state="unknown", reason=result.reason)
-
-    if fetch:
-        fetched = _git(root, "fetch", "--quiet", "origin", branch_name, timeout=_FETCH_TIMEOUT_S)
-        if not fetched.ok:
-            return unknown(fetched)
-    current = _git(root, "rev-parse", "--abbrev-ref", "HEAD")
-    if not current.ok:
-        return unknown(current)
-    counts = _counts(root, remote)
-    if isinstance(counts, _GitResult):
-        return unknown(counts)
-    status = _git(root, "status", "--porcelain", "--untracked-files=no")
-    if not status.ok:
-        return unknown(status)
-    behind, ahead = counts
-    base.update(behind=behind, ahead=ahead, current=current.out)
-    if behind:
-        log = _git(root, "log", "--format=%s", f"-n{_MAX_SUBJECTS}", f"HEAD..{remote}")
-        if not log.ok:
-            return unknown(log)
-        base["subjects"] = log.out.splitlines()
-    # Untracked files do not count: a live config is untracked on purpose,
-    # and git itself refuses a merge that would overwrite one.
-    if current.out != branch_name:
-        state: UpdateState = "wrong-branch"
-    elif status.out:
-        state = "dirty"
-    elif behind and ahead:
-        state = "diverged"
-    elif ahead:
-        state = "ahead"
-    elif behind:
-        state = "behind"
-    else:
-        state = "up-to-date"
-    return dict(base, state=state)
-
-
-def _untracked_live_paths(root: Path, remote: str) -> Union[list[str], _GitResult]:
-    """Paths the range removes that exist on disk and the target's ignore rules ignore.
-
-    A merge that untracks a machine-local file deletes the live copy even
-    though the file is ignored afterwards, so the pull keeps a copy of each of
-    these and puts it back. The target's root ``.gitignore`` is checked on top
-    of the current rules.
-    """
-    # quotePath off: a non-ASCII name prints as itself, not as a quoted octal escape.
-    removed = _git(root, "-c", "core.quotePath=false", "diff", "--name-status", "-M", "--diff-filter=DR",
-                   f"HEAD..{remote}")
-    if not removed.ok:
-        return removed
-    paths = [line.split("\t")[1] for line in removed.out.splitlines() if "\t" in line]
-    on_disk = [path for path in paths if (root / path).is_file()]
-    if not on_disk:
-        return []
-    target_ignore = _git(root, "show", f"{remote}:.gitignore")
-    with tempfile.TemporaryDirectory() as scratch:
-        rules = Path(scratch) / "target.gitignore"
-        # runtime-write-exempt: a throwaway file in the system temp folder
-        rules.write_text(target_ignore.out if target_ignore.ok else "", encoding="utf-8")
-        live: list[str] = []
-        for path in on_disk:
-            check = _git(
-                root, "-c", f"core.excludesFile={rules.as_posix()}", "check-ignore", "-q", "--no-index", "--", path,
-            )
-            # check-ignore answers 0 for ignored, 1 for not ignored; anything else is unknown.
-            if check.ok:
-                live.append(path)
-            elif check.code != 1:
-                return check
-    return live
-
-
-def _copy_file(source: Path, dest: Path) -> None:
-    """Copy one live file, bytes and timestamps: aside before the merge, back after it."""
-    # runtime-write-exempt: the temp stash, or the live file's own place in the checkout
-    dest.parent.mkdir(parents=True, exist_ok=True)
-    # runtime-write-exempt: the temp stash, or the live file's own place in the checkout
-    shutil.copy2(source, dest)
-
-
-def _restore_kept(root: Path, stash: Path, paths: list[str]) -> tuple[list[str], list[str]]:
-    """``(restored, kept_aside)``: each kept path the merge removed, put back or not."""
-    restored: list[str] = []
-    kept_aside: list[str] = []
-    for path in paths:
-        target = root / path
-        if target.exists():
-            continue  # the merge kept or re-added it: nothing was lost
-        try:
-            _copy_file(stash / path, target)
-        except OSError as exc:
-            logger.warning("⚠️ update could not put back %s: %s", path, exc)
-            kept_aside.append(path)
-        else:
-            restored.append(path)
-    return restored, kept_aside
-
-
-def pull_update(root: Path, restart_running: bool = False) -> dict[str, Any]:
-    """Fast-forward to the fetched remote default branch, or say why not.
-
-    Answers ``pulled`` (with the new short SHA, and ``restored``: the live
-    files the range stops tracking, kept and put back), ``refused`` (nothing
-    was changed), ``failed`` (git refused the merge itself, reported as is) or
-    ``kept-aside`` (the merge landed but a live file it untracked could not be
-    put back; its copy stays in ``stash``).
-    """
-    def refused(reason: str, **extra: Any) -> dict[str, Any]:
-        return dict(extra, state="refused", reason=reason)
-
-    if restart_running:
-        return refused("a restart is running")
-    check = inspect_update(root, fetch=False)
-    if check["state"] != "behind":
-        return refused(f"the checkout is {check['state']}", check=check)
-    lock = _git(root, "rev-parse", "--git-path", "index.lock")
-    if not lock.ok:
-        return refused(lock.reason, check=check)
-    if (root / lock.out).exists():
-        return refused("git's index is locked by another process; nothing was changed", check=check)
-    remote = f"origin/{check['branch']}"
-    live = _untracked_live_paths(root, remote)
-    if isinstance(live, _GitResult):
-        return refused(f"could not tell whether the pull removes a live file: {live.reason}", check=check)
-    stash: Optional[Path] = None
-    if live:
-        stash = Path(tempfile.mkdtemp(prefix="self-restart-keep-"))
-        for path in live:
-            try:
-                _copy_file(root / path, stash / path)
-            except OSError as exc:
-                shutil.rmtree(stash, ignore_errors=True)
-                return refused(f"could not keep a copy of {path}, which the pull stops tracking: {exc}; "
-                               "nothing was changed", check=check)
-    merged = _git(root, "merge", "--ff-only", "--quiet", remote, timeout=_MERGE_TIMEOUT_S)
-    # Runs after a failed merge too: a file missing for any reason goes back.
-    restored, kept_aside = _restore_kept(root, stash, live) if stash else ([], [])
-    if stash and not kept_aside:
-        shutil.rmtree(stash, ignore_errors=True)
-    sha = _git(root, "rev-parse", "--short", "HEAD")
-    if kept_aside:
-        reason = f"could not put back {', '.join(kept_aside)}; a copy is kept in {stash}"
-        logger.warning("⚠️ update pull: %s", reason)
-        return {"state": "kept-aside", "reason": reason, "sha": sha.out if sha.ok else None,
-                "restored": restored, "kept_aside": kept_aside, "stash": str(stash)}
-    if not merged.ok:
-        logger.warning("⚠️ update pull failed: %s", merged.reason)
-        return {"state": "failed", "reason": merged.reason}
-    logger.info("ℹ️ update pulled %s commit(s) onto %s", check["behind"], check["branch"])
-    for path in restored:
-        logger.info("ℹ️ update kept %s, which the pull stops tracking", path)
-    return {"state": "pulled", "sha": sha.out if sha.ok else None, "pulled": check["behind"], "restored": restored}
 
 
 class AutoUpdateSetting:
@@ -564,7 +336,7 @@ class AutoUpdateSetting:
 
 #: How long the startup check waits for a tapped check or pull to finish
 #: before it reads ``unknown``: a fetch is 30 s and a merge 60 s at most.
-_STARTUP_LOCK_WAIT_S = _FETCH_TIMEOUT_S + _MERGE_TIMEOUT_S
+_STARTUP_LOCK_WAIT_S = FETCH_TIMEOUT_S + MERGE_TIMEOUT_S
 
 
 class StartupCheck:

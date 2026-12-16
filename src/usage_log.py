@@ -101,6 +101,7 @@ import json
 import logging
 import re
 import sqlite3
+import threading
 from collections import defaultdict
 from collections.abc import Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -165,6 +166,10 @@ CREATE INDEX IF NOT EXISTS events_ts ON events (ts);
 """
 #: Columns added after the first release, created in place on an older file.
 _ADDED_COLUMNS = (("country", "TEXT"), ("visitor", "TEXT"), ("ip", "TEXT"))
+#: One connection at a time prepares a file. SQLite refuses the switch to WAL
+#: on a new file at once, without waiting out the busy timeout, and two writers
+#: can both find a column missing: either way a batch would be dropped.
+_SETUP_LOCK = threading.Lock()
 #: Visitors in the window also seen on another UTC day, earlier history included
 #: (mirrors ``RETURNING_SQL`` in ``src/usage_log_worker.js``).
 _RETURNING_SQL = (
@@ -294,13 +299,20 @@ class UsageLog:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         # runtime-write-exempt: db_path comes from runtime_db_path in the caller
         conn = sqlite3.connect(self.db_path, timeout=1.0)
-        conn.execute("PRAGMA journal_mode=WAL")
-        conn.execute("PRAGMA synchronous=NORMAL")
-        conn.executescript(_SCHEMA)
-        have = {row[1] for row in conn.execute("PRAGMA table_info(events)")}
-        for name, kind in _ADDED_COLUMNS:
-            if name not in have:
-                conn.execute(f"ALTER TABLE events ADD COLUMN {name} {kind}")
+        try:
+            with _SETUP_LOCK:
+                conn.execute("PRAGMA journal_mode=WAL")
+                conn.execute("PRAGMA synchronous=NORMAL")
+                conn.executescript(_SCHEMA)
+                have = {row[1] for row in conn.execute("PRAGMA table_info(events)")}
+                for name, kind in _ADDED_COLUMNS:
+                    if name not in have:
+                        # security-exempt: name and kind come from the constant _ADDED_COLUMNS, and SQLite takes
+                        # no parameter for an identifier.
+                        conn.execute(f"ALTER TABLE events ADD COLUMN {name} {kind}")
+        except BaseException:
+            conn.close()
+            raise
         return conn
 
     def record(self, batch: Batch, *, now: Optional[datetime] = None) -> int:
@@ -386,6 +398,7 @@ def summarize(
     since = format_ts(end - timedelta(days=days))
     where = "FROM events WHERE ts >= ?"
     params = (since,)
+    # security-exempt: the interpolated text is a literal WHERE clause; every value is bound through params.
     totals = conn.execute(
         f"SELECT COUNT(*), COUNT(DISTINCT session_id), MIN(ts), MAX(ts) {where}", params
     ).fetchone()
@@ -444,6 +457,7 @@ def _site_counts(conn: sqlite3.Connection, where: str, params: Sequence[object])
         " GROUP BY country ORDER BY COUNT(DISTINCT session_id) DESC, country",
         params,
     )
+    # security-exempt: the interpolated text is a literal WHERE clause; every value is bound through params.
     visitors = conn.execute(
         f"SELECT COUNT(DISTINCT visitor) {where} AND visitor IS NOT NULL", params
     ).fetchone()[0]

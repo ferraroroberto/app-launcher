@@ -1,11 +1,12 @@
 """Ratchet on the UX surface map: every `data-surface` id in the code has a map entry, and back.
 
 A web app's `docs/ux-surfaces.yaml` lists every surface a person can reach,
-one entry per stable id, and generates the readable `docs/ux-surface-map.md`;
-the code marks each surface root with the same id as `data-surface="<id>"`.
-This stage reads the app's HTML and JS and the map, counts each rule's hits per
-file against a committed baseline, and fails only when a count rises. Existing
-debt never blocks work, but it cannot grow.
+one entry per stable id; the code marks each surface root with the same id as
+`data-surface="<id>"`. This stage reads the app's HTML and JS and the map,
+counts each rule's hits per file against a committed baseline, and fails only
+when a count rises. Existing debt never blocks work, but it cannot grow. It
+also renders the map on every run, so a map the page cannot be generated from
+fails; the page itself is a build output that is never committed.
 
 The rules (docs/ux-surface-ratchet.md quotes the convention each one holds):
 
@@ -23,8 +24,10 @@ The rules (docs/ux-surface-ratchet.md quotes the convention each one holds):
   * `duplicate-surface` -- an id declared on more than one element in the
     code, or listed by more than one map entry (every site is a hit);
   * `dangling-link` -- a map entry's `links` `to:` id that no entry lists;
-  * `stale-generated` -- the committed page is not what `ux_surface_map.py`
-    generates from the map (line endings aside), or it is missing.
+  * `committed-page` -- git tracks the generated page, or would add it (it is
+    not ignored). Never baselined: it fails when the change adds or edits the
+    page (diffed from the merge base with `origin/main`), and is listed without
+    failing while the change leaves it alone.
 
 A single hit keeps its exception with a `<rule>-exempt: <reason>` comment (`//`
 in JS, `<!-- -->` in HTML, `#` in the map) on its own line or in the comment
@@ -36,16 +39,17 @@ Opt-in, per adopter, in its own `.fleet.toml`:
     enabled  = true
     baseline = ".ratchets/ux-surface.json"            # default
     map      = "docs/ux-surfaces.yaml"                         # default: the source
-    page     = "docs/ux-surface-map.md"                        # default: generated from it
+    page     = "docs/ux-surface-map.md"                        # default: the build output, git-ignored
     rules    = ["unmarked-surface", "invalid-surface-id", "unmapped-surface", "stale-entry", "duplicate-surface",
-                "dangling-link", "stale-generated"]             # default: all
+                "dangling-link", "committed-page"]              # default: all
     paths    = ["app/webapp/static/**", "app/webapp/templates/**"]  # default
     exclude  = ["app/webapp/static/vendor/**"]                 # globs; never scanned
 
 Exit codes: 0 pass or not enabled; 1 a count rose, the map or the baseline is
 missing or invalid, or a mode was refused; 2 bad configuration, baseline or arguments; 3
 NOT CONFIRMED (`git` unusable, a file that cannot be read or decoded, a JS file
-whose strings, comments or braces do not close) -- the gate fails on it. Modes:
+whose strings, comments or braces do not close, a committed page with no merge
+base to tell whether the change touches it) -- the gate fails on it. Modes:
 `check`, `--init`, `--update-baseline` (shrink only),
 `--update-baseline --allow-additions` (shows in review).
 
@@ -105,9 +109,11 @@ DEFAULT_PATHS = ("app/webapp/static/**", "app/webapp/templates/**")
 #: Always excluded, whatever the adopter's own `exclude` adds; a minified file is third-party output.
 BUILTIN_EXCLUDES = ("**/node_modules/**", "**/.venv/**", "**/venv/**", "**/*.min.js")
 GIT_TIMEOUT_S = 120
+#: The ref a change is measured from when deciding whether it touches a committed page.
+BASE_REF = "origin/main"
 
 RULES = ("unmarked-surface", "invalid-surface-id", "unmapped-surface", "stale-entry", "duplicate-surface",
-         "dangling-link", "stale-generated")
+         "dangling-link", "committed-page")
 ATTR = "data-surface"
 #: The e2e capture hook's name form (tests/e2e/_surface.py), so one id names a surface in the map, the
 #: markup and the `surface(page, ...)` capture.
@@ -491,18 +497,6 @@ def read_map(smap_obj: Any, path: str) -> tuple[list[Site], list[Hit]]:
     return sites, hits
 
 
-def generated_hit(smap_obj: Any, cfg: Config, page_text: str | None) -> Hit | None:
-    """The `stale-generated` hit when the committed page is missing or not what the map generates."""
-    if page_text is None:
-        return Hit(cfg.page, 1, "stale-generated",
-                   f"the page is missing -- run `python scripts/ux_surface_map.py` to generate it from {cfg.map}")
-    line = smap.first_difference(smap.render(smap_obj, cfg.map), page_text)
-    if not line:
-        return None
-    return Hit(cfg.page, line, "stale-generated", f"the page is not what {cfg.map} generates from here on -- "
-               "edit the map, never the page, and run `python scripts/ux_surface_map.py`")
-
-
 # ----------------------------------------------------------------- matching
 
 def cross_check(code: list[Site], entries: list[Site], rules: tuple[str, ...],
@@ -557,6 +551,27 @@ def tracked_files(root: Path) -> list[str]:
     return sorted(p for p in proc.stdout.decode("utf-8", "replace").split("\0") if p)
 
 
+def page_touched(root: Path, page: str) -> bool | None:
+    """Does the change add or edit `page`? None when there is no merge base to measure it from."""
+    others = _git(root, ["ls-files", "--others", "--exclude-standard", "--", page])
+    if others.returncode != 0:
+        return None
+    if others.stdout.strip():
+        return True
+    base = _git(root, ["merge-base", "HEAD", BASE_REF])
+    if base.returncode != 0:
+        return None
+    changed = _git(root, ["diff", "--name-only", base.stdout.decode("ascii", "replace").strip(), "--", page])
+    return bool(changed.stdout.strip()) if changed.returncode == 0 else None
+
+
+def committed_page(root: Path, cfg: Config) -> tuple[bool, bool | None]:
+    """(git tracks the page or would add it; does the change touch it, None when unknown)."""
+    if "committed-page" not in cfg.rules or cfg.page not in tracked_files(root) or not (root / cfg.page).is_file():
+        return False, False
+    return True, page_touched(root, cfg.page)
+
+
 def _read_text(root: Path, path: str) -> str | None:
     """A file's text, None when it is tracked but deleted in the working tree."""
     try:
@@ -570,7 +585,7 @@ def _read_text(root: Path, path: str) -> str | None:
 
 
 def scan_tree(root: Path, cfg: Config, vendored: tuple[str, ...], map_text: str) -> dict[str, list[Hit]]:
-    """Every rule's hits across the in-scope HTML/JS files, the map and its page, exempt markers applied, by file.
+    """Every baselined rule's hits across the in-scope HTML/JS files and the map, exempt markers applied, by file.
 
     Raises `smap.MapError` when the map is outside the YAML subset or the schema.
     """
@@ -589,8 +604,8 @@ def scan_tree(root: Path, cfg: Config, vendored: tuple[str, ...], map_text: str)
             if text is not None:
                 from_vendored += scan_code(text, path, ())[1]  # ids only: no rule applies to a vendored copy
     loaded = smap.load(map_text, cfg.map)
+    smap.render(loaded, cfg.map)  # output discarded: no page is committed, so this is the proof one can be built
     entries, map_hits = read_map(loaded, cfg.map)
-    stale_page = generated_hit(loaded, cfg, _read_text(root, cfg.page))
     map_lines = map_text.splitlines()
     texts: dict[str, list[str]] = {}
     for h in [*map_hits, *cross_check(code, entries, cfg.rules, tuple(from_vendored))]:
@@ -603,8 +618,6 @@ def scan_tree(root: Path, cfg: Config, vendored: tuple[str, ...], map_text: str)
             exempt = scan.is_exempt(h.rule, lines, h.line, h.line)
         if not exempt:
             hits.append(h)
-    if stale_page is not None and "stale-generated" in cfg.rules:
-        hits.append(stale_page)
     found: dict[str, list[Hit]] = defaultdict(list)
     for h in sorted(hits, key=lambda h: (h.path, h.line, h.rule)):
         found[h.path].append(h)
@@ -688,14 +701,35 @@ def _report_added(added: Counts, found: dict[str, list[Hit]], baseline: Counts) 
                     print(f"    {path}:{h.line}: [{rule}] {h.message}")
 
 
-def _check(cfg: Config, found: dict[str, list[Hit]], current: Counts, baseline: Counts) -> int:
+def _report_page(cfg: Config, present: bool, touched: bool | None) -> int:
+    """Say that the generated page is committed, and what that does to the run."""
+    if not present:
+        return EXIT_PASS
+    fix = f"`git rm --cached {cfg.page}` and add it to .gitignore; `python scripts/ux_surface_map.py` writes it locally"
+    if touched:
+        print(f"ux surface ratchet: {cfg.page}: [committed-page] the change adds or edits the generated page, "
+              f"which is never committed -- {fix}")
+        return EXIT_RISE
+    if touched is None:
+        print(f"ux surface ratchet: NOT CONFIRMED: {cfg.page}: [committed-page] no merge base with {BASE_REF} to "
+              f"tell whether the change touches it -- fetch it, or {fix}")
+        return EXIT_NOT_CONFIRMED
+    print(f"ux surface ratchet: {cfg.page}: [committed-page] -- listed, not failing, while the change leaves it "
+          f"alone: {fix}")
+    return EXIT_PASS
+
+
+def _check(cfg: Config, found: dict[str, list[Hit]], current: Counts, baseline: Counts, page: int) -> int:
+    """The counted rules' verdict; `page` is `_report_page`'s, which a PASS line must not contradict."""
     added, gone = diff(current, baseline)
     if added:
         _report_added(added, found, baseline)
-        print(f"  Give each surface root a constant {ATTR} id and one entry in {cfg.map}, then regenerate "
-              f"{cfg.page} (docs/ux-surface-map.md; the rules: docs/ux-surface-ratchet.md); remove an entry with its surface. A hit that must stay carries "
+        print(f"  Give each surface root a constant {ATTR} id and one entry in {cfg.map} (docs/ux-surface-map.md; "
+              "the rules: docs/ux-surface-ratchet.md); remove an entry with its surface. A hit that must stay carries "
               "`<rule>-exempt: <reason>`; or (reviewed) raise the baseline with `--update-baseline --allow-additions`.")
         return EXIT_RISE
+    if page:
+        return page
     print(f"ux surface ratchet: PASS ({_total(current)} baselined hit(s) in {len(current)} file(s), none new; "
           f"rules: {', '.join(cfg.rules)})")
     if gone:
@@ -752,6 +786,7 @@ def run(root: Path, *, init: bool, update: bool, allow_additions: bool) -> int:
                   "docs/templates/ux-surfaces.yaml from project-scaffolding and fill it (docs/ux-surface-map.md)")
             return EXIT_RISE
         found = scan_tree(root, cfg, vendored, map_text)
+        page = committed_page(root, cfg)
     except smap.MapError as exc:
         print(f"ux surface ratchet: FAIL: the surface map is invalid: {exc}")
         print("  (fix the map: docs/ux-surface-map.md lists the schema, scripts/ux_surface_map.py the YAML subset)")
@@ -767,7 +802,7 @@ def run(root: Path, *, init: bool, update: bool, allow_additions: bool) -> int:
         print(f"ux surface ratchet: wrote {cfg.baseline} with {_total(current)} hit(s) in {len(current)} file(s)")
         return EXIT_PASS
     if not update:
-        return _check(cfg, found, current, baseline)
+        return _check(cfg, found, current, baseline, _report_page(cfg, *page))
     added, gone = diff(current, baseline)
     if added and not allow_additions:
         _report_added(added, found, baseline)

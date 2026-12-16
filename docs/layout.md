@@ -94,6 +94,7 @@ app-launcher/
 │   ├── web_push/               # web push: VAPID keys and encryption (crypto.py), devices, switches, quiet hours, delivery (__init__.py)
 │   ├── usage_log.py            # vendored: local view/tap log router + SQLite store
 │   ├── self_restart.py         # vendored: /api/restart routes, the detached restart runner and its run record
+│   ├── self_update.py          # vendored: the update half (inspect, pull) the restart routes call
 │   ├── auth/                   # credentials beyond the main token: api_tokens.py (job-scoped tokens), the delegate token,
 │   │                           #   webauthn_gate.py (passkey enrollment / assertion + terminal tokens)
 │   ├── middleware/             # the webapp's auth gate: trust.py (loopback/tailnet), credentials, routes (guard table), terminal_gate, bearer, unreadable_config (refusal)

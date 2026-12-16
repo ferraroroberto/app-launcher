@@ -80,15 +80,16 @@ recorder = { src = "app/webapp/static/_vendored/recorder", sha = "11e600bb00b2b0
 # src/build_info.py is declared below: it is the scaffold's copy, and the
 # app-side extras live in src/git_utils.py.
 browser_sweep = { src = "tests/e2e/_browser_sweep.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "tests/e2e/_browser_sweep.py" }
-geometry = { src = "tests/e2e/_geometry.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "tests/e2e/_geometry.py" }
+geometry = { src = "tests/e2e/_geometry.py", sha = "652795c20771a9d2eb91c4285eac404a53ca1830", dest = "tests/e2e/_geometry.py" }
 runtime_data = { src = "src/runtime_data.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "src/runtime_data.py" }
 compression = { src = "src/compression.py", sha = "d930466848d17d47261261c490c4e9c1cce9399e", dest = "src/compression.py" }
 classify_e2e = { src = "scripts/classify_e2e.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "scripts/classify_e2e.py" }
 icon-button = { src = "app/webapp/static/_vendored/icon-button", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "app/webapp/static/_vendored/icon-button" }
 notify = { src = "src/notify", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "src/notify" }
-usage-log = { src = "app/webapp/static/_vendored/usage-log", sha = "78635aa74a92b9622326cb53992e0634fbaf6246", dest = "app/webapp/static/_vendored/usage-log" }
-usage_log = { src = "src/usage_log.py", sha = "78635aa74a92b9622326cb53992e0634fbaf6246", dest = "src/usage_log.py" }
-self_restart = { src = "src/self_restart.py", sha = "dcfcefa36c39a0359e33561f8cd55c18f2dfa734", dest = "src/self_restart.py" }
+usage-log = { src = "app/webapp/static/_vendored/usage-log", sha = "652795c20771a9d2eb91c4285eac404a53ca1830", dest = "app/webapp/static/_vendored/usage-log" }
+usage_log = { src = "src/usage_log.py", sha = "652795c20771a9d2eb91c4285eac404a53ca1830", dest = "src/usage_log.py" }
+self_restart = { src = "src/self_restart.py", sha = "652795c20771a9d2eb91c4285eac404a53ca1830", dest = "src/self_restart.py" }
+self_update = { src = "src/self_update.py", sha = "652795c20771a9d2eb91c4285eac404a53ca1830", dest = "src/self_update.py" }
 surface_capture = { src = "tests/e2e/_surface.py", sha = "c52594aa8229d12e99c71e7553bb392eae65ec15", dest = "tests/e2e/_surface.py" }
 comment_ratchet = { src = "scripts/ratchets/comment_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/comment_ratchet.py" }
 static_ratchet = { src = "scripts/ratchets/static_ratchet.py", sha = "6573b1b06ac219ba66ced2717c878cf1c342cbb3", dest = "scripts/static_ratchet.py" }
@@ -111,8 +112,8 @@ paced_browser = { src = "tests/e2e/_paced_browser.py", sha = "f911e1c5adc679fee1
 runtime_write_ratchet = { src = "scripts/ratchets/runtime_write_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/runtime_write_ratchet.py" }
 usage_track_ratchet = { src = "scripts/ratchets/usage_track_ratchet.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/usage_track_ratchet.py" }
 usage_track_scan = { src = "scripts/usage_track_scan.py", sha = "7c49213a6df844dc30987037913ba54e09de35d9", dest = "scripts/usage_track_scan.py" }
-ux_surface_ratchet = { src = "scripts/ratchets/ux_surface_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/ux_surface_ratchet.py" }
-ux_surface_map = { src = "scripts/ratchets/ux_surface_map.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/ux_surface_map.py" }
+ux_surface_ratchet = { src = "scripts/ratchets/ux_surface_ratchet.py", sha = "652795c20771a9d2eb91c4285eac404a53ca1830", dest = "scripts/ux_surface_ratchet.py" }
+ux_surface_map = { src = "scripts/ratchets/ux_surface_map.py", sha = "652795c20771a9d2eb91c4285eac404a53ca1830", dest = "scripts/ux_surface_map.py" }
 runtime_write_resolve = { src = "scripts/runtime_write_resolve.py", sha = "7c49213a6df844dc30987037913ba54e09de35d9", dest = "scripts/runtime_write_resolve.py" }
 rec-wave = { src = "app/webapp/static/_vendored/rec-wave", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "app/webapp/static/_vendored/rec-wave" }
 mic-notice = { src = "app/webapp/static/_vendored/mic-notice", sha = "a43dfb7c90ac6b2d30b70f925bc6d5545a364e34", dest = "app/webapp/static/_vendored/mic-notice" }
@@ -174,7 +175,7 @@ start_here_ratchet_doc = { src = "docs/start-here-ratchet.md", sha = "9a69719c92
 static_ratchet_doc = { src = "docs/static-ratchet.md", sha = "6573b1b06ac219ba66ced2717c878cf1c342cbb3", dest = "docs/static-ratchet.md" }
 structure_ratchet_doc = { src = "docs/structure-ratchet.md", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "docs/structure-ratchet.md" }
 usage_track_ratchet_doc = { src = "docs/usage-track-ratchet.md", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "docs/usage-track-ratchet.md" }
-ux_surface_ratchet_doc = { src = "docs/ux-surface-ratchet.md", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "docs/ux-surface-ratchet.md" }
+ux_surface_ratchet_doc = { src = "docs/ux-surface-ratchet.md", sha = "652795c20771a9d2eb91c4285eac404a53ca1830", dest = "docs/ux-surface-ratchet.md" }
 windows_only_ratchet_doc = { src = "docs/windows-only-ratchet.md", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "docs/windows-only-ratchet.md" }
 
 # ---------------------------------------------------------------------------

@@ -4,9 +4,10 @@ A web app keeps one structured file listing every surface a person can reach
 (docs/ux-surface-map.md in project-scaffolding is the convention). This module
 reads it and renders the readable page: entries grouped by area, one Mermaid
 `flowchart` per area drawn from each surface's `links`, and a link index. The
-output is deterministic (source order, no timestamps), so a second run is
-byte-identical and the UX surface ratchet can fail a page that was edited by
-hand or not regenerated.
+page is a build output: it is git-ignored, never committed, and written when
+someone wants to read it. The UX surface ratchet renders the map on every run,
+so a map that cannot make a page fails the gate. The output is deterministic
+(source order, no timestamps), so a second run is byte-identical.
 
 The file is read by a strict YAML subset reader, not a YAML library: the
 ratchet that reads it is vendored stdlib-only into every adopter, and the
@@ -29,12 +30,12 @@ Not accepted: anchors, aliases, tags, flow mappings, multi-line plain or quoted
 scalars, `?` keys, more than one document.
 
     python scripts/ux_surface_map.py            # write the page
-    python scripts/ux_surface_map.py --check    # exit 1 when the page is not what the map generates
+    python scripts/ux_surface_map.py --check    # write nothing; exit 1 when the map does not render
 
 The paths come from `[ux_surface_ratchet]` `map` and `page` in `.fleet.toml`
-when set, else the defaults below. Exit codes: 0 written or up to date; 1 the
-map is invalid or missing, or (`--check`) the page differs; 2 bad configuration
-or arguments.
+when set, else the defaults below. Exit codes: 0 written, up to date or (with
+`--check`) renderable; 1 the map is invalid or missing; 2 bad configuration or
+arguments.
 
 Vendor-verbatim (manifest key `ux_surface_map`), stdlib-only; the UX surface
 ratchet loads it as a sibling.
@@ -639,17 +640,6 @@ def render(smap: SurfaceMap, source: str) -> str:
     return "\n".join(out) + "\n"
 
 
-def first_difference(expected: str, actual: str) -> int:
-    """The 1-based line where `actual` first departs from `expected` (line endings ignored); 0 when equal."""
-    want, have = expected.splitlines(), actual.replace("\r\n", "\n").splitlines()
-    if want == have:
-        return 0
-    for number, (a, b) in enumerate(zip(want, have, strict=False), start=1):
-        if a != b:
-            return number
-    return min(len(want), len(have)) + 1
-
-
 # -------------------------------------------------------------------- CLI
 
 def _paths(root: Path, map_arg: str | None, page_arg: str | None) -> tuple[str, str]:
@@ -672,7 +662,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", type=Path, default=REPO_ROOT, help="repo root (default: this repo)")
     parser.add_argument("--map", help=f"the map, repo-relative (default: [ux_surface_ratchet] map, else {DEFAULT_MAP})")
     parser.add_argument("--page", help=f"the page, repo-relative (default: [ux_surface_ratchet] page, else {DEFAULT_PAGE})")
-    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when the page is not current")
+    parser.add_argument("--check", action="store_true", help="write nothing; exit 1 when the map does not render")
     args = parser.parse_args(argv)
     root = args.root.resolve()
     try:
@@ -690,17 +680,12 @@ def main(argv: list[str] | None = None) -> int:
     except MapError as exc:
         print(f"ux surface map: FAIL: {exc}")
         return EXIT_FAIL
+    if args.check:
+        print(f"ux surface map: {map_path} renders")
+        return EXIT_OK
     target = root / page_path
     current = target.read_text(encoding="utf-8") if target.is_file() else ""
-    line = first_difference(page, current)
-    if args.check:
-        if line:
-            print(f"ux surface map: FAIL: {page_path} is not what {map_path} generates (line {line}) -- "
-                  "run `python scripts/ux_surface_map.py`")
-            return EXIT_FAIL
-        print(f"ux surface map: {page_path} is current")
-        return EXIT_OK
-    if line:
+    if current != page:
         # runtime-write-exempt: the folder of the repo's own generated page, named by the config
         target.parent.mkdir(parents=True, exist_ok=True)
         # runtime-write-exempt: the repo's own generated page, named by the config, never a code folder

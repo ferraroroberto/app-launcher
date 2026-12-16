@@ -116,6 +116,7 @@
 /src/schema_routes.py
 /src/security_routes.py
 /src/self_restart.py
+/src/self_update.py
 /src/usage_log.py
 /tests/e2e/_browser_sweep.py
 /tests/e2e/_geometry.py

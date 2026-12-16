@@ -265,6 +265,99 @@ def assert_no_horizontal_overflow(page: Page) -> None:
 
 
 # ---------------------------------------------------------------------------
+# Sheet clearances: scrolling body vs its pinned header and footer
+
+# Scrolls the body to each end and reads the visible children there, so the
+# measured gap is the one a person sees at that end. A child counts when it
+# draws a box: not `display: none`, not out of flow, not zero-sized. The
+# insets are taken against the body's client box, so a classic scrollbar on
+# the right never reads as uneven padding. Only block-level children are held
+# to even insets: they stretch to the content box, so a difference is a stray
+# margin, while a lone inline-level button sits left by design. The scroll
+# position is restored.
+_CLEARANCES_JS = """(body, edges) => {
+  const BLOCK = ['block', 'flex', 'grid', 'table', 'list-item', 'flow-root'];
+  const kids = () => [...body.children].filter(el => {
+    const s = getComputedStyle(el);
+    if (s.display === 'none' || s.visibility === 'hidden') return false;
+    if (s.position === 'absolute' || s.position === 'fixed') return false;
+    const r = el.getBoundingClientRect();
+    return r.width > 0 && r.height > 0;
+  });
+  const saved = body.scrollTop;
+  const out = { count: kids().length, insets: [] };
+  if (!out.count) return out;
+  body.scrollTop = 0;
+  const first = kids()[0].getBoundingClientRect();
+  out.firstTop = first.top;
+  out.headerBottom = edges.header ? edges.header.getBoundingClientRect().bottom : null;
+  const b = body.getBoundingClientRect();
+  const innerLeft = b.left + body.clientLeft;
+  const innerRight = innerLeft + body.clientWidth;
+  const bs = getComputedStyle(body);
+  out.insets.push(['the body', parseFloat(bs.paddingLeft), parseFloat(bs.paddingRight)]);
+  kids().forEach((el, i) => {
+    if (!BLOCK.includes(getComputedStyle(el).display)) return;
+    const r = el.getBoundingClientRect();
+    out.insets.push(['child #' + i, r.left - innerLeft, innerRight - r.right]);
+  });
+  body.scrollTop = body.scrollHeight;
+  const all = kids();
+  out.lastBottom = all[all.length - 1].getBoundingClientRect().bottom;
+  out.footerTop = edges.footer ? edges.footer.getBoundingClientRect().top : null;
+  body.scrollTop = saved;
+  return out;
+}"""
+
+
+def assert_clearances(
+    body: Locator,
+    *,
+    header: Locator | None,
+    footer: Locator | None,
+    min_px: float = 16.0,
+    tolerance: float = 0.5,
+) -> None:
+    """A sheet's scrolling body clears its pinned header and footer, evenly inset.
+
+    Fails when the body's first visible child (scrolled to the top) sits less
+    than *min_px* below *header*'s bottom edge, when its last visible child
+    (scrolled to the end) sits less than *min_px* above *footer*'s top edge
+    (the footer's divider), or when the body's left and right padding, or a
+    block-level child's left and right insets inside it, differ by more than
+    *tolerance*. `min_px` is the spec's
+    `--space-md` (16px per design.md); pass `None` for an edge the sheet does
+    not pin. Call it on an open sheet in both its empty and populated states:
+    the gap that goes missing is usually the one under a lone control. A body
+    with no visible child fails loud, like every check in this module.
+    """
+    edges = {
+        "header": header.element_handle() if header is not None else None,
+        "footer": footer.element_handle() if footer is not None else None,
+    }
+    m: dict[str, Any] = body.evaluate(_CLEARANCES_JS, edges)
+    if not m["count"]:
+        raise AssertionError(
+            f"no visible child in {body} — an empty body must fail loud, "
+            "not pass as clear"
+        )
+    problems: list[str] = []
+    if m["headerBottom"] is not None:
+        gap = m["firstTop"] - m["headerBottom"]
+        if gap < min_px - tolerance:
+            problems.append(f"first child sits {gap:g}px below the header (< {min_px:g}px)")
+    if m["footerTop"] is not None:
+        gap = m["footerTop"] - m["lastBottom"]
+        if gap < min_px - tolerance:
+            problems.append(f"last child sits {gap:g}px above the footer (< {min_px:g}px)")
+    for what, left, right in m["insets"]:
+        if abs(left - right) > tolerance:
+            problems.append(f"{what} is inset {left:g}px left but {right:g}px right")
+    if problems:
+        raise AssertionError(f"{body} clearance: " + "; ".join(problems))
+
+
+# ---------------------------------------------------------------------------
 # Chart.js live-config reads (config altitude, never pixels)
 
 _CHART_LOOKUP_JS_PREFIX = """selector => {
