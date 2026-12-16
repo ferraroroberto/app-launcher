@@ -18,6 +18,7 @@
 .board-verdict-head .icon { width: 16px; height: 16px; flex: none; }
 .board-verdict-head[data-tone="success"] { color: var(--success-text); }
 .board-verdict-head[data-tone="attention"] { color: var(--attention-text); }
+.board-verdict-head[data-tone="danger"] { color: var(--danger-text); }
 .board-verdict-head[data-tone="neutral"] { color: var(--muted); }
 .board-verdict-facts,
 .board-verdict-reason { margin: 0; color: var(--muted); }

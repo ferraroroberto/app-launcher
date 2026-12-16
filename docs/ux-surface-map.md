@@ -1514,6 +1514,7 @@ flowchart LR
   - empty: a line saying nothing is closed yet
   - judge ok: a check mark and the judge's one sentence
   - doubt: each doubt quoted, with Open proof, Looks fine and File a fix
+  - doubt unresolved: a doubt the lane merged over, headed Merged with open doubts in the danger colour, with the same buttons
   - not judged: the reason the judge could not run or read the report, never shown as ok
 - **Leads to:** [File a fix sheet](#boardproof-fix-sheet-file-a-fix-sheet) (File a fix)
 

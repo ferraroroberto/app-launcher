@@ -490,6 +490,23 @@ def test_looks_fine_is_remembered_and_only_on_a_doubt(webapp_client, _bypass_gat
     assert client.post("/api/board/proof/demo-app/22/accept").status_code == 404
 
 
+@pytest.mark.parametrize("record, state, merge_record", [
+    (None, "doubt", None),                                     # no lane judged it
+    (["doubt"], "doubt", None),                                # still inside the cap
+    (["doubt", "not_judged", "doubt", "doubt"], "doubt-unresolved", None),
+    (["doubt", "doubt", "doubt", "disputed"], "doubt", None),  # the lane's evidence
+    ("{", "doubt", "unknown"),
+])
+def test_a_doubt_the_lane_merged_over_is_shown_as_unresolved(store, record, state, merge_record):
+    if record is not None:
+        text = record if isinstance(record, str) else json.dumps({"rounds": [{"state": s} for s in record]})
+        (Path(store) / "demo-app" / ".proof" / "21" / "judge.json").write_text(text, encoding="utf-8")
+    proof_verdicts.put("demo-app", 21, {"state": "doubt", "doubts": ["d"]})
+    (card,) = proof_judge.annotate([_card(5, pr=21)], store)
+    assert (card["verdict"]["state"], card["verdict"].get("merge_record")) == (state, merge_record)
+    assert proof_verdicts.get("demo-app", 21)["state"] == "doubt"    # so Looks fine still answers it
+
+
 def test_looks_fine_is_a_passkey_route():
     from src import middleware
     assert middleware._terminal_guard_level("/api/board/proof/demo-app/21/accept") == "passkey"

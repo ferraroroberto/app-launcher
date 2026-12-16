@@ -37,6 +37,12 @@ OWED_STATES = frozenset({"missing", "stale", "failing", "unknown"})
 PROOF_AVAILABLE = "available"
 PROOF_MISSING = "missing"
 
+# The lane's pre-merge judge rounds, written beside the report by ``ui_proof judge``.
+JUDGE_RECORD_NAME = "judge.json"
+# fleet-config's cap (``ui_proof/judge.py``): after this many doubt rounds its
+# merge gate lets the doubt through instead of refusing.
+MAX_DOUBT_ROUNDS = 3
+
 _index_lock = threading.Lock()
 # One entry per repo's index, keyed by path: the Board reads many repos per poll.
 _index_cache: Dict[str, Tuple[Tuple[int, int], Dict[str, Any]]] = {}
@@ -103,6 +109,31 @@ def report_path(repo: str, pr: int, projects_dir: str) -> Optional[Path]:
     except OSError:
         return None
     return resolved
+
+
+def merged_over_doubt(repo: str, pr: int, projects_dir: str) -> Optional[bool]:
+    """Whether the lane's judge record ends in a doubt past its round cap (``doubt-unresolved``).
+
+    ``False`` also covers no record: no lane judged the PR before merge.
+    ``None`` is a record that is there and cannot be read.
+    """
+    report = report_path(repo, pr, projects_dir)
+    if report is None:
+        return False
+    record = report.with_name(JUDGE_RECORD_NAME)
+    if not record.is_file():
+        return False
+    try:
+        data = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        logger.warning("⚠️ proof judge record of %s#%s unreadable: %s", repo, pr, exc)
+        return None
+    rounds = data.get("rounds") if isinstance(data, dict) else None
+    if not isinstance(rounds, list):
+        logger.warning("⚠️ proof judge record of %s#%s has no rounds list", repo, pr)
+        return None
+    states = [r.get("state") for r in rounds if isinstance(r, dict)]
+    return bool(states) and states[-1] == "doubt" and states.count("doubt") >= MAX_DOUBT_ROUNDS
 
 
 def annotate(items: List[Dict[str, Any]], projects_dir: str) -> List[Dict[str, Any]]:
