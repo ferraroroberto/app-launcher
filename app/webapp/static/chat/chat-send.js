@@ -14,7 +14,7 @@ import { uploadSessionFile } from '../terminal/terminal-compose.js';
 import { openResumeCard } from './chat-resume.js';
 import { isChiefSession } from '../shared/session-kinds.js';
 import { markLooked } from '../board/journal-look.js';
-import { pickerAllowed } from './transcript-decisions.js';
+import { pickerAllowed } from './plan-panel.js';
 import {
   SENT_REFRESH_MS, chatComposer, forwardRead, hasTranscriptReader, liveAllowed, scheduleLive, view,
 } from './session-transcript.js';
