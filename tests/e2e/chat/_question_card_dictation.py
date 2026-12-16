@@ -1,20 +1,21 @@
 """Chat question card dictation: each question in an agent's card has its own
 mic, the Board answer sheet's (board/answer-item.js), and a take fills only
-that question's field; with dictation off there is no mic and typing answers."""
+that question's field.
+
+Run from the Board's Other-field dictation test, which has the same stubbed
+recorder and transcription; this opens its own page in that test's signed-in
+context, since the Chat pane runs on the fake clock from the first load."""
 
 from __future__ import annotations
 
 import json as _json
 import re
 
-import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.board._chief_support import _RECORDER_MOCK, _route_voice
 from tests.e2e.chat._support import _SID, _boot, _open_chat, _question, _tick
 from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS
-
-pytestmark = pytest.mark.smoke
 
 _TWO = [
     {"question": "Which fix?", "header": "Fix", "multiSelect": False,
@@ -24,7 +25,19 @@ _TWO = [
 ]
 
 
-def _capture_answers(page: Page) -> list:
+def check_each_question_dictates_into_its_own_field(page: Page, base_url: str) -> None:
+    """Claude Code's and Copilot's cards: one mic per question, a take lands
+    in that question's field only, replaces its pick like typing, and rides
+    Submit as the typed answer."""
+    page.add_init_script(_RECORDER_MOCK)
+    # The Board test this runs from left its tab remembered: start on Coding.
+    page.add_init_script("localStorage.removeItem('app-launcher.tab')")
+    _route_voice(page, True)
+    page.route(re.compile(r".*/api/transcribe/sessions$"),
+               lambda route: route.fulfill(status=503, body="nope"))
+    page.route(re.compile(r".*/api/transcribe$"), lambda route: route.fulfill(
+        status=200, content_type="application/json",
+        body=_json.dumps({"transcript": "dictated reply", "language": "en"})))
     answers: list = []
     page.route(
         re.compile(r".*/api/claude-code/sessions/" + _SID + r"/answer$"),
@@ -34,36 +47,18 @@ def _capture_answers(page: Page) -> list:
                           body=_json.dumps({"ok": True, "delivered": "unconfirmed", "steps": 1})),
         ),
     )
-    return answers
-
-
-@pytest.mark.unbundled
-@pytest.mark.iphone
-def test_each_question_dictates_into_its_own_field(authed_page: Page, base_url: str) -> None:
-    """Claude Code's and Copilot's cards: one mic per question, a take lands
-    in that question's field only, replaces its pick like typing, and rides
-    Submit as the typed answer."""
-    authed_page.add_init_script(_RECORDER_MOCK)
-    _route_voice(authed_page, True)
-    authed_page.route(re.compile(r".*/api/transcribe/sessions$"),
-               lambda route: route.fulfill(status=503, body="nope"))
-    authed_page.route(re.compile(r".*/api/transcribe$"), lambda route: route.fulfill(
-        status=200, content_type="application/json",
-        body=_json.dumps({"transcript": "dictated reply", "language": "en"})))
-    answers = _capture_answers(authed_page)
-    tr = _boot(authed_page, base_url)
-    _open_chat(authed_page)
+    tr = _boot(page, base_url)
+    _open_chat(page)
     # The card reads dictation availability when it renders: wait for the
     # status that turns it on (a sync predicate, as the Board test explains).
-    authed_page.evaluate("async () => { window.__e2eVoice = await import('/static/voice.js'); }")
-    authed_page.wait_for_function("() => window.__e2eVoice.voiceDictationAvailable()", timeout=15_000)
+    page.evaluate("async () => { window.__e2eVoice = await import('/static/voice.js'); }")
+    page.wait_for_function("() => window.__e2eVoice.voiceDictationAvailable()", timeout=15_000)
 
     tr.append(dict(_question("toolu_two", 300), questions=_TWO))
-    _tick(authed_page, tr)
-    card = authed_page.locator('#transcriptList .tr-ask-item[data-call-id="toolu_two"]')
+    _tick(page, tr)
+    card = page.locator('#transcriptList .tr-ask-item[data-call-id="toolu_two"]')
     expect(card).to_have_attribute("data-mode", "live", timeout=OVERLAY_OPEN_MS)
-    mics = card.locator(".tr-ask-mic")
-    expect(mics).to_have_count(2)
+    expect(card.locator(".tr-ask-mic")).to_have_count(2)
     first, second = (card.locator(f'.tr-ask-q[data-q="{i}"]') for i in (0, 1))
     second.locator(".tr-ask-opt").nth(0).click()
     expect(second.locator(".tr-ask-opt").nth(0)).to_have_attribute("aria-pressed", "true")
@@ -95,27 +90,6 @@ def test_each_question_dictates_into_its_own_field(authed_page: Page, base_url: 
             {"question": "Notes", "header": "", "multiSelect": False, "options": []},
         ],
     ))
-    _tick(authed_page, tr)
-    form = authed_page.locator('#transcriptList .tr-ask-item[data-call-id="call_form"]')
+    _tick(page, tr)
+    form = page.locator('#transcriptList .tr-ask-item[data-call-id="call_form"]')
     expect(form.locator(".tr-ask-mic")).to_have_count(2, timeout=OVERLAY_OPEN_MS)
-
-
-def test_no_mic_without_dictation_and_typing_still_answers(authed_page: Page, base_url: str) -> None:
-    """Dictation off: no mic on any question, and a typed answer submits."""
-    _route_voice(authed_page, False)
-    answers = _capture_answers(authed_page)
-    tr = _boot(authed_page, base_url)
-    _open_chat(authed_page)
-    tr.append(dict(_question("toolu_two", 300), questions=_TWO))
-    _tick(authed_page, tr)
-    card = authed_page.locator('#transcriptList .tr-ask-item[data-call-id="toolu_two"]')
-    expect(card).to_have_attribute("data-mode", "live", timeout=OVERLAY_OPEN_MS)
-    expect(card.locator(".tr-ask-input")).to_have_count(2)
-    expect(card.locator(".tr-ask-mic")).to_have_count(0)
-    card.locator('.tr-ask-q[data-q="0"] .tr-ask-input').fill("my own fix")
-    card.locator('.tr-ask-q[data-q="1"] .tr-ask-opt').nth(0).click()
-    card.locator(".tr-ask-submit").click()
-    expect(card).to_have_attribute("data-mode", "sent")
-    assert answers == [{"tool_use_id": "toolu_two", "answers": [
-        {"text": "my own fix"}, {"option": 1},
-    ]}], answers

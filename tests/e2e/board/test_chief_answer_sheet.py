@@ -30,6 +30,9 @@ from tests.e2e.board._chief_support import (
     _route_plan_from,
     _route_voice,
 )
+from tests.e2e.chat._question_card_dictation import (
+    check_each_question_dictates_into_its_own_field,
+)
 from tests.e2e.fixtures.ui import HeldUploads
 from tests.e2e.fixtures.waits import stable_eval, stable_read
 
@@ -464,6 +467,13 @@ def test_answer_sheet_other_fields_dictate_into_the_draft(
         ),
         "submit": True,
     }], posts
+
+    # The same mic answers an agent's question in Chat, one per question.
+    chat = authed_page.context.new_page()
+    try:
+        check_each_question_dictates_into_its_own_field(chat, base_url)
+    finally:
+        chat.close()
 
 
 # One question beyond the shared ones: a multi-select with two recommended options.
