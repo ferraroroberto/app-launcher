@@ -98,6 +98,10 @@ _VENDORED_VERBATIM_EXEMPT = {
         "The scaffold's page-foot restart server half, vendored byte-for-byte and declared in "
         ".fleet.toml [vendored]; its runner and recipe spawns use a locally derived _NO_WINDOW."
     ),
+    "src/self_update.py": (
+        "The scaffold's update half (inspect and pull), vendored byte-for-byte and declared in "
+        ".fleet.toml [vendored]; its git spawn uses a locally derived _NO_WINDOW."
+    ),
 }
 _VENDORED_NO_WINDOW = "_NO_WINDOW"
 
