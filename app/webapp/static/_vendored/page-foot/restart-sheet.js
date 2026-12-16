@@ -335,16 +335,21 @@ export function keptText(body) {
   return kept.length ? 'Kept ' + kept.join(', ') + ' (no longer tracked).' : '';
 }
 
+// The server's next step for a pull that did not land, as a sentence, or ''.
+function recoveryText(body) {
+  return body.recovery ? ' To fix: ' + body.recovery + '.' : '';
+}
+
 export function pullText(answer) {
   const refused = refusalText(answer, 'pull');
   if (refused) return refused;
   const body = answer.body || {};
   if (body.state === 'pulled') return null;
-  if (body.state === 'refused') return 'Pull refused: ' + body.reason + '.';
+  if (body.state === 'refused') return 'Pull refused: ' + body.reason + '.' + recoveryText(body);
   // state-literal-exempt: the pull ending declared by the server's state machine in src/self_restart.py
-  if (body.state === 'kept-aside') return 'Pulled, but ' + body.reason + '.';
+  if (body.state === 'kept-aside') return 'Pulled, but ' + body.reason + '.' + recoveryText(body);
   // state-literal-exempt: the pull ending declared by the server's state machine in src/self_restart.py
-  if (body.state === 'failed') return 'Pull failed: ' + body.reason + '.';
+  if (body.state === 'failed') return 'Pull failed: ' + body.reason + '.' + recoveryText(body);
   return 'Could not pull: the app gave an answer this page does not know.';
 }
 

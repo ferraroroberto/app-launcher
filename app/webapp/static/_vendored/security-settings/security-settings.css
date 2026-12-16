@@ -7,7 +7,7 @@
  * modal.css (the <dialog> shell, header, `.row` field rows and footer),
  * button.css (`.button-primary`, `.button-ghost`), select-native.css (the
  * `.input-native` field) and the icons sprite's `i-x`. Only what the sheet adds
- * lives here: the hint line, the error line and the stacked footer.
+ * lives here: the hint line, the minimum-length line, the error line and the stacked footer.
  */
 
 .security-password .security-password-hint {
@@ -17,6 +17,13 @@
 }
 
 .security-password .security-password-fields[hidden] { display: none; }
+
+/* The minimum length, under the New password field it describes. */
+.security-password .security-password-minimum {
+  margin: 0 0 var(--space-sm);
+  color: var(--muted);
+  font-size: var(--font-body-sm);
+}
 
 /* An error is plain danger text under the fields, never a tinted box, and is
    announced (`role="alert"` in the markup). */

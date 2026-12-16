@@ -30,6 +30,11 @@
   --settings-inset: 20px;          /* settings-group.pageInset */
   --settings-pad: var(--space-md); /* settings-group.contentPadding */
   --settings-measure: var(--measure, 772px); /* layout.measure */
+  /* The group label's ink: --muted was chosen against a plain card, and the
+     sunk canvas under it is darker, so plain --muted falls under 4.5:1 there
+     in light. Ink mixed into --muted keeps the muted look and clears AA on the
+     canvas in both themes, with the shared --muted left alone. */
+  --settings-label: color-mix(in srgb, var(--ink) 15%, var(--muted));
   /* The page column's side padding: the inset on a phone, and on a wide
      screen whatever centres a measure-wide column. */
   --settings-gutter: max(var(--settings-inset), calc((100% - var(--settings-measure)) / 2 + var(--settings-inset)));
@@ -106,7 +111,7 @@ dialog.settings-page::backdrop { background: var(--settings-canvas); }
   line-height: 1.25;
   letter-spacing: 0;
   text-transform: none;
-  color: var(--muted);
+  color: var(--settings-label);
 }
 .settings-group-label:first-child { margin-top: var(--space-md); }
 

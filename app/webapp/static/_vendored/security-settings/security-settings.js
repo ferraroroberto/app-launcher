@@ -20,13 +20,16 @@
 import { defaultFetchJson, defaultPostJson } from '../page-foot/restart-sheet.js';
 
 const ENDPOINT = '/api/security/password';
+// The same floor as `MIN_LENGTH` in src/security_routes.py, which is the authority.
+const MIN_LENGTH = 8;
 
 const STATE = { set: 'Set', notSet: 'Not set', unknown: 'Unknown' };
 
 const TEXT = {
   title: 'Set password',
   savedTitle: 'Password saved',
-  hint: 'Every device but this PC signs in with it. Any length works, a PIN included.',
+  hint: 'Every device but this PC signs in with it.',
+  minimum: `At least ${MIN_LENGTH} characters.`,
   save: 'Save',
   saving: 'Saving…',
   appliesNow: 'Sign-ins use the new password from now on.',
@@ -36,6 +39,7 @@ const TEXT = {
 
 /* The fixed message set: the same condition reads the same in every app. */
 const MESSAGES = {
+  short: `The password must be at least ${MIN_LENGTH} characters`,
   differ: 'The two passwords differ',
   signIn: 'Sign in again to change the password',
   refused: 'The app refused this password',
@@ -57,6 +61,7 @@ const MARKUP = `
       <label class="row"><span>New password</span>
         <input class="input-native security-password-new" type="password" name="new-password"
                autocomplete="new-password" data-track="security.password.new"></label>
+      <p class="security-password-minimum"></p>
       <label class="row"><span>Confirm</span>
         <input class="input-native security-password-confirm" type="password" name="confirm-password"
                autocomplete="new-password" data-track="security.password.confirm"></label>
@@ -103,6 +108,11 @@ function buildSheet() {
   dialog.setAttribute('aria-labelledby', titleId);
   document.body.appendChild(dialog);
   const q = (sel) => dialog.querySelector(sel);
+  const minimum = q('.security-password-minimum');
+  minimum.id = `securityPasswordMinimum${sheets}`;
+  minimum.textContent = TEXT.minimum;
+  q('.security-password-new').minLength = MIN_LENGTH;
+  q('.security-password-new').setAttribute('aria-describedby', minimum.id);
   return {
     dialog,
     form: q('form'),
@@ -193,6 +203,11 @@ function wireSave(s, endpoint, postJson, restart, onSaved) {
   s.form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     if (s.busy || !s.next.value || !s.confirm.value) return;
+    // Code points, as the server counts; `minlength` alone is inert on a `novalidate` form.
+    if ([...s.next.value].length < MIN_LENGTH) {
+      showError(s, MESSAGES.short);
+      return;
+    }
     if (s.next.value !== s.confirm.value) {
       showError(s, MESSAGES.differ, s.confirm);
       return;

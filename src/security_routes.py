@@ -45,6 +45,10 @@ never returned or logged.
 ``application/json`` is refused with 415 before its body is read, so the route
 accepts only what the sheet sends, whatever ``guard`` lets through.
 
+**A new password has at least** ``MIN_LENGTH`` **characters.** The route is
+where the floor applies; the login check has none, so a shorter password
+already stored keeps working until it is changed.
+
 **The password is never logged or echoed.** A refusal names the problem, never
 the value; ``src/password.py`` logs only that a hash was stored.
 
@@ -69,6 +73,8 @@ if TYPE_CHECKING:
     from fastapi import APIRouter
 
 PATH = "/api/security/password"
+# The owner's floor: below it, a password is short enough to guess. The sheet shows the same number.
+MIN_LENGTH = 8
 # Long enough for any passphrase; the cap keeps a request from buying a long hash.
 MAX_LENGTH = 1024
 JSON_MEDIA_TYPE = "application/json"
@@ -87,8 +93,8 @@ def validation_error(body: Any) -> Optional[str]:
     """Why ``body`` is not a usable ``{"password": ...}``; None when it is."""
     if not isinstance(body, dict) or not isinstance(body.get("password"), str):
         return "send a JSON object with a password string"
-    if not body["password"]:
-        return "the password must not be empty"
+    if len(body["password"]) < MIN_LENGTH:
+        return f"the password must be at least {MIN_LENGTH} characters"
     if len(body["password"]) > MAX_LENGTH:
         return f"the password must be at most {MAX_LENGTH} characters"
     return None

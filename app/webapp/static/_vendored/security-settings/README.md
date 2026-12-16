@@ -10,8 +10,8 @@ The conventions ratchet's `password-input-vendored` rule ([docs/conventions-ratc
 
 | File | Role |
 | --- | --- |
-| `security-settings.js` | `bindSecuritySettings(row, opts)`: reads the route into the row's value, builds the sheet once (a direct `<body>` child), checks the two entries match before any request, posts `{password}`, maps each refusal to its fixed message, shows the busy state and the outcome. Also exports the pure `refusalText(answer)` and `savedText(restartNeeded, tokenCreated)`. |
-| `security-settings.css` | What the sheet adds to the settings-group detail sheet: the hint line, the error line and the stacked footer. Tokens only. |
+| `security-settings.js` | `bindSecuritySettings(row, opts)`: reads the route into the row's value, builds the sheet once (a direct `<body>` child), checks the length and that the two entries match before any request, posts `{password}`, maps each refusal to its fixed message, shows the busy state and the outcome. Also exports the pure `refusalText(answer)` and `savedText(restartNeeded, tokenCreated)`. |
+| `security-settings.css` | What the sheet adds to the settings-group detail sheet: the hint line, the minimum-length line, the error line and the stacked footer. Tokens only. |
 | `security-settings.html` | The group skeleton to paste into the Settings page: the label, the card and the Password row. |
 | `src/security_routes.py` | The server half (manifest key `security_routes`, which requires `password`): `GET`/`POST /api/security/password`. |
 
@@ -69,11 +69,13 @@ Nothing else is configurable: the title, the labels, the messages and the markup
 ## Behaviour
 
 - **Opens** with `showModal()`, focused on the New password field, both fields empty. The × and Esc close it, except while a save is pending. Closing it, by any path, clears both fields.
+- **The minimum is 8 characters.** A line under the New password field says so and the field carries `minlength`. A shorter entry is refused before any request, with that field selected; the server enforces the same floor.
 - **Save** stays disabled until both fields have text. Entries that differ are refused before any request, with the Confirm field selected. While the request is pending Save reads "Saving…", is disabled with `aria-busy="true"`, and both fields are read-only.
 - **Errors** are one line of `danger-text` under the fields (`role="alert"`). The server's own `detail` text is never shown:
 
 | Server reply | Message |
 | --- | --- |
+| the new password is under 8 characters (no request) | The password must be at least 8 characters |
 | the two entries differ (no request) | The two passwords differ |
 | `401` or `403` | Sign in again to change the password |
 | `422` | The app refused this password |
@@ -90,10 +92,11 @@ Nothing else is configurable: the title, the labels, the messages and the markup
 | Route | Answer |
 | --- | --- |
 | `GET /api/security/password` | `{"configured": bool}`: a hash is stored, or the app still has its old plaintext password (`legacy`). |
-| `POST /api/security/password` `{"password": "..."}` | `200 {"restart_needed": bool, "access_token_created": bool}` once the hash is stored; `422` when the body is not an object with a non-empty password string of at most 1,024 characters, storing nothing; `415` before the body is read when the request is not declared `application/json`. |
+| `POST /api/security/password` `{"password": "..."}` | `200 {"restart_needed": bool, "access_token_created": bool}` once the hash is stored; `422` when the body is not an object with a password string of 8 to 1,024 characters, storing nothing; `415` before the body is read when the request is not declared `application/json`. |
 
 - **Who may call it** is the app's `guard`, required, the same dependency as its other write routes: a signed-in caller, or this PC.
 - **The store** is `src/password.py`'s: the same file (`APP_PASSWORD_FILE` or `config/app_password.json`) and the same `pbkdf2_sha256` format as the script. The hash runs off the event loop.
+- **The floor is on setting, not signing in.** The login check has no minimum, so a shorter password already stored keeps working until it is changed. `python -m src.password set`, the terminal fallback, has no minimum either.
 - **A new password applies at once:** every login reads the stored hash. `restart_needed` covers state the app fixed when it started, chiefly the bind `src/remote_bind.py` chose.
 - **The access token comes with the password.** An app whose sign-in from another device also needs an access token passes `read_access_token` and `store_access_token` (both or neither). A save that finds no token makes one with `secrets.token_urlsafe(32)`, as the token scripts do, and hands it to `store_access_token`, which persists it and updates the running app's config so sign-in works without a restart. An existing token is never replaced, and two saves at once make at most one.
 - **Never logged or echoed.** Replies carry no part of the password or the access token, and `src/password.py` logs only that a hash was stored.
