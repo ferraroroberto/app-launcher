@@ -10,6 +10,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e.board._chief_support import _route_voice
 from tests.e2e.chat._support import (
     _BACKOFF_MAX_MS,
     _BYPASS,
@@ -120,6 +121,8 @@ def _check_question_cards_arrive_and_answer(page: Page, tr):
     expect(live).to_have_attribute("data-mode", "live")
     expect(live.locator(".tr-ask-opt:enabled")).to_have_count(2)
     expect(live.locator(".tr-ask-input")).to_be_visible()
+    # Dictation off: no mic on the card, and typing still answers (below).
+    expect(live.locator(".tr-ask-mic")).to_have_count(0)
 
     # One tap answers a single-select question: the pick goes to the /answer
     # route by number, with the call it answers, and the card locks until the
@@ -349,6 +352,7 @@ def _check_a_moved_log_reloads_its_whole_history(page: Page, tr) -> None:
 def test_new_turns_appear_with_no_user_action(authed_page: Page, base_url: str) -> None:
     """The feature: the conversation refreshes by itself."""
     page = authed_page
+    _route_voice(page, False)
     tr = _boot(page, base_url)
     _open_chat(page)
     expect(page.locator("#transcriptList .tr-turn")).to_have_count(2)

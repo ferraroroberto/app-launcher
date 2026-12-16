@@ -94,7 +94,8 @@ import { voiceDictationAvailable } from '../voice.js';
 import { mountScrollerPill, scrollerIsAway } from '../latest-pill.js';
 import { closeResumeCard, wireResumeCard } from './chat-resume.js';
 import { wirePullGestures } from './chat-pull.js';
-import { CHAT_ANSWERING, clearPicker, pollPicker, syncDecisionCards } from './transcript-decisions.js';
+import { CHAT_ANSWERING, disposeQuestionMics, syncDecisionCards } from './transcript-decisions.js';
+import { clearPicker, pollPicker } from './plan-panel.js';
 import {
   TRANSCRIPT_AGENTS, appendEntries, isAgentTurn, isTurn, openLinksOnThePc, syncTurnHead,
 } from './transcript-render.js';
@@ -927,6 +928,7 @@ export function closeChatPane() {
   renderStripLine();
   if (!els.chatPane) return;
   els.transcriptList.innerHTML = '';
+  disposeQuestionMics();
   clearPicker();
   closeResumeCard();
   els.chatNote.hidden = true;

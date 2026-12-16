@@ -1,10 +1,9 @@
-/* Chat pane decision cards + the plan-picker panel (split out of
- * session-transcript.js).
+/* Chat pane decision cards (split out of session-transcript.js).
  *
- * Claude Code's two "the agent is asking the user something" moments — the
- * AskUserQuestion card and the ExitPlanMode card — plus the
- * plan panel that answers a waiting plan from the terminal's own screen
- * (src/session_view/plan_picker.py), rather than from the transcript. session-transcript.js
+ * The "the agent is asking the user something" moments: the question card
+ * (Claude Code, Copilot, Antigravity) and the ExitPlanMode card. The plan
+ * panel that answers a waiting plan from the terminal's own screen is
+ * plan-panel.js's. session-transcript.js
  * owns paging and live refresh, and transcript-render.js the turn/run
  * rendering these cards sit beside; this module owns everything about
  * the cards themselves and their entry points are what transcript-render.js's
@@ -17,23 +16,17 @@
  */
 
 import { els } from '../state.js';
-import { apiFailToast, jsonApi, sessionRoute, toast } from '../api.js';
+import { apiFailToast, sessionRoute, toast } from '../api.js';
 import { renderMarkdown } from '../markdown.js';
 import { detachedSendRefused } from '../sessions.js';
 import { terminalJsonApi } from '../webauthn.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { askOption } from './ask-option.js';
-import { syncResumePicker } from './chat-resume.js';
-import {
-  SENT_REFRESH_MS,
-  atBottom,
-  liveAllowed,
-  scheduleLive,
-  view,
-} from './session-transcript.js';
+import { dictationMics, otherRow } from '../board/answer-item.js';
+import { SENT_REFRESH_MS, scheduleLive, view } from './session-transcript.js';
 import { truncControl } from './transcript-render.js';
 import { tagKey, toolOutcomeNote } from './transcript-steps.js';
-import { linkify, meta, pre } from './transcript-text.js';
+import { linkify, meta } from './transcript-text.js';
 
 // --- AskUserQuestion card -----------------------------------------
 //
@@ -52,6 +45,43 @@ import { linkify, meta, pre } from './transcript-text.js';
 // renders, is history: no live control at all.
 
 const ASK_NOT_WAITING = 'This question is no longer waiting for an answer';
+// The longest typed answer the answer routes take (src/ask_user_question.py and
+// src/session_view/copilot_ask.py FREE_TEXT_MAX, pinned equal).
+const FREE_TEXT_MAX = 500;
+
+// Each card's mics (board/answer-item.js dictationMics), by card: the Board
+// answer sheet's mic, one per question. A live-refresh rebuild or a closed
+// pane drops the card, and its mics go with it, so no recording outlives the
+// field it types into.
+const mics = new Map();
+
+function cardMics(li) {
+  if (!mics.has(li)) mics.set(li, dictationMics());
+  return mics.get(li);
+}
+
+// Dispose the mics of every card no longer on the page: all of them once the
+// pane has closed.
+export function disposeQuestionMics() {
+  mics.forEach(function (set, li) {
+    if (li.isConnected) return;
+    set.dispose();
+    mics.delete(li);
+  });
+}
+
+// A dictated take can pass the field's typed limit, which stops keystrokes only.
+function fits(text) {
+  return text.length <= FREE_TEXT_MAX;
+}
+
+// Set a field's text from the card (a pick clears it, a draft restores it),
+// keeping its count line in step.
+function setInput(input, value) {
+  if (!input || input.value === value) return;
+  input.value = value;
+  input._trRecount();
+}
 
 // The marker renderEntries takes from the Chat pane (and only from it).
 export const CHAT_ANSWERING = { chat: true };
@@ -211,18 +241,20 @@ function questionSection(li, q, qi, simple, canSkip) {
   });
   sec.appendChild(list);
   // "Type something": on a multi-select it joins the ticked options
-  // (keystrokes in src/ask_user_question.py).
-  const other = document.createElement('div');
-  other.className = 'tr-ask-other';
+  // (keystrokes in src/ask_user_question.py). The row and its mic are the
+  // Board answer sheet's, one mic per question, each typing into its own field.
+  const row = otherRow({
+    value: '',
+    placeholder: 'Or type an answer',
+    ariaLabel: 'Type an answer to: ' + (q.question || 'the question'),
+    mic: cardMics(li).hook(),
+    maxLength: FREE_TEXT_MAX,
+    onInput: function (field) { onTextInput(li, qi, field.value); },
+  });
+  const other = row.row;
+  const input = row.input;
+  input._trRecount = row.recount;
   other.hidden = true;
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = 'tr-ask-input';
-  input.placeholder = 'Or type an answer';
-  input.setAttribute('aria-label', 'Type an answer to: ' + (q.question || 'the question'));
-  input.maxLength = 500;
-  input.addEventListener('input', function () { onTextInput(li, qi, input.value); });
-  other.appendChild(input);
   if (simple) {
     const send = document.createElement('button');
     send.dataset.track = 'chat.ask-send';
@@ -232,12 +264,13 @@ function questionSection(li, q, qi, simple, canSkip) {
     send.disabled = true;
     send.addEventListener('click', function () {
       const t = input.value.trim();
-      if (t) submitAnswer(li, [{ text: t }]);
+      if (t && fits(t)) submitAnswer(li, [{ text: t }]);
     });
     input.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter' && input.value.trim()) {
+      const t = input.value.trim();
+      if (ev.key === 'Enter' && t) {
         ev.preventDefault();
-        submitAnswer(li, [{ text: input.value.trim() }]);
+        if (fits(t)) submitAnswer(li, [{ text: t }]);
       }
     });
     other.appendChild(send);
@@ -252,6 +285,7 @@ function questionSection(li, q, qi, simple, canSkip) {
     other.appendChild(skip);
   }
   sec.appendChild(other);
+  sec.appendChild(row.count);
   const typed = document.createElement('p');
   typed.className = 'tr-ask-typed';
   typed.hidden = true;
@@ -276,6 +310,7 @@ function draftComplete(e, draft) {
     const a = draft[i];
     if (!a) return false;
     if (a.skip) return true;
+    if (a.text && !fits(a.text.trim())) return false;
     if (q.multiSelect) return (a.options || []).length > 0 || !!(a.text && a.text.trim());
     return a.option != null || !!(a.text && a.text.trim());
   });
@@ -297,8 +332,7 @@ function onOptionTap(li, qi, n) {
     draft[qi] = multiDraft(picks, draft[qi] && draft[qi].text);
   } else {
     draft[qi] = { option: n };
-    const input = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input');
-    if (input) input.value = '';
+    setInput(li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input'), '');
   }
   paintDraft(li);
 }
@@ -314,8 +348,7 @@ function onSkipTap(li, qi) {
   }
   const draft = askDraft(li);
   draft[qi] = draft[qi] && draft[qi].skip ? null : { skip: true };
-  const input = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input');
-  if (input && draft[qi]) input.value = '';
+  if (draft[qi]) setInput(li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input'), '');
   paintDraft(li);
 }
 
@@ -323,7 +356,7 @@ function onTextInput(li, qi, value) {
   if (li.dataset.mode !== 'live') return;
   const e = li._trAsk;
   const send = li.querySelector('.tr-ask-send');
-  if (send) send.disabled = !value.trim();
+  if (send) send.disabled = !value.trim() || !fits(value.trim());
   if (e.questions.length === 1 && !e.questions[0].multiSelect) return;
   const draft = askDraft(li);
   if (e.questions[qi].multiSelect) {
@@ -350,7 +383,8 @@ function paintDraft(li) {
     // A tap sends, so there is no draft — only Send follows the text field.
     const input = li.querySelector('.tr-ask-input');
     const send = li.querySelector('.tr-ask-send');
-    if (send) send.disabled = !(input && input.value.trim());
+    const t = input ? input.value.trim() : '';
+    if (send) send.disabled = !t || !fits(t);
     return;
   }
   const draft = askDraft(li);
@@ -363,8 +397,7 @@ function paintDraft(li) {
     });
     const skip = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-skip');
     if (skip) skip.setAttribute('aria-pressed', a && a.skip ? 'true' : 'false');
-    const input = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input');
-    if (input && a && a.text != null && input.value !== a.text) input.value = a.text;
+    if (a && a.text != null) setInput(li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input'), a.text);
   });
   const submit = li.querySelector('.tr-ask-submit');
   if (submit) submit.disabled = !draftComplete(e, draft);
@@ -403,6 +436,8 @@ function paintQuestion(li, mode, out, statusText) {
     });
     const other = sec.querySelector('.tr-ask-other');
     if (other) other.hidden = !live;
+    const count = sec.querySelector('.tr-ask-count');
+    if (count) count.hidden = !live || !count.textContent;
     const typed = sec.querySelector('.tr-ask-typed');
     const freeText = mode === 'answered' && answer
       ? (q.multiSelect ? typedPart(q, answer) : (matched ? '' : answer)) : '';
@@ -418,6 +453,9 @@ function paintQuestion(li, mode, out, statusText) {
   if (mode === 'answered') text = 'Answered';
   if (live) text = simple ? 'Tap an answer to send it to the agent' : 'Pick an answer for each question, then submit';
   status.textContent = text || '';
+  // A question no longer taking answers stops its recording; its mics stay
+  // for a refused send that puts the card back to live.
+  if (!live && mics.has(li)) mics.get(li).stop();
   if (live) paintDraft(li);
 }
 
@@ -426,7 +464,7 @@ function paintQuestion(li, mode, out, statusText) {
 // without a result, with no turn, tool call or thinking after it (a later
 // one means the agent moved on). Results and harness plumbing after it don't
 // count — they are not the agent continuing.
-function currentDecisionId() {
+export function currentDecisionId() {
   if (!view || view.ended || !view.entries) return null;
   const list = view.entries;
   for (let i = list.length - 1; i >= 0; i--) {
@@ -441,6 +479,7 @@ function currentDecisionId() {
 // Re-derive every card's mode from what is loaded — after a page load, a
 // live tick, a Load older, and a send.
 export function syncDecisionCards() {
+  disposeQuestionMics();
   if (!view) return;
   const liveId = currentDecisionId();
   const s = view.session;
@@ -479,6 +518,12 @@ export function syncDecisionCards() {
 // "sent" until the agent's result lands and closes it.
 async function submitAnswer(li, answers) {
   if (!view || li.dataset.mode !== 'live') return;
+  // A stopped dictation is still settling into its field: wait for it, as
+  // the Board's Send does.
+  if (mics.has(li) && mics.get(li).isBusy()) {
+    toast('Still transcribing — wait for the transcript, then send', 'error', { icon: 'mic' });
+    return;
+  }
   const target = view;
   const e = li._trAsk;
   if (currentDecisionId() !== e.call_id) {
@@ -534,7 +579,7 @@ async function submitAnswer(li, answers) {
 // up and the call not on disk), so the transcript cannot say "this plan is
 // waiting" reliably, and the picker's first option changes with the
 // session's permission mode ("auto-accept edits" vs "switch to BYPASS
-// PERMISSIONS"). Answering is the plan panel's below, which reads the
+// PERMISSIONS"). Answering is the plan panel's (plan-panel.js), which reads the
 // terminal's screen instead; a waiting card says where to answer.
 
 export function isPlan(e) {
@@ -646,233 +691,10 @@ function paintPlan(li, mode, out, where) {
   card.querySelector('.tr-ask-status').textContent = text;
 }
 
-// --- The plan panel: answering from the terminal's screen ---------
-//
-// The server reads the plan picker off the terminal (src/session_view/plan_picker.py):
-// the session's PTY capture rendered at the PTY's own size. While it is up,
-// the panel below the transcript shows the options exactly as the screen
-// lists them, and a tap sends the digit and the label the reader saw. The
-// server reads the screen again before typing and refuses (409) if that
-// digit no longer carries that label, so a tap can never approve into a
-// permission mode the reader didn't see. Full-control Claude sessions only:
-// a detached one has no screen here, and its card says to use the console.
-//
-// Polled with the live tick, so it stops with it (overlay closed, phone
-// locked, session gone).
-
-// How long a sent answer keeps the panel locked while the screen still
-// shows the same picker. Past it the keys evidently didn't take, and the
-// panel offers the options again (the server re-checks every tap anyway).
-const PICKER_SENT_HOLD_MS = 10000;
-
-export function pickerAllowed(s) {
-  return !!s && String(s.agent || 'claude').toLowerCase() === 'claude' && s.kind !== 'remote';
-}
-
+// Where to answer a waiting plan: the console, the plan panel below, or the
+// terminal when Chat cannot see its picker.
 function planWhere(s) {
   if (s && s.kind === 'remote') return 'answer it in the PC console';
   if (view && view.picker) return 'answer it below';
   return 'Chat can’t see the plan picker on the terminal, so answer it there';
-}
-
-// The pending plan card the transcript already shows, if any: the panel
-// then leaves the plan out rather than showing it twice.
-function pendingPlanShown() {
-  const id = currentDecisionId();
-  return !!id && (view.entries || []).some(function (e) { return isPlan(e) && e.call_id === id; });
-}
-
-export async function pollPicker() {
-  if (!view || view.pickerBusy || !pickerAllowed(view.session) || !liveAllowed()) return;
-  const target = view;
-  target.pickerBusy = true;
-  let body = null;
-  try {
-    body = await jsonApi(
-      sessionRoute(target.session.session_id, '/plan-picker')
-    );
-  } catch (exc) {
-    // Quietly, like a failed live tick: the next one asks again. Until a
-    // read succeeds nothing is confirmed, so nothing is offered.
-    body = null;
-  }
-  target.pickerBusy = false;
-  if (view !== target) return;
-  applyPicker(body && body.showing ? body : null);
-  // The same read says whether the /resume picker is up. A failed
-  // read says nothing, so it leaves the resume card as it is.
-  if (body) syncResumePicker(!!body.resume_picker);
-}
-
-function applyPicker(p) {
-  const box = els.transcriptPlanLive;
-  if (!box || !view) return;
-  view.picker = p;
-  const sig = p ? JSON.stringify([p.options, p.cursor, p.answerable, p.plan]) : '';
-  const held = view.pickerSent && Date.now() - view.pickerSent < PICKER_SENT_HOLD_MS;
-  if (sig === view.pickerSig && (held || !view.pickerSent)) {
-    syncDecisionCards();
-    return;
-  }
-  view.pickerSig = sig;
-  view.pickerSent = null;
-  const stick = atBottom();
-  box.innerHTML = '';
-  box.hidden = !p;
-  if (p) box.appendChild(renderPicker(p));
-  syncDecisionCards();
-  if (stick) els.transcriptBody.scrollTop = els.transcriptBody.scrollHeight;
-}
-
-export function clearPicker() {
-  const box = els.transcriptPlanLive;
-  if (box) {
-    box.innerHTML = '';
-    box.hidden = true;
-  }
-}
-
-function renderPicker(p) {
-  const card = document.createElement('div');
-  card.className = 'tr-ask tr-plan tr-plan-live-card';
-  card.dataset.surface = 'chat.plan-panel';
-  const head = document.createElement('div');
-  head.className = 'tr-ask-head';
-  head.innerHTML = icon('file-text');
-  head.appendChild(meta('Plan waiting for your answer', null));
-  card.appendChild(head);
-  if (p.plan && !pendingPlanShown()) {
-    if (p.plan_source === 'file') {
-      const body = document.createElement('div');
-      body.className = 'tr-md tr-plan-body';
-      body.innerHTML = renderMarkdown(p.plan);
-      linkify(body);
-      card.appendChild(body);
-    } else {
-      // As the terminal shows it: wrapped to the terminal's width.
-      const body = pre(p.plan, false);
-      body.classList.add('tr-plan-body');
-      card.appendChild(body);
-    }
-    if (p.plan_truncated) card.appendChild(truncControl());
-  }
-  const list = document.createElement('div');
-  list.className = 'tr-ask-options';
-  list.setAttribute('role', 'group');
-  list.setAttribute('aria-label', 'Answer the plan');
-  p.options.forEach(function (o) {
-    if (o.kind === 'feedback') {
-      list.appendChild(renderPickerFeedback(p, o));
-      return;
-    }
-    const b = askOption({
-      n: o.n, label: o.label, track: 'chat.plan-option',
-      onTap: function () { sendPlanAnswer(o, null); },
-    });
-    b.dataset.n = String(o.n);
-    b.disabled = !(p.answerable && o.kind === 'approve');
-    list.appendChild(b);
-  });
-  card.appendChild(list);
-  const status = document.createElement('p');
-  status.className = 'tr-ask-status';
-  status.setAttribute('role', 'status');
-  status.textContent = p.answerable
-    ? 'Read from the terminal just now. A tap sends that answer to Claude.'
-    : 'The terminal is in the middle of an answer: finish it there.';
-  card.appendChild(status);
-  return card;
-}
-
-// "Tell Claude what to change": its number and label like the others, and
-// the feedback typed here rather than on the terminal.
-function renderPickerFeedback(p, o) {
-  const sec = document.createElement('div');
-  sec.className = 'tr-plan-feedback-row';
-  const row = document.createElement('div');
-  row.className = 'tr-ask-opt';
-  const num = document.createElement('span');
-  num.className = 'tr-ask-num';
-  num.textContent = String(o.n);
-  const label = document.createElement('span');
-  label.className = 'tr-ask-label';
-  label.textContent = o.label;
-  row.appendChild(num);
-  row.appendChild(label);
-  sec.appendChild(row);
-  const other = document.createElement('div');
-  other.className = 'tr-ask-other';
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = 'tr-ask-input';
-  input.placeholder = 'What should change?';
-  input.setAttribute('aria-label', o.label);
-  input.maxLength = 500;
-  input.disabled = !p.answerable;
-  const send = document.createElement('button');
-  send.dataset.track = 'chat.plan-send-back';
-  send.type = 'button';
-  send.className = 'button-tint tr-ask-send';
-  send.textContent = 'Send back';
-  send.disabled = true;
-  const go = function () {
-    const t = input.value.trim();
-    if (t && p.answerable) sendPlanAnswer(o, t);
-  };
-  input.addEventListener('input', function () { send.disabled = !input.value.trim() || !p.answerable; });
-  input.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Enter' && input.value.trim()) {
-      ev.preventDefault();
-      go();
-    }
-  });
-  send.addEventListener('click', go);
-  other.appendChild(input);
-  other.appendChild(send);
-  sec.appendChild(other);
-  return sec;
-}
-
-function lockPicker(text) {
-  const box = els.transcriptPlanLive;
-  if (!box) return;
-  box.querySelectorAll('button, input').forEach(function (el) { el.disabled = true; });
-  const status = box.querySelector('.tr-ask-status');
-  if (status) status.textContent = text;
-}
-
-async function sendPlanAnswer(o, feedback) {
-  if (!view || !view.picker || view.pickerSent) return;
-  const target = view;
-  target.pickerSent = Date.now();
-  lockPicker('Sending…');
-  try {
-    await terminalJsonApi(
-      sessionRoute(target.session.session_id, '/plan-answer'),
-      { method: 'POST', body: { option: o.n, label: o.label, feedback: feedback } }
-    );
-  } catch (exc) {
-    if (view !== target) return;
-    if (exc && exc.status === 502 && /partly sent/.test(exc.message || '')) {
-      // Some keys went in: the picker is mid-answer, so no retry is offered
-      // until the screen changes. The message says where to look.
-      lockPicker(exc.message);
-      toast(exc.message, 'error');
-      return;
-    }
-    if (exc && exc.status === 409) toast(exc.message || 'The plan is no longer waiting', 'error');
-    else apiFailToast('Answer failed', exc);
-    // Nothing was typed: re-render from a fresh read of the screen.
-    target.pickerSent = null;
-    target.pickerSig = null;
-    pollPicker();
-    return;
-  }
-  toast('Answer sent to the terminal', 'good', { icon: 'send-horizontal' });
-  if (view !== target) return;
-  lockPicker(feedback ? 'Sent back: waiting for Claude to revise the plan' : 'Sent: waiting for Claude');
-  window.clearTimeout(target.refreshTimer);
-  target.refreshTimer = window.setTimeout(function () {
-    if (view === target) scheduleLive(0);
-  }, SENT_REFRESH_MS);
 }

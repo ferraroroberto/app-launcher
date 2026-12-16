@@ -863,7 +863,7 @@ flowchart LR
 - **Root:** `data-surface`
 - **Reach:** the agent called AskUserQuestion (Claude Code), ask_question (Antigravity) or ask_user (Copilot CLI)
 - **Holds:**
-  - the question with its numbered options and a typed answer field
+  - the question with its numbered options and a typed answer field, with a dictation mic on each question's field when dictation is on
   - a Recommended tag on the option the agent recommends
   - a Skip button on each Antigravity question
   - a Submit answers button for a multi-choice or several-question call
@@ -871,6 +871,7 @@ flowchart LR
 - **Does:**
   - tapping an option answers a single-choice question at once
   - Skip passes over a question; on a lone single-choice question it sends at once
+  - a mic dictates into its own question's field only, as on the Board answer sheet; sending waits while a take is still transcribing
   - the card locks until the agent's answer lands in the transcript, then shows what was picked
 - **States:** an older question is plain history with nothing to tap, as is every card in the Life conversation viewer
 

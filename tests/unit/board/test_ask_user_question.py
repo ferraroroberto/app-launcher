@@ -436,3 +436,17 @@ def test_agy_answer_route_types_the_agy_keys(answer_client):
     assert typed == [("s1", [("\x1b", False), ("2", False), ("\r", False)])]
     r = _post(client, {"tool_use_id": "agy-9-0", "answers": [{"option": 1}, {"skip": True}]})
     assert r.status_code == 409
+
+
+def test_the_chat_card_field_limit_is_the_answer_routes_limit() -> None:
+    """The Chat card's typed-answer bound is the answer routes' (Claude Code
+    and Copilot), so a dictated take the field shows can always be sent."""
+    import re
+
+    from src import ask_user_question
+    from src.session_view import copilot_ask
+
+    js = Path(__file__).resolve().parents[3] / "app" / "webapp" / "static" / "chat" / "transcript-decisions.js"
+    found = re.search(r"const FREE_TEXT_MAX = (\d+);", js.read_text(encoding="utf-8"))
+    assert found, "transcript-decisions.js lost its FREE_TEXT_MAX"
+    assert int(found.group(1)) == ask_user_question.FREE_TEXT_MAX == copilot_ask.FREE_TEXT_MAX
