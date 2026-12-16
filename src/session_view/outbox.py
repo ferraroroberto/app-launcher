@@ -339,15 +339,20 @@ def resolve_inside(path: str, base_dir: Optional[str], roots: List[Path]) -> Pat
     text = str(path or "").strip()
     if not text:
         raise OutboxRefusal("bad_request", "no path given")
+    # Before any filesystem call: resolving a UNC or device path
+    # (`\\host\share`, `\\?\`, `\\.\pipe`) makes Windows open it, which for a
+    # remote host means an SMB/WebDAV connection that hands it the user's
+    # NTLM hash. A path from a transcript is model-written, so refuse lexically.
+    # The text as asked first: off Windows a leading `\\` is not absolute, so
+    # the join below would bury it.
+    if _is_network_or_device(text):
+        raise OutboxRefusal("out_of_root", NETWORK_MESSAGE)
     candidate = Path(text)
     if not candidate.is_absolute():
         if not base_dir:
             raise OutboxRefusal("bad_request", "relative path with no working folder to resolve it against")
         candidate = Path(base_dir) / candidate
-    # Before any filesystem call: resolving a UNC or device path
-    # (`\\host\share`, `\\?\`, `\\.\pipe`) makes Windows open it, which for a
-    # remote host means an SMB/WebDAV connection that hands it the user's
-    # NTLM hash. A path from a transcript is model-written, so refuse lexically.
+    # Again once joined: the working folder itself may be a network one.
     if _is_network_or_device(str(candidate)):
         raise OutboxRefusal("out_of_root", NETWORK_MESSAGE)
     try:
