@@ -33,7 +33,9 @@ from src.webapp_config import (
 )
 
 DAY = 86400
-NOW = 1_800_000_000.0  # fixed clock: 2027-01-15
+# A clock fixed for the run, a whole day a year past the real time: every age below is
+# relative to it, and a link's own mtime (real time) always reads as older than 30 days.
+NOW = float(int(time.time()) // DAY * DAY + 365 * DAY)
 
 
 def _touch(path: Path, age_days: float, body: str = "x") -> Path:
@@ -239,7 +241,7 @@ class TestNeverLeavesTheDirectory:
         precious = _touch(outside / "keep.log", 400)
         link = sessions / "evil.transcript"
         _make_dir_link(link, outside)
-        # The link's own mtime is real "now", months before the fixed NOW, so
+        # The link's own mtime is real "now", a year before the fixed NOW, so
         # a 30-day window puts it past the cutoff: only the link check keeps it.
         assert os.lstat(link).st_mtime < NOW - 30 * DAY
 
