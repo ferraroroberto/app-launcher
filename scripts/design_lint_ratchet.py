@@ -12,10 +12,12 @@ runs two of its lenses in the gate, so a change is blocked where it is made:
     deleted it. A copy that is only behind the scaffold is reported and never
     blocks (the re-vendor wave owns it), so a scaffold change does not turn
     every adopter red. A fork declared in `[vendored_forks]` is reported too.
+    Which of these a differing copy is comes from the lint's `copy_state`; a
+    `fleet-config` whose lint does not report it is not confirmed.
 
 `spec-contrast` (a defect of the design spec, not of the app) and
 `accepted-exception` (a stale `[[design.accepted]]` entry) are printed, never
-counted. Only files git tracks are linted, as `design_lint` reads them.
+counted. Every file git tracks or does not ignore is linted, staged or not.
 
 The stage runs only where `fleet-config`'s `ux_surface.py applies` says the design
 spec applies; elsewhere it says "not applicable" and passes.
@@ -42,18 +44,21 @@ Mechanism and limits: docs/design-lint-ratchet.md in project-scaffolding.
 from __future__ import annotations
 
 import argparse
-import hashlib
 import importlib
 import importlib.util
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 import tomllib
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from types import ModuleType
 from typing import Any
 
@@ -93,12 +98,8 @@ _LINE_NUMBER = re.compile(r"(\.[A-Za-z]{2,5}):\d+")
 _RANKED = re.compile(r"\b(\d+px)x(\d+)\b")  # `22pxx3`: the value and how many rules use it
 _COUNTS = re.compile(r"\b(\d+) [^\d,;:()]*?\(s\)|\bshowing \d+ of (\d+)")
 _WORD = re.compile(r"[^\s,;:|()\[\]{}\"'`=]+")
-_SYMBOL = re.compile(r'<symbol\b[^>]*\bid=["\']([^"\']+)["\'][^>]*>.*?</symbol>', re.S)
-# Where `design_lint` keeps the app folder and the reference set: asked, never restated here.
-_PROBE = ("import json, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); "
-          "from design_lint.files import find_vendored_root; from design_lint.vendored import REF_DIRS; "
-          "found = find_vendored_root(Path(sys.argv[2])); "
-          "print(json.dumps({'app': found and str(found), 'ref': REF_DIRS[sys.argv[3]]}))")
+#: File verdicts of `design_lint vendored` that are not the scaffold's current copy.
+DIFFERING = ("FORKED", "MISSING", "UNREADABLE")
 
 
 class ConfigError(RuntimeError):
@@ -176,9 +177,9 @@ def find_tools() -> Tools:
     return tools
 
 
-def _run(cmd: list[str], what: str) -> bytes:
+def _run(cmd: list[str], what: str, extra_env: dict[str, str] | None = None) -> bytes:
     """A command's stdout; any failure to answer is NotConfirmed, with what it printed."""
-    env = {**os.environ, "PYTHONUTF8": "1", "GIT_OPTIONAL_LOCKS": "0"}
+    env = {**os.environ, "PYTHONUTF8": "1", "GIT_OPTIONAL_LOCKS": "0", **(extra_env or {})}
     try:
         proc = subprocess.run(cmd, capture_output=True, stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW,
                               timeout=TOOL_TIMEOUT_S, env=env, check=False)
@@ -190,15 +191,38 @@ def _run(cmd: list[str], what: str) -> bytes:
     return proc.stdout
 
 
-def _json(cmd: list[str], what: str) -> Any:
+def _json(cmd: list[str], what: str, extra_env: dict[str, str] | None = None) -> Any:
     try:
-        return json.loads(_run(cmd, what).decode("utf-8"))
+        return json.loads(_run(cmd, what, extra_env).decode("utf-8"))
     except (UnicodeDecodeError, ValueError) as exc:
         raise NotConfirmed(f"{what} did not print JSON: {exc}") from exc
 
 
-def _git(repo: Path, *args: str) -> bytes:
-    return _run(["git", "-C", str(repo), "-c", "core.quotepath=off", *args], f"git {args[0]} in {repo.name}")
+def _git(repo: Path, *args: str, extra_env: dict[str, str] | None = None) -> bytes:
+    return _run(["git", "-C", str(repo), "-c", "core.quotepath=off", *args], f"git {args[0]} in {repo.name}",
+                extra_env)
+
+
+@contextmanager
+def working_tree_index(root: Path) -> Iterator[dict[str, str]]:
+    """The environment under which `git ls-files` also names the files not staged yet.
+
+    `design_lint` picks its files with `git ls-files` but reads a vendored component from disk,
+    so one not yet staged is judged without the tokens it declares itself. The names go into a
+    throwaway copy of the index; the repo's own index is not written.
+    """
+    index = root / _git(root, "rev-parse", "--git-path", "index").decode("utf-8", "replace").strip()
+    with tempfile.TemporaryDirectory(prefix="design-lint-") as tmp:
+        copy = Path(tmp) / "index"
+        try:
+            if index.is_file():  # a repo with nothing staged yet has no index
+                # runtime-write-exempt: a throwaway copy of the index in the temp dir, removed with it
+                shutil.copyfile(index, copy)
+        except OSError as exc:
+            raise NotConfirmed(f"cannot copy the git index of {root.name}: {exc}") from exc
+        env = {"GIT_INDEX_FILE": str(copy)}
+        _git(root, "add", "--intent-to-add", "--", ".", extra_env=env)
+        yield env
 
 
 def ux_surface(tools: Tools, root: Path) -> str | None:
@@ -213,11 +237,11 @@ def ux_surface(tools: Tools, root: Path) -> str | None:
     return kind
 
 
-def lint(tools: Tools, root: Path, lens: str, surface: str) -> Any:
+def lint(tools: Tools, root: Path, lens: str, surface: str, env: dict[str, str]) -> Any:
     cmd = [sys.executable, str(tools.lib / "design_lint"), lens, str(root), "--surface", surface]
     if lens == "vendored":
         cmd += ["--scaffold", str(tools.scaffold)]
-    return _json(cmd, f"design_lint {lens}")
+    return _json(cmd, f"design_lint {lens}", env)
 
 
 # -------------------------------------------------------------- contracts
@@ -266,38 +290,6 @@ def contract_findings(rows: Any) -> tuple[list[Finding], list[str]]:
 
 # --------------------------------------------------------------- vendored
 
-def _lf(data: bytes) -> bytes:
-    return data if b"\0" in data else data.replace(b"\r\n", b"\n")
-
-
-def published_versions(scaffold: Path, path: str) -> list[bytes]:
-    """Every content the scaffold ever committed at `path`, on any ref."""
-    log = _git(scaffold, "log", "--all", "--no-renames", "--raw", "--no-abbrev", "--format=", "--", path)
-    blobs = {parts[3] for parts in (line.split() for line in log.decode("utf-8", "replace").splitlines())
-             if len(parts) > 4 and parts[0].startswith(":") and set(parts[3]) != {"0"}}
-    if not blobs:
-        raise NotConfirmed(f"{scaffold.name} has no history for {path} -- is it the scaffold checkout?")
-    return [_lf(_git(scaffold, "cat-file", "blob", blob)) for blob in sorted(blobs)]
-
-
-def was_published(app: bytes, versions: list[bytes], name: str) -> bool:
-    """True when the app's content is some committed scaffold version, so it is behind rather than edited.
-
-    The icon sprite may be trimmed per app, so each of its symbols is looked up instead of
-    the whole file; a symbol the scaffold never had is the app's own.
-    """
-    if app in versions:
-        return True
-    if name != "icons-sprite.html":
-        return False
-    mine = {m.group(1): m.group(0) for m in _SYMBOL.finditer(app.decode("utf-8", "replace"))}
-    theirs: dict[str, set[str]] = {}
-    for version in versions:
-        for m in _SYMBOL.finditer(version.decode("utf-8", "replace")):
-            theirs.setdefault(m.group(1), set()).add(m.group(0))
-    return bool(mine) and all(body in theirs[sid] for sid, body in mine.items() if sid in theirs)
-
-
 def declared_forks(data: dict[str, Any]) -> list[str]:
     """Scaffold paths `[vendored_forks]` declares with a reason."""
     table = data.get("vendored_forks")
@@ -307,62 +299,58 @@ def declared_forks(data: dict[str, Any]) -> list[str]:
             if isinstance(entry, dict) and entry.get("src") and entry.get("reason")]
 
 
-def judge_file(tools: Tools, root: Path, app_file: Path, ref: str, verdict: str) -> tuple[Counter[str], str] | None:
-    """(items, what happened) when the app changed this copy; None when it is only behind."""
-    rel = app_file.relative_to(root).as_posix()
-    if verdict == "MISSING":
-        had = _git(root, "log", "-1", "--format=%H", "--", rel).strip()
-        return (Counter({"deleted": 1}), f"{rel} was deleted in the app") if had else None
-    try:
-        app = _lf(app_file.read_bytes())
-    except OSError as exc:
-        raise NotConfirmed(f"cannot read {rel}: {exc}") from exc
-    if was_published(app, published_versions(tools.scaffold, ref), PurePosixPath(ref).name):
+def judge_copy(label: str, copy: dict[str, Any]) -> tuple[Counter[str], str] | None:
+    """(items, what happened) for a copy the app changed; None when it is only behind."""
+    state, path = copy.get("state"), copy.get("path")
+    if state == "behind":
         return None
-    if _git(tools.scaffold, "rev-parse", "--is-shallow-repository").strip() != b"false":
-        raise NotConfirmed(f"{tools.scaffold.name} is a shallow clone, so an older version of {rel} cannot be ruled out")
-    digest = hashlib.sha256(app).hexdigest()[:16]
-    return Counter({f"content {digest}": 1}), f"{rel} matches no version project-scaffolding committed"
+    if state == "deleted" and path:
+        return Counter({"deleted": 1}), f"{path} was deleted in the app"
+    if state == "edited" and path and copy.get("digest"):
+        return Counter({f"content {copy['digest']}": 1}), f"{path} matches no version project-scaffolding committed"
+    if state == "unconfirmed" and copy.get("why"):
+        raise NotConfirmed(str(copy["why"]))
+    raise NotConfirmed(f"design_lint vendored gave an unusable copy_state for {label}")
 
 
-def vendored_findings(tools: Tools, root: Path, surface: str, forks: list[str]) -> tuple[list[Finding], list[str]]:
-    """(findings, notes) from `design_lint vendored`, telling an edited copy from an old one."""
-    report = lint(tools, root, "vendored", surface)
+def vendored_findings(tools: Tools, root: Path, surface: str, forks: list[str],
+                      env: dict[str, str]) -> tuple[list[Finding], list[str]]:
+    """(findings, notes) from `design_lint vendored`, which tells an edited copy from an old one."""
+    report = lint(tools, root, "vendored", surface, env)
     if not isinstance(report, dict) or "components" not in report:
         why = report.get("error") if isinstance(report, dict) else "unexpected output"
         raise NotConfirmed(f"design_lint vendored: {why}")
-    differing = [(comp, name, verdict)
-                 for comp, entry in sorted(report["components"].items()) if entry.get("status") != "NOT_ADOPTED"
-                 for name, verdict in sorted(entry.get("files", {}).items())
-                 if verdict in ("FORKED", "MISSING", "UNREADABLE")]
-    if not differing:
-        return [], []
-    where = _json([sys.executable, "-c", _PROBE, str(tools.lib), str(root), surface], "design_lint folder lookup")
-    if not where.get("app"):
-        raise NotConfirmed("design_lint compared vendored files but names no app _vendored folder")
     found: list[Finding] = []
     notes: list[str] = []
     behind: list[str] = []
-    for comp, name, verdict in differing:
-        ref = f"{where['ref']}/{comp}/{name}"
-        if any(ref == fork or ref.startswith(f"{fork}/") for fork in forks):
-            notes.append(f"declared fork: {comp}/{name}")
-            continue
-        if verdict == "UNREADABLE":
-            raise NotConfirmed(f"{comp}/{name} could not be compared")
-        changed = judge_file(tools, root, Path(where["app"]) / comp / name, ref, verdict)
-        if changed is None:
-            behind.append(f"{comp}/{name}")
-        else:
-            found.append(Finding(f"vendored: {comp}/{name}", *changed))
+    for comp, entry in sorted(report["components"].items()):
+        states = entry.get("copy_state")
+        if not isinstance(states, dict):
+            raise NotConfirmed("design_lint vendored reports no copy_state -- update fleet-config")
+        for name, verdict in sorted(entry.get("files", {}).items()):
+            if verdict not in DIFFERING:
+                continue
+            label = f"{comp}/{name}"
+            copy = states.get(name)
+            if not isinstance(copy, dict) or not isinstance(copy.get("ref"), str):
+                raise NotConfirmed(f"design_lint vendored gave no copy_state for {label}")
+            if any(copy["ref"] == fork or copy["ref"].startswith(f"{fork}/") for fork in forks):
+                notes.append(f"declared fork: {label}")
+                continue
+            changed = judge_copy(label, copy)
+            if changed is None:
+                behind.append(label)
+            else:
+                found.append(Finding(f"vendored: {label}", *changed))
     if behind:
         notes.append(f"behind project-scaffolding, not blocked (re-vendor): {', '.join(behind)}")
     return found, notes
 
 
 def scan(tools: Tools, root: Path, surface: str, data: dict[str, Any]) -> tuple[list[Finding], list[str]]:
-    contracts, contract_notes = contract_findings(lint(tools, root, "contracts", surface))
-    copies, copy_notes = vendored_findings(tools, root, surface, declared_forks(data))
+    with working_tree_index(root) as env:
+        contracts, contract_notes = contract_findings(lint(tools, root, "contracts", surface, env))
+        copies, copy_notes = vendored_findings(tools, root, surface, declared_forks(data), env)
     return contracts + copies, contract_notes + copy_notes
 
 

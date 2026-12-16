@@ -46,8 +46,8 @@ extra_junctions = ["webapp/certificates"]
 security_ratchet = { src = "scripts/ratchets/security_ratchet.py", sha = "b7faf613f8203f45b02579aa2250c144dbd4e936", dest = "scripts/security_ratchet.py" }
 security_rules = { src = "scripts/ratchets/security_rules.yaml", sha = "81ade06563e026395e1b9d9e6e590fd80320f1fd", dest = "scripts/security_rules.yaml" }
 security_ratchet_doc = { src = "docs/security-ratchet.md", sha = "81ade06563e026395e1b9d9e6e590fd80320f1fd", dest = "docs/security-ratchet.md" }
-design_lint_ratchet = { src = "scripts/ratchets/design_lint_ratchet.py", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "scripts/design_lint_ratchet.py" }
-design_lint_ratchet_doc = { src = "docs/design-lint-ratchet.md", sha = "9a69719c9234af0f8124d696fc8854c2f9cdcca3", dest = "docs/design-lint-ratchet.md" }
+design_lint_ratchet = { src = "scripts/ratchets/design_lint_ratchet.py", sha = "0dc5decb43d52217b60e229af04dba65bb521e6b", dest = "scripts/design_lint_ratchet.py" }
+design_lint_ratchet_doc = { src = "docs/design-lint-ratchet.md", sha = "0dc5decb43d52217b60e229af04dba65bb521e6b", dest = "docs/design-lint-ratchet.md" }
 start_here_ratchet = { src = "scripts/ratchets/start_here_ratchet.py", sha = "94b65feb26562e2571acd21bd778f355544c9e9b", dest = "scripts/start_here_ratchet.py" }
 port_host_ratchet = { src = "scripts/ratchets/port_host_ratchet.py", sha = "ba5188e179daeb5032a0141cad6375731ed4fd5a", dest = "scripts/port_host_ratchet.py" }
 installer = { src = "src/installer.py", sha = "1dfb7afd31a2e7e536c91729c559438037b99ef0", dest = "src/installer.py" }
