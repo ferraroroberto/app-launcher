@@ -76,7 +76,6 @@
     {"key": "docs/perf-ledger.md", "counts": {"term-app": 1}},
     {"key": "docs/request-timing.md", "counts": {"term-app": 1}},
     {"key": "docs/run-troubleshooting.md", "counts": {"term-app": 1}},
-    {"key": "docs/ux-surface-map.md", "counts": {"term-app": 4}},
     {"key": "docs/ux-surfaces.yaml", "counts": {"term-app": 5}},
     {"key": "docs/verification.md", "counts": {"term-app": 1}},
     {"key": "requirements.txt", "counts": {"term-app": 1}},

@@ -114,6 +114,9 @@ webapp/e2e-autoboot-pids.jsonl
 # failed e2e node ids the gate reads to decide its one load retry — machine-written state
 webapp/e2e-failures.jsonl
 
+# UX surface map page: built from docs/ux-surfaces.yaml, never committed
+docs/ux-surface-map.md
+
 # --- Interactive-terminal scratch (image uploads land here) --------------
 .launcher-tmp/
 # Visual-proof store (fleet-config ui_proof): screenshots of a running app, never tracked

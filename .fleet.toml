@@ -567,9 +567,9 @@ builders = [
 # scripts/usage_track_scan.py and scripts/ux_surface_map.py) fails when the web app's HTML or
 # JS gains a surface root (a <dialog>, a dialog/menu/tabpanel role, a popover) with no constant
 # `data-surface` id, an id with no entry in docs/ux-surfaces.yaml, a map entry no element
-# carries, one id on two surfaces, a link to an id with no entry, or a docs/ux-surface-map.md
-# page not regenerated from the map, beyond .ratchets/ux-surface.json. Exit 3 is "not
-# confirmed", never clean. Mechanism: project-scaffolding docs/ux-surface-ratchet.md.
+# carries, one id on two surfaces, a link to an id with no entry, a map that does not render,
+# or a change that commits the generated page, beyond .ratchets/ux-surface.json. Exit 3 is
+# "not confirmed", never clean. Mechanism: project-scaffolding docs/ux-surface-ratchet.md.
 [ux_surface_ratchet]
 enabled  = true
 map      = "docs/ux-surfaces.yaml"
