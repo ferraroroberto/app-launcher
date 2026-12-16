@@ -56,16 +56,15 @@
 import { els, state } from '../state.js';
 import { apiFailToast, toast } from '../api.js';
 import { terminalJsonApi } from '../webauthn.js';
-import { icon } from '../_vendored/icons/icons.js';
 import { el } from '../dom-utils.js';
-import { createDictation, voiceDictationAvailable } from '../voice.js';
+import { voiceDictationAvailable } from '../voice.js';
 import { growTextarea, mountComposer } from '../composer.js';
 import { uploadSessionFile } from '../terminal/terminal-compose.js';
 import { linkify } from '../chat/transcript-text.js';
 import { chiefSessionId, sendToChief } from './board-dispatch.js';
 import { markLooked } from './journal-look.js';
 import { markDigestRead } from './morning-digest.js';
-import { optionList, otherRow, paintOptions } from './answer-item.js';
+import { dictationMics, optionList, otherRow, paintOptions } from './answer-item.js';
 import {
   attachedLines, disposeAnswerFiles, emptyFiles, filesUploading, mountAnswerFiles, syncAnswerFiles,
 } from './answer-files.js';
@@ -93,7 +92,7 @@ let sheet = null;
 let also = null;
 // One dictation per Other field in the open sheet, disposed when the
 // sheet closes or is rebuilt so no mic outlives the fields it types into.
-let otherDictations = [];
+const otherMics = dictationMics();
 // Whether the chief is running, as the Board last read it.
 let chiefRun = '';
 let sending = false;
@@ -313,7 +312,7 @@ function renderItem(item, index) {
     placeholder: options.length ? 'Other' : 'Your answer',
     ariaLabel: (options.length ? 'Other answer to: ' : 'Answer to: ') + (question || 'the question'),
     files: itemFiles(draft, 'question ' + (index + 1)),
-    mic: voiceDictationAvailable() ? otherMic : null,
+    mic: otherMics.hook(),
     onInput: function (field) {
       draft.other = field.value;
       // Single-select: typing is the answer, so it drops a pick.
@@ -384,29 +383,6 @@ function answerHead(item, index) {
     }
   }
   return head;
-}
-
-// The Other field's dictation button; `onRender` runs on each transcript.
-function otherMic(input, onRender) {
-  const mic = el('button', 'icon-button compose-record tr-ask-mic');
-  mic.type = 'button';
-  mic.title = 'Dictate (voice to text)';
-  mic.setAttribute('aria-label', 'Dictate');
-  mic.setAttribute('aria-pressed', 'false');
-  mic.innerHTML = icon('mic');
-  const dictation = createDictation({
-    button: mic,
-    getTextarea: function () { return input; },
-    onRender: onRender,
-  });
-  mic.addEventListener('click', dictation.toggle);
-  otherDictations.push(dictation);
-  return mic;
-}
-
-function disposeOtherDictations() {
-  otherDictations.forEach(function (d) { d.dispose(); });
-  otherDictations = [];
 }
 
 // Nothing left to ask: every answer is with the webapp, which tracks it with
@@ -527,12 +503,12 @@ function openSheet(mode, plan, run, indices, owner, startKey, ownerKind) {
     dictate: voiceDictationAvailable(),
     ocr: !!(state.status && state.status.screenshot_ocr),
   });
-  disposeOtherDictations();
+  otherMics.dispose();
   disposeAnswerFiles();
   const blocks = indices.map(function (i) { return renderItem(items[i], i); });
   owner.forEach(function (item) {
     const draft = ownerDraft(item);
-    blocks.push(ownerSheetBlock(item, draft, syncDone, voiceDictationAvailable() ? otherMic : null,
+    blocks.push(ownerSheetBlock(item, draft, syncDone, otherMics.hook(),
       itemFiles(draft, item.ref)));
   });
   els.chiefAnswersList.replaceChildren.apply(els.chiefAnswersList, blocks);
@@ -618,7 +594,7 @@ async function submitAnswers() {
   if (!sheet || sending) return;
   // A stopped dictation is still settling into the box: wait for it,
   // as the composer's own Send does.
-  if (also.isBusy() || otherDictations.some(function (d) { return d.isBusy(); })) {
+  if (also.isBusy() || otherMics.isBusy()) {
     toast('Still transcribing — wait for the transcript, then tap Send', 'error', { icon: 'mic' });
     return;
   }
@@ -705,7 +681,7 @@ export function wireChiefAnswers() {
   els.chiefAnswersDialog.addEventListener('close', function () {
     if (sheet) sheet.also = alsoText();
     also.reset();
-    disposeOtherDictations();
+    otherMics.dispose();
     disposeAnswerFiles();
   });
   els.chiefAnswersPicks.addEventListener('click', onPicksToggle);

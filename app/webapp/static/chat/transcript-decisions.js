@@ -23,6 +23,7 @@ import { detachedSendRefused } from '../sessions.js';
 import { terminalJsonApi } from '../webauthn.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { askOption } from './ask-option.js';
+import { dictationMics, otherRow } from '../board/answer-item.js';
 import { syncResumePicker } from './chat-resume.js';
 import {
   SENT_REFRESH_MS,
@@ -52,6 +53,43 @@ import { linkify, meta, pre } from './transcript-text.js';
 // renders, is history: no live control at all.
 
 const ASK_NOT_WAITING = 'This question is no longer waiting for an answer';
+// The longest typed answer the answer routes take (src/ask_user_question.py and
+// src/session_view/copilot_ask.py FREE_TEXT_MAX, pinned equal).
+const FREE_TEXT_MAX = 500;
+
+// Each card's mics (board/answer-item.js dictationMics), by card: the Board
+// answer sheet's mic, one per question. A live-refresh rebuild or a closed
+// pane drops the card, and its mics go with it, so no recording outlives the
+// field it types into.
+const mics = new Map();
+
+function cardMics(li) {
+  if (!mics.has(li)) mics.set(li, dictationMics());
+  return mics.get(li);
+}
+
+// Dispose the mics of every card no longer on the page: all of them once the
+// pane has closed.
+export function disposeQuestionMics() {
+  mics.forEach(function (set, li) {
+    if (li.isConnected) return;
+    set.dispose();
+    mics.delete(li);
+  });
+}
+
+// A dictated take can pass the field's typed limit, which stops keystrokes only.
+function fits(text) {
+  return text.length <= FREE_TEXT_MAX;
+}
+
+// Set a field's text from the card (a pick clears it, a draft restores it),
+// keeping its count line in step.
+function setInput(input, value) {
+  if (!input || input.value === value) return;
+  input.value = value;
+  input._trRecount();
+}
 
 // The marker renderEntries takes from the Chat pane (and only from it).
 export const CHAT_ANSWERING = { chat: true };
@@ -211,18 +249,20 @@ function questionSection(li, q, qi, simple, canSkip) {
   });
   sec.appendChild(list);
   // "Type something": on a multi-select it joins the ticked options
-  // (keystrokes in src/ask_user_question.py).
-  const other = document.createElement('div');
-  other.className = 'tr-ask-other';
+  // (keystrokes in src/ask_user_question.py). The row and its mic are the
+  // Board answer sheet's, one mic per question, each typing into its own field.
+  const row = otherRow({
+    value: '',
+    placeholder: 'Or type an answer',
+    ariaLabel: 'Type an answer to: ' + (q.question || 'the question'),
+    mic: cardMics(li).hook(),
+    maxLength: FREE_TEXT_MAX,
+    onInput: function (field) { onTextInput(li, qi, field.value); },
+  });
+  const other = row.row;
+  const input = row.input;
+  input._trRecount = row.recount;
   other.hidden = true;
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = 'tr-ask-input';
-  input.placeholder = 'Or type an answer';
-  input.setAttribute('aria-label', 'Type an answer to: ' + (q.question || 'the question'));
-  input.maxLength = 500;
-  input.addEventListener('input', function () { onTextInput(li, qi, input.value); });
-  other.appendChild(input);
   if (simple) {
     const send = document.createElement('button');
     send.dataset.track = 'chat.ask-send';
@@ -232,12 +272,13 @@ function questionSection(li, q, qi, simple, canSkip) {
     send.disabled = true;
     send.addEventListener('click', function () {
       const t = input.value.trim();
-      if (t) submitAnswer(li, [{ text: t }]);
+      if (t && fits(t)) submitAnswer(li, [{ text: t }]);
     });
     input.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter' && input.value.trim()) {
+      const t = input.value.trim();
+      if (ev.key === 'Enter' && t) {
         ev.preventDefault();
-        submitAnswer(li, [{ text: input.value.trim() }]);
+        if (fits(t)) submitAnswer(li, [{ text: t }]);
       }
     });
     other.appendChild(send);
@@ -252,6 +293,7 @@ function questionSection(li, q, qi, simple, canSkip) {
     other.appendChild(skip);
   }
   sec.appendChild(other);
+  sec.appendChild(row.count);
   const typed = document.createElement('p');
   typed.className = 'tr-ask-typed';
   typed.hidden = true;
@@ -276,6 +318,7 @@ function draftComplete(e, draft) {
     const a = draft[i];
     if (!a) return false;
     if (a.skip) return true;
+    if (a.text && !fits(a.text.trim())) return false;
     if (q.multiSelect) return (a.options || []).length > 0 || !!(a.text && a.text.trim());
     return a.option != null || !!(a.text && a.text.trim());
   });
@@ -297,8 +340,7 @@ function onOptionTap(li, qi, n) {
     draft[qi] = multiDraft(picks, draft[qi] && draft[qi].text);
   } else {
     draft[qi] = { option: n };
-    const input = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input');
-    if (input) input.value = '';
+    setInput(li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input'), '');
   }
   paintDraft(li);
 }
@@ -314,8 +356,7 @@ function onSkipTap(li, qi) {
   }
   const draft = askDraft(li);
   draft[qi] = draft[qi] && draft[qi].skip ? null : { skip: true };
-  const input = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input');
-  if (input && draft[qi]) input.value = '';
+  if (draft[qi]) setInput(li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input'), '');
   paintDraft(li);
 }
 
@@ -323,7 +364,7 @@ function onTextInput(li, qi, value) {
   if (li.dataset.mode !== 'live') return;
   const e = li._trAsk;
   const send = li.querySelector('.tr-ask-send');
-  if (send) send.disabled = !value.trim();
+  if (send) send.disabled = !value.trim() || !fits(value.trim());
   if (e.questions.length === 1 && !e.questions[0].multiSelect) return;
   const draft = askDraft(li);
   if (e.questions[qi].multiSelect) {
@@ -350,7 +391,8 @@ function paintDraft(li) {
     // A tap sends, so there is no draft — only Send follows the text field.
     const input = li.querySelector('.tr-ask-input');
     const send = li.querySelector('.tr-ask-send');
-    if (send) send.disabled = !(input && input.value.trim());
+    const t = input ? input.value.trim() : '';
+    if (send) send.disabled = !t || !fits(t);
     return;
   }
   const draft = askDraft(li);
@@ -363,8 +405,7 @@ function paintDraft(li) {
     });
     const skip = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-skip');
     if (skip) skip.setAttribute('aria-pressed', a && a.skip ? 'true' : 'false');
-    const input = li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input');
-    if (input && a && a.text != null && input.value !== a.text) input.value = a.text;
+    if (a && a.text != null) setInput(li.querySelector('.tr-ask-q[data-q="' + qi + '"] .tr-ask-input'), a.text);
   });
   const submit = li.querySelector('.tr-ask-submit');
   if (submit) submit.disabled = !draftComplete(e, draft);
@@ -403,6 +444,8 @@ function paintQuestion(li, mode, out, statusText) {
     });
     const other = sec.querySelector('.tr-ask-other');
     if (other) other.hidden = !live;
+    const count = sec.querySelector('.tr-ask-count');
+    if (count) count.hidden = !live || !count.textContent;
     const typed = sec.querySelector('.tr-ask-typed');
     const freeText = mode === 'answered' && answer
       ? (q.multiSelect ? typedPart(q, answer) : (matched ? '' : answer)) : '';
@@ -418,6 +461,9 @@ function paintQuestion(li, mode, out, statusText) {
   if (mode === 'answered') text = 'Answered';
   if (live) text = simple ? 'Tap an answer to send it to the agent' : 'Pick an answer for each question, then submit';
   status.textContent = text || '';
+  // A question no longer taking answers stops its recording; its mics stay
+  // for a refused send that puts the card back to live.
+  if (!live && mics.has(li)) mics.get(li).stop();
   if (live) paintDraft(li);
 }
 
@@ -441,6 +487,7 @@ function currentDecisionId() {
 // Re-derive every card's mode from what is loaded — after a page load, a
 // live tick, a Load older, and a send.
 export function syncDecisionCards() {
+  disposeQuestionMics();
   if (!view) return;
   const liveId = currentDecisionId();
   const s = view.session;
@@ -479,6 +526,12 @@ export function syncDecisionCards() {
 // "sent" until the agent's result lands and closes it.
 async function submitAnswer(li, answers) {
   if (!view || li.dataset.mode !== 'live') return;
+  // A stopped dictation is still settling into its field: wait for it, as
+  // the Board's Send does.
+  if (mics.has(li) && mics.get(li).isBusy()) {
+    toast('Still transcribing — wait for the transcript, then send', 'error', { icon: 'mic' });
+    return;
+  }
   const target = view;
   const e = li._trAsk;
   if (currentDecisionId() !== e.call_id) {

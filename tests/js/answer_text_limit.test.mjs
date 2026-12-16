@@ -38,5 +38,9 @@ assert.equal(answerCountText(5000), '', 'far from the limit: nothing to say');
 assert.equal(answerCountText(ANSWER_TEXT_MAX - 2000), '2000 characters left');
 assert.equal(answerCountText(ANSWER_TEXT_MAX), '0 characters left');
 assert.match(answerCountText(ANSWER_TEXT_MAX + 7), /^7 characters over the 20000 limit/);
+// A short field (an agent's question card in Chat takes 500) counts only its last fifth.
+assert.equal(answerCountText(399, 500), '');
+assert.equal(answerCountText(400, 500), '100 characters left');
+assert.match(answerCountText(512, 500), /^12 characters over the 500 limit/);
 
 console.log('OK answer text limit');
