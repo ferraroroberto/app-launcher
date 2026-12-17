@@ -60,7 +60,7 @@ def _spawn_uvicorn(port: int) -> subprocess.Popen:
     site passes went missing here, so the documented no-tray path booted on
     the Windows proactor loop whose accept path closes the listening socket
     on one aborted client. Building the argv through
-    :meth:`WebappManager._build_command` means the next uvicorn flag lands
+    :meth:`WebappManager.plan_launch` means the next uvicorn flag lands
     in both places at once instead of only in the app.
 
     The spawn itself stays here: this script owns the process, streams its
@@ -70,13 +70,12 @@ def _spawn_uvicorn(port: int) -> subprocess.Popen:
     # Same Tailscale cert auto-renew the app runs before binding
     # — shared rather than re-spawned by hand.
     check_tailscale_cert()
-    cmd = WebappManager(
-        WebappManagerConfig(host="127.0.0.1", port=port)
-    )._build_command()
+    cmd, env = WebappManager(WebappManagerConfig(port=port)).plan_launch()
     logger.info(f"🚀 Starting uvicorn: {' '.join(cmd)}")
     return subprocess.Popen(
         cmd,
         cwd=str(PROJECT_ROOT),
+        env=env,
         creationflags=NO_WINDOW_NEW_GROUP,
     )
 

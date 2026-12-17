@@ -85,7 +85,7 @@ def port_holder(ready: Optional[threading.Event] = None):
 
 def _manager(port: int, **overrides) -> WebappManager:
     cfg = dict(
-        host="127.0.0.1",
+        remote_access=False,
         port=port,
         request_timeout_seconds=0.3,
         startup_timeout_seconds=0.6,

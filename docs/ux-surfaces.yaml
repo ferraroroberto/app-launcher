@@ -218,6 +218,7 @@ surfaces:
     holds:
       - the Password row, reading Set, Not set (attention tone) or Unknown when it could not be read
       - the Passkeys and API tokens rows
+      - "the Remote access row, a read-only line that says on, this PC only (Set a password to open this from your phone) or not confirmed"
     links:
       - to: shared.set-password
         via: Password
@@ -239,7 +240,7 @@ surfaces:
       - Save stores the new password; every later sign-in uses it
     states:
       - the two entries differ, saving, saved (Done), saved and waiting for a restart (Restart now, Later)
-    why: the fleet's vendored security-settings; this app never needs the restart
+    why: the fleet's vendored security-settings; the first password needs a restart to open the app to the phone, which the sheet offers
 
   - id: chrome.build-footer
     area: chrome

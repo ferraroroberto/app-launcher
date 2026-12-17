@@ -158,6 +158,9 @@ _MOCKS = {
     r"/api/usage/time": {"total_minutes": 0},
     # The build readout's restart sheet: answered, the readout gains its underline.
     r"/api/restart": {"targets": [{"id": "app", "label": "Restart app", "warning": ""}], "last": None},
+    # The boot toast reads the launch checkout's git state, so a checkout behind its remote
+    # would draw "Update available" over every shot.
+    r"/api/restart/startup-check": {"state": "up-to-date", "target": "app"},
 }
 
 #: tab button -> the first row that proves the tab rendered its fixture.

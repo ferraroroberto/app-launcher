@@ -487,3 +487,30 @@ class TestOutboxScratchRoots:
         assert resp.status_code == 400
         assert "already in the list" in resp.json()["detail"]
         assert app.state.webapp_config.outbox_scratch_roots == [str(folder)]
+
+
+class TestRemoteAccessLine:
+    """Settings › Security › Remote access reads how the server was started to listen."""
+
+    def test_an_unconfirmed_start_is_not_read_as_this_pc_only(self, webapp_client, monkeypatch):
+        monkeypatch.delenv("LAUNCHER_BIND_STATE", raising=False)
+        client, _, _ = webapp_client
+        info = client.get("/api/config").json()["remote_access"]
+        assert info["state"] == "unknown" and info["remote"] is False
+        assert info["hint"].startswith("Not confirmed")
+
+    @pytest.mark.parametrize(
+        ("state", "remote", "hint"),
+        [
+            ("no-password", False, "Set a password to open this from your phone."),
+            ("self-signed", True, "tap Proceed"),
+            ("tailnet", True, "Reachable from your phone over HTTPS"),
+            ("off", False, "this PC only"),
+        ],
+    )
+    def test_the_state_the_launcher_recorded_is_the_one_shown(self, webapp_client, monkeypatch, state, remote, hint):
+        monkeypatch.setenv("LAUNCHER_BIND_STATE", state)
+        client, _, _ = webapp_client
+        info = client.get("/api/config").json()["remote_access"]
+        assert (info["state"], info["remote"]) == (state, remote)
+        assert hint in info["hint"]

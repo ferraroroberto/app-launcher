@@ -24,3 +24,16 @@ def scan_reason(caplog: pytest.LogCaptureFixture) -> Callable[[], str]:
         return "\n".join(dict.fromkeys(lines)) or "the listener scan logged no unknown"
 
     return _logged
+
+
+@pytest.fixture(autouse=True)
+def _no_stored_password_for_the_bind(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The bind rule reads the stored password and access token; a unit test must not read this PC's.
+
+    With a password set, ``resolve_bind`` makes a self-signed certificate in ``webapp/certificates/``,
+    which a worktree shares with the primary checkout. A test that wants one stores its own.
+    """
+    from app.webapp import bind  # noqa: PLC0415 - only the unit suite needs the swap
+    from src.webapp_config import WebappConfig  # noqa: PLC0415
+
+    monkeypatch.setattr(bind, "load_webapp_config", lambda: WebappConfig())

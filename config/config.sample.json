@@ -5,7 +5,7 @@
   "tailnet_host": "pc.example-tailnet.ts.net",
   "webapp": {
     "enabled": true,
-    "host": "0.0.0.0",
+    "remote_access": true,
     "port": 8445
   }
 }

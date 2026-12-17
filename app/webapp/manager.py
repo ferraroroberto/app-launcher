@@ -33,14 +33,16 @@ import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import requests
 
 from app.tray.single_instance import cross_process_lock
+from app.webapp.bind import BIND_STATE_ENV, resolve_bind
 from app.webapp.event_loop import LOOP_FACTORY
 from app.webapp.serve import HYPERCORN, SERVERS
 from src.launching.process_checkout import FOREIGN, OURS, port_owner
+from src.remote_bind import remote_access_enabled
 from src.subprocess_flags import NO_WINDOW, NO_WINDOW_NEW_GROUP
 
 logger = logging.getLogger(__name__)
@@ -62,10 +64,9 @@ _PORT_PROBE_TIMEOUT_S = 0.2
 # The cert check may renew over the network, so this is an admitted guess with
 # room to spare; it only stops a hung renewal from blocking startup.
 _CERT_CHECK_TIMEOUT_S = 90
-# The webapp's default LAN bind, which the phone reaches over the tailnet.
-# probe-fake-exempt: names the bind sentinel once; every probe compares the same value as before
-# security-exempt: every request through this bind passes BearerTokenMiddleware, which refuses an unauthenticated one
-ALL_INTERFACES = "0.0.0.0"
+# The address the manager's own probes dial: the webapp answers on loopback
+# whether it listens on this PC only or on every interface.
+PROBE_HOST = "127.0.0.1"
 
 
 @dataclass(frozen=True)
@@ -73,7 +74,9 @@ class WebappManagerConfig:
     """Runtime knobs read from config/config.json's `webapp` section."""
 
     enabled: bool = True
-    host: str = ALL_INTERFACES
+    # The fleet's one switch for reaching the app from a phone; `src/remote_bind.py`
+    # turns it into where the server listens, so no per-app host setting exists.
+    remote_access: bool = True
     port: int = 8445
     startup_timeout_seconds: float = 15.0
     request_timeout_seconds: float = 1.0
@@ -106,7 +109,7 @@ def load_config(raw: Optional[Dict[str, Any]] = None) -> WebappManagerConfig:
         )
     return WebappManagerConfig(
         enabled=bool(raw.get("enabled", True)),
-        host=str(raw.get("host", ALL_INTERFACES)),
+        remote_access=remote_access_enabled(raw),
         port=int(raw.get("port", 8445)),
         startup_timeout_seconds=float(raw.get("startup_timeout_seconds", 15.0)),
         request_timeout_seconds=float(raw.get("request_timeout_seconds", 1.0)),
@@ -124,8 +127,8 @@ def cert_paths(project_root: Optional[Path] = None) -> Optional[tuple[Path, Path
     return None
 
 
-def _probe_url(scheme: str, host: str, port: int) -> str:
-    return f"{scheme}://{host if host != ALL_INTERFACES else '127.0.0.1'}:{port}"
+def _probe_url(scheme: str, port: int) -> str:
+    return f"{scheme}://{PROBE_HOST}:{port}"
 
 
 def check_tailscale_cert() -> None:
@@ -156,6 +159,8 @@ class WebappManager:
     def __init__(self, config: Optional[WebappManagerConfig] = None) -> None:
         self.config = config or WebappManagerConfig()
         self._proc: Optional[subprocess.Popen] = None
+        # The scheme /healthz last answered on; None until one has.
+        self._answered_scheme: Optional[str] = None
         self._session = requests.Session()
         self._session.verify = False
         try:
@@ -167,16 +172,22 @@ class WebappManager:
             pass
 
     @property
+    def scheme(self) -> str:
+        """What the server answers on: the scheme /healthz last answered on, else
+        the certificate folder's say (a server that is not up yet reads as before)."""
+        return self._answered_scheme or ("https" if cert_paths() else "http")
+
+    @property
     def base_url(self) -> str:
-        scheme = "https" if cert_paths() else "http"
-        return _probe_url(scheme, self.config.host, self.config.port)
+        return _probe_url(self.scheme, self.config.port)
 
     def is_reachable(self) -> bool:
         for scheme in ("https", "http"):
-            url = _probe_url(scheme, self.config.host, self.config.port) + "/healthz"
+            url = _probe_url(scheme, self.config.port) + "/healthz"
             try:
                 r = self._session.get(url, timeout=self.config.request_timeout_seconds)
                 if r.status_code == 200:
+                    self._answered_scheme = scheme
                     return True
             except requests.RequestException:
                 continue
@@ -202,8 +213,7 @@ class WebappManager:
     def is_port_in_use(self) -> bool:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             s.settimeout(_PORT_PROBE_TIMEOUT_S)
-            host = self.config.host if self.config.host != ALL_INTERFACES else "127.0.0.1"
-            return s.connect_ex((host, self.config.port)) == 0
+            return s.connect_ex((PROBE_HOST, self.config.port)) == 0
 
     def probe_health(self) -> str:
         """What a probe can establish right now - never more than that.
@@ -310,12 +320,10 @@ class WebappManager:
                 return current
 
             check_tailscale_cert()
-            cmd = self._build_command()
+            cmd, env = self.plan_launch()
+            logger.info(f"ℹ️ remote access: {env[BIND_STATE_ENV]}")
             logger.info(f"🚀 Starting webapp: {' '.join(cmd)}")
-
-            env = os.environ.copy()
-            env["PYTHONIOENCODING"] = "utf-8"
-            env["PYTHONUTF8"] = "1"
+            self._answered_scheme = None
 
             try:
                 popen_kwargs: Dict[str, Any] = dict(
@@ -409,16 +417,20 @@ class WebappManager:
             detail="stopped",
         )
 
-    def _build_command(self) -> List[str]:
-        py = sys.executable
-        cmd: List[str] = [
-            py,
+    def plan_launch(self) -> Tuple[List[str], Dict[str, str]]:
+        """The argv and environment of one server start.
+
+        Where it listens is ``src/remote_bind.py``'s answer, made here (it may
+        write the self-signed certificate). The server cannot re-derive how it
+        started once a password is set, and Settings must say whether a new
+        password needs a restart, so the state travels in the environment.
+        """
+        bind = resolve_bind(self.config.port, self.config.remote_access)
+        cmd = [
+            sys.executable,
             "-m",
             "app.webapp.serve",
-            "--host",
-            self.config.host,
-            "--port",
-            str(self.config.port),
+            *bind.serve_args(),
             "--log-level",
             "warning",
             "--server",
@@ -426,23 +438,15 @@ class WebappManager:
             "--loop",
             LOOP_FACTORY,
         ]
-        certs = cert_paths()
-        if certs is not None:
-            cert, key = certs
-            cmd.extend(
-                [
-                    "--ssl-keyfile",
-                    str(key),
-                    "--ssl-certfile",
-                    str(cert),
-                ]
-            )
-        return cmd
+        env = os.environ.copy()
+        env["PYTHONIOENCODING"] = "utf-8"
+        env["PYTHONUTF8"] = "1"
+        env[BIND_STATE_ENV] = bind.state
+        return cmd, env
 
     def _refuse_another_checkout(self) -> None:
         """Raise unless the process answering on the port runs from this checkout."""
-        host = "" if self.config.host == ALL_INTERFACES else self.config.host
-        owner = port_owner(self.config.port, PROJECT_ROOT, host=host)
+        owner = port_owner(self.config.port, PROJECT_ROOT)
         logger.info(f"ℹ️  webapp port owner: {owner.state} ({owner.detail})")
         if owner.state == OURS:
             return

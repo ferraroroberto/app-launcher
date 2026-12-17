@@ -18,7 +18,7 @@ _PROBES = {
     "webapp": (
         manager,
         lambda port: manager.WebappManager(
-            manager.WebappManagerConfig(host="0.0.0.0", port=port)
+            manager.WebappManagerConfig(port=port)
         ).is_port_in_use(),
     ),
     "tunnel": (run_named_tunnel, run_named_tunnel._have_listener),

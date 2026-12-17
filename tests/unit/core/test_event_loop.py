@@ -137,7 +137,7 @@ SERVE_ARGV = ["-m", "app.webapp.serve"]
 
 def test_manager_build_command_launches_serve():
     mgr = WebappManager(WebappManagerConfig(port=18445))
-    cmd = mgr._build_command()
+    cmd, _env = mgr.plan_launch()
     assert cmd[1:3] == SERVE_ARGV
     assert "uvicorn" not in cmd
     assert cmd[cmd.index("--loop") + 1] == LOOP_FACTORY
@@ -155,16 +155,15 @@ def test_webapp_cmd_runs_serve(monkeypatch):
 
     monkeypatch.setattr("app.webapp.serve.run", fake_run)
     monkeypatch.setattr(
-        "app.webapp.manager.cert_paths", lambda *a, **k: None
-    )
-    monkeypatch.setattr(
         "src.webapp_config.load_webapp_config",
-        lambda: type("Cfg", (), {"host": "127.0.0.1", "port": 18445})(),
+        lambda: type("Cfg", (), {"port": 18445})(),
     )
-
-    WebappCommand(config=None).execute(argparse.Namespace(host=None, port=None))
+    # The command records the bind it started with in the environment; the setenv has the test undo it.
+    monkeypatch.setenv("LAUNCHER_BIND_STATE", "")
+    # The password store is isolated for every test, so none is set: the rule keeps the server on this PC.
+    WebappCommand(config=type("Cfg", (), {"webapp": {}})()).execute(argparse.Namespace(port=None))
     assert captured == {
-        "host": "127.0.0.1", "port": 18445, "log_level": "info",
+        "host": "127.0.0.1", "port": 18445, "certfile": None, "keyfile": None, "log_level": "info",
         "loop_factory": selector_loop_factory,
     }
 
@@ -185,8 +184,11 @@ def test_disposable_webapp_spawns_launch_serve(relpath):
 
 def test_webapp_bat_launches_serve():
     src = (_REPO_ROOT / "scripts" / "webapp.bat").read_text(encoding="utf-8")
-    assert src.count("-m app.webapp.serve") == 2
-    assert src.count(f"--loop {LOOP_FACTORY}") == 2
+    # One launch, whose --host/--port/TLS flags come from src/remote_bind.py through app.webapp.bind.
+    assert src.count("-m app.webapp.serve %BIND_ARGS%") == 1
+    assert src.count(f"--loop {LOOP_FACTORY}") == 1
+    assert "-m app.webapp.bind serve-args" in src
+    assert "--host" not in src
     assert "uvicorn" not in src
 
 
@@ -232,11 +234,9 @@ def test_named_tunnel_script_builds_the_managers_argv(monkeypatch):
 
     cmd = captured["cmd"]
     assert cmd[1:3] == SERVE_ARGV
-    expected = WebappManager(
-        WebappManagerConfig(host="127.0.0.1", port=18445)
-    )._build_command()
+    expected, _env = WebappManager(WebappManagerConfig(port=18445)).plan_launch()
     assert cmd == expected, (
-        "named-tunnel argv diverged from WebappManager._build_command() "
+        "named-tunnel argv diverged from WebappManager.plan_launch() "
         f"(#1003):\n  script: {cmd}\n  app:    {expected}"
     )
 

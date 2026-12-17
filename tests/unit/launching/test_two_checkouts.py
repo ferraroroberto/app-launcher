@@ -111,7 +111,7 @@ def _stub_popen(monkeypatch, module, popen) -> None:
 
 
 def _manager(port: int) -> WebappManager:
-    return WebappManager(WebappManagerConfig(host="127.0.0.1", port=port, startup_timeout_seconds=2.0))
+    return WebappManager(WebappManagerConfig(remote_access=False, port=port, startup_timeout_seconds=2.0))
 
 
 def _adopts(port: int, scan_reason: Callable[[], str]) -> bool:

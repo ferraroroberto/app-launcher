@@ -23,7 +23,7 @@ class TestLoadConfig:
         cfg = load_config(
             {
                 "enabled": False,
-                "host": "127.0.0.1",
+                "remote_access": False,
                 "port": 9999,
                 "startup_timeout_seconds": 45,
                 "request_timeout_seconds": 2.5,
@@ -33,7 +33,7 @@ class TestLoadConfig:
         )
         assert cfg == WebappManagerConfig(
             enabled=False,
-            host="127.0.0.1",
+            remote_access=False,
             port=9999,
             startup_timeout_seconds=45.0,
             request_timeout_seconds=2.5,
@@ -60,6 +60,6 @@ def test_launch_command_names_the_configured_server():
     """The tray's spawn carries the server, so the fallback is one config
     edit plus `tray.bat --restart`."""
     for server in ("hypercorn", "uvicorn"):
-        cmd = WebappManager(WebappManagerConfig(server=server))._build_command()
+        cmd, _env = WebappManager(WebappManagerConfig(server=server)).plan_launch()
         assert cmd[1:3] == ["-m", "app.webapp.serve"]
         assert cmd[cmd.index("--server") + 1] == server

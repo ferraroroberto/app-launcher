@@ -10,6 +10,7 @@ app-launcher/
 │   ├── tray/                  # pystray icon — owns webapp + cloudflared + session-host (+ the voice connector while it is on)
 │   └── webapp/
 │       ├── server.py          # FastAPI routes + Tailscale gating + WS proxy
+│       ├── bind.py            # feeds the vendored src/remote_bind.py this app's port and password; Settings' line
 │       ├── manager.py         # adopt-or-spawn webapp lifecycle
 │       ├── serve.py           # the one launch entry: hypercorn, HTTP/2 over TLS, selector loop, uvicorn as the fallback
 │       ├── shell_html.py      # splices static/views/*.html into index.html where its include markers sit
