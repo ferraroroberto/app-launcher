@@ -25,8 +25,9 @@ logger = logging.getLogger(__name__)
 
 SERVICE = "folder-explorer"
 ENDPOINT_NAME = "folder_explorer"
+# folder-explorer serves its service API over https only (a plain-http request gets no answer).
 # port-host-exempt: the documented default of folder-explorer's service API, a service this repo does not own
-DEFAULT_URL = "http://127.0.0.1:8453"
+DEFAULT_URL = "https://127.0.0.1:8453"
 STATUS_PATH = "/api/v1/search/status"
 # folder-explorer answers its status from a local index in milliseconds.
 _TIMEOUT = 3.0

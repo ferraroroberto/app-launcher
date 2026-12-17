@@ -53,6 +53,11 @@ def test_an_ok_email_part_is_available(monkeypatch):
     assert asked == [("GET", fe.DEFAULT_URL + fe.STATUS_PATH)]
 
 
+def test_the_default_address_is_https_because_folder_explorer_serves_nothing_else():
+    assert fe.DEFAULT_URL.startswith("https://")
+    assert fe.base_url() == fe.DEFAULT_URL
+
+
 @pytest.mark.parametrize("part_state", ["not-configured", "indexing", "error"])
 def test_an_email_part_that_cannot_search_is_not_set_up_with_its_reason(monkeypatch, part_state):
     _answers(monkeypatch, _search_status(part_state, "no email folders are set"))
