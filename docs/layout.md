@@ -99,7 +99,7 @@ app-launcher/
 │   │                           #   webauthn_gate.py (passkey enrollment / assertion + terminal tokens)
 │   ├── middleware/             # the webapp's auth gate: trust.py (loopback/tailnet), credentials, routes (guard table), terminal_gate, bearer, unreadable_config (refusal)
 │   ├── clients/                # loopback HTTP clients: the shared _loopback_http.py base, the session-host (session.py),
-│   │                           #   local-llm-hub (llm.py, tts.py), photo-ocr, voice-transcriber, and `gh` (github.py)
+│   │                           #   local-llm-hub (llm.py, tts.py), photo-ocr, voice-transcriber, folder-explorer's search status (folder_explorer.py), and `gh` (github.py)
 │   ├── launching/              # coding-agent launch: per-agent CLI flags (flags.py), spawn helpers (launcher.py),
 │   │                           #   the model catalog, Antigravity's read from `agy models` (agy_models.py), Telegram channel profiles, VS Code workspaces, the tray-restart replacement check (restart_check.py), which checkout a running process serves from (process_checkout.py), the refusal to start a standalone webapp on a port already in use (port_guard.py, run by scripts/webapp.bat), the Apps row Refresh (app_refresh.py: stop a tracked instance, refuse the launcher's own bat and ports), the AllSigned-safe PowerShell launcher (ps_script.py), setup.bat's app-side checklist probes (install_checks.py)
 │   ├── ports/                  # listening ports: the cached Other ports list (listeners.py), the address and scheme of every app link (app_links.py)
