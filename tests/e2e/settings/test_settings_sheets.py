@@ -44,7 +44,8 @@ _GROUPS = [
 ]
 _SHEETS = [
     "screenTimeSheet", "activityUsageSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet", "calendarsSheet",
-    "channelsSheet", "contextFilterSheet", "fleetScopeSheet", "inspirationSheet", "tokensSheet", "foldersSheet",
+    "channelsSheet", "contextFilterSheet", "fleetScopeSheet", "inspirationSheet", "tokensSheet", "tunnelsSheet",
+    "foldersSheet",
     "passkeysSheet", "terminalSheet", "pcLoadSheet", "hubSheet",
 ]
 # The design inventory's name for each sheet (surface() wants lowercase).
@@ -53,7 +54,7 @@ _SURFACE_NAMES = {
     "launchDefaultsSheet": "launch-defaults", "chiefSheet": "chief",
     "channelsSheet": "channels", "contextFilterSheet": "context-filter", "calendarsSheet": "calendars",
     "fleetScopeSheet": "fleet-scope", "inspirationSheet": "inspiration",
-    "tokensSheet": "tokens", "foldersSheet": "folders",
+    "tokensSheet": "tokens", "tunnelsSheet": "tunnels", "foldersSheet": "folders",
     "passkeysSheet": "passkeys", "terminalSheet": "terminal", "pcLoadSheet": "pc-load", "hubSheet": "hub",
 }
 # A sheet's one primary: Done, unless it has a job of its own.
@@ -249,7 +250,7 @@ def _assert_password_is_set_from_the_security_group(page: Page, posted: list) ->
     """Settings > Security: the authorized POST, the outcome with and without a
     restart, and Restart now reaching the app's own restart sheet."""
     group = page.locator('[data-surface="shared.security"]')
-    expect(group.locator(".settings-row-label")).to_have_text(["Password", "Passkeys", "API tokens", "Remote access"])
+    expect(group.locator(".settings-row-label")).to_have_text(["Password", "Passkeys", "API tokens", "Tunnels", "Remote access"])
     # The harness starts the server itself, so how it listens is not confirmed, and the row says that.
     expect(page.locator("#remoteAccessHint")).to_contain_text("Not confirmed")
     expect(group.locator('[data-settings-value="remote-access"]')).to_have_text("Not confirmed")
