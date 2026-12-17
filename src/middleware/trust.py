@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import ipaddress
 from typing import List, Mapping
+from urllib.parse import urlsplit
 
 import psutil
 
@@ -77,6 +78,27 @@ def is_pc_itself(client_host: str, headers: Mapping[str, str]) -> bool:
     webapp directly and send none.
     """
     return client_host in LOOPBACK_HOSTS and not via_proxy(headers)
+
+
+def from_another_site(headers: Mapping[str, str]) -> bool:
+    """Did a browser send this from another site's page?
+
+    The PC's own callers skip every credential, and a browser on the PC will
+    send another site's bodyless POST or WebSocket handshake to loopback
+    without asking first (WebSockets have no CORS at all). So loopback trust
+    holds only for the PC's scripts, which send neither header below, and
+    the launcher's own page. A browser names the case two ways:
+    ``Sec-Fetch-Site: cross-site``, and an ``Origin`` that is not the host it
+    is talking to (``null`` included). A request with no ``Host`` is judged
+    by the first alone.
+    """
+    if headers.get("sec-fetch-site", "") == "cross-site":
+        return True
+    origin = headers.get("origin", "")
+    host = headers.get("host", "")
+    if not origin or not host:
+        return False
+    return urlsplit(origin).netloc.lower() != host.lower()
 
 
 def is_browser_on_this_pc(client_host: str, headers: Mapping[str, str]) -> bool:

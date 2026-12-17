@@ -88,6 +88,8 @@ def ws_terminal_gate(
     cfg: Any = websocket.app.state.webapp_config
     client_host = websocket.client.host if websocket.client else ""
     if trust.is_pc_itself(client_host, websocket.headers):
+        if trust.from_another_site(websocket.headers):
+            return 4403, f"{label} refuses another site's page"
         return None
     if trust.via_cloudflare(websocket.headers):
         return 4403, f"{label} is Tailscale-only — blocked on the public tunnel"
