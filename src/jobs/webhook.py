@@ -20,6 +20,7 @@ one gitignored place instead of ``jobs.json``.
 from __future__ import annotations
 
 import hmac
+import logging
 import re
 import time
 from dataclasses import dataclass, field
@@ -28,6 +29,8 @@ from typing import Any, Dict, List, Optional
 
 from src.auth.api_tokens import constant_time_equals
 from src.jobs.secrets import resolve_secret_value
+
+logger = logging.getLogger(__name__)
 
 PROVIDERS = frozenset({"github", "stripe", "generic"})
 
@@ -193,7 +196,15 @@ def verify_generic(secret: str, header: Optional[str]) -> bool:
 def verify_webhook(
     webhook: WebhookConfig, resolved_secret: str, body: bytes, headers: Any
 ) -> bool:
-    """Dispatch to the provider-specific verifier."""
+    """Dispatch to the provider-specific verifier.
+
+    An empty secret refuses every fire: an HMAC under an empty key is one
+    anyone can compute, so a ``$secret:`` entry saved blank would make the
+    hook open to any caller.
+    """
+    if not resolved_secret:
+        logger.warning("⚠️ webhook: the secret resolved to an empty value, so the fire is refused")
+        return False
     if webhook.provider == "github":
         return verify_github(resolved_secret, body, headers.get("x-hub-signature-256"))
     if webhook.provider == "stripe":

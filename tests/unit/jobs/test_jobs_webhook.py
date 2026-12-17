@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import time
 
 import pytest
 
@@ -16,6 +17,7 @@ from src.jobs.webhook import (
     verify_generic,
     verify_github,
     verify_stripe,
+    verify_webhook,
     webhook_from_dict,
 )
 from src.webapp_config import WebappConfig
@@ -227,3 +229,18 @@ class TestNonAsciiSignatureHeader:
 
     def test_generic(self):
         assert verify_generic("tok123", "tok\xe9") is False
+
+
+class TestEmptySecret:
+    """A secret that resolves to "" refuses every fire: anyone can sign with an empty HMAC key."""
+
+    @pytest.mark.parametrize("provider", ["github", "stripe", "generic"])
+    def test_refused(self, provider):
+        body = b"{}"
+        headers = {
+            "x-hub-signature-256": _github_sig("", body),
+            "stripe-signature": _stripe_sig("", body, int(time.time())),
+            "x-webhook-token": "",
+        }
+        hook = WebhookConfig(provider=provider, secret="$secret:empty")
+        assert verify_webhook(hook, "", body, headers) is False
