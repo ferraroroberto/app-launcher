@@ -7,7 +7,7 @@ How the launcher works behind the screens, on one page. Each section ends in the
 | Process | Port | What it is | Restart it with |
 |---|---|---|---|
 | Tray | none | The tray icon and menu; starts and watches the webapp | quit from its menu, then `tray.bat` |
-| Webapp | `8445` (`webapp.port` in `config/config.json`) | FastAPI server and the static page, HTTPS when `webapp/certificates/cert.pem` exists | `tray.bat --restart` |
+| Webapp | `8445` (`webapp.port` in `config/config.json`) | FastAPI server and the static page; every interface over HTTPS once a password is set, this PC only until then (`src/remote_bind.py`) | `tray.bat --restart` |
 | Session host | `8446` (`session_host_port` in `config/webapp_config.json`) | Owns every live terminal session, so a webapp restart does not end them | operator only: `scripts/restart-session-host.ps1 -Confirm` ends every live session |
 
 The webapp talks to the session host over loopback. Phones reach the webapp over Tailscale or a Cloudflare tunnel; the tunnel and the token gate are in the [README](../README.md).

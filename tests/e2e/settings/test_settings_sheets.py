@@ -249,7 +249,10 @@ def _assert_password_is_set_from_the_security_group(page: Page, posted: list) ->
     """Settings > Security: the authorized POST, the outcome with and without a
     restart, and Restart now reaching the app's own restart sheet."""
     group = page.locator('[data-surface="shared.security"]')
-    expect(group.locator(".settings-row-label")).to_have_text(["Password", "Passkeys", "API tokens"])
+    expect(group.locator(".settings-row-label")).to_have_text(["Password", "Passkeys", "API tokens", "Remote access"])
+    # The harness starts the server itself, so how it listens is not confirmed, and the row says that.
+    expect(page.locator("#remoteAccessHint")).to_contain_text("Not confirmed")
+    expect(group.locator('[data-settings-value="remote-access"]')).to_have_text("Not confirmed")
     value = group.locator("[data-security-password-state]")
     expect(value).to_have_text("Not set")
     sheet = page.locator('[data-surface="shared.set-password"]')

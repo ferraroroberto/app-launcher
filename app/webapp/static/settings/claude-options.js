@@ -29,6 +29,7 @@ import { renderPhotoCompression } from './photo-compression.js';
 import { renderLifeOsCalendar } from './life-os-calendar.js';
 import { renderEmailStatus } from './email-status.js';
 import { renderHubUrl } from './hub-url.js';
+import { renderRemoteAccess } from './remote-access.js';
 import { renderMirrorBrowser } from './mirror-browser.js';
 import { renderPrivateLan, wirePrivateLan } from './private-lan.js';
 
@@ -304,6 +305,7 @@ export async function fetchConfig(shouldApply) {
   renderLifeOsCalendar(body);
   renderMirrorBrowser(body);
   renderHubUrl(body);
+  renderRemoteAccess(body);
   renderEmailStatus(body);
   renderPrivateLan(body);
   renderUsageShows(body);

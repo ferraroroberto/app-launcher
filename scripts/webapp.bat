@@ -1,7 +1,7 @@
 @echo off
 chcp 65001 >nul
 REM ============================================================================
-REM  WEBAPP - standalone FastAPI launcher (HTTPS on the configured port when a cert is present)
+REM  WEBAPP - standalone FastAPI launcher (listens as src\remote_bind.py decides)
 REM ----------------------------------------------------------------------------
 REM  Daily use: launch tray.bat instead — it adopt-or-spawns the webapp for
 REM  you. This bat is for headless boxes, dev iteration, or when you want
@@ -29,25 +29,25 @@ REM from another checkout would share the live app's port. Refuse before binding
 "%VENV_PY%" -m src.launching.port_guard --port %PORT%
 if errorlevel 1 exit /b 1
 
-set "CERT_DIR=%SCRIPT_DIR%webapp\certificates"
-set "CERT=%CERT_DIR%\cert.pem"
-set "KEY=%CERT_DIR%\key.pem"
-
 REM Auto-renew a Tailscale cert expiring within 30 days (no-op on a
 REM self-signed cert or when no cert exists) — project-scaffolding#89.
 "%VENV_PY%" "%SCRIPT_DIR%scripts\gen_tailscale_cert.py" --check
 
+REM Where to listen is the fleet's one rule (src\remote_bind.py): every interface
+REM over HTTPS once a password is set, this PC only until then. app.webapp.bind
+REM prints the flags for app.webapp.serve and the state Settings reports.
+set "BIND_ARGS="
+for /f "usebackq delims=" %%A in (`"%VENV_PY%" -m app.webapp.bind serve-args`) do set "BIND_ARGS=%%A"
+if not defined BIND_ARGS (
+    echo [ERROR] Could not work out where to listen; see the message above.
+    exit /b 1
+)
+for /f "usebackq delims=" %%S in (`"%VENV_PY%" -m app.webapp.bind state`) do set "LAUNCHER_BIND_STATE=%%S"
+echo [INFO] remote access: %LAUNCHER_BIND_STATE% (%BIND_ARGS%)
+
 REM app.webapp.serve is the one launch entry: HTTP/2 over TLS, on the selector
 REM event loop (the proactor loop's accept path dies on one aborted client).
 REM --loop adds the GIL switch-interval tuning (app\webapp\event_loop.py).
-
-if not exist "%CERT%" (
-    echo [INFO] No HTTPS cert found, running HTTP-only on :%PORT%.
-    echo        Run scripts\gen_tailscale_cert.py to enable HTTPS.
-    "%VENV_PY%" -m app.webapp.serve --host 0.0.0.0 --port %PORT% --loop app.webapp.event_loop:selector_loop_factory
-) else (
-    echo [INFO] HTTPS via %CERT%
-    "%VENV_PY%" -m app.webapp.serve --host 0.0.0.0 --port %PORT% --loop app.webapp.event_loop:selector_loop_factory --ssl-keyfile "%KEY%" --ssl-certfile "%CERT%"
-)
+"%VENV_PY%" -m app.webapp.serve %BIND_ARGS% --loop app.webapp.event_loop:selector_loop_factory
 
 exit /b %ERRORLEVEL%

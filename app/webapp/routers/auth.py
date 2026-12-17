@@ -14,6 +14,7 @@ from typing import Any, Callable, Dict, Optional
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request
 
+from app.webapp.bind import state_from_env
 from app.webapp.observability import ensure_file_log_handler
 from app.webapp.routers._helpers import PROJECT_ROOT, maybe_json
 from src import password
@@ -21,6 +22,7 @@ from src.login_alert import build_login_alert
 from src.login_lockout import LoginLockout, retry_after_header
 from src.middleware import trust
 from src.notify import Notifier, TelegramConfig, build_notifier
+from src.remote_bind import STATE_NO_PASSWORD
 from src.security_routes import security_router
 from src.webapp_config import WebappConfig, load_webapp_config, save_webapp_config
 
@@ -90,13 +92,15 @@ def password_change_guard(request: Request) -> None:
 def build_security_router(app: FastAPI) -> APIRouter:
     """``GET``/``POST /api/security/password`` for the Settings Security group.
 
-    Every sign-in reads the stored hash, so a new password never needs a
-    restart. ``legacy`` follows a config reload. Sign-in from another device
-    also needs the access token, so the first password save creates it.
+    Every sign-in reads the stored hash, so a new password applies at once;
+    what a restart changes is the bind. A server started with no password
+    listens on this PC only, and the first password opens it to the phone on
+    the next start. ``legacy`` follows a config reload. Sign-in from another
+    device also needs the access token, so the first password save creates it.
     """
     return security_router(
         guard=password_change_guard,
-        restart_needed=lambda: False,
+        restart_needed=lambda: state_from_env() == STATE_NO_PASSWORD,
         legacy=lambda: app.state.webapp_config.auth_password,
         read_access_token=lambda: app.state.webapp_config.auth_token,
         store_access_token=lambda token: store_access_token(app, token),

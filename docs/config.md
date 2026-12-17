@@ -12,11 +12,20 @@ Cross-surface settings (read by tray, CLI, server):
   "tailnet_host": "pc.example-tailnet.ts.net",
   "webapp": {
     "enabled": true,
-    "host": "0.0.0.0",
+    "remote_access": true,
     "port": 8445
   }
 }
 ```
+
+`remote_access` (`true`; the key may be left out) is the fleet's one switch for
+reaching the app from a phone. The server's address, scheme and certificate
+are never set here: `src/remote_bind.py` derives them from this switch, whether
+an app password is stored and the pair in `webapp/certificates/`. On with a
+password, it listens on every interface over HTTPS (the tailnet certificate
+when one is there, else a self-signed one it makes); on with no password, or
+off, it stays on `127.0.0.1`. A `host` key left over from an older file is
+ignored.
 
 The `webapp` section also accepts three optional tuning knobs, omitted
 above because the defaults are almost always right:

@@ -13,6 +13,7 @@ from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, HTTPException, Request
 
+from app.webapp.bind import describe, state_from_env
 from app.webapp.chief_explainer import explainer_payload
 from app.webapp.route_pools import BOARD_FILES, OUTBOUND, run_on
 from app.webapp.routers._helpers import (
@@ -127,6 +128,7 @@ async def get_config(request: Request) -> Dict[str, Any]:
     return {
         "host": cfg.host,
         "port": cfg.port,
+        "remote_access": describe(state_from_env()),  # Settings > Security: how this server was started to listen
         "projects_dir": cfg.projects_dir,
         "projects_ignore": cfg.projects_ignore,
         # Folders, besides a session's own, an agent may send Chat files from:

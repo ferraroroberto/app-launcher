@@ -170,3 +170,11 @@ def test_an_existing_access_token_is_kept(signed_in):
     resp = client.post(_ROUTE, json={"password": _NEW}, headers=_AUTH)
     assert resp.json()["access_token_created"] is False
     assert app.state.webapp_config.auth_token == "secret-token"
+
+
+def test_a_password_saved_on_a_loopback_start_needs_a_restart(signed_in, monkeypatch):
+    """Started with no password the server listens on this PC only, so the first one opens it to the phone on the next start."""
+    client, _ = signed_in
+    monkeypatch.setenv("LAUNCHER_BIND_STATE", "no-password")
+    resp = client.post(_ROUTE, json={"password": _NEW}, headers=_AUTH)
+    assert resp.json()["restart_needed"] is True
