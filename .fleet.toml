@@ -886,7 +886,11 @@ time_budget_s         = 1200
 # Tunnels sheet lists each tunnel's live state, switches one on through the auto-off choice and off again, and shows its
 # cloudflared log. A new surface with four routes of its own and two nested sheets; no existing Settings test mocks them.
 # It measures no layout, so it has no WebKit node.
-test_budget = 686
+# 2026-12-17: 686 -> 688, one Chromium and one WebKit node for tests/e2e/settings/test_voice_connector.py: one hermetic
+# walk proves the Voice connector sheet shows the master switch, four assistant switches with their addresses and the
+# recent calls, and switches the connector and an assistant. A new surface with its own two routes; the Tunnels test
+# mocks other routes and measures nothing, while this one measures each assistant row against the sheet's width.
+test_budget = 688
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
@@ -1846,6 +1850,24 @@ path       = "app/webapp/tunnel_expiry.py"
 function   = "tick_forever"
 interval_s = 30
 why        = "switches off a tunnel whose auto-off time passed even while nobody has the app open, which is the point; a beat reads one small switch file per app with a tunnel"
+
+[[request_budget.loops]]
+path       = "app/tray/voice_connector.py"
+function   = "VoiceConnectorProcess.follow"
+interval_s = 2
+why        = "the tray follows Settings' voice connector switches so switching it off stops the listener within 5 s; a beat reads the config file and makes no request"
+
+[[request_budget.loops]]
+path       = "src/voice_connector/switches.py"
+function   = "confirm"
+interval_s = 0.5
+why        = "bounded wait inside one master-switch request: probes the connector's loopback port until it starts or stops listening, or 8 s pass; never runs between requests"
+
+[[request_budget.loops]]
+path       = "src/voice_connector/reading.py"
+function   = "wait_for_reply"
+interval_s = 1
+why        = "bounded wait inside one wait_for_reply call from a voice assistant: reads the session list until the turn ends, at most 50 s, and stops when the caller disconnects"
 
 # ---------------------------------------------------------------------------
 # Probe fake ratchet. scripts/verify-before-ship.ps1 runs

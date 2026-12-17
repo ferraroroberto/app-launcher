@@ -27,4 +27,5 @@ class VoiceConnectorCommand(BaseCommand):
         from src.voice_connector.config import parse
         from src.webapp_config import load_webapp_config
 
-        return run_voice_connector(parse(load_webapp_config().voice_connector))
+        cfg = load_webapp_config()
+        return run_voice_connector(parse(cfg.voice_connector), cfg.port)

@@ -14,6 +14,7 @@ from src.voice_connector.call_log import CallLog
 from src.voice_connector.config import parse
 from src.voice_connector.tools import PING_SENTENCE
 from tests import _access_tokens as fake
+from tests._voice_launcher import FakeLauncher
 
 ACCEPT = "application/json, text/event-stream"
 NOTE = "a private note that must never reach the log"
@@ -44,6 +45,7 @@ def client(key, call_log):
         verifier=fake.verifier(fake.FakeKeySource(fake.key_set(key))),
         call_log=call_log,
         version="test123",
+        fetch=FakeLauncher().get,
     )
     with TestClient(app, base_url="http://127.0.0.1") as test_client:
         yield test_client
@@ -101,7 +103,7 @@ def test_tools_answer_over_mcp_with_a_valid_token(client, key, call_log):
 
     listed = _message(_rpc(client, "/claude/mcp", token, "tools/list", msg_id=2, session=session))
     by_name = {tool["name"]: tool for tool in listed["result"]["tools"]}
-    assert set(by_name) == {"ping", "echo_note"}
+    assert {"ping", "echo_note"} <= set(by_name)
     assert by_name["ping"]["annotations"]["readOnlyHint"] is True
     assert by_name["echo_note"]["annotations"]["readOnlyHint"] is False
 

@@ -226,7 +226,7 @@ class TrayApp:
         self.tunnel_hostname = read_tunnel_hostname(TUNNEL_CONFIG_PATH)
         self.tunnel_proc: Optional[subprocess.Popen] = None
         self.starter_exc: Optional[Exception] = None
-        self.voice_connector = VoiceConnectorProcess()
+        self.voice_connector = VoiceConnectorProcess(notify=_wd_log)
 
         # Health watchdog: a wedged uvicorn still LISTENs, so
         # only a real /healthz round-trip can tell "up" from "hung". A
@@ -349,10 +349,6 @@ class TrayApp:
             msg = f"{error} — session-host on :{port} may still be running"
             logger.warning(f"⚠️  {msg}")
             _notify("Session host stop failed", msg)
-
-    def _start_voice_connector(self) -> None:
-        # The tray has no console: the outcome, "off" included, goes to its durable log.
-        _wd_log(self.voice_connector.start())
 
     # -- webapp lifecycle ----------------------------------------------------
 
@@ -695,7 +691,11 @@ class TrayApp:
 
         threading.Thread(target=self._start_session_host, daemon=True).start()
         threading.Thread(target=self._start, daemon=True).start()
-        threading.Thread(target=self._start_voice_connector, daemon=True).start()
+        # Starts the voice connector when switched on, then follows Settings' switches;
+        # the tray has no console, so every outcome, "off" included, goes to its log.
+        threading.Thread(
+            target=self.voice_connector.follow, args=(self.watchdog_stop,), daemon=True
+        ).start()
         for watchdog in (self.watchdog, self.session_host_watchdog):
             threading.Thread(
                 target=watchdog.run, args=(self.watchdog_stop,), daemon=True

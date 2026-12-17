@@ -218,6 +218,7 @@ surfaces:
     holds:
       - the Password row, reading Set, Not set (attention tone) or Unknown when it could not be read
       - the Passkeys, API tokens and Tunnels rows; Tunnels reads how many app tunnels are on (attention tone), All off, or Unknown when the process list could not be read
+      - the Voice connector row, reading On (attention tone) while it listens, Off, Not listening when switched on but not up, or Unknown when it could not be read
       - "the Remote access row, a read-only value (On, This PC only, Off or Not confirmed), and under the group the sentence that explains it, such as Set a password to open this from your phone"
     links:
       - to: shared.set-password
@@ -228,6 +229,8 @@ surfaces:
         via: API tokens
       - to: settings.tunnels
         via: Tunnels
+      - to: settings.voice-connector
+        via: Voice connector
     why: the fleet's vendored Security group
 
   - id: shared.set-password
@@ -2816,6 +2819,26 @@ surfaces:
       - "the last lines the tunnel's cloudflared wrote, its connections and errors"
     states:
       - no log yet, before the tunnel was first switched on
+
+  - id: settings.voice-connector
+    area: settings
+    title: Voice connector sheet
+    root: data-surface
+    reach:
+      - Settings › Security › Voice connector
+    holds:
+      - the master switch with an On, Off or Unknown chip, and why it cannot start when its setup is incomplete
+      - one row per assistant (Claude, Grok, ChatGPT, Gemini) with its switch, its connector address and a Copy button
+      - the last 20 calls and refusals, each with its time, assistant, tool, verdict, session short id and duration, never what was said
+    does:
+      - the master switch takes the passkey, then waits for the connector to start or stop listening and a toast says whether it did
+      - an assistant's switch takes the passkey and the connector restarts with it
+      - Copy puts that assistant's address on the clipboard
+    states:
+      - No address on a row while the tunnel config routes no hostname to the connector
+      - No calls yet, and a line when the call log could not be read
+      - read when Settings or the sheet opens, never polled
+    why: the voice connector is off by default; this is where it is switched on, per assistant, and where its calls are seen
 
   - id: settings.folders
     area: settings

@@ -1,4 +1,5 @@
-"""Who a usage event came from: you, the chief, a lane, a Job or a test.
+"""Who a usage event came from: you, the chief, a lane, a Job, a test or the
+voice connector (src/voice_connector/launcher.py).
 
 The server decides from what it can see about the request, never from a claim
 of being the owner: the ``X-Launcher-Origin`` header can only name one of the
@@ -20,7 +21,7 @@ from src.auth.api_tokens import constant_time_equals
 from src.middleware import trust
 from src.middleware.credentials import presented_credential
 
-ORIGINS: Tuple[str, ...] = ("owner", "chief", "lane", "job", "test", "unknown")
+ORIGINS: Tuple[str, ...] = ("owner", "chief", "lane", "job", "test", "voice", "unknown")
 UNKNOWN = "unknown"
 
 #: A scope's name, as the read routes take it.
@@ -31,7 +32,7 @@ Scope = Literal["you", "lanes", "scripted", "unknown"]
 SCOPES: Dict[str, Tuple[str, ...]] = {
     "you": ("owner",),
     "lanes": ("chief", "lane"),
-    "scripted": ("job", "test"),
+    "scripted": ("job", "test", "voice"),
     "unknown": (UNKNOWN,),
 }
 
@@ -39,7 +40,7 @@ SCOPES: Dict[str, Tuple[str, ...]] = {
 #: for an automated browser.
 ORIGIN_HEADER = "x-launcher-origin"
 #: What that header may name. ``owner`` is absent on purpose.
-DECLARABLE = frozenset({"chief", "lane", "job", "test"})
+DECLARABLE = frozenset({"chief", "lane", "job", "test", "voice"})
 
 
 def _from_a_page(headers: Mapping[str, str]) -> bool:

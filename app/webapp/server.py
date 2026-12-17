@@ -84,6 +84,7 @@ from app.webapp.routers import (
     tokens,
     tunnels,
     usage_origin,
+    voice_connector_settings,
     web_push,
     webauthn,
     worktrees,
@@ -751,6 +752,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(webauthn.router)
     app.include_router(web_push.router)
     app.include_router(tunnels.router)
+    app.include_router(voice_connector_settings.router)
     # Local-only view/tap log. Behind the bearer-token middleware like
     # every /api route; static/usage.js hands the vendored client the bearer
     # header through its `headers` option. The launcher's own routes come

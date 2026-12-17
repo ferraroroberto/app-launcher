@@ -41,7 +41,7 @@ app-launcher/
 │           ├── screen/        # the Screen view: the socket and lifecycle (screen-view.js), control, keys, quality, and their pure helpers
 │           ├── shared/        # modules several views import: the model picker, session-kind predicates, number/date formatting, the launch-size contract, the Mermaid diagram renderer (mermaid-render.js), the build readout's restart wiring (build-restart.js)
 │           ├── push/          # the push service worker (push-sw.js), served at /push-sw.js by routers/web_push/
-│           ├── settings/      # Settings sheets and cards: launch defaults, API tokens, Telegram, the context filter, fleet scope, inspiration sources, the Documents group and its reading sheet, the Skill sources list (skill-sources-settings.js), Security's Tunnels sheets (tunnels.js)
+│           ├── settings/      # Settings sheets and cards: launch defaults, API tokens, Telegram, the context filter, fleet scope, inspiration sources, the Documents group and its reading sheet, the Skill sources list (skill-sources-settings.js), Security's Tunnels sheets (tunnels.js) and Voice connector sheet (voice-connector.js)
 │           ├── terminal/      # the Terminal pane's modules beside terminal.js: bar, composer bytes, socket, sizing, keys, mirror, read-aloud, theme, touch
 │           └── styles/        # the app's own CSS: base.css (tokens, tabs, shell) + one file per view, linked in cascade order
 │
@@ -92,7 +92,7 @@ app-launcher/
 │   ├── git_upstream/           # ahead/behind against origin, the fetch ledger, Sync all's guarded fast-forward, ref_memo.py (a ref answer kept until the ref files change)
 │   ├── notifications.py        # notify_on_failure dispatch
 │   ├── notify/                 # vendored provider package behind notifications.py (Telegram, …)
-│   ├── voice_connector/        # the voice connector's logic: config block, Access token check, tool replies, call log
+│   ├── voice_connector/        # the voice connector's logic: config block, Access token check, the read tools (sessions.py, reading.py, life_os.py), its GET-only launcher client, Settings' switches, call log
 │   ├── web_push/               # web push: VAPID keys and encryption (crypto.py), devices, switches, quiet hours, delivery (__init__.py)
 │   ├── tunnels/                # the fleet's Cloudflare tunnels: which exist and their live state (catalog.py), the apps' switch file (switch.py), the tunnel log and cloudflared tails (events.py)
 │   ├── usage_log.py            # vendored: local view/tap log router + SQLite store

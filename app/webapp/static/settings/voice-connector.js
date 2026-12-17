@@ -1,0 +1,234 @@
+/* Settings › Security › Voice connector: the master switch, one switch and
+ * URL per assistant, and the last 20 calls.
+ *
+ * GET /api/voice-connector reads the switches from the config, whether the
+ * connector is listening from its port, each assistant's URL from the
+ * tunnel config and the newest calls from the call log. A switch POSTs
+ * through terminalJsonApi, since publishing an endpoint that can read every
+ * session takes the passkey; the master switch waits for the listener to
+ * follow, so its toast says what actually happened. Read when Settings opens
+ * (for the row's value) and when the sheet opens; nothing polls.
+ */
+
+import { state } from '../state.js';
+import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
+import { terminalJsonApi } from '../webauthn.js';
+import { switchEl } from '../_vendored/switch/switch.js';
+import { renderSettingsValues } from './settings-sheets.js';
+
+const SHEET = 'voiceConnectorSheet';
+const STATE_WORDS = { on: 'On', off: 'Off', unknown: 'Unknown' };
+
+let busy = false;
+
+function byId(id) { return document.getElementById(id); }
+
+function line(className, text) {
+  const el = document.createElement('span');
+  el.className = className;
+  el.textContent = text;
+  return el;
+}
+
+// Local time; the date too once it is not today.
+function when(iso) {
+  const d = new Date(iso);
+  if (!iso || isNaN(d)) return '';
+  const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + time;
+}
+
+function renderMaster(s) {
+  const chip = byId('voiceConnectorChip');
+  if (chip) {
+    chip.textContent = STATE_WORDS[s.state] || 'Unknown';
+    if (s.state === 'on') chip.dataset.tone = 'attention';
+    else if (s.state === 'unknown') chip.dataset.tone = 'danger';
+    else delete chip.dataset.tone;
+  }
+  const detail = byId('voiceConnectorDetail');
+  if (detail) {
+    detail.textContent = s.problems.length
+      ? 'Cannot start: ' + s.problems.join('; ') + '.'
+      : (s.enabled && s.state !== 'on' ? 'Switched on, not listening yet.' : '');
+  }
+  const holder = byId('voiceConnectorMaster');
+  if (!holder) return;
+  holder.innerHTML = '';
+  const sw = switchEl(s.enabled, {
+    label: 'Voice connector',
+    onToggle: function (next) { send('master', next, 'The voice connector'); },
+  });
+  sw.dataset.track = 'voice-connector.master';
+  holder.appendChild(sw);
+}
+
+// An address breaks after a '/' on a narrow screen rather than mid-word.
+function urlLine(url) {
+  const el = line('muted small tunnel-row-host voice-url', '');
+  url.split('/').forEach(function (part, i, parts) {
+    el.appendChild(document.createTextNode(part + (i < parts.length - 1 ? '/' : '')));
+    if (i < parts.length - 1) el.appendChild(document.createElement('wbr'));
+  });
+  return el;
+}
+
+function vendorRow(v) {
+  const li = document.createElement('li');
+  li.className = 'tunnel-row';
+  li.dataset.vendor = v.id;
+  const main = document.createElement('div');
+  main.className = 'tunnel-row-main';
+  const title = document.createElement('div');
+  title.className = 'tunnel-row-title';
+  const name = document.createElement('strong');
+  name.textContent = v.label;
+  title.appendChild(name);
+  main.appendChild(title);
+  main.appendChild(v.url
+    ? urlLine(v.url)
+    : line('muted small tunnel-row-host', 'No address: the tunnel has no hostname for the connector.'));
+  li.appendChild(main);
+
+  const actions = document.createElement('div');
+  actions.className = 'tunnel-row-actions';
+  if (v.url) {
+    const copy = document.createElement('button');
+    copy.type = 'button';
+    copy.className = 'icon-button';
+    copy.dataset.track = 'voice-connector.copy-url';
+    copy.setAttribute('aria-label', 'Copy the ' + v.label + ' address');
+    copy.title = 'Copy the ' + v.label + ' address';
+    copy.innerHTML = '<svg class="icon" aria-hidden="true" focusable="false"><use href="#i-copy"></use></svg>';
+    copy.addEventListener('click', function () { copyUrl(v, copy); });
+    actions.appendChild(copy);
+  }
+  const sw = switchEl(v.on, {
+    label: v.label,
+    onToggle: function (next) { send(v.id, next, v.label); },
+  });
+  sw.dataset.track = 'voice-connector.vendor';
+  actions.appendChild(sw);
+  li.appendChild(actions);
+  return li;
+}
+
+function callText(c) {
+  const parts = [c.vendor, c.tool === '-' ? 'refused request' : c.tool, c.verdict];
+  if (c.session && c.session !== '-') parts.push(c.session);
+  if (typeof c.duration_ms === 'number') parts.push(Math.round(c.duration_ms) + ' ms');
+  return parts.join(' · ');
+}
+
+function renderCalls(s) {
+  const list = byId('voiceConnectorCalls');
+  const empty = byId('voiceConnectorCallsEmpty');
+  if (!list) return;
+  list.innerHTML = '';
+  const calls = s.calls || [];
+  if (empty) {
+    empty.textContent = s.calls_readable ? 'No calls yet.' : 'The call log could not be read.';
+    empty.hidden = calls.length > 0;
+  }
+  calls.forEach(function (c) {
+    const li = document.createElement('li');
+    li.className = 'tunnel-log-row';
+    li.appendChild(line('tunnel-log-when muted small', when(c.time)));
+    li.appendChild(line('tunnel-log-what small', callText(c)));
+    list.appendChild(li);
+  });
+}
+
+function render(s) {
+  state.voiceConnector = s;
+  renderSettingsValues();
+  renderMaster(s);
+  const vendors = byId('voiceConnectorVendors');
+  if (vendors) {
+    vendors.innerHTML = '';
+    s.vendors.forEach(function (v) { vendors.appendChild(vendorRow(v)); });
+  }
+  renderCalls(s);
+  const status = byId('voiceConnectorStatus');
+  if (status) {
+    status.textContent = '';
+    status.hidden = true;
+  }
+}
+
+export async function fetchVoiceConnector() {
+  try {
+    render(await jsonApi('/api/voice-connector'));
+  } catch (exc) {
+    state.voiceConnector = null;
+    renderSettingsValues();
+    const status = byId('voiceConnectorStatus');
+    if (status) {
+      status.textContent = 'Could not read the voice connector.';
+      status.hidden = false;
+    }
+    throw exc;
+  }
+}
+
+async function refreshSheet() {
+  try {
+    await fetchVoiceConnector();
+  } catch (exc) {
+    apiFailToast('Voice connector could not be read', exc);
+  }
+}
+
+async function copyUrl(v, button) {
+  try {
+    await writeClipboard(v.url, { host: button });
+    toast(v.label + ' address copied.', 'good');
+  } catch (exc) {
+    apiFailToast('Copy failed', exc);
+  }
+}
+
+function outcomeToast(target, name, on, res) {
+  if (target !== 'master') {
+    toast(name + (on ? ' switched on.' : ' switched off.'), 'good');
+  } else if (res && res.problems && res.problems.length) {
+    toast('Switched on, but it cannot start: ' + res.problems.join('; ') + '.', 'error');
+  } else if (res && res.confirmed) {
+    toast(on ? 'The voice connector is listening.' : 'The voice connector is off.', 'good');
+  } else {
+    toast('Switched ' + (on ? 'on' : 'off') + ', but the connector has not followed yet: the launcher tray may need a restart.', 'error');
+  }
+}
+
+async function send(target, on, name) {
+  if (busy) return;
+  busy = true;
+  const status = byId('voiceConnectorStatus');
+  if (status) {
+    status.textContent = (on ? 'Switching on ' : 'Switching off ') + name + '…';
+    status.hidden = false;
+  }
+  try {
+    const res = await terminalJsonApi('/api/voice-connector/switch', {
+      method: 'POST', body: { target: target, on: on },
+    });
+    outcomeToast(target, name, on, res);
+  } catch (exc) {
+    apiFailToast('Switch failed', exc);
+  } finally {
+    busy = false;
+    await refreshSheet();
+  }
+}
+
+export function wireVoiceConnector() {
+  if (!byId(SHEET)) return;
+  document.querySelectorAll('[data-sheet="' + SHEET + '"]').forEach(function (btn) {
+    btn.addEventListener('click', refreshSheet);
+  });
+  document.addEventListener('launcher:tab', function (e) {
+    if (e.detail && e.detail.tab === 'settings') fetchVoiceConnector().catch(function () {});
+  });
+}

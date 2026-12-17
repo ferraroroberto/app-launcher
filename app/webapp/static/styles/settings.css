@@ -472,8 +472,9 @@
   margin: var(--space-md) 0 var(--space-sm);
 }
 
-/* Settings › Security › Tunnels: one row per tunnel, its name, state chip,
-   hostname and since/by line on the left, Log and the switch on the right. */
+/* Settings › Security › Tunnels and Voice connector: one row per tunnel or
+   assistant: its name, state chip and hostname or address on the left, its
+   actions (Log or Copy) and switch on the right. */
 .tunnel-row {
   display: flex;
   align-items: center;
@@ -495,6 +496,9 @@
   gap: var(--space-sm);
 }
 .tunnel-row-host { overflow-wrap: anywhere; }
+/* An assistant's address breaks at its <wbr> after each '/' first, mid-word only when
+   one part is wider than the row. */
+.tunnel-row-host.voice-url { overflow-wrap: break-word; }
 .tunnel-row-actions {
   display: flex;
   align-items: center;

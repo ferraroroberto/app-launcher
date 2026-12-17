@@ -240,6 +240,16 @@ function renderTunnelsValue() {
   else setValue('tunnels', state.tunnelsKnown ? 'All off' : 'Unknown');
 }
 
+// The voice connector's value comes from settings/voice-connector.js's read:
+// listening is worth a glance; unknown when the read failed.
+function renderVoiceConnectorValue() {
+  const s = state.voiceConnector;
+  if (s === undefined) setValue('voice-connector', '');
+  else if (s === null) setValue('voice-connector', 'Unknown');
+  else if (s.state === 'on') setValue('voice-connector', 'On', 'attention');
+  else setValue('voice-connector', s.enabled ? 'Not listening' : 'Off');
+}
+
 // The context filter's sheet is context-filter.js's: read the mode it shows.
 function contextFilterValue() {
   const active = document.querySelector('#contextFilterMode .segmented-item[aria-pressed="true"]');
@@ -254,6 +264,7 @@ export function renderSettingsValues() {
   setValue('tokens', tokensValue());
   setValue('passkeys', passkeysValue());
   renderTunnelsValue();
+  renderVoiceConnectorValue();
   if (!cfg) return;
   const providers = Array.isArray(cfg.usage_providers) ? cfg.usage_providers : [];
   setValue('usage', providers.length

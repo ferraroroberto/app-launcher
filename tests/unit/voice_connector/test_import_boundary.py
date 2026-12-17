@@ -1,6 +1,7 @@
-"""The voice connector reaches nothing in the launcher in this step: no module
-of it imports a webapp router or a launcher client, and nothing on the
-session-host's import path imports the connector."""
+"""The voice connector reaches the launcher only through its own GET client:
+no module of it imports a webapp router or the session-host client, every
+route it names is a read, and nothing on the session-host's import path
+imports the connector."""
 
 from __future__ import annotations
 
@@ -8,11 +9,12 @@ import ast
 from pathlib import Path
 
 from src.session_host_paths import session_host_import_closure
+from src.voice_connector.launcher import READ_ROUTES
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKAGES = (ROOT / "src" / "voice_connector", ROOT / "app" / "webapp" / "voice_connector")
-# The only launcher-side module the connector may import is the pooled HTTP
-# session, used to fetch Cloudflare's published keys.
+# The connector reaches the webapp over HTTP (src/voice_connector/launcher.py),
+# never by importing its routers or the session-host client.
 FORBIDDEN_PREFIXES = ("app.webapp.routers", "app.webapp.main", "src.clients.session")
 
 
@@ -36,10 +38,27 @@ def test_connector_imports_no_router_or_launcher_client():
     assert offenders == []
 
 
-def test_connector_sources_name_no_launcher_route():
-    for package in PACKAGES:
-        for path in package.glob("*.py"):
-            assert "/api/" not in path.read_text(encoding="utf-8"), path
+def _route_literals(path: Path):
+    """Every string constant in ``path`` that starts a launcher route."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("/api/"):
+            yield node.value
+
+
+def test_connector_names_only_read_routes():
+    """Every launcher route the connector names is one its client may GET;
+    no route that sends, answers, starts or stops appears in it."""
+    literals = [
+        (path.relative_to(ROOT), literal)
+        for package in PACKAGES
+        for path in package.glob("*.py")
+        for literal in _route_literals(path)
+    ]
+    assert literals
+    for where, literal in literals:
+        assert any(p.pattern.startswith("^" + literal.split("{")[0]) for p in READ_ROUTES) or \
+            any(p.match(literal) for p in READ_ROUTES), (where, literal)
 
 
 def test_session_host_does_not_import_the_connector():

@@ -1,4 +1,6 @@
-"""The replies of the probe's two tools. Neither touches the launcher.
+"""The replies of the tools that touch nothing in the launcher: the probe's
+``ping`` and ``echo_note``, and ``status``. The read tools are in
+:mod:`.sessions`, :mod:`.reading` and :mod:`.life_os`.
 
 The wording is meant to be spoken: a vendor's voice mode reads the reply out,
 so it is a short sentence rather than a data structure.
@@ -16,6 +18,18 @@ PING_SENTENCE = "The voice connector is reachable."
 def ping_reply(version: str, now: datetime.datetime) -> str:
     """The fixed sentence, the connector version and the server time."""
     return f"{PING_SENTENCE} Version {version}. Server time {now:%H:%M}."
+
+
+def status_reply(vendor: str, version: str) -> dict:
+    """Who is calling, whether writes are armed, and the connector's version.
+
+    Nothing can write yet, so writes always read "not armed"."""
+    return {
+        "vendor": vendor,
+        "writes": "not armed",
+        "version": version,
+        "message": f"Connected as {vendor}. The connector can only read; writes are not armed.",
+    }
 
 
 def echo_note_reply(text: str) -> str:

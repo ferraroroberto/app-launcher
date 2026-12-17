@@ -149,6 +149,9 @@ export const state = {
   // tunnels up, and whether the process list was read in full.
   tunnelsOn: null,
   tunnelsKnown: false,
+  // Settings › Security › Voice connector (settings/voice-connector.js): its
+  // last read, null when that read failed; undefined until first read.
+  voiceConnector: undefined,
   // Today's minutes on screen (Settings › Screen time's value); null
   // until read, or when the read failed.
   screenTimeToday: null,

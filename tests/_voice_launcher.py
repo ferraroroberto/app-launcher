@@ -1,0 +1,156 @@
+"""A fake launcher webapp for the voice connector's tests: the GET routes the
+read tools call, answered from plain dicts, with every request recorded.
+
+``FakeLauncher.get`` stands in for ``LauncherClient.get``. ``down = True``
+makes every call fail as an unreachable webapp does.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, List, Mapping, Optional, Tuple
+
+from src.voice_connector.launcher import (
+    LauncherError,
+    LauncherUnreachable,
+    is_read_route,
+)
+
+_SESSION_ROUTE = re.compile(r"^/api/(?:claude-code|board)/sessions/([^/]+)/(transcript|exchange|plan-picker|permission-prompt)$")
+_CONVERSATIONS = re.compile(r"^/api/life-os/skills/([^/]+)/conversations$")  # term-app-exempt: the Life OS API path
+
+CHIEF_SID = "c41ef000-1111-2222-3333-444455556666"
+LANE_SID = "1a2b3c4d-aaaa-bbbb-cccc-ddddeeeeffff"
+TWIN_SID = "1a2b9999-aaaa-bbbb-cccc-ddddeeeeffff"
+
+
+def row(sid: str, **fields: Any) -> Dict[str, Any]:
+    base = {
+        "session_id": sid, "kind": "pty", "agent": "claude", "label": "", "project_dir": "<root>/demo",
+        "name": "", "live_title": "", "prompt_title": "", "manual_title": "", "model": "Opus",
+        "board_status": "working", "board_age_seconds": 120,
+    }
+    base.update(fields)
+    return base
+
+
+def card(sid: str, status: str = "working", **fields: Any) -> Dict[str, Any]:
+    base = {"session_id": sid, "status": status, "decision": None, "age_seconds": 120,
+            "summary": {"kind": "doing", "text": None, "needs": None, "pr": None}}
+    base.update(fields)
+    return base
+
+
+def entry(kind: str, text: str, offset: int, **fields: Any) -> Dict[str, Any]:
+    return {"kind": kind, "text": text, "offset": offset, **fields}
+
+
+class Transcript:
+    """One session's history as the transcript route reads it: entries at
+    byte offsets, a ``log_id`` and a size (the end of the file)."""
+
+    def __init__(self, log_id: str = "log0000000000001") -> None:
+        self.log_id = log_id
+        self.entries: List[Dict[str, Any]] = []
+        self.size = 0
+
+    def add(self, kind: str, text: str, **fields: Any) -> int:
+        offset = self.size
+        self.entries.append(entry(kind, text, offset, **fields))
+        self.size += len(text.encode("utf-8")) + 100
+        return offset
+
+    def page(self, limit: int) -> Dict[str, Any]:
+        return {"available": True, "source": "native", "reason": None, "log_id": self.log_id,
+                "entries": [dict(e) for e in self.entries], "next_cursor": None, "tail": self.size,
+                "size": self.size}
+
+    def tail(self, after: int) -> Dict[str, Any]:
+        if after > self.size:
+            return {"available": True, "log_id": self.log_id, "reset": True, "changed": True,
+                    "entries": [], "pending": [], "tail": after, "size": self.size}
+        new = [dict(e) for e in self.entries if e["offset"] >= after]
+        return {"available": True, "log_id": self.log_id, "reset": False, "changed": bool(new),
+                "entries": new, "pending": [], "tail": self.size, "size": self.size}
+
+
+class FakeLauncher:
+    def __init__(self) -> None:
+        self.down = False
+        self.calls: List[Tuple[str, Dict[str, Any]]] = []
+        self.sessions: List[Dict[str, Any]] = []
+        self.stale = False
+        self.host_available = True
+        self.cards: List[Dict[str, Any]] = []
+        self.owner_items: List[Dict[str, Any]] = []
+        self.chief_plan: Dict[str, Any] = {"state": "empty"}
+        self.transcripts: Dict[str, Transcript] = {}
+        self.unreadable: Dict[str, str] = {}
+        self.exchanges: Dict[str, Dict[str, Any]] = {}
+        self.pickers: Dict[str, Dict[str, Any]] = {}
+        self.permissions: Dict[str, Dict[str, Any]] = {}
+        self.skills: List[Dict[str, Any]] = []
+        self.life_os_available = True
+        self.conversations: Dict[str, List[Dict[str, Any]]] = {}
+        self.search_results: List[Dict[str, Any]] = []
+
+    @property
+    def paths(self) -> List[str]:
+        return [path for path, _ in self.calls]
+
+    def _session_alive(self, sid: str) -> bool:
+        return any(r["session_id"] == sid for r in self.sessions)
+
+    def get(self, path: str, params: Optional[Mapping[str, Any]] = None) -> Dict[str, Any]:
+        params = dict(params or {})
+        self.calls.append((path, params))
+        if not is_read_route(path):
+            raise AssertionError(f"the connector asked for a route it may not call: {path}")
+        if self.down:
+            raise LauncherUnreachable("connection refused")
+        if path == "/api/claude-code/sessions":
+            body = {"sessions": [dict(r) for r in self.sessions], "chief_questions": None, "owner_checks": None}
+            if self.stale:
+                body.update(stale=True, age_seconds=30)
+            return body
+        if path == "/api/board":
+            return {
+                "columns": {"claude_turn": [c for c in self.cards if c["status"] not in
+                                            ("stalled", "awaiting-decision", "awaiting-input")],
+                            "your_turn": [c for c in self.cards if c["status"] in
+                                          ("stalled", "awaiting-decision", "awaiting-input")]},
+                "live_sessions": {"available": self.host_available, "error": None},
+                "owner_checks": {"available": True, "items": self.owner_items},
+            }
+        if path == "/api/board/chief-plan":
+            return dict(self.chief_plan)
+        found = _SESSION_ROUTE.match(path)
+        if found:
+            sid, what = found.groups()
+            if not self._session_alive(sid):
+                reason = "session_not_found" if self.host_available else "session_host_unreachable"
+                return {"available": False, "reason": reason, "entries": []}
+            if what == "transcript":
+                if sid in self.unreadable:
+                    return {"available": False, "reason": self.unreadable[sid], "entries": []}
+                t = self.transcripts.setdefault(sid, Transcript())
+                if "after" in params:
+                    return t.tail(int(params["after"]))
+                return t.page(int(params.get("limit", 40)))
+            if what == "exchange":
+                return self.exchanges.get(sid, {"available": False, "reason": "no_transcript"})
+            if what == "plan-picker":
+                return self.pickers.get(sid, {"available": True, "showing": False})
+            return self.permissions.get(sid, {"available": True, "showing": False})
+        if path == "/api/life-os/skills":  # term-app-exempt: the Life OS API path
+            return {"skills": self.skills, "available": self.life_os_available}
+        found = _CONVERSATIONS.match(path)
+        if found:
+            skill = found.group(1)
+            if skill not in self.conversations:
+                raise LauncherError(404, "no such skill")
+            rows = self.conversations[skill]
+            return {"skill": skill, "available": True, "conversations": rows}
+        if path == "/api/life-os/conversations/search":  # term-app-exempt: the Life OS API path
+            return {"available": True, "query": params.get("q"), "results": self.search_results}
+        raise AssertionError(f"unhandled fake route {path}")

@@ -42,16 +42,17 @@ health probes, bounded restart"]
   TRAY -->|spawns, owns subtree :T kill/T restart| WEBAPPPROC["webapp process :8445"]
   TRAY -->|spawns DETACHED, re-adopts on start\nexcluded from tray reclaim sweep| HOSTPROC["session-host process :8446"]
   TRAY -->|optional| TUNNEL["cloudflared tunnel"]
-  TRAY -->|"spawns only while voice_connector.enabled\nchild of the tray, restarts with it\n(app/tray/voice_connector.py)"| VOICEPROC["voice connector process :8454"]
+  TRAY -->|"spawns only while voice_connector.enabled\nfollows the Settings switches every 2 s\nchild of the tray, restarts with it\n(app/tray/voice_connector.py)"| VOICEPROC["voice connector process :8454"]
   TUNNEL -->|"voice hostname, behind Cloudflare Access"| VOICEPROC
 
   subgraph voiceconnector["app/webapp/voice_connector/ — MCP, loopback-only, :8454"]
     VOICESERVER["server.py\nAccessGate: Cf-Access-Jwt-Assertion check on every request\none MCP endpoint per vendor: /claude /grok /chatgpt /gemini"]
-    VOICELOGIC["src/voice_connector/\nconfig, access token check, tool replies, call log"]
+    VOICELOGIC["src/voice_connector/\nconfig, access token check, read tools (sessions, reading, life_os),\nGET-only launcher client, switches, call log"]
   end
   VOICECMD --> VOICESERVER
   VOICEPROC --> VOICESERVER
   VOICESERVER --> VOICELOGIC
+  VOICELOGIC -->|"GET read routes only, loopback, X-Launcher-Origin: voice"| WEBAPPPROC
 
   subgraph webapp["app/webapp/ — FastAPI, :8445"]
     WSERVER["server.py\nlifespan, static mount, asset hashing"]
@@ -121,6 +122,8 @@ Settings > Life OS > Google Calendar: the connection row and the writable-calend
 Settings > Notifications: subscribe a device, its switches (src/web_push)"]
       R_TUNNELS["tunnels/ — /api/security/tunnels
 Settings > Security > Tunnels: live state, switch (passkey), logs (src/tunnels)"]
+      R_VOICESET["voice_connector_settings/ — /api/voice-connector
+Settings > Security > Voice connector: switches (passkey), URLs, recent calls (src/voice_connector/switches.py)"]
       R_RESTART["restart_targets.py + src/self_restart.py (vendored) — /api/restart
 the build readout's restart sheet: the app, or the session-host
 (its warning counts the live sessions; POST is passkey or loopback)"]
