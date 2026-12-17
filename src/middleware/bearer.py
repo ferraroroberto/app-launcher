@@ -30,6 +30,23 @@ NO_CREDENTIAL_REFUSAL = (
 )
 
 
+CROSS_SITE_REFUSAL = "another site's page cannot change anything on this PC"
+
+# Methods a browser sends without asking; only these may cross sites over loopback.
+_SAFE_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
+
+
+def _cross_site_write(request: Request) -> bool:
+    """Did a browser send this write from another site's page?
+
+    Loopback skips the token, and a browser on the PC sends a bodyless
+    cross-site POST without a preflight, so without this any page open on
+    the PC could run a job or restart the launcher. Reads stay open: the
+    browser hides their answer from the other site.
+    """
+    return request.method not in _SAFE_METHODS and trust.from_another_site(request.headers)
+
+
 class BearerTokenMiddleware(BaseHTTPMiddleware):
     """Require Authorization: Bearer <token> from everyone but the PC itself.
 
@@ -75,6 +92,9 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
             return await call_next(request)
 
         if is_loopback:
+            if _cross_site_write(request):
+                auth_logger.info(f"🔒 {client_host}: {request.method} {path} → 403, cross-site write over loopback")
+                return JSONResponse(status_code=403, content={"detail": CROSS_SITE_REFUSAL})
             return await call_next(request)
 
         if path in AUTH_EXEMPT_EXACT or any(

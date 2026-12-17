@@ -14,6 +14,7 @@ from src import jobs as jobs_mod
 from src.middleware import (
     credential_accepted,
     is_pc_itself,
+    trust,
 )
 
 router = APIRouter()
@@ -71,7 +72,11 @@ async def stream_job_run(websocket: WebSocket, job_id: str, run_id: str) -> None
     # runs — that socket is terminal-grade and adds Tailscale + passkey legs
     # on top; this one is not, so the shape it owes is the HTTP choke point's.
     # The shared contract is pinned by tests/api/webapp/test_ws_gate_contract.py.
-    if not is_pc_itself(client_host, websocket.headers):
+    if is_pc_itself(client_host, websocket.headers):
+        if trust.from_another_site(websocket.headers):
+            await websocket.close(code=4403, reason="refuses another site's page")
+            return
+    else:
         presented = websocket.query_params.get("token", "").strip()
         if not credential_accepted(cfg, presented, "GET", websocket.url.path):
             await websocket.close(
