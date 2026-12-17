@@ -1,0 +1,210 @@
+"""The voice connector's write tools on one vendor's MCP server.
+
+Every write passes the same gate, in this order, before its body runs:
+
+1. the armed window (:mod:`src.voice_connector.armed`): outside it the tool
+   answers "not armed" and calls no launcher route;
+2. the rate limit (:class:`src.voice_connector.guards.RateLimit`);
+3. the tool's own refusals (secret or destructive text), then its one launcher
+   write. ``stop_session`` and a ``yolo`` dispatch only hold the action; a
+   second call, ``confirm_action``, carries it out.
+
+Each call is one line in the call log with its action and verdict.
+"""
+
+from __future__ import annotations
+
+import logging
+import time
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any, Callable, Dict, Optional
+
+import anyio
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+
+from src.voice_connector import armed, board_writes, starting, steering
+from src.voice_connector.answers import VoiceToolError
+from src.voice_connector.call_log import CallLog
+from src.voice_connector.guards import SLOW_DOWN, RateLimit, ReadBack, Refused
+from src.voice_connector.launcher import Fetch, Post
+
+logger = logging.getLogger(__name__)
+
+_WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
+_HELD = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False)
+
+
+class _Blocked(VoiceToolError):
+    """A write the gate stopped before its body ran; ``verdict`` names why."""
+
+    def __init__(self, verdict: str, message: str) -> None:
+        super().__init__(message)
+        self.verdict = verdict
+
+
+@dataclass
+class WriteContext:
+    """What every write tool of one vendor shares."""
+
+    vendor: str
+    call_log: CallLog
+    fetch: Fetch
+    post: Post
+    rate: RateLimit
+    readback: ReadBack = field(default_factory=ReadBack)
+    armed_path: Optional[Path] = None
+
+    def gate(self) -> None:
+        if armed.seconds_left(self.armed_path) <= 0:
+            raise _Blocked("not-armed", armed.NOT_ARMED)
+        if not self.rate.take(self.vendor):
+            raise _Blocked("rate-limited", SLOW_DOWN)
+
+
+async def logged_write(
+    ctx: WriteContext, tool: str, body: Callable[[], Dict[str, Any]], *, text_length: int = 0,
+) -> Dict[str, Any]:
+    """Gate one write, run it off the event loop, and log it. A body's answer
+    may carry ``verdict`` and ``action`` for the log; both are taken out of
+    what the voice model hears."""
+    started = time.perf_counter()
+    verdict, session, action = "error", "", tool
+
+    def run() -> Dict[str, Any]:
+        ctx.gate()
+        return body()
+
+    try:
+        result = dict(await anyio.to_thread.run_sync(run))
+        verdict = str(result.pop("verdict", "") or "ok")
+        action = str(result.pop("action", "") or tool)
+        session = str(result.get("session") or "")
+        return result
+    except _Blocked as exc:
+        verdict = exc.verdict
+        raise ToolError(str(exc)) from exc
+    except Refused as exc:
+        verdict = f"refused:{exc.kind}"
+        logger.info(f"ℹ️ voice connector {ctx.vendor} {tool}: refused as {exc.kind}")
+        raise ToolError(str(exc)) from exc
+    except VoiceToolError as exc:
+        verdict = "refused"
+        logger.info(f"ℹ️ voice connector {ctx.vendor} {tool}: {exc}")
+        raise ToolError(str(exc)) from exc
+    finally:
+        ctx.call_log.record(
+            vendor=ctx.vendor, tool=tool, verdict=verdict,
+            duration_ms=(time.perf_counter() - started) * 1000,
+            text_length=text_length, session=session, action=action,
+        )
+
+
+def _held(ctx: WriteContext, tool: str, arguments: Dict[str, Any], summary: str, session: str = "") -> Dict[str, Any]:
+    return {**ctx.readback.hold(ctx.vendor, tool, arguments, summary, session=session),
+            "session": session, "verdict": "held"}
+
+
+def _confirmed(ctx: WriteContext, confirm_id: str) -> Dict[str, Any]:
+    """Carry out one held action, once."""
+    held = ctx.readback.take(ctx.vendor, confirm_id)
+    args = held.arguments
+    if held.tool == "stop_session":
+        result = steering.stop_session(ctx.post, args["session_id"], args["short"], args["name"])
+    elif held.tool == "dispatch_issue":
+        result = board_writes.dispatch_issue(ctx.post, args["repo"], args["number"], args["mode"])
+    else:  # pragma: no cover - hold() is only ever called with the two above
+        raise VoiceToolError("That confirmation cannot be carried out.")
+    return {**result, "action": held.tool}
+
+
+def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
+    """``send_message`` and the tools that open sessions."""
+
+    @server.tool(description=("Send a message to a session, or to chief, under a tag saying it was spoken by "
+                              "voice. Answers delivered, queued, unconfirmed or failed; never resend on your own."),
+                 annotations=_WRITE)
+    async def send_message(session: str, text: str) -> Dict[str, Any]:
+        return await logged_write(ctx, "send_message", lambda: steering.send_message(
+            ctx.fetch, ctx.post, ctx.vendor, session, text), text_length=len(text or ""))
+
+    @server.tool(description=("Start a coding session in a project. agent is claude (default), codex, "
+                              "antigravity, copilot, pi or grok; model and effort are optional."),
+                 annotations=_WRITE)
+    async def start_session(project: str, agent: Optional[str] = None, model: Optional[str] = None,
+                            effort: Optional[str] = None) -> Dict[str, Any]:
+        return await logged_write(ctx, "start_session", lambda: starting.start_session(
+            ctx.fetch, ctx.post, project, agent, model, effort))
+
+    @server.tool(description=("Start a Claude session resumed on one of a project's past conversations; name "
+                              "it by its number from list_past_conversations or by its title."),
+                 annotations=_WRITE)
+    async def resume_session(project: str, conversation: str) -> Dict[str, Any]:
+        return await logged_write(ctx, "resume_session", lambda: starting.resume_session(
+            ctx.fetch, ctx.post, project, conversation))
+
+    @server.tool(description="Make sure the chief is running; a running chief is kept as it is.",
+                 annotations=_WRITE)
+    async def start_chief() -> Dict[str, Any]:
+        return await logged_write(ctx, "start_chief", lambda: starting.start_chief(ctx.post))
+
+    @server.tool(description="Start a new Life OS conversation in a skill, optionally on a chosen model.",
+                 annotations=_WRITE)
+    async def new_conversation(skill: str, model: Optional[str] = None) -> Dict[str, Any]:
+        return await logged_write(ctx, "new_conversation", lambda: starting.new_conversation(
+            ctx.fetch, ctx.post, skill, model))
+
+    @server.tool(description=("Resume a Life OS conversation by its number or title from list_conversations, "
+                              "or the newest one when none is named. One already open answers with its session."),
+                 annotations=_WRITE)
+    async def resume_conversation(skill: str, conversation: Optional[str] = None) -> Dict[str, Any]:
+        return await logged_write(ctx, "resume_conversation", lambda: starting.resume_conversation(
+            ctx.fetch, ctx.post, skill, conversation))
+
+
+def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
+    """Rename, model, stop, the Board's issue tools and ``confirm_action``."""
+
+    @server.tool(description="Rename a session, as its menu does.", annotations=_WRITE)
+    async def rename_session(session: str, title: str) -> Dict[str, Any]:
+        return await logged_write(ctx, "rename_session", lambda: steering.rename_session(
+            ctx.fetch, ctx.post, session, title), text_length=len(title or ""))
+
+    @server.tool(description="Switch a session's model, for example opus or sonnet, as its model chip does.",
+                 annotations=_WRITE)
+    async def switch_model(session: str, model: str) -> Dict[str, Any]:
+        return await logged_write(ctx, "switch_model", lambda: steering.switch_model(
+            ctx.fetch, ctx.post, session, model))
+
+    @server.tool(description=("Stop a session cleanly (it can be resumed). Nothing happens yet: read the summary "
+                              "back to the owner and call confirm_action only if they say yes."),
+                 annotations=_HELD)
+    async def stop_session(session: str) -> Dict[str, Any]:
+        def body() -> Dict[str, Any]:
+            plan = steering.stop_summary(ctx.fetch, session)
+            return _held(ctx, "stop_session", plan["arguments"], plan["summary"], plan["session"])
+        return await logged_write(ctx, "stop_session", body)
+
+    @server.tool(description=("Start work on a GitHub issue as the Board's dispatch bar does; mode is start or "
+                              "yolo. A yolo dispatch waits for confirm_action after the owner hears it read back."),
+                 annotations=_HELD)
+    async def dispatch_issue(repo: str, number: int, mode: str = "start") -> Dict[str, Any]:
+        def body() -> Dict[str, Any]:
+            args = board_writes.dispatch_args(repo, number, mode)
+            if args["mode"] == "yolo":
+                return _held(ctx, "dispatch_issue", args, board_writes.dispatch_summary(args))
+            return board_writes.dispatch_issue(ctx.post, args["repo"], args["number"], args["mode"])
+        return await logged_write(ctx, "dispatch_issue", body)
+
+    @server.tool(description="File a GitHub issue in a repository; it starts nothing.", annotations=_WRITE)
+    async def file_issue(repo: str, title: str, body: str = "") -> Dict[str, Any]:
+        return await logged_write(ctx, "file_issue", lambda: board_writes.file_issue(
+            ctx.post, repo, title, body), text_length=len(title or "") + len(body or ""))
+
+    @server.tool(description=("Carry out an action held for read-back (a stop or a yolo dispatch), after the "
+                              "owner said yes. Each confirm id works once, within a minute."),
+                 annotations=_HELD)
+    async def confirm_action(confirm_id: str) -> Dict[str, Any]:
+        return await logged_write(ctx, "confirm_action", lambda: _confirmed(ctx, confirm_id))

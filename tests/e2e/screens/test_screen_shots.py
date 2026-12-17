@@ -385,13 +385,22 @@ _VOICE_CONNECTOR = {
                "text_length": 0, "session": "1a2b3c4d"},
               {"time": STAMP, "vendor": "grok", "tool": "list_sessions", "verdict": "ok", "duration_ms": 41.0,
                "text_length": 0, "session": "-"}],
+    "armed": {"armed": False, "seconds_left": 0, "armed_until": None},
+}
+# Armed with 11 h 20 min left, after a message sent by voice.
+_VOICE_CONNECTOR_ARMED = {
+    **_VOICE_CONNECTOR,
+    "armed": {"armed": True, "seconds_left": 40800, "armed_until": 1_900_000_000},
+    "calls": [{"time": STAMP, "vendor": "grok", "tool": "send_message", "action": "send_message",
+               "verdict": "delivered", "duration_ms": 912.0, "text_length": 22, "session": "1a2b3c4d"},
+              *_VOICE_CONNECTOR["calls"]],
 }
 
 
 def test_settings_shots(browser: Browser, base_url: str) -> None:
     """Settings scrolled to its Life OS groups: the skill-refresh switch on, Google
     Calendar connected and both of its switches off; then the Voice connector
-    sheet, switched on."""
+    sheet, switched on, not armed and then armed."""
     for variant in variants():
         with variant_page(browser, variant) as page:
             page.add_init_script(f"localStorage.setItem('app-launcher.theme', '{variant.theme}');")
@@ -410,11 +419,21 @@ def test_settings_shots(browser: Browser, base_url: str) -> None:
             toggle.evaluate("el => el.closest('.card').previousElementSibling.scrollIntoView()")
             shot(page, SHOTS_DIR / f"settings-{variant.slug}.png")
             # Settings › Security › Voice connector, switched on with two
-            # assistants and two calls (state settings.voice-connector).
+            # assistants and two calls (state settings.voice-connector.not-armed).
             page.route(re.compile(r".*/api/voice-connector$"), _json_route(_VOICE_CONNECTOR))
             page.locator('[data-sheet="voiceConnectorSheet"]').click()
             expect(page.locator("#voiceConnectorCalls li")).to_have_count(2)
+            expect(page.locator("#voiceConnectorArm")).to_have_text("Arm for 12 hours")
             shot(page, SHOTS_DIR / f"voice-connector-{variant.slug}.png")
+            # The same sheet armed, with the time left (state
+            # settings.voice-connector.armed).
+            page.unroute(re.compile(r".*/api/voice-connector$"))
+            page.route(re.compile(r".*/api/voice-connector$"), _json_route(_VOICE_CONNECTOR_ARMED))
+            page.locator('#voiceConnectorSheet [data-sheet-close]').first.click()
+            page.locator('[data-sheet="voiceConnectorSheet"]').click()
+            expect(page.locator("#voiceConnectorArmDetail")).to_contain_text("11 h 20 min left")
+            expect(page.locator("#voiceConnectorCalls li")).to_have_count(3)
+            shot(page, SHOTS_DIR / f"voice-connector-armed-{variant.slug}.png")
 
 
 _BOT_PROFILES = [

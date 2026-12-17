@@ -1,14 +1,20 @@
-"""Settings › Security › Voice connector: its switches, URLs and recent calls.
+"""Settings › Security › Voice connector: its switches, URLs, armed window
+and recent calls.
 
-    GET  /api/voice-connector         {enabled, state, problems, vendors: [...], calls, calls_readable}
+    GET  /api/voice-connector         {enabled, state, problems, vendors: [...], calls, calls_readable, armed}
     POST /api/voice-connector/switch  {target: "master" | <vendor>, on: bool} -> {target, on, confirmed, problems}
+    POST /api/voice-connector/arm     -> {armed, seconds_left, armed_until}
+    POST /api/voice-connector/disarm  -> {armed, seconds_left, armed_until}
 
-The work is :mod:`src.voice_connector.switches`. A switch publishes or
-withdraws an endpoint that can read every session, so its path carries the
-passkey gate (``src/middleware/routes.py``): this PC, or a tailnet device that
-has passed its passkey, never the public tunnel. The read takes the bearer
-middleware like every ``/api/*`` route, and runs only when the sheet opens:
-nothing polls it.
+The work is :mod:`src.voice_connector.switches` and
+:mod:`src.voice_connector.armed`. A switch publishes or withdraws an endpoint
+that can read every session, and arming lets it type into one, so those paths
+carry the passkey gate (``src/middleware/routes.py``): this PC, or a tailnet
+device that has passed its passkey, never the public tunnel. The connector
+itself calls from this PC, so an arm or disarm that declares the voice origin
+is refused here as well as being outside its client's route list. The read
+takes the bearer middleware like every ``/api/*`` route, and runs only when
+the sheet opens: nothing polls it.
 """
 
 from __future__ import annotations
@@ -19,7 +25,8 @@ from fastapi import APIRouter, HTTPException, Request
 
 from app.webapp.route_pools import APP_PROBES, MISC_FILES, run_on
 from app.webapp.routers._helpers import maybe_json
-from src.voice_connector import switches
+from src.usage import origin as usage_origin
+from src.voice_connector import armed, switches
 from src.webapp_config import WebappConfig, update_webapp_config
 
 router = APIRouter()
@@ -28,7 +35,27 @@ router = APIRouter()
 @router.get("/api/voice-connector")
 async def voice_connector_state(request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
-    return await run_on(MISC_FILES, switches.describe, cfg.voice_connector)
+    state = await run_on(MISC_FILES, switches.describe, cfg.voice_connector)
+    return {**state, "armed": await run_on(MISC_FILES, armed.describe)}
+
+
+def _refuse_the_connector(request: Request) -> None:
+    """403 for a request that says it comes from the voice connector: the
+    connector must never open or close its own window."""
+    if usage_origin.declared(request.headers) == "voice":
+        raise HTTPException(status_code=403, detail="the voice connector cannot arm itself")
+
+
+@router.post("/api/voice-connector/arm")
+async def voice_connector_arm(request: Request) -> Dict[str, Any]:
+    _refuse_the_connector(request)
+    return await run_on(MISC_FILES, armed.arm)
+
+
+@router.post("/api/voice-connector/disarm")
+async def voice_connector_disarm(request: Request) -> Dict[str, Any]:
+    _refuse_the_connector(request)
+    return await run_on(MISC_FILES, armed.disarm)
 
 
 @router.post("/api/voice-connector/switch")

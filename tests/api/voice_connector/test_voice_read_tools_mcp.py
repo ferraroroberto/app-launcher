@@ -31,7 +31,7 @@ from tests.api.voice_connector.test_voice_connector_mcp import (
 )
 
 READ_TOOLS = {
-    "status", "list_sessions", "read_output", "wait_for_reply", "list_pending_prompts",
+    "status", "list_sessions", "read_output", "wait_for_reply", "list_pending_prompts", "list_past_conversations",
     "read_chief_plan", "list_skills", "list_conversations", "search_conversations",
 }
 
@@ -59,13 +59,14 @@ def call_log(tmp_path):
 
 
 @pytest.fixture
-def client(key, call_log, launcher):
+def client(key, call_log, launcher, tmp_path):
     cfg = parse({
         "enabled": True, "port": 1, "vendors": {"grok": True},
         "access_team_domain": fake.TEAM_DOMAIN, "access_audience": fake.AUDIENCE, "owner_email": fake.OWNER,
     })
     app = create_app(cfg, verifier=fake.verifier(fake.FakeKeySource(fake.key_set(key))),
-                     call_log=call_log, version="test123", fetch=launcher.get)
+                     call_log=call_log, version="test123", fetch=launcher.get, post=launcher.post,
+                     armed_path=tmp_path / "armed.json")
     with TestClient(app, base_url="http://127.0.0.1") as test_client:
         yield test_client
 

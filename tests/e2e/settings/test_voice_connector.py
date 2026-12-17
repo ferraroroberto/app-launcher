@@ -1,8 +1,9 @@
 """Settings > Security > Voice connector: the master switch, one switch and
-address per assistant, and the recent calls; switching on and off.
+address per assistant, and the recent calls; switching on and off; arming and
+disarming the window in which it may act.
 
-Hermetic: both ``/api/voice-connector`` routes are answered by the mock, so no
-config is written and no port is probed. It measures that each assistant's row
+Hermetic: every ``/api/voice-connector`` route is answered by the mock, so no
+config or armed window is written and no port is probed. It measures that each assistant's row
 (a long address beside a Copy button and a switch) stays inside the sheet, so
 it also runs on WebKit/iPhone.
 """
@@ -53,10 +54,18 @@ _INSIDE = """el => {
 def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) -> None:
     page = authed_page
     current = {"enabled": False, "grok": False}
+    window = {"armed": False, "seconds_left": 0, "armed_until": None}
     posts: list = []
 
     def _read(route):
-        _json(route, _state(current["enabled"], current["grok"]))
+        _json(route, {**_state(current["enabled"], current["grok"]), "armed": dict(window)})
+
+    def _arm(route):
+        arming = route.request.url.endswith("/arm")
+        posts.append("arm" if arming else "disarm")
+        window.update(armed=arming, seconds_left=12 * 3600 if arming else 0,
+                      armed_until=1_900_000_000 if arming else None)
+        _json(route, dict(window))
 
     def _switch(route):
         body = route.request.post_data_json
@@ -70,6 +79,7 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
 
     page.route(re.compile(r".*/api/voice-connector$"), _read)
     page.route(re.compile(r".*/api/voice-connector/switch$"), _switch)
+    page.route(re.compile(r".*/api/voice-connector/(arm|disarm)$"), _arm)
     page.goto(base_url, wait_until="domcontentloaded")
     open_settings(page)
 
@@ -105,3 +115,18 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
     expect(sheet.locator("#voiceConnectorChip")).to_have_text("Off")
     assert posts == [{"target": "master", "on": True}, {"target": "grok", "on": True},
                      {"target": "master", "on": False}]
+
+    # The Actions row: arm for 12 hours, then disarm.
+    button = sheet.locator("#voiceConnectorArm")
+    expect(sheet.locator("#voiceConnectorArmChip")).to_have_text("Not armed")
+    expect(button).to_have_text("Arm for 12 hours")
+    assert stable_eval(button, _INSIDE) is True, "the Arm button overflows the sheet"
+    button.click()
+    expect(sheet.locator("#voiceConnectorArmChip")).to_have_text("Armed")
+    expect(sheet.locator("#voiceConnectorArmDetail")).to_contain_text("12 h left")
+    expect(button).to_have_text("Disarm")
+    button.click()
+    expect(sheet.locator("#voiceConnectorArmChip")).to_have_text("Not armed")
+    expect(button).to_have_text("Arm for 12 hours")
+    assert posts[3:] == ["arm", "disarm"]
+

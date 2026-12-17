@@ -25,7 +25,7 @@ _SUMMARY_CAP = 200
 _QUERY_CAP = 200
 
 
-def _skills(fetch: Fetch) -> List[Dict[str, Any]]:
+def skills(fetch: Fetch) -> List[Dict[str, Any]]:
     body = read(fetch, SKILLS)
     if body.get("available") is False:
         raise VoiceToolError("Life OS is not available on this PC.")
@@ -37,10 +37,10 @@ def _day(value: Any) -> str:
 
 
 def list_skills(fetch: Fetch) -> Dict[str, Any]:
-    skills = _skills(fetch)
-    if not skills:
+    found = skills(fetch)
+    if not found:
         return {"skills": [], "message": "There are no Life OS skills."}
-    ordered = sorted(skills, key=lambda s: str(s.get("last_used") or ""), reverse=True)
+    ordered = sorted(found, key=lambda s: str(s.get("last_used") or ""), reverse=True)
     return {
         "skills": [
             {
@@ -72,7 +72,7 @@ def resolve_skill(skills: List[Dict[str, Any]], ref: str) -> Dict[str, Any]:
 
 
 def list_conversations(fetch: Fetch, skill: str) -> Dict[str, Any]:
-    chosen = resolve_skill(_skills(fetch), skill)
+    chosen = resolve_skill(skills(fetch), skill)
     body = read(fetch, f"{SKILLS}/{chosen['id']}/conversations")
     name = str(chosen.get("name") or chosen["id"])
     rows = [c for c in body.get("conversations") or [] if isinstance(c, dict)]
@@ -80,12 +80,13 @@ def list_conversations(fetch: Fetch, skill: str) -> Dict[str, Any]:
         return {"skill": name, "conversations": [], "message": f"{name} has no conversations yet."}
     out = [
         {
+            "number": i + 1,
             "date": _day(c.get("last_interaction") or c.get("date")),
             "title": clip(c.get("title") or c.get("topic") or c.get("slug") or "untitled", 120),
             "summary": clip(c.get("summary") or c.get("decisions") or "", _SUMMARY_CAP),
             "resumable": bool(c.get("resumable")),
         }
-        for c in rows[:CONVERSATIONS_SPOKEN]
+        for i, c in enumerate(rows[:CONVERSATIONS_SPOKEN])
     ]
     answer: Dict[str, Any] = {"skill": name, "conversations": out}
     if len(rows) > CONVERSATIONS_SPOKEN:

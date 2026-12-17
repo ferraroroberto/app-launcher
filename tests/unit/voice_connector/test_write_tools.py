@@ -1,0 +1,242 @@
+"""The write tools' bodies against a fake launcher: what each sends, how each
+launcher answer is spoken, and what is never sent."""
+
+from __future__ import annotations
+
+import pytest
+
+from src.voice_connector import board_writes, starting, steering
+from src.voice_connector.answers import VoiceToolError
+from src.voice_connector.guards import Refused, tag_line
+from src.voice_connector.launcher import LauncherError, WriteOutcomeUnknown
+from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, row
+
+PROJECT = {"id": "demo", "name": "demo", "kind": "claude-code"}
+PAST = [
+    {"id": "11111111-2222-3333-4444-555555555555", "title": "Fix the login bug", "updated_at": "2026-12-17T10:00:00+00:00"},
+    {"id": "66666666-7777-8888-9999-000000000000", "title": "Draft the release notes", "updated_at": "2026-12-16T10:00:00+00:00"},
+]
+
+
+@pytest.fixture
+def launcher():
+    f = FakeLauncher()
+    f.sessions = [row(CHIEF_SID, label="chief", manual_title="Chief"), row(LANE_SID, manual_title="Lane")]
+    f.apps = [PROJECT, {"id": "notes", "name": "notes", "kind": "webapp"}]
+    f.past = {"demo": list(PAST)}
+    f.skills = [{"id": "sleep", "name": "Sleep"}]
+    f.conversations = {"sleep": [
+        {"title": "Late night", "path": "sleep/c1.md", "revision": "r1", "agent": "claude",
+         "sid": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee", "resumable": True},
+        {"title": "Read only", "path": "sleep/c2.md", "revision": "r2", "agent": "claude",
+         "sid": "", "resumable": False},
+    ]}
+    return f
+
+
+def _input_writes(f):
+    return [body for path, body in f.writes if path.endswith("/input")]
+
+
+# ---------------------------------------------------------------- send_message
+
+def test_the_sender_tag_comes_first(launcher):
+    launcher.answers["input"] = (200, {"reason": "ok", "submit_state": "confirmed"})
+    answer = steering.send_message(launcher.get, launcher.post, "grok", "chief", "report the plan")
+    (body,) = _input_writes(launcher)
+    assert body["data"].splitlines()[0] == tag_line("grok")
+    assert body["data"].endswith("report the plan") and body["submit"] is True
+    assert launcher.writes[0][0] == f"/api/claude-code/sessions/{CHIEF_SID}/input"
+    assert answer["delivery"] == "delivered"
+
+
+@pytest.mark.parametrize("status, body, delivery", [
+    (200, {"reason": "ok"}, "delivered"),
+    (202, {"reason": "deferred"}, "queued"),
+    (200, {"reason": "unverified"}, "unconfirmed"),
+])
+def test_each_success_reason_is_mapped(launcher, status, body, delivery):
+    launcher.answers["input"] = (status, body)
+    assert steering.send_message(launcher.get, launcher.post, "grok", "lane", "hi")["delivery"] == delivery
+
+
+@pytest.mark.parametrize("status, detail, reason, words", [
+    (502, "session x never echoed the input after 900ms", "not_ingested", "never showed the message"),
+    (409, "session x not accepting input (exited)", "dropped", "had already exited"),
+    (502, "session x console input failed: nope", "console_failed", "console window failed"),
+    (409, "session x is still clearing a discarded message from its input box", "discard_pending",
+     "still clearing"),
+])
+def test_each_failure_reason_has_its_own_sentence(launcher, status, detail, reason, words):
+    launcher.answers["input"] = LauncherError(status, detail)
+    answer = steering.send_message(launcher.get, launcher.post, "grok", "lane", "hi")
+    assert answer["delivery"] == "failed" and answer["verdict"] == f"failed:{reason}"
+    assert words in answer["message"]
+
+
+@pytest.mark.parametrize("failure", [
+    LauncherError(502, "session x never echoed the input"),
+    WriteOutcomeUnknown("read timed out"),
+])
+def test_a_send_is_never_made_twice(launcher, failure):
+    launcher.answers["input"] = failure
+    answer = steering.send_message(launcher.get, launcher.post, "grok", "lane", "carry on")
+    assert len(_input_writes(launcher)) == 1
+    assert answer["delivery"] in ("failed", "unconfirmed")
+
+
+@pytest.mark.parametrize("text, kind", [("token=abcdefgh12345678", "secret"), ("force push it", "destructive")])
+def test_a_refused_text_sends_nothing(launcher, text, kind):
+    with pytest.raises(Refused) as caught:
+        steering.send_message(launcher.get, launcher.post, "grok", "lane", text)
+    assert caught.value.kind == kind and launcher.writes == []
+
+
+def test_an_ended_session_is_spoken(launcher):
+    launcher.answers["input"] = LauncherError(404, "unknown session")
+    with pytest.raises(VoiceToolError, match="ended"):
+        steering.send_message(launcher.get, launcher.post, "grok", "lane", "hi")
+
+
+# ---------------------------------------------------------------- stop, rename, model
+
+def test_stop_only_ever_sends_quit(launcher):
+    plan = steering.stop_summary(launcher.get, "lane")
+    assert launcher.writes == [] and "can be resumed" in plan["summary"]
+    steering.stop_session(launcher.post, **plan["arguments"])
+    assert launcher.writes == [(f"/api/claude-code/sessions/{LANE_SID}/stop", {"mode": "quit"})]
+
+
+def test_rename_and_model_use_the_session_routes(launcher):
+    steering.rename_session(launcher.get, launcher.post, "lane", "  New   name ")
+    launcher.answers["model"] = (200, {"ok": True, "job": {"state": "received"}})
+    answer = steering.switch_model(launcher.get, launcher.post, "lane", "Opus")
+    (rename, model) = launcher.writes
+    assert rename == (f"/api/claude-code/sessions/{LANE_SID}/rename", {"title": "New name"})
+    assert model[1]["model"] == "opus" and model[1]["key"].startswith("voice-")
+    assert "Switching" in answer["message"]
+
+
+# ---------------------------------------------------------------- start and resume
+
+def test_start_session_never_passes_ignore_behind_and_reports_behind(launcher):
+    launcher.answers["launch"] = LauncherError(409, "demo: main is 3 commits behind origin/main")
+    with pytest.raises(VoiceToolError, match="behind its remote"):
+        starting.start_session(launcher.get, launcher.post, "Demo", "codex", "gpt-5", "high")
+    ((path, body),) = launcher.writes
+    assert path == "/api/apps/demo/launch"
+    assert body == {"mode": "pty", "agent": "codex", "model": "codex:gpt-5", "effort": "high"}
+    assert "ignore_behind" not in body
+
+
+def test_a_model_the_agent_cannot_run_is_spoken(launcher):
+    launcher.answers["launch"] = LauncherError(400, "Grok takes no per-launch model")
+    with pytest.raises(VoiceToolError, match="model is not valid"):
+        starting.start_session(launcher.get, launcher.post, "demo", "grok", "fast")
+
+
+def test_only_coding_rows_are_projects(launcher):
+    with pytest.raises(VoiceToolError, match="No project is called notes"):
+        starting.start_session(launcher.get, launcher.post, "notes")
+
+
+def test_past_conversations_need_no_live_session(launcher):
+    launcher.sessions = []
+    answer = starting.list_past_conversations(launcher.get, "demo")
+    assert [c["title"] for c in answer["conversations"]] == ["Fix the login bug", "Draft the release notes"]
+    assert answer["conversations"][0]["number"] == 1
+    assert "id" not in answer["conversations"][0]
+    assert launcher.writes == []
+
+
+def test_no_past_conversations_is_a_plain_sentence(launcher):
+    launcher.past["demo"] = []
+    assert starting.list_past_conversations(launcher.get, "demo")["message"] == "demo has no past conversations."
+
+
+@pytest.mark.parametrize("ref", ["2", "draft the release notes", "release notes"])
+def test_resume_session_starts_on_the_named_conversation(launcher, ref):
+    launcher.answers["launch"] = (200, {"session": {"session_id": "abcdef0123456789"}})
+    answer = starting.resume_session(launcher.get, launcher.post, "demo", ref)
+    assert launcher.writes == [("/api/apps/demo/launch",
+                                {"mode": "pty", "agent": "claude", "resume_id": PAST[1]["id"]})]
+    assert answer["session"] == "abcdef01"
+
+
+def test_resume_session_reports_a_conversation_gone_since_listed(launcher):
+    launcher.answers["launch"] = LauncherError(409, "That conversation is no longer offered for this project: x")
+    with pytest.raises(VoiceToolError, match="changed since it was listed"):
+        starting.resume_session(launcher.get, launcher.post, "demo", "1")
+
+
+def test_start_chief_keeps_a_live_chief(launcher):
+    launcher.answers["ensure"] = (200, {"session_id": CHIEF_SID, "spawned": False})
+    answer = starting.start_chief(launcher.post)
+    assert launcher.writes == [("/api/board/chief/ensure", {"resume": True})]
+    assert "already running" in answer["message"]
+
+
+def test_new_conversation_launches_the_skill(launcher):
+    starting.new_conversation(launcher.get, launcher.post, "sleep", "sonnet")
+    assert launcher.writes == [("/api/life-os/skills/sleep/launch", {"mode": "pty", "model": "claude:sonnet"})]
+
+
+def test_resume_conversation_passes_identity_and_revision(launcher):
+    launcher.answers["launch"] = (200, {"session": {"session_id": "1234567890ab"}})
+    starting.resume_conversation(launcher.get, launcher.post, "Sleep", "late night")
+    ((path, body),) = launcher.writes
+    assert path == "/api/life-os/skills/sleep/conversations/launch"
+    assert body["capture"] == {"path": "sleep/c1.md", "revision": "r1", "agent": "claude",
+                               "sid": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}
+    assert body["action"] == "resume" and body["keep_model"] is True and body["open_if_running"] is True
+
+
+def test_resume_conversation_speaks_the_launchers_mismatch(launcher):
+    launcher.answers["launch"] = LauncherError(409, "Capture changed or source identity does not match; refresh history.")
+    with pytest.raises(VoiceToolError, match="changed since it was listed"):
+        starting.resume_conversation(launcher.get, launcher.post, "sleep", "1")
+
+
+def test_resume_conversation_says_an_open_one_is_already_open(launcher):
+    launcher.answers["resume-latest"] = (200, {"conversation_action": "open",
+                                               "session": {"session_id": "feedbeef0000"}})
+    answer = starting.resume_conversation(launcher.get, launcher.post, "sleep")
+    assert launcher.writes == [("/api/life-os/skills/sleep/conversations/resume-latest", {"mode": "pty"})]
+    assert answer["already_open"] is True and "already open" in answer["message"]
+
+
+def test_a_read_only_conversation_is_not_resumed(launcher):
+    with pytest.raises(VoiceToolError, match="cannot be resumed"):
+        starting.resume_conversation(launcher.get, launcher.post, "sleep", "read only")
+    assert launcher.writes == []
+
+
+# ---------------------------------------------------------------- board
+
+def test_dispatch_and_file_use_the_board_routes(launcher):
+    args = board_writes.dispatch_args("app-launcher", "#42", "START")
+    board_writes.dispatch_issue(launcher.post, **args)
+    launcher.answers["file"] = (200, {"repo": "app-launcher", "url": "https://github.com/o/app-launcher/issues/77"})
+    answer = board_writes.file_issue(launcher.post, "app-launcher", "A title", "A body")
+    assert launcher.writes == [
+        ("/api/board/issues/start", {"repo": "app-launcher", "number": 42, "mode": "start"}),
+        ("/api/board/issues/file", {"repo": "app-launcher", "title": "A title", "body": "A body"}),
+    ]
+    assert answer["number"] == 77
+
+
+def test_a_bad_dispatch_mode_is_refused():
+    with pytest.raises(VoiceToolError, match="start or yolo"):
+        board_writes.dispatch_args("app-launcher", 1, "ship")
+
+
+def test_an_issue_carrying_a_secret_is_not_filed(launcher):
+    with pytest.raises(Refused):
+        board_writes.file_issue(launcher.post, "app-launcher", "key", "api_key=abcdefgh12345678")
+    assert launcher.writes == []
+
+
+def test_an_unreachable_launcher_sends_nothing_and_says_so(launcher):
+    launcher.down = True
+    with pytest.raises(VoiceToolError, match="not reachable"):
+        starting.start_chief(launcher.post)

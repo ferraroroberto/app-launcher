@@ -1,0 +1,192 @@
+"""The write tools over MCP streamable HTTP, behind the Access gate, against a
+fake launcher: the armed window, the rate limit, the read-back step and the
+call log. Nothing calls Cloudflare, a vendor or a real session."""
+
+from __future__ import annotations
+
+import pytest
+from starlette.testclient import TestClient
+
+from app.webapp.voice_connector.server import create_app
+from src.voice_connector import armed
+from src.voice_connector.call_log import CallLog
+from src.voice_connector.config import parse
+from src.voice_connector.guards import WRITES_PER_MINUTE
+from tests import _access_tokens as fake
+from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, row
+from tests.api.voice_connector.test_voice_connector_mcp import _log_lines, _message, _open_session, _rpc
+
+#: One valid call per write tool; each would reach a launcher write route.
+WRITE_CALLS = {
+    "send_message": {"session": "chief", "text": "report the plan"},
+    "start_session": {"project": "demo"},
+    "resume_session": {"project": "demo", "conversation": "1"},
+    "start_chief": {},
+    "new_conversation": {"skill": "sleep"},
+    "resume_conversation": {"skill": "sleep"},
+    "rename_session": {"session": "lane", "title": "Renamed"},
+    "switch_model": {"session": "lane", "model": "opus"},
+    "stop_session": {"session": "lane"},
+    "dispatch_issue": {"repo": "app-launcher", "number": 7, "mode": "start"},
+    "file_issue": {"repo": "app-launcher", "title": "A title", "body": "A body"},
+    "confirm_action": {"confirm_id": "deadbeef"},
+}
+
+
+@pytest.fixture(scope="module")
+def key():
+    return fake.new_key()
+
+
+@pytest.fixture
+def launcher():
+    f = FakeLauncher()
+    f.sessions = [row(CHIEF_SID, label="chief", manual_title="Chief"), row(LANE_SID, manual_title="Lane")]
+    f.apps = [{"id": "demo", "name": "demo", "kind": "claude-code"}]
+    f.past = {"demo": [{"id": "11111111-2222-3333-4444-555555555555", "title": "Old", "updated_at": "2026-12-17"}]}
+    f.skills = [{"id": "sleep", "name": "Sleep"}]
+    f.answers["input"] = (200, {"reason": "ok", "submit_state": "confirmed"})
+    return f
+
+
+@pytest.fixture
+def armed_path(tmp_path):
+    return tmp_path / "armed.json"
+
+
+@pytest.fixture
+def call_log(tmp_path):
+    return CallLog(tmp_path / "voice-connector.log")
+
+
+@pytest.fixture
+def client(key, call_log, launcher, armed_path):
+    cfg = parse({
+        "enabled": True, "port": 1, "vendors": {"grok": True, "claude": True},
+        "access_team_domain": fake.TEAM_DOMAIN, "access_audience": fake.AUDIENCE, "owner_email": fake.OWNER,
+    })
+    app = create_app(cfg, verifier=fake.verifier(fake.FakeKeySource(fake.key_set(key))),
+                     call_log=call_log, version="test123", fetch=launcher.get, post=launcher.post,
+                     armed_path=armed_path)
+    with TestClient(app, base_url="http://127.0.0.1") as test_client:
+        yield test_client
+
+
+class Session:
+    def __init__(self, client, key, vendor="grok"):
+        self.client, self.path, self.token = client, f"/{vendor}/mcp", fake.sign(key)
+        self.session = _open_session(client, self.path, self.token)
+        self.next_id = 10
+
+    def call(self, name, arguments):
+        self.next_id += 1
+        reply = _message(_rpc(self.client, self.path, self.token, "tools/call",
+                              {"name": name, "arguments": arguments}, msg_id=self.next_id, session=self.session))
+        return reply["result"]
+
+
+def _text(result):
+    return result["content"][0]["text"]
+
+
+def _result(result):
+    assert result.get("isError") is not True, _text(result)
+    return result["structuredContent"]["result"]
+
+
+def test_the_write_tools_are_listed_as_writes(client, key):
+    s = Session(client, key)
+    listed = _message(_rpc(client, s.path, s.token, "tools/list", msg_id=2, session=s.session))
+    tools = {t["name"]: t for t in listed["result"]["tools"]}
+    assert set(WRITE_CALLS) <= set(tools)
+    for name in WRITE_CALLS:
+        assert tools[name]["annotations"]["readOnlyHint"] is False, name
+    assert tools["stop_session"]["annotations"]["destructiveHint"] is True
+    assert "arm" not in " ".join(tools)
+
+
+@pytest.mark.parametrize("tool", sorted(WRITE_CALLS))
+def test_not_armed_every_write_answers_not_armed_and_writes_nothing(client, key, launcher, call_log, tool):
+    result = Session(client, key).call(tool, WRITE_CALLS[tool])
+    assert result["isError"] is True and _text(result).endswith(armed.NOT_ARMED)
+    assert launcher.writes == []
+    assert _log_lines(call_log)[-1]["verdict"] == "not-armed"
+
+
+def test_armed_the_same_call_goes_through_and_disarm_ends_it(client, key, launcher, armed_path, call_log):
+    armed.arm(armed_path)
+    s = Session(client, key)
+    sent = _result(s.call("send_message", WRITE_CALLS["send_message"]))
+    assert sent["delivery"] == "delivered" and len(launcher.writes) == 1
+    line = _log_lines(call_log)[-1]
+    assert (line["tool"], line["action"], line["verdict"], line["session"]) == (
+        "send_message", "send_message", "delivered", CHIEF_SID[:8])
+    assert line["text_length"] == len("report the plan") and "report the plan" not in call_log.path.read_text()
+
+    armed.disarm(armed_path)
+    refused = s.call("send_message", WRITE_CALLS["send_message"])
+    assert refused["isError"] is True and len(launcher.writes) == 1
+
+
+def test_status_speaks_the_time_left(client, key, armed_path):
+    s = Session(client, key)
+    assert _result(s.call("status", {}))["writes"] == "not armed"
+    armed.arm(armed_path)
+    status = _result(s.call("status", {}))
+    assert status["writes"].startswith("armed for 11 hours") or status["writes"] == "armed for 12 hours"
+
+
+def test_the_21st_write_in_a_minute_is_slowed_down(client, key, launcher, armed_path, call_log):
+    armed.arm(armed_path)
+    s = Session(client, key)
+    for _ in range(WRITES_PER_MINUTE):
+        _result(s.call("start_chief", {}))
+    over = s.call("start_chief", {})
+    assert over["isError"] is True and "Slow down" in _text(over)
+    assert len(launcher.writes) == WRITES_PER_MINUTE
+    assert _log_lines(call_log)[-1]["verdict"] == "rate-limited"
+    # Another vendor has its own count.
+    _result(Session(client, key, "claude").call("start_chief", {}))
+
+
+def test_stop_waits_for_confirm_action_from_the_same_vendor(client, key, launcher, armed_path, call_log):
+    armed.arm(armed_path)
+    s = Session(client, key)
+    held = _result(s.call("stop_session", {"session": "lane"}))
+    assert launcher.writes == [] and held["confirm_id"] and "Nothing has happened yet" in held["message"]
+
+    other = Session(client, key, "claude").call("confirm_action", {"confirm_id": held["confirm_id"]})
+    assert other["isError"] is True and launcher.writes == []
+
+    done = _result(s.call("confirm_action", {"confirm_id": held["confirm_id"]}))
+    assert launcher.writes == [(f"/api/claude-code/sessions/{LANE_SID}/stop", {"mode": "quit"})]
+    assert done["session"] == LANE_SID[:8]
+    line = _log_lines(call_log)[-1]
+    assert (line["tool"], line["action"]) == ("confirm_action", "stop_session")
+
+    again = s.call("confirm_action", {"confirm_id": held["confirm_id"]})
+    assert again["isError"] is True and "already used" in _text(again) and len(launcher.writes) == 1
+
+
+def test_a_yolo_dispatch_is_held_and_a_start_is_not(client, key, launcher, armed_path):
+    armed.arm(armed_path)
+    s = Session(client, key)
+    _result(s.call("dispatch_issue", {"repo": "app-launcher", "number": 7, "mode": "start"}))
+    assert len(launcher.writes) == 1
+    held = _result(s.call("dispatch_issue", {"repo": "app-launcher", "number": 8, "mode": "yolo"}))
+    assert len(launcher.writes) == 1 and "yolo" in held["summary"]
+    _result(s.call("confirm_action", {"confirm_id": held["confirm_id"]}))
+    assert launcher.writes[-1] == ("/api/board/issues/start", {"repo": "app-launcher", "number": 8, "mode": "yolo"})
+
+
+def test_a_refusal_is_logged_with_its_class(client, key, launcher, armed_path, call_log):
+    armed.arm(armed_path)
+    result = Session(client, key).call("send_message", {"session": "lane", "text": "delete the stale branches"})
+    assert result["isError"] is True and launcher.writes == []
+    assert _log_lines(call_log)[-1]["verdict"] == "refused:destructive"
+
+
+def test_past_conversations_are_a_read_and_need_no_arming(client, key, launcher):
+    launcher.sessions = []
+    listed = _result(Session(client, key).call("list_past_conversations", {"project": "demo"}))
+    assert listed["conversations"][0]["title"] == "Old" and launcher.writes == []

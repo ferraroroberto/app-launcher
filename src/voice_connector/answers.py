@@ -1,5 +1,5 @@
-"""What every read tool shares: the spoken errors, one guarded launcher read,
-and short plain wording for times and long text.
+"""What every tool shares: the spoken errors, one guarded launcher read and
+one guarded write, and short plain wording for times and long text.
 
 An answer is spoken by a vendor's voice model, so it is a small dict of plain
 values and a ``message`` sentence where a list is empty; never a table, never
@@ -8,9 +8,15 @@ an id longer than the 8-character short id.
 
 from __future__ import annotations
 
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
-from src.voice_connector.launcher import Fetch, LauncherError, LauncherUnreachable
+from src.voice_connector.launcher import (
+    Fetch,
+    LauncherError,
+    LauncherUnreachable,
+    Post,
+    WriteOutcomeUnknown,
+)
 
 #: The webapp did not answer at all. Never an empty list.
 LAUNCHER_DOWN = "The launcher is not reachable right now, so nothing can be read."
@@ -18,6 +24,14 @@ LAUNCHER_DOWN = "The launcher is not reachable right now, so nothing can be read
 SESSIONS_UNREADABLE = "The sessions cannot be read right now: the launcher cannot reach its session host."
 #: The session was in the list a moment ago and is gone now.
 SESSION_ENDED = "That session has ended."
+
+#: The webapp did not answer a write at all; nothing happened.
+LAUNCHER_DOWN_WRITE = "The launcher is not reachable right now, so nothing was done."
+#: A write went out and no answer came back.
+WRITE_UNKNOWN = (
+    "The launcher did not answer in time, so it is not known whether that happened. "
+    "Check before asking again."
+)
 
 #: Length of the session handle spoken and accepted back, as fleet-config's
 #: chief_ops addresses sessions.
@@ -41,6 +55,50 @@ def read(fetch: Fetch, path: str, params: Optional[Mapping[str, Any]] = None) ->
         if exc.status == 404:
             raise VoiceToolError("The launcher does not know that item.") from exc
         raise VoiceToolError(f"The launcher refused the read ({exc.status}).") from exc
+
+
+def write(post: Post, path: str, body: Mapping[str, Any]) -> Tuple[int, Dict[str, Any]]:
+    """One launcher write. No answer becomes a spoken error; an error status
+    is left to the caller as :class:`LauncherError`, since what it means
+    depends on the route."""
+    try:
+        return post(path, body)
+    except LauncherUnreachable as exc:
+        raise VoiceToolError(LAUNCHER_DOWN_WRITE) from exc
+    except WriteOutcomeUnknown as exc:
+        raise VoiceToolError(WRITE_UNKNOWN) from exc
+    except ValueError as exc:
+        raise VoiceToolError("That name cannot be used.") from exc
+
+
+def refused(exc: LauncherError) -> VoiceToolError:
+    """The launcher's own refusal, spoken."""
+    detail = clip(exc.detail, 200)
+    return VoiceToolError(f"The launcher refused that: {detail}." if detail else
+                          f"The launcher refused that ({exc.status}).")
+
+
+def pick(rows: List[Dict[str, Any]], ref: Any, title_of: Any, what: str) -> Dict[str, Any]:
+    """The one row ``ref`` names: its number in the spoken list (from 1), its
+    title exactly, or a part of the title only one row has."""
+    wanted = " ".join(str(ref or "").split()).lower()
+    if not wanted:
+        raise VoiceToolError(f"Say which {what}: its number in the list or its title.")
+    if wanted.isdigit():
+        index = int(wanted) - 1
+        if 0 <= index < len(rows):
+            return rows[index]
+        raise VoiceToolError(f"There is no {what} number {wanted}; the list has {len(rows)}.")
+    titles = [" ".join(str(title_of(r) or "").split()).lower() for r in rows]
+    exact = [r for r, t in zip(rows, titles) if t == wanted]
+    if len(exact) == 1:
+        return exact[0]
+    partial = exact or [r for r, t in zip(rows, titles) if wanted in t]
+    if len(partial) == 1:
+        return partial[0]
+    if partial:
+        raise VoiceToolError(f"More than one {what} matches that. Say its number in the list.")
+    raise VoiceToolError(f"No {what} matches {ref}. List them and say a number.")
 
 
 def short_id(session_id: Any) -> str:

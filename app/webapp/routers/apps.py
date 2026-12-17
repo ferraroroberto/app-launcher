@@ -78,6 +78,7 @@ from src.registry import (
     set_autostart_by_id,
 )
 from src.scanner import KIND_CLAUDE_CODE, KIND_TRAY, KIND_TUNNEL, git_status
+from src.session_view import resume_picker
 from src.webapp_config import (
     VALID_CLAUDE_MODELS,
     VALID_CODEX_MODELS,
@@ -429,9 +430,11 @@ async def _launch_coding(entry: AppEntry, cfg: WebappConfig, request: Request) -
             detail=f"{agents.AGENTS[agent].label} is not installed",
         )
     await _refuse_if_behind(entry, body)
+    resume_id = await _listed_resume_id(entry, body, agent)
     model_value = await _validated_launch_model(agent, requested_model)
     effort = requested_launch_effort(body, agent, model_value)
-    flags = _coding_flags(cfg, agent, resume, model_value, effort, requested_launch_context(body, agent, model_value))
+    flags = _coding_flags(cfg, agent, resume, model_value, effort,
+                          requested_launch_context(body, agent, model_value), resume_id)
 
     if mode == "remote":
         session = await spawn_session_or_400(
@@ -483,6 +486,27 @@ async def _launch_coding(entry: AppEntry, cfg: WebappConfig, request: Request) -
         "session": session,
         **({"effort": effort} if effort else {}),
     }
+
+
+async def _listed_resume_id(entry: AppEntry, body: Dict[str, Any], agent: str) -> str:
+    """A launch's ``resume_id``: one Claude conversation ``/resume`` offers for
+    this project right now (``GET /api/claude-code/projects/{id}/resume-sessions``),
+    ``""`` for none. 400 for a malformed id or another agent, 409 when the
+    project's fresh listing no longer offers it."""
+    raw = body.get("resume_id")
+    if raw in (None, ""):
+        return ""
+    if agent != agents.DEFAULT_AGENT:
+        raise HTTPException(status_code=400, detail="resume_id resumes a Claude conversation only")
+    listed = await run_on(OUTBOUND, resume_picker.list_sessions, str(entry.project_dir))
+    try:
+        return str(resume_picker.pick_session(listed, raw)["id"])
+    except resume_picker.ResumeRefused as exc:
+        raise HTTPException(
+            status_code=409, detail=f"That conversation is no longer offered for this project: {exc}"
+        ) from exc
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 async def _validated_launch_model(agent: str, requested_model: str) -> str:
@@ -541,19 +565,21 @@ async def _validated_launch_model(agent: str, requested_model: str) -> str:
 
 def _coding_flags(
     cfg: WebappConfig, agent: str, resume: bool, model_value: str,
-    effort: Optional[str] = None, context: Optional[str] = None,
+    effort: Optional[str] = None, context: Optional[str] = None, resume_id: str = "",
 ) -> List[str]:
     """The agent's CLI flags for a Coding launch, or its resume invocation.
 
     ``effort`` and ``context`` are a launch preset's, already checked against
-    the model."""
-    if resume:
+    the model. ``resume_id`` reattaches that one conversation, no picker."""
+    if resume or resume_id:
         # Swap the normal flags for the agent's resume invocation; the
         # requested `mode` decides where its picker renders — a detached
         # console (mode="remote") or a streamed PTY.
+        # A named conversation with no model asked for keeps its own model.
         return build_resume_flags(
             cfg, agent, model_override=model_value or None, effort_override=effort,
-            context_override=context,
+            context_override=context, session_id=resume_id or None,
+            keep_model=bool(resume_id) and not model_value,
         )
     if agent == "claude":
         return build_claude_flags(

@@ -1,0 +1,172 @@
+"""The write tools that act on a live session: ``send_message``,
+``stop_session``, ``rename_session`` and ``switch_model``.
+
+Each wraps one launcher route (``/api/claude-code/sessions/{sid}/input``,
+``/stop``, ``/rename``, ``/model``). A send is made once: whatever its
+verdict, it is reported and never resent, because a resent steer can run a
+shipping command twice.
+"""
+
+from __future__ import annotations
+
+import secrets
+from typing import Any, Dict
+
+from src.voice_connector import sessions
+from src.voice_connector.answers import (
+    SESSION_ENDED,
+    VoiceToolError,
+    clip,
+    refused,
+    write,
+)
+from src.voice_connector.guards import refusal, tagged
+from src.voice_connector.launcher import Fetch, LauncherError, Post, WriteOutcomeUnknown
+
+SESSIONS = "/api/claude-code/sessions"
+
+# The delivery words, as the call log and the reply carry them.
+DELIVERED = "delivered"
+QUEUED = "queued"
+UNCONFIRMED = "unconfirmed"
+FAILED = "failed"
+
+# A title longer than this is not a name; the Coding tab shows far less.
+_TITLE_CAP = 80
+
+
+def _failure(status: int, detail: str) -> str:
+    """The input route's failure reason, read from its status and detail
+    (the session-host's own wording, ``app/webapp/session_host/server.py``)."""
+    text = detail.lower()
+    if status == 409 and "not accepting input" in text:
+        return "dropped"
+    if status == 409 and "discarded message" in text:
+        return "discard_pending"
+    if status == 502 and "never echoed" in text:
+        return "not_ingested"
+    if status == 502 and "console input failed" in text:
+        return "console_failed"
+    return "error"
+
+
+_FAILED_WORDS = {
+    "not_ingested": "Not delivered: {name} never showed the message, so nothing was submitted. Its screen may be waiting on a dialog.",
+    "dropped": "Not delivered: {name} had already exited.",
+    "console_failed": "Not delivered: typing into {name}'s console window failed.",
+    "discard_pending": "Not delivered: {name} is still clearing a discarded message. Try again in a moment.",
+    "error": "Not delivered: the launcher could not send it to {name}.",
+}
+
+
+def verdict_of(status: int, body: Dict[str, Any]) -> str:
+    """The delivery word for a 2xx input answer: ``ok`` is delivered,
+    ``deferred`` (HTTP 202) queued, and anything else unconfirmed."""
+    reason = str(body.get("reason") or "")
+    if reason == "ok":
+        return DELIVERED
+    if reason == "deferred" or status == 202:
+        return QUEUED
+    return UNCONFIRMED
+
+
+def send_message(fetch: Fetch, post: Post, vendor: str, session: str, text: str) -> Dict[str, Any]:
+    """Send ``text`` to one session under the sender tag, once."""
+    message = str(text or "").strip()
+    if not message:
+        raise VoiceToolError("Say what to send.")
+    refused_text = refusal(message)
+    if refused_text is not None:
+        raise refused_text
+    target = sessions.find(fetch, session)
+    answer: Dict[str, Any] = {"session": target.short, "name": target.name}
+    try:
+        status, body = write(post, f"{SESSIONS}/{target.session_id}/input",
+                             {"data": tagged(vendor, message), "submit": True})
+    except LauncherError as exc:
+        if exc.status == 404:
+            raise VoiceToolError(SESSION_ENDED) from exc
+        reason = _failure(exc.status, exc.detail)
+        return {**answer, "delivery": FAILED, "verdict": f"{FAILED}:{reason}",
+                "message": _FAILED_WORDS[reason].format(name=target.name)}
+    except VoiceToolError as exc:
+        if isinstance(exc.__cause__, WriteOutcomeUnknown):
+            return {**answer, "delivery": UNCONFIRMED, "verdict": UNCONFIRMED,
+                    "message": f"Sent to {target.name}, but the launcher did not answer. "
+                               "Read its output before sending again."}
+        raise
+    delivery = verdict_of(status, body)
+    words = {
+        DELIVERED: f"Sent to {target.name}; it took the message.",
+        QUEUED: f"{target.name} is busy, so the message is waiting and goes in when its turn ends.",
+        UNCONFIRMED: f"Sent to {target.name}, but nothing confirmed it arrived. Read its output before sending again.",
+    }
+    return {**answer, "delivery": delivery, "verdict": delivery, "message": words[delivery]}
+
+
+def stop_summary(fetch: Fetch, session: str) -> Dict[str, Any]:
+    """What a stop will do, for the read-back; nothing is stopped."""
+    target = sessions.find(fetch, session)
+    return {
+        "arguments": {"session_id": target.session_id, "short": target.short, "name": target.name},
+        "session": target.short,
+        "summary": (f"Stop {target.name}, short id {target.short}: it quits cleanly and its "
+                    "conversation can be resumed later."),
+    }
+
+
+def stop_session(post: Post, session_id: str, short: str, name: str) -> Dict[str, Any]:
+    """Quit one session. The mode is always ``quit``: never interrupt or kill."""
+    try:
+        write(post, f"{SESSIONS}/{session_id}/stop", {"mode": "quit"})
+    except LauncherError as exc:
+        if exc.status in (404, 409):
+            raise VoiceToolError(SESSION_ENDED) from exc
+        raise refused(exc) from exc
+    return {"session": short, "name": name, "message": f"Stopped {name}."}
+
+
+def rename_session(fetch: Fetch, post: Post, session: str, title: str) -> Dict[str, Any]:
+    name = " ".join(str(title or "").split())
+    if not name:
+        raise VoiceToolError("Say the new name.")
+    if len(name) > _TITLE_CAP:
+        raise VoiceToolError(f"That name is too long; keep it under {_TITLE_CAP} characters.")
+    refused_text = refusal(name, steer=False)
+    if refused_text is not None:
+        raise refused_text
+    target = sessions.find(fetch, session)
+    try:
+        write(post, f"{SESSIONS}/{target.session_id}/rename", {"title": name})
+    except LauncherError as exc:
+        if exc.status in (404, 409):
+            raise VoiceToolError(SESSION_ENDED) from exc
+        raise refused(exc) from exc
+    return {"session": target.short, "name": name, "message": f"Renamed {target.short} to {name}."}
+
+
+def switch_model(fetch: Fetch, post: Post, session: str, model: str) -> Dict[str, Any]:
+    """Switch a live session's model, as the Chat model chip does; the switch
+    finishes in the background and the session's row reports it."""
+    value = " ".join(str(model or "").split()).lower()
+    if not value:
+        raise VoiceToolError("Say which model.")
+    target = sessions.find(fetch, session)
+    # The route takes a job key per request; the connector's own is one-off.
+    key = f"voice-{secrets.token_hex(6)}"
+    try:
+        _status, body = write(post, f"{SESSIONS}/{target.session_id}/model", {"model": value, "key": key})
+    except LauncherError as exc:
+        if exc.status == 400:
+            raise VoiceToolError(f"That model cannot be used there: {clip(exc.detail, 160)}.") from exc
+        if exc.status == 409:
+            raise VoiceToolError(f"The model was not switched: {clip(exc.detail, 160)}.") from exc
+        raise refused(exc) from exc
+    state = str((body.get("job") or {}).get("state") or "")
+    return {
+        "session": target.short,
+        "name": target.name,
+        "model": value,
+        "message": (f"Switching {target.name} to {value}; it confirms once the agent reports the new model."
+                    if state in ("", "received", "running") else f"Model switch for {target.name}: {state}."),
+    }

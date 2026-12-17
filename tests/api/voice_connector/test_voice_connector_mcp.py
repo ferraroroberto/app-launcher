@@ -46,6 +46,7 @@ def client(key, call_log):
         call_log=call_log,
         version="test123",
         fetch=FakeLauncher().get,
+        post=FakeLauncher().post,
     )
     with TestClient(app, base_url="http://127.0.0.1") as test_client:
         yield test_client
