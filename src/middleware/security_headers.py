@@ -2,15 +2,15 @@
 
 The page keeps its access token in ``localStorage``, so a signed-in page
 framed by another site could be tricked into one-tap actions (run a job, stop
-an app). ``X-Frame-Options`` and ``frame-ancestors`` allow framing only by the
-launcher's own origin, which the outbox and lightbox viewers need for their
-``blob:`` frames. ``nosniff`` keeps a browser from reading a served file as a
+an app). ``X-Frame-Options`` allows framing only by the launcher's own
+origin, which the outbox and lightbox viewers need for their ``blob:`` frames.
+It is a header rather than a ``frame-ancestors`` policy because a served PDF
+must carry no ``Content-Security-Policy``: the browser's PDF viewer cannot run
+under one. ``nosniff`` keeps a browser from reading a served file as a
 type other than the one sent, and ``Referrer-Policy`` keeps the page's URL off
 requests to other sites.
 
-A header a route already sets wins: the outbox sends its own sandboxing
-``Content-Security-Policy``, and ``X-Frame-Options`` still forbids foreign
-framing there. Pure ASGI, so streamed responses pass through unbuffered.
+A header a route already sets wins. Pure ASGI, so streamed responses pass through unbuffered.
 """
 
 from __future__ import annotations
@@ -20,7 +20,6 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 SECURITY_HEADERS = (
     ("X-Frame-Options", "SAMEORIGIN"),
-    ("Content-Security-Policy", "frame-ancestors 'self'"),
     ("X-Content-Type-Options", "nosniff"),
     ("Referrer-Policy", "same-origin"),
 )

@@ -1,8 +1,9 @@
 """Every HTTP response carries the browser-hardening headers (rule security-headers).
 
 The page keeps its token in localStorage, so a page another site frames is a
-one-tap target: framing is the launcher's own origin only, and a route's own
-header (the outbox's sandboxing CSP) is never overwritten.
+one-tap target: framing is the launcher's own origin only. No CSP is added,
+since a served PDF must carry none, and a route's own header is never
+overwritten.
 """
 
 import pytest
@@ -21,9 +22,9 @@ def _client() -> TestClient:
     async def plain() -> PlainTextResponse:
         return PlainTextResponse("ok")
 
-    @app.get("/own-csp")
-    async def own_csp() -> PlainTextResponse:
-        return PlainTextResponse("ok", headers={"Content-Security-Policy": "sandbox; default-src 'none'"})
+    @app.get("/own-header")
+    async def own_header() -> PlainTextResponse:
+        return PlainTextResponse("ok", headers={"Referrer-Policy": "no-referrer"})
 
     @app.websocket("/ws")
     async def ws(websocket: WebSocket) -> None:
@@ -40,9 +41,13 @@ def test_every_response_carries_the_header(name, value):
 
 
 def test_a_routes_own_header_wins():
-    headers = _client().get("/own-csp").headers
-    assert headers["content-security-policy"] == "sandbox; default-src 'none'"
+    headers = _client().get("/own-header").headers
+    assert headers["referrer-policy"] == "no-referrer"
     assert headers["x-frame-options"] == "SAMEORIGIN"
+
+
+def test_no_content_security_policy_is_added():
+    assert "content-security-policy" not in _client().get("/plain").headers
 
 
 def test_websocket_passes_through():
