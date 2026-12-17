@@ -18,9 +18,12 @@ const WORDS = {
 
 let generation = 0;
 
-function paint(text) {
+// The line holds the state alone, so it fits a phone; folder-explorer's reason is its tooltip.
+function paint(text, reason) {
   const hint = els.emailStatusHint;
-  if (hint) hint.textContent = text;
+  if (!hint) return;
+  hint.textContent = text;
+  hint.title = reason || '';
 }
 
 export async function renderEmailStatus(body) {
@@ -31,7 +34,9 @@ export async function renderEmailStatus(body) {
     paint(OFF_HINT);
     return;
   }
-  paint('Checking…');
+  // A re-read keeps the state on screen until the new answer lands, so the line never flickers.
+  const shown = els.emailStatusHint ? els.emailStatusHint.textContent : '';
+  if (!shown || shown === OFF_HINT) paint('Checking…');
   let answer = null;
   try {
     answer = await jsonApi('/api/email/status');
@@ -42,5 +47,5 @@ export async function renderEmailStatus(body) {
     paint(WORDS.unreachable);
     return;
   }
-  paint(answer.reason ? label + ': ' + answer.reason : label);
+  paint(label, answer.reason);
 }

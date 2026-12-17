@@ -54,14 +54,15 @@ def test_the_row_is_off_then_reads_each_live_state(authed_page: Page, base_url: 
     answer.update(state="unreachable", reason="Nothing answered. Is folder-explorer running?")
     toggle.click()
     expect(toggle).to_have_attribute("aria-checked", "true")
-    expect(hint).to_contain_text("Folder Explorer not answering")
+    expect(hint).to_have_text("Folder Explorer not answering")
     assert saved == {"email_enabled": True}
 
     answer.update(state="not-set-up", reason="no email folders are set")
     toggle.click()
     expect(toggle).to_have_attribute("aria-checked", "false")
     toggle.click()
-    expect(hint).to_have_text("Email not set up there: no email folders are set")
+    expect(hint).to_have_text("Email not set up there")
+    expect(hint).to_have_attribute("title", "no email folders are set")
 
     answer.update(state="available", reason="")
     toggle.click()
