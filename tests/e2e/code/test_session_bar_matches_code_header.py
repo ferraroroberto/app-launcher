@@ -27,8 +27,8 @@ pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
 
 _PLAIN_SESSION = {
     "session_id": "s-work", "kind": "pty", "agent": "claude",
-    "label": "", "project_dir": "E:/automation/life-os",
-    "name": "life-os", "flags": "", "started_at": "2026-07-19T06:30:00Z",
+    "label": "", "project_dir": "<root>/demo",
+    "name": "demo", "flags": "", "started_at": "2026-07-19T06:30:00Z",
     "alive": True, "rows": 40, "cols": 120,
     "live_title": "weekly recap", "prompt_title": "", "manual_title": "",
     "output_chars": 900,
