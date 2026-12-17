@@ -7,7 +7,8 @@
  * modal.css (the <dialog> shell, header, `.row` field rows and footer),
  * button.css (`.button-primary`, `.button-ghost`), select-native.css (the
  * `.input-native` field) and the icons sprite's `i-x`. Only what the sheet adds
- * lives here: the hint line, the minimum-length line, the error line and the stacked footer.
+ * lives here: the hint line, the field rows' shared label column, the
+ * minimum-length line, the error line and the stacked footer.
  */
 
 .security-password .security-password-hint {
@@ -17,6 +18,19 @@
 }
 
 .security-password .security-password-fields[hidden] { display: none; }
+
+/* Both field rows share one label column and the inputs fill the rest, so the
+   longer "New password" label neither wraps nor leaves its input narrower than
+   Confirm's. The modal's 55% input floor is what let the label squeeze the
+   input; the column is wide enough for the label at the bold row weight. */
+.security-password .row > span:first-child {
+  flex: 0 0 8.5rem;
+  white-space: nowrap;
+}
+.security-password .row .input-native {
+  flex: 1 1 0;
+  min-width: 0;
+}
 
 /* The minimum length, under the New password field it describes. */
 .security-password .security-password-minimum {

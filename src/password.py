@@ -12,8 +12,9 @@ run never reads or writes the live one. The file sits in its own document so
 no app's config loader can rewrite or drop it; ``config/app_password.json``
 must be git-ignored.
 
-Any non-empty password is accepted: a digits-only PIN and a long passphrase
-alike. There are no complexity rules.
+A password being set has at least ``MIN_LENGTH`` characters; there are no
+complexity rules. The login check has no minimum, so a shorter password stored
+earlier keeps working until it is changed.
 
 Setting it, from the repo root (prompts twice; never an argument, never
 echoed or logged)::
@@ -72,6 +73,9 @@ HASH_PREFIX = "pbkdf2_sha256"
 # src/login_lockout.py bounds the guess rate; an adopter already stores hashes in this same format.
 ITERATIONS = 200_000
 SALT_BYTES = 16
+# The owner's floor for a new password: below it, one is short enough to guess.
+MIN_LENGTH = 8
+TOO_SHORT = f"the password must be at least {MIN_LENGTH} characters"
 
 
 def password_file() -> Path:
@@ -149,9 +153,12 @@ def check_password(presented: str, legacy: str = "", path: Path | None = None) -
 
 
 def set_password(password: str, path: Path | None = None) -> Path:
-    """Store the hash of ``password``, replacing any earlier one; returns the file written."""
-    if not password:
-        raise ValueError("the password must not be empty")
+    """Store the hash of ``password``, replacing any earlier one; returns the file written.
+
+    Raises ``ValueError(TOO_SHORT)``, writing nothing, below ``MIN_LENGTH``.
+    """
+    if len(password) < MIN_LENGTH:
+        raise ValueError(TOO_SHORT)
     target = path or password_file()
     # runtime-write-exempt: the hash is the app's own git-ignored config, written only by its setter
     target.parent.mkdir(parents=True, exist_ok=True)
@@ -237,8 +244,8 @@ def main(argv: list[str] | None = None) -> int:
     new = _read_new_password(args.stdin)
     if new is None:
         return 1
-    if not new:
-        print("❌ The password must not be empty; nothing was changed.", file=sys.stderr)
+    if len(new) < MIN_LENGTH:
+        print(f"❌ {TOO_SHORT[0].upper()}{TOO_SHORT[1:]}; nothing was changed.", file=sys.stderr)
         return 1
     target = set_password(new)
     print(f"✅ Password set; its hash is in {target}. No restart needed: each login reads it.")
