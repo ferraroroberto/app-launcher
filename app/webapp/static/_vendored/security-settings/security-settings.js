@@ -20,7 +20,7 @@
 import { defaultFetchJson, defaultPostJson } from '../page-foot/restart-sheet.js';
 
 const ENDPOINT = '/api/security/password';
-// The same floor as `MIN_LENGTH` in src/security_routes.py, which is the authority.
+// The same floor as `MIN_LENGTH` in src/password.py, which is the authority.
 const MIN_LENGTH = 8;
 
 const STATE = { set: 'Set', notSet: 'Not set', unknown: 'Unknown' };

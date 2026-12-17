@@ -54,8 +54,8 @@ class TestLogin:
         client, app, _ = webapp_client
         app.state.webapp_config.auth_password = "hunter2"
         app.state.webapp_config.auth_token = "secret-token"
-        password.set_password("4321")
-        assert client.post("/api/login", json={"password": "4321"}).status_code == 200
+        password.set_password("43214321")
+        assert client.post("/api/login", json={"password": "43214321"}).status_code == 200
         assert client.post("/api/login", json={"password": "hunter2"}).status_code == 401
 
     def test_stored_hash_alone_is_configured(self, webapp_client, tmp_path, monkeypatch):
