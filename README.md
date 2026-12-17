@@ -83,6 +83,8 @@ After that the launcher behaves like a native app — full-screen, no Safari chr
 
 The installed app can also show Board events as notifications with the app closed: Settings › Notifications ([docs/web-push.md](docs/web-push.md)).
 
+Every app's Cloudflare tunnel is off by default and is switched on and off, with an auto-off timer and a local log, from Settings › Security › Tunnels; the launcher's own tunnel stays always on ([docs/tunnels.md](docs/tunnels.md)).
+
 > **Debugging the phone:** when the [pre-ship gate](docs/verification.md#verifying-changes-before-ship) is green but the iPhone still misbehaves, [`docs/iphone-debugging.md`](docs/iphone-debugging.md) walks through attaching PC DevTools to the live phone via `ios-webkit-debug-proxy`.
 
 ---
@@ -251,6 +253,7 @@ The **Email through folder-explorer** switch in **Settings** (off by default) sa
 - Tailscale already gates network access; the bearer token + password add a second factor in case a tailnet device is compromised.
 - **The interactive terminal is gated harder than the rest of the app.** It is Tailscale-only (refused over the Cloudflare tunnel) and, when WebAuthn is configured, requires a platform passkey on an enrolled device. The enrolled-device whitelist (`config/webauthn_devices.json`) is yours to maintain; every terminal action is audited. See [Interactive terminal](#interactive-terminal-from-the-phone).
 - The session-host binds `127.0.0.1` only — the PTYs are never directly reachable; the webapp is the sole way in.
+- App tunnels are off by default and switch themselves off when their time runs out; switching one on takes the passkey and sends a notification ([docs/tunnels.md](docs/tunnels.md)).
 - The voice connector, off by default, binds `127.0.0.1` too; its public hostname sits behind Cloudflare Access, and it checks Access's signed token on every request itself ([docs/voice-connector.md](docs/voice-connector.md)).
 - The launcher only ever runs bats from the registered list (id is checked against `config/apps.json`) or `claude` in a registered project_dir — it can't be coerced into running an arbitrary path.
 - The smart-kill endpoint accepts any port in range but only acts on PIDs LISTENing on that port — a port no one is using is a no-op.

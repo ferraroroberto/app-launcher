@@ -471,3 +471,59 @@
   font-weight: 600;
   margin: var(--space-md) 0 var(--space-sm);
 }
+
+/* Settings › Security › Tunnels: one row per tunnel, its name, state chip,
+   hostname and since/by line on the left, Log and the switch on the right. */
+.tunnel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: var(--space-sm) var(--space-xs);
+  border-bottom: 1px solid var(--line);
+}
+.tunnel-row:last-child { border-bottom: 0; }
+.tunnel-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tunnel-row-title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+.tunnel-row-host { overflow-wrap: anywhere; }
+.tunnel-row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  flex-shrink: 0;
+}
+/* The local log: time, then what happened, one event per line. */
+.tunnel-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.tunnel-log-row {
+  display: flex;
+  gap: var(--space-sm);
+  padding: var(--space-xs) 0;
+}
+.tunnel-log-when { flex-shrink: 0; min-width: 7ch; }
+/* A cloudflared log tail, on the `code-listing` frame: wraps on a phone. */
+.tunnel-log-text {
+  margin: 4px 2px 12px;
+  padding: 10px 12px;
+  max-height: 60vh;
+  overflow: auto;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: var(--font-code);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

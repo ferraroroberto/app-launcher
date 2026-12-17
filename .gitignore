@@ -95,6 +95,9 @@ webapp/owner-check-marks.json
 # web push: the event keys already sent and the pushes held through quiet hours
 webapp/web-push-state.json
 webapp/web-push-state.json.lock
+# Settings > Security > Tunnels: every switch on, off and auto-off (src/tunnels/events.py)
+webapp/tunnel_log.jsonl
+webapp/tunnel_log.jsonl.tmp
 # The owner's Keep choices on the Board's leftover worktrees.
 webapp/worktree-keeps.json
 # The answer sheet's sent answers until their work lands — machine-written state

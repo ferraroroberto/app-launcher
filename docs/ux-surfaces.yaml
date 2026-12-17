@@ -217,7 +217,7 @@ surfaces:
       - Settings › Security
     holds:
       - the Password row, reading Set, Not set (attention tone) or Unknown when it could not be read
-      - the Passkeys and API tokens rows
+      - the Passkeys, API tokens and Tunnels rows; Tunnels reads how many app tunnels are on (attention tone), All off, or Unknown when the process list could not be read
       - "the Remote access row, a read-only value (On, This PC only, Off or Not confirmed), and under the group the sentence that explains it, such as Set a password to open this from your phone"
     links:
       - to: shared.set-password
@@ -226,6 +226,8 @@ surfaces:
         via: Passkeys
       - to: settings.tokens
         via: API tokens
+      - to: settings.tunnels
+        via: Tunnels
     why: the fleet's vendored Security group
 
   - id: shared.set-password
@@ -2517,7 +2519,7 @@ surfaces:
       - Settings › Notifications
     holds:
       - "a This device switch that subscribes this device to Board notifications"
-      - "once subscribed, a switch each for Chief questions, Your session needs you and Nightly or Job failed (on by default) and Lane merged (off by default)"
+      - "once subscribed, a switch each for Chief questions, Your session needs you, Nightly or Job failed and Tunnel switched on (on by default) and Lane merged (off by default)"
       - "a Quiet hours switch named with its window, on by default from 23:00 to 06:30"
       - a status line and a footnote
     does:
@@ -2765,6 +2767,55 @@ surfaces:
       - the delegate token for an outside agent, with Turn on, Turn off and Regenerate
     states:
       - No tokens yet
+
+  - id: settings.tunnels
+    area: settings
+    title: Tunnels sheet
+    root: data-surface
+    reach:
+      - Settings › Security › Tunnels
+    holds:
+      - one row per Cloudflare tunnel on this PC with its app, public hostname, an On, Off, Always on or Unknown chip, when it switches off, since when and who switched it
+      - a Log button on each row and a switch on each, except the launcher's own always-on tunnel, which has no switch
+      - the Log list of every switch on, switch off and auto-off, newest first, kept 90 days
+    does:
+      - switching on opens the Switch on sheet first; switching off sends at once
+      - each switch takes the passkey and waits for the tunnel's process to follow, then a toast says whether it did
+    states:
+      - a tunnel switched on whose process is not up yet says so on its row
+      - Unknown on every tunnel not found while the process list could not be read in full
+      - no app with a tunnel, and Nothing switched yet in the log
+      - read when Settings or the sheet opens, never polled
+    links:
+      - to: settings.tunnel-on
+        via: a switch turned on
+      - to: settings.tunnel-log
+        via: Log
+    why: every app tunnel is off by default; this is where one is opened for a while and closed again
+
+  - id: settings.tunnel-on
+    area: settings
+    title: Switch on sheet
+    root: data-surface
+    reach:
+      - Settings › Security › Tunnels, a switch turned on
+    holds:
+      - which app and hostname it opens to the internet
+      - a choice of when it switches itself off, 30 min, 1 h, 2 h (the default), 4 h or 8 h
+      - a Switch on button
+    does:
+      - Switch on writes the app's switch, sends a Tunnel switched on notification and returns to the Tunnels sheet
+
+  - id: settings.tunnel-log
+    area: settings
+    title: cloudflared log sheet
+    root: data-surface
+    reach:
+      - Settings › Security › Tunnels, a row's Log
+    holds:
+      - "the last lines the tunnel's cloudflared wrote, its connections and errors"
+    states:
+      - no log yet, before the tunnel was first switched on
 
   - id: settings.folders
     area: settings

@@ -231,6 +231,15 @@ function tokensValue() {
   return n ? plural(n, 'token', 'tokens') : 'None';
 }
 
+// The tunnels' count comes from settings/tunnels.js's read of the process
+// list: a non-always-on tunnel that is up is worth a glance.
+function renderTunnelsValue() {
+  const n = state.tunnelsOn;
+  if (n == null) setValue('tunnels', '');
+  else if (n) setValue('tunnels', n + ' on', 'attention');
+  else setValue('tunnels', state.tunnelsKnown ? 'All off' : 'Unknown');
+}
+
 // The context filter's sheet is context-filter.js's: read the mode it shows.
 function contextFilterValue() {
   const active = document.querySelector('#contextFilterMode .segmented-item[aria-pressed="true"]');
@@ -244,6 +253,7 @@ export function renderSettingsValues() {
   setValue('context-filter', contextFilterValue());
   setValue('tokens', tokensValue());
   setValue('passkeys', passkeysValue());
+  renderTunnelsValue();
   if (!cfg) return;
   const providers = Array.isArray(cfg.usage_providers) ? cfg.usage_providers : [];
   setValue('usage', providers.length

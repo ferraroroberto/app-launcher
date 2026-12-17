@@ -1830,6 +1830,18 @@ function   = "tick_forever"
 interval_s = 30
 why        = "sends the Board's web push while nobody has the app open, which is the point; with no device subscribed a beat reads one small file"
 
+[[request_budget.loops]]
+path       = "src/tunnels/__init__.py"
+function   = "_confirm"
+interval_s = 1
+why        = "bounded wait inside one switch request: reads the process list until the app's tray has started or stopped its cloudflared, or 20 s pass; never runs between requests"
+
+[[request_budget.loops]]
+path       = "app/webapp/tunnel_expiry.py"
+function   = "tick_forever"
+interval_s = 30
+why        = "switches off a tunnel whose auto-off time passed even while nobody has the app open, which is the point; a beat reads one small switch file per app with a tunnel"
+
 # ---------------------------------------------------------------------------
 # Probe fake ratchet. scripts/verify-before-ship.ps1 runs
 # scripts/probe_fake_ratchet.py, which fails when a declared process, port or

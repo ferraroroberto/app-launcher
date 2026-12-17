@@ -10,6 +10,7 @@ export function trackPushOpen(kind) {
     case 'session_needs_you': usage.track('push.open.session_needs_you'); break;
     case 'job_failed': usage.track('push.open.job_failed'); break;
     case 'lane_merged': usage.track('push.open.lane_merged'); break;
+    case 'tunnel_on': usage.track('push.open.tunnel_on'); break;
     default: usage.track('push.open');
   }
 }

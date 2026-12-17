@@ -145,6 +145,10 @@ export const state = {
   // How many API tokens exist (Settings › API tokens' value); null
   // until Settings first loads the list.
   apiTokenCount: null,
+  // Settings › Security › Tunnels (settings/tunnels.js): non-always-on
+  // tunnels up, and whether the process list was read in full.
+  tunnelsOn: null,
+  tunnelsKnown: false,
   // Today's minutes on screen (Settings › Screen time's value); null
   // until read, or when the read failed.
   screenTimeToday: null,
