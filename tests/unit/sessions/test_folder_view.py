@@ -8,7 +8,6 @@ view hides, its caps, and that only the PC itself starts a process.
 from __future__ import annotations
 
 import os
-import sys
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -185,10 +184,9 @@ def test_unc_and_device_paths_are_refused_for_list_and_read(proj: Path, monkeypa
     for call in (folder_view.list_folder, folder_view.read_file):
         with pytest.raises(OutboxRefusal) as info:
             call(path, None, roots)
-        # A backslash is only a separator on Windows: elsewhere these strings are
-        # relative file names, refused for having no working folder.
-        reason = "out_of_root" if sys.platform == "win32" or path.startswith("//") else "bad_request"
-        assert info.value.reason == reason, (path, call.__name__)
+        # The refusal is lexical, so it is the same on every platform, including
+        # where a backslash is an ordinary file-name character.
+        assert info.value.reason == "out_of_root", (path, call.__name__)
         assert 400 <= refusal_error(info.value).status_code < 500
 
 
@@ -302,12 +300,8 @@ def test_a_remote_caller_lists_but_can_never_start_explorer(webapp_client, proj:
     assert opened == []
 
 
-# Off Windows a backslash UNC or device string is just a file that is not there.
-_BACKSLASH_REASON = "out_of_root" if sys.platform == "win32" else "not_found"
-
-
 @pytest.mark.parametrize("path, reason", [
-    ("..", "out_of_root"), (r"\\host\share", _BACKSLASH_REASON), (r"\\.\pipe\x", _BACKSLASH_REASON),
+    ("..", "out_of_root"), (r"\\host\share", "out_of_root"), (r"\\.\pipe\x", "out_of_root"),
     ("a.txt", "not_a_folder"), ("nope/", "not_found"), ("secrets", "secret_file"),
 ])
 def test_the_open_route_refuses_what_it_must_not_open(
