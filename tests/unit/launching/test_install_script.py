@@ -145,7 +145,7 @@ def test_the_password_probe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> 
     config.write_text('{"auth_password": "legacy"}', encoding="utf-8-sig")
     assert install_checks.password_state(tmp_path) == install_checks.OK
     config.write_text("{}", encoding="utf-8")
-    password.set_password("1234", tmp_path / "config" / "app_password.json")
+    password.set_password("12345678", tmp_path / "config" / "app_password.json")
     assert install_checks.password_state(tmp_path) == install_checks.OK
     # An unreadable config is "unknown", never the "missing" an uncaught error would exit with.
     config.write_text("{", encoding="utf-8")
