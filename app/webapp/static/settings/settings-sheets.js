@@ -499,6 +499,11 @@ function wireFields() {
   wireSkillSources();
   wireAutoRestart();
   wireConfigSwitch(els.preventLockToggle, 'prevent_lock', { label: 'Prevent lock' });
+  wireConfigSwitch(els.emailEnabledToggle, 'email_enabled', {
+    label: 'Email through folder-explorer',
+    // The hint reads folder-explorer's state again for the new position.
+    after: function () { fetchConfig().catch(function () {}); },
+  });
 }
 
 // The night auto-restart: a switch and its window. A time input only fires

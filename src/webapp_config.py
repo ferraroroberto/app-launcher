@@ -507,6 +507,8 @@ class WebappConfig:
     process_auto_restart_start: str = DEFAULT_START
     process_auto_restart_end: str = DEFAULT_END
     prevent_lock: bool = False  # Settings > Prevent lock (src/desktop/prevent_lock.py): pointer nudge + keep-awake, off
+    # Settings > Email through folder-explorer (src/clients/folder_explorer.py): the Chief may read mail there; off.
+    email_enabled: bool = False
     # --- Screen time export to task-os ---------------------
     # Where `scripts/launcher.py usage-export` and the Screen time sheet's Send to
     # task-os put each completed day's minutes (src/usage/export.py): the

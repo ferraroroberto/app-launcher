@@ -243,6 +243,7 @@ def _preferences_payload(cfg: WebappConfig) -> Dict[str, Any]:
         "llm_hub_local_url": local.url,
         "llm_hub_local_reason": local.reason,
         "prevent_lock": cfg.prevent_lock,
+        "email_enabled": cfg.email_enabled,
         "mirror_browser": cfg.mirror_browser,
         "photo_compression": cfg.photo_compression,
         "life_os_refresh_skill_instructions": cfg.life_os_refresh_skill_instructions,
@@ -442,6 +443,7 @@ _SWITCH_KEYS = (
     "grok_auto_switch",
     "process_auto_restart",
     "prevent_lock",
+    "email_enabled",
     "outbox_allow_any_local_path",
 )
 
@@ -481,6 +483,7 @@ _PATCH_KEYS = frozenset({
     "process_auto_restart_start",
     "process_auto_restart_end",
     "prevent_lock",
+    "email_enabled",
     "chief_auto_compact_threshold",
     "chief_doorbell",
     "chief_fallback_minutes",

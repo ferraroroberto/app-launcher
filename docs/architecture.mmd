@@ -75,6 +75,7 @@ to subscribed phones (src/web_push), and held pushes after quiet hours"]
 request stats: src/request_timing.py (vendored), src/request_health"]
       R_AUTH["auth.py — /api/login, /api/security/password"]
       R_CONFIG["config.py — /api/config, /api/status, /api/ports"]
+      R_EMAIL["email_status/ — /api/email/status\nthe Settings email switch + folder-explorer's search status, read live"]
       R_CONTEXTFILTER["context_filter.py — /api/context-filter\nfleet filter mode + shadow stats (#713/#714)"]
       R_FLEETSCOPE["fleet_scope.py — /api/fleet/scope\nper-repo active/dormant switch, written by fleet-config"]
       R_INSPIRATION["inspiration.py — /api/inspiration\nSettings > Inspiration: the scan's source list + X login window"]
@@ -231,6 +232,7 @@ one machine-critical chief mailbox event per incident"]
     LLMCLIENT["clients/llm.py"]
     TTSCLIENT["clients/tts.py"]
     OCRCLIENT["clients/photo_ocr.py"]
+    FECLIENT["clients/folder_explorer.py\nfolder-explorer search status, read-only"]
     VOICECLIENT["clients/voice.py"]
     JSONIO["_json_io.py"]
     LOOPHTTP["clients/_loopback_http.py"]
@@ -349,6 +351,9 @@ one machine-critical chief mailbox event per incident"]
   BOARD -->|reads| JOBSDISMISSED
   R_BOARD -->|"writes + TTL-prunes\n(issue-start --brief path, #1114)"| BRIEFS["src/chief/dispatch_brief.py →\nwebapp/briefs/*.md"]
   R_CONFIG --> WEBAPPCFG
+  R_EMAIL --> FECLIENT
+  R_EMAIL --> WEBAPPCFG
+  FECLIENT --> LOOPHTTP
   R_CONFIG --> LAUNCHFLAGS
   R_APPS --> LAUNCHFLAGS
   LAUNCHFLAGS --> WEBAPPCFG

@@ -872,7 +872,10 @@ time_budget_s         = 1200
 # walk proves the Board's journal card stamps its look once after the dwell and never when out of view, scrolled away
 # or on a hidden page; the answer-sheet test runs on a real clock with a dialog over the card, so it cannot serve it.
 # It measures viewport visibility, so it runs on WebKit too.
-test_budget = 682
+# 2026-12-17: 682 -> 683, one Chromium node for tests/e2e/settings/test_email_switch.py: one hermetic walk proves the
+# Email through folder-explorer row is off by default and, once on, paints each live state the status route answers.
+# It measures no layout, so it has no WebKit node; no existing Settings test mocks that route or switch.
+test_budget = 683
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

@@ -63,6 +63,7 @@ from app.webapp.routers import (
     data_structure,
     desktop_screen,
     documents,
+    email_status,
     fleet_scope,
     inspiration,
     jobs,
@@ -718,6 +719,7 @@ def _mount_routers(app: FastAPI) -> None:
     # Settings › Security: the Password row's route.
     app.include_router(auth.build_security_router(app))
     app.include_router(config.router)
+    app.include_router(email_status.router)
     app.include_router(context_filter.router)
     app.include_router(fleet_scope.router)
     app.include_router(inspiration.router)

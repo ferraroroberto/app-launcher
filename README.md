@@ -240,6 +240,10 @@ a PC with no lid does not show it. Details and the undo by hand:
 
 The **Prevent lock** switch in **Settings** (off by default) keeps the PC from locking for being idle: while it is on, the launcher moves the pointer 1 px every 15 s, up and then down, and holds a keep-awake request; it never clicks, skips a beat after real input, and changes no power setting. Details: [docs/prevent-lock.md](docs/prevent-lock.md).
 
+## Email through folder-explorer
+
+The **Email through folder-explorer** switch in **Settings** (off by default) says whether the Chief may read email through folder-explorer's read-only service API. The launcher only asks folder-explorer's search status and shows it live: Available, Folder Explorer not answering, or Email not set up there. `GET /api/email/status` answers `{enabled, state, reason, base_url}` for the chief, and answers `enabled: false` without asking when the switch is off. It holds no Outlook code and never fetches, stores or logs a mail; with folder-explorer absent the launcher works as before. Setting: [docs/config.md](docs/config.md) (`email_enabled`).
+
 ---
 
 ## Security notes
