@@ -218,7 +218,7 @@ surfaces:
     holds:
       - the Password row, reading Set, Not set (attention tone) or Unknown when it could not be read
       - the Passkeys and API tokens rows
-      - "the Remote access row, a read-only line that says on, this PC only (Set a password to open this from your phone) or not confirmed"
+      - "the Remote access row, a read-only value (On, This PC only, Off or Not confirmed), and under the group the sentence that explains it, such as Set a password to open this from your phone"
     links:
       - to: shared.set-password
         via: Password

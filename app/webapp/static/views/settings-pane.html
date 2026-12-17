@@ -299,16 +299,14 @@
           <span class="settings-row-value" data-settings-value="tokens"></span>
           <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
         </button>
-        <!-- Remote access: read-only. src/remote_bind.py decides how the server listens; remote-access.js paints its one line. -->
+        <!-- Remote access: read-only. src/remote_bind.py decides how the server listens; remote-access.js paints the value and the sentence below the group. -->
         <div class="settings-row">
           <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-globe"></use></svg>
-          <span class="settings-row-text">
-            <span class="settings-row-label">Remote access</span>
-            <span class="settings-row-hint" id="remoteAccessHint" aria-live="polite">Not confirmed yet.</span>
-          </span>
+          <span class="settings-row-label">Remote access</span>
           <span class="settings-row-value" data-settings-value="remote-access"></span>
         </div>
       </section>
+      <p id="remoteAccessHint" class="field-help settings-footnote" aria-live="polite">Not confirmed yet.</p>
 
       <h3 class="settings-group-label" id="settingsGroupThisPc">This PC</h3>
       <section class="card settings-group" aria-labelledby="settingsGroupThisPc">
