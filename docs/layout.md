@@ -19,6 +19,7 @@ app-launcher/
 │       ├── restart_targets.py # the build readout's restart sheet: its two targets (app, session-host + live session count) and the passkey guard
 │       ├── worktree_sweep.py  # when the worktree sweep runs: lane end, issue closed, webapp start, a viewed Board
 │       ├── web_push_watch.py  # the Board events pushed to subscribed phones while nobody has the app open
+│       ├── tunnel_expiry.py   # the app tunnels' auto-off timer and the tunnel log's retention (src/tunnels/)
 │       ├── supervisor.py      # the lifespan loop that probes each moving part of a session and flags it (src/supervisor/)
 │       ├── session_host/      # loopback PTY host on :8446 — owns every claude ConPTY; a second HTTP
 │       │                      #   surface with its own server.py, so the webapp mounts nothing from it
@@ -40,7 +41,7 @@ app-launcher/
 │           ├── screen/        # the Screen view: the socket and lifecycle (screen-view.js), control, keys, quality, and their pure helpers
 │           ├── shared/        # modules several views import: the model picker, session-kind predicates, number/date formatting, the launch-size contract, the Mermaid diagram renderer (mermaid-render.js), the build readout's restart wiring (build-restart.js)
 │           ├── push/          # the push service worker (push-sw.js), served at /push-sw.js by routers/web_push/
-│           ├── settings/      # Settings sheets and cards: launch defaults, API tokens, Telegram, the context filter, fleet scope, inspiration sources, the Documents group and its reading sheet, the Skill sources list (skill-sources-settings.js)
+│           ├── settings/      # Settings sheets and cards: launch defaults, API tokens, Telegram, the context filter, fleet scope, inspiration sources, the Documents group and its reading sheet, the Skill sources list (skill-sources-settings.js), Security's Tunnels sheets (tunnels.js)
 │           ├── terminal/      # the Terminal pane's modules beside terminal.js: bar, composer bytes, socket, sizing, keys, mirror, read-aloud, theme, touch
 │           └── styles/        # the app's own CSS: base.css (tokens, tabs, shell) + one file per view, linked in cascade order
 │
@@ -93,6 +94,7 @@ app-launcher/
 │   ├── notify/                 # vendored provider package behind notifications.py (Telegram, …)
 │   ├── voice_connector/        # the voice connector's logic: config block, Access token check, tool replies, call log
 │   ├── web_push/               # web push: VAPID keys and encryption (crypto.py), devices, switches, quiet hours, delivery (__init__.py)
+│   ├── tunnels/                # the fleet's Cloudflare tunnels: which exist and their live state (catalog.py), the apps' switch file (switch.py), the tunnel log and cloudflared tails (events.py)
 │   ├── usage_log.py            # vendored: local view/tap log router + SQLite store
 │   ├── self_restart.py         # vendored: /api/restart routes, the detached restart runner and its run record
 │   ├── self_update.py          # vendored: the update half (inspect, pull) the restart routes call

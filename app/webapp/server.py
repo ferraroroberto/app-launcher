@@ -30,6 +30,7 @@ from app.webapp import (
     quota_cache,
     relay_idle_close,
     supervisor,
+    tunnel_expiry,
     web_push_watch,
     worktree_sweep,
 )
@@ -81,6 +82,7 @@ from app.webapp.routers import (
     sessions,
     skill_sources,
     tokens,
+    tunnels,
     usage_origin,
     web_push,
     webauthn,
@@ -627,6 +629,9 @@ def _canonical_loops(app: FastAPI) -> List[asyncio.Task]:
     # a session that needs you, and the pushes held through quiet hours.
     # Canonical only, so a gate or worktree webapp never reaches a phone.
     tasks.append(asyncio.create_task(web_push_watch.tick_forever(app)))
+    # The tunnels' auto-off timer. Canonical only, so a gate or worktree
+    # webapp never writes a real app's tunnel switch.
+    tasks.append(asyncio.create_task(tunnel_expiry.tick_forever(app)))
     return tasks
 
 
@@ -744,6 +749,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(board.router)
     app.include_router(webauthn.router)
     app.include_router(web_push.router)
+    app.include_router(tunnels.router)
     # Local-only view/tap log. Behind the bearer-token middleware like
     # every /api route; static/usage.js hands the vendored client the bearer
     # header through its `headers` option. The launcher's own routes come

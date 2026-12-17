@@ -89,6 +89,7 @@ What moves is declared in `[install.migrate]` of `.fleet.toml`. All of it is git
 | `webapp\jobs-dismissed.json`, `webapp\ci-dismissed.json`, `webapp\ci-failed-seen.json`, `webapp\machine-critical-open.json`, `webapp\supervisor-open.json` | Which alerts were already seen or dismissed |
 | `webapp\owner-check-marks.json`, `webapp\life-os-skill-hashes.json`, `webapp\progress-totals.json` | Owner-check marks, Life OS fingerprints, GitHub totals |
 | `webapp\web-push-state.json` | Web push events already sent and pushes held for quiet hours (its sidecar `web-push-state.json.lock` stays behind) |
+| `webapp\tunnel_log.jsonl` | Settings › Security › Tunnels: every switch on, off and auto-off, kept 90 days (its write-time `tunnel_log.jsonl.tmp` stays behind) |
 | `webapp\board-answer-jobs.json` | The Board answers still being applied, so a move finishes them |
 | `webapp\worktree-keeps.json` | The leftover worktrees you chose to keep |
 | `webapp\lane-pauses.json` | The Pauses sent to Board lanes, so a moved copy still shows a lane as paused |

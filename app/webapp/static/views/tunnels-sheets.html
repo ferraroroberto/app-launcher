@@ -1,0 +1,73 @@
+    <!-- Settings › Security › Tunnels (settings/tunnels.js, src/tunnels/): each
+         fleet tunnel's live state and switch, its cloudflared log, and the
+         local log of every on, off and auto-off. -->
+    <dialog id="tunnelsSheet" class="detail-dialog settings-sheet" data-surface="settings.tunnels" data-track-view="sheet.tunnels" aria-labelledby="tunnelsSheetTitle">
+      <div class="detail-card">
+        <div class="detail-header settings-sheet-head">
+          <button data-track="tunnels.back" type="button" class="icon-button settings-sheet-back" data-sheet-back aria-label="Back to Settings" title="Back to Settings"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg></button>
+          <h2 id="tunnelsSheetTitle" tabindex="-1" autofocus>Tunnels</h2>
+          <button data-track="tunnels.close" type="button" class="icon-button detail-close" data-sheet-close aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="settings-sheet-body">
+          <p class="opt-hint">Each app's public Cloudflare tunnel. A tunnel is off unless you switch it on here, and it switches itself off when its time runs out. The launcher's own tunnel carries the voice connector and is always on.</p>
+          <p id="tunnelsStatus" class="field-help" role="status" aria-live="polite">Loading…</p>
+          <ul id="tunnelsList" class="card-list tunnel-list"></ul>
+          <div class="opt-group">
+            <h3 class="opt-group-title">Log</h3>
+            <p class="opt-hint">Every switch on, switch off and auto-off on this PC, kept 90 days.</p>
+            <p id="tunnelsLogEmpty" class="muted small" hidden>Nothing switched yet.</p>
+            <ul id="tunnelsLog" class="tunnel-log"></ul>
+          </div>
+        </div>
+        <div class="detail-actions">
+          <button data-track="tunnels.done" type="button" class="button-primary detail-save-btn" data-sheet-close>Done</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="tunnelOnSheet" class="detail-dialog settings-sheet" data-surface="settings.tunnel-on" data-track-view="sheet.tunnel-on" aria-labelledby="tunnelOnSheetTitle">
+      <div class="detail-card">
+        <div class="detail-header settings-sheet-head">
+          <button data-track="tunnel-on.back" type="button" class="icon-button settings-sheet-back" data-sheet-back aria-label="Back to Tunnels" title="Back to Tunnels"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg></button>
+          <h2 id="tunnelOnSheetTitle" tabindex="-1" autofocus>Switch on</h2>
+          <button data-track="tunnel-on.close" type="button" class="icon-button detail-close" data-sheet-close aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="settings-sheet-body">
+          <p id="tunnelOnLead" class="opt-hint"></p>
+          <div id="tunnelOnMinutes" class="segmented" role="group" aria-label="Switch off after">
+            <button type="button" class="segmented-item" data-minutes="30" data-track="tunnel-on.30m" aria-pressed="false">30 min</button>
+            <button type="button" class="segmented-item" data-minutes="60" data-track="tunnel-on.1h" aria-pressed="false">1 h</button>
+            <button type="button" class="segmented-item" data-minutes="120" data-track="tunnel-on.2h" aria-pressed="true">2 h</button>
+            <button type="button" class="segmented-item" data-minutes="240" data-track="tunnel-on.4h" aria-pressed="false">4 h</button>
+            <button type="button" class="segmented-item" data-minutes="480" data-track="tunnel-on.8h" aria-pressed="false">8 h</button>
+          </div>
+          <p class="field-help">It switches itself off after this long. Switching it on sends a notification.</p>
+        </div>
+        <div class="detail-actions">
+          <button data-track="tunnel-on.confirm" id="tunnelOnConfirm" type="button" class="button-primary detail-save-btn">Switch on</button>
+        </div>
+      </div>
+    </dialog>
+
+    <dialog id="tunnelLogSheet" class="detail-dialog settings-sheet" data-surface="settings.tunnel-log" data-track-view="sheet.tunnel-log" aria-labelledby="tunnelLogSheetTitle">
+      <div class="detail-card">
+        <div class="detail-header settings-sheet-head">
+          <button data-track="tunnel-log.back" type="button" class="icon-button settings-sheet-back" data-sheet-back aria-label="Back to Tunnels" title="Back to Tunnels"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg></button>
+          <h2 id="tunnelLogSheetTitle" tabindex="-1" autofocus>cloudflared log</h2>
+          <button data-track="tunnel-log.close" type="button" class="icon-button detail-close" data-sheet-close aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="settings-sheet-body">
+          <p id="tunnelLogLead" class="opt-hint"></p>
+          <pre id="tunnelLogText" class="tunnel-log-text" tabindex="0"></pre>
+        </div>
+        <div class="detail-actions">
+          <button data-track="tunnel-log.done" type="button" class="button-primary detail-save-btn" data-sheet-back>Done</button>
+        </div>
+      </div>
+    </dialog>

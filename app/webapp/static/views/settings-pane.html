@@ -239,6 +239,11 @@
           <span class="settings-row-label">Lane merged</span>
           <button type="button" data-track="settings.web-push.lane-merged" class="toggle" role="switch" aria-checked="false" aria-label="Notify when a lane merges"><span class="knob"></span><span class="toggle-label">OFF</span></button>
         </label>
+        <label class="settings-row" data-web-push-kind="tunnel_on" hidden>
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-cloud"></use></svg>
+          <span class="settings-row-label">Tunnel switched on</span>
+          <button type="button" data-track="settings.web-push.tunnel-on" class="toggle" role="switch" aria-checked="false" aria-label="Notify when a tunnel is switched on"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </label>
         <label class="settings-row" id="webPushQuietRow" hidden>
           <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-moon"></use></svg>
           <span class="settings-row-label" id="webPushQuietLabel">Quiet 23:00 to 06:30</span>
@@ -297,6 +302,12 @@
           <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-link"></use></svg>
           <span class="settings-row-label">API tokens</span>
           <span class="settings-row-value" data-settings-value="tokens"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <button type="button" class="settings-row" data-sheet="tunnelsSheet" data-track="settings.tunnels" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-cloud"></use></svg>
+          <span class="settings-row-label">Tunnels</span>
+          <span class="settings-row-value" data-settings-value="tunnels"></span>
           <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
         </button>
         <!-- Remote access: read-only. src/remote_bind.py decides how the server listens; remote-access.js paints the value and the sentence below the group. -->

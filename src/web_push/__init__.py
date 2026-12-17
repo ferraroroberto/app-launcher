@@ -48,6 +48,7 @@ KIND_CHIEF_QUESTION = "chief_question"
 KIND_NEEDS_YOU = "session_needs_you"
 KIND_FAILED = "job_failed"
 KIND_LANE_MERGED = "lane_merged"
+KIND_TUNNEL_ON = "tunnel_on"
 
 #: Each kind's default for a device that just subscribed: Lane merged is off
 #: because it is news, not a call to act.
@@ -56,6 +57,8 @@ KIND_DEFAULTS: Dict[str, bool] = {
     KIND_NEEDS_YOU: True,
     KIND_FAILED: True,
     KIND_LANE_MERGED: False,
+    # A public endpoint just opened: on, so a switch nobody expected is seen.
+    KIND_TUNNEL_ON: True,
 }
 QUIET_DEFAULT = {"on": True, "start": "23:00", "end": "06:30"}
 

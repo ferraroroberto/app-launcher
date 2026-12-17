@@ -293,6 +293,7 @@ copy = [
   "webapp/supervisor-open.json",
   "webapp/owner-check-marks.json",
   "webapp/web-push-state.json",
+  "webapp/tunnel_log.jsonl",
   "webapp/worktree-keeps.json",
   "webapp/board-answer-jobs.json",
   "webapp/life-os-skill-hashes.json",
@@ -881,7 +882,11 @@ time_budget_s         = 1200
 # walk per projection opens a plain and a chief session in both modes at each width and theme and measures the session
 # bar's icon and title against the Code header's. It measures layout, so it runs on WebKit too; no existing Code test
 # measures the header, and a second walk could not share its setup without a second set of mocked sessions.
-test_budget = 685
+# 2026-12-17: 685 -> 686, one Chromium node for tests/e2e/settings/test_tunnels.py: one hermetic walk proves the
+# Tunnels sheet lists each tunnel's live state, switches one on through the auto-off choice and off again, and shows its
+# cloudflared log. A new surface with four routes of its own and two nested sheets; no existing Settings test mocks them.
+# It measures no layout, so it has no WebKit node.
+test_budget = 686
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
@@ -1829,6 +1834,18 @@ path       = "app/webapp/web_push_watch.py"
 function   = "tick_forever"
 interval_s = 30
 why        = "sends the Board's web push while nobody has the app open, which is the point; with no device subscribed a beat reads one small file"
+
+[[request_budget.loops]]
+path       = "src/tunnels/__init__.py"
+function   = "_confirm"
+interval_s = 1
+why        = "bounded wait inside one switch request: reads the process list until the app's tray has started or stopped its cloudflared, or 20 s pass; never runs between requests"
+
+[[request_budget.loops]]
+path       = "app/webapp/tunnel_expiry.py"
+function   = "tick_forever"
+interval_s = 30
+why        = "switches off a tunnel whose auto-off time passed even while nobody has the app open, which is the point; a beat reads one small switch file per app with a tunnel"
 
 # ---------------------------------------------------------------------------
 # Probe fake ratchet. scripts/verify-before-ship.ps1 runs

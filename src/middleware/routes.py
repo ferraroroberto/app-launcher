@@ -434,6 +434,14 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "go, so it carries the passkey of the other private routes. "
         "GET /api/web-push (the public key) stays token-only.",
     ),
+    (
+        lambda p: p.startswith("/api/security/tunnels/") and p.count("/") == 4
+        and p != "/api/security/tunnels/log",
+        "passkey",
+        "Settings › Security › Tunnels: POST /api/security/tunnels/{id} opens or "
+        "closes an app's public endpoint, so it carries the passkey. The list, the "
+        "log and a tunnel's cloudflared log stay token-only.",
+    ),
 )
 
 
