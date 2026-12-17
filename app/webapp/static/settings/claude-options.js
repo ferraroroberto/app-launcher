@@ -27,6 +27,7 @@ import { renderLidKeepAwake } from './lid-keep-awake.js';
 import { renderDictationAutoStop } from './dictation-autostop.js';
 import { renderPhotoCompression } from './photo-compression.js';
 import { renderLifeOsCalendar } from './life-os-calendar.js';
+import { renderEmailStatus } from './email-status.js';
 import { renderHubUrl } from './hub-url.js';
 import { renderMirrorBrowser } from './mirror-browser.js';
 import { renderPrivateLan, wirePrivateLan } from './private-lan.js';
@@ -303,6 +304,7 @@ export async function fetchConfig(shouldApply) {
   renderLifeOsCalendar(body);
   renderMirrorBrowser(body);
   renderHubUrl(body);
+  renderEmailStatus(body);
   renderPrivateLan(body);
   renderUsageShows(body);
   if (els.hideChannelSessionsToggle) {

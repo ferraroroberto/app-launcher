@@ -2355,7 +2355,7 @@ surfaces:
       - "Notifications: This device, one switch per kind and Quiet hours"
       - "Connections: Telegram, Context filter, Fleet scope, Inspiration"
       - "Security: the Password row (Set, Not set, or Unknown), Passkeys and API tokens"
-      - "This PC: Folders, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed and Prevent lock switches"
+      - "This PC: Folders, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed, Prevent lock and Email through folder-explorer switches"
       - Voice, in a Remote Desktop session only
     does:
       - a row that shows a value opens its sheet; a switch saves when you tap anywhere on its row
@@ -2363,6 +2363,7 @@ surfaces:
     states:
       - the Voice group is absent outside a Remote Desktop session
       - the lid and shut-down switches show a status line saying what Windows reported
+      - the Email through folder-explorer switch is off by default and says so; on, its line reads Available, Folder Explorer not answering or Email not set up there, with folder-explorer's own reason when it gives one
     links:
       - to: settings.screen-time
         via: Screen time

@@ -619,6 +619,8 @@ export const els = {
   grokAutoSwitchToggle: document.getElementById('grokAutoSwitchToggle'),
   processAutoRestartToggle: document.getElementById('processAutoRestartToggle'),
   preventLockToggle: document.getElementById('preventLockToggle'),
+  emailEnabledToggle: document.getElementById('emailEnabledToggle'),
+  emailStatusHint: document.getElementById('emailStatusHint'),
   processAutoRestartStart: document.getElementById('processAutoRestartStart'),
   processAutoRestartEnd: document.getElementById('processAutoRestartEnd'),
   hideChannelSessionsToggle: document.getElementById('hideChannelSessionsToggle'),
