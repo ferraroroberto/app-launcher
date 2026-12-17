@@ -109,7 +109,7 @@ def test_open_if_running_answers_with_the_open_session(webapp_client, monkeypatc
     monkeypatch.setattr(conv, "resolve_skill", lambda cfg, skill_id: type("S", (), {"id": skill_id})())
     client, _, _ = webapp_client
     capture = {"path": "sleep/c1.md", "revision": "r1", "agent": "claude", "sid": "aaaa", "extra": "x"}
-    resp = client.post("/api/life-os/skills/sleep/conversations/launch",
+    resp = client.post("/api/life-os/skills/sleep/conversations/launch",  # term-app-exempt: the Life OS API path
                        json={"action": "resume", "capture": capture, "open_if_running": True})
     assert resp.status_code == 200, resp.text
     assert resp.json()["conversation_action"] == "open"

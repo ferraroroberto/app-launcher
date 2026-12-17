@@ -417,18 +417,13 @@ async def _launch_coding(entry: AppEntry, cfg: WebappConfig, request: Request) -
     rows = safe_int(body, "rows", 40)
     cols = safe_int(body, "cols", 120)
     if agent not in agents.AGENTS:
-        raise HTTPException(
-            status_code=400, detail=f"unknown agent: {agent}"
-        )
+        raise HTTPException(status_code=400, detail=f"unknown agent: {agent}")
     # Claude Code is the launcher's core agent — its launch path is
     # unguarded, exactly as before the other agents were gated. Other agents
     # (Antigravity, Copilot) are checked server-side too, as
     # defence-in-depth behind the Coding tab's already-disabled button.
     if agent != agents.DEFAULT_AGENT and not agents.is_installed(agent):
-        raise HTTPException(
-            status_code=400,
-            detail=f"{agents.AGENTS[agent].label} is not installed",
-        )
+        raise HTTPException(status_code=400, detail=f"{agents.AGENTS[agent].label} is not installed")
     await _refuse_if_behind(entry, body)
     resume_id = await _listed_resume_id(entry, body, agent)
     model_value = await _validated_launch_model(agent, requested_model)

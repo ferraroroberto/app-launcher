@@ -448,6 +448,9 @@ allow_refs = [
   # The voice connector's sample port, named in its setup steps; it listens
   # only while switched on, so a tree check never finds it.
   ":8454",
+  # The voice connector's armed-window file, written only once the owner first
+  # arms it, so a fresh tree never holds it.
+  "webapp/voice-connector-armed.json",
   # `:12` is the example line reference in a file chip's description, not a port.
   ":12",
   # Another repo's files, named as pointers (fleet-config's chief skill, life-os's

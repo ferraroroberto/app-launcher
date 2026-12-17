@@ -12,6 +12,7 @@ from __future__ import annotations
 import secrets
 from typing import Any, Dict
 
+from src.board import answer_jobs
 from src.voice_connector import sessions
 from src.voice_connector.answers import (
     SESSION_ENDED,
@@ -168,5 +169,5 @@ def switch_model(fetch: Fetch, post: Post, session: str, model: str) -> Dict[str
         "name": target.name,
         "model": value,
         "message": (f"Switching {target.name} to {value}; it confirms once the agent reports the new model."
-                    if state in ("", "received", "running") else f"Model switch for {target.name}: {state}."),
+                    if state in ("", answer_jobs.RECEIVED, answer_jobs.RUNNING) else f"Model switch for {target.name}: {state}."),
     }

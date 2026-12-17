@@ -89,7 +89,7 @@ Every write tool checks, in this order, before it calls the launcher. None of th
 
 **More errors**, each its own sentence: a repo behind its remote (no session is started, and `ignore_behind` is never sent), a model the agent cannot run, a conversation that changed since it was listed (the Life OS launch checks the conversation's identity and revision), an unknown project, the launcher not reachable, and a launcher write with no answer, which may or may not have happened.
 
-Out of scope here: answering a session's prompts and the chief's questions (step 4 of the umbrella, app-launcher#3129), Jobs and Apps, uploading files or images.
+The connector does not answer a session's prompts or the chief's questions, does not touch Jobs or Apps, and uploads no files or images.
 
 ## The call log
 

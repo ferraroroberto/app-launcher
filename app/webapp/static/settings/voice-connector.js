@@ -143,7 +143,6 @@ function renderArmed(s) {
   if (button) {
     button.textContent = a.armed ? 'Disarm' : 'Arm for 12 hours';
     button.className = a.armed ? 'button-ghost' : 'button-tint';
-    button.dataset.track = a.armed ? 'voice-connector.disarm' : 'voice-connector.arm';
     button.dataset.armed = a.armed ? 'true' : 'false';
   }
 }
