@@ -77,10 +77,11 @@ export function dropEarlyMirrorMarker() {
   _preMarkerTitle = null;
 }
 
-// Set the overlay header's title text, prepending the fleet chief's crown
-// marker when this session is the chief — same crown as the Board
-// and Coding-tab rows. Built from DOM nodes, not string concat, since
-// sessionTitle() can surface arbitrary agent-emitted text. Returns the
+// Set the overlay header's title: an icon, always, then the name. The icon is
+// the Code tab's own header glyph for a session and the fleet chief's crown for
+// the chief (same crown as the Board and Coding-tab rows), so opening a session
+// changes only the words beside it. Built from DOM nodes, not string concat,
+// since sessionTitle() can surface arbitrary agent-emitted text. Returns the
 // plain title string for callers (refreshTerminalTitle) that also need it
 // for the OS title bar, which carries no icon.
 export function setTerminalTitleText(session) {
@@ -90,13 +91,18 @@ export function setTerminalTitleText(session) {
   els.terminalTitle.textContent = '';
   // The bar shows one line, so a long name is ellipsized: keep it whole here.
   els.terminalTitle.title = title;
+  const mark = document.createElement('span');
+  mark.className = 'terminal-title-icon';
   if (isChiefSession(session)) {
-    const crown = document.createElement('span');
-    crown.className = 'terminal-title-crown';
-    crown.innerHTML = icon('crown');
-    els.terminalTitle.appendChild(crown);
+    mark.classList.add('terminal-title-crown');
+    mark.innerHTML = icon('crown');
+  } else {
+    mark.innerHTML = icon('code-xml');
   }
-  els.terminalTitle.appendChild(document.createTextNode(title));
+  const name = document.createElement('span');
+  name.className = 'terminal-title-text';
+  name.textContent = title;
+  els.terminalTitle.append(mark, name);
   return title;
 }
 

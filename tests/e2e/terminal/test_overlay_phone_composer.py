@@ -302,14 +302,17 @@ def _leg_model_pill_sits_left_of_the_ring_and_the_header_still_fits(
 def _leg_long_title_is_one_line_and_the_bar_lints_clean(
     page: Page, base_url: str, sid: str, stubs: _BarStubs
 ) -> None:
-    """#3084: a long title is one ellipsized line in a row as tall as the
-    controls', under the desktop bar's padding, and the layout lint (clipped
-    text, 44px targets, overlap, spill) finds nothing in the bar, light and dark."""
-    bar_padding = "el => getComputedStyle(el).padding"
+    """#3084: a long title is one ellipsized line in the Code header's own row
+    (#3170: 52px, flush with the top of the bar, the sides and bottom keeping the
+    desktop bar's padding), and the layout lint (clipped text, 44px targets,
+    overlap, spill) finds nothing in the bar, light and dark."""
+    bar_padding = "el => { const c = getComputedStyle(el); return [c.paddingTop, c.paddingRight, c.paddingBottom, c.paddingLeft]; }"
     bar = page.locator("#terminalOverlay .terminal-bar")
     page.set_viewport_size({"width": 1280, "height": 800})
     _open_by_row(page, base_url, sid)
     desktop_padding = bar.evaluate(bar_padding)
+    # The phone's title row is the header row, so its top padding moves into it.
+    phone_padding = ["0px", *desktop_padding[1:]]
     page.set_viewport_size({"width": 390, "height": 844})
     stubs.model, stubs.percent, stubs.title = "Sonnet", 42, _LONG_TITLE
     _open_by_row(page, base_url, sid)
@@ -319,11 +322,12 @@ def _leg_long_title_is_one_line_and_the_bar_lints_clean(
     expect(page.locator("#contextRing")).to_be_visible()
     for theme in ("light", "dark"):
         page.evaluate("(t) => { document.documentElement.dataset.theme = t; }", theme)
-        assert bar.evaluate(bar_padding) == desktop_padding, f"{theme}: not the desktop padding"
+        assert bar.evaluate(bar_padding) == phone_padding, f"{theme}: not the desktop padding under a flush title row"
         height, cut = title.evaluate(
-            "el => [el.getBoundingClientRect().height, el.scrollWidth > el.clientWidth]"
+            """el => { const t = el.querySelector('.terminal-title-text');
+                     return [el.getBoundingClientRect().height, t.scrollWidth > t.clientWidth]; }"""
         )
-        assert cut and abs(height - 44) <= 1, f"{theme}: not one ellipsized line: {height}px"
+        assert cut and abs(height - 52) <= 1, f"{theme}: not one ellipsized line: {height}px"
         in_bar = [
             f.line()
             for f in lint_layout(page)

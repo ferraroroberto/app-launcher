@@ -669,7 +669,7 @@ surfaces:
       - a session drawer's Open on the Board
       - a link that carries a session id
     holds:
-      - a bar with Back, the title, the model chip, the context ring, a Terminal and Chat switch and the actions menu; on a phone the title has its own row above the rest, one line, ellipsized when long
+      - a bar with Back, the title, the model chip, the context ring, a Terminal and Chat switch and the actions menu; the title is an icon (the Code glyph, or the crown for the chief) and the name, in the Code tab header's own type; on a phone the title has its own row above the rest, one line, ellipsized when long, and its icon and name sit exactly where the Code tab's header icon and title sit
       - the Chat pane or the terminal, one at a time
       - the composer under either
       - a status strip with the terminal's state and activity
