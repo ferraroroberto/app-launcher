@@ -1,0 +1,244 @@
+"""The voice connector's read tools against a fake launcher: their shapes,
+how a session or skill is named, the empty and error answers, and that no
+tool asks for a route that changes anything."""
+
+from __future__ import annotations
+
+import pytest
+
+from src.voice_connector import life_os, sessions
+from src.voice_connector.answers import (
+    LAUNCHER_DOWN,
+    SESSIONS_UNREADABLE,
+    VoiceToolError,
+)
+from src.voice_connector.launcher import READ_ROUTES
+from tests._voice_launcher import CHIEF_SID, LANE_SID, TWIN_SID, FakeLauncher, card, row
+
+
+@pytest.fixture
+def launcher():
+    fake = FakeLauncher()
+    fake.sessions = [
+        row(CHIEF_SID, label="chief", manual_title="Chief", board_status="idle"),
+        row(LANE_SID, manual_title="Build the login page", project_dir="<root>/site"),
+    ]
+    fake.cards = [
+        card(CHIEF_SID, "idle"),
+        card(LANE_SID, "working", summary={"kind": "doing", "text": "Writing the form", "needs": None}),
+    ]
+    return fake
+
+
+def test_list_sessions_shape(launcher):
+    answer = sessions.list_sessions(launcher.get)
+    assert answer["count"] == 2
+    chief, lane = answer["sessions"]
+    assert chief["id"] == CHIEF_SID[:8] and chief["chief"] is True and chief["status"] == "idle"
+    assert lane == {
+        "id": LANE_SID[:8], "name": "Build the login page", "project": "site", "agent": "claude",
+        "model": "Opus", "status": "working", "needs_you": False, "summary": "Writing the form",
+        "age": "2 minutes",
+    }
+    assert "chief" not in lane
+
+
+def test_list_sessions_says_when_the_list_is_stale(launcher):
+    launcher.stale = True
+    assert "out of date" in sessions.list_sessions(launcher.get)["message"]
+
+
+def test_no_sessions_is_a_sentence(launcher):
+    launcher.sessions, launcher.cards = [], []
+    answer = sessions.list_sessions(launcher.get)
+    assert answer == {"count": 0, "sessions": [], "message": "No sessions are running."}
+
+
+def test_session_host_down_is_not_an_empty_list(launcher):
+    launcher.sessions, launcher.host_available = [], False
+    with pytest.raises(VoiceToolError, match="cannot be read right now"):
+        sessions.list_sessions(launcher.get)
+
+
+@pytest.mark.parametrize("tool, args", [
+    (sessions.list_sessions, ()),
+    (sessions.list_pending_prompts, ()),
+    (sessions.read_chief_plan, ()),
+    (life_os.list_skills, ()),
+    (life_os.list_conversations, ("journal",)),
+    (life_os.search_conversations, ("holiday",)),
+])
+def test_launcher_down_is_a_distinct_error(launcher, tool, args):
+    launcher.down = True
+    with pytest.raises(VoiceToolError) as raised:
+        tool(launcher.get, *args)
+    assert str(raised.value) == LAUNCHER_DOWN
+    assert LAUNCHER_DOWN != SESSIONS_UNREADABLE
+
+
+@pytest.mark.parametrize("ref, expected", [
+    ("chief", CHIEF_SID), ("CHIEF", CHIEF_SID), (LANE_SID[:8], LANE_SID),
+    ("build the login page", LANE_SID), ("  Build  the login page ", LANE_SID),
+])
+def test_a_session_is_named_by_short_id_name_or_chief(launcher, ref, expected):
+    assert sessions.find(launcher.get, ref).session_id == expected
+
+
+def test_an_unknown_session_lists_the_candidates(launcher):
+    with pytest.raises(VoiceToolError) as raised:
+        sessions.find(launcher.get, "the payroll job")
+    message = str(raised.value)
+    assert "No session is called the payroll job" in message
+    assert f"{LANE_SID[:8]} Build the login page" in message and CHIEF_SID[:8] in message
+
+
+def test_an_ambiguous_name_lists_only_the_matches(launcher):
+    launcher.sessions.append(row(TWIN_SID, manual_title="Build the login page"))
+    with pytest.raises(VoiceToolError) as raised:
+        sessions.find(launcher.get, "Build the login page")
+    message = str(raised.value)
+    assert "More than one session" in message
+    assert LANE_SID[:8] in message and TWIN_SID[:8] in message and CHIEF_SID[:8] not in message
+
+
+def test_an_ambiguous_short_id_is_refused(launcher):
+    launcher.sessions.append(row(TWIN_SID, manual_title="Another"))
+    with pytest.raises(VoiceToolError, match="More than one"):
+        sessions.find(launcher.get, "1a2b")
+
+
+def test_no_chief_running(launcher):
+    launcher.sessions = launcher.sessions[1:]
+    with pytest.raises(VoiceToolError, match="chief is not running"):
+        sessions.find(launcher.get, "chief")
+
+
+def test_pending_prompts_read_each_kind(launcher):
+    launcher.sessions.append(row(TWIN_SID, manual_title="Payments"))
+    launcher.cards = [
+        card(CHIEF_SID, "idle"),
+        card(LANE_SID, "awaiting-decision", decision="plan"),
+        card(TWIN_SID, "awaiting-decision", decision="question",
+             summary={"kind": "stopped", "text": None, "needs": "An answer: Which bank?"}),
+    ]
+    launcher.pickers[LANE_SID] = {
+        "available": True, "showing": True, "plan": "Add a login form",
+        "options": [{"n": 1, "label": "Yes, auto-accept"}, {"n": 2, "label": "No, keep planning"}],
+    }
+    launcher.chief_plan = {"state": "ok", "updated_at": "x", "lanes": [], "queue": [],
+                           "waiting_on_roberto": [{"id": "q1", "question": "Ship it tonight?"},  # term-name-exempt: the plan format's own field name
+                                                  {"id": "q2", "question": "Already answered"}],
+                           "answered": ["q2"]}
+    launcher.owner_items = [
+        {"ref": "site#4", "title": "Try the form", "reason": "needs your phone", "mark": None},
+        {"ref": "site#5", "title": "Snoozed", "reason": "", "mark": "later"},
+    ]
+    answer = sessions.list_pending_prompts(launcher.get)
+    assert answer["prompts"] == [
+        {"session": LANE_SID[:8], "name": "Build the login page", "kind": "plan",
+         "text": "Add a login form", "options": ["Yes, auto-accept", "No, keep planning"]},
+        {"session": TWIN_SID[:8], "name": "Payments", "kind": "question", "text": "An answer: Which bank?"},
+    ]
+    assert answer["chief_questions"] == ["Ship it tonight?"]
+    assert answer["owner_checks"] == ["site#4: Try the form (needs your phone)"]
+
+
+def test_pending_prompts_for_one_session_and_empty(launcher):
+    answer = sessions.list_pending_prompts(launcher.get, LANE_SID[:8])
+    assert answer == {"prompts": [], "session": LANE_SID[:8],
+                      "message": "Nothing in Build the login page is waiting on you."}
+    assert sessions.list_pending_prompts(launcher.get)["message"] == "Nothing is waiting on you."
+
+
+def test_permission_prompt_is_read(launcher):
+    launcher.cards[1] = card(LANE_SID, "awaiting-decision", decision="permission")
+    launcher.permissions[LANE_SID] = {"available": True, "showing": True, "title": "Bash command",
+                                      "question": "Do you want to proceed?",
+                                      "options": [{"n": 1, "label": "Yes"}, {"n": 2, "label": "No"}]}
+    prompt = sessions.list_pending_prompts(launcher.get)["prompts"][0]
+    assert prompt["kind"] == "permission" and prompt["options"] == ["Yes", "No"]
+    assert prompt["text"] == "Bash command Do you want to proceed?"
+
+
+def test_chief_plan_lines(launcher):
+    launcher.chief_plan = {
+        "state": "ok", "updated_at": "x",
+        "lanes": [{"repo": "site", "item": "#12", "status": "building"}],
+        "queue": [{"repo": "site", "ref": "#13", "title": "Footer", "status": "next"}],
+        "waiting_on_roberto": [{"question": "Merge now?"}], "answered": [],  # term-name-exempt: the plan format's own field name
+    }
+    assert sessions.read_chief_plan(launcher.get)["lines"] == [
+        "Lane: site #12, building", "Queued: site#13 Footer, next", "Question for you: Merge now?",
+    ]
+    launcher.chief_plan = {"state": "empty"}
+    assert sessions.read_chief_plan(launcher.get) == {"lines": [], "message": "The chief's plan is empty."}
+    launcher.chief_plan = {"state": "unreadable"}
+    assert "cannot be read" in sessions.read_chief_plan(launcher.get)["message"]
+
+
+@pytest.fixture
+def life(launcher):
+    launcher.skills = [
+        {"id": "journal", "name": "Journal", "last_used": "2026-12-10T08:00:00", "is_favorite": True,
+         "has_conversations": True},
+        {"id": "money", "name": "Money", "last_used": "2026-12-16T08:00:00", "is_favorite": False,
+         "has_conversations": False},
+    ]
+    launcher.conversations = {"journal": [
+        {"date": "2026-12-15", "title": "Sleep", "summary": "Went to bed late", "resumable": True,
+         "sid": "a-long-conversation-id-never-spoken"},
+    ], "money": []}
+    return launcher
+
+
+def test_skills_newest_first(life):
+    answer = life_os.list_skills(life.get)
+    assert [s["id"] for s in answer["skills"]] == ["money", "journal"]
+    assert answer["skills"][1] == {"id": "journal", "name": "Journal", "last_used": "2026-12-10",
+                                   "favorite": True, "has_conversations": True}
+
+
+def test_conversations_by_skill_name(life):
+    answer = life_os.list_conversations(life.get, "journal")
+    assert answer == {"skill": "Journal", "conversations": [
+        {"date": "2026-12-15", "title": "Sleep", "summary": "Went to bed late", "resumable": True}]}
+    assert "a-long-conversation-id" not in str(answer)
+    assert life_os.list_conversations(life.get, "Money")["message"] == "Money has no conversations yet."
+
+
+def test_unknown_and_ambiguous_skill(life):
+    with pytest.raises(VoiceToolError, match="No skill is called garden. The skills are: Journal; Money"):
+        life_os.list_conversations(life.get, "garden")
+    life.skills += [{"id": "notes-a", "name": "Notes"}, {"id": "notes-b", "name": "Notes"}]
+    with pytest.raises(VoiceToolError, match="More than one skill is called that: Notes; Notes"):
+        life_os.list_conversations(life.get, "notes")
+
+
+def test_search(life):
+    assert life_os.search_conversations(life.get, "bed")["message"] == "No conversation matches that."
+    life.search_results = [{"skill": "journal", "date": "2026-12-15", "title": "Sleep", "snippet": "bed late"}]
+    assert life_os.search_conversations(life.get, "bed") == {"results": [
+        {"skill": "journal", "date": "2026-12-15", "title": "Sleep", "summary": "bed late"}]}
+    assert life.calls[-1] == ("/api/life-os/conversations/search", {"q": "bed", "limit": 10})  # term-app-exempt: the Life OS API path
+
+
+def test_life_os_unavailable(life):
+    life.life_os_available = False
+    with pytest.raises(VoiceToolError, match="not available"):
+        life_os.list_skills(life.get)
+
+
+def test_every_route_seen_is_a_read(life):
+    """No tool asks for a route that changes a session: every path the fake
+    saw is one of the client's GET-only read routes."""
+    sessions.list_sessions(life.get)
+    sessions.list_pending_prompts(life.get)
+    sessions.read_chief_plan(life.get)
+    life_os.list_skills(life.get)
+    life_os.list_conversations(life.get, "journal")
+    life_os.search_conversations(life.get, "x")
+    assert life.paths
+    for path in life.paths:
+        assert any(p.match(path) for p in READ_ROUTES), path
+        assert not path.endswith(("/input", "/answer", "/plan-answer", "/permission-answer", "/stop",
+                                  "/launch", "/rename", "/model", "/resume", "/start", "/file"))

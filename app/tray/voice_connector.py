@@ -5,6 +5,10 @@ restart, so it is an ordinary child of the tray: ``tray.bat --restart`` kills
 it with the tray's subtree and the fresh tray starts it again. It runs only
 while ``voice_connector.enabled`` is true; otherwise nothing listens on its
 port and the tray log says the connector is off.
+
+Settings › Security › Voice connector writes the switches into the config
+block; :meth:`VoiceConnectorProcess.follow` re-reads it every
+:data:`FOLLOW_INTERVAL_S` and stops or restarts the connector to match.
 """
 
 from __future__ import annotations
@@ -31,6 +35,9 @@ PROCESS_LOG = PROJECT_ROOT / "webapp" / "voice-connector-process.log"
 # How long a stopped connector gets to exit before it is killed: uvicorn
 # answers a terminate within a second or two.
 STOP_TIMEOUT_S = 5
+# How often the tray re-reads the switches Settings writes. A switch turned
+# off must stop the listener within 5 s: a 2 s beat plus uvicorn's ~1 s exit.
+FOLLOW_INTERVAL_S = 2.0
 
 
 def _load() -> VoiceConnectorConfig:
@@ -46,16 +53,22 @@ class VoiceConnectorProcess:
         load: Callable[[], VoiceConnectorConfig] = _load,
         spawn: Callable[..., subprocess.Popen] = subprocess.Popen,
         port_listening: Callable[[int], bool] = registered_trays.port_listening,
+        notify: Callable[[str], None] = logger.info,
     ) -> None:
         self._load = load
         self._spawn = spawn
         self._port_listening = port_listening
+        self._notify = notify
         self._child: Optional[subprocess.Popen] = None
         self._lock = threading.Lock()
+        # The config the process was last started or stopped for.
+        self._applied: Optional[VoiceConnectorConfig] = None
 
-    def start(self) -> str:
+    def start(self, cfg: Optional[VoiceConnectorConfig] = None) -> str:
         """Start the connector if the config asks for it; return what happened."""
-        cfg = self._load()
+        if cfg is None:
+            cfg = self._load()
+            self._applied = cfg
         if not cfg.enabled:
             msg = "voice connector off (voice_connector.enabled is not true); nothing started"
             logger.info(f"ℹ️ {msg}")
@@ -112,3 +125,38 @@ class VoiceConnectorProcess:
         except subprocess.TimeoutExpired:
             logger.warning(f"⚠️ voice connector pid {child.pid} ignored terminate; killing it")
             child.kill()
+
+    def running(self) -> bool:
+        with self._lock:
+            return self._child is not None and self._child.poll() is None
+
+    def tick(self) -> Optional[str]:
+        """Follow Settings' switches: when the config differs from the one last
+        acted on, stop the connector and start it again as the new config
+        says. Returns what happened, or ``None`` when nothing changed.
+
+        A connector that exits on its own under an unchanged config is not
+        restarted here, so a crash cannot become a restart loop; the next
+        switch, or a tray restart, starts it again.
+        """
+        cfg = self._load()
+        if cfg == self._applied:
+            return None
+        self._applied = cfg
+        self.stop()
+        return self.start(cfg)
+
+    def follow(self, stop_event: threading.Event, interval_s: float = FOLLOW_INTERVAL_S) -> None:
+        """The tray's loop: start (or report off) at once, then :meth:`tick`
+        every ``interval_s`` until ``stop_event`` is set. One thread owns every
+        start, so a boot start and a switch can never race."""
+        while True:
+            try:
+                outcome = self.tick()
+            except Exception as exc:  # noqa: BLE001 - the loop must outlive one bad read
+                logger.warning(f"⚠️ voice connector: could not follow the switches: {exc}")
+                outcome = None
+            if outcome:
+                self._notify(outcome)
+            if stop_event.wait(interval_s):
+                return

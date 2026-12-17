@@ -62,7 +62,7 @@ The tray icon menu has:
 |---|---|---|
 | webapp code, static assets, `config/config.json` | `tray.bat --restart` | Reclaims `:8445`, keeps the `:8446` sessions; confirm `/api/version`'s `git_sha` ([procedure](docs/restart-and-liveness.md)) |
 | a session-host path (`CLAUDE.md`'s `## session-host`) | `.venv\Scripts\python.exe -m src.launching.ps_script scripts\restart-session-host.ps1 -Confirm` | Operator only: it ends every live terminal. The build line's restart sheet runs the same script and shows the live session count first ([run-troubleshooting](docs/run-troubleshooting.md)) |
-| the voice connector's code or its `voice_connector` config block | `tray.bat --restart` | The connector is a child of the tray and restarts with it; it runs only while `enabled` is true ([voice connector](docs/voice-connector.md)) |
+| the voice connector's code | `tray.bat --restart` | The connector is a child of the tray and restarts with it. Its switches (Settings › Security › Voice connector, or the `voice_connector` config block) need no restart: the tray follows them within seconds ([voice connector](docs/voice-connector.md)) |
 | HTTP/2 misbehaving (fallback) | set `"server": "uvicorn"` in `config/config.json`'s `webapp`, then `tray.bat --restart` | The HTTP/1.1 server the webapp ran on before; same TLS, proxy trust and auth. Delete the key and restart to go back to HTTP/2 |
 
 
@@ -333,7 +333,7 @@ The gate also runs a static ratchet (new duplicate blocks and unused imports fai
 | [docs/documents.md](docs/documents.md) | Settings › Documents: the fleet's repo documents, grouped in sections, rendered live, Mermaid included |
 | [docs/remote-power-guard.md](docs/remote-power-guard.md) | Settings › Hide shut down remotely: no power options over Remote Desktop |
 | [docs/lid-keep-awake.md](docs/lid-keep-awake.md) | Settings › Awake with lid closed: the power plan's lid close action |
-| [docs/voice-connector.md](docs/voice-connector.md) | The voice connector: an MCP server a vendor's voice mode calls, behind Cloudflare Access, off by default |
+| [docs/voice-connector.md](docs/voice-connector.md) | The voice connector: an MCP server a vendor's voice mode calls to list and read sessions and Life OS conversations, behind Cloudflare Access, off by default |
 | [docs/prevent-lock.md](docs/prevent-lock.md) | Settings › Prevent lock: a 1 px pointer nudge and a keep-awake request |
 | [docs/install.md](docs/install.md) | Install, update, migrate, uninstall |
 | [docs/start-here.md](docs/start-here.md) | Install and first run as numbered steps, with an agent block |

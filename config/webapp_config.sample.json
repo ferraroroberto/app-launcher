@@ -145,7 +145,7 @@
   "session_retention_days": 365,
   "secrets": {},
   "api_tokens": [],
-  "_comment_voice_connector": "The voice connector (docs/voice-connector.md): an MCP server on loopback that a vendor voice mode (Claude, Grok, ChatGPT, Gemini) reaches through a Cloudflare tunnel hostname behind Cloudflare Access. Off unless enabled is the literal true; each vendor path /<vendor>/mcp answers only while its flag is true. access_team_domain is the Access team domain (<team>.cloudflareaccess.com), access_audience the Access application's audience tag, owner_email the only identity accepted. Restart the tray after a change.",
+  "_comment_voice_connector": "The voice connector (docs/voice-connector.md): an MCP server on loopback that a vendor voice mode (Claude, Grok, ChatGPT, Gemini) reaches through a Cloudflare tunnel hostname behind Cloudflare Access. Off unless enabled is the literal true; each vendor path /<vendor>/mcp answers only while its flag is true. access_team_domain is the Access team domain (<team>.cloudflareaccess.com), access_audience the Access application's audience tag, owner_email the only identity accepted. Settings › Security › Voice connector switches enabled and each vendor; the tray follows a change within seconds.",
   "voice_connector": {
     "enabled": false,
     "port": 8454,

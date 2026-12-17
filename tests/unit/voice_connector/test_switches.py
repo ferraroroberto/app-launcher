@@ -1,0 +1,89 @@
+"""Settings' voice connector switches: what the sheet reads, how one switch
+moves, the wait for the listener, and each vendor's URL from the tunnel
+config (nothing in the repo names a hostname)."""
+
+from __future__ import annotations
+
+import pytest
+
+from src.voice_connector import switches
+from src.voice_connector.call_log import CallLog
+
+ON = {
+    "enabled": True, "port": 9999, "vendors": {"claude": True},
+    "access_team_domain": "team.example.test", "access_audience": "aud", "owner_email": "owner@example.test",
+}
+
+
+def test_describe_reads_switches_state_urls_and_calls(tmp_path):
+    log = CallLog(tmp_path / "voice-connector.log")
+    log.record(vendor="claude", tool="list_sessions", verdict="ok", duration_ms=12)
+    state = switches.describe(ON, call_log=log, probe=lambda port: True,
+                              host=lambda port: "voice.example.test")
+    assert state["enabled"] is True and state["state"] == "on" and state["problems"] == []
+    assert state["vendors"][0] == {"id": "claude", "label": "Claude", "on": True,
+                                   "url": "https://voice.example.test/claude/mcp"}
+    assert [v["on"] for v in state["vendors"]] == [True, False, False, False]
+    assert state["calls"][0]["tool"] == "list_sessions" and state["calls_readable"] is True
+
+
+def test_describe_off_with_no_tunnel_hostname(tmp_path):
+    state = switches.describe({}, call_log=CallLog(tmp_path / "x.log"), probe=lambda port: None,
+                              host=lambda port: None)
+    assert state["enabled"] is False and state["state"] == "off" and state["calls"] == []
+    assert all(v["url"] is None for v in state["vendors"])
+
+
+def test_an_enabled_but_incomplete_config_names_its_problems(tmp_path):
+    state = switches.describe({"enabled": True}, call_log=CallLog(tmp_path / "x.log"),
+                              probe=lambda port: None, host=lambda port: None)
+    assert state["state"] == "unknown"
+    assert "voice_connector.port is not set" in state["problems"]
+
+
+def test_a_switch_moves_one_key_and_keeps_the_rest():
+    off = switches.switched(ON, "master", False)
+    assert off["enabled"] is False and off["owner_email"] == ON["owner_email"]
+    grok = switches.switched(ON, "grok", True)
+    assert grok["vendors"] == {"claude": True, "grok": True} and ON["vendors"] == {"claude": True}
+    with pytest.raises(switches.SwitchError) as raised:
+        switches.switched(ON, "siri", True)
+    assert raised.value.status == 404
+
+
+def test_apply_saves_and_waits_only_for_the_master_switch():
+    saved, waited = [], []
+    result = switches.apply(ON, "master", False, saved.append, wait=lambda b: waited.append(b) or True)
+    assert saved[0]["enabled"] is False and waited and result["confirmed"] is True
+    result = switches.apply(ON, "gemini", True, saved.append, wait=lambda b: waited.append(b) or True)
+    assert result["confirmed"] is None and len(waited) == 1
+
+
+def test_confirm_waits_for_the_port_then_gives_up():
+    seen = iter([True, True, False])
+    clock = {"now": 0.0}
+
+    def sleep(s):
+        clock["now"] += s
+
+    assert switches.confirm({**ON, "enabled": False}, probe=lambda p: next(seen), sleep=sleep,
+                            clock=lambda: clock["now"]) is True
+    assert clock["now"] == 2 * switches.CONFIRM_POLL_SECONDS
+    clock["now"] = 0.0
+    assert switches.confirm(ON, probe=lambda p: False, sleep=sleep, clock=lambda: clock["now"]) is False
+    assert clock["now"] >= switches.CONFIRM_SECONDS
+
+
+def test_public_host_is_the_ingress_routed_to_the_port(tmp_path):
+    cfg = tmp_path / "cloudflared.yml"
+    cfg.write_text(
+        "ingress:\n"
+        "  - hostname: launcher.example.test\n    service: https://localhost:8445\n"
+        "  - hostname: voice.example.test\n    service: http://localhost:9999\n"
+        "  - service: http_status:404\n",
+        encoding="utf-8",
+    )
+    assert switches.public_host(9999, cfg) == "voice.example.test"
+    assert switches.public_host(1234, cfg) is None
+    assert switches.public_host(9999, tmp_path / "missing.yml") is None
+    assert switches.public_host(None, cfg) is None

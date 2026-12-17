@@ -376,9 +376,22 @@ _CONFIG = {"projects_dir": "C:/stub/projects", "projects_ignore": [], "apps_scan
            "remote_power_guard": {"state": "off", "no_close": 0, "command_enable": "", "command_disable": ""}}
 
 
+_VOICE_CONNECTOR = {
+    "enabled": True, "state": "on", "problems": [], "calls_readable": True,
+    "vendors": [{"id": vid, "label": label, "on": vid in ("claude", "grok"),
+                 "url": f"https://voice.example.com/{vid}/mcp"}
+                for vid, label in (("claude", "Claude"), ("grok", "Grok"), ("chatgpt", "ChatGPT"), ("gemini", "Gemini"))],
+    "calls": [{"time": STAMP, "vendor": "claude", "tool": "read_output", "verdict": "ok", "duration_ms": 84.0,
+               "text_length": 0, "session": "1a2b3c4d"},
+              {"time": STAMP, "vendor": "grok", "tool": "list_sessions", "verdict": "ok", "duration_ms": 41.0,
+               "text_length": 0, "session": "-"}],
+}
+
+
 def test_settings_shots(browser: Browser, base_url: str) -> None:
     """Settings scrolled to its Life OS groups: the skill-refresh switch on, Google
-    Calendar connected and both of its switches off."""
+    Calendar connected and both of its switches off; then the Voice connector
+    sheet, switched on."""
     for variant in variants():
         with variant_page(browser, variant) as page:
             page.add_init_script(f"localStorage.setItem('app-launcher.theme', '{variant.theme}');")
@@ -396,6 +409,12 @@ def test_settings_shots(browser: Browser, base_url: str) -> None:
             expect(page.locator("#googleConnection .google-connection-row")).to_contain_text("Connected")
             toggle.evaluate("el => el.closest('.card').previousElementSibling.scrollIntoView()")
             shot(page, SHOTS_DIR / f"settings-{variant.slug}.png")
+            # Settings › Security › Voice connector, switched on with two
+            # assistants and two calls (state settings.voice-connector).
+            page.route(re.compile(r".*/api/voice-connector$"), _json_route(_VOICE_CONNECTOR))
+            page.locator('[data-sheet="voiceConnectorSheet"]').click()
+            expect(page.locator("#voiceConnectorCalls li")).to_have_count(2)
+            shot(page, SHOTS_DIR / f"voice-connector-{variant.slug}.png")
 
 
 _BOT_PROFILES = [

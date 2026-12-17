@@ -442,6 +442,14 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "closes an app's public endpoint, so it carries the passkey. The list, the "
         "log and a tunnel's cloudflared log stay token-only.",
     ),
+    (
+        lambda p: p == "/api/voice-connector/switch",
+        "passkey",
+        "Settings › Security › Voice connector: a switch publishes or withdraws the "
+        "endpoint a vendor's voice mode reads every session through, so it carries "
+        "the passkey. GET /api/voice-connector (switches, URLs, recent calls) stays "
+        "token-only.",
+    ),
 )
 
 

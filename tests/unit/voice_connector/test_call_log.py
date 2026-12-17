@@ -11,11 +11,32 @@ from src.voice_connector.tools import PING_SENTENCE, echo_note_reply, ping_reply
 def test_one_line_per_call_with_the_fields(tmp_path):
     log = CallLog(tmp_path / "voice-connector.log")
     log.record(vendor="claude", tool="ping", verdict="ok", duration_ms=1.234)
-    log.record(vendor="grok", tool="echo_note", verdict="ok", duration_ms=2, text_length=11)
+    log.record(vendor="grok", tool="read_output", verdict="ok", duration_ms=2, text_length=11,
+               session="1a2b3c4d")
     lines = [json.loads(line) for line in log.path.read_text(encoding="utf-8").splitlines()]
     assert len(lines) == 2
-    assert set(lines[0]) == {"time", "vendor", "tool", "verdict", "duration_ms", "text_length"}
+    assert set(lines[0]) == {"time", "vendor", "tool", "verdict", "duration_ms", "text_length", "session"}
+    assert lines[0]["session"] == "-"
     assert lines[1]["text_length"] == 11 and lines[1]["vendor"] == "grok"
+    assert lines[1]["session"] == "1a2b3c4d"
+
+
+def test_recent_is_newest_first_and_capped(tmp_path):
+    log = CallLog(tmp_path / "voice-connector.log")
+    assert log.recent() == []
+    for n in range(25):
+        log.record(vendor="claude", tool=f"t{n}", verdict="ok", duration_ms=1)
+    recent = log.recent(20)
+    assert len(recent) == 20 and recent[0]["tool"] == "t24" and recent[-1]["tool"] == "t5"
+
+
+def test_recent_reads_only_the_tail_of_a_long_log(tmp_path):
+    log = CallLog(tmp_path / "voice-connector.log")
+    with open(log.path, "w", encoding="utf-8") as handle:
+        for n in range(2000):
+            handle.write(json.dumps({"tool": f"t{n}", "pad": "x" * 60}) + "\n")
+    recent = log.recent(3)
+    assert [r["tool"] for r in recent] == ["t1999", "t1998", "t1997"]
 
 
 def test_unwritable_log_does_not_raise(tmp_path):

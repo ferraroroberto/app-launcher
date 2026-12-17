@@ -1,0 +1,41 @@
+    <!-- Settings › Security › Voice connector (settings/voice-connector.js,
+         src/voice_connector/switches.py): the master switch, one switch and
+         URL per vendor, and the last 20 calls. -->
+    <dialog id="voiceConnectorSheet" class="detail-dialog settings-sheet" data-surface="settings.voice-connector" data-track-view="sheet.voice-connector" aria-labelledby="voiceConnectorSheetTitle">
+      <div class="detail-card">
+        <div class="detail-header settings-sheet-head">
+          <button data-track="voice-connector.back" type="button" class="icon-button settings-sheet-back" data-sheet-back aria-label="Back to Settings" title="Back to Settings"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg></button>
+          <h2 id="voiceConnectorSheetTitle" tabindex="-1" autofocus>Voice connector</h2>
+          <button data-track="voice-connector.close" type="button" class="icon-button detail-close" data-sheet-close aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="settings-sheet-body">
+          <p class="opt-hint">Lets a voice assistant list your sessions and read what they wrote. It is off unless you switch it on here; it can only read.</p>
+          <ul class="card-list tunnel-list">
+            <li class="tunnel-row">
+              <div class="tunnel-row-main">
+                <div class="tunnel-row-title"><strong>Voice connector</strong><span id="voiceConnectorChip" class="chip">Off</span></div>
+                <span id="voiceConnectorDetail" class="muted small"></span>
+              </div>
+              <div id="voiceConnectorMaster" class="tunnel-row-actions"></div>
+            </li>
+          </ul>
+          <p id="voiceConnectorStatus" class="field-help" role="status" aria-live="polite">Loading…</p>
+          <div class="opt-group">
+            <h3 class="opt-group-title">Assistants</h3>
+            <p class="opt-hint">Each assistant has its own address. Add it as a custom connector in that assistant's app.</p>
+            <ul id="voiceConnectorVendors" class="card-list tunnel-list"></ul>
+          </div>
+          <div class="opt-group">
+            <h3 class="opt-group-title">Recent calls</h3>
+            <p class="opt-hint">The last 20 calls and refusals. What was said is never recorded.</p>
+            <p id="voiceConnectorCallsEmpty" class="muted small" hidden>No calls yet.</p>
+            <ul id="voiceConnectorCalls" class="tunnel-log"></ul>
+          </div>
+        </div>
+        <div class="detail-actions">
+          <button data-track="voice-connector.done" type="button" class="button-primary detail-save-btn" data-sheet-close>Done</button>
+        </div>
+      </div>
+    </dialog>
