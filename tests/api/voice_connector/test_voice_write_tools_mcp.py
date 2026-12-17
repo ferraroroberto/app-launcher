@@ -14,7 +14,12 @@ from src.voice_connector.config import parse
 from src.voice_connector.guards import WRITES_PER_MINUTE
 from tests import _access_tokens as fake
 from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, row
-from tests.api.voice_connector.test_voice_connector_mcp import _log_lines, _message, _open_session, _rpc
+from tests.api.voice_connector.test_voice_connector_mcp import (
+    _log_lines,
+    _message,
+    _open_session,
+    _rpc,
+)
 
 #: One valid call per write tool; each would reach a launcher write route.
 WRITE_CALLS = {

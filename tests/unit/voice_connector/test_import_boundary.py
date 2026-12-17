@@ -10,7 +10,12 @@ import ast
 from pathlib import Path
 
 from src.session_host_paths import session_host_import_closure
-from src.voice_connector.launcher import READ_ROUTES, WRITE_ROUTES, is_read_route, is_write_route
+from src.voice_connector.launcher import (
+    READ_ROUTES,
+    WRITE_ROUTES,
+    is_read_route,
+    is_write_route,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKAGES = (ROOT / "src" / "voice_connector", ROOT / "app" / "webapp" / "voice_connector")
