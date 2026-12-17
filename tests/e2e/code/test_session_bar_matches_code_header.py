@@ -19,15 +19,20 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e._geometry import apply_matrix_leg, matrix_id
-from tests.e2e.code.test_coding_chief import (
-    _CHIEF_SESSION,
-    _WORKER_SESSION,
-    _mock_sessions,
-)
+from tests.e2e.code.test_coding_chief import _CHIEF_SESSION, _mock_sessions
 from tests.e2e.fixtures.ui import open_session_row, stub_session_mirror
 from tests.e2e.fixtures.waits import stable_eval
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
+
+_PLAIN_SESSION = {
+    "session_id": "s-work", "kind": "pty", "agent": "claude",
+    "label": "", "project_dir": "E:/automation/life-os",
+    "name": "life-os", "flags": "", "started_at": "2026-07-19T06:30:00Z",
+    "alive": True, "rows": 40, "cols": 120,
+    "live_title": "weekly recap", "prompt_title": "", "manual_title": "",
+    "output_chars": 900,
+}
 
 # (width, theme). 390 is the phone and runs on the WebKit/iPhone projection,
 # whose touch layout is the one the owner uses; the desktop widths run on Chromium.
@@ -68,7 +73,7 @@ def test_session_bar_title_lands_on_the_code_header(
     phone = width == 390
     if phone != (browser_name == "webkit"):
         pytest.skip("the phone leg runs on WebKit/iPhone, the desktop legs on Chromium")
-    _mock_sessions(authed_page, [_CHIEF_SESSION, _WORKER_SESSION])
+    _mock_sessions(authed_page, [_CHIEF_SESSION, _PLAIN_SESSION])
     stub_session_mirror(authed_page)
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
     apply_matrix_leg(authed_page, width, theme)
