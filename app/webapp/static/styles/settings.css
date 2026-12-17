@@ -496,6 +496,9 @@
   gap: var(--space-sm);
 }
 .tunnel-row-host { overflow-wrap: anywhere; }
+/* An assistant's address breaks at its <wbr> after each '/' first, mid-word only when
+   one part is wider than the row. */
+.tunnel-row-host.voice-url { overflow-wrap: break-word; }
 .tunnel-row-actions {
   display: flex;
   align-items: center;

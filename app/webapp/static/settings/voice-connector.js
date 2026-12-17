@@ -65,6 +65,16 @@ function renderMaster(s) {
   holder.appendChild(sw);
 }
 
+// An address breaks after a '/' on a narrow screen rather than mid-word.
+function urlLine(url) {
+  const el = line('muted small tunnel-row-host voice-url', '');
+  url.split('/').forEach(function (part, i, parts) {
+    el.appendChild(document.createTextNode(part + (i < parts.length - 1 ? '/' : '')));
+    if (i < parts.length - 1) el.appendChild(document.createElement('wbr'));
+  });
+  return el;
+}
+
 function vendorRow(v) {
   const li = document.createElement('li');
   li.className = 'tunnel-row';
@@ -77,7 +87,9 @@ function vendorRow(v) {
   name.textContent = v.label;
   title.appendChild(name);
   main.appendChild(title);
-  main.appendChild(line('muted small tunnel-row-host', v.url || 'No address: the tunnel has no hostname for the connector.'));
+  main.appendChild(v.url
+    ? urlLine(v.url)
+    : line('muted small tunnel-row-host', 'No address: the tunnel has no hostname for the connector.'));
   li.appendChild(main);
 
   const actions = document.createElement('div');
