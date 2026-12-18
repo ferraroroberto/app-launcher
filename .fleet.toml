@@ -300,6 +300,7 @@ copy = [
   "webapp/progress-totals.json",
   "webapp/lid-keep-awake.json",
   "webapp/spawned-apps.json",
+  "webapp/voice-connector-armed.json",
 ]
 secrets = [
   ".env",

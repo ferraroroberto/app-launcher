@@ -82,3 +82,34 @@ def test_the_connector_cannot_change_its_own_settings(webapp_client, _bypass_gat
     resp = client.post("/api/voice-connector/settings", json={"key": "owner_email", "value": "x@example.test"},
                        headers={"X-Launcher-Origin": "voice"})
     assert resp.status_code == 403 and "owner_email" not in app.state.webapp_config.voice_connector
+
+
+_IDENTITY = {"access_audience": "aud-tag-1234", "owner_email": "owner@example.test"}
+
+
+def _quiet(monkeypatch) -> None:
+    monkeypatch.setattr(switches, "listening", lambda port: None)
+    monkeypatch.setattr(switches, "public_host", lambda port: None)
+
+
+def test_a_token_only_remote_read_gets_the_identity_masked(webapp_client, monkeypatch) -> None:
+    from src.webapp_config import update_webapp_config
+    _quiet(monkeypatch)
+    client, app, _ = webapp_client
+    app.state.webapp_config = update_webapp_config(voice_connector=dict(_IDENTITY))
+    body = client.get("/api/voice-connector").json()
+    assert body["settings_masked"] is True
+    assert body["settings"]["access_audience"] == "***"
+    assert body["settings"]["owner_email"] == "o***@example.test"
+    assert "aud-tag-1234" not in str(body) and "owner@" not in str(body)
+
+
+def test_a_read_from_this_pc_gets_the_identity(webapp_client, _bypass_gate, monkeypatch) -> None:
+    from src.webapp_config import update_webapp_config
+    _quiet(monkeypatch)
+    client, app, _ = webapp_client
+    app.state.webapp_config = update_webapp_config(voice_connector=dict(_IDENTITY))
+    body = client.get("/api/voice-connector").json()
+    assert body["settings_masked"] is False
+    assert body["settings"]["access_audience"] == "aud-tag-1234"
+    assert body["settings"]["owner_email"] == "owner@example.test"
