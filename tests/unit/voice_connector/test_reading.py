@@ -6,13 +6,15 @@ the caller going away."""
 from __future__ import annotations
 
 import time
+from datetime import datetime, timezone
 
 import anyio
 import pytest
 
-from src.voice_connector import reading
+from src.voice_connector import reading, steering
 from src.voice_connector.answers import SESSION_ENDED, VoiceToolError
 from src.voice_connector.config import REPLY_TIMEOUT_MAX_S
+from src.voice_connector.steps import StepLog
 from tests._voice_launcher import LANE_SID, FakeLauncher, Transcript, card, row
 
 
@@ -233,3 +235,66 @@ def test_wait_is_cancelled_with_its_caller(launcher):
 
     before, after = anyio.run(main)
     assert before == after
+
+
+def _steps_wait(launcher, *, timeout_s, steps, on_tick):
+    clock = _Clock()
+
+    async def sleep(seconds):
+        clock.sleeps.append(seconds)
+        clock.now += seconds
+        on_tick(len(clock.sleeps))
+
+    async def main():
+        return await reading.wait_for_reply(launcher.get, "Lane", timeout_s, steps=steps, sleep=sleep, clock=clock)
+
+    return anyio.run(main)
+
+
+def _working(last):
+    return {"working": True, "since": "2026-01-01T00:00:00Z", "actions": 1, "last": last}
+
+
+@pytest.mark.parametrize("steps", [True, False])
+def test_wait_reports_the_status_steps_only_when_switched_on(launcher, steps):
+    launcher.sessions[0]["board_status"] = "working"
+    t = launcher.transcripts[LANE_SID]
+    seen = ["Locate the resume route", "Thinking", "Running Bash", "Locate the resume route", "Writing a reply"]
+    t.activity = _working(seen[0])
+
+    def tick(n):
+        if n < len(seen):
+            t.activity = _working(seen[n])
+        else:
+            t.add("assistant", "All done")
+            t.activity = None
+            launcher.sessions[0]["board_status"] = "idle-finished"
+
+    answer = _steps_wait(launcher, timeout_s=30, steps=steps, on_tick=tick)
+    assert answer["text"] == "All done" and answer["timed_out"] is False
+    if steps:
+        assert answer["steps"] == ["Locate the resume route", "Running Bash"]
+    else:
+        assert "steps" not in answer and "progress" not in answer
+
+
+def test_a_timed_out_wait_says_it_is_still_working(launcher, monkeypatch):
+    launcher.sessions[0]["board_status"] = "working"
+    t = launcher.transcripts[LANE_SID]
+    t.activity = _working("Run the unit suite")
+    answer = _steps_wait(launcher, timeout_s=3, steps=True, on_tick=lambda n: None)
+    assert answer["timed_out"] is True and answer["text"] == "" and answer["steps"] == ["Run the unit suite"]
+    assert answer["message"] == answer["progress"]
+    assert answer["progress"].startswith("Still working, ") and answer["progress"].endswith(
+        " s in. Latest steps: Run the unit suite.")
+
+
+
+def test_progress_counts_from_the_turn_start_and_a_send_speaks_it():
+    log = StepLog(LANE_SID)
+    log.note(_working("Run the unit suite"))
+    assert log.progress(7, now=lambda: datetime(2026, 1, 1, 0, 1, 30, tzinfo=timezone.utc)) == (
+        "Still working, 90 s in. Latest steps: Run the unit suite.")
+    assert StepLog(LANE_SID).progress(7) == "Still working, 7 s in. No steps reported yet."
+    part = steering.reply_part({"text": "", "timed_out": True, "steps": ["a"], "progress": "Still working, 9 s in."}, 50)
+    assert part["steps"] == ["a"] and part["message"].startswith("Still working, 9 s in. Wait for its reply again")

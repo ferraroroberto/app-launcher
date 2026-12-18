@@ -69,6 +69,8 @@ class WriteContext:
     armed_path: Optional[Path] = None
     # How long a delivered send waits for the session's reply (the setting).
     reply_timeout_s: float = REPLY_TIMEOUT_DEFAULT_S
+    # Whether that wait also reports the session's status steps (the setting).
+    show_steps: bool = False
 
     def gate(self) -> None:
         if armed.seconds_left(self.armed_path) <= 0:
@@ -191,7 +193,7 @@ async def _wait_for_the_reply(ctx: WriteContext, mcp_ctx: Context, result: Dict[
         return result
     try:
         reply = await reading.wait_after(ctx.fetch, target, start, ctx.reply_timeout_s,
-                                         caller_gone=caller_gone(mcp_ctx))
+                                         steps=ctx.show_steps, caller_gone=caller_gone(mcp_ctx))
     except VoiceToolError as exc:
         return {**result, "reply": {"message": str(exc)}}
     return {**result, "reply": steering.reply_part(reply, ctx.reply_timeout_s)}

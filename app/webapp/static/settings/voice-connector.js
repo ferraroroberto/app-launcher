@@ -9,7 +9,8 @@
  * publishing the endpoint or letting it type into sessions takes the passkey;
  * the master switch waits for the listener to follow, so its toast says what
  * actually happened. A setup field saves on change, through the same passkey
- * path (POST /api/voice-connector/settings). Read when Settings opens (for the row's value) and when
+ * path (POST /api/voice-connector/settings), the Show intermediate steps
+ * switch too. Read when Settings opens (for the row's value) and when
  * the sheet opens; nothing polls, so the time left is as of that read.
  */
 
@@ -191,11 +192,24 @@ function renderSetup(s) {
     const value = values[key];
     input.value = value === null || value === undefined ? '' : String(value);
   });
+  renderShowSteps(values.show_steps === true);
   const hint = byId('voiceConnectorCallsHint');
   if (hint && values.log_retention_days) {
     hint.textContent = 'The last 20 calls and refusals. The full text of each call stays in the log on this PC for '
       + values.log_retention_days + ' days.';
   }
+}
+
+function renderShowSteps(on) {
+  const holder = byId('voiceConnectorShowSteps');
+  if (!holder) return;
+  holder.innerHTML = '';
+  const sw = switchEl(on, {
+    label: 'Show intermediate steps',
+    onToggle: function (next) { saveValue('show_steps', next, 'Show intermediate steps'); },
+  });
+  sw.dataset.track = 'voice-connector.show-steps';
+  holder.appendChild(sw);
 }
 
 function render(s) {
@@ -310,6 +324,10 @@ async function saveSetting(input) {
       return;
     }
   }
+  await saveValue(key, value, label);
+}
+
+async function saveValue(key, value, label) {
   try {
     const res = await terminalJsonApi('/api/voice-connector/settings', {
       method: 'POST', body: { key: key, value: value },

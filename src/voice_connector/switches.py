@@ -41,8 +41,8 @@ CONFIRM_POLL_SECONDS = 0.5
 # A setup text value longer than this is not a domain, a tag or an address.
 _TEXT_CAP = 200
 
-#: The setup fields Settings edits: key -> (kind, low, high). Text fields
-#: carry no bounds.
+#: The setup fields Settings edits: key -> (kind, low, high). Text and
+#: switch fields carry no bounds.
 FIELDS = {
     "port": ("int", 1024, 65535),
     "access_team_domain": ("text", None, None),
@@ -50,6 +50,7 @@ FIELDS = {
     "owner_email": ("email", None, None),
     "reply_timeout_s": ("int", vc_config.REPLY_TIMEOUT_MIN_S, vc_config.REPLY_TIMEOUT_MAX_S),
     "log_retention_days": ("int", vc_config.LOG_RETENTION_MIN_DAYS, vc_config.LOG_RETENTION_MAX_DAYS),
+    "show_steps": ("bool", None, None),
 }
 
 
@@ -134,6 +135,7 @@ def describe(
             "owner_email": cfg.owner_email,
             "reply_timeout_s": cfg.reply_timeout_s,
             "log_retention_days": cfg.log_retention_days,
+            "show_steps": cfg.show_steps,
         },
         "limits": {key: {"min": low, "max": high} for key, (kind, low, high) in FIELDS.items() if kind == "int"},
     }
@@ -162,6 +164,10 @@ def edited(block: Any, key: str, value: Any) -> Dict[str, Any]:
         if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
             raise SwitchError(422, f"{key} must be a whole number from {low} to {high}")
         stored: Any = value
+    elif kind == "bool":
+        if not isinstance(value, bool):
+            raise SwitchError(422, f"{key} must be true or false")
+        stored = value
     else:
         if not isinstance(value, str):
             raise SwitchError(422, f"{key} must be text")

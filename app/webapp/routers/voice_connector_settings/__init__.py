@@ -78,8 +78,8 @@ async def voice_connector_switch(request: Request) -> Dict[str, Any]:
 
 @router.post("/api/voice-connector/settings")
 async def voice_connector_setting(request: Request) -> Dict[str, Any]:
-    """Set one setup field: its port, Access values, owner, reply timeout or
-    log retention. The connector itself may not change how it is reached or
+    """Set one setup field: its port, Access values, owner, reply timeout,
+    log retention or the Show intermediate steps switch. The connector itself may not change how it is reached or
     who it trusts, so a voice-origin request is refused."""
     _refuse_the_connector(request)
     body = await maybe_json(request)
