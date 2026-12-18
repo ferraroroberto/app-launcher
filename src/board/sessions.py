@@ -27,7 +27,7 @@ from typing import AbstractSet, Any, Callable, Dict, FrozenSet, List, Optional, 
 
 from src import audit
 from src._log_once import log_once
-from src.board import card_status, card_summary
+from src.board import card_status, card_summary, pty_status
 from src.board.active_issue_claims import CLAIM_DEAD
 from src.board.state import STATE_STALE_AFTER, age_seconds, parse_iso, utc_now
 from src.board.transcript import (
@@ -266,7 +266,7 @@ def _match_state_row(
     project_dir_norm = _normalize_dir(session.get("project_dir"))
     if not project_dir_norm:
         return None
-    session_started = parse_iso(session.get("started_at")) or _EPOCH
+    session_started = pty_status.session_started_at(session) or _EPOCH
     best_sid: Optional[str] = None
     best_stamp = _EPOCH
     for sid, row in unmatched.items():
@@ -300,7 +300,7 @@ def _claim_walk(
     pairs: List[tuple] = []
 
     def started(sess: Dict[str, Any]) -> datetime:
-        return parse_iso(sess.get("started_at")) or _EPOCH
+        return pty_status.session_started_at(sess) or _EPOCH
 
     # Counted over the FULL live list (not the shrinking unmatched-rows
     # walk) — the ambiguity is about how many live sessions are competing
@@ -621,7 +621,7 @@ def _live_card(
     project_dir = sess.get("project_dir")
     project = (row or {}).get("project") or Path(str(project_dir or "")).name
     anchor = (parse_iso(row.get("updated_at")) if row else None) or (
-        parse_iso(sess.get("started_at"))
+        pty_status.session_started_at(sess)
     )
     tail = _ExchangeTail((row or {}).get("transcript_path"))
     status, anchor = derive_card_status(
@@ -633,6 +633,9 @@ def _live_card(
         ),
         tail=tail,
     )
+    if row is None:
+        # No hook state yet: the PTY is the only evidence there is.
+        status, anchor = pty_status.fallback_status(sess, now) or (status, anchor)
     decision = _decision_kind(sess, status, tail)
     return {
         "session_id": sess.get("session_id"),
