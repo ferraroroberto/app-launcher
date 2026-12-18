@@ -210,6 +210,6 @@ class TestAntigravityDispatch:
         assert excinfo.value.status_code == 400
         assert "could not be read: agy models timed out" in excinfo.value.detail
 
-    def test_prompt_rides_the_initial_prompt_flag(self):
-        assert board_spawn.prompt_argument("antigravity", "/issue-start 5") == '-i "/issue-start 5"'
+    def test_agy_gets_no_initial_prompt_argument(self):
+        assert board_spawn.prompt_argument("antigravity", "/issue-start 5") == ""
         assert board_spawn.prompt_argument("grok", "/issue-start 5") == '"/issue-start 5"'

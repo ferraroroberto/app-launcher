@@ -88,6 +88,7 @@ from app.webapp.routers.board_spawn import (
     read_live_sessions,
     refresh_agy_catalog,
     requested_effort,
+    type_launch_line,
 )
 from src import agents, audit, board, fleet_scope
 from src.board import (
@@ -782,6 +783,7 @@ async def start_issue(request: Request) -> Dict[str, Any]:
             project_dir=Path(entry.project_dir), name=entry.name,
             flags=flags, agent=agent, rows=rows, cols=cols,
         )
+        await type_launch_line(cfg.session_host_port, sid, agent, prompt)
     except Exception:
         # No lane will ever read it — don't leave it for the TTL sweep.
         if brief_path is not None:
