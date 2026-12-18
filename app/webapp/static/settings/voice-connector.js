@@ -136,7 +136,7 @@ function renderArmed(s) {
   const detail = byId('voiceConnectorArmDetail');
   if (detail) {
     detail.textContent = a.armed
-      ? leftWords(a.seconds_left) + ' left. It can act on your sessions until then.'
+      ? leftWords(a.seconds_left) + ' left to act.'
       : 'Reading only. Arm to let it act for 12 hours.';
   }
   const button = byId('voiceConnectorArm');
