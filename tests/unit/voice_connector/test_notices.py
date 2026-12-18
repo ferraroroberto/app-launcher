@@ -18,6 +18,7 @@ from tests._voice_launcher import (
 )
 
 ALL = frozenset(NOTIFY_KINDS)
+WAITING = "waiting_on_roberto"  # term-name-exempt: the plan format's own field name
 
 
 @pytest.fixture
@@ -25,7 +26,7 @@ def launcher():
     f = FakeLauncher()
     f.sessions = [row(CHIEF_SID, label="chief"), row(LANE_SID, manual_title="Lane")]
     f.cards = [card(CHIEF_SID, "idle"), card(LANE_SID, "working")]
-    f.chief_plan = {"state": "ok", "waiting_on_roberto": [], "answered": []}  # term-name-exempt: the plan format's field
+    f.chief_plan = {"state": "ok", WAITING: [], "answered": []}
     return f
 
 
@@ -36,7 +37,7 @@ def _events(launcher):
 
     def message():
         launcher.owner_items = [{"ref": "demo#7", "title": "Check the export"}]
-        launcher.chief_plan["waiting_on_roberto"] = [{"id": "q1", "question": "Ship it?"}]  # term-name-exempt
+        launcher.chief_plan[WAITING] = [{"id": "q1", "question": "Ship it?"}]
         launcher.cards[1] = card(LANE_SID, "awaiting-decision", decision="question",
                                  summary={"needs": "Which colour?"})
 
