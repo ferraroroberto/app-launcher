@@ -1,7 +1,7 @@
     <!-- Settings › Security › Voice connector (settings/voice-connector.js,
          src/voice_connector/switches.py, src/voice_connector/armed.py): the
          master switch, the armed window, one switch and URL per vendor, the
-         setup fields and the last 20 calls. -->
+         app switches, the update kinds, the setup fields and the last 20 calls. -->
     <dialog id="voiceConnectorSheet" class="detail-dialog settings-sheet" data-surface="settings.voice-connector" data-track-view="sheet.voice-connector" aria-labelledby="voiceConnectorSheetTitle">
       <div class="detail-card">
         <div class="detail-header settings-sheet-head">
@@ -41,6 +41,11 @@
             <h3 class="opt-group-title">Apps</h3>
             <p class="opt-hint">Apps that publish actions for voice. A switched-on app's actions are listed and run by the assistant; a change still needs the armed window and your yes. The connector restarts with the change.</p>
             <ul id="voiceConnectorDomains" class="card-list tunnel-list"></ul>
+          </div>
+          <div class="opt-group">
+            <h3 class="opt-group-title">Updates</h3>
+            <p class="opt-hint">What a voice assistant tells you before you ask, on its next call: one switch per kind, all off by default. Tool calls and intermediate steps are never sent. The connector restarts with the change.</p>
+            <ul id="voiceConnectorNotify" class="card-list tunnel-list"></ul>
           </div>
           <div class="opt-group">
             <h3 class="opt-group-title">Setup</h3>

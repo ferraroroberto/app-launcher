@@ -1664,6 +1664,12 @@ interval_s = 3
 why        = "wakes the idle fleet chief when its mailbox fills, which must happen while nobody watches; off by default, and an empty mailbox stops each tick at two directory listings"
 
 [[request_budget.loops]]
+path       = "app/webapp/voice_connector/server.py"
+function   = "_watch"
+interval_s = 15
+why        = "the voice connector's proactive updates must see a turn end or a question while no voice chat is open, so the next one opens with it; it runs only while an update kind is switched on, and a pass is two launcher reads (three with the message kind)"
+
+[[request_budget.loops]]
 path       = "app/webapp/demand_cache.py"
 function   = "DemandCache.tick_forever"
 interval_s = 5

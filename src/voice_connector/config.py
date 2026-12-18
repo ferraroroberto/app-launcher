@@ -26,6 +26,11 @@ LOG_RETENTION_MIN_DAYS = 1
 LOG_RETENTION_MAX_DAYS = 365
 #: An app domain's name, as its ``.fleet.toml`` declares it and its tools carry it.
 DOMAIN_NAME = re.compile(r"^[a-z][a-z0-9]{0,15}$")
+#: The update kinds the owner can switch on for proactive notices
+#: (``voice_connector.notify``): a session's turn or the session ended, a new
+#: question or owner check for the owner, a permission or plan prompt a lane
+#: waits on before it acts.
+NOTIFY_KINDS = ("turn_ended", "message", "action")
 
 
 @dataclass(frozen=True)
@@ -50,6 +55,8 @@ class VoiceConnectorConfig:
     # The app domains the owner switched on (``voice_connector.domains``); the
     # tray restarts the connector when this changes, as for every field here.
     domains: FrozenSet[str] = field(default_factory=frozenset)
+    # The proactive notice kinds switched on (``voice_connector.notify``).
+    notify: FrozenSet[str] = field(default_factory=frozenset)
 
     @property
     def issuer(self) -> str:
@@ -105,6 +112,8 @@ def parse(block: object) -> VoiceConnectorConfig:
     flags = flags if isinstance(flags, dict) else {}
     domain_flags = block.get("domains")
     domain_flags = domain_flags if isinstance(domain_flags, dict) else {}
+    notify_flags = block.get("notify")
+    notify_flags = notify_flags if isinstance(notify_flags, dict) else {}
     return VoiceConnectorConfig(
         enabled=block.get("enabled") is True,
         vendors=frozenset(v for v in VENDORS if flags.get(v) is True),
@@ -119,4 +128,5 @@ def parse(block: object) -> VoiceConnectorConfig:
         show_steps=block.get("show_steps") is True,
         domains=frozenset(name for name, on in domain_flags.items()
                           if on is True and isinstance(name, str) and DOMAIN_NAME.match(name)),
+        notify=frozenset(k for k in NOTIFY_KINDS if notify_flags.get(k) is True),
     )

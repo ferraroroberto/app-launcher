@@ -32,7 +32,7 @@ import anyio
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
-from mcp.types import ToolAnnotations
+from mcp.types import CallToolResult, TextContent, ToolAnnotations
 from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
@@ -45,7 +45,15 @@ from app.webapp.voice_connector.write_tools import (
     register_session_writes,
     register_steer_writes,
 )
-from src.voice_connector import armed, life_os, reading, sessions, starting, tools
+from src.voice_connector import (
+    armed,
+    life_os,
+    notices,
+    reading,
+    sessions,
+    starting,
+    tools,
+)
 from src.voice_connector.access import HEADER, AccessVerifier
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.app_capabilities import DomainSource, discover_fleet
@@ -57,6 +65,7 @@ from src.voice_connector.config import (
 )
 from src.voice_connector.guards import RateLimit
 from src.voice_connector.launcher import Fetch, LauncherClient, Post
+from src.voice_connector.notices import NoticeQueue, Watcher
 
 logger = logging.getLogger(__name__)
 
@@ -74,6 +83,45 @@ INSTRUCTIONS = (
     "back and call confirm_action only after the owner says yes. Answer briefly and in "
     "plain speech."
 )
+# Added while the owner switched proactive updates on: the one delivery every
+# vendor's voice mode takes, since none is known to speak a server push.
+NOTICES_NOTE = (
+    " When a conversation starts, call get_updates and say any update before anything else. Any "
+    "tool's reply may also carry notices: updates for the owner since they last heard. Say them "
+    "briefly, first; each is handed out once."
+)
+
+
+class NoticingServer(MCPServer):
+    """An MCP server whose every answered tool call also hands over the
+    pending notices, so an update reaches the owner on whatever tool the
+    assistant calls next, on every vendor path alike."""
+
+    def __init__(self, *args: Any, vendor: str = "", notice_queue: Optional[NoticeQueue] = None,
+                 **kwargs: Any) -> None:
+        super().__init__(*args, **kwargs)
+        self._vendor = vendor
+        self._notices = notice_queue
+
+    async def call_tool(self, name: str, arguments: dict[str, Any], context: Optional[Context] = None):
+        result = await super().call_tool(name, arguments, context)
+        if self._notices is None or not isinstance(result, CallToolResult) or result.is_error:
+            return result
+        held = self._notices.take()
+        if held:
+            attach_notices(result, held)
+            logger.info(f"ℹ️ voice connector {self._vendor} {name}: {len(held)} notice(s) handed over")
+        return result
+
+
+def attach_notices(result: CallToolResult, held: list) -> None:
+    """Add ``held`` to a tool's answer: a spoken line beside its text, and a
+    ``notices`` list inside a structured answer that is an object."""
+    result.content.append(TextContent(type="text", text="Updates for the owner: "
+                                      + " ".join(n["text"] for n in held)))
+    structured = result.structured_content
+    if isinstance(structured, dict) and isinstance(structured.get("result"), dict):
+        structured["result"]["notices"] = held
 
 
 def _vendor_of(path: str) -> str:
@@ -234,21 +282,49 @@ def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, f
         return await _logged_read(call_log, vendor, "read_chief_plan", _in_thread(sessions.read_chief_plan, fetch))
 
 
+def _register_updates(server: MCPServer, call_log: CallLog, vendor: str, queue: NoticeQueue) -> None:
+    @server.tool(description=("Updates for the owner since they last heard: turns that finished, new questions "
+                              "and owner checks, prompts waiting for a yes; call it when a conversation starts."),
+                 annotations=_READ)
+    async def get_updates() -> Dict[str, Any]:
+        async def body() -> Dict[str, Any]:
+            held = queue.take()
+            if not held:
+                return {"notices": [], "message": "Nothing new since you last heard."}
+            return {"notices": held, "message": " ".join(n["text"] for n in held)}
+        return await _logged_read(call_log, vendor, "get_updates", body)
+
+
+async def _watch(watcher: Watcher, interval_s: float) -> None:
+    """Poll for notices for the life of the process. A pass that fails in an
+    unexpected way is logged and the next one runs."""
+    while True:
+        try:
+            await anyio.to_thread.run_sync(watcher.poll)
+        except Exception as exc:  # noqa: BLE001 - the loop must outlive one bad pass
+            logger.warning(f"⚠️ voice connector notices: a pass failed: {exc}")
+        await anyio.sleep(interval_s)
+
+
 def build_vendor_server(
     vendor: str, call_log: CallLog, version: str, fetch: Fetch, post: Post,
     *, rate: Optional[RateLimit] = None, armed_path: Optional[Path] = None,
     reply_timeout_s: float = REPLY_TIMEOUT_DEFAULT_S,
     show_steps: bool = False,
     domains: Optional[Mapping[str, DomainSource]] = None,
+    notice_queue: Optional[NoticeQueue] = None,
 ) -> MCPServer:
     """One vendor's MCP server: the probe's two tools, the read tools, the
     write tools and a list and run tool per switched-on app domain.
     ``reply_timeout_s`` is how long a wait for a session's reply lasts when the
     assistant names no timeout; ``show_steps`` makes that wait report the
-    session's status steps."""
+    session's status steps; ``notice_queue``, given while a proactive update
+    kind is switched on, adds ``get_updates`` and hands its notices over on
+    every answered call."""
     domains = dict(domains or {})
-    server = MCPServer(name="voice-connector", version=version,
-                       instructions=INSTRUCTIONS + domain_tools.instructions(domains))
+    server = NoticingServer(
+        name="voice-connector", version=version, vendor=vendor, notice_queue=notice_queue,
+        instructions=INSTRUCTIONS + domain_tools.instructions(domains) + (NOTICES_NOTE if notice_queue else ""))
     ctx = WriteContext(vendor=vendor, call_log=call_log, fetch=fetch, post=post,
                        rate=rate or RateLimit(), armed_path=armed_path, reply_timeout_s=reply_timeout_s,
                        show_steps=show_steps, domains=domains)
@@ -276,6 +352,8 @@ def build_vendor_server(
         return await _logged_read(call_log, vendor, "status", lambda: anyio.to_thread.run_sync(body))
 
     _register_session_reads(server, call_log, vendor, fetch, reply_timeout_s, show_steps)
+    if notice_queue is not None:
+        _register_updates(server, call_log, vendor, notice_queue)
 
     @server.tool(
         description="Hand the connector a short note. Nothing is stored; the reply is the note's length.",
@@ -364,12 +442,16 @@ def create_app(
     post: Post,
     armed_path: Optional[Path] = None,
     domains: Optional[Mapping[str, DomainSource]] = None,
+    notice_queue: Optional[NoticeQueue] = None,
+    watch: bool = True,
 ) -> ASGIApp:
     """The gated ASGI app serving one MCP endpoint per switched-on vendor.
     ``fetch`` and ``post`` are how the tools reach the launcher
     (``LauncherClient.get`` and ``.post``); ``armed_path`` is the armed
     window's file (tests point it elsewhere); ``domains`` are the switched-on
-    app domains, shared by every vendor's server."""
+    app domains, shared by every vendor's server. While a proactive update
+    kind is on, one notice queue is shared by every vendor's server
+    (``notice_queue``, or a new one) and, with ``watch``, a watcher fills it."""
     # DNS-rebinding protection checks the Host header against a fixed list, but
     # cloudflared forwards the public hostname, which lives only in the owner's
     # dashboard. The signed Access token is the check here: a browser tricked
@@ -378,10 +460,15 @@ def create_app(
     vendors = [v for v in VENDORS if v in cfg.vendors]
     # One count across the vendors' servers, keyed by vendor inside.
     rate = RateLimit()
+    if not cfg.notify:
+        notice_queue = None
+    elif notice_queue is None:
+        notice_queue = NoticeQueue()
     sub_apps = [
         build_vendor_server(
             vendor, call_log, version, fetch, post, rate=rate, armed_path=armed_path,
             reply_timeout_s=cfg.reply_timeout_s, show_steps=cfg.show_steps, domains=domains,
+            notice_queue=notice_queue,
         ).streamable_http_app(
             streamable_http_path=f"/{vendor}/mcp",
             transport_security=security,
@@ -396,6 +483,10 @@ def create_app(
         async with AsyncExitStack() as stack:
             for sub in sub_apps:
                 await stack.enter_async_context(sub.router.lifespan_context(sub))
+            if notice_queue is not None and watch:
+                tasks = await stack.enter_async_context(anyio.create_task_group())
+                tasks.start_soon(_watch, Watcher(fetch, notice_queue, cfg.notify), notices.POLL_S)
+                stack.callback(tasks.cancel_scope.cancel)
             yield
 
     inner = Starlette(routes=[route for sub in sub_apps for route in sub.routes], lifespan=lifespan)
@@ -451,7 +542,8 @@ def run_voice_connector(cfg: VoiceConnectorConfig, webapp_port: int) -> int:
     )
     logger.info(
         f"🎙️ voice connector {version} on http://{LOOPBACK}:{cfg.port} for "
-        f"{', '.join(sorted(cfg.vendors))}, app domains: {', '.join(domains) or 'none'} (log: {call_log.path})"
+        f"{', '.join(sorted(cfg.vendors))}, app domains: {', '.join(domains) or 'none'}, "
+        f"updates: {', '.join(sorted(cfg.notify)) or 'off'} (log: {call_log.path})"
     )
     uvicorn.run(app, host=LOOPBACK, port=cfg.port, log_level="warning")
     return 0

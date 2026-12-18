@@ -150,7 +150,7 @@ def find(fetch: Fetch, ref: str) -> Session:
     return resolve(sessions, ref)
 
 
-def _board_cards(board: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+def cards_by_session(board: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
     columns = board.get("columns") or {}
     cards: Dict[str, Dict[str, Any]] = {}
     for column in ("claude_turn", "your_turn"):
@@ -172,7 +172,7 @@ def list_sessions(fetch: Fetch) -> Dict[str, Any]:
     if not sessions:
         return {"count": 0, "sessions": [], "message": "No sessions are running."}
     try:
-        cards = _board_cards(read(fetch, BOARD))
+        cards = cards_by_session(read(fetch, BOARD))
     except VoiceToolError:
         cards = {}
     out = []
@@ -285,7 +285,7 @@ def list_pending_prompts(fetch: Fetch, session: Optional[str] = None) -> Dict[st
     sessions, _stale = live_sessions(fetch)
     only = resolve(sessions, session) if session else None
     board = read(fetch, BOARD)
-    cards = _board_cards(board)
+    cards = cards_by_session(board)
     prompts = []
     for s in sessions:
         if only is not None and s.session_id != only.session_id:

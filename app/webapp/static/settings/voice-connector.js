@@ -1,6 +1,7 @@
 /* Settings › Security › Voice connector: the master switch, the armed
  * window, one switch and URL per assistant, one switch per app that publishes
- * voice actions, the setup fields and the last 20 calls.
+ * voice actions, one switch per proactive update kind, the setup fields and
+ * the last 20 calls.
  *
  * GET /api/voice-connector reads the switches from the config, whether the
  * connector is listening from its port, each assistant's URL from the
@@ -160,6 +161,37 @@ function renderDomains(s) {
   found.forEach(function (d) { list.appendChild(domainRow(d)); });
 }
 
+// One switch per update kind a voice session hears about before it asks.
+function renderNotify(s) {
+  const list = byId('voiceConnectorNotify');
+  if (!list) return;
+  list.innerHTML = '';
+  (s.notify || []).forEach(function (n) {
+    const li = document.createElement('li');
+    li.className = 'tunnel-row';
+    li.dataset.notify = n.id;
+    const main = document.createElement('div');
+    main.className = 'tunnel-row-main';
+    const title = document.createElement('div');
+    title.className = 'tunnel-row-title';
+    const name = document.createElement('strong');
+    name.textContent = n.label;
+    title.appendChild(name);
+    main.appendChild(title);
+    li.appendChild(main);
+    const actions = document.createElement('div');
+    actions.className = 'tunnel-row-actions';
+    const sw = switchEl(n.on, {
+      label: n.label,
+      onToggle: function (next) { send('notify:' + n.id, next, n.label); },
+    });
+    sw.dataset.track = 'voice-connector.notify';
+    actions.appendChild(sw);
+    li.appendChild(actions);
+    list.appendChild(li);
+  });
+}
+
 // "11 h 40 min", "5 min", "under a minute".
 function leftWords(seconds) {
   const minutes = Math.floor(seconds / 60);
@@ -265,6 +297,7 @@ function render(s) {
     s.vendors.forEach(function (v) { vendors.appendChild(vendorRow(v)); });
   }
   renderDomains(s);
+  renderNotify(s);
   renderCalls(s);
   const status = byId('voiceConnectorStatus');
   if (status) {

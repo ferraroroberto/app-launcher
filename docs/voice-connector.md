@@ -115,6 +115,36 @@ Voice also reaches sibling apps, each through a **capability manifest** the app 
 
 The call log names a domain call by its tool (`home_run_action`) and, for a held or confirmed write, its action as `<domain>:<id>` (`home:ac_off`).
 
+## Proactive updates
+
+With an update kind switched on, the connector tells the owner what happened before being asked, so the owner is not the one polling. It lives in the shared layer (`src/voice_connector/notices.py`, and `NoticingServer` in `app/webapp/voice_connector/server.py`), the same on every vendor path.
+
+**What becomes an update.** A watcher in the connector process reads `/api/claude-code/sessions` and `/api/board` (and, for `message`, `/api/board/chief-plan`) every 15 seconds while a kind is on, compares each read with the last and queues a notice for each new change of a switched-on kind:
+
+| Kind | Settings label | Fires when | Says |
+|---|---|---|---|
+| `turn_ended` | A session finished | A session seen working reaches idle, finished, waiting for a reply or waiting on its own task; or a session ends | "Lane finished its turn.", "Lane ended." |
+| `message` | A question or owner check for you | A session or the chief asks a new question, or a new owner check waits | "Lane asks you: …", "The chief asks: …", "An owner check waits: repo#N: …" |
+| `action` | A lane waits for your yes | A session shows a new permission prompt or a plan waiting for approval | "Lane waits for your yes to run a tool: …", "Lane has a plan waiting for your approval: …" |
+
+The first read only learns what is there, and a read that fails queues nothing and keeps the last read, so a launcher restart is not every session ending. Nothing else is ever queued: the watcher reads no transcript and no status step, a pending tool call and a stall are not finished turns, and the queue refuses any other kind (`tests/unit/voice_connector/test_notices.py`). The intermediate steps (`show_steps`) stay a separate setting.
+
+**How it reaches the owner.** One queue serves every vendor: at most 10 notices, each dropped unheard after 30 minutes, and each handed out once, to whichever vendor calls next. The assistant gets them two ways, on every path:
+
+- `get_updates` (read-only, listed only while a kind is on) answers `notices` and a spoken `message`, or "Nothing new since you last heard.". The connector's instructions tell the assistant to call it when a conversation starts and to say any update first.
+- Every other answered tool call also hands over what is pending: a line "Updates for the owner: …" after its answer and, where the answer is an object, a `notices` list in it. An assistant that never calls `get_updates` still hears the update on its next call.
+
+**Vendor limits.** MCP lets a server send a message on an open stream, but no vendor's voice mode is known to speak one unprompted, so the connector sends none and uses the same fallback everywhere: notices are delivered on the assistant's next call. The table records what holds per path; "not confirmed" means it was not observed on that vendor.
+
+| Vendor | Path | Spoken server push | What it uses |
+|---|---|---|---|
+| Claude | `/claude/mcp` | not confirmed | `get_updates` at the start, notices on any reply |
+| Grok | `/grok/mcp` | not confirmed | `get_updates` at the start, notices on any reply |
+| ChatGPT | `/chatgpt/mcp` | not confirmed | `get_updates` at the start, notices on any reply |
+| Gemini | `/gemini/mcp` | not confirmed | `get_updates` at the start, notices on any reply |
+
+Whether an assistant calls `get_updates` unprompted when a conversation starts is up to its model. When one does not, the owner hears the updates on the first thing asked. `tests/api/voice_connector/test_voice_notices_mcp.py` runs the same checks over MCP on all four paths.
+
 ## The call log
 
 `webapp/voice-connector.log` gets one JSON line per tool call and per refused request: `time`, `surface` (always `voice-connector`), `start` and `end` (the call's span, to the millisecond), `vendor`, `tool` (`-` for a refused request), `action` (the tool itself, or for `confirm_action` the held action it carried out), `verdict` (`ok`, `error`, `refused` for a tool's spoken refusal, `not-found` or `refused:<reason>` at the gate; for a write also `not-armed`, `rate-limited`, `refused:secret`, `refused:destructive`, `held`, and for a send its delivery: `delivered`, `queued`, `unconfirmed` or `failed:<reason>`), `duration_ms`, `text_length` and `session`, the target session's short id (`-` when the tool named none). Then the full exchange, so any call can be audited: `request`, the tool's arguments as the assistant sent them (a message's whole text included), and `response`, what the assistant got back (the answer, a session's reply included, or the error sentence); a refused request carries its method and path. The file stays on this PC and never goes into an issue or a PR. It keeps `log_retention_days` of calls: older lines are dropped when the connector starts and then at most once an hour. Settings › Security › Voice connector shows the last 20 lines, without their text, when the sheet opens, and says how many days the log keeps. The duration is the connector's own time; the rest of the delay is the vendor's and the network's.
@@ -138,13 +168,14 @@ The `voice_connector` block in `config/webapp_config.json` (gitignored; the samp
 | `reply_timeout_s` | How long a delivered `send_message`, and a `wait_for_reply` given no timeout, wait for the session's reply: 5 to 240 seconds, 50 when unset. A vendor ends a tool call it has waited on too long, so the ceiling stays inside the limit reported for Claude (300 s) |
 | `log_retention_days` | How many days the call log keeps a call: 1 to 365, 30 when unset |
 | `show_steps` | Whether waits for a reply also report the session's status steps (see Intermediate steps): only `true` switches it on; off when unset |
+| `notify` | One switch per proactive update kind (`{"turn_ended": true}`: `turn_ended`, `message`, `action`), each only on at the literal `true`; all off when unset (see Proactive updates) |
 | `domains` | One switch per app domain (`{"home": true}`), each only on at the literal `true`; a domain switched on that no app declares is logged and left out (see App domains) |
 
 The tray starts the connector at boot when `enabled` is true and every other key is set; otherwise the tray's log, `webapp/watchdog.log`, says it is off or why it did not start. The tray then re-reads the block every 2 seconds: a change stops the connector and starts it again as the block now says, so the master switch turned off stops the listener within 5 seconds. A connector that exits on its own under an unchanged block is not restarted until the next switch or tray restart. It is an ordinary child of the tray, so `tray.bat --restart` restarts it, and Quit stops it. To run it by hand: `.venv\Scripts\python.exe scripts\launcher.py voice-connector`.
 
 ## Settings
 
-Settings › Security › Voice connector holds the master switch, the Actions row (Armed or Not armed, the time left, and Arm for 12 hours or Disarm, each taking the passkey), one switch per assistant with its address and a Copy button, the Apps group (one switch per app whose `.fleet.toml` declares a domain, with its summary; the connector restarts with that domain's tools added or removed), the Setup fields (every other key of the block: the Show intermediate steps switch, the reply timeout, the log retention, the port, the Access team domain, the Access audience and the owner email), and the last 20 calls. A Setup field saves when it is left, through `POST /api/voice-connector/settings` with the passkey; a value out of its bounds is refused, never clamped, and a request that declares the voice origin is refused, so the connector cannot change whom it trusts. A switch writes `enabled`, that vendor's flag or that domain's flag (target `domain:<name>`) in the block and takes the passkey (`POST /api/voice-connector/switch`); the master switch waits up to 8 seconds for the port to follow and the toast says whether it did. Each address is `https://<hostname>/<vendor>/mcp`, with the hostname read from the ingress rule in the live `webapp/cloudflared.yml` that routes to the connector's port. Without such a rule the row says there is no address. The sheet is read when Settings or the sheet opens, never polled (`GET /api/voice-connector`). The read returns the Access audience as `***` and the owner email as its first letter and domain unless the caller could also edit them (this PC, or a device holding the passkey token); the reply says so in `settings_masked`.
+Settings › Security › Voice connector holds the master switch, the Actions row (Armed or Not armed, the time left, and Arm for 12 hours or Disarm, each taking the passkey), one switch per assistant with its address and a Copy button, the Apps group (one switch per app whose `.fleet.toml` declares a domain, with its summary; the connector restarts with that domain's tools added or removed), the Updates group (one switch per proactive update kind, all off by default), the Setup fields (every other key of the block: the Show intermediate steps switch, the reply timeout, the log retention, the port, the Access team domain, the Access audience and the owner email), and the last 20 calls. A Setup field saves when it is left, through `POST /api/voice-connector/settings` with the passkey; a value out of its bounds is refused, never clamped, and a request that declares the voice origin is refused, so the connector cannot change whom it trusts. A switch writes `enabled`, that vendor's flag, that domain's flag (target `domain:<name>`) or that update kind's flag (target `notify:<kind>`) in the block and takes the passkey (`POST /api/voice-connector/switch`); the master switch waits up to 8 seconds for the port to follow and the toast says whether it did. Each address is `https://<hostname>/<vendor>/mcp`, with the hostname read from the ingress rule in the live `webapp/cloudflared.yml` that routes to the connector's port. Without such a rule the row says there is no address. The sheet is read when Settings or the sheet opens, never polled (`GET /api/voice-connector`). The read returns the Access audience as `***` and the owner email as its first letter and domain unless the caller could also edit them (this PC, or a device holding the passkey token); the reply says so in `settings_masked`.
 
 None of these values belongs in the repo, an issue or a log sample: the repo is public.
 
