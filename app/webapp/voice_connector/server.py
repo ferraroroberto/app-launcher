@@ -193,6 +193,47 @@ def _register_conversation_reads(server: MCPServer, call_log: CallLog, vendor: s
             request={"query": query})
 
 
+def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, fetch: Fetch,
+                            reply_timeout_s: float, show_steps: bool) -> None:
+    """The read tools over running sessions: the list, a reply, a wait for
+    one, what waits on the owner and the chief's plan."""
+
+    @server.tool(description="List the running coding sessions with a short id, name, status and what each is doing.",
+                 annotations=_READ)
+    async def list_sessions() -> Dict[str, Any]:
+        return await _logged_read(call_log, vendor, "list_sessions", _in_thread(sessions.list_sessions, fetch))
+
+    @server.tool(description="A session's newest reply, or with a cursor only what it wrote since; name it by short id, name or chief.",
+                 annotations=_READ)
+    async def read_output(session: str, cursor: Optional[str] = None) -> Dict[str, Any]:
+        return await _logged_read(
+            call_log, vendor, "read_output", _in_thread(reading.read_output, fetch, session, cursor),
+            request={"session": session, "cursor": cursor})
+
+    @server.tool(description=(f"Wait for a session to finish its turn, then give what it wrote; without "
+                              f"timeout_s it waits the owner's set time ({int(reply_timeout_s)} s)."
+                              + (_STEPS_NOTE if show_steps else "")),
+                 annotations=_READ)
+    async def wait_for_reply(session: str, ctx: Context, timeout_s: Optional[float] = None) -> Dict[str, Any]:
+        async def body() -> Dict[str, Any]:
+            return await reading.wait_for_reply(fetch, session, timeout_s, default_s=reply_timeout_s,
+                                                steps=show_steps, caller_gone=caller_gone(ctx))
+        return await _logged_read(call_log, vendor, "wait_for_reply", body,
+                                  request={"session": session, "timeout_s": timeout_s})
+
+    @server.tool(description="What is waiting on the owner: session questions, plan and permission prompts, chief questions, owner checks.",
+                 annotations=_READ)
+    async def list_pending_prompts(session: Optional[str] = None) -> Dict[str, Any]:
+        return await _logged_read(
+            call_log, vendor, "list_pending_prompts", _in_thread(sessions.list_pending_prompts, fetch, session),
+            request={"session": session})
+
+    @server.tool(description="The chief's plan as short lines: its lanes, its queue and its questions.",
+                 annotations=_READ)
+    async def read_chief_plan() -> Dict[str, Any]:
+        return await _logged_read(call_log, vendor, "read_chief_plan", _in_thread(sessions.read_chief_plan, fetch))
+
+
 def build_vendor_server(
     vendor: str, call_log: CallLog, version: str, fetch: Fetch, post: Post,
     *, rate: Optional[RateLimit] = None, armed_path: Optional[Path] = None,
@@ -234,40 +275,7 @@ def build_vendor_server(
             return tools.status_reply(vendor, version, armed.seconds_left(armed_path))
         return await _logged_read(call_log, vendor, "status", lambda: anyio.to_thread.run_sync(body))
 
-    @server.tool(description="List the running coding sessions with a short id, name, status and what each is doing.",
-                 annotations=_READ)
-    async def list_sessions() -> Dict[str, Any]:
-        return await _logged_read(call_log, vendor, "list_sessions", _in_thread(sessions.list_sessions, fetch))
-
-    @server.tool(description="A session's newest reply, or with a cursor only what it wrote since; name it by short id, name or chief.",
-                 annotations=_READ)
-    async def read_output(session: str, cursor: Optional[str] = None) -> Dict[str, Any]:
-        return await _logged_read(
-            call_log, vendor, "read_output", _in_thread(reading.read_output, fetch, session, cursor),
-            request={"session": session, "cursor": cursor})
-
-    @server.tool(description=(f"Wait for a session to finish its turn, then give what it wrote; without "
-                              f"timeout_s it waits the owner's set time ({int(reply_timeout_s)} s)."
-                              + (_STEPS_NOTE if show_steps else "")),
-                 annotations=_READ)
-    async def wait_for_reply(session: str, ctx: Context, timeout_s: Optional[float] = None) -> Dict[str, Any]:
-        async def body() -> Dict[str, Any]:
-            return await reading.wait_for_reply(fetch, session, timeout_s, default_s=reply_timeout_s,
-                                                steps=show_steps, caller_gone=caller_gone(ctx))
-        return await _logged_read(call_log, vendor, "wait_for_reply", body,
-                                  request={"session": session, "timeout_s": timeout_s})
-
-    @server.tool(description="What is waiting on the owner: session questions, plan and permission prompts, chief questions, owner checks.",
-                 annotations=_READ)
-    async def list_pending_prompts(session: Optional[str] = None) -> Dict[str, Any]:
-        return await _logged_read(
-            call_log, vendor, "list_pending_prompts", _in_thread(sessions.list_pending_prompts, fetch, session),
-            request={"session": session})
-
-    @server.tool(description="The chief's plan as short lines: its lanes, its queue and its questions.",
-                 annotations=_READ)
-    async def read_chief_plan() -> Dict[str, Any]:
-        return await _logged_read(call_log, vendor, "read_chief_plan", _in_thread(sessions.read_chief_plan, fetch))
+    _register_session_reads(server, call_log, vendor, fetch, reply_timeout_s, show_steps)
 
     @server.tool(
         description="Hand the connector a short note. Nothing is stored; the reply is the note's length.",
