@@ -309,7 +309,7 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
         lane_issues=card_summary.lane_issues(active_issues["rows"], claim_states),
     )
     # A permission prompt is answered from the Board only on the owner's own
-    # sessions: chief lanes, the chief and channel sessions lose the card.
+    # sessions and channel sessions: chief lanes and the chief lose the card.
     managed = await steps.run("read_chief_managed", managed_sids, Path(cfg.chief_managed_file))
     owner_sessions.keep_owner_permission_cards(session_cards, managed)
     await steps.run("lane_steer", lane_steer.annotate_board, session_cards, managed, state["rows"])

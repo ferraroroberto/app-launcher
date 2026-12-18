@@ -1,9 +1,10 @@
 """Whose session a Board card is: the owner's own, or one the fleet runs.
 
-A permission prompt is answered from the Board only for a session the owner
-started. The chief, its dispatched lanes and the channel sessions are never
-offered one: the chief does not approve prompts, and only the owner's tap
-answers one. The chief's lanes are the session ids in its managed registry
+A permission prompt is answered from the Board, or by voice, only for a
+session the owner started or a channel session (a Telegram bridge the owner
+runs, labelled as one wherever it is answered). The chief and its dispatched
+lanes are never offered one: the chief does not approve prompts, and only the
+owner's tap or spoken answer answers one. The chief's lanes are the session ids in its managed registry
 (the file the chief writes at dispatch); a registry that can't be read means
 ownership is unknown, and an unknown owner gets no answer buttons.
 """
@@ -21,15 +22,29 @@ CHANNEL_LABEL_PREFIX = "telegram:"
 PERMISSION = "permission"
 
 
+def is_channel(session: Dict[str, Any]) -> bool:
+    """Whether ``session`` (a live session or its Board card) is a channel session."""
+    return str(session.get("label") or "").startswith(CHANNEL_LABEL_PREFIX)
+
+
+def channel_profile(session: Dict[str, Any]) -> Optional[str]:
+    """A channel session's profile (``house`` for ``telegram:house``), else ``None``."""
+    if not is_channel(session):
+        return None
+    return str(session.get("label") or "")[len(CHANNEL_LABEL_PREFIX):].strip() or None
+
+
 def not_owner_reason(session: Dict[str, Any], managed: Optional[AbstractSet[str]]) -> Optional[str]:
     """``None`` when ``session`` (a live session or its Board card) is the
-    owner's own; otherwise why it isn't, or why that can't be told.
-    ``managed`` is the chief's managed session ids, ``None`` when unreadable."""
+    owner's own or a channel session; otherwise why it isn't, or why that
+    can't be told. ``managed`` is the chief's managed session ids, ``None``
+    when unreadable. A channel session is known by its label, so an
+    unreadable registry does not hide its prompts."""
     label = str(session.get("label") or "")
     if label == "chief" or (session.get("kind") == "pty" and session.get("name") == "chief"):
         return "This is the Chief's session"
-    if label.startswith(CHANNEL_LABEL_PREFIX):
-        return "This is a channel session"
+    if is_channel(session):
+        return None
     if managed is None:
         return "The chief's lane list can't be read, so this session's owner is unknown"
     if str(session.get("session_id") or "") in managed:

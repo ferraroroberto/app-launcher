@@ -6,10 +6,10 @@ off a live terminal, and answer it with Allow once or Deny.
 
 The same screen read and PTY typing as the plan picker
 (``app.webapp.routers.session_screen``), over
-``src.session_view.permission_prompt``. Only the owner's own sessions
-(``src.board.owner_sessions``): a chief lane, the chief or a channel session
-is refused here as well as given no card, so nothing but the owner's tap on
-their own session ever answers a prompt. Each route has its own
+``src.session_view.permission_prompt``. Only the owner's own sessions and
+channel sessions (``src.board.owner_sessions``): a chief lane or the chief is
+refused here as well as given no card, so only the owner, by a Board tap or a
+spoken answer, ever answers a prompt. Each route has its own
 ``_TERMINAL_GUARD_RULES`` row (passkey).
 """
 
@@ -118,7 +118,7 @@ async def session_permission_answer(sid: str, request: Request) -> Dict[str, Any
     refusal = await _owner_refusal(cfg, session)
     if refusal is not None:
         logger.info("ℹ️ permission answer %s refused: %s", sid[:8], refusal)
-        raise HTTPException(status_code=403, detail=f"{refusal}: only your own sessions are answered here")
+        raise HTTPException(status_code=403, detail=f"{refusal}: only your own sessions and channel sessions are answered here")
     if reason == "detached":
         raise HTTPException(
             status_code=409,

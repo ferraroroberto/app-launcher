@@ -4,8 +4,9 @@
  *
  * The server marks a Claude card stopped on a permission prompt `decision:
  * "permission"` (src/board/sessions.py), only for a session the owner started
- * (src/board/owner_sessions.py): never the chief, its lanes or a channel
- * session. The card reads the prompt off the terminal (GET .../permission-prompt)
+ * or a channel session (src/board/owner_sessions.py): never the chief or its
+ * lanes. A channel session's card is tagged as one, so it never passes for a
+ * coding session. The card reads the prompt off the terminal (GET .../permission-prompt)
  * and shows its command exactly as the screen does, never reworded. Allow
  * once and Deny go through POST .../permission-answer, which reads the screen
  * again at send time and types nothing unless the same prompt is up and the
@@ -25,6 +26,7 @@ import { icon } from '../_vendored/icons/icons.js';
 import { agoFromSeconds } from '../shared/format.js';
 import { terminalJsonApi, terminalTokenAtHand } from '../webauthn.js';
 import { renderBoard } from '../board.js';
+import { isChannelSession } from '../shared/session-kinds.js';
 import { PlanGateState, readPermissionState } from './plan-gate-state.js';
 import { gateStore, readGate, sendGate } from './gate-steps.js';
 
@@ -126,7 +128,7 @@ function headEl(card, title) {
   const head = el('div', 'board-plan-gate-head');
   head.innerHTML = icon('lock');
   head.appendChild(el('strong', 'board-plan-gate-title', title + ' permission'));
-  head.appendChild(el('span', 'board-permission-gate-tag', 'Your session'));
+  head.appendChild(el('span', 'board-permission-gate-tag', isChannelSession(card) ? 'Channel session' : 'Your session'));
   const age = agoFromSeconds(card.age_seconds);
   if (age) head.appendChild(el('span', 'board-plan-gate-meta', age));
   return head;

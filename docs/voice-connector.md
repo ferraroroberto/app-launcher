@@ -32,7 +32,7 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 | `ping` | read-only | "The voice connector is reachable.", then the version (the build's short git sha) and the server time |
 | `echo_note(text)` | write, not destructive | Stores nothing; answers with the length of the text |
 | `status` | read-only | `vendor` (from the path), `writes` ("not armed", or "armed for" the time left), `seconds_left`, `version` |
-| `list_sessions` | read-only | Per session: `id` (short), `name`, `project`, `agent`, `model`, `status` in words, `needs_you`, `summary` (the Board card's line, or what it needs from the owner), `age`; the chief carries `chief: true`. A `message` says when the launcher's list is out of date |
+| `list_sessions` | read-only | Per session: `id` (short), `name`, `project`, `agent`, `model`, `status` in words, `needs_you`, `summary` (the Board card's line, or what it needs from the owner), `age`; the chief carries `chief: true`, and a Telegram channel session carries `channel` (its profile) and `kind: "Telegram channel session"`. A `message` says when the launcher's list is out of date |
 | `read_output(session, cursor?)` | read-only | `text` (assistant text only, newer than the cursor; with no cursor the last reply), `truncated`, `cursor` for the next read, `reset: true` when the cursor's history was replaced, `incomplete: true` when it came from the exchange fallback |
 | `wait_for_reply(session, timeout_s?)` | read-only | Blocks until the session's turn ends or the timeout (the reply timeout setting when none is given, at most 240 s), then answers like `read_output` with `timed_out` |
 | `list_pending_prompts(session?)` | read-only | `prompts` (each session's question, plan or permission prompt, with its options), and without a session named, `chief_questions` and `owner_checks` |
@@ -45,7 +45,7 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 
 `ping` and `echo_note` stay from the probe: `ping` shows whether a voice mode calls a read tool, `echo_note` whether it lets a write tool run hands-free.
 
-**Naming a session.** A tool takes the short id from `list_sessions` (any unique prefix of 4 or more characters), a name that matches exactly one session, or the word `chief`. An unknown or ambiguous name is an error that lists the candidates; the connector never guesses. A skill is named the same way, by id or by name.
+**Naming a session.** A tool takes the short id from `list_sessions` (any unique prefix of 4 or more characters), a name that matches exactly one session, or the word `chief`. A channel session is spoken of as "the Telegram channel session <profile>" in every answer and read-back, and is also named by its profile (`house`, `telegram house`, `the Telegram lane on house`). An unknown or ambiguous name is an error that lists the candidates; the connector never guesses. A skill is named the same way, by id or by name.
 
 **The cursor** is opaque to the caller. It carries the transcript route's history id and a byte offset. Past 4,000 characters `read_output` sets `truncated` and the cursor points at the first reply it left out, so the next read continues there. For an agent whose history the transcript route cannot read, the text comes from the Board's exchange route and is marked as possibly incomplete.
 
@@ -85,7 +85,7 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 | `file_issue(repo, title, body)` | Files an issue through the Board's route; it starts nothing |
 | `answer_question(session, choice?, text?)` | Answers the question a session waits on (Claude's `AskUserQuestion`, Antigravity's `ask_question`, Copilot's `ask_user`) through the Chat pane's route: an option, or the owner's own words where the question takes them. A question with several parts is answered on screen. After read-back |
 | `answer_plan(session, option?, feedback?)` | Answers a plan prompt through the plan panel's route; feedback alone picks the option that sends the plan back. After read-back |
-| `answer_permission(session, answer)` | `allow` (once) or `deny` on a permission prompt of one of the owner's own sessions, through the Board card's route. After read-back |
+| `answer_permission(session, answer)` | `allow` (once) or `deny` on a permission prompt of one of the owner's own sessions or a channel session (never the chief or a chief lane), through the Board card's route and its rule. After read-back |
 | `answer_chief(item, choice?, text?)` | Answers one of the chief's questions (`item` is its number among `list_pending_prompts`' `chief_questions`, its id or its words) or an owner check (`item` is its `repo#number`) with the request the Board's answer sheet makes (`POST /api/board/answers`), so the chief reads it as it reads a tapped answer. After read-back |
 | `confirm_action(confirm_id)` | The second half of a read-back |
 | `confirm_all()` | Carries out together every routine owner-check answer held for read-back (see Batch confirm). Anything else waits for its own `confirm_action` |

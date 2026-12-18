@@ -2,7 +2,10 @@
 ``read_chief_plan``, and the rule every tool uses to name a session.
 
 A session is named by the short id ``list_sessions`` gives, by a name that
-matches exactly one session, or by the word ``chief``. An unknown or ambiguous
+matches exactly one session, or by the word ``chief``. A channel session (a
+Telegram bridge) is spoken of as one everywhere, so it is never taken for a
+coding session, and is also named by its profile ("house", "telegram house",
+"the Telegram lane on house"). An unknown or ambiguous
 name is an error that lists the candidates; nothing here ever guesses.
 
 Every fact comes from a launcher route (``/api/claude-code/sessions``,
@@ -17,7 +20,7 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from src.board import card_status
+from src.board import card_status, owner_sessions
 from src.voice_connector.answers import (
     SESSIONS_UNREADABLE,
     VoiceToolError,
@@ -69,6 +72,20 @@ class Session:
     def is_chief(self) -> bool:
         return str(self.row.get("label") or "").strip().lower() == CHIEF
 
+    @property
+    def channel(self) -> Optional[str]:
+        """The profile of a channel session, ``None`` for any other session."""
+        return owner_sessions.channel_profile(self.row)
+
+    def aliases(self) -> List[str]:
+        """The names besides :attr:`name` this session answers to, lowercased."""
+        if not self.channel:
+            return []
+        profile = self.channel.lower()
+        spoken = profile.replace("-", " ")
+        return [profile, spoken, f"telegram {spoken}", f"telegram:{profile}", f"telegram lane on {spoken}",
+                f"the telegram lane on {spoken}", f"telegram channel session {spoken}"]
+
 
 def display_name(row: Dict[str, Any]) -> str:
     """The session's name as the Coding tab shows it, simplified: the manual
@@ -90,9 +107,16 @@ def _project(row: Dict[str, Any]) -> str:
     return str(row.get("project_dir") or "").replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
 
 
+def channel_name(profile: str) -> str:
+    """How a channel session is spoken of: by its kind and profile."""
+    return f"the Telegram channel session {profile.replace('-', ' ')}"
+
+
 def _session(row: Dict[str, Any]) -> Session:
     sid = str(row.get("session_id") or "")
-    return Session(session_id=sid, short=short_id(sid), name=display_name(row), row=row)
+    profile = owner_sessions.channel_profile(row)
+    name = channel_name(profile) if profile else display_name(row)
+    return Session(session_id=sid, short=short_id(sid), name=name, row=row)
 
 
 def live_sessions(fetch: Fetch) -> tuple[List[Session], bool]:
@@ -136,7 +160,7 @@ def resolve(sessions: List[Session], ref: str) -> Session:
     by_id = [s for s in sessions if s.session_id.lower().startswith(wanted)] if len(wanted) >= 4 else []
     if len(by_id) == 1:
         return by_id[0]
-    by_name = [s for s in sessions if s.name.lower() == wanted]
+    by_name = [s for s in sessions if s.name.lower() == wanted or wanted in s.aliases()]
     if len(by_name) == 1:
         return by_name[0]
     clashing = by_name or by_id
@@ -193,6 +217,9 @@ def list_sessions(fetch: Fetch) -> Dict[str, Any]:
         }
         if s.is_chief:
             entry["chief"] = True
+        if s.channel:
+            entry["channel"] = s.channel
+            entry["kind"] = "Telegram channel session"
         out.append(entry)
     answer: Dict[str, Any] = {"count": len(out), "sessions": out}
     if stale:
@@ -213,6 +240,8 @@ def _session_prompt(fetch: Fetch, s: Session, card: Dict[str, Any]) -> Dict[str,
     status = str(card.get("status") or "")
     decision = card.get("decision")
     prompt: Dict[str, Any] = {"session": s.short, "name": s.name}
+    if s.channel:
+        prompt["channel"] = s.channel
     if decision == "plan":
         picker = read(fetch, f"{SESSIONS}/{s.session_id}/plan-picker")
         prompt["kind"] = "plan"
