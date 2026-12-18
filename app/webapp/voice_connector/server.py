@@ -48,7 +48,11 @@ from src.voice_connector import armed, life_os, reading, sessions, starting, too
 from src.voice_connector.access import HEADER, AccessVerifier
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.call_log import NONE, CallLog
-from src.voice_connector.config import REPLY_TIMEOUT_DEFAULT_S, VENDORS, VoiceConnectorConfig
+from src.voice_connector.config import (
+    REPLY_TIMEOUT_DEFAULT_S,
+    VENDORS,
+    VoiceConnectorConfig,
+)
 from src.voice_connector.guards import RateLimit
 from src.voice_connector.launcher import Fetch, LauncherClient, Post
 
