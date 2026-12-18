@@ -28,6 +28,7 @@ from src.voice_connector.answers import (
 from src.voice_connector.config import REPLY_TIMEOUT_DEFAULT_S, REPLY_TIMEOUT_MAX_S
 from src.voice_connector.launcher import Fetch
 from src.voice_connector.sessions import SESSIONS, Session, find, live_sessions
+from src.voice_connector.steps import StepLog
 
 #: The most text one answer carries; past it ``truncated`` is set and the
 #: cursor points at what was left out.
@@ -190,6 +191,7 @@ async def wait_for_reply(
     timeout_s: Any = None,
     *,
     default_s: float = REPLY_TIMEOUT_DEFAULT_S,
+    steps: bool = False,
     caller_gone: Callable[[], Awaitable[bool]] = _never_gone,
     sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
     clock: Callable[[], float] = time.monotonic,
@@ -199,7 +201,7 @@ async def wait_for_reply(
     then answer like :func:`read_output` with the text written meanwhile."""
     s = await anyio.to_thread.run_sync(find, fetch, session)
     start = await anyio.to_thread.run_sync(start_cursor, fetch, s)
-    return await wait_after(fetch, s, start, wait_seconds(timeout_s, default_s),
+    return await wait_after(fetch, s, start, wait_seconds(timeout_s, default_s), steps=steps,
                             caller_gone=caller_gone, sleep=sleep, clock=clock)
 
 
@@ -209,6 +211,7 @@ async def wait_after(
     start: Optional[str],
     timeout: float,
     *,
+    steps: bool = False,
     caller_gone: Callable[[], Awaitable[bool]] = _never_gone,
     sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
     clock: Callable[[], float] = time.monotonic,
@@ -220,25 +223,52 @@ async def wait_after(
     was seen working first or it has written something new; a session that
     was already idle and stays silent waits out the timeout. The poll stops
     as soon as ``caller_gone`` says the voice chat went away.
+
+    With ``steps`` (the connector's ``show_steps`` setting) each poll also
+    reads the session's status step, and the answer carries ``steps``, the
+    ones seen, in order and each once; a wait that times out on a session
+    still working says so in ``progress`` and ``message`` instead of
+    answering with nothing.
     """
-    deadline = clock() + timeout
+    begun = clock()
+    deadline = begun + timeout
     seen_working = False
+    log = _step_log(s, start) if steps else None
 
     def latest() -> Dict[str, Any]:
         return _since(fetch, s, start) if start else _newest(fetch, s)
 
     while True:
+        if log is not None:
+            await anyio.to_thread.run_sync(log.poll, fetch)
         status = await anyio.to_thread.run_sync(_status, fetch, s)
         if status in card_status.TURN_ENDED:
             answer = await anyio.to_thread.run_sync(latest)
             if seen_working or answer.get("text"):
-                return {**answer, "timed_out": False}
+                return {**answer, "timed_out": False, **_steps_part(log)}
         elif status != card_status.UNKNOWN:
             seen_working = True
         if clock() >= deadline:
-            answer = await anyio.to_thread.run_sync(latest)
-            return {**answer, "timed_out": True}
+            answer = {**await anyio.to_thread.run_sync(latest), "timed_out": True, **_steps_part(log)}
+            if log is not None and (seen_working or log.working):
+                answer["progress"] = answer["message"] = log.progress(clock() - begun)
+            return answer
         if await caller_gone():
             return {"session": s.short, "name": s.name, "text": "", "cursor": start, "timed_out": False,
                     "message": "The caller went away; stopped waiting."}
         await sleep(POLL_S)
+
+
+def _step_log(s: Session, start: Optional[str]) -> StepLog:
+    """A step log reading forward from where the wait starts."""
+    try:
+        offset: Optional[int] = parse_cursor(start)[1] if start else None
+    except VoiceToolError:
+        offset = None
+    return StepLog(s.session_id, offset)
+
+
+def _steps_part(log: Optional[StepLog]) -> Dict[str, Any]:
+    """``steps`` for an answer when the setting is on; nothing when off, so
+    the answer is unchanged."""
+    return {"steps": log.recent()} if log is not None else {}

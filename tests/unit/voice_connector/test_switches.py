@@ -34,7 +34,8 @@ def test_describe_shows_every_setting_and_no_call_text(tmp_path):
     state = switches.describe({**ON, "reply_timeout_s": 90, "log_retention_days": 7}, call_log=log,
                               probe=lambda port: True, host=lambda port: None)
     assert state["settings"] == {"port": 9999, "access_team_domain": "team.example.test", "access_audience": "aud",
-                                 "owner_email": "owner@example.test", "reply_timeout_s": 90, "log_retention_days": 7}
+                                 "owner_email": "owner@example.test", "reply_timeout_s": 90, "log_retention_days": 7,
+                                 "show_steps": False}
     assert state["limits"]["reply_timeout_s"] == {"min": 5, "max": 240}
     assert "private" not in str(state["calls"])
 
@@ -42,6 +43,7 @@ def test_describe_shows_every_setting_and_no_call_text(tmp_path):
 @pytest.mark.parametrize("key, value", [
     ("reply_timeout_s", 4), ("reply_timeout_s", 241), ("reply_timeout_s", "60"), ("reply_timeout_s", True),
     ("log_retention_days", 0), ("port", 80), ("owner_email", "nobody"), ("access_audience", 5),
+    ("show_steps", "true"), ("show_steps", 1),
 ])
 def test_an_out_of_bounds_setting_is_refused_not_clamped(key, value):
     with pytest.raises(switches.SwitchError) as caught:
@@ -54,6 +56,7 @@ def test_a_setting_saves_one_key_and_keeps_the_rest():
     out = switches.save_setting(ON, "reply_timeout_s", 120, saved.append)
     assert saved == [{**ON, "reply_timeout_s": 120}] and out["value"] == 120 and out["problems"] == []
     assert switches.edited(ON, "owner_email", "  someone@example.test ")["owner_email"] == "someone@example.test"
+    assert switches.edited(ON, "show_steps", True)["show_steps"] is True
     with pytest.raises(switches.SwitchError) as caught:
         switches.edited(ON, "enabled", True)
     assert caught.value.status == 404

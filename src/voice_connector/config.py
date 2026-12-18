@@ -42,6 +42,8 @@ class VoiceConnectorConfig:
     reply_timeout_s: int = REPLY_TIMEOUT_DEFAULT_S
     # How many days a call stays in the call log.
     log_retention_days: int = LOG_RETENTION_DEFAULT_DAYS
+    # Whether replies and waits also carry the session's status steps.
+    show_steps: bool = False
 
     @property
     def issuer(self) -> str:
@@ -106,4 +108,5 @@ def parse(block: object) -> VoiceConnectorConfig:
                                 REPLY_TIMEOUT_MAX_S, REPLY_TIMEOUT_DEFAULT_S),
         log_retention_days=bounded(block.get("log_retention_days"), LOG_RETENTION_MIN_DAYS,
                                    LOG_RETENTION_MAX_DAYS, LOG_RETENTION_DEFAULT_DAYS),
+        show_steps=block.get("show_steps") is True,
     )

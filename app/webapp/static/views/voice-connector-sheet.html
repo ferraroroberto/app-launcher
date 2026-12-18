@@ -40,6 +40,15 @@
           <div class="opt-group">
             <h3 class="opt-group-title">Setup</h3>
             <p class="opt-hint">Each field saves when you leave it, after the passkey. A running connector restarts with the change within seconds.</p>
+            <ul class="card-list tunnel-list">
+              <li class="tunnel-row">
+                <div class="tunnel-row-main">
+                  <div class="tunnel-row-title"><strong>Show intermediate steps</strong></div>
+                  <span class="muted small">While a session works, replies and waits also say what it is doing, the steps the Chat strip shows. A wait that runs out says how long it has been working instead of saying nothing.</span>
+                </div>
+                <div id="voiceConnectorShowSteps" class="tunnel-row-actions"></div>
+              </li>
+            </ul>
             <label class="stacked">
               <span>Wait for a reply (seconds)</span>
               <input id="voiceConnectorReplyTimeout" data-voice-setting="reply_timeout_s" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="voiceConnectorReplyTimeoutHelp">

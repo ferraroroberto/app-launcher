@@ -149,6 +149,10 @@ def _in_thread(fn: Callable[..., Dict[str, Any]], *args: Any) -> Callable[[], Aw
 
 
 _READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
+# Added to wait_for_reply's description when the owner switched steps on, so
+# the assistant knows a timed-out wait is progress to speak and to call again.
+_STEPS_NOTE = (" steps lists what it did meanwhile; if it is still working at the timeout, message says "
+               "for how long and its latest steps: speak that and wait again.")
 
 
 def _register_conversation_reads(server: MCPServer, call_log: CallLog, vendor: str, fetch: Fetch) -> None:
@@ -191,13 +195,16 @@ def build_vendor_server(
     vendor: str, call_log: CallLog, version: str, fetch: Fetch, post: Post,
     *, rate: Optional[RateLimit] = None, armed_path: Optional[Path] = None,
     reply_timeout_s: float = REPLY_TIMEOUT_DEFAULT_S,
+    show_steps: bool = False,
 ) -> MCPServer:
     """One vendor's MCP server: the probe's two tools, the read tools and the
     write tools. ``reply_timeout_s`` is how long a wait for a session's reply
-    lasts when the assistant names no timeout."""
+    lasts when the assistant names no timeout; ``show_steps`` makes that wait
+    report the session's status steps."""
     server = MCPServer(name="voice-connector", version=version, instructions=INSTRUCTIONS)
     ctx = WriteContext(vendor=vendor, call_log=call_log, fetch=fetch, post=post,
-                       rate=rate or RateLimit(), armed_path=armed_path, reply_timeout_s=reply_timeout_s)
+                       rate=rate or RateLimit(), armed_path=armed_path, reply_timeout_s=reply_timeout_s,
+                       show_steps=show_steps)
     register_session_writes(server, ctx)
     register_steer_writes(server, ctx)
     register_answer_writes(server, ctx)
@@ -233,12 +240,13 @@ def build_vendor_server(
             request={"session": session, "cursor": cursor})
 
     @server.tool(description=(f"Wait for a session to finish its turn, then give what it wrote; without "
-                              f"timeout_s it waits the owner's set time ({int(reply_timeout_s)} s)."),
+                              f"timeout_s it waits the owner's set time ({int(reply_timeout_s)} s)."
+                              + (_STEPS_NOTE if show_steps else "")),
                  annotations=_READ)
     async def wait_for_reply(session: str, ctx: Context, timeout_s: Optional[float] = None) -> Dict[str, Any]:
         async def body() -> Dict[str, Any]:
             return await reading.wait_for_reply(fetch, session, timeout_s, default_s=reply_timeout_s,
-                                                caller_gone=caller_gone(ctx))
+                                                steps=show_steps, caller_gone=caller_gone(ctx))
         return await _logged_read(call_log, vendor, "wait_for_reply", body,
                                   request={"session": session, "timeout_s": timeout_s})
 
@@ -356,7 +364,7 @@ def create_app(
     sub_apps = [
         build_vendor_server(
             vendor, call_log, version, fetch, post, rate=rate, armed_path=armed_path,
-            reply_timeout_s=cfg.reply_timeout_s,
+            reply_timeout_s=cfg.reply_timeout_s, show_steps=cfg.show_steps,
         ).streamable_http_app(
             streamable_http_path=f"/{vendor}/mcp",
             transport_security=security,

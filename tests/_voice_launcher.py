@@ -59,6 +59,8 @@ class Transcript:
         self.log_id = log_id
         self.entries: List[Dict[str, Any]] = []
         self.size = 0
+        # The route's ``activity``: the Chat strip's line for the turn in progress.
+        self.activity: Optional[Dict[str, Any]] = None
 
     def add(self, kind: str, text: str, **fields: Any) -> int:
         offset = self.size
@@ -69,15 +71,15 @@ class Transcript:
     def page(self, limit: int) -> Dict[str, Any]:
         return {"available": True, "source": "native", "reason": None, "log_id": self.log_id,
                 "entries": [dict(e) for e in self.entries], "next_cursor": None, "tail": self.size,
-                "size": self.size}
+                "size": self.size, "activity": self.activity}
 
     def tail(self, after: int) -> Dict[str, Any]:
         if after > self.size:
             return {"available": True, "log_id": self.log_id, "reset": True, "changed": True,
-                    "entries": [], "pending": [], "tail": after, "size": self.size}
+                    "entries": [], "pending": [], "tail": after, "size": self.size, "activity": self.activity}
         new = [dict(e) for e in self.entries if e["offset"] >= after]
         return {"available": True, "log_id": self.log_id, "reset": False, "changed": bool(new),
-                "entries": new, "pending": [], "tail": self.size, "size": self.size}
+                "entries": new, "pending": [], "tail": self.size, "size": self.size, "activity": self.activity}
 
 
 class FakeLauncher:
