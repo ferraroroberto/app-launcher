@@ -100,6 +100,31 @@ def caller_gone(mcp_ctx: Context) -> Callable[[], Awaitable[bool]]:
     return gone
 
 
+def step_reporter(mcp_ctx: Context, vendor: str, tool: str) -> Optional[reading.StepSink]:
+    """Push each new step of a wait as an MCP ``notifications/progress``, when
+    the caller asked for progress on this call; ``None`` when it did not.
+
+    The one signal a vendor's voice app gives that it can show progress is a
+    progress token on the call, so each call logs whether it carried one: that
+    is the probe (docs/voice-connector.md, "Intermediate steps"). The steps
+    stay in the answer either way, so a caller that ignores the pushes loses
+    nothing."""
+    try:
+        meta = mcp_ctx.request_context.meta
+        token = (meta.get("progress_token", meta.get("progressToken")) if isinstance(meta, dict)
+                 else getattr(meta, "progress_token", None))
+    except Exception:  # noqa: BLE001 - "cannot tell" reads as no token
+        token = None
+    logger.info(f"ℹ️ voice connector {vendor} {tool}: progress token {'sent' if token is not None else 'not sent'}")
+    if token is None:
+        return None
+
+    async def push(step: str, number: int) -> None:
+        await mcp_ctx.report_progress(number, message=step)
+
+    return push
+
+
 async def logged_write(
     ctx: WriteContext, tool: str, body: Callable[[], Dict[str, Any]], *, text_length: int = 0,
     request: Optional[Dict[str, Any]] = None,
@@ -201,9 +226,13 @@ async def _wait_for_the_reply(ctx: WriteContext, mcp_ctx: Context, result: Dict[
         return result
     try:
         reply = await reading.wait_after(ctx.fetch, target, start, ctx.reply_timeout_s,
-                                         steps=ctx.show_steps, caller_gone=caller_gone(mcp_ctx))
+                                         steps=ctx.show_steps, caller_gone=caller_gone(mcp_ctx),
+                                         on_step=step_reporter(mcp_ctx, ctx.vendor, "send_message"))
     except VoiceToolError as exc:
         return {**result, "reply": {"message": str(exc)}}
+    if reply.get("timed_out"):
+        # The send's own message is what the assistant speaks first, so it says what to do next.
+        result = {**result, "message": f"{result.get('message', '')} {steering.KEEP_LISTENING}".strip()}
     return {**result, "reply": steering.reply_part(reply, ctx.reply_timeout_s)}
 
 
@@ -212,7 +241,9 @@ def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
 
     @server.tool(description=("Send a message to a session, or to chief, under a tag saying it was spoken by "
                               "voice. Answers delivered, queued, unconfirmed or failed; never resend on your own. "
-                              "A delivered message waits for the session's reply and answers with it in reply."),
+                              "A delivered message waits for the session's reply and answers with it in reply; if reply says "
+                              "it is still working, tell the owner the progress and call wait_for_reply next, "
+                              "again and again until it finishes."),
                  annotations=_WRITE)
     async def send_message(session: str, text: str, mcp_ctx: Context) -> Dict[str, Any]:
         async def wait(result: Dict[str, Any]) -> Dict[str, Any]:

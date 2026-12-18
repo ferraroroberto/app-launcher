@@ -2,7 +2,8 @@
 typed, off-by-default config.
 
 Only the literal ``true`` switches anything on: a typo or a string ``"yes"``
-leaves the connector, or a vendor, off.
+leaves the connector, or a vendor, off. The one exception is ``show_steps``,
+on unless it is literally ``false``.
 """
 
 from __future__ import annotations
@@ -50,8 +51,9 @@ class VoiceConnectorConfig:
     reply_timeout_s: int = REPLY_TIMEOUT_DEFAULT_S
     # How many days a call stays in the call log.
     log_retention_days: int = LOG_RETENTION_DEFAULT_DAYS
-    # Whether replies and waits also carry the session's status steps.
-    show_steps: bool = False
+    # Whether replies and waits also carry the session's status steps. On unless
+    # the owner set it to false: a voice app only hears progress through them.
+    show_steps: bool = True
     # The app domains the owner switched on (``voice_connector.domains``); the
     # tray restarts the connector when this changes, as for every field here.
     domains: FrozenSet[str] = field(default_factory=frozenset)
@@ -125,7 +127,7 @@ def parse(block: object) -> VoiceConnectorConfig:
                                 REPLY_TIMEOUT_MAX_S, REPLY_TIMEOUT_DEFAULT_S),
         log_retention_days=bounded(block.get("log_retention_days"), LOG_RETENTION_MIN_DAYS,
                                    LOG_RETENTION_MAX_DAYS, LOG_RETENTION_DEFAULT_DAYS),
-        show_steps=block.get("show_steps") is True,
+        show_steps=block.get("show_steps") is not False,
         domains=frozenset(name for name, on in domain_flags.items()
                           if on is True and isinstance(name, str) and DOMAIN_NAME.match(name)),
         notify=frozenset(k for k in NOTIFY_KINDS if notify_flags.get(k) is True),

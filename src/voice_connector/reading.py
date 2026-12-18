@@ -13,6 +13,7 @@ from the Board's exchange route instead, marked ``incomplete``.
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
@@ -29,6 +30,11 @@ from src.voice_connector.config import REPLY_TIMEOUT_DEFAULT_S, REPLY_TIMEOUT_MA
 from src.voice_connector.launcher import Fetch
 from src.voice_connector.sessions import SESSIONS, Session, find, live_sessions
 from src.voice_connector.steps import StepLog
+
+logger = logging.getLogger(__name__)
+
+#: Told each new step of a wait (the step, then how many have been seen).
+StepSink = Callable[[str, int], Awaitable[None]]
 
 #: The most text one answer carries; past it ``truncated`` is set and the
 #: cursor points at what was left out.
@@ -193,6 +199,7 @@ async def wait_for_reply(
     default_s: float = REPLY_TIMEOUT_DEFAULT_S,
     steps: bool = False,
     caller_gone: Callable[[], Awaitable[bool]] = _never_gone,
+    on_step: Optional[StepSink] = None,
     sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> Dict[str, Any]:
@@ -202,7 +209,7 @@ async def wait_for_reply(
     s = await anyio.to_thread.run_sync(find, fetch, session)
     start = await anyio.to_thread.run_sync(start_cursor, fetch, s)
     return await wait_after(fetch, s, start, wait_seconds(timeout_s, default_s), steps=steps,
-                            caller_gone=caller_gone, sleep=sleep, clock=clock)
+                            caller_gone=caller_gone, on_step=on_step, sleep=sleep, clock=clock)
 
 
 async def wait_after(
@@ -213,6 +220,7 @@ async def wait_after(
     *,
     steps: bool = False,
     caller_gone: Callable[[], Awaitable[bool]] = _never_gone,
+    on_step: Optional[StepSink] = None,
     sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> Dict[str, Any]:
@@ -228,12 +236,14 @@ async def wait_after(
     reads the session's status step, and the answer carries ``steps``, the
     ones seen, in order and each once; a wait that times out on a session
     still working says so in ``progress`` and ``message`` instead of
-    answering with nothing.
+    answering with nothing. ``on_step`` is told each new step as it is seen,
+    so a caller that can push progress does not wait for the answer.
     """
     begun = clock()
     deadline = begun + timeout
     seen_working = False
     log = _step_log(s, start) if steps else None
+    told = 0
 
     def latest() -> Dict[str, Any]:
         return _since(fetch, s, start) if start else _newest(fetch, s)
@@ -241,6 +251,7 @@ async def wait_after(
     while True:
         if log is not None:
             await anyio.to_thread.run_sync(log.poll, fetch)
+            told = await _tell_new_steps(log, on_step, told)
         status = await anyio.to_thread.run_sync(_status, fetch, s)
         if status in card_status.TURN_ENDED:
             answer = await anyio.to_thread.run_sync(latest)
@@ -251,12 +262,27 @@ async def wait_after(
         if clock() >= deadline:
             answer = {**await anyio.to_thread.run_sync(latest), "timed_out": True, **_steps_part(log)}
             if log is not None and (seen_working or log.working):
-                answer["progress"] = answer["message"] = log.progress(clock() - begun)
+                answer["progress"] = log.progress(clock() - begun)
+                answer["message"] = f"{answer['progress']} Say this, then call wait_for_reply again to hear the next steps."
             return answer
         if await caller_gone():
             return {"session": s.short, "name": s.name, "text": "", "cursor": start, "timed_out": False,
                     "message": "The caller went away; stopped waiting."}
         await sleep(POLL_S)
+
+
+async def _tell_new_steps(log: StepLog, on_step: Optional[StepSink], told: int) -> int:
+    """Hand ``on_step`` the steps seen since the last poll; how many have been
+    handed over. The sink is extra, so a failing one never stops a wait."""
+    if on_step is None:
+        return told
+    for number, step in enumerate(log.steps[told:], start=told + 1):
+        try:
+            await on_step(step, number)
+        except Exception as exc:  # noqa: BLE001 - progress is extra and never ends a wait
+            logger.info(f"ℹ️ voice connector: a step was not pushed: {exc}")
+            break
+    return len(log.steps)
 
 
 def _step_log(s: Session, start: Optional[str]) -> StepLog:

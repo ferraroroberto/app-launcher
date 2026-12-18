@@ -284,9 +284,63 @@ def test_a_timed_out_wait_says_it_is_still_working(launcher, monkeypatch):
     t.activity = _working("Run the unit suite")
     answer = _steps_wait(launcher, timeout_s=3, steps=True, on_tick=lambda n: None)
     assert answer["timed_out"] is True and answer["text"] == "" and answer["steps"] == ["Run the unit suite"]
-    assert answer["message"] == answer["progress"]
     assert answer["progress"].startswith("Still working, ") and answer["progress"].endswith(
         " s in. Latest steps: Run the unit suite.")
+    assert answer["message"] == answer["progress"] + " Say this, then call wait_for_reply again to hear the next steps."
+
+
+def test_each_new_step_is_pushed_once_as_it_is_seen(launcher):
+    launcher.sessions[0]["board_status"] = "working"
+    t = launcher.transcripts[LANE_SID]
+    seen = ["Locate the resume route", "Thinking", "Running Bash", "Running Bash", "Edit the route"]
+    t.activity = _working(seen[0])
+    pushed = []
+
+    async def sink(step, number):
+        pushed.append((step, number))
+
+    def tick(n):
+        if n < len(seen):
+            t.activity = _working(seen[n])
+        else:
+            t.add("assistant", "All done")
+            t.activity = None
+            launcher.sessions[0]["board_status"] = "idle-finished"
+
+    clock = _Clock()
+
+    async def sleep(seconds):
+        clock.sleeps.append(seconds)
+        clock.now += seconds
+        tick(len(clock.sleeps))
+
+    async def main():
+        return await reading.wait_for_reply(launcher.get, "Lane", 30, steps=True, on_step=sink,
+                                            sleep=sleep, clock=clock)
+
+    answer = anyio.run(main)
+    assert pushed == [("Locate the resume route", 1), ("Running Bash", 2), ("Edit the route", 3)]
+    assert answer["steps"] == [step for step, _ in pushed]
+
+
+def test_a_sink_that_fails_never_stops_the_wait(launcher):
+    launcher.sessions[0]["board_status"] = "working"
+    launcher.transcripts[LANE_SID].activity = _working("Run the unit suite")
+
+    async def broken(step, number):
+        raise RuntimeError("stream closed")
+
+    clock = _Clock()
+
+    async def sleep(seconds):
+        clock.now += seconds
+
+    async def main():
+        return await reading.wait_for_reply(launcher.get, "Lane", 3, steps=True, on_step=broken,
+                                            sleep=sleep, clock=clock)
+
+    answer = anyio.run(main)
+    assert answer["timed_out"] is True and answer["steps"] == ["Run the unit suite"]
 
 
 
@@ -297,4 +351,4 @@ def test_progress_counts_from_the_turn_start_and_a_send_speaks_it():
         "Still working, 90 s in. Latest steps: Run the unit suite.")
     assert StepLog(LANE_SID).progress(7) == "Still working, 7 s in. No steps reported yet."
     part = steering.reply_part({"text": "", "timed_out": True, "steps": ["a"], "progress": "Still working, 9 s in."}, 50)
-    assert part["steps"] == ["a"] and part["message"].startswith("Still working, 9 s in. Wait for its reply again")
+    assert part["steps"] == ["a"] and part["message"] == "Still working, 9 s in. Call wait_for_reply again to hear the rest."
