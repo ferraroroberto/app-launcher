@@ -1337,9 +1337,9 @@ surfaces:
     title: Permission card
     root: data-surface
     reach:
-      - under the row of a Claude session you started, on the Board, while it is stopped on a permission prompt; never a chief lane, the chief or a channel session
+      - under the row of a Claude session you started, or of a channel session, on the Board, while it is stopped on a permission prompt; never a chief lane or the chief
     holds:
-      - the session's name with "permission", a Your session tag and how long ago
+      - the session's name with "permission", a Your session tag (Channel session on a channel session's card) and how long ago
       - the prompt's title, its body word for word in a monospace block, and its question
       - Allow once, Deny and Open session, and one line saying where the answer stands
     does:

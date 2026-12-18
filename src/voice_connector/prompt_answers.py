@@ -197,7 +197,7 @@ def _screen_reason(target: Session, body: Dict[str, Any], what: str) -> None:
         raise VoiceToolError(SESSIONS_UNREADABLE)
     if reason == "not_owner":
         detail = clip(body.get("detail") or "that session is not one of yours", 160)
-        raise VoiceToolError(f"The launcher refuses that: {detail}: only your own sessions are answered here. "
+        raise VoiceToolError(f"The launcher refuses that: {detail}: only your own sessions and channel sessions are answered here. "
                              "Nothing was sent.")
     if reason == "detached":
         raise VoiceToolError(f"{target.name} is detached, so the launcher cannot read its screen. Answer it at "

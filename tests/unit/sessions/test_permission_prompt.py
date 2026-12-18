@@ -236,14 +236,13 @@ def test_a_tap_types_one_digit_only_while_the_same_prompt_is_up(prompt_client):
 
 
 def test_only_the_owners_own_session_is_answered(prompt_client):
-    """A chief lane, the chief, a channel session, or an unreadable chief
-    registry: no prompt is served and nothing is typed."""
+    """A chief lane, the chief, or an unreadable chief registry: no prompt is
+    served and nothing is typed."""
     client, session, show, typed, managed = prompt_client
     show()
     for live, ids in (
         (_host_session(), {"s1"}),
         (_host_session(label="chief"), set()),
-        (_host_session(label="telegram:house"), set()),
         (_host_session(), None),
     ):
         session.list_sessions.return_value = [live]
@@ -252,6 +251,19 @@ def test_only_the_owners_own_session_is_answered(prompt_client):
         assert body["showing"] is False and body["reason"] == "not_owner", live
         assert _post(client).status_code == 403
     assert typed == []
+
+
+@pytest.mark.parametrize("ids", [set(), None])
+def test_a_channel_sessions_prompt_is_served_and_answered(prompt_client, ids):
+    """A channel session is answered like the owner's own, even when the
+    chief's registry can't be read: its label says what it is."""
+    client, session, show, typed, managed = prompt_client
+    show()
+    session.list_sessions.return_value = [_host_session(label="telegram:house")]
+    managed["ids"] = ids
+    assert _get(client).json()["showing"] is True
+    assert _post(client).status_code == 200
+    assert typed == [("s1", [("1", False)])]
 
 
 def test_a_detached_session_is_refused_with_the_reason(prompt_client):
@@ -317,7 +329,8 @@ def test_a_detached_session_gets_no_permission_card(tmp_path: Path, prompt_scree
     ({"session_id": "a"}, None, False),
     ({"session_id": "a", "label": "chief"}, set(), False),
     ({"session_id": "a", "kind": "pty", "name": "chief"}, set(), False),
-    ({"session_id": "a", "label": "telegram:house"}, set(), False),
+    ({"session_id": "a", "label": "telegram:house"}, set(), True),
+    ({"session_id": "a", "label": "telegram:house"}, None, True),
 ])
 def test_only_the_owners_own_sessions_keep_the_card(card, managed, keeps):
     cards = [{**card, "status": "awaiting-decision", "decision": "permission"},

@@ -437,7 +437,7 @@ def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
             ctx, "answer_plan", prompt_answers.plan_hold(ctx.fetch, session, option, feedback)),
             text_length=len(feedback or ""), request={"session": session, "option": option, "feedback": feedback})
 
-    @server.tool(description=("Answer a permission prompt on one of the owner's own sessions: answer is "
+    @server.tool(description=("Answer a permission prompt on one of the owner's own sessions or a Telegram channel session: answer is "
                               "allow (once) or deny. " + readback),
                  annotations=_HELD)
     async def answer_permission(session: str, answer: str) -> Dict[str, Any]:

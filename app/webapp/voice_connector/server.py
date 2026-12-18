@@ -328,7 +328,8 @@ def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, f
     """The read tools over running sessions: the list, a reply, a wait for
     one, what waits on the owner and the chief's plan."""
 
-    @server.tool(description="List the running coding sessions with a short id, name, status and what each is doing.",
+    @server.tool(description=("List the running sessions with a short id, name, status and what each is doing; a Telegram "
+                              "channel session carries its channel profile and is never a coding session."),
                  annotations=_READ)
     async def list_sessions() -> Dict[str, Any]:
         return await _logged_read(call_log, vendor, "list_sessions", _in_thread(sessions.list_sessions, fetch))
