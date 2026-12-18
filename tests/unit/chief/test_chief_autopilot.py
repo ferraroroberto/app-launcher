@@ -59,7 +59,7 @@ ADMISSION_DEFAULTS = {name: spec.default for name, spec in CHIEF_ADMISSION.items
 def _cfg(tmp_path: Path, mode="on", **kw) -> SimpleNamespace:
     base = dict(chief_autopilot=mode, chief_inbox_dir=str(tmp_path / "inbox"),
                 chief_plan_file=str(tmp_path / "plan.json"), fleet_config_dir=str(tmp_path / "fleet"),
-                chief_fallback_minutes=30, **ADMISSION_DEFAULTS)
+                chief_managed_file=str(tmp_path / "managed.json"), chief_fallback_minutes=30, **ADMISSION_DEFAULTS)
     return SimpleNamespace(**{**base, **kw})
 
 
