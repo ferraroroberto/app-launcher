@@ -1,8 +1,9 @@
 """What Settings › Security › Voice connector shows, switches and edits.
 
-The switches are the ``enabled`` flag, the per-vendor flags and the
+The switches are the ``enabled`` flag, the per-vendor flags, the
 per-app-domain flags (``domains``, one per app that publishes a capability
-manifest, :mod:`.app_capabilities`) of the
+manifest, :mod:`.app_capabilities`) and the proactive update kinds
+(``notify``, :mod:`.notices`) of the
 ``voice_connector`` block in ``config/webapp_config.json``; the setup fields
 (:data:`FIELDS`) are the block's other keys. The tray follows that block
 (``app/tray/voice_connector.py``), so a switch or an edit is a config write,
@@ -26,7 +27,7 @@ import yaml
 from src.voice_connector import config as vc_config
 from src.voice_connector.app_capabilities import Domain, discover_fleet
 from src.voice_connector.call_log import CallLog, summary
-from src.voice_connector.config import VENDORS, VoiceConnectorConfig, parse
+from src.voice_connector.config import NOTIFY_KINDS, VENDORS, VoiceConnectorConfig, parse
 
 logger = logging.getLogger(__name__)
 
@@ -37,6 +38,14 @@ VENDOR_LABELS = {"claude": "Claude", "grok": "Grok", "chatgpt": "ChatGPT", "gemi
 MASTER = "master"
 #: A domain switch's target is this prefix and the domain name: ``domain:home``.
 DOMAIN_PREFIX = "domain:"
+#: A proactive update kind's switch target: ``notify:turn_ended``.
+NOTIFY_PREFIX = "notify:"
+#: How Settings names each update kind.
+NOTIFY_LABELS = {
+    "turn_ended": "A session finished",
+    "message": "A question or owner check for you",
+    "action": "A lane waits for your yes",
+}
 #: Calls shown under the switches.
 RECENT_CALLS = 20
 #: How long a master switch waits for the listener to follow: the tray reads
@@ -155,6 +164,8 @@ def describe(
             {"id": d.name, "summary": d.summary, "app": d.repo, "on": d.name in cfg.domains}
             for d in declared
         ],
+        # The update kinds a voice session hears about before it asks.
+        "notify": [{"id": kind, "label": NOTIFY_LABELS[kind], "on": kind in cfg.notify} for kind in NOTIFY_KINDS],
         # The text of each exchange stays in the file on this PC.
         "calls": [summary(c) for c in calls] if calls is not None else None,
         "calls_readable": calls is not None,
@@ -177,6 +188,13 @@ def switched(block: Any, target: str, on: bool) -> Dict[str, Any]:
     patched = dict(block) if isinstance(block, dict) else {}
     if target == MASTER:
         patched["enabled"] = on
+        return patched
+    if target.startswith(NOTIFY_PREFIX):
+        kind = target[len(NOTIFY_PREFIX):]
+        if kind not in NOTIFY_KINDS:
+            raise SwitchError(404, f"no voice connector switch {target!r}")
+        flags = patched.get("notify")
+        patched["notify"] = {**(flags if isinstance(flags, dict) else {}), kind: on}
         return patched
     if target.startswith(DOMAIN_PREFIX):
         name = target[len(DOMAIN_PREFIX):]
@@ -257,7 +275,7 @@ def apply(
     wait: Optional[Callable[[Dict[str, Any]], bool]] = None,
 ) -> Dict[str, Any]:
     """Move one switch, save it, and for the master switch wait for the
-    listener to follow. ``confirmed`` is ``None`` for a vendor or domain switch: the
+    listener to follow. ``confirmed`` is ``None`` for a vendor, domain or update switch: the
     connector restarts on its own beat and the sheet's next read shows it."""
     patched = switched(block, target, on)
     save(patched)

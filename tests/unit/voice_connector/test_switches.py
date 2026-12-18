@@ -137,6 +137,17 @@ def test_a_domain_switch_writes_only_that_domain_and_lists_declared_apps(tmp_pat
     assert state["domains"] == [{"id": "home", "summary": "Home devices.", "app": "home-app", "on": True}]
 
 
+def test_an_update_switch_writes_only_that_kind_and_every_kind_reads_off_by_default(tmp_path):
+    block = {"enabled": True, "notify": {"message": True}}
+    patched = switches.switched(block, "notify:turn_ended", True)
+    assert patched["notify"] == {"message": True, "turn_ended": True} and block["notify"] == {"message": True}
+    with pytest.raises(switches.SwitchError):
+        switches.switched(block, "notify:steps", True)
+    state = switches.describe({}, call_log=CallLog(tmp_path / "x.log"), probe=lambda port: None,
+                              host=lambda port: None, discover=lambda: [])
+    assert [(n["id"], n["on"]) for n in state["notify"]] == [("turn_ended", False), ("message", False), ("action", False)]
+
+
 @pytest.mark.parametrize("address, masked", [
     ("owner@example.test", "o***@example.test"),
     ("", ""),

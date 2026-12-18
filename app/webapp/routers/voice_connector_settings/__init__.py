@@ -2,7 +2,7 @@
 and recent calls.
 
     GET  /api/voice-connector         {enabled, state, problems, vendors: [...], calls, calls_readable, armed}
-    POST /api/voice-connector/switch  {target: "master" | <vendor>, on: bool} -> {target, on, confirmed, problems}
+    POST /api/voice-connector/switch  {target: "master" | <vendor> | "domain:<name>" | "notify:<kind>", on: bool} -> {target, on, confirmed, problems}
     POST /api/voice-connector/arm     -> {armed, seconds_left, armed_until}
     POST /api/voice-connector/disarm  -> {armed, seconds_left, armed_until}
     POST /api/voice-connector/settings {key, value} -> {key, value, problems}

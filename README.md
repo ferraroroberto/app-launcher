@@ -333,7 +333,7 @@ The gate also runs a static ratchet (new duplicate blocks and unused imports fai
 | [docs/documents.md](docs/documents.md) | Settings › Documents: the fleet's repo documents, grouped in sections, rendered live, Mermaid included |
 | [docs/remote-power-guard.md](docs/remote-power-guard.md) | Settings › Hide shut down remotely: no power options over Remote Desktop |
 | [docs/lid-keep-awake.md](docs/lid-keep-awake.md) | Settings › Awake with lid closed: the power plan's lid close action |
-| [docs/voice-connector.md](docs/voice-connector.md) | The voice connector: an MCP server a vendor's voice mode calls to list, read and, while armed, steer sessions and Life OS conversations, answer what waits on the owner and run sibling apps' published actions, behind Cloudflare Access, off by default |
+| [docs/voice-connector.md](docs/voice-connector.md) | The voice connector: an MCP server a vendor's voice mode calls to list, read and, while armed, steer sessions and Life OS conversations, answer what waits on the owner and run sibling apps' published actions and, opt-in per kind, tell the owner what finished or waits before being asked, behind Cloudflare Access, off by default |
 | [docs/prevent-lock.md](docs/prevent-lock.md) | Settings › Prevent lock: a 1 px pointer nudge and a keep-awake request |
 | [docs/install.md](docs/install.md) | Install, update, migrate, uninstall |
 | [docs/start-here.md](docs/start-here.md) | Install and first run as numbered steps, with an agent block |
