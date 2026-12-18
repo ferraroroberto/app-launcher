@@ -282,6 +282,9 @@ export async function fetchConfig(shouldApply) {
   if (els.chiefWeeklyProposalsToggle) {
     setSwitch(els.chiefWeeklyProposalsToggle, body.chief_weekly_proposals === true);
   }
+  if (els.chiefVoiceBatchConfirmToggle) {
+    setSwitch(els.chiefVoiceBatchConfirmToggle, body.chief_voice_batch_confirm !== false);
+  }
   renderChiefTriggers(body);
   if (els.grokbotEnabledToggle) {
     setSwitch(els.grokbotEnabledToggle, body.grokbot_enabled !== false);

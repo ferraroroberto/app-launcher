@@ -9,6 +9,11 @@ Every write passes the same gate, in this order, before its body runs:
    write. ``stop_session``, a ``yolo`` dispatch and the four answer tools
    only hold the action; a second call, ``confirm_action``, carries it out.
    An app domain's write (:mod:`.domain_tools`) is held the same way.
+   ``confirm_all`` carries out every held routine owner-check answer at
+   once while batching is on (:mod:`src.voice_connector.batching`).
+
+``turn_off_batching`` is the one write outside the gate: it only takes power
+away, so the owner can always reach it, armed or not.
 
 Each call is one line in the call log with its action, verdict, arguments and
 answer. A delivered ``send_message`` then waits for the session's reply, up
@@ -21,7 +26,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Dict, Mapping, Optional
+from typing import Any, Awaitable, Callable, Dict, List, Mapping, Optional
 
 import anyio
 from mcp.server.mcpserver import Context, MCPServer
@@ -30,6 +35,7 @@ from mcp.types import ToolAnnotations
 
 from src.voice_connector import (
     armed,
+    batching,
     board_writes,
     chief_answers,
     domains,
@@ -76,6 +82,8 @@ class WriteContext:
     show_steps: bool = False
     # The app domains switched on, by name: their tools and their held writes.
     domains: Mapping[str, DomainSource] = field(default_factory=dict)
+    # Settings > Chief > Batch confirm by voice, read live on every call.
+    batching_on: Callable[[], bool] = batching.enabled
 
     def gate(self) -> None:
         if armed.seconds_left(self.armed_path) <= 0:
@@ -129,18 +137,21 @@ async def logged_write(
     ctx: WriteContext, tool: str, body: Callable[[], Dict[str, Any]], *, text_length: int = 0,
     request: Optional[Dict[str, Any]] = None,
     then: Optional[Callable[[Dict[str, Any]], Awaitable[Dict[str, Any]]]] = None,
+    gated: bool = True,
 ) -> Dict[str, Any]:
     """Gate one write, run it off the event loop, and log it with its
     arguments (``request``) and its answer. A body's answer may carry
     ``verdict`` and ``action`` for the log; both are taken out of what the
     voice model hears. ``then`` extends a successful answer before it is
-    logged, as a send's wait for the reply does."""
+    logged, as a send's wait for the reply does. ``gated=False`` skips the
+    armed window and the rate limit, for a write that only takes power away."""
     started = time.perf_counter()
     verdict, session, action = "error", "", tool
     response: Any = None
 
     def run() -> Dict[str, Any]:
-        ctx.gate()
+        if gated:
+            ctx.gate()
         return body()
 
     try:
@@ -179,13 +190,17 @@ async def logged_write(
 
 
 def _held(ctx: WriteContext, tool: str, arguments: Dict[str, Any], summary: str, session: str = "") -> Dict[str, Any]:
-    return {**ctx.readback.hold(ctx.vendor, tool, arguments, summary, session=session),
+    together = batching.batchable(tool, arguments) and ctx.batching_on()
+    return {**ctx.readback.hold(ctx.vendor, tool, arguments, summary, session=session, batchable=together),
             "session": session, "verdict": "held"}
 
 
 def _confirmed(ctx: WriteContext, confirm_id: str) -> Dict[str, Any]:
     """Carry out one held action, once."""
-    held = ctx.readback.take(ctx.vendor, confirm_id)
+    return _carry_out(ctx, ctx.readback.take(ctx.vendor, confirm_id))
+
+
+def _carry_out(ctx: WriteContext, held: Any) -> Dict[str, Any]:
     args = held.arguments
     if held.tool == "stop_session":
         result = steering.stop_session(ctx.post, args["session_id"], args["short"], args["name"])
@@ -199,6 +214,41 @@ def _confirmed(ctx: WriteContext, confirm_id: str) -> Dict[str, Any]:
     else:  # pragma: no cover - hold() is only ever called with the tools above
         raise VoiceToolError("That confirmation cannot be carried out.")
     return {**result, "action": held.tool}
+
+
+def _confirm_batch(ctx: WriteContext) -> Dict[str, Any]:
+    """Carry out every routine answer this vendor holds, each once, each read
+    again before it is sent; one that fails does not stop the rest. Each is
+    its own call-log line, with the answer tool as its action."""
+    if not ctx.batching_on():
+        raise VoiceToolError(batching.IS_OFF)
+    taken = ctx.readback.take_batch(ctx.vendor)
+    if not taken:
+        raise VoiceToolError("No answer is waiting to be confirmed together, so nothing was done.")
+    items: List[Dict[str, Any]] = []
+    for confirm_id, held in taken:
+        started = time.perf_counter()
+        try:
+            result = _carry_out(ctx, held)
+            verdict, message = str(result.get("verdict") or "ok"), str(result.get("message") or "")
+        except VoiceToolError as exc:
+            verdict, message = "refused", str(exc)
+        except Exception as exc:  # noqa: BLE001 - one failed answer must not stop the batch
+            logger.warning(f"⚠️ voice connector {ctx.vendor} confirm_all: {held.tool} failed: {exc}")
+            verdict, message = "error", "That one failed, so it was not sent."
+        ctx.call_log.record(vendor=ctx.vendor, tool="confirm_all", verdict=verdict,
+                            duration_ms=(time.perf_counter() - started) * 1000, session=held.session,
+                            action=held.tool, request={"confirm_id": confirm_id}, response=message)
+        items.append({"summary": held.summary, "done": verdict not in ("refused", "error"), "message": message})
+    done = sum(1 for item in items if item["done"])
+    parts = [f"Carried out {done} of {len(items)} answers together."]
+    parts += [f"Not sent: {item['summary']} {item['message']}" for item in items if not item["done"]]
+    still = [h.summary for h in ctx.readback.waiting(ctx.vendor)]
+    if still:
+        parts.append(f"Still waiting for their own confirm: {' '.join(still)}")
+    logger.info(f"ℹ️ voice connector {ctx.vendor} confirm_all: {done} of {len(items)} carried out")
+    return {"items": items, "still_waiting": still, "message": " ".join(parts),
+            "verdict": "ok" if done == len(items) else "partial", "action": f"confirm_all:{len(items)}"}
 
 
 # What confirm_action runs for each answer tool's held answer.
@@ -337,6 +387,24 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
     async def confirm_action(confirm_id: str) -> Dict[str, Any]:
         return await logged_write(ctx, "confirm_action", lambda: _confirmed(ctx, confirm_id),
                                   request={"confirm_id": confirm_id})
+
+
+def register_batch_writes(server: MCPServer, ctx: WriteContext) -> None:
+    """``confirm_all`` and ``turn_off_batching``, the same on every vendor path."""
+
+    @server.tool(description=("Carry out, together, every routine owner-check answer (Validated, Done or "
+                              "Pending) held for read-back, after the owner heard them read back as one list "
+                              "and said confirm. Anything else still needs confirm_action with its own id."),
+                 annotations=_HELD)
+    async def confirm_all() -> Dict[str, Any]:
+        return await logged_write(ctx, "confirm_all", lambda: _confirm_batch(ctx), request={})
+
+    @server.tool(description=("Turn batch confirm off at once, when the owner asks to stop confirming answers "
+                              "together. It cannot turn batching on; the owner does that in Settings."),
+                 annotations=_WRITE)
+    async def turn_off_batching() -> Dict[str, Any]:
+        return await logged_write(ctx, "turn_off_batching", lambda: batching.turn_off(ctx.post),
+                                  request={}, gated=False)
 
 
 def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:

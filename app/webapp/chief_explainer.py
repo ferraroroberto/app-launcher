@@ -15,6 +15,7 @@ from app.webapp.routers import board_chief
 from src.board import transcript
 from src.chief import fleet_constants
 from src.chief import pointer as chief_pointer
+from src.voice_connector.settings_map import voice_settings
 from src.webapp_config import MAX_CHIEF_WORKER_CAP, MIN_CHIEF_WORKER_CAP, WebappConfig
 
 #: The loop, left to right: ``(id, label, one sentence)``.
@@ -154,6 +155,7 @@ def explainer_payload(cfg: WebappConfig) -> Dict[str, Any]:
     return {
         "steps": [{"id": key, "label": label, "text": text} for key, label, text in STEPS],
         "now": right_now(cfg),
+        "voice": voice_settings(cfg),
         "asks": list(ASKS),
         "never": list(NEVER),
         "rules": fixed_rules(cfg.fleet_config_dir),

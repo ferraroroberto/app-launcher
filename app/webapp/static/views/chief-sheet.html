@@ -97,6 +97,11 @@
           </div>
           <p id="chiefWeeklyProposalsHelp" class="field-help">Lets the chief draft its weekly proposals without being asked. Off, it proposes nothing until you ask.</p>
           <div class="row">
+            <span>Batch confirm by voice</span>
+            <button data-track="chief.voice-batch-confirm" type="button" id="chiefVoiceBatchConfirmToggle" class="toggle" role="switch" aria-checked="true" aria-label="Batch confirm by voice" aria-describedby="chiefVoiceBatchConfirmHelp" title="Confirm routine owner-check answers together by voice"><span class="knob"></span><span class="toggle-label">ON</span></button>
+          </div>
+          <p id="chiefVoiceBatchConfirmHelp" class="field-help">Through the voice connector, owner checks answered Validated, Done or Pending are read back as one list, and one "confirm" sends them all. A stop, a yolo dispatch, a permission answer, a home or other app action, a chief question and a Problem, Pause or Close answer are still read back and confirmed one by one. Off takes effect on the next voice call; saying "turn batching off" turns it off too.</p>
+          <div class="row">
             <span>Grok Bot</span>
             <button data-track="chief.grokbot-enabled" type="button" id="grokbotEnabledToggle" class="toggle" role="switch" aria-checked="true" aria-label="Grok Bot" aria-describedby="grokbotEnabledHelp" title="Turn the Grok Bot ensure Job and relay on or off"><span class="knob"></span><span class="toggle-label">ON</span></button>
           </div>
@@ -183,6 +188,9 @@
             <p id="chiefLoopDetail" class="opt-hint" aria-live="polite" hidden></p>
             <h4 id="chiefNowTitle" class="chief-explainer-title">Right now</h4>
             <ul id="chiefNow" class="chief-now" aria-labelledby="chiefNowTitle"></ul>
+            <h4 id="chiefVoiceTitle" class="chief-explainer-title">Voice settings</h4>
+            <p class="opt-hint">Every setting the voice connector and batch confirm read, with its value now and where it is set.</p>
+            <ul id="chiefVoice" class="channel-steps" aria-labelledby="chiefVoiceTitle"></ul>
             <h4 id="chiefAsksTitle" class="chief-explainer-title">Asks you when</h4>
             <ul id="chiefAsks" class="channel-steps" aria-labelledby="chiefAsksTitle"></ul>
             <h4 id="chiefNeverTitle" class="chief-explainer-title">Never does</h4>

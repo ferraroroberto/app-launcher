@@ -42,12 +42,14 @@ from app.webapp.voice_connector.write_tools import (
     WriteContext,
     caller_gone,
     register_answer_writes,
+    register_batch_writes,
     register_session_writes,
     register_steer_writes,
     step_reporter,
 )
 from src.voice_connector import (
     armed,
+    batching,
     life_os,
     notices,
     reading,
@@ -83,7 +85,9 @@ INSTRUCTIONS = (
     "not confirmed; say so instead. A tool call answers once, so when a reply says the session "
     "is still working, tell the owner what it says and call wait_for_reply again; do not go "
     "quiet. When a tool returns a confirm id, read its summary back and call confirm_action "
-    "only after the owner says yes. Answer briefly and in plain speech."
+    "only after the owner says yes. Routine owner-check answers may be read back as one list and "
+    "carried out together with confirm_all when the owner says confirm; if the owner asks to stop "
+    "that, call turn_off_batching. Answer briefly and in plain speech."
 )
 # Added while the owner switched proactive updates on: the one delivery every
 # vendor's voice mode takes, since none is known to speak a server push.
@@ -316,6 +320,7 @@ def build_vendor_server(
     show_steps: bool = False,
     domains: Optional[Mapping[str, DomainSource]] = None,
     notice_queue: Optional[NoticeQueue] = None,
+    batching_on: Optional[Callable[[], bool]] = None,
 ) -> MCPServer:
     """One vendor's MCP server: the probe's two tools, the read tools, the
     write tools and a list and run tool per switched-on app domain.
@@ -323,18 +328,21 @@ def build_vendor_server(
     assistant names no timeout; ``show_steps`` makes that wait report the
     session's status steps; ``notice_queue``, given while a proactive update
     kind is switched on, adds ``get_updates`` and hands its notices over on
-    every answered call."""
+    every answered call. ``batching_on`` reads the batch confirm switch
+    (tests pass their own; the default reads the config file each call)."""
     domains = dict(domains or {})
     server = NoticingServer(
         name="voice-connector", version=version, vendor=vendor, notice_queue=notice_queue,
         instructions=INSTRUCTIONS + domain_tools.instructions(domains) + (NOTICES_NOTE if notice_queue else ""))
     ctx = WriteContext(vendor=vendor, call_log=call_log, fetch=fetch, post=post,
                        rate=rate or RateLimit(), armed_path=armed_path, reply_timeout_s=reply_timeout_s,
-                       show_steps=show_steps, domains=domains)
+                       show_steps=show_steps, domains=domains,
+                       batching_on=batching_on or batching.enabled)
     domain_tools.register_domain_tools(server, ctx, _logged_read)
     register_session_writes(server, ctx)
     register_steer_writes(server, ctx)
     register_answer_writes(server, ctx)
+    register_batch_writes(server, ctx)
     _register_conversation_reads(server, call_log, vendor, fetch)
 
     @server.tool(
@@ -447,6 +455,7 @@ def create_app(
     domains: Optional[Mapping[str, DomainSource]] = None,
     notice_queue: Optional[NoticeQueue] = None,
     watch: bool = True,
+    batching_on: Optional[Callable[[], bool]] = None,
 ) -> ASGIApp:
     """The gated ASGI app serving one MCP endpoint per switched-on vendor.
     ``fetch`` and ``post`` are how the tools reach the launcher
@@ -471,7 +480,7 @@ def create_app(
         build_vendor_server(
             vendor, call_log, version, fetch, post, rate=rate, armed_path=armed_path,
             reply_timeout_s=cfg.reply_timeout_s, show_steps=cfg.show_steps, domains=domains,
-            notice_queue=notice_queue,
+            notice_queue=notice_queue, batching_on=batching_on,
         ).streamable_http_app(
             streamable_http_path=f"/{vendor}/mcp",
             transport_security=security,

@@ -113,3 +113,19 @@ def test_a_read_from_this_pc_gets_the_identity(webapp_client, _bypass_gate, monk
     assert body["settings_masked"] is False
     assert body["settings"]["access_audience"] == "aud-tag-1234"
     assert body["settings"]["owner_email"] == "owner@example.test"
+
+
+def test_batching_turns_off_by_the_quick_route_and_on_only_in_settings(webapp_client) -> None:
+    """The quick off needs no passkey and only turns batching off; the Chief
+    sheet's switch turns it back on, and the voice list shows each value."""
+    from src.webapp_config import load_webapp_config
+    client, app, overrides = webapp_client
+    assert terminal_guard_level("/api/voice-connector/batching-off") is None
+    assert client.get("/api/config").json()["chief_voice_batch_confirm"] is True
+    assert client.post("/api/voice-connector/batching-off").json() == {"on": False}
+    assert load_webapp_config(overrides["tmp_webapp_cfg_path"]).chief_voice_batch_confirm is False
+    voice = {i["key"]: i for i in client.get("/api/config/chief-explainer").json()["voice"]}
+    assert voice["chief_voice_batch_confirm"]["text"].endswith("off")
+    assert client.post("/api/config", json={"chief_voice_batch_confirm": True}).status_code == 200
+    assert app.state.webapp_config.chief_voice_batch_confirm is True
+    assert client.post("/api/config", json={"chief_voice_batch_confirm": "false"}).status_code == 400

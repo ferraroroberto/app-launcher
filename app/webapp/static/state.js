@@ -617,6 +617,7 @@ export const els = {
   chiefJobSelfHealToggle: document.getElementById('chiefJobSelfHealToggle'),
   chiefAutopilotSelect: document.getElementById('chiefAutopilotSelect'),
   chiefWeeklyProposalsToggle: document.getElementById('chiefWeeklyProposalsToggle'),
+  chiefVoiceBatchConfirmToggle: document.getElementById('chiefVoiceBatchConfirmToggle'),
   chiefTriggerLabelToggle: document.getElementById('chiefTriggerLabelToggle'),
   chiefTriggerLabelName: document.getElementById('chiefTriggerLabelName'),
   chiefTriggerCiToggle: document.getElementById('chiefTriggerCiToggle'),
