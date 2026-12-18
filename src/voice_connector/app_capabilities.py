@@ -35,6 +35,7 @@ import requests
 from src.clients._loopback_http import pooled_request
 from src.fleet_root import FleetRootError, fleet_root
 from src.voice_connector.config import DOMAIN_NAME
+from src.voice_connector.launcher import error_detail
 
 logger = logging.getLogger(__name__)
 
@@ -243,14 +244,6 @@ def parse_manifest(body: Any, domain: str) -> Manifest:
 
 # --------------------------------------------------------------------- client
 
-def _detail(resp: requests.Response) -> str:
-    try:
-        body = resp.json()
-        return str(body.get("detail") or "") if isinstance(body, dict) else ""
-    except ValueError:
-        return ""
-
-
 class AppClient:
     """Calls to one app on ``127.0.0.1:<port>``. The app may serve HTTPS
     (a remote-access certificate) or plain HTTP; the first call finds out
@@ -288,7 +281,7 @@ class AppClient:
         except requests.RequestException as exc:
             raise AppUnreachable(exc.__class__.__name__) from exc
         if resp.status_code >= 400:
-            raise AppError(resp.status_code, _detail(resp) or f"HTTP {resp.status_code}")
+            raise AppError(resp.status_code, error_detail(resp) or f"HTTP {resp.status_code}")
         if len(resp.content) > MAX_MANIFEST_BYTES:
             raise AppError(resp.status_code, f"the manifest is larger than {MAX_MANIFEST_BYTES // 1024} KB")
         try:
@@ -317,7 +310,7 @@ class AppClient:
                 raise AppUnreachable(exc.__class__.__name__) from exc
             raise AppOutcomeUnknown(exc.__class__.__name__) from exc
         if resp.status_code >= 400:
-            raise AppError(resp.status_code, _detail(resp) or f"HTTP {resp.status_code}")
+            raise AppError(resp.status_code, error_detail(resp) or f"HTTP {resp.status_code}")
         try:
             body = resp.json()
         except ValueError:
