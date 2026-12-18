@@ -60,10 +60,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.ask_user_question import Keystroke
-from src.session_view.transcript_locate import (
-    _claude_declared_titles,
-    _claude_project_folders,
-)
+from src.session_view.claude_folders import claude_project_folders_all_spellings
+from src.session_view.transcript_locate import _claude_declared_titles
 
 # "Resume session", or "Resume session (3 of 50)" on a list long enough to
 # scroll.
@@ -259,35 +257,42 @@ def list_sessions(project_dir: str) -> Optional[List[Dict[str, Any]]]:
     Top-level ``*.jsonl`` only (a subagent's transcript lives in a subfolder),
     minus print-mode ones and those with no user turn. The title is the
     newest custom title, else the newest AI title, else the first prompt.
+    Conversations Claude filed under another spelling of the same directory
+    (a mirrored drive, a junction) are listed too: ``/resume`` offers them
+    from this project's cwd.
     """
-    folders = _claude_project_folders(project_dir) if project_dir else None
+    folders = claude_project_folders_all_spellings(project_dir) if project_dir else None
     if folders is None:
         return None
-    found: List[Dict[str, Any]] = []
+    candidates: Dict[str, Tuple[float, Path]] = {}
     for folder in folders:
         try:
             paths = [p for p in folder.glob("*.jsonl") if p.is_file()]
         except OSError:
             continue
         for path in paths:
-            if not _SESSION_ID_RE.match(path.stem):
+            if not _SESSION_ID_RE.match(path.stem) or path.stem in candidates:
                 continue
-            head = _first_prompt(path)
-            if head is None or head["entrypoint"] == PRINT_MODE_ENTRYPOINT:
-                continue
-            custom, ai = _claude_declared_titles(path)
             try:
-                mtime = path.stat().st_mtime
+                candidates[path.stem] = (path.stat().st_mtime, path)
             except OSError:
                 continue
-            found.append({
-                "id": path.stem,
-                "title": _one_line(custom or ai or head["prompt"]),
-                "updated_at": datetime.fromtimestamp(mtime, timezone.utc).isoformat(),
-                "_mtime": mtime,
-            })
-    found.sort(key=lambda s: s["_mtime"], reverse=True)
-    return [{k: v for k, v in s.items() if k != "_mtime"} for s in found[:LIST_CAP]]
+    # Newest first, stopping once the list is full: a project with years of
+    # conversations (two spellings' worth) must not read every transcript.
+    found: List[Dict[str, Any]] = []
+    for mtime, path in sorted(candidates.values(), key=lambda c: c[0], reverse=True):
+        if len(found) >= LIST_CAP:
+            break
+        head = _first_prompt(path)
+        if head is None or head["entrypoint"] == PRINT_MODE_ENTRYPOINT:
+            continue
+        custom, ai = _claude_declared_titles(path)
+        found.append({
+            "id": path.stem,
+            "title": _one_line(custom or ai or head["prompt"]),
+            "updated_at": datetime.fromtimestamp(mtime, timezone.utc).isoformat(),
+        })
+    return found
 
 
 def pick_session(sessions: Optional[List[Dict[str, Any]]], session_id: Any) -> Dict[str, Any]:
