@@ -1,6 +1,7 @@
 """Settings > Security > Voice connector: the master switch, one switch and
 address per assistant, the setup fields and the recent calls; switching on and
-off; arming and disarming the window in which it may act; editing a setting.
+off; arming and disarming the window in which it may act; editing a setting;
+the Memory group's notes, added and deleted.
 
 Hermetic: every ``/api/voice-connector`` route is answered by the mock, so no
 config or armed window is written and no port is probed. It measures that each assistant's row
@@ -99,6 +100,7 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
         _json(route, {"key": body["key"], "value": body["value"], "problems": []})
 
     page.route(re.compile(r".*/api/voice-connector/settings$"), _setting)
+    memory_posts = _route_memory(page)
     page.goto(base_url, wait_until="domcontentloaded")
     open_settings(page)
 
@@ -150,6 +152,7 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
     assert posts[3:] == ["arm", "disarm"]
 
     _check_setup(page, sheet, posts)
+    _check_memory(sheet, memory_posts)
 
 
 def _check_setup(page: Page, sheet, posts: list) -> None:
@@ -166,3 +169,51 @@ def _check_setup(page: Page, sheet, posts: list) -> None:
     assert posts[5:] == [{"key": "reply_timeout_s", "value": 120}]
     expect(timeout).to_have_value("120")
 
+
+
+
+def _route_memory(page: Page) -> list:
+    """Answer the Memory routes from one fictional long note; returns the
+    POSTs they received."""
+    notes = [{"id": "a1b2c3d4", "text": "chief means the fleet's chief session, " + "and nothing else " * 8,
+              "created": 1}]
+    posts: list = []
+
+    def _memory(route):
+        if route.request.method == "POST":
+            body = route.request.post_data_json
+            posts.append(body)
+            notes.append({"id": "e5f6a7b8", "text": body["text"], "created": 2})
+            _json(route, notes[-1])
+            return
+        _json(route, {"notes": list(notes), "max_notes": 50, "max_chars": 300})
+
+    def _delete(route):
+        body = route.request.post_data_json
+        posts.append({"delete": body["id"]})
+        gone = next(n for n in notes if n["id"] == body["id"])
+        notes.remove(gone)
+        _json(route, gone)
+
+    page.route(re.compile(r".*/api/voice-connector/memory$"), _memory)
+    page.route(re.compile(r".*/api/voice-connector/memory/delete$"), _delete)
+    return posts
+
+
+def _check_memory(sheet, posts: list) -> None:
+    """Memory: the notes listed, a long one wrapped inside the sheet, one
+    added and one deleted, each through its route."""
+    rows = sheet.locator("#voiceConnectorMemory li")
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("1. chief means")
+    assert stable_eval(rows.first, _INSIDE) is True, "a long note overflows the sheet"
+    expect(sheet.locator("#voiceConnectorMemoryStatus")).to_have_text("1 of 50 notes.")
+    sheet.locator("#voiceConnectorMemoryNew").fill("Answer in two sentences at most.")
+    sheet.locator("#voiceConnectorMemoryAdd").click()
+    expect(rows).to_have_count(2)
+    expect(rows.nth(1)).to_contain_text("2. Answer in two sentences at most.")
+    expect(sheet.locator("#voiceConnectorMemoryNew")).to_have_value("")
+    sheet.get_by_role("button", name="Delete note 1").click()
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_contain_text("1. Answer in two sentences")
+    assert posts == [{"text": "Answer in two sentences at most."}, {"delete": "a1b2c3d4"}]

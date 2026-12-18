@@ -1,6 +1,6 @@
 # Voice connector
 
-The voice connector is an MCP server in this repo that a vendor's live voice mode (Claude, Grok, ChatGPT, Gemini) calls as a custom connector. The goal is to list, read and steer coding sessions by talking. It reads which sessions run, what one wrote, what waits on the owner, the chief's plan and the Life OS conversations. While the owner has armed it, it also acts: it sends a message to a session or the chief, starts, resumes, renames or stops a session, switches a model, starts or resumes a Life OS conversation, and dispatches or files an issue.
+The voice connector is an MCP server in this repo that a vendor's live voice mode (Claude, Grok, ChatGPT, Gemini) calls as a custom connector. The goal is to list, read and steer coding sessions by talking. It reads which sessions run, what one wrote, what waits on the owner, the chief's plan and the Life OS conversations. While the owner has armed it, it also acts: it sends a message to a session or the chief, starts, resumes, renames or stops a session, switches a model, starts or resumes a Life OS conversation, and dispatches or files an issue. It also carries standing notes the owner keeps, so every conversation starts already knowing them.
 
 It is off by default. While it is off, nothing listens on its port. It is switched on and off in Settings › Security › Voice connector.
 
@@ -41,6 +41,7 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 | `list_conversations(skill, page?, title?)` | read-only | One page of a skill's conversations, newest first: `number`, `date`, `title`, `summary`, `resumable`, then `page`, `pages` and `total` |
 | `list_past_conversations(project, page?, title?)` | read-only | One page of a Coding project's past Claude conversations, newest first: `number`, `date`, `title`, then `page`, `pages` and `total`. Needs no live session in that project |
 | `search_conversations(query)` | read-only | The conversation search's hits: `skill`, `date`, `title`, `summary` |
+| `recall` | read-only | The owner's standing notes, `notes` (each `number` and `text`) and a spoken `message` (see Memory) |
 
 `ping` and `echo_note` stay from the probe: `ping` shows whether a voice mode calls a read tool, `echo_note` whether it lets a write tool run hands-free.
 
@@ -89,13 +90,15 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 | `confirm_action(confirm_id)` | The second half of a read-back |
 | `confirm_all()` | Carries out together every routine owner-check answer held for read-back (see Batch confirm). Anything else waits for its own `confirm_action` |
 | `turn_off_batching()` | Turns batch confirm off at once. It cannot turn it on, and it needs no arming |
+| `remember(text)` | Keeps a standing note for every voice assistant (see Memory). After read-back |
+| `forget(note)` | Drops one standing note, named by its number from `recall` or by words only it holds. After read-back |
 
 Every write tool checks, in this order, before it calls the launcher. None of these checks is an instruction to the voice model; each is a code path in the connector (`app/webapp/voice_connector/write_tools.py`, `src/voice_connector/guards.py`):
 
 - **The armed window.** Write tools work only in the 12 hours after the owner arms the connector in Settings. Outside the window a write tool answers "not armed" and calls no launcher route; `status` says how long is left. The window is the file `webapp/voice-connector-armed.json`, so it outlives a tray restart. The file is runtime state and git-ignored, so it never blocks a fast-forward landing. A missing or unreadable file reads as not armed. Arming and disarming take the passkey (`POST /api/voice-connector/arm`, `/disarm`) and are refused through Cloudflare, and a request that declares the voice origin is refused too.
 - **The rate limit.** At most 20 write calls a minute for each assistant; the 21st answers "slow down" and sends nothing.
 - **The refusals,** each with its own sentence and nothing sent. `secret`: text that looks like a token, a key or a password, in a message, a title or an issue body. `destructive`: a message asking a session to discard work, delete or adopt branches, force-push, tear down worktrees, or kill or interrupt a session. The lists are this repo's own copy of the Grok Bot relay's in fleet-config, with the same class names so the two can be compared.
-- **The read-back.** `stop_session`, a `yolo` dispatch and every answer tool do nothing at first: they return a `confirm_id` and a `summary` for the assistant to read back. Only `confirm_action` with that id carries it out. An id works once, for 60 seconds, and only for the assistant that asked. Routine owner-check answers may instead be confirmed together (see Batch confirm).
+- **The read-back.** `stop_session`, a `yolo` dispatch, `remember`, `forget` and every answer tool do nothing at first: they return a `confirm_id` and a `summary` for the assistant to read back. Only `confirm_action` with that id carries it out. An id works once, for 60 seconds, and only for the assistant that asked. Routine owner-check answers may instead be confirmed together (see Batch confirm).
 
 **The sender tag.** Every message starts with one fixed line, so the session can tell voice from keyboard: `[from the voice connector via <assistant>: spoken by the owner, not typed at this keyboard]`. The session's own `input` audit line carries `origin=voice`, and a session dispatched by voice is never marked chief-managed.
 
@@ -128,6 +131,27 @@ Answers the owner has given many times do not need one read-back each. While bat
 
 `tests/api/voice_connector/test_voice_batch_confirm_mcp.py` runs batch confirm, the switch and the quick off over MCP on all four paths.
 
+## Memory
+
+The owner keeps standing notes that every voice assistant hears at the start of each conversation: what a word means ("chief" is the fleet's chief session, not a chat bot), how answers should sound, facts to keep in mind. They live in the shared layer (`src/voice_connector/memory.py`, `NoticingServer` in `app/webapp/voice_connector/server.py`), the same on every vendor path.
+
+- **The store.** One file, `webapp/voice-connector-memory.json`, runtime state and git-ignored. At most 50 notes of at most 300 characters each. A longer note, a 51st note or text that looks like a secret (the same `secret` classes as a message) is refused with its own sentence and nothing is saved, never cut. A missing file is no notes; a file that cannot be read is an error everywhere, never an empty memory. The notes are read again on every use, so a change is heard from the next connection without restarting the connector.
+- **How an assistant hears them, three ways.** (1) The server instructions of every new MCP connection end with the notes, read when that connection is initialized. (2) `recall` answers them, and the instructions tell the assistant to call it when a conversation starts. (3) The first answered tool call of each connection carries them, as a line "The owner's standing notes, kept across conversations: …" after its answer and a `standing_notes` list inside an object answer; a connection that called `recall` does not get them again. With the file unreadable, the instructions say the notes could not be read and `recall` answers that error.
+- **Changing them by voice.** `remember(text)` and `forget(note)` are write tools: they need the armed window, count against the rate limit, and are held for read-back. A note shapes every later conversation on every vendor, so text read from a session must not be able to plant one: only `confirm_action` after the owner's yes saves or drops it. A note forgotten elsewhere before the confirm is "no longer in the memory".
+- **Changing them in Settings.** Settings › Security › Voice connector › Memory lists the notes, adds one and deletes one (`GET` and `POST /api/voice-connector/memory`, `POST /api/voice-connector/memory/delete`). All three carry the passkey, even the read, because the notes are the owner's own words to every assistant, and all three refuse a request that declares the voice origin.
+- **Where they go.** Every switched-on vendor's cloud receives the notes, in its instructions and its answers, like any other tool answer.
+
+**Vendor limits.** Whether an assistant follows its server instructions, and whether its app re-reads them for each conversation or caches them from when the connector was added, is not confirmed on any vendor. Hence the two fallbacks, both ordinary tool answers that every vendor speaks: `recall`, and the notes on the first answered call of each connection.
+
+| Vendor | Path | Notes in instructions | Fallback |
+|---|---|---|---|
+| Claude | `/claude/mcp` | sent on each new connection; use not confirmed | `recall`, then the first answered call |
+| Grok | `/grok/mcp` | sent on each new connection; use not confirmed | `recall`, then the first answered call |
+| ChatGPT | `/chatgpt/mcp` | sent on each new connection; use not confirmed | `recall`, then the first answered call |
+| Gemini | `/gemini/mcp` | sent on each new connection; use not confirmed | `recall`, then the first answered call |
+
+`tests/api/voice_connector/test_voice_memory_mcp.py` runs the three deliveries and the held `remember` and `forget` over MCP on all four paths.
+
 ## Every voice setting, and where it lives
 
 Settings › Agents › Chief › How the chief works › Voice settings lists these read-only, each with its value now (`voice` in `GET /api/config/chief-explainer`, built by `src/voice_connector/settings_map.py`). A config file that cannot be read shows every value as unknown.
@@ -144,6 +168,7 @@ Settings › Agents › Chief › How the chief works › Voice settings lists t
 | Call log keeps (`log_retention_days`) | Settings › Security › Voice connector, Setup | 30 days |
 | Batch confirm by voice (`chief_voice_batch_confirm`) | Settings › Agents › Chief, or off by voice | on |
 | What is confirmed together | fixed in code (`src/voice_connector/batching.py`) | Validated, Done, Pending |
+| Standing notes (Memory) | Settings › Security › Voice connector, Memory, or by voice after read-back | none |
 
 ## App domains
 
@@ -219,7 +244,7 @@ The tray starts the connector at boot when `enabled` is true and every other key
 
 ## Settings
 
-Settings › Security › Voice connector holds the master switch, the Actions row (Armed or Not armed, the time left, and Arm for 12 hours or Disarm, each taking the passkey), one switch per assistant with its address and a Copy button, the Apps group (one switch per app whose `.fleet.toml` declares a domain, with its summary; the connector restarts with that domain's tools added or removed), the Updates group (one switch per proactive update kind, all off by default), the Setup fields (every other key of the block: the Show intermediate steps switch, the reply timeout, the log retention, the port, the Access team domain, the Access audience and the owner email), and the last 20 calls. A Setup field saves when it is left, through `POST /api/voice-connector/settings` with the passkey; a value out of its bounds is refused, never clamped, and a request that declares the voice origin is refused, so the connector cannot change whom it trusts. A switch writes `enabled`, that vendor's flag, that domain's flag (target `domain:<name>`) or that update kind's flag (target `notify:<kind>`) in the block and takes the passkey (`POST /api/voice-connector/switch`); the master switch waits up to 8 seconds for the port to follow and the toast says whether it did. Each address is `https://<hostname>/<vendor>/mcp`, with the hostname read from the ingress rule in the live `webapp/cloudflared.yml` that routes to the connector's port. Without such a rule the row says there is no address. The sheet is read when Settings or the sheet opens, never polled (`GET /api/voice-connector`). The read returns the Access audience as `***` and the owner email as its first letter and domain unless the caller could also edit them (this PC, or a device holding the passkey token); the reply says so in `settings_masked`.
+Settings › Security › Voice connector holds the master switch, the Actions row (Armed or Not armed, the time left, and Arm for 12 hours or Disarm, each taking the passkey), one switch per assistant with its address and a Copy button, the Apps group (one switch per app whose `.fleet.toml` declares a domain, with its summary; the connector restarts with that domain's tools added or removed), the Updates group (one switch per proactive update kind, all off by default), the Memory group (the standing notes, read and changed with the passkey; without a passkey token at hand it offers Show notes, so opening the sheet never prompts), the Setup fields (every other key of the block: the Show intermediate steps switch, the reply timeout, the log retention, the port, the Access team domain, the Access audience and the owner email), and the last 20 calls. A Setup field saves when it is left, through `POST /api/voice-connector/settings` with the passkey; a value out of its bounds is refused, never clamped, and a request that declares the voice origin is refused, so the connector cannot change whom it trusts. A switch writes `enabled`, that vendor's flag, that domain's flag (target `domain:<name>`) or that update kind's flag (target `notify:<kind>`) in the block and takes the passkey (`POST /api/voice-connector/switch`); the master switch waits up to 8 seconds for the port to follow and the toast says whether it did. Each address is `https://<hostname>/<vendor>/mcp`, with the hostname read from the ingress rule in the live `webapp/cloudflared.yml` that routes to the connector's port. Without such a rule the row says there is no address. The sheet is read when Settings or the sheet opens, never polled (`GET /api/voice-connector`). The read returns the Access audience as `***` and the owner email as its first letter and domain unless the caller could also edit them (this PC, or a device holding the passkey token); the reply says so in `settings_masked`.
 
 None of these values belongs in the repo, an issue or a log sample: the repo is public.
 

@@ -8,7 +8,8 @@ Every write passes the same gate, in this order, before its body runs:
 3. the tool's own refusals (secret or destructive text), then its one launcher
    write. ``stop_session``, a ``yolo`` dispatch and the four answer tools
    only hold the action; a second call, ``confirm_action``, carries it out.
-   An app domain's write (:mod:`.domain_tools`) is held the same way.
+   An app domain's write (:mod:`.domain_tools`) is held the same way, and
+   so are ``remember`` and ``forget`` (:mod:`src.voice_connector.memory`).
    ``confirm_all`` carries out every held routine owner-check answer at
    once while batching is on (:mod:`src.voice_connector.batching`).
 
@@ -39,6 +40,7 @@ from src.voice_connector import (
     board_writes,
     chief_answers,
     domains,
+    memory,
     prompt_answers,
     reading,
     starting,
@@ -84,6 +86,8 @@ class WriteContext:
     domains: Mapping[str, DomainSource] = field(default_factory=dict)
     # Settings > Chief > Batch confirm by voice, read live on every call.
     batching_on: Callable[[], bool] = batching.enabled
+    # The owner's standing notes file; ``None`` is the live one.
+    memory_path: Optional[Path] = None
 
     def gate(self) -> None:
         if armed.seconds_left(self.armed_path) <= 0:
@@ -208,6 +212,8 @@ def _carry_out(ctx: WriteContext, held: Any) -> Dict[str, Any]:
         result = board_writes.dispatch_issue(ctx.post, args["repo"], args["number"], args["mode"])
     elif held.tool in _ANSWER_SENDS:
         result = _ANSWER_SENDS[held.tool](ctx.fetch, ctx.post, args)
+    elif held.tool in (memory.REMEMBER, memory.FORGET):
+        result = memory.carry_out(held.tool, args, ctx.memory_path)
     elif held.tool.endswith(domains.RUN_SUFFIX):
         # The domain's result names its own action ("home:ac_off") for the log.
         return domains.send_held(ctx.domains, args)
@@ -381,7 +387,7 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
             ctx.post, repo, title, body), text_length=len(title or "") + len(body or ""),
             request={"repo": repo, "title": title, "body": body})
 
-    @server.tool(description=("Carry out an action held for read-back (a stop, a yolo dispatch or an answer), "
+    @server.tool(description=("Carry out an action held for read-back (a stop, a yolo dispatch, an answer or a note), "
                               "after the owner said yes. Each confirm id works once, within a minute."),
                  annotations=_HELD)
     async def confirm_action(confirm_id: str) -> Dict[str, Any]:
@@ -449,3 +455,30 @@ def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
         return await logged_write(ctx, "answer_chief", lambda: _hold_answer(
             ctx, "answer_chief", chief_answers.chief_hold(ctx.fetch, item, choice, text)),
             text_length=len(text or ""), request={"item": item, "choice": choice, "text": text})
+
+
+def register_memory_writes(server: MCPServer, ctx: WriteContext) -> None:
+    """``remember`` and ``forget``: each changes what every later voice
+    conversation hears, so each is held for read-back like a stop."""
+    readback = ("Nothing is saved yet: read the summary back to the owner and call confirm_action only if "
+                "they say yes.")
+
+    @server.tool(description=("Keep a standing note for every voice assistant, heard at the start of every "
+                              "later conversation: a naming, a preference or a fact the owner asks you to "
+                              "remember. " + readback),
+                 annotations=_HELD)
+    async def remember(text: str) -> Dict[str, Any]:
+        def body() -> Dict[str, Any]:
+            plan = memory.remember_hold(text, ctx.memory_path)
+            return _held(ctx, memory.REMEMBER, plan["arguments"], plan["summary"])
+        return await logged_write(ctx, memory.REMEMBER, body, text_length=len(text or ""),
+                                  request={"text": text})
+
+    @server.tool(description=("Drop one of the owner's standing notes: note is its number from recall, or "
+                              "words only that note holds. " + readback),
+                 annotations=_HELD)
+    async def forget(note: str) -> Dict[str, Any]:
+        def body() -> Dict[str, Any]:
+            plan = memory.forget_hold(note, ctx.memory_path)
+            return _held(ctx, memory.FORGET, plan["arguments"], plan["summary"])
+        return await logged_write(ctx, memory.FORGET, body, request={"note": note})

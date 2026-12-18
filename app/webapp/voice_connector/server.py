@@ -24,6 +24,7 @@ from __future__ import annotations
 import datetime
 import logging
 import time
+from collections import OrderedDict
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
 from typing import Any, Awaitable, Callable, Dict, Iterable, Mapping, Optional
@@ -43,6 +44,7 @@ from app.webapp.voice_connector.write_tools import (
     caller_gone,
     register_answer_writes,
     register_batch_writes,
+    register_memory_writes,
     register_session_writes,
     register_steer_writes,
     step_reporter,
@@ -51,6 +53,7 @@ from src.voice_connector import (
     armed,
     batching,
     life_os,
+    memory,
     notices,
     reading,
     sessions,
@@ -87,7 +90,9 @@ INSTRUCTIONS = (
     "quiet. When a tool returns a confirm id, read its summary back and call confirm_action "
     "only after the owner says yes. Routine owner-check answers may be read back as one list and "
     "carried out together with confirm_all when the owner says confirm; if the owner asks to stop "
-    "that, call turn_off_batching. Answer briefly and in plain speech."
+    "that, call turn_off_batching. Answer briefly and in plain speech. The owner keeps standing notes "
+    "for every voice assistant: call recall when a conversation starts if they are not below, and when "
+    "the owner asks you to remember or forget something for next time, call remember or forget."
 )
 # Added while the owner switched proactive updates on: the one delivery every
 # vendor's voice mode takes, since none is known to speak a server push.
@@ -98,26 +103,97 @@ NOTICES_NOTE = (
 )
 
 
+#: How many MCP connections the server remembers having handed the notes to;
+#: past it the oldest is forgotten, so a long-lived process stays small.
+_SEEN_CONNECTIONS = 512
+
+
 class NoticingServer(MCPServer):
     """An MCP server whose every answered tool call also hands over the
     pending notices, so an update reaches the owner on whatever tool the
-    assistant calls next, on every vendor path alike."""
+    assistant calls next, on every vendor path alike.
+
+    It also carries the owner's standing notes (:mod:`src.voice_connector.memory`)
+    three ways, so a vendor that drops one still hears them: in the
+    instructions, rebuilt for every new connection; through ``recall``; and on
+    the first answered tool call of each connection."""
 
     def __init__(self, *args: Any, vendor: str = "", notice_queue: Optional[NoticeQueue] = None,
-                 **kwargs: Any) -> None:
+                 memory_path: Optional[Path] = None, **kwargs: Any) -> None:
         super().__init__(*args, **kwargs)
         self._vendor = vendor
         self._notices = notice_queue
+        self._memory_path = memory_path
+        self._given_notes: "OrderedDict[str, None]" = OrderedDict()
+        _live_instructions(self, lambda: memory.instructions_section(memory_path))
 
     async def call_tool(self, name: str, arguments: dict[str, Any], context: Optional[Context] = None):
         result = await super().call_tool(name, arguments, context)
-        if self._notices is None or not isinstance(result, CallToolResult) or result.is_error:
+        if not isinstance(result, CallToolResult) or result.is_error:
+            return result
+        # recall answers the notes itself, so it counts as the connection's hearing them.
+        if self._first_call_of(context) and name != "recall":
+            await self._attach_notes(result, name)
+        if self._notices is None:
             return result
         held = self._notices.take()
         if held:
             attach_notices(result, held)
             logger.info(f"ℹ️ voice connector {self._vendor} {name}: {len(held)} notice(s) handed over")
         return result
+
+    def _first_call_of(self, context: Optional[Context]) -> bool:
+        """Whether this connection has not had the notes yet. A connection
+        that cannot be told reads as new: hearing the notes twice is better
+        than never."""
+        try:
+            connection = context.request_context.request.headers.get("mcp-session-id")
+        except Exception:  # noqa: BLE001 - any failure here means "cannot tell"
+            connection = None
+        if not connection:
+            return True
+        if connection in self._given_notes:
+            return False
+        self._given_notes[connection] = None
+        while len(self._given_notes) > _SEEN_CONNECTIONS:
+            self._given_notes.popitem(last=False)
+        return True
+
+    async def _attach_notes(self, result: CallToolResult, name: str) -> None:
+        try:
+            items = await anyio.to_thread.run_sync(memory.notes, self._memory_path)
+        except memory.MemoryUnreadable:
+            return
+        if items:
+            attach_notes(result, items)
+            logger.info(f"ℹ️ voice connector {self._vendor} {name}: {len(items)} standing note(s) handed over")
+
+
+def _live_instructions(server: MCPServer, extra: Callable[[], str]) -> None:
+    """Make ``server``'s instructions its fixed text plus ``extra()``, read
+    each time the library builds a connection's initialize answer. The
+    library keeps instructions as a plain attribute of its low-level server,
+    so that one object is given a subclass whose ``instructions`` is a
+    property; everything else about it is unchanged."""
+    low = server._lowlevel_server
+    base = low.__dict__.pop("instructions", None) or ""
+
+    class _LiveInstructions(type(low)):  # type: ignore[misc, valid-type]
+        @property
+        def instructions(self) -> str:
+            return base + extra()
+
+    low.__class__ = _LiveInstructions
+
+
+def attach_notes(result: CallToolResult, items: list) -> None:
+    """Add the owner's standing notes to a tool's answer: a spoken line beside
+    its text, and a ``standing_notes`` list inside a structured object answer."""
+    result.content.append(TextContent(type="text", text="The owner's standing notes, kept across "
+                                      "conversations: " + memory.numbered(items)))
+    structured = result.structured_content
+    if isinstance(structured, dict) and isinstance(structured.get("result"), dict):
+        structured["result"]["standing_notes"] = memory.listing(items)
 
 
 def attach_notices(result: CallToolResult, held: list) -> None:
@@ -302,6 +378,14 @@ def _register_updates(server: MCPServer, call_log: CallLog, vendor: str, queue: 
         return await _logged_read(call_log, vendor, "get_updates", body)
 
 
+def _register_recall(server: MCPServer, call_log: CallLog, vendor: str, memory_path: Optional[Path]) -> None:
+    @server.tool(description=("The owner's standing notes for every voice assistant, kept across conversations: "
+                              "naming, preferences and facts to follow. Call it when a conversation starts."),
+                 annotations=_READ)
+    async def recall() -> Dict[str, Any]:
+        return await _logged_read(call_log, vendor, "recall", _in_thread(memory.recall, memory_path))
+
+
 async def _watch(watcher: Watcher, interval_s: float) -> None:
     """Poll for notices for the life of the process. A pass that fails in an
     unexpected way is logged and the next one runs."""
@@ -321,6 +405,7 @@ def build_vendor_server(
     domains: Optional[Mapping[str, DomainSource]] = None,
     notice_queue: Optional[NoticeQueue] = None,
     batching_on: Optional[Callable[[], bool]] = None,
+    memory_path: Optional[Path] = None,
 ) -> MCPServer:
     """One vendor's MCP server: the probe's two tools, the read tools, the
     write tools and a list and run tool per switched-on app domain.
@@ -329,20 +414,24 @@ def build_vendor_server(
     session's status steps; ``notice_queue``, given while a proactive update
     kind is switched on, adds ``get_updates`` and hands its notices over on
     every answered call. ``batching_on`` reads the batch confirm switch
-    (tests pass their own; the default reads the config file each call)."""
+    (tests pass their own; the default reads the config file each call).
+    ``memory_path`` is the owner's notes file (tests point it elsewhere)."""
     domains = dict(domains or {})
     server = NoticingServer(
         name="voice-connector", version=version, vendor=vendor, notice_queue=notice_queue,
+        memory_path=memory_path,
         instructions=INSTRUCTIONS + domain_tools.instructions(domains) + (NOTICES_NOTE if notice_queue else ""))
     ctx = WriteContext(vendor=vendor, call_log=call_log, fetch=fetch, post=post,
                        rate=rate or RateLimit(), armed_path=armed_path, reply_timeout_s=reply_timeout_s,
                        show_steps=show_steps, domains=domains,
-                       batching_on=batching_on or batching.enabled)
+                       batching_on=batching_on or batching.enabled, memory_path=memory_path)
     domain_tools.register_domain_tools(server, ctx, _logged_read)
     register_session_writes(server, ctx)
     register_steer_writes(server, ctx)
     register_answer_writes(server, ctx)
     register_batch_writes(server, ctx)
+    register_memory_writes(server, ctx)
+    _register_recall(server, call_log, vendor, memory_path)
     _register_conversation_reads(server, call_log, vendor, fetch)
 
     @server.tool(
@@ -456,6 +545,7 @@ def create_app(
     notice_queue: Optional[NoticeQueue] = None,
     watch: bool = True,
     batching_on: Optional[Callable[[], bool]] = None,
+    memory_path: Optional[Path] = None,
 ) -> ASGIApp:
     """The gated ASGI app serving one MCP endpoint per switched-on vendor.
     ``fetch`` and ``post`` are how the tools reach the launcher
@@ -463,7 +553,8 @@ def create_app(
     window's file (tests point it elsewhere); ``domains`` are the switched-on
     app domains, shared by every vendor's server. While a proactive update
     kind is on, one notice queue is shared by every vendor's server
-    (``notice_queue``, or a new one) and, with ``watch``, a watcher fills it."""
+    (``notice_queue``, or a new one) and, with ``watch``, a watcher fills it.
+    ``memory_path`` is the owner's notes file, shared by every vendor's server."""
     # DNS-rebinding protection checks the Host header against a fixed list, but
     # cloudflared forwards the public hostname, which lives only in the owner's
     # dashboard. The signed Access token is the check here: a browser tricked
@@ -480,7 +571,7 @@ def create_app(
         build_vendor_server(
             vendor, call_log, version, fetch, post, rate=rate, armed_path=armed_path,
             reply_timeout_s=cfg.reply_timeout_s, show_steps=cfg.show_steps, domains=domains,
-            notice_queue=notice_queue, batching_on=batching_on,
+            notice_queue=notice_queue, batching_on=batching_on, memory_path=memory_path,
         ).streamable_http_app(
             streamable_http_path=f"/{vendor}/mcp",
             transport_security=security,
