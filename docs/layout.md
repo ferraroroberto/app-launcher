@@ -92,7 +92,7 @@ app-launcher/
 │   ├── git_upstream/           # ahead/behind against origin, the fetch ledger, Sync all's guarded fast-forward, ref_memo.py (a ref answer kept until the ref files change)
 │   ├── notifications.py        # notify_on_failure dispatch
 │   ├── notify/                 # vendored provider package behind notifications.py (Telegram, …)
-│   ├── voice_connector/        # the voice connector's logic: config block, Access token check, the read tools (sessions.py, reading.py, life_os.py), its GET-only launcher client, Settings' switches, call log
+│   ├── voice_connector/        # the voice connector's logic: config block, Access token check, the read tools (sessions.py, reading.py, life_os.py), the write tools (steering.py, starting.py, board_writes.py) with their guards and armed window (guards.py, armed.py), its route-listed launcher client, Settings' switches, call log
 │   ├── web_push/               # web push: VAPID keys and encryption (crypto.py), devices, switches, quiet hours, delivery (__init__.py)
 │   ├── tunnels/                # the fleet's Cloudflare tunnels: which exist and their live state (catalog.py), the apps' switch file (switch.py), the tunnel log and cloudflared tails (events.py)
 │   ├── usage_log.py            # vendored: local view/tap log router + SQLite store

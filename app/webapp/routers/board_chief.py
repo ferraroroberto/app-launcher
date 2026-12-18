@@ -89,6 +89,7 @@ from src.clients import session as session_client
 from src.launching.flags import build_resume_flags
 from src.launching.launcher import open_local_terminal_window, spawn_claude_session
 from src.subprocess_flags import NO_WINDOW
+from src.usage import origin as usage_origin
 from src.webapp_config import WebappConfig, update_webapp_config
 from src.webapp_settings.chief_admission import chief_admission_payload
 from src.webapp_settings.chief_timings import chief_timings_payload
@@ -153,6 +154,10 @@ async def _mark_chief_managed(
     from src.middleware.trust import LOOPBACK_HOSTS
 
     if not sid or client_ip(request) not in LOOPBACK_HOSTS:
+        return False
+    # The voice connector also calls from loopback, but on the owner's word:
+    # its dispatch is the owner's, never the chief's.
+    if usage_origin.declared(request.headers) == "voice":
         return False
     try:
         live, _, host_error = await _live_sessions_with_chief_label(cfg)

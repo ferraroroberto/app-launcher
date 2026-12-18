@@ -1,13 +1,14 @@
-/* Settings › Security › Voice connector: the master switch, one switch and
- * URL per assistant, and the last 20 calls.
+/* Settings › Security › Voice connector: the master switch, the armed
+ * window, one switch and URL per assistant, and the last 20 calls.
  *
  * GET /api/voice-connector reads the switches from the config, whether the
  * connector is listening from its port, each assistant's URL from the
- * tunnel config and the newest calls from the call log. A switch POSTs
- * through terminalJsonApi, since publishing an endpoint that can read every
- * session takes the passkey; the master switch waits for the listener to
- * follow, so its toast says what actually happened. Read when Settings opens
- * (for the row's value) and when the sheet opens; nothing polls.
+ * tunnel config, the armed window's time left and the newest calls from the
+ * call log. A switch, Arm and Disarm POST through terminalJsonApi, since
+ * publishing the endpoint or letting it type into sessions takes the passkey;
+ * the master switch waits for the listener to follow, so its toast says what
+ * actually happened. Read when Settings opens (for the row's value) and when
+ * the sheet opens; nothing polls, so the time left is as of that read.
  */
 
 import { state } from '../state.js';
@@ -115,8 +116,40 @@ function vendorRow(v) {
   return li;
 }
 
+// "11 h 40 min", "5 min", "under a minute".
+function leftWords(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 1) return 'under a minute';
+  const h = Math.floor(minutes / 60);
+  const m = minutes % 60;
+  return [h ? h + ' h' : '', m ? m + ' min' : ''].filter(Boolean).join(' ');
+}
+
+function renderArmed(s) {
+  const a = s.armed || { armed: false, seconds_left: 0 };
+  const chip = byId('voiceConnectorArmChip');
+  if (chip) {
+    chip.textContent = a.armed ? 'Armed' : 'Not armed';
+    if (a.armed) chip.dataset.tone = 'attention';
+    else delete chip.dataset.tone;
+  }
+  const detail = byId('voiceConnectorArmDetail');
+  if (detail) {
+    detail.textContent = a.armed
+      ? leftWords(a.seconds_left) + ' left. It can act on your sessions until then.'
+      : 'Reading only. Arm to let it act for 12 hours.';
+  }
+  const button = byId('voiceConnectorArm');
+  if (button) {
+    button.textContent = a.armed ? 'Disarm' : 'Arm for 12 hours';
+    button.className = a.armed ? 'button-ghost' : 'button-tint';
+    button.dataset.armed = a.armed ? 'true' : 'false';
+  }
+}
+
 function callText(c) {
-  const parts = [c.vendor, c.tool === '-' ? 'refused request' : c.tool, c.verdict];
+  const tool = c.action && c.action !== '-' && c.action !== c.tool ? c.tool + ' (' + c.action + ')' : c.tool;
+  const parts = [c.vendor, c.tool === '-' ? 'refused request' : tool, c.verdict];
   if (c.session && c.session !== '-') parts.push(c.session);
   if (typeof c.duration_ms === 'number') parts.push(Math.round(c.duration_ms) + ' ms');
   return parts.join(' · ');
@@ -145,6 +178,7 @@ function render(s) {
   state.voiceConnector = s;
   renderSettingsValues();
   renderMaster(s);
+  renderArmed(s);
   const vendors = byId('voiceConnectorVendors');
   if (vendors) {
     vendors.innerHTML = '';
@@ -223,8 +257,26 @@ async function send(target, on, name) {
   }
 }
 
+async function toggleArmed() {
+  if (busy) return;
+  const button = byId('voiceConnectorArm');
+  const arming = !(button && button.dataset.armed === 'true');
+  busy = true;
+  try {
+    await terminalJsonApi(arming ? '/api/voice-connector/arm' : '/api/voice-connector/disarm', { method: 'POST' });
+    toast(arming ? 'Armed for 12 hours.' : 'Disarmed: the voice connector can only read.', 'good');
+  } catch (exc) {
+    apiFailToast(arming ? 'Arm failed' : 'Disarm failed', exc);
+  } finally {
+    busy = false;
+    await refreshSheet();
+  }
+}
+
 export function wireVoiceConnector() {
   if (!byId(SHEET)) return;
+  const arm = byId('voiceConnectorArm');
+  if (arm) arm.addEventListener('click', toggleArmed);
   document.querySelectorAll('[data-sheet="' + SHEET + '"]').forEach(function (btn) {
     btn.addEventListener('click', refreshSheet);
   });

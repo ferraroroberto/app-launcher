@@ -15,7 +15,7 @@ def test_one_line_per_call_with_the_fields(tmp_path):
                session="1a2b3c4d")
     lines = [json.loads(line) for line in log.path.read_text(encoding="utf-8").splitlines()]
     assert len(lines) == 2
-    assert set(lines[0]) == {"time", "vendor", "tool", "verdict", "duration_ms", "text_length", "session"}
+    assert set(lines[0]) == {"time", "vendor", "tool", "action", "verdict", "duration_ms", "text_length", "session"}
     assert lines[0]["session"] == "-"
     assert lines[1]["text_length"] == 11 and lines[1]["vendor"] == "grok"
     assert lines[1]["session"] == "1a2b3c4d"

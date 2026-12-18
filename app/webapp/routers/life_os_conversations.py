@@ -257,9 +257,14 @@ def _require_history_access(request: Request) -> None:
 
 @router.post("/api/life-os/skills/{skill_id}/conversations/launch")
 async def launch_conversation(skill_id: str, request: Request) -> Dict[str, Any]:
-    """Resume the selected source or explicitly start a scoped new conversation."""
+    """Resume the selected source or explicitly start a scoped new conversation.
+    ``open_if_running`` with a ``capture`` answers an already-open one with its session."""
     cfg: WebappConfig = request.app.state.webapp_config
-    return await _launch_conversation(resolve_skill(cfg, skill_id), request, await maybe_json(request))
+    skill, body = resolve_skill(cfg, skill_id), await maybe_json(request)
+    if body.get("open_if_running") is True and isinstance(body.get("capture"), dict):
+        row = {k: str(body["capture"].get(k) or "") for k in ("path", "revision", "agent", "sid")}
+        return await resume_or_open(skill, request, body, row)
+    return await _launch_conversation(skill, request, body)
 
 
 async def _launch_conversation(

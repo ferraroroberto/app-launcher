@@ -1,5 +1,5 @@
-"""The voice connector's only way into the launcher: GET requests to the
-webapp on this PC's loopback, over the shared keep-alive pool.
+"""The voice connector's only way into the launcher: requests to the webapp
+on this PC's loopback, over the shared keep-alive pool.
 
 A caller on loopback that sends no proxy header is "this PC" to the webapp
 and skips its sign-in (``src/middleware/bearer.py``, ``src/middleware/trust.py``),
@@ -7,8 +7,10 @@ so this client sends exactly two headers of its own: ``X-Launcher-Origin``,
 so audit and usage lines tell voice from taps, and ``Accept``. It never
 forwards anything from the vendor's request.
 
-Only reads: :data:`READ_ROUTES` is the whole list of paths it may ask for,
-and anything else is refused before a request is made.
+:data:`READ_ROUTES` is the whole list of paths it may GET and
+:data:`WRITE_ROUTES` the whole list it may POST to; anything else is refused
+before a request is made. No write route arms the connector or moves its
+switches: those routes are absent on purpose, so no tool can reach them.
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ import logging
 import re
 import threading
 from pathlib import Path
-from typing import Any, Callable, Dict, Mapping, Optional
+from typing import Any, Callable, Dict, Mapping, Optional, Tuple
 
 import requests
 
@@ -48,7 +50,29 @@ READ_ROUTES = (
     re.compile(r"^/api/life-os/skills$"),  # term-app-exempt: the Life OS API path
     re.compile(r"^/api/life-os/skills/[A-Za-z0-9_.-]+/conversations$"),  # term-app-exempt: the Life OS API path
     re.compile(r"^/api/life-os/conversations/search$"),  # term-app-exempt: the Life OS API path
+    re.compile(r"^/api/apps$"),
+    re.compile(r"^/api/claude-code/projects/[A-Za-z0-9_.-]+/resume-sessions$"),
 )
+
+#: Every route the write tools may POST to: send, start, resume, stop,
+#: rename, switch model, the chief, Life OS, and the Board's issue routes.
+WRITE_ROUTES = (
+    re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/input$"),
+    re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/stop$"),
+    re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/rename$"),
+    re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/model$"),
+    re.compile(r"^/api/apps/[A-Za-z0-9_.-]+/launch$"),
+    re.compile(r"^/api/board/chief/ensure$"),
+    re.compile(r"^/api/life-os/skills/[A-Za-z0-9_.-]+/launch$"),  # term-app-exempt: the Life OS API path
+    re.compile(r"^/api/life-os/skills/[A-Za-z0-9_.-]+/conversations/launch$"),  # term-app-exempt: the Life OS API path
+    re.compile(r"^/api/life-os/skills/[A-Za-z0-9_.-]+/conversations/resume-latest$"),  # term-app-exempt: the Life OS API path
+    re.compile(r"^/api/board/issues/start$"),
+    re.compile(r"^/api/board/issues/file$"),
+)
+
+#: A send or a start can wait on the session-host's own settle-and-verify
+#: (the input route's ingest check, a spawn): longer than a read, still bounded.
+WRITE_TIMEOUT_S = 45.0
 
 
 class LauncherUnreachable(Exception):
@@ -64,13 +88,44 @@ class LauncherError(Exception):
         self.detail = detail
 
 
+class WriteOutcomeUnknown(Exception):
+    """A write went out but no answer came back: it may or may not have
+    happened, so it is reported as unconfirmed and never resent."""
+
+
 #: ``fetch(path, params) -> body``: what the tools call. The real one is
 #: :meth:`LauncherClient.get`; tests pass a fake launcher's.
 Fetch = Callable[[str, Optional[Mapping[str, Any]]], Dict[str, Any]]
 
+#: ``post(path, body) -> (status, body)``: what the write tools call. The real
+#: one is :meth:`LauncherClient.post`; tests pass a fake launcher's.
+Post = Callable[[str, Mapping[str, Any]], Tuple[int, Dict[str, Any]]]
+
 
 def is_read_route(path: str) -> bool:
     return any(pattern.match(path) for pattern in READ_ROUTES)
+
+
+def is_write_route(path: str) -> bool:
+    return any(pattern.match(path) for pattern in WRITE_ROUTES)
+
+
+def _detail(resp: requests.Response) -> str:
+    try:
+        body = resp.json()
+        return str(body.get("detail") or "") if isinstance(body, dict) else ""
+    except ValueError:
+        return ""
+
+
+def _never_connected(exc: requests.RequestException) -> bool:
+    """Whether a failed write provably never reached the webapp: a refused
+    or timed-out connection. Anything else may have been received."""
+    if isinstance(exc, requests.ConnectTimeout):
+        return True
+    return isinstance(exc, requests.ConnectionError) and (
+        "NewConnectionError" in str(exc) or "refused" in str(exc).lower()
+    )
 
 
 class LauncherClient:
@@ -105,15 +160,40 @@ class LauncherClient:
             logger.info(f"ℹ️ voice connector: launcher not reachable for {path}: {exc.__class__.__name__}")
             raise LauncherUnreachable(str(exc)) from exc
         if resp.status_code >= 400:
-            try:
-                body = resp.json()
-                detail = str(body.get("detail") or "") if isinstance(body, dict) else ""
-            except ValueError:
-                detail = ""
             logger.info(f"ℹ️ voice connector: launcher answered {resp.status_code} for {path}")
-            raise LauncherError(resp.status_code, detail or f"HTTP {resp.status_code}")
+            raise LauncherError(resp.status_code, _detail(resp) or f"HTTP {resp.status_code}")
         try:
             body = resp.json()
         except ValueError as exc:
             raise LauncherError(resp.status_code, "the answer was not JSON") from exc
         return body if isinstance(body, dict) else {}
+
+    def post(self, path: str, body: Mapping[str, Any]) -> Tuple[int, Dict[str, Any]]:
+        """One write: ``(status, body)`` for a 2xx answer (the input route's
+        202 means queued, so the status is kept). An error status raises
+        :class:`LauncherError`; a connection that never opened raises
+        :class:`LauncherUnreachable`, and any other missing answer
+        :class:`WriteOutcomeUnknown`."""
+        if not is_write_route(path):
+            raise ValueError(f"the voice connector may not write to {path}")
+        url = self._base_url() + path
+        try:
+            # security-exempt: loopback to this PC's own webapp, whose certificate names the tailnet host
+            resp = pooled_request(
+                "POST", url, timeout=WRITE_TIMEOUT_S, verify=False, json=dict(body),
+                headers={"X-Launcher-Origin": ORIGIN, "Accept": "application/json"},
+            )
+        except requests.RequestException as exc:
+            if _never_connected(exc):
+                logger.info(f"ℹ️ voice connector: launcher not reachable for {path}: {exc.__class__.__name__}")
+                raise LauncherUnreachable(str(exc)) from exc
+            logger.warning(f"⚠️ voice connector: write to {path} went out, no answer: {exc.__class__.__name__}")
+            raise WriteOutcomeUnknown(str(exc)) from exc
+        if resp.status_code >= 400:
+            logger.info(f"ℹ️ voice connector: launcher answered {resp.status_code} for {path}")
+            raise LauncherError(resp.status_code, _detail(resp) or f"HTTP {resp.status_code}")
+        try:
+            answer = resp.json()
+        except ValueError:
+            answer = {}
+        return resp.status_code, answer if isinstance(answer, dict) else {}

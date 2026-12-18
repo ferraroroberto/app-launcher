@@ -1,6 +1,7 @@
     <!-- Settings › Security › Voice connector (settings/voice-connector.js,
-         src/voice_connector/switches.py): the master switch, one switch and
-         URL per vendor, and the last 20 calls. -->
+         src/voice_connector/switches.py, src/voice_connector/armed.py): the
+         master switch, the armed window, one switch and URL per vendor, and
+         the last 20 calls. -->
     <dialog id="voiceConnectorSheet" class="detail-dialog settings-sheet" data-surface="settings.voice-connector" data-track-view="sheet.voice-connector" aria-labelledby="voiceConnectorSheetTitle">
       <div class="detail-card">
         <div class="detail-header settings-sheet-head">
@@ -11,7 +12,7 @@
           </button>
         </div>
         <div class="settings-sheet-body">
-          <p class="opt-hint">Lets a voice assistant list your sessions and read what they wrote. It is off unless you switch it on here; it can only read.</p>
+          <p class="opt-hint">Lets a voice assistant list your sessions and read what they wrote. It is off unless you switch it on here. It can act (send a message, start, resume or stop a session, dispatch or file an issue) only for 12 hours after you arm it.</p>
           <ul class="card-list tunnel-list">
             <li class="tunnel-row">
               <div class="tunnel-row-main">
@@ -19,6 +20,15 @@
                 <span id="voiceConnectorDetail" class="muted small"></span>
               </div>
               <div id="voiceConnectorMaster" class="tunnel-row-actions"></div>
+            </li>
+            <li class="tunnel-row">
+              <div class="tunnel-row-main">
+                <div class="tunnel-row-title"><strong>Actions</strong><span id="voiceConnectorArmChip" class="chip">Not armed</span></div>
+                <span id="voiceConnectorArmDetail" class="muted small">Reading only. Arm to let it act for 12 hours.</span>
+              </div>
+              <div class="tunnel-row-actions">
+                <button id="voiceConnectorArm" data-track="voice-connector.arm-toggle" type="button" class="button-tint">Arm for 12 hours</button>
+              </div>
             </li>
           </ul>
           <p id="voiceConnectorStatus" class="field-help" role="status" aria-live="polite">Loading…</p>

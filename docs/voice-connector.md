@@ -1,6 +1,6 @@
 # Voice connector
 
-The voice connector is an MCP server in this repo that a vendor's live voice mode (Claude, Grok, ChatGPT, Gemini) calls as a custom connector. The goal is to list, read and steer coding sessions by talking. Today it reads: which sessions run, what one wrote, what waits on the owner, the chief's plan and the Life OS conversations. Nothing it does changes a session.
+The voice connector is an MCP server in this repo that a vendor's live voice mode (Claude, Grok, ChatGPT, Gemini) calls as a custom connector. The goal is to list, read and steer coding sessions by talking. It reads which sessions run, what one wrote, what waits on the owner, the chief's plan and the Life OS conversations. While the owner has armed it, it also acts: it sends a message to a session or the chief, starts, resumes, renames or stops a session, switches a model, starts or resumes a Life OS conversation, and dispatches or files an issue.
 
 It is off by default. While it is off, nothing listens on its port. It is switched on and off in Settings › Security › Voice connector.
 
@@ -20,7 +20,7 @@ voice connector, http://127.0.0.1:8454   (app/webapp/voice_connector/server.py)
 - **Two sign-in layers.** Cloudflare Access is the one OAuth sign-in the vendor completes, so unauthenticated traffic never reaches this PC. The connector then checks Access's signed token itself on every request: it must be in `Cf-Access-Jwt-Assertion`, be signed by one of the team's published keys, carry the team as issuer and the application's audience, be in date, and name the owner. A request from loopback proves nothing, because cloudflared delivers every public request from `127.0.0.1`.
 - **No unauthenticated route.** The token check runs before routing, so a request without a valid token gets 401 (no token) or 403 (any other failure) on every path, health checks included. A missing token and a bad token get different messages. If the team's keys cannot be fetched the answer is 503, which says the keys are unknown rather than calling the token bad.
 - **One path per vendor:** `/claude/mcp`, `/grok/mcp`, `/chatgpt/mcp`, `/gemini/mcp`. A vendor whose switch is off answers 404, and so does any other path. The path is how the call log knows who is calling.
-- **It reaches the launcher only by reading.** Every fact comes from a launcher route, asked over loopback by `src/voice_connector/launcher.py`. That client may only send GET requests to the routes in its `READ_ROUTES` list and refuses any other path before a request is made. It sends `X-Launcher-Origin: voice` and no proxy header, so the webapp treats it as this PC and its usage and audit lines say voice. The connector reads no terminal, log or transcript file itself, and no module of it imports a webapp router (`tests/unit/voice_connector/test_import_boundary.py`).
+- **It reaches the launcher only through its own client.** Every fact and every action is a launcher route, asked over loopback by `src/voice_connector/launcher.py`. That client sends GET requests only to the routes in its `READ_ROUTES` list and POST requests only to those in `WRITE_ROUTES`, and refuses any other path before a request is made. Neither list holds the arm, disarm or switch routes, so no tool can arm the connector or move its switches. It sends `X-Launcher-Origin: voice` and no proxy header, so the webapp treats it as this PC and its usage and audit lines say voice. The connector reads no terminal, log or transcript file itself, and no module of it imports a webapp router (`tests/unit/voice_connector/test_import_boundary.py`).
 - **What a tool returns goes to that vendor's cloud.** Every vendor may read everything, Life OS included.
 
 ## The tools
@@ -31,14 +31,15 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 |---|---|---|
 | `ping` | read-only | "The voice connector is reachable.", then the version (the build's short git sha) and the server time |
 | `echo_note(text)` | write, not destructive | Stores nothing; answers with the length of the text |
-| `status` | read-only | `vendor` (from the path), `writes` (always "not armed" for now), `version` |
+| `status` | read-only | `vendor` (from the path), `writes` ("not armed", or "armed for" the time left), `seconds_left`, `version` |
 | `list_sessions` | read-only | Per session: `id` (short), `name`, `project`, `agent`, `model`, `status` in words, `needs_you`, `summary` (the Board card's line, or what it needs from the owner), `age`; the chief carries `chief: true`. A `message` says when the launcher's list is out of date |
 | `read_output(session, cursor?)` | read-only | `text` (assistant text only, newer than the cursor; with no cursor the last reply), `truncated`, `cursor` for the next read, `reset: true` when the cursor's history was replaced, `incomplete: true` when it came from the exchange fallback |
 | `wait_for_reply(session, timeout_s)` | read-only | Blocks until the session's turn ends or the timeout (at most 50 s), then answers like `read_output` with `timed_out` |
 | `list_pending_prompts(session?)` | read-only | `prompts` (each session's question, plan or permission prompt, with its options), and without a session named, `chief_questions` and `owner_checks` |
 | `read_chief_plan` | read-only | `lines`: the chief's lanes, the head of its queue and its open questions |
 | `list_skills` | read-only | Life OS skills, most recently used first |
-| `list_conversations(skill)` | read-only | One skill's conversations, newest first: `date`, `title`, `summary`, `resumable` (at most 15) |
+| `list_conversations(skill)` | read-only | One skill's conversations, newest first: `number`, `date`, `title`, `summary`, `resumable` (at most 15) |
+| `list_past_conversations(project)` | read-only | One Coding project's past Claude conversations, newest first: `number`, `date`, `title` (at most 15). Needs no live session in that project |
 | `search_conversations(query)` | read-only | The conversation search's hits: `skill`, `date`, `title`, `summary` |
 
 `ping` and `echo_note` stay from the probe: `ping` shows whether a voice mode calls a read tool, `echo_note` whether it lets a write tool run hands-free.
@@ -58,9 +59,41 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 | The session ended between two calls | That session has ended |
 | An unknown or ambiguous session or skill | The candidates, by short id and name |
 
+## Acting: the write tools
+
+| Tool | Does |
+|---|---|
+| `send_message(session, text)` | Sends the text, under the sender tag, to a session or `chief`. Answers `delivery`: `delivered`, `queued` (the session is busy and takes it when its turn ends), `unconfirmed` or `failed` |
+| `start_session(project, agent?, model?, effort?)` | Starts a coding session in a Coding project, as the Coding tab does (`POST /api/apps/{id}/launch`). A bare model is taken as the agent's (`opus` → `claude:opus`) |
+| `resume_session(project, conversation)` | Starts a Claude session on one past conversation, named by its number from `list_past_conversations` or by its title |
+| `start_chief` | Makes sure the chief runs (`POST /api/board/chief/ensure` with `resume`); a running chief is kept, never restarted |
+| `new_conversation(skill, model?)` | A new Life OS session in that skill |
+| `resume_conversation(skill, conversation?)` | Resumes a Life OS conversation by its number or title from `list_conversations`, on its own model, or the newest when none is named. One already open answers with its session |
+| `rename_session(session, title)` | As the session menu's Rename |
+| `switch_model(session, model)` | As the Chat model chip; the switch finishes in the background |
+| `stop_session(session)` | Quits the session cleanly (mode `quit`, never interrupt or kill), after read-back |
+| `dispatch_issue(repo, number, mode)` | As the Board's dispatch bar: `/issue-start` or `/issue-yolo` in a new session; `yolo` after read-back. The chief's own dispatch rules do not apply; to use them, send the chief a message |
+| `file_issue(repo, title, body)` | Files an issue through the Board's route; it starts nothing |
+| `confirm_action(confirm_id)` | The second half of a read-back |
+
+Every write tool checks, in this order, before it calls the launcher. None of these checks is an instruction to the voice model; each is a code path in the connector (`app/webapp/voice_connector/write_tools.py`, `src/voice_connector/guards.py`):
+
+- **The armed window.** Write tools work only in the 12 hours after the owner arms the connector in Settings. Outside the window a write tool answers "not armed" and calls no launcher route; `status` says how long is left. The window is the file `webapp/voice-connector-armed.json`, so it outlives a tray restart. A missing or unreadable file reads as not armed. Arming and disarming take the passkey (`POST /api/voice-connector/arm`, `/disarm`) and are refused through Cloudflare, and a request that declares the voice origin is refused too.
+- **The rate limit.** At most 20 write calls a minute for each assistant; the 21st answers "slow down" and sends nothing.
+- **The refusals,** each with its own sentence and nothing sent. `secret`: text that looks like a token, a key or a password, in a message, a title or an issue body. `destructive`: a message asking a session to discard work, delete or adopt branches, force-push, tear down worktrees, or kill or interrupt a session. The lists are this repo's own copy of the Grok Bot relay's in fleet-config, with the same class names so the two can be compared.
+- **The read-back.** `stop_session` and a `yolo` dispatch do nothing at first: they return a `confirm_id` and a `summary` for the assistant to read back. Only `confirm_action` with that id carries it out. An id works once, for 60 seconds, and only for the assistant that asked.
+
+**The sender tag.** Every message starts with one fixed line, so the session can tell voice from keyboard: `[from the voice connector via <assistant>: spoken by the owner, not typed at this keyboard]`. The session's own `input` audit line carries `origin=voice`, and a session dispatched by voice is never marked chief-managed.
+
+**A send is never repeated.** The input route's verdict is spoken as it is, and the connector does not send again: a resent steer can run a shipping command twice. `ok` is delivered, `deferred` (HTTP 202) is queued, `unverified` is unconfirmed. A failure has its own sentence for each reason: the message never showed on the screen (`not_ingested`), the session had exited (`dropped`), typing into a detached console failed (`console_failed`), or a discarded message is still being cleared (`discard_pending`). When the launcher does not answer a send at all, the send is reported as unconfirmed.
+
+**More errors**, each its own sentence: a repo behind its remote (no session is started, and `ignore_behind` is never sent), a model the agent cannot run, a conversation that changed since it was listed (the Life OS launch checks the conversation's identity and revision), an unknown project, the launcher not reachable, and a launcher write with no answer, which may or may not have happened.
+
+The connector does not answer a session's prompts or the chief's questions, does not touch Jobs or Apps, and uploads no files or images.
+
 ## The call log
 
-`webapp/voice-connector.log` gets one JSON line per tool call and per refused request: `time`, `vendor`, `tool` (`-` for a refused request), `verdict` (`ok`, `error`, `refused` for a tool's spoken refusal, `not-found` or `refused:<reason>` at the gate), `duration_ms`, `text_length` and `session`, the target session's short id (`-` when the tool named none). The text itself is never written. Settings › Security › Voice connector shows the last 20 lines when the sheet opens. The duration is the connector's own time; the rest of the delay is the vendor's and the network's.
+`webapp/voice-connector.log` gets one JSON line per tool call and per refused request: `time`, `vendor`, `tool` (`-` for a refused request), `action` (the tool itself, or for `confirm_action` the held action it carried out), `verdict` (`ok`, `error`, `refused` for a tool's spoken refusal, `not-found` or `refused:<reason>` at the gate; for a write also `not-armed`, `rate-limited`, `refused:secret`, `refused:destructive`, `held`, and for a send its delivery: `delivered`, `queued`, `unconfirmed` or `failed:<reason>`), `duration_ms`, `text_length` and `session`, the target session's short id (`-` when the tool named none). The text itself is never written. Settings › Security › Voice connector shows the last 20 lines when the sheet opens. The duration is the connector's own time; the rest of the delay is the vendor's and the network's.
 
 The process's own output (start-up line, errors) goes to `webapp/voice-connector-process.log`.
 
@@ -81,7 +114,7 @@ The tray starts the connector at boot when `enabled` is true and every other key
 
 ## Settings
 
-Settings › Security › Voice connector holds the master switch, one switch per assistant with its address and a Copy button, and the last 20 calls. A switch writes `enabled` or that vendor's flag in the block and takes the passkey (`POST /api/voice-connector/switch`); the master switch waits up to 8 seconds for the port to follow and the toast says whether it did. Each address is `https://<hostname>/<vendor>/mcp`, with the hostname read from the ingress rule in the live `webapp/cloudflared.yml` that routes to the connector's port. Without such a rule the row says there is no address. The sheet is read when Settings or the sheet opens, never polled (`GET /api/voice-connector`).
+Settings › Security › Voice connector holds the master switch, the Actions row (Armed or Not armed, the time left, and Arm for 12 hours or Disarm, each taking the passkey), one switch per assistant with its address and a Copy button, and the last 20 calls. A switch writes `enabled` or that vendor's flag in the block and takes the passkey (`POST /api/voice-connector/switch`); the master switch waits up to 8 seconds for the port to follow and the toast says whether it did. Each address is `https://<hostname>/<vendor>/mcp`, with the hostname read from the ingress rule in the live `webapp/cloudflared.yml` that routes to the connector's port. Without such a rule the row says there is no address. The sheet is read when Settings or the sheet opens, never polled (`GET /api/voice-connector`).
 
 None of these values belongs in the repo, an issue or a log sample: the repo is public.
 

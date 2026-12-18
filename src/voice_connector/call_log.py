@@ -1,10 +1,12 @@
 """One JSON line per voice connector call or refusal, never the spoken text.
 
-Each line holds the time, the vendor (from the path), the tool, the verdict,
-the duration in milliseconds, the length of any text argument and the target
-session's short id (``-`` when the tool named none). The text
-itself is never written: a note spoken to ``echo_note`` (and, later, every
-message sent by voice) stays out of the log.
+Each line holds the time, the vendor (from the path), the tool, the action it
+carried out (a ``confirm_action`` runs a held stop or dispatch), the verdict
+(``delivered``, ``queued``, ``not-armed``, ``refused:secret``...), the
+duration in milliseconds, the length of any text argument and the target
+session's short id (``-`` where a field does not apply). The text itself is
+never written: a note spoken to ``echo_note`` and every message sent by voice
+stay out of the log.
 """
 
 from __future__ import annotations
@@ -52,6 +54,7 @@ class CallLog:
         duration_ms: float,
         text_length: int = 0,
         session: str = "",
+        action: str = "",
     ) -> None:
         """Append one line. A write failure is logged, never raised: the call
         it describes has already been answered."""
@@ -60,6 +63,7 @@ class CallLog:
                 "time": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                 "vendor": vendor or NONE,
                 "tool": tool or NONE,
+                "action": action or NONE,
                 "verdict": verdict,
                 "duration_ms": round(duration_ms, 1),
                 "text_length": int(text_length),

@@ -450,6 +450,20 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "the passkey. GET /api/voice-connector (switches, URLs, recent calls) stays "
         "token-only.",
     ),
+    (
+        lambda p: p in ("/api/voice-connector/arm", "/api/voice-connector/disarm"),
+        "passkey",
+        "Settings › Security › Voice connector: arming opens the 12-hour window in "
+        "which a voice assistant can type into sessions, so arming and disarming "
+        "carry the passkey and are refused over the public tunnel.",
+    ),
+    (
+        lambda p: p.startswith("/api/claude-code/projects/") and p.endswith("/resume-sessions"),
+        "passkey",
+        "A project's past conversations by title and first prompt, read from the "
+        "transcripts with no live session: terminal-grade content, like the "
+        "session-keyed resume list.",
+    ),
 )
 
 

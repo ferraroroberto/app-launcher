@@ -1,22 +1,28 @@
 """A fake launcher webapp for the voice connector's tests: the GET routes the
-read tools call, answered from plain dicts, with every request recorded.
+read tools call and the POST routes the write tools call, answered from plain
+dicts, with every request recorded.
 
-``FakeLauncher.get`` stands in for ``LauncherClient.get``. ``down = True``
-makes every call fail as an unreachable webapp does.
+``FakeLauncher.get`` and ``.post`` stand in for ``LauncherClient.get`` and
+``.post``. ``down = True`` makes every call fail as an unreachable webapp
+does. ``answers`` maps a route's last path segment (``input``, ``launch``) or
+a whole path to the ``(status, body)`` it answers, or an exception it raises;
+anything unset answers ``(200, {})``.
 """
 
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
 
 from src.voice_connector.launcher import (
     LauncherError,
     LauncherUnreachable,
     is_read_route,
+    is_write_route,
 )
 
 _SESSION_ROUTE = re.compile(r"^/api/(?:claude-code|board)/sessions/([^/]+)/(transcript|exchange|plan-picker|permission-prompt)$")
+_PAST = re.compile(r"^/api/claude-code/projects/([^/]+)/resume-sessions$")
 _CONVERSATIONS = re.compile(r"^/api/life-os/skills/([^/]+)/conversations$")  # term-app-exempt: the Life OS API path
 
 CHIEF_SID = "c41ef000-1111-2222-3333-444455556666"
@@ -93,6 +99,21 @@ class FakeLauncher:
         self.life_os_available = True
         self.conversations: Dict[str, List[Dict[str, Any]]] = {}
         self.search_results: List[Dict[str, Any]] = []
+        self.apps: List[Dict[str, Any]] = []
+        self.past: Dict[str, List[Dict[str, Any]]] = {}
+        self.writes: List[Tuple[str, Dict[str, Any]]] = []
+        self.answers: Dict[str, Union[Tuple[int, Dict[str, Any]], Exception]] = {}
+
+    def post(self, path: str, body: Mapping[str, Any]) -> Tuple[int, Dict[str, Any]]:
+        self.writes.append((path, dict(body)))
+        if not is_write_route(path):
+            raise AssertionError(f"the connector wrote to a route it may not call: {path}")
+        if self.down:
+            raise LauncherUnreachable("connection refused")
+        answer = self.answers.get(path, self.answers.get(path.rsplit("/", 1)[-1], (200, {})))
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     @property
     def paths(self) -> List[str]:
@@ -153,4 +174,12 @@ class FakeLauncher:
             return {"skill": skill, "available": True, "conversations": rows}
         if path == "/api/life-os/conversations/search":  # term-app-exempt: the Life OS API path
             return {"available": True, "query": params.get("q"), "results": self.search_results}
+        if path == "/api/apps":
+            return {"apps": [dict(a) for a in self.apps]}
+        found = _PAST.match(path)
+        if found:
+            app_id = found.group(1)
+            if app_id not in self.past:
+                raise LauncherError(404, f"unknown project {app_id}")
+            return {"available": True, "reason": None, "sessions": [dict(s) for s in self.past[app_id]]}
         raise AssertionError(f"unhandled fake route {path}")

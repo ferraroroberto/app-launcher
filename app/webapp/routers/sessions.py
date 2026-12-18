@@ -58,6 +58,7 @@ from src.launching import agy_models, launcher
 from src.middleware import ws_terminal_gate
 from src.session_host_paths import sha_contains_commit
 from src.session_model import attach_models
+from src.usage import origin as usage_origin
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -599,6 +600,7 @@ async def session_input(sid: str, request: Request, response: Response) -> Dict[
         reason=verdict.get("reason"),
         submit_confirmed=verdict.get("submit_confirmed"),
         preview=text[:120] or None,
+        origin=usage_origin.declared(request.headers),
     )
     if verdict.get("reason") == session_client.INPUT_DEFERRED:
         # Mirror the session-host's 202: accepted, submit still in

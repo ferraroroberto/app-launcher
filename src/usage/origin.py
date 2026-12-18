@@ -82,6 +82,13 @@ def classify(
     return UNKNOWN
 
 
+def declared(headers: Mapping[str, str]) -> Optional[str]:
+    """The caller a request declares itself to be, when it names one; never
+    ``owner``. A route uses it to tell a scripted caller's write from a tap."""
+    value = headers.get(ORIGIN_HEADER, "").strip().lower()
+    return value if value in DECLARABLE else None
+
+
 def request_origin(request: Request, auth_token: str) -> str:
     """:func:`classify` for a live request."""
     client_host = request.client.host if request.client else ""

@@ -36,6 +36,7 @@ import asyncio
 import functools
 import json
 import logging
+from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Request
@@ -55,6 +56,7 @@ from src.board.transcript import (
     pending_decision_call,
 )
 from src.clients import session as session_client
+from src.registry import AppEntry, live_claude_code_entries
 from src.session_view import agy_question, copilot_ask, plan_picker, resume_picker
 from src.session_view.statusline_context import (
     last_agy_percent,
@@ -554,6 +556,30 @@ async def session_resume_sessions(sid: str, request: Request) -> Dict[str, Any]:
         "available": True, "reason": None,
         "picker": resume_picker.parse_resume_picker(lines), "sessions": sessions,
     }
+
+
+def _coding_entry(cfg: WebappConfig, app_id: str) -> Optional[AppEntry]:
+    """The live Coding row ``app_id`` names, or ``None``."""
+    rows = live_claude_code_entries(Path(cfg.projects_dir), list(cfg.projects_ignore))
+    return next((e for e in rows if e.id == app_id), None)
+
+
+@router.get("/api/claude-code/projects/{app_id}/resume-sessions")
+async def project_resume_sessions(app_id: str, request: Request) -> Dict[str, Any]:
+    """The conversations ``/resume`` would offer for one Coding project,
+    newest first (``[{"id", "title", "updated_at"}]``), with no live session
+    there (Tailscale + passkey, like its session-keyed neighbour). The voice
+    connector's ``list_past_conversations`` reads it; a Coding launch's
+    ``resume_id`` must name one of these."""
+    cfg: WebappConfig = request.app.state.webapp_config
+    entry = await run_on(SESSION_FILES, _coding_entry, cfg, app_id)
+    if entry is None:
+        raise HTTPException(status_code=404, detail=f"unknown project {app_id}")
+    sessions = await run_on(SESSION_FILES, resume_picker.list_sessions, str(entry.project_dir or ""))
+    if sessions is None:
+        logger.info("⚠️ resume list for project %s: projects folder unreadable", app_id)
+        return {"available": False, "reason": "no_sessions_folder", "sessions": []}
+    return {"available": True, "reason": None, "sessions": sessions}
 
 
 @router.post("/api/claude-code/sessions/{sid}/resume")

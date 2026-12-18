@@ -19,7 +19,7 @@ Figures are grouped by scope, and scopes are never added together:
 
 The rules live in `src/usage/origin.py` and apply in this order:
 
-1. The request carries `X-Launcher-Origin`: its value, if it is `chief`, `lane`, `job` or `test`, else `unknown`. `owner` cannot be declared, so the header can only take a request out of the owner's figures.
+1. The request carries `X-Launcher-Origin`: its value, if it is `chief`, `lane`, `job`, `test` or `voice` (the voice connector), else `unknown`. `owner` cannot be declared, so the header can only take a request out of the owner's figures.
 2. A headless browser is `test`.
 3. A request that is not from a page (no browser user-agent, or no same-origin mark) is `unknown`.
 4. A page on the PC itself is `owner`.
@@ -31,7 +31,7 @@ A session open has two more rules: a session the app opened by itself (an autost
 
 ## What a scripted caller sends
 
-A script, a Job or an agent that calls the API sends `X-Launcher-Origin` with `chief`, `lane`, `job` or `test`. Without it a non-browser call is `unknown`. An automated browser that hides `navigator.webdriver` must set the header itself, or its use on the PC counts as the owner's.
+A script, a Job or an agent that calls the API sends `X-Launcher-Origin` with `chief`, `lane`, `job`, `test` or `voice`. A session's `input` audit line records the declared origin, so a message the voice connector sent reads `origin=voice` there. Without it a non-browser call is `unknown`. An automated browser that hides `navigator.webdriver` must set the header itself, or its use on the PC counts as the owner's.
 
 ## Storage and routes
 

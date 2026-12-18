@@ -1,6 +1,7 @@
-"""The voice connector reaches the launcher only through its own GET client:
-no module of it imports a webapp router or the session-host client, every
-route it names is a read, and nothing on the session-host's import path
+"""The voice connector reaches the launcher only through its own client: no
+module of it imports a webapp router or the session-host client, every route
+it names is on its client's read or write list, no route that arms it or moves
+its switches is on either, and nothing on the session-host's import path
 imports the connector."""
 
 from __future__ import annotations
@@ -9,7 +10,12 @@ import ast
 from pathlib import Path
 
 from src.session_host_paths import session_host_import_closure
-from src.voice_connector.launcher import READ_ROUTES
+from src.voice_connector.launcher import (
+    READ_ROUTES,
+    WRITE_ROUTES,
+    is_read_route,
+    is_write_route,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKAGES = (ROOT / "src" / "voice_connector", ROOT / "app" / "webapp" / "voice_connector")
@@ -46,9 +52,10 @@ def _route_literals(path: Path):
             yield node.value
 
 
-def test_connector_names_only_read_routes():
-    """Every launcher route the connector names is one its client may GET;
-    no route that sends, answers, starts or stops appears in it."""
+def test_connector_names_only_listed_routes():
+    """Every launcher route the connector names is one its client may GET or
+    POST."""
+    allowed = READ_ROUTES + WRITE_ROUTES
     literals = [
         (path.relative_to(ROOT), literal)
         for package in PACKAGES
@@ -57,8 +64,23 @@ def test_connector_names_only_read_routes():
     ]
     assert literals
     for where, literal in literals:
-        assert any(p.pattern.startswith("^" + literal.split("{")[0]) for p in READ_ROUTES) or \
-            any(p.match(literal) for p in READ_ROUTES), (where, literal)
+        assert any(p.pattern.startswith("^" + literal.split("{")[0]) for p in allowed) or \
+            any(p.match(literal) for p in allowed), (where, literal)
+
+
+def test_no_route_can_arm_or_switch_the_connector():
+    """The window and the switches are the owner's alone: no tool can reach them."""
+    for path in ("/api/voice-connector/arm", "/api/voice-connector/disarm",
+                 "/api/voice-connector/switch", "/api/voice-connector"):
+        assert not is_read_route(path) and not is_write_route(path), path
+
+
+def test_no_write_route_answers_a_prompt_or_kills():
+    """Answers are Step 4; kill and interrupt are never offered."""
+    for path in ("/api/claude-code/sessions/abc/answer", "/api/claude-code/sessions/abc/plan-answer",
+                 "/api/claude-code/sessions/abc/permission-answer", "/api/board/chief/answered",
+                 "/api/claude-code/sessions/abc/image", "/api/board/sessions/abc/restart"):
+        assert not is_write_route(path), path
 
 
 def test_session_host_does_not_import_the_connector():
