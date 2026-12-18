@@ -10,6 +10,14 @@ so it rings once with the doorbell's own line. It rings when either holds:
 * a **mailbox event has waited** longer than N minutes, judged by the publish
   time in its file name (a stale claim by its claim time), per fleet-config
   ``docs/chief-mailbox.md``;
+* **a chief-managed lane is parked at a turn end**: the lane's session is idle
+  (Board status ``idle-finished``) and its last published turn end, the mtime
+  of the hook's ``.turn-end-<sid>`` mark, is N minutes old. The doorbell rings
+  on events, so a lane the chief steered into waiting on something that changes
+  with no event (a forge's merge status settling) would sit there forever. A
+  lane rings once per park: it re-arms when it publishes a newer turn end or
+  leaves the idle list. A lane with no mark has no turn end to age and never
+  rings;
 * **worker slots are free and a queued plan row could start**: the free count
   is the worker cap minus the live worker sessions, counted as the chief's own
   rails count them (alive, not external, not the chief, not a Telegram channel
@@ -58,6 +66,7 @@ from app.webapp import chief_doorbell
 from app.webapp.chief_doorbell import Observation
 from app.webapp.route_pools import BOARD_FILES, OUTBOUND, run_on
 from src._json_io import read_json_or
+from src.board import card_status
 from src.chief.autopilot import AutopilotCheck, SlotReading
 from src.chief.plan import read_plan_index
 from src.chief.queue_status import QueueStatus, queue_status
@@ -74,6 +83,9 @@ TICK_SECONDS = 30.0
 _EVENT_NAME = re.compile(r"^(\d+)-(.+)\.json$")
 _CHANNEL_LABEL_PREFIX = "telegram:"
 _SCOPE_CHIEF = "chief"
+#: The turn-end hook's per-session debounce mark, written only when it publishes a
+#: turn end, so its mtime is that session's last published one.
+_TURN_END_MARK = ".turn-end-{sid}"
 
 
 def fallback_minutes(cfg: Any) -> int:
@@ -153,6 +165,47 @@ def busy_workers(
 
 
 @dataclass(frozen=True)
+class IdleLane:
+    """A chief-managed lane idle at a turn end: its id and when that turn end was published."""
+
+    sid: str
+    ended_at: float
+
+
+def lane_turn_ends(cfg: Any, period: float, now: float) -> Optional[Tuple[IdleLane, ...]]:
+    """Chief-managed sessions whose last published turn end is at least ``period``
+    seconds old, read from the hook's marks alone so a pass with no such lane reads
+    no sessions. ``None`` when the registry is present but unreadable. A session
+    with no mark is left out: with no turn end there is no age to judge."""
+    managed = managed_sids(Path(cfg.chief_managed_file))
+    if managed is None:
+        return None
+    inbox = Path(cfg.chief_inbox_dir)
+    lanes = []
+    for sid in sorted(managed):
+        try:
+            ended_at = (inbox / _TURN_END_MARK.format(sid=sid)).stat().st_mtime
+        except OSError:
+            continue
+        if now - ended_at >= period:
+            lanes.append(IdleLane(sid, ended_at))
+    return tuple(lanes)
+
+
+def idle_lanes(
+    turn_ends: Tuple[IdleLane, ...], cards: List[Dict[str, Any]], chief_sid: Optional[str]
+) -> Tuple[IdleLane, ...]:
+    """The ``turn_ends`` whose session is alive, is not the chief and still reads
+    ``idle-finished`` on the Board: one that is working again is not parked."""
+    idle = {
+        str(c.get("session_id") or "")
+        for c in cards
+        if c.get("alive") is True and c.get("status") == card_status.IDLE_FINISHED
+    }
+    return tuple(lane for lane in turn_ends if lane.sid in idle and lane.sid != (chief_sid or ""))
+
+
+@dataclass(frozen=True)
 class Facts:
     """One check's facts. ``None`` in a count means it could not be read."""
 
@@ -166,6 +219,8 @@ class Facts:
     startable: Optional[bool] = None
     #: The free slots wait for an autopilot pass to drain them before they ring.
     slots_held: bool = False
+    #: Chief-managed lanes parked at a turn end for the window; empty when none or not read.
+    idle_lanes: Tuple[IdleLane, ...] = ()
 
 
 def free_slots(cfg: Any, cards: List[Dict[str, Any]], chief_sid: Optional[str]) -> Optional[int]:
@@ -188,16 +243,18 @@ async def observe(cfg: Any, plan: Optional[Dict[str, Any]] = None,
     the chief could be rung. ``autopilot`` keeps back what its pass has yet to
     see: worker events, and free slots it has not drained."""
     now_ms = int(time.time() * 1000)
-    oldest, queued = await asyncio.gather(
+    period = fallback_minutes(cfg) * 60
+    oldest, queued, turn_ends = await asyncio.gather(
         run_on(BOARD_FILES, oldest_pending_age, Path(cfg.chief_inbox_dir), now_ms,
                chief_doorbell.claim_stale_ms(cfg),
                chief_doorbell.autopilot_hold(cfg, autopilot, now_ms)),
         run_on(BOARD_FILES, queued_rows, Path(cfg.chief_plan_file), plan),
+        run_on(BOARD_FILES, lane_turn_ends, cfg, period, now_ms / 1000.0),
     )
-    period = fallback_minutes(cfg) * 60
-    if not ((oldest is not None and oldest >= period) or queued):
+    if not ((oldest is not None and oldest >= period) or queued or turn_ends):
         return Facts(oldest_age=oldest, queued=queued)
     obs, cards = await chief_doorbell.read_chief(cfg, None)
+    parked = idle_lanes(turn_ends or (), cards, obs.chief_sid)
     slots = None
     can_start = None
     if obs.blocked is None:
@@ -210,7 +267,7 @@ async def observe(cfg: Any, plan: Optional[Dict[str, Any]] = None,
                                      admission_settings(cfg))
     held = autopilot is not None and autopilot.holds_slot_ring(cfg, (slots, queued, can_start))
     return Facts(oldest_age=oldest, queued=queued, free_slots=slots, chief=obs,
-                 startable=can_start, slots_held=held)
+                 startable=can_start, slots_held=held, idle_lanes=parked)
 
 
 def slot_reading(facts: Optional[Facts]) -> SlotReading:
@@ -221,9 +278,12 @@ def slot_reading(facts: Optional[Facts]) -> SlotReading:
     return facts.free_slots, facts.queued, facts.startable
 
 
-def _reason(facts: Facts, period: float) -> Optional[str]:
+def _reason(facts: Facts, period: float, parked: List[IdleLane], now_epoch: float) -> Optional[str]:
     if facts.oldest_age is not None and facts.oldest_age >= period:
         return f"mailbox event waited {facts.oldest_age / 60:.0f} min"
+    if parked:
+        longest = max(now_epoch - lane.ended_at for lane in parked)
+        return f"{len(parked)} lane(s) idle at a turn end, longest {longest / 60:.0f} min"
     if facts.free_slots and facts.queued and facts.startable is not False and not facts.slots_held:
         return f"{facts.free_slots} free slot(s) while {facts.queued} plan row(s) queued"
     return None
@@ -236,17 +296,34 @@ class Fallback:
     def __init__(self) -> None:
         self._last_ring: Optional[float] = None
         self._unknown_since: Optional[float] = None
+        #: Lane id -> the turn end already rung for: one ring per park.
+        self._lanes_rung: Dict[str, float] = {}
 
-    def decide(self, facts: Facts, minutes: int, now: float) -> Tuple[str, Optional[str]]:
-        """``("ring", reason)``, or a skip reason and ``None``."""
+    def _parked(self, facts: Facts) -> List[IdleLane]:
+        """The idle lanes not yet rung for. A lane that left the idle list or
+        published a newer turn end re-arms."""
+        self._lanes_rung = {
+            lane.sid: self._lanes_rung[lane.sid]
+            for lane in facts.idle_lanes
+            if self._lanes_rung.get(lane.sid) == lane.ended_at
+        }
+        return [lane for lane in facts.idle_lanes if lane.sid not in self._lanes_rung]
+
+    def decide(
+        self, facts: Facts, minutes: int, now: float, now_epoch: Optional[float] = None
+    ) -> Tuple[str, Optional[str]]:
+        """``("ring", reason)``, or a skip reason and ``None``. ``now_epoch`` is
+        the wall clock the lanes' turn-end times are read against."""
         if minutes <= 0:
             self._last_ring = None
             self._unknown_since = None
+            self._lanes_rung = {}
             return "off", None
         period = minutes * 60.0
         if self._last_ring is not None and now - self._last_ring < period:
             return "rang within the last period", None
-        reason = _reason(facts, period)
+        parked = self._parked(facts)
+        reason = _reason(facts, period, parked, time.time() if now_epoch is None else now_epoch)
         obs = facts.chief
         if reason is None or obs is None:
             self._unknown_since = None
@@ -269,6 +346,7 @@ class Fallback:
             reason += f"; composer unknown for {(now - self._unknown_since) / 60:.0f} min"
         self._unknown_since = None
         self._last_ring = now
+        self._lanes_rung.update({lane.sid: lane.ended_at for lane in parked})
         return "ring", reason
 
 

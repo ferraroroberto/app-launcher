@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -194,6 +196,97 @@ async def test_observe_reads_no_sessions_while_nothing_waits(tmp_path, monkeypat
     monkeypatch.setattr(fb.chief_doorbell, "read_chief", no_chief)
     facts = await fb.observe(_cfg(tmp_path))
     assert facts == Facts(oldest_age=None, queued=0)
+
+
+# --- a lane parked at a turn end rings once per park ------------------------
+
+EPOCH = 1_800_000_000.0
+
+
+def _lane(sid="w1", age=31 * MIN):
+    return fb.IdleLane(sid, EPOCH - age)
+
+
+def _decide(check, lanes, now=0.0, **kw):
+    facts = Facts(oldest_age=None, queued=0, chief=_chief(), idle_lanes=tuple(lanes), **kw)
+    return check.decide(facts, 30, now, EPOCH)
+
+
+def test_a_parked_lane_rings_once_and_rearms_on_a_newer_turn_end():
+    check = Fallback()
+    decision, why = _decide(check, [_lane()])
+    assert decision == "ring" and why == "1 lane(s) idle at a turn end, longest 31 min"
+    assert _decide(check, [_lane()], 10 * MIN)[0] == "rang within the last period"
+    assert _decide(check, [_lane()], 31 * MIN)[0] == "nothing waiting"  # same park: not again
+    assert _decide(check, [_lane(age=1 * MIN)], 32 * MIN)[1] is not None  # a newer turn end: re-armed
+    assert _decide(check, [], 70 * MIN) == ("nothing waiting", None)
+
+
+def test_a_lane_that_left_the_idle_list_rearms():
+    check = Fallback()
+    assert _decide(check, [_lane()])[0] == "ring"
+    assert _decide(check, [], 31 * MIN)[0] == "nothing waiting"  # working again
+    assert _decide(check, [_lane()], 62 * MIN)[0] == "ring"
+
+
+def test_a_parked_lane_keeps_the_doorbell_safety():
+    facts = Facts(oldest_age=None, queued=0, idle_lanes=(_lane(),), chief=_chief(status="working"))
+    assert Fallback().decide(facts, 30, 0.0, EPOCH)[0] == "chief not idle (working)"
+    check = Fallback()
+    assert check.decide(facts, 30, 0.0, EPOCH)[0] == "chief not idle (working)"
+    assert _decide(check, [_lane()], MIN)[0] == "ring"  # skipped, so not marked rung
+
+
+def test_lane_turn_ends_reads_only_the_hook_marks_of_managed_sessions(tmp_path):
+    cfg = _cfg(tmp_path)
+    inbox = Path(cfg.chief_inbox_dir)
+    assert fb.lane_turn_ends(cfg, 30 * MIN, EPOCH) == ()  # no registry
+    Path(cfg.chief_managed_file).write_text(json.dumps({"old": {}, "new": {}, "bare": {}}), encoding="utf-8")
+    for sid, age in (("old", 40 * MIN), ("new", 5 * MIN), ("other", 90 * MIN)):
+        mark = inbox / f".turn-end-{sid}"
+        _touch(mark)
+        os.utime(mark, (EPOCH - age, EPOCH - age))
+    assert fb.lane_turn_ends(cfg, 30 * MIN, EPOCH) == (fb.IdleLane("old", EPOCH - 40 * MIN),)
+    Path(cfg.chief_managed_file).write_text("[]", encoding="utf-8")
+    assert fb.lane_turn_ends(cfg, 30 * MIN, EPOCH) is None  # unreadable: unknown, never "none"
+
+
+def test_idle_lanes_keeps_alive_idle_finished_workers_only():
+    ends = tuple(_lane(sid) for sid in ("a", "b", "c", "d", "chief-sid"))
+    cards = [
+        {"session_id": "a", "alive": True, "status": "idle-finished"},
+        {"session_id": "b", "alive": True, "status": "working"},
+        {"session_id": "c", "alive": False, "status": "idle-finished"},
+        {"session_id": "chief-sid", "alive": True, "status": "idle-finished"},
+    ]
+    assert [lane.sid for lane in fb.idle_lanes(ends, cards, "chief-sid")] == ["a"]
+
+
+async def test_observe_reads_sessions_only_for_a_lane_old_enough(tmp_path, monkeypatch):
+    cfg = _cfg(tmp_path)
+    Path(cfg.chief_managed_file).write_text(json.dumps({"w1": {}}), encoding="utf-8")
+    mark = Path(cfg.chief_inbox_dir) / ".turn-end-w1"
+    _touch(mark)
+    reads = []
+
+    async def read_chief(cfg, pending):
+        reads.append(pending)
+        return _chief(), [{"session_id": "w1", "alive": True, "status": "idle-finished"}]
+
+    monkeypatch.setattr(fb.chief_doorbell, "read_chief", read_chief)
+    assert (await fb.observe(cfg)).idle_lanes == () and reads == []  # fresh turn end
+    old = time.time() - 31 * MIN
+    os.utime(mark, (old, old))
+    facts = await fb.observe(cfg)
+    assert [lane.sid for lane in facts.idle_lanes] == ["w1"] and reads == [None]
+    ring = _Ring()
+
+    async def observe(cfg):
+        return facts
+
+    assert await fb.tick_once(cfg, Fallback(), SkipLog("fallback", fb.logger),
+                              observe_fn=observe, ring_fn=ring) == "ring"
+    assert "1 lane(s) idle at a turn end" in ring.calls[0]
 
 
 # --- free slots ring only when a queued row can start ------------------------
