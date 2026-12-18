@@ -724,15 +724,87 @@ class TestAntigravityDispatch:
         return client.post("/api/board/issues/start", json={
             "repo": "myrepo", "number": 5, "model": "agy:gemini-4-neon", **extra})
 
-    def test_launches_an_unattended_agy_lane_that_runs_issue_start(self, _bypass_gate, _spawn, _agy):
+    def test_launches_an_unattended_agy_lane_that_runs_issue_start(self, _bypass_gate, _spawn, _agy, _pty):
         resp = self._start(_agy, effort="xhigh")
         assert resp.status_code == 200 and resp.json()["effort"] == "xhigh"
         assert _spawn["agent"] == "antigravity"
         assert _spawn["flags"].startswith(
             "--remote-control --model gemini-4-neon --effort xhigh --dangerously-skip-permissions")
-        assert _spawn["flags"].endswith('-i "/issue-start 5"')
+        # agy drops ``-i`` under --remote-control, so the line is typed instead.
+        assert "-i" not in _spawn["flags"].split() and "/issue-start" not in _spawn["flags"]
 
     def test_an_unknown_model_or_effort_is_a_400_and_spawns_nothing(self, _bypass_gate, _spawn, _agy):
         assert self._start(_agy, model="agy:gemini-9").status_code == 400
         assert self._start(_agy, effort="max").status_code == 400
         assert "agent" not in _spawn
+
+    @pytest.fixture
+    def _pty(self, _agy, monkeypatch, tmp_path):
+        """A fake agy lane that swallows input until its Remote Control card is printed."""
+        import threading
+        import time
+
+        from app.webapp.routers import board_spawn
+
+        for name, value in {
+            "DISPATCH_SETTLE_S": 0.0, "DISPATCH_POLL_S": 0.01, "PTY_QUIESCENT_STABLE_S": 0.05,
+            "PTY_QUIESCENT_POLL_S": 0.01, "AGY_CARD_CAP_S": 2.0, "LAUNCH_ACTIVE_S": 0.05,
+            "LAUNCH_CONFIRM_CAP_S": 0.4, "LAUNCH_CONFIRM_POLL_S": 0.02,
+        }.items():
+            monkeypatch.setattr(board_spawn, name, value)
+        card = tmp_path / "lane.transcript"
+        monkeypatch.setattr(board_spawn.audit, "transcript_path", lambda sid: card)
+
+        class Lane:
+            sent: list = []
+            stopped: list = []
+            taking = False
+            drop_first = 0
+            last_output_at = time.time()
+
+            def get(self, port, sid):
+                if self.taking:
+                    self.last_output_at = time.time()
+                return {"alive": True, "output_chars": 10, "composer_dirty": False,
+                        "last_output_at": self.last_output_at}
+
+            def send(self, port, sid, data, submit=True):
+                self.sent.append(data)
+                if card.exists() and len(self.sent) > self.drop_first:
+                    self.taking = True
+                return {"delivered": True}
+
+        lane = Lane()
+        lane.sent, lane.stopped = [], []
+        monkeypatch.setattr(board_spawn.session_client, "get_session", lane.get)
+        monkeypatch.setattr(board_spawn.session_client, "send_input", lane.send)
+        monkeypatch.setattr(
+            board_spawn.session_client, "stop", lambda port, sid, mode: lane.stopped.append(mode))
+        # The card prints a moment after the spawn, as agy's does.
+        threading.Timer(0.3, lambda: card.write_text(
+            "Remote control on for this session.\nOpen https://antigravity.google.com/r/"
+            "cc720a56-0a81-4622-a65b-431ad99b00ef-v2 on another device to take over.")).start()
+        return lane
+
+    def test_the_launch_line_waits_for_the_card_and_starts_the_turn(
+        self, _bypass_gate, _spawn, _agy, _pty
+    ):
+        resp = self._start(_agy)
+        assert resp.status_code == 200
+        assert _pty.sent == ["/issue-start 5"] and _pty.taking and not _pty.stopped
+
+    def test_a_dropped_launch_line_is_retried_once(self, _bypass_gate, _spawn, _agy, _pty):
+        _pty.drop_first = 1
+        assert self._start(_agy).status_code == 200
+        assert _pty.sent == ["/issue-start 5"] * 2 and _pty.taking
+
+    def test_a_line_dropped_twice_fails_the_dispatch_and_stops_the_lane(
+        self, _bypass_gate, _spawn, _agy, _pty
+    ):
+        from app.webapp.routers import board_spawn
+
+        _pty.drop_first = 2
+        resp = self._start(_agy)
+        assert (resp.status_code, resp.json()["detail"]) == (502, board_spawn.LAUNCH_LINE_DROPPED)
+        assert len(_pty.sent) == 2 and _pty.stopped == ["kill"]
+

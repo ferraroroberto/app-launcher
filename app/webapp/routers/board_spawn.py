@@ -34,7 +34,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from fastapi import HTTPException
 
 from app.webapp.route_pools import OUTBOUND, SESSION_HOST, run_on
-from src import agents
+from app.webapp.routers._helpers import provider_web_url
+from src import agents, audit
 from src.clients import session as session_client
 from src.launching import agy_models
 from src.launching.flags import (
@@ -283,12 +284,15 @@ def applied_effort(agent: str, flags: str, effort: Optional[str]) -> Optional[st
 
 
 def prompt_argument(agent: str, prompt: str) -> str:
-    """The quoted ``prompt`` as the agent's initial-prompt argument.
+    """The quoted ``prompt`` as the agent's initial-prompt argument, ``""`` for none.
 
-    Every agent takes it positionally except ``agy``, whose initial prompt for an
-    interactive session is ``-i`` (``--prompt-interactive``).
+    Every agent takes it positionally except ``agy``: its ``-i`` initial prompt
+    is dropped whenever ``--remote-control`` is on (the handshake's own
+    ``/remote-control`` turn replaces it, measured on agy 1.6.0), and that flag
+    is always on. An agy lane is typed into after its card by
+    :func:`type_launch_line` instead.
     """
-    return f'-i "{prompt}"' if agent == "antigravity" else f'"{prompt}"'
+    return "" if agent == "antigravity" else f'"{prompt}"'
 
 
 def _require_installed(agent_id: str) -> None:
@@ -403,10 +407,103 @@ async def _type_into_session(port: int, sid: str, command: str) -> None:
             session_client.send_input, port, sid, command, True,
         )
     except (HTTPException, session_client.SessionHostError) as exc:
-        try:
-            await run_on(SESSION_HOST, session_client.stop, port, sid, "kill")
-        except session_client.SessionHostError:
-            pass
-        if isinstance(exc, HTTPException):
-            raise
-        raise HTTPException(status_code=exc.status, detail=str(exc))
+        await _kill_and_raise(port, sid, exc)
+
+
+async def _kill_and_raise(port: int, sid: str, exc: Exception) -> None:
+    """Kill the half-spawned ``sid`` and re-raise ``exc`` as an HTTP error."""
+    try:
+        await run_on(SESSION_HOST, session_client.stop, port, sid, "kill")
+    except session_client.SessionHostError:
+        pass
+    if isinstance(exc, HTTPException):
+        raise exc
+    raise HTTPException(status_code=getattr(exc, "status", 502), detail=str(exc))
+
+
+# An agy lane prints its Remote Control card ~5 s after spawn, and a line typed
+# before it is swallowed by the handshake. Past the cap the card is not coming
+# (signed out, Remote Control off), so the line is typed anyway.
+AGY_CARD_CAP_S = 20.0
+# A landed launch turn keeps repainting (spinner, tool output); a swallowed
+# line leaves one echo burst and then silence. Output still arriving this long
+# after the submit is the "turn started" evidence, within the confirm cap.
+LAUNCH_ACTIVE_S = 2.0
+LAUNCH_CONFIRM_CAP_S = 15.0
+LAUNCH_CONFIRM_POLL_S = 0.5
+
+# The 502 detail a dispatcher matches on: the lane was stopped, not left idle.
+LAUNCH_LINE_DROPPED = "launch line not taken by the agent after one retry; lane stopped"
+
+
+async def _await_agy_card(sid: str) -> None:
+    """Block until the agy lane has printed its Remote Control card, or the cap."""
+    transcript = audit.transcript_path(sid)
+    deadline = time.monotonic() + AGY_CARD_CAP_S
+    # request-budget-exempt: a bounded wait (at most AGY_CARD_CAP_S) inside one dispatch request, never a background loop.
+    while time.monotonic() < deadline:
+        if await run_on(SESSION_HOST, provider_web_url, "antigravity", transcript):
+            return
+        await asyncio.sleep(DISPATCH_POLL_S)
+    logger.warning(
+        "⚠️ agy lane %s printed no Remote Control card within %.0fs — typing anyway",
+        sid[:8], AGY_CARD_CAP_S,
+    )
+
+
+async def _launch_turn_started(port: int, sid: str, sent_at: float) -> bool:
+    """True once ``sid``'s output was still arriving ``LAUNCH_ACTIVE_S`` after ``sent_at``."""
+    deadline = time.monotonic() + LAUNCH_CONFIRM_CAP_S
+    # request-budget-exempt: a bounded wait (at most LAUNCH_CONFIRM_CAP_S) inside one dispatch request, never a background loop.
+    while time.monotonic() < deadline:
+        info = await run_on(SESSION_HOST, session_client.get_session, port, sid)
+        if not info.get("alive"):
+            raise HTTPException(status_code=504, detail="session died after the launch line")
+        last = info.get("last_output_at")
+        if isinstance(last, (int, float)) and last - sent_at >= LAUNCH_ACTIVE_S:
+            return True
+        await asyncio.sleep(LAUNCH_CONFIRM_POLL_S)
+    return False
+
+
+async def _send_launch_line(port: int, sid: str, command: str) -> bool:
+    """Submit ``command``; True when the agent's launch turn started.
+
+    A bare submit when the composer is known to still hold an earlier copy
+    (retyping would stack two), else the whole line.
+    """
+    info = await run_on(SESSION_HOST, session_client.get_session, port, sid)
+    text = "" if info.get("composer_dirty") is True else command
+    try:
+        await run_on(SESSION_HOST, session_client.send_input, port, sid, text, True)
+    except session_client.SessionHostError as exc:
+        logger.info("ℹ️ launch line for %s not delivered: %s", sid[:8], exc)
+        return False
+    return await _launch_turn_started(port, sid, time.time())
+
+
+async def type_launch_line(port: int, sid: str, agent: str, command: str) -> None:
+    """Type the dispatch's launch ``command`` into an agy lane and confirm it ran.
+
+    Only agy needs this (see :func:`prompt_argument`); every other agent took
+    the line on its command line and this returns at once. Waits for the
+    Remote Control card and then for quiet output, types the line, and checks
+    the turn started. A dropped line is retried once (info breadcrumb), and a
+    second drop stops the lane and raises 502 :data:`LAUNCH_LINE_DROPPED`, so
+    the dispatcher sees a failed dispatch instead of an idle lane that looks alive.
+    """
+    if agent != "antigravity":
+        return
+    try:
+        await _await_dispatch_ready(port, sid)
+        await _await_agy_card(sid)
+        await _await_pty_quiescent(port, sid)
+        if await _send_launch_line(port, sid, command):
+            return
+        logger.info("ℹ️ agy lane %s took no launch turn; resubmitting once", sid[:8])
+        if await _send_launch_line(port, sid, command):
+            return
+        raise HTTPException(status_code=502, detail=LAUNCH_LINE_DROPPED)
+    except (HTTPException, session_client.SessionHostError) as exc:
+        logger.warning("⚠️ agy lane %s launch failed: %s", sid[:8], exc)
+        await _kill_and_raise(port, sid, exc)
