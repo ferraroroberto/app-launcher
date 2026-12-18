@@ -100,6 +100,7 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
         _json(route, {"key": body["key"], "value": body["value"], "problems": []})
 
     page.route(re.compile(r".*/api/voice-connector/settings$"), _setting)
+    memory_posts = _route_memory(page)
     page.goto(base_url, wait_until="domcontentloaded")
     open_settings(page)
 
@@ -151,6 +152,7 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
     assert posts[3:] == ["arm", "disarm"]
 
     _check_setup(page, sheet, posts)
+    _check_memory(sheet, memory_posts)
 
 
 def _check_setup(page: Page, sheet, posts: list) -> None:
@@ -169,10 +171,10 @@ def _check_setup(page: Page, sheet, posts: list) -> None:
 
 
 
-def test_voice_connector_memory_notes(authed_page: Page, base_url: str) -> None:
-    """Memory: the owner's standing notes listed, one added and one deleted,
-    each through its route; a long note wraps inside the sheet."""
-    page = authed_page
+
+def _route_memory(page: Page) -> list:
+    """Answer the Memory routes from one fictional long note; returns the
+    POSTs they received."""
     notes = [{"id": "a1b2c3d4", "text": "chief means the fleet's chief session, " + "and nothing else " * 8,
               "created": 1}]
     posts: list = []
@@ -193,26 +195,24 @@ def test_voice_connector_memory_notes(authed_page: Page, base_url: str) -> None:
         notes.remove(gone)
         _json(route, gone)
 
-    page.route(re.compile(r".*/api/voice-connector$"), lambda route: _json(
-        route, {**_state(True, False), "armed": {"armed": False, "seconds_left": 0, "armed_until": None}}))
     page.route(re.compile(r".*/api/voice-connector/memory$"), _memory)
     page.route(re.compile(r".*/api/voice-connector/memory/delete$"), _delete)
-    page.goto(base_url, wait_until="domcontentloaded")
-    open_settings(page)
-    page.locator('[data-sheet="voiceConnectorSheet"]').click()
-    sheet = page.locator("#voiceConnectorSheet")
+    return posts
+
+
+def _check_memory(sheet, posts: list) -> None:
+    """Memory: the notes listed, a long one wrapped inside the sheet, one
+    added and one deleted, each through its route."""
     rows = sheet.locator("#voiceConnectorMemory li")
     expect(rows).to_have_count(1)
     expect(rows.first).to_contain_text("1. chief means")
     assert stable_eval(rows.first, _INSIDE) is True, "a long note overflows the sheet"
     expect(sheet.locator("#voiceConnectorMemoryStatus")).to_have_text("1 of 50 notes.")
-
     sheet.locator("#voiceConnectorMemoryNew").fill("Answer in two sentences at most.")
     sheet.locator("#voiceConnectorMemoryAdd").click()
     expect(rows).to_have_count(2)
     expect(rows.nth(1)).to_contain_text("2. Answer in two sentences at most.")
     expect(sheet.locator("#voiceConnectorMemoryNew")).to_have_value("")
-
     sheet.get_by_role("button", name="Delete note 1").click()
     expect(rows).to_have_count(1)
     expect(rows.first).to_contain_text("1. Answer in two sentences")
