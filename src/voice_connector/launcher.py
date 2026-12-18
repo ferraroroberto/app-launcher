@@ -55,7 +55,8 @@ READ_ROUTES = (
 )
 
 #: Every route the write tools may POST to: send, start, resume, stop,
-#: rename, switch model, the chief, Life OS, and the Board's issue routes.
+#: rename, switch model, the chief, Life OS, the Board's issue routes, and
+#: the answers to a question, a plan, a permission prompt and the Board's sheet.
 WRITE_ROUTES = (
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/input$"),
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/stop$"),
@@ -68,6 +69,10 @@ WRITE_ROUTES = (
     re.compile(r"^/api/life-os/skills/[A-Za-z0-9_.-]+/conversations/resume-latest$"),  # term-app-exempt: the Life OS API path
     re.compile(r"^/api/board/issues/start$"),
     re.compile(r"^/api/board/issues/file$"),
+    re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/answer$"),
+    re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/plan-answer$"),
+    re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/permission-answer$"),
+    re.compile(r"^/api/board/answers$"),
 )
 
 #: A send or a start can wait on the session-host's own settle-and-verify

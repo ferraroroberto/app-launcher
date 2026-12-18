@@ -39,6 +39,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.webapp.voice_connector.write_tools import (
     WriteContext,
+    register_answer_writes,
     register_session_writes,
     register_steer_writes,
 )
@@ -159,6 +160,7 @@ def build_vendor_server(
                        rate=rate or RateLimit(), armed_path=armed_path)
     register_session_writes(server, ctx)
     register_steer_writes(server, ctx)
+    register_answer_writes(server, ctx)
 
     @server.tool(
         description="Check the voice connector is reachable. Speaks a fixed sentence, the version and the server time.",

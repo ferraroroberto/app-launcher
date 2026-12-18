@@ -75,11 +75,12 @@ def test_no_route_can_arm_or_switch_the_connector():
         assert not is_read_route(path) and not is_write_route(path), path
 
 
-def test_no_write_route_answers_a_prompt_or_kills():
-    """Answers are Step 4; kill and interrupt are never offered."""
-    for path in ("/api/claude-code/sessions/abc/answer", "/api/claude-code/sessions/abc/plan-answer",
-                 "/api/claude-code/sessions/abc/permission-answer", "/api/board/chief/answered",
-                 "/api/claude-code/sessions/abc/image", "/api/board/sessions/abc/restart"):
+def test_no_write_route_kills_or_bypasses_the_answer_sheet():
+    """Kill and interrupt are never offered, and a chief answer goes through
+    the sheet's own route, never the bare answered-marks one."""
+    for path in ("/api/board/chief/answered", "/api/claude-code/sessions/abc/image",
+                 "/api/board/sessions/abc/restart", "/api/board/answers/abc/retry",
+                 "/api/board/answers/abc/dismiss"):
         assert not is_write_route(path), path
 
 

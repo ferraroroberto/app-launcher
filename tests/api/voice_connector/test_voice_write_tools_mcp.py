@@ -13,7 +13,7 @@ from src.voice_connector.call_log import CallLog
 from src.voice_connector.config import parse
 from src.voice_connector.guards import WRITES_PER_MINUTE
 from tests import _access_tokens as fake
-from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, row
+from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, Transcript, row
 from tests.api.voice_connector.test_voice_connector_mcp import (
     _log_lines,
     _message,
@@ -35,6 +35,10 @@ WRITE_CALLS = {
     "dispatch_issue": {"repo": "app-launcher", "number": 7, "mode": "start"},
     "file_issue": {"repo": "app-launcher", "title": "A title", "body": "A body"},
     "confirm_action": {"confirm_id": "deadbeef"},
+    "answer_question": {"session": "lane", "choice": "1"},
+    "answer_plan": {"session": "lane", "option": "1"},
+    "answer_permission": {"session": "lane", "answer": "allow"},
+    "answer_chief": {"item": "1", "choice": "1"},
 }
 
 
@@ -195,3 +199,25 @@ def test_past_conversations_are_a_read_and_need_no_arming(client, key, launcher)
     launcher.sessions = []
     listed = _result(Session(client, key).call("list_past_conversations", {"project": "demo"}))
     assert listed["conversations"][0]["title"] == "Old" and launcher.writes == []
+
+
+def test_an_answer_is_read_back_then_confirmed_once_and_logged_without_its_text(
+        client, key, launcher, armed_path, call_log):
+    armed.arm(armed_path)
+    launcher.transcripts[LANE_SID] = t = Transcript()
+    t.add("tool_call", "", name="AskUserQuestion", call_id="toolu_9", result=None, questions=[
+        {"question": "Which branch?", "multiSelect": False, "options": [{"label": "main"}, {"label": "dev"}]}])
+    s = Session(client, key)
+    held = _result(s.call("answer_question", {"session": "lane", "text": "the release branch"}))
+    assert launcher.writes == [] and "Lane" in held["summary"] and "the release branch" in held["summary"]
+    _result(s.call("confirm_action", {"confirm_id": held["confirm_id"]}))
+    assert launcher.writes == [(f"/api/claude-code/sessions/{LANE_SID}/answer",
+                                {"tool_use_id": "toolu_9", "answers": [{"text": "the release branch"}]})]
+    again = s.call("confirm_action", {"confirm_id": held["confirm_id"]})
+    assert again["isError"] is True and len(launcher.writes) == 1
+    lines = _log_lines(call_log)
+    assert [(x["tool"], x["action"], x["verdict"]) for x in lines[-3:]] == [
+        ("answer_question", "answer_question", "held"),
+        ("confirm_action", "answer_question", "unconfirmed"),
+        ("confirm_action", "confirm_action", "refused")]
+    assert "release" not in call_log.path.read_text()

@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from src.board import card_status
 from src.voice_connector.answers import (
@@ -240,30 +240,39 @@ def _chief_questions(fetch: Fetch) -> List[str]:
     return _open_questions(read(fetch, CHIEF_PLAN))
 
 
-def _open_questions(plan: Dict[str, Any]) -> List[str]:
-    """The plan's questions no device has answered yet (src/chief/answers.py's rule)."""
+def question_key(item: Dict[str, Any], index: int) -> str:
+    """A chief question's key: its own id, else its place in the plan's list
+    (``src/chief/answers.py`` and the Board's ``chief-keys.js``)."""
+    return str(item.get("id") or "") or str(index)
+
+
+def open_chief_questions(plan: Dict[str, Any]) -> List[Tuple[int, Dict[str, Any]]]:
+    """``(index, item)`` for each of the plan's questions no device has
+    answered yet, in the order they are read out (src/chief/answers.py's rule)."""
     if plan.get("state") != "ok":
         return []
     answered = set(plan.get("answered") or [])
-    out = []
-    for index, item in enumerate(plan.get("waiting_on_roberto") or []):  # term-name-exempt: the plan format's own field name
-        if not isinstance(item, dict):
-            continue
-        key = str(item.get("id") or "") or str(index)
-        if key in answered:
-            continue
-        text = item.get("question") or item.get("text")
-        if text:
-            out.append(clip(text, 200))
-    return out
+    waiting = plan.get("waiting_on_roberto") or []  # term-name-exempt: the plan format's own field name
+    return [(i, item) for i, item in enumerate(waiting)
+            if isinstance(item, dict) and question_key(item, i) not in answered
+            and (item.get("question") or item.get("text"))]
+
+
+def _open_questions(plan: Dict[str, Any]) -> List[str]:
+    return [clip(item.get("question") or item.get("text"), 200) for _i, item in open_chief_questions(plan)]
+
+
+def waiting_owner_checks(board: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """The owner checks still waiting, as the Board counts them
+    (``owner-needs.js`` ``ownerItemWaiting``)."""
+    items = (board.get("owner_checks") or {}).get("items") or []
+    return [it for it in items if isinstance(it, dict) and it.get("ref")
+            and (it["counted"] if isinstance(it.get("counted"), bool) else not it.get("mark"))]
 
 
 def _owner_checks(board: Dict[str, Any]) -> List[str]:
-    section = board.get("owner_checks") or {}
     out = []
-    for item in section.get("items") or []:
-        if not isinstance(item, dict) or item.get("mark"):
-            continue
+    for item in waiting_owner_checks(board):
         reason = clip(item.get("reason") or "", 160)
         out.append(clip(f"{item.get('ref')}: {item.get('title') or ''}", 120) + (f" ({reason})" if reason else ""))
     return out
