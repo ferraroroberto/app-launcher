@@ -27,7 +27,12 @@ import yaml
 from src.voice_connector import config as vc_config
 from src.voice_connector.app_capabilities import Domain, discover_fleet
 from src.voice_connector.call_log import CallLog, summary
-from src.voice_connector.config import NOTIFY_KINDS, VENDORS, VoiceConnectorConfig, parse
+from src.voice_connector.config import (
+    NOTIFY_KINDS,
+    VENDORS,
+    VoiceConnectorConfig,
+    parse,
+)
 
 logger = logging.getLogger(__name__)
 

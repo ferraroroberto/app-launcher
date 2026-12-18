@@ -45,7 +45,15 @@ from app.webapp.voice_connector.write_tools import (
     register_session_writes,
     register_steer_writes,
 )
-from src.voice_connector import armed, life_os, notices, reading, sessions, starting, tools
+from src.voice_connector import (
+    armed,
+    life_os,
+    notices,
+    reading,
+    sessions,
+    starting,
+    tools,
+)
 from src.voice_connector.access import HEADER, AccessVerifier
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.app_capabilities import DomainSource, discover_fleet

@@ -8,7 +8,14 @@ import pytest
 
 from src.voice_connector.config import NOTIFY_KINDS, parse
 from src.voice_connector.notices import NoticeQueue, Watcher
-from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, Transcript, card, row
+from tests._voice_launcher import (
+    CHIEF_SID,
+    LANE_SID,
+    FakeLauncher,
+    Transcript,
+    card,
+    row,
+)
 
 ALL = frozenset(NOTIFY_KINDS)
 
