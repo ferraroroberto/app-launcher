@@ -95,6 +95,7 @@ What moves is declared in `[install.migrate]` of `.fleet.toml`. All of it is git
 | `webapp\lane-pauses.json` | The Pauses sent to Board lanes, so a moved copy still shows a lane as paused |
 | `webapp\lid-keep-awake.json` | The power plan values to restore when the lid keep-awake switch goes off |
 | `webapp\spawned-apps.json` | The apps the launcher started |
+| `webapp\voice-connector-armed.json` | The voice connector's armed window, so a moved copy keeps the time left |
 
 Left behind, because the new copy makes its own: `.venv` (a venv cannot be moved), `webapp\js-bundle\`, `webapp\briefs\`, `webapp\last_tunnel_url.txt`, `webapp\restart-baseline.json`, `webapp\bench\` and `webapp\health\` (local reports), the other `*.log` files, `config\*.lock` and `config\*.bak-*`.
 

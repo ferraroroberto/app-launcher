@@ -16,7 +16,7 @@
 
 import { state } from '../state.js';
 import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi, terminalTokenAtHand } from '../webauthn.js';
 import { switchEl } from '../_vendored/switch/switch.js';
 import { renderSettingsValues } from './settings-sheets.js';
 
@@ -275,7 +275,9 @@ function render(s) {
 
 export async function fetchVoiceConnector() {
   try {
-    render(await jsonApi('/api/voice-connector'));
+    // The passkey token rides along when one is held, so the account and
+    // audience read back unmasked; with none held the read never prompts.
+    render(await (terminalTokenAtHand() ? terminalJsonApi : jsonApi)('/api/voice-connector'));
   } catch (exc) {
     state.voiceConnector = null;
     renderSettingsValues();

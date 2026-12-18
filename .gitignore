@@ -124,3 +124,5 @@ docs/ux-surface-map.md
 .launcher-tmp/
 # Visual-proof store (fleet-config ui_proof): screenshots of a running app, never tracked
 .proof/
+# Settings > Security > Voice connector: the 12-hour armed window (src/voice_connector/armed.py) — machine-written state
+webapp/voice-connector-armed.json

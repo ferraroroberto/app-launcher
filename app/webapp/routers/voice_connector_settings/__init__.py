@@ -15,7 +15,8 @@ device that has passed its passkey, never the public tunnel. The connector
 itself calls from this PC, so an arm or disarm that declares the voice origin
 is refused here as well as being outside its client's route list. The read
 takes the bearer middleware like every ``/api/*`` route, and runs only when
-the sheet opens: nothing polls it.
+the sheet opens: nothing polls it. The Access audience and the owner account
+come back masked unless the caller could also edit them.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from fastapi import APIRouter, HTTPException, Request
 
 from app.webapp.route_pools import APP_PROBES, MISC_FILES, run_on
 from app.webapp.routers._helpers import maybe_json
+from src.middleware import is_pc_itself, terminal_http_gate
 from src.usage import origin as usage_origin
 from src.voice_connector import armed, switches
 from src.webapp_config import WebappConfig, update_webapp_config
@@ -33,10 +35,20 @@ from src.webapp_config import WebappConfig, update_webapp_config
 router = APIRouter()
 
 
+def _may_edit(request: Request) -> bool:
+    """Would this caller pass the gate on an edit: the PC itself, or a tailnet
+    device holding a passkey token? Anyone else reads the identity fields masked."""
+    client_host = request.client.host if request.client else ""
+    if is_pc_itself(client_host, request.headers):
+        return True
+    return terminal_http_gate(request, level="passkey") is None
+
+
 @router.get("/api/voice-connector")
 async def voice_connector_state(request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
-    state = await run_on(MISC_FILES, switches.describe, cfg.voice_connector)
+    reveal = _may_edit(request)
+    state = await run_on(MISC_FILES, switches.describe, cfg.voice_connector, reveal_identity=reveal)
     return {**state, "armed": await run_on(MISC_FILES, armed.describe)}
 
 

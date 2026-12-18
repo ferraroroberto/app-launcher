@@ -104,6 +104,20 @@ def _state(cfg: VoiceConnectorConfig, up: Optional[bool]) -> str:
     return "on" if up else "off"
 
 
+def mask_secret(value: str) -> str:
+    """``***`` for a value that is set, empty for one that is not."""
+    return "***" if value else ""
+
+
+def mask_email(address: str) -> str:
+    """``r***@example.test``: the first letter and the domain, enough to tell
+    which account is set."""
+    if not address:
+        return ""
+    local, at, domain = address.partition("@")
+    return f"{local[:1]}***@{domain}" if at and local else "***"
+
+
 def describe(
     block: Any,
     *,
@@ -111,8 +125,12 @@ def describe(
     probe: Callable[[Optional[int]], Optional[bool]] = listening,
     host: Callable[[Optional[int]], Optional[str]] = public_host,
     discover: Callable[[], List[Domain]] = discover_fleet,
+    reveal_identity: bool = True,
 ) -> Dict[str, Any]:
-    """The sheet's whole state, for ``GET /api/voice-connector``."""
+    """The sheet's whole state, for ``GET /api/voice-connector``.
+
+    ``reveal_identity`` False masks the owner account and the Access audience:
+    a caller who could not edit them has no need to read them."""
     cfg = parse(block)
     declared = discover()
     hostname = host(cfg.port)
@@ -140,11 +158,12 @@ def describe(
         # The text of each exchange stays in the file on this PC.
         "calls": [summary(c) for c in calls] if calls is not None else None,
         "calls_readable": calls is not None,
+        "settings_masked": not reveal_identity,
         "settings": {
             "port": cfg.port,
             "access_team_domain": cfg.team_domain,
-            "access_audience": cfg.audience,
-            "owner_email": cfg.owner_email,
+            "access_audience": cfg.audience if reveal_identity else mask_secret(cfg.audience),
+            "owner_email": cfg.owner_email if reveal_identity else mask_email(cfg.owner_email),
             "reply_timeout_s": cfg.reply_timeout_s,
             "log_retention_days": cfg.log_retention_days,
             "show_steps": cfg.show_steps,

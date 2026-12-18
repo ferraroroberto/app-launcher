@@ -135,3 +135,17 @@ def test_a_domain_switch_writes_only_that_domain_and_lists_declared_apps(tmp_pat
     state = switches.describe(patched, call_log=CallLog(tmp_path / "x.log"), probe=lambda port: None,
                               host=lambda port: None, discover=lambda: [home])
     assert state["domains"] == [{"id": "home", "summary": "Home devices.", "app": "home-app", "on": True}]
+
+
+@pytest.mark.parametrize("address, masked", [
+    ("owner@example.test", "o***@example.test"),
+    ("", ""),
+    ("no-at-sign", "***"),
+    ("@example.test", "***"),
+])
+def test_an_owner_account_is_masked_to_its_first_letter_and_domain(address, masked) -> None:
+    assert switches.mask_email(address) == masked
+
+
+def test_a_secret_is_masked_only_when_set() -> None:
+    assert switches.mask_secret("tag") == "***" and switches.mask_secret("") == ""
