@@ -31,7 +31,7 @@ import sys
 import threading
 import time
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 
 from src.diagnostics import kill_process_tree
 from src.jobs.config import Job
@@ -311,6 +311,12 @@ class RunWatchdog:
     * **total runtime** — wall-clock since spawn exceeds
       ``max_runtime_seconds``.
 
+    A run that has been quiet for more than half ``no_output_seconds`` and is
+    still alive also calls ``on_silent(quiet_seconds, bound_seconds)`` once, on
+    its own daemon thread: the callback may load config and call the session
+    host, which the watchdog loop itself must never do. Output resuming
+    afterwards does not call it again.
+
     Either breach kills the child's whole process tree. That also
     unwedges the main thread for free: the child's pipe closes, the tee
     loop hits EOF, ``proc.wait()`` returns, and ``execute()``'s normal
@@ -332,6 +338,7 @@ class RunWatchdog:
         *,
         max_runtime_seconds: Optional[float],
         no_output_seconds: Optional[float],
+        on_silent: Optional[Callable[[int, int], None]] = None,
     ) -> None:
         self._proc = proc
         self._output_log = output_log
@@ -341,6 +348,8 @@ class RunWatchdog:
         # exactly like ``None``.
         self._max_runtime = _positive_or_none(max_runtime_seconds)
         self._no_output = _positive_or_none(no_output_seconds)
+        self._on_silent = on_silent
+        self._silent_warned = False
         self._reason: Optional[str] = None
         self._note: Optional[str] = None
         self._stop = threading.Event()
@@ -413,9 +422,25 @@ class RunWatchdog:
                 last_growth = now
                 continue
             quiet_for = now - last_growth
+            if quiet_for > self._no_output / 2:
+                self._warn_silent(quiet_for)
             if quiet_for > self._no_output:
                 self._fire("no_output", f"no output for {_fmt_seconds(quiet_for)}")
                 return
+
+    def _warn_silent(self, quiet_for: float) -> None:
+        """Hand the half-bound warning to its own thread, once per run."""
+        if self._on_silent is None or self._silent_warned or self._no_output is None:
+            return
+        if self._proc.poll() is not None:
+            return
+        self._silent_warned = True
+        threading.Thread(
+            target=self._on_silent,
+            args=(int(quiet_for), int(self._no_output)),
+            name=f"run-job-silent-{self._proc.pid}",
+            daemon=True,
+        ).start()
 
     def _fire(self, reason: str, detail: str) -> None:
         """Kill the child's tree and record why — kill first, log after.

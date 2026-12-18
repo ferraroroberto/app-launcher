@@ -818,6 +818,8 @@ Either breach calls `src.diagnostics.kill_process_tree` on the child's whole tre
 
 **Discipline inside the thread.** Both ceilings are resolved on the *main* thread before it starts (`run_job_supervision.resolve_watchdog_limits`), so the loop itself touches nothing but `Path.stat`, `Popen.poll`, and a bounded `Event.wait` — no config load, no run-history read, no notifier. It does not log inline either: the root logger writes to `stderr`, which for a `visible` job is the same console a wedge may already have jammed, so the kill happens **first** and the breadcrumb goes out afterwards on a throwaway daemon thread (`_log_off_thread`). That ordering applies the lesson of that deadlock directly. A child that exited on its own a moment before a breach is caught by a `poll()` check and is never reported as watchdog-killed.
 
+**Early warning.** A run still alive after more than half of its `no_output_seconds` without output raises one `job-silent` chief event (see [Chief mailbox event](#chief-mailbox-event)) before the kill. The warning is handed to its own daemon thread, because it reads the live config and asks the session-host for a chief, which the loop never does; output resuming afterwards does not raise a second one, a run that resumes or ends first raises none, and a job with `no_output_seconds: 0` has no bound and so no warning. The kill and its `job-failed` event are unchanged.
+
 **Finalisation.** `status: "failed"`, plus `watchdog: true`, `watchdog_reason`, and a human `note` — its own state, not folded into a normal failure or a manual kill. The Jobs UI run row renders one "who ended this" chip: ⏳ `watchdog <reason>`, 🛑 `killed` for the manual path, or `reaped` (plus `(end time unknown)` when applicable — see [Stranded-run reap](#stranded-run-reap) below) for the launcher-discovered-it-dead path (`endedChip` in `app/webapp/static/jobs/run-row.js`); a run that ended by itself gets no chip. A watchdog kill is otherwise an ordinary failed run — it feeds the `on_failure` chain, the failure-streak gate, and the notification config exactly like any other failure. There is no auto-retry.
 
 ### Stranded-run reap
@@ -872,7 +874,7 @@ The notifier path is wrapped in a single `try`/`except` — credentials misconfi
 
 ### Chief mailbox event
 
-A third channel in the same hook, independent of both pushes: a failed run (exit code, watchdog kill or reap) also leaves one `job-failed` event in the fleet chief's mailbox, which the doorbell then rings for. It is gated by `chief_job_failures` (default on, Settings > Chief > Job failures), the canonical instance and a live chief; a `not confirmed` run is published as `outcome: "not-confirmed"` and a designed deferral is not published. Fields and the file contract: [`docs/config.md`](config.md) and fleet-config `docs/chief-mailbox.md`.
+A third channel in the same hook, independent of both pushes: a failed run (exit code, watchdog kill or reap) also leaves one `job-failed` event in the fleet chief's mailbox, which the doorbell then rings for. It is gated by `chief_job_failures` (default on, Settings > Chief > Job failures), the canonical instance and a live chief; a `not confirmed` run is published as `outcome: "not-confirmed"` and a designed deferral is not published. Fields and the file contract: [`docs/config.md`](config.md) and fleet-config `docs/chief-mailbox.md`. The same switch and gates also cover the early `job-silent` warning for a run that is still going (see "Early warning" under the executor watchdog).
 
 ### Per-job Telegram alerts
 
