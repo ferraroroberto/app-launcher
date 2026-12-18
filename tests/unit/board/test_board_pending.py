@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -612,6 +613,44 @@ def test_stalled_background_dispatch_over_threshold_is_stalled(tmp_path: Path):
     row["transcript_path"] = _transcript_file(tmp_path, stamp_time, content)
     cards = board.merge_sessions([_live("aaa", "E:/x/y", 45)], {"t": row}, now=NOW)
     assert cards[0]["status"] == "stalled"
+
+
+def _long_dispatch_status(tmp_path: Path, **live_extra) -> str:
+    """Status of a lane whose backgrounded gate launched 35 minutes ago."""
+    content = _tool_result_line(
+        NOW - timedelta(minutes=35), {"stdout": "", "stderr": "", "backgroundTaskId": "btask1"}
+    ) + "\n"
+    row = _state_row("E:/x/y", status="needs-you", updated_min_ago=40)
+    row["transcript_path"] = _transcript_file(tmp_path, NOW - timedelta(minutes=40), content)
+    live = _live("aaa", "E:/x/y", 45, **live_extra)
+    return board.merge_sessions([live], {"t": row}, now=NOW)[0]["status"]
+
+
+def test_long_dispatch_with_fresh_pty_output_stays_waiting_on_task(tmp_path: Path, caplog):
+    """A gate that legitimately runs past 30 minutes is not stalled while its
+    session is still painting output: the 30 minutes run from the last sign of
+    life, not from the launch."""
+    fresh = (NOW - timedelta(seconds=17)).timestamp()
+    with caplog.at_level(logging.INFO, logger="src.board.transcript"):
+        status = _long_dispatch_status(tmp_path, last_output_at=fresh)
+    assert status == "waiting-on-task"
+    assert any("not stalled" in r.getMessage() and "PTY output" in r.getMessage() for r in caplog.records)
+
+
+def test_long_dispatch_with_output_inside_the_window_stays_waiting_on_task(tmp_path: Path):
+    recent = (NOW - timedelta(minutes=29)).timestamp()
+    assert _long_dispatch_status(tmp_path, last_output_at=recent) == "waiting-on-task"
+
+
+def test_long_dispatch_silent_for_thirty_minutes_is_stalled(tmp_path: Path):
+    silent = (NOW - timedelta(minutes=31)).timestamp()
+    assert _long_dispatch_status(tmp_path, last_output_at=silent) == "stalled"
+
+
+def test_long_dispatch_with_no_output_stamp_keeps_todays_stalled(tmp_path: Path):
+    """No output stamp is no evidence of life: it is never read as fresh here."""
+    assert _long_dispatch_status(tmp_path) == "stalled"
+    assert _long_dispatch_status(tmp_path, last_output_at=0) == "stalled"
 
 
 def test_stalled_dispatch_with_unparseable_launch_stamp_stays_waiting_on_task(tmp_path: Path):

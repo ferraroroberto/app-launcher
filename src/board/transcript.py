@@ -247,6 +247,13 @@ _EXCHANGE_TAIL_BYTES = 256 * 1024
 # late.
 STALLED_DISPATCH_AFTER = timedelta(minutes=30)
 
+# The 30 minutes run from the last sign of life, not from the launch: a gate
+# that legitimately runs for ~50 minutes keeps its session painting output
+# the whole time, and that session needs nothing from the owner. One
+# breadcrumb per transcript names which evidence kept a card out of ``stalled``.
+_LOGGED_LIVE_DISPATCHES: "set[str]" = set()
+_LIVE_DISPATCH_LOG_CAP = 64
+
 # The sentinel :func:`_pending_background_dispatch_launched_at` returns when
 # something is genuinely outstanding but its launch line carried no
 # parseable timestamp — real, just not age-able. Shared with
@@ -449,6 +456,34 @@ def _pty_output_is_fresh(
     return age <= _WEDGED_PTY_AFTER
 
 
+def _dispatch_is_stalled(
+    transcript: Any, pending_since: datetime, last_output_at: Optional[float], now: datetime,
+) -> bool:
+    """Whether a pending dispatch has been outstanding past
+    :data:`STALLED_DISPATCH_AFTER` with no sign of life in that time.
+
+    An unparseable launch stamp (:data:`_UNKNOWN_LAUNCH_STAMP`) is never
+    stalled. Unlike :func:`_pty_output_is_fresh`, a missing or non-positive
+    ``last_output_at`` is no evidence of life, so the launch-age verdict
+    stands. A real stamp inside the window keeps the card out of ``stalled``,
+    with one info breadcrumb per transcript naming that evidence.
+    """
+    if pending_since == _UNKNOWN_LAUNCH_STAMP or now - pending_since <= STALLED_DISPATCH_AFTER:
+        return False
+    if last_output_at is None or last_output_at <= 0:
+        return True
+    quiet_for = now - datetime.fromtimestamp(last_output_at, tz=timezone.utc)
+    if quiet_for > STALLED_DISPATCH_AFTER:
+        return True
+    log_once(
+        _LOGGED_LIVE_DISPATCHES, str(transcript), _LIVE_DISPATCH_LOG_CAP, logger.info,
+        "ℹ️ board: dispatch outstanding past %s but not stalled — PTY output %.0fs ago "
+        "keeps the card waiting-on-task (transcript %s)",
+        STALLED_DISPATCH_AFTER, quiet_for.total_seconds(), Path(str(transcript)).name,
+    )
+    return False
+
+
 def _transcript_overlay(
     row: Optional[Dict[str, Any]],
     status: str,
@@ -504,7 +539,10 @@ def _transcript_overlay(
     (:data:`_UNKNOWN_LAUNCH_STAMP` means "genuinely outstanding, age
     unknown", not "very old"; guessing stalled from that sentinel would be
     wrong far too often, per the explicit caution against a low-confidence
-    stalled call). ``idle`` never gets a ``stalled`` verdict — the five-way
+    stalled call). The 30 minutes also run from the PTY's last output when
+    ``last_output_at`` is a real stamp (:func:`_dispatch_is_stalled`): a session
+    still painting output is waiting on its gate, not stalled. No stamp keeps
+    the launch-age verdict. ``idle`` never gets a ``stalled`` verdict — the five-way
     split is scoped to ``needs-you``, and :func:`_refine_waiting_status` does
     the rest of that split once this function is done overriding.
 
@@ -540,14 +578,11 @@ def _transcript_overlay(
         if (
             process_confirmed
             and status == cs.NEEDS_YOU_STAMP
-            and pending_since != _UNKNOWN_LAUNCH_STAMP
-            and now - pending_since > STALLED_DISPATCH_AFTER
+            and _dispatch_is_stalled(transcript, pending_since, last_output_at, now)
         ):
             return cs.STALLED, anchor
         return cs.WAITING_ON_TASK, anchor
     return status, anchor
-
-
 
 
 def _outstanding_dispatch_stamps(

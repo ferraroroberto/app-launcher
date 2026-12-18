@@ -35,6 +35,8 @@ _TITLES = {
     "plain": ("", None),
     "busy-fresh": ("⠋ busy", NOW.timestamp()),
     "busy-stale": ("⠋ busy", (NOW - timedelta(minutes=1)).timestamp()),
+    # Past the 30-minute stalled window: no sign of life left to hold a card back.
+    "busy-silent": ("⠋ busy", (NOW - timedelta(minutes=31)).timestamp()),
 }
 # (transcript mtime, last conversation line) relative to the hook stamp.
 _RESUMES = {

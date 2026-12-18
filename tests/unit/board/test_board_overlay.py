@@ -237,7 +237,7 @@ def test_overlay_wedged_busy_live_title_falls_through_to_stalled_dispatch(tmp_pa
         [_live(
             "aaa", "E:/x/y", 45,
             live_title="\u2802 doing the thing",
-            last_output_at=(NOW - timedelta(minutes=5)).timestamp(),
+            last_output_at=(NOW - timedelta(minutes=31)).timestamp(),
         )],
         {"t": row},
         now=NOW,
