@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from src.session_view import resume_picker, transcript_locate
+from src.session_view import directory_names, resume_picker, transcript_locate
 
 _RULE_140 = "\u2500" * 140
 _PICKER_140 = [
@@ -257,6 +257,36 @@ def test_an_unreadable_projects_folder_is_none_and_an_empty_one_is_empty(tmp_pat
     assert resume_picker.list_sessions(_CWD) is None
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
     assert resume_picker.list_sessions(_CWD) == []
+
+
+def test_a_second_checkout_spelling_of_the_project_lists_and_resumes_its_conversations(projects, tmp_path, monkeypatch):
+    mirror_cwd = "C:/mirror/work/my-project"
+    other_cwd = "D:/elsewhere/my-project"
+    mirror = tmp_path / "C--mirror-work-my-project"
+    stranger = tmp_path / "D--elsewhere-my-project"
+    mirror.mkdir()
+    stranger.mkdir()
+    now = time.time()
+    _write(projects, _IDS[0], [_user("first spelling")], now - 100)
+    _write(mirror, _IDS[1], [_user("second spelling", cwd=mirror_cwd)], now - 50)
+    # The same conversation filed under both spellings is listed once.
+    _write(mirror, _IDS[0], [_user("first spelling", cwd=mirror_cwd)], now - 200)
+    # Same project name, a different directory: never this project's.
+    _write(stranger, _IDS[2], [_user("someone else's", cwd=other_cwd)], now)
+    # An unrelated folder that only shares the name's tail, with no cwd to read.
+    (tmp_path / "X--no-transcripts-my-project").mkdir()
+    # One directory behind both spellings, as a mirrored drive or a junction is.
+    real = {directory_names.normalize_dir(mirror_cwd): directory_names.normalize_dir(_CWD)}
+    monkeypatch.setattr(
+        directory_names, "canonical_dir",
+        lambda raw: real.get(directory_names.normalize_dir(raw), directory_names.normalize_dir(raw)),
+    )
+
+    sessions = resume_picker.list_sessions(_CWD)
+    assert [s["id"] for s in sessions] == [_IDS[1], _IDS[0]]
+    assert resume_picker.resume_keys(sessions, _IDS[1]) == [(f"/resume {_IDS[1]}", True)]
+    with pytest.raises(resume_picker.ResumeRefused):
+        resume_picker.pick_session(sessions, _IDS[2])
 
 
 # --- a pick -----------------------------------------------------------------
