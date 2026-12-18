@@ -14,7 +14,10 @@ touched. Pinned:
   * the toast text says what changed, or that nothing did;
   * a dry run makes no HTTP call and writes no status file;
   * not set up, category missing, task-os down and task-os refusing are
-    distinct errors, each recorded for the sheet's "last sent" line.
+    distinct errors, each recorded for the sheet's "last sent" line;
+  * voice connector time joins the day's entry, a minute that was also
+    screen time counted once, and a day the call log has partly dropped
+    keeps what it was sent with.
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ from src.usage import export as usage_export
 from src.usage.origin_log import OriginUsageLog
 from src.usage_log import UsageLog, format_ts
 from src.webapp_config import WebappConfig
+from tests.unit.usage.test_voice_time import line, write_log
 
 TODAY = date(2026, 3, 12)
 D1, D2, D3 = TODAY - timedelta(days=3), TODAY - timedelta(days=2), TODAY - timedelta(days=1)
@@ -58,6 +62,14 @@ def _visit(sid: str, device: str, day: date, start: tuple, end: tuple, mid: Opti
         rows.append((_at(day, *mid), sid, "view", "board", None, device, "windows"))
     rows.append((_at(day, *end), sid, "session_end", None, None, device, "windows"))
     return rows
+
+
+@pytest.fixture(autouse=True)
+def no_voice_log(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> Path:
+    """The voice connector's call log, absent unless a test writes it."""
+    path = tmp_path / "voice-connector.log"
+    monkeypatch.setattr(usage_export, "default_voice_log_path", lambda: path)
+    return path
 
 
 @pytest.fixture
@@ -143,7 +155,7 @@ def task_os():
         server.server_close()
 
 
-def _cfg(url: str, **overrides: str) -> WebappConfig:
+def _cfg(url: str, **overrides: Any) -> WebappConfig:
     values = {"task_os_url": url, "task_os_person": "p1",
               "task_os_area": "work", "task_os_category": "launcher", **overrides}
     return WebappConfig(**values)
@@ -460,6 +472,68 @@ def test_a_later_success_keeps_the_last_failure_for_the_sheet(
     assert status["last_ok"]["at"] >= status["last_error"]["at"]
 
 
+# ------------------------------------------------------------ voice connector
+
+
+def _voice_log(path: Path) -> Path:
+    """D2: 10 m of voice, no screen; D3: voice 20:30-21:00, half of it while
+    the phone's 20:00-20:45 visit was on screen. A refused request on D2."""
+    return write_log(path, [
+        line(D2, (10, 0), (10, 10)),
+        {**line(D2, (11, 0), (11, 30)), "tool": "-"},
+        line(D3, (20, 30), (20, 32)),
+        line(D3, (20, 35), (21, 0), tool="wait_for_reply"),
+    ])
+
+
+def test_voice_joins_the_day_and_a_shared_minute_counts_once(
+    task_os: FakeTaskOs, usage_db: Path, tmp_path: Path, no_voice_log: Path,
+) -> None:
+    _voice_log(no_voice_log)
+    _run(_cfg(task_os.url), usage_db, tmp_path)
+
+    assert task_os.writes == [
+        _put(D1, 50, "Launcher screen time: PC 20 m, Phone 30 m"),
+        _put(D2, 10, "Launcher screen time: Voice 10 m"),
+        _put(D3, 60, "Launcher screen time: Phone 45 m, Voice 30 m"),
+        _put(TODAY, 10, "Launcher screen time: Phone 10 m"),
+    ]
+    assert len(task_os.store) == 4      # one key per day, never one for voice
+    assert _status_file(tmp_path)["sent"]["days"][D3.isoformat()] == {
+        "minutes": 60, "by_device": {"phone": 45}, "voice": 30,
+    }
+    task_os.calls.clear()
+    _run(_cfg(task_os.url), usage_db, tmp_path)
+    assert task_os.writes == []
+
+
+def test_a_day_the_call_log_dropped_keeps_its_voice(
+    task_os: FakeTaskOs, usage_db: Path, tmp_path: Path, no_voice_log: Path,
+) -> None:
+    _voice_log(no_voice_log)
+    _run(_cfg(task_os.url), usage_db, tmp_path)
+    no_voice_log.write_text("", encoding="utf-8")      # pruned after one day
+    task_os.calls.clear()
+
+    cfg = _cfg(task_os.url, voice_connector={"log_retention_days": 1})
+    result = _run(cfg, usage_db, tmp_path, now=datetime.combine(TODAY, time(23, 0)).astimezone())
+
+    assert task_os.writes == []
+    assert [(o.day, o.minutes, o.outcome) for o in result.outcomes][1:3] == [
+        (D2, 10, "unchanged"), (D3, 60, "unchanged"),
+    ]
+
+
+def test_an_unreadable_call_log_is_never_read_as_no_voice(
+    task_os: FakeTaskOs, usage_db: Path, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(usage_export, "default_voice_log_path", lambda: tmp_path)  # a folder
+    with pytest.raises(usage_export.VoiceLogUnreadable):
+        _run(_cfg(task_os.url), usage_db, tmp_path)
+    assert task_os.writes == []
+    assert _status_file(tmp_path)["last_error"]["kind"] == "voice_log_unreadable"
+
+
 @pytest.mark.parametrize("minutes, whole", [(0.4, 0), (0.5, 1), (44.6, 45), (2000.0, 1440)])
 def test_minutes_round_half_up_within_a_day(minutes: float, whole: int) -> None:
     assert usage_export._whole_minutes(minutes) == whole
@@ -474,6 +548,7 @@ def test_minutes_round_half_up_within_a_day(minutes: float, whole: int) -> None:
     (usage_export.TaskOsUnreachable("x"), 4),
     (usage_export.TaskOsRejected("x"), 5),
     (usage_export.UsageLogMissing("x"), 6),
+    (usage_export.VoiceLogUnreadable("x"), 7),
 ])
 def test_cli_exit_code_names_the_failure(monkeypatch: pytest.MonkeyPatch, error: Exception, code: int) -> None:
     def boom(*args: Any, **kwargs: Any) -> None:

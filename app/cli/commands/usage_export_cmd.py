@@ -5,7 +5,8 @@ Sends the last 7 completed days and today's running total (or every day from
 changed since the last send; ``--dry-run`` prints the per-day table and sends
 nothing. The nightly Job runs it bare. Exit codes, one per failure kind:
 2 not set up, 3 category missing, 4 task-os unreachable, 5 task-os refused,
-6 no usage log yet. The rules live in :mod:`src.usage.export`.
+6 no usage log yet, 7 the voice connector's call log unreadable. The rules
+live in :mod:`src.usage.export`.
 """
 
 from __future__ import annotations
