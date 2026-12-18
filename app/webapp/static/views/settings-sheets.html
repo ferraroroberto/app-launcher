@@ -32,6 +32,9 @@
             </p>
             <div id="screenTimeChart" class="screen-time-chart" hidden></div>
             <ul id="screenTimeDevices" class="screen-time-devices" aria-label="By device"></ul>
+            <div id="screenTimeVoiceBlock" hidden>
+              <h3 class="opt-group-title">Voice connector</h3><ul id="screenTimeVoice" class="screen-time-sections" aria-label="Voice connector, by vendor"></ul>
+            </div>
             <h3 class="opt-group-title">By section</h3>
             <ul id="screenTimeSections" class="screen-time-sections" aria-label="By section"></ul>
             <div id="screenTimeFeaturesBlock">
@@ -39,7 +42,7 @@
               <ul id="screenTimeFeatures" class="screen-time-features" aria-label="By feature, uses"></ul>
             </div>
           </div>
-          <p class="field-help screen-time-note">Counted while the launcher is on screen. On a PC, a stretch of more than 15 minutes with no taps or page changes counts as 15 minutes, so long typing in a terminal counts short. A minute on two devices at once counts once in the total and once on each device. Send to task-os leaves out the chief, lanes, Jobs and tests, whichever tab is shown.</p>
+          <p class="field-help screen-time-note">Counted while the launcher is on screen. On a PC, a stretch of more than 15 minutes with no taps or page changes counts as 15 minutes, so long typing in a terminal counts short. A minute on two devices at once counts once in the total and once on each device. Send to task-os leaves out the chief, lanes, Jobs and tests, whichever tab is shown. Voice connector time is counted apart, from its calls (calls less than 5 minutes apart count as one stretch); Send to task-os adds it to the day, a minute also on screen counted once.</p>
           <!-- The last send to task-os (#1678 step 2/2): screen-time.js fills it
                from GET /api/screen-time/export. -->
           <p id="screenTimeSent" class="field-help screen-time-sent" role="status" aria-live="polite" hidden></p>

@@ -11,11 +11,15 @@
  *   split by device class (several days only), the device totals, which
  *   double as the chart's legend, the time per section (tab) and the uses
  *   per input feature, split by device (GET /api/usage/features; the page
- *   records them in settings/feature-track.js).
+ *   records them in settings/feature-track.js);
+ * - on You only, the voice connector's time, one line per vendor
+ *   (GET /api/usage/voice-time, from the connector's call log): use that
+ *   never shows on screen, counted apart from the screen total.
  *
- * The sheet asks three times per period, by=device, by=view and the feature
- * counts: the time route keeps one breakdown per answer. A failed feature
- * read hides only that block. No poll: it reads on open and on a change.
+ * The sheet asks up to four times per period, by=device, by=view, the feature
+ * counts and the voice time: the time route keeps one breakdown per answer. A
+ * failed feature or voice read hides only that block. No poll: it reads on
+ * open and on a change.
  *
  * Each read is one origin scope (src/usage/origin.py): yours by default and
  * on every open, the others one tap away and never added to yours. The row's
@@ -68,6 +72,9 @@ const SECTIONS = [
   { id: 'settings', label: 'Settings' },
 ];
 
+// The voice connector's vendors (src/voice_connector/config.py VENDORS).
+const VENDOR_NAMES = { claude: 'Claude', chatgpt: 'ChatGPT', grok: 'Grok', gemini: 'Gemini' };
+
 let days = 1;
 let scope = 'you';
 let request = 0;
@@ -98,6 +105,18 @@ async function featureReport(n, whose) {
     return await jsonApi('/api/usage/features?days=' + n + '&scope=' + whose);
   } catch (exc) {
     logPollFailure('screen time features', exc);
+    return null;
+  }
+}
+
+// The voice connector's minutes, or null when there are none to show: another
+// scope (voice is always yours) or a failed read, which hides only that block.
+async function voiceReport(n, whose) {
+  if (whose !== 'you') return null;
+  try {
+    return await jsonApi('/api/usage/voice-time?days=' + n);
+  } catch (exc) {
+    logPollFailure('screen time voice', exc);
     return null;
   }
 }
@@ -276,6 +295,19 @@ function renderFeatures(report) {
   }));
 }
 
+// One line per vendor, the busiest first; the block hides with no voice time.
+function renderVoice(report, total) {
+  const block = document.getElementById('screenTimeVoiceBlock');
+  const byVendor = report ? report.by_vendor : {};
+  const ids = Object.keys(byVendor).filter(function (id) { return byVendor[id] > 0; });
+  block.hidden = !report || report.total_minutes <= 0 || !ids.length;
+  if (block.hidden) return;
+  const scale = Math.max(total, report.total_minutes);
+  document.getElementById('screenTimeVoice').replaceChildren(...ids.map(function (id) {
+    return shareRow(VENDOR_NAMES[id] || id, byVendor[id], scale);
+  }));
+}
+
 function caption(n, total) {
   if (n === 1) return 'Today';
   return 'Last ' + n + ' days · ' + formatMinutes(total / n) + ' a day on average';
@@ -286,7 +318,7 @@ function emptyMessage(n, whose) {
   return 'No screen time' + from + (n === 1 ? ' today yet.' : ' in the last ' + n + ' days.');
 }
 
-function renderReport(n, whose, byDevice, byView, features) {
+function renderReport(n, whose, byDevice, byView, features, voice) {
   const host = document.getElementById('screenTimeState');
   const report = document.getElementById('screenTimeReport');
   const total = byDevice.total_minutes;
@@ -294,7 +326,8 @@ function renderReport(n, whose, byDevice, byView, features) {
     state.screenTimeToday = total;
     renderSettingsValues();
   }
-  if (!byDevice.log_exists || total <= 0) {
+  const voiceMinutes = voice ? voice.total_minutes : 0;
+  if ((!byDevice.log_exists || total <= 0) && voiceMinutes <= 0) {
     report.hidden = true;
     setAsyncState(host, 'empty', { message: emptyMessage(n, whose) });
     return;
@@ -305,6 +338,7 @@ function renderReport(n, whose, byDevice, byView, features) {
   renderDevices(byDevice.by_device, total);
   renderSections(byView.by_view, total);
   renderFeatures(features);
+  renderVoice(voice, total);
   setAsyncState(host, 'ready');
   report.hidden = false;
 }
@@ -320,6 +354,7 @@ async function loadSheet() {
   try {
     answers = await Promise.all([
       timeReport(n, 'device', whose), timeReport(n, 'view', whose), featureReport(n, whose),
+      voiceReport(n, whose),
     ]);
   } catch (exc) {
     logPollFailure('screen time', exc);
@@ -329,7 +364,7 @@ async function loadSheet() {
   }
   // A later tap or reopen has asked again: its answer wins.
   if (ticket !== request) return;
-  renderReport(n, whose, answers[0], answers[1], answers[2]);
+  renderReport(n, whose, answers[0], answers[1], answers[2], answers[3]);
 }
 
 // "today 03:10", "yesterday 03:10", "Mon 12 Oct 03:10".

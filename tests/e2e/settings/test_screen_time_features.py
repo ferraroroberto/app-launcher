@@ -148,7 +148,7 @@ def test_by_feature_draws_each_period_split_by_device_and_a_failed_read_hides_it
     open_settings_sheet(page, "screenTimeSheet")
 
     # It sits under "By section", with its own heading.
-    headings = page.locator("#screenTimeSheet .screen-time-report .opt-group-title")
+    headings = page.locator("#screenTimeSheet .screen-time-report .opt-group-title:visible")
     expect(headings).to_have_text(["By section", "By feature"])
     for theme in ("light", "dark"):
         _assert_each_period_draws_split_by_device(page, theme)

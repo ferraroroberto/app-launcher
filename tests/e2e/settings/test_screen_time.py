@@ -17,10 +17,12 @@ chart's legend) and the time per section. Contract:
   * no data and a failed read are their own states, never a blank sheet;
   * nothing spills sideways at 390px or 320px, in either theme;
   * both this sheet and Activity's Usage sheet open on You; each tab reads or
-    shows only its own origin group.
+    shows only its own origin group;
+  * on You, the voice connector's time is its own block, one line per
+    vendor; other tabs neither read nor show it.
 
-Hermetic: ``/api/usage/time``, ``/api/usage/origins`` and
-``/api/screen-time/export`` are answered by routes set before ``goto()``
+Hermetic: ``/api/usage/time``, ``/api/usage/origins``, ``/api/usage/voice-time``
+and ``/api/screen-time/export`` are answered by routes set before ``goto()``
 with synthetic data; the real usage log and task-os are never touched.
 """
 
@@ -41,6 +43,9 @@ pytestmark = pytest.mark.smoke
 
 _USAGE_RE = re.compile(r".*/api/usage/time\?.*")
 _EXPORT_RE = re.compile(r".*/api/screen-time/export$")
+_VOICE_RE = re.compile(r".*/api/usage/voice-time\?.*")
+_VOICE = {"days": 1, "log_exists": True, "total_minutes": 15.0,
+          "by_vendor": {"claude": 12.0, "grok": 5.0}, "days_series": []}
 _TODAY = {"desktop": 60.0, "phone": 25.0}
 _VIEWS = {"claude": 50.0, "board": 20.0, "settings": 5.0, "sheet.job-edit": 4.0, "sheet.tokens": 2.0, "(none)": 4.0}
 
@@ -171,6 +176,37 @@ def _route_export(page: Page, status: dict, post: list | None = None) -> list[st
     return seen
 
 
+def _route_voice(page: Page) -> list[str]:
+    """Answers the voice connector time with ``_VOICE``; returns the URLs read."""
+    seen: list[str] = []
+
+    def handle(route: Route) -> None:
+        seen.append(route.request.url)
+        route.fulfill(status=200, content_type="application/json", body=json.dumps(_VOICE))
+
+    page.route(_VOICE_RE, handle)
+    return seen
+
+
+def _assert_voice_lines(page: Page):
+    """On You, voice connector time is its own block, one line per vendor."""
+    block = page.locator("#screenTimeVoiceBlock")
+    expect(block.locator(".screen-time-row-label")).to_have_text(["Claude", "Grok"])
+    expect(block.locator(".screen-time-row-value")).to_have_text(["12 m", "5 m"])
+    return block
+
+
+def _assert_other_tabs_skip_voice(page: Page, block, reads: list[str]) -> None:
+    """Voice is always yours: another tab neither reads nor shows it; back to You."""
+    before = len(reads)
+    for name in ("lanes", "you"):
+        with page.expect_request(re.compile(rf".*/api/usage/time\?.*scope={name}$")):
+            page.locator(f'#screenTimeScope [data-scope="{name}"]').click()
+        if name == "lanes":
+            expect(block).to_be_hidden()
+            assert len(reads) == before
+
+
 def _no_sideways_spill(page: Page) -> None:
     spill = stable_eval(page.locator("#screenTimeSheet .detail-card"), """card => {
       const edge = card.getBoundingClientRect().right;
@@ -197,6 +233,7 @@ def test_row_and_sheet_draw_each_period(authed_page: Page, base_url: str) -> Non
     _route_export(page, {"configured": True, "last_ok": None, "last_error": None})
     page.route(_ORIGINS_RE, lambda route: route.fulfill(
         status=200, content_type="application/json", body=json.dumps(_ORIGINS)))
+    voice_reads = _route_voice(page)
     page.goto(base_url, wait_until="domcontentloaded")
     open_settings(page)
 
@@ -225,14 +262,13 @@ def test_row_and_sheet_draw_each_period(authed_page: Page, base_url: str) -> Non
     expect(page.locator("#screenTimeSections .screen-time-row-value").first).to_have_text("50 m")
     # The two sheet views fold into one Sheets row.
     expect(page.locator("#screenTimeSections .screen-time-row-value").nth(6)).to_have_text("6 m")
+    voice_block = _assert_voice_lines(page)
     _no_sideways_spill(page)
 
     # It opens on your own time; another origin group is one tap and its own read.
     scope = sheet.locator('#screenTimeScope [aria-pressed="true"]')
     expect(scope).to_have_text("You")
-    for name in ("lanes", "you"):
-        with page.expect_request(re.compile(rf".*/api/usage/time\?.*scope={name}$")):
-            sheet.locator(f'#screenTimeScope [data-scope="{name}"]').click()
+    _assert_other_tabs_skip_voice(page, voice_block, voice_reads)
     expect(scope).to_have_text("You")
 
     # A week: seven bars, one label each; a bar names its exact value.

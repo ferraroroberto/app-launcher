@@ -1,6 +1,7 @@
 """One JSON line per voice connector call or refusal, with the full exchange.
 
-Each line holds the time, the vendor (from the path), the tool, the action it
+Each line holds the time, the usage surface (``voice-connector``) with the
+call's ``start`` and ``end``, the vendor (from the path), the tool, the action it
 carried out (a ``confirm_action`` runs a held stop or dispatch), the verdict
 (``delivered``, ``queued``, ``not-armed``, ``refused:secret``...), the
 duration in milliseconds, the length of any text argument and the target
@@ -44,6 +45,8 @@ DEFAULT_LOG_PATH = PROJECT_ROOT / "webapp" / "voice-connector.log"
 
 #: Written where a field does not apply, such as the tool of a refused request.
 NONE = "-"
+#: The usage surface every line belongs to, beside the launcher's Screen time.
+SURFACE = "voice-connector"
 
 #: The fields Settings shows; ``request`` and ``response`` stay in the file.
 SUMMARY_FIELDS = ("time", "vendor", "tool", "action", "verdict", "duration_ms", "text_length", "session")
@@ -96,9 +99,16 @@ class CallLog:
     ) -> None:
         """Append one line. A write failure is logged, never raised: the call
         it describes has already been answered."""
+        end = datetime.datetime.now().astimezone()
+        start = end - datetime.timedelta(milliseconds=max(0.0, duration_ms))
         line = json.dumps(
             {
-                "time": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
+                "time": end.isoformat(timespec="seconds"),
+                # The usage surface (src/usage/voice_time.py) reads start and
+                # end; ``time`` alone is whole seconds.
+                "surface": SURFACE,
+                "start": start.isoformat(timespec="milliseconds"),
+                "end": end.isoformat(timespec="milliseconds"),
                 "vendor": vendor or NONE,
                 "tool": tool or NONE,
                 "action": action or NONE,

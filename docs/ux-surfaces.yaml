@@ -2424,6 +2424,7 @@ surfaces:
       - You, Chief + lanes and Jobs + tests; it opens on You
       - Today, 7 days and 30 days
       - time by section and by feature
+      - on You, the voice connector's time, one line per vendor, when there was any
       - a note on how time is counted, an idle stretch of more than 15 minutes counts as 15
       - a Send to task-os button, which leaves out the chief, lanes, Jobs and tests
     does:

@@ -9,6 +9,13 @@ numbers to task-os as one duration-only Time entry per completed local day:
 - **One entry per day, all devices merged.** The day's total is the union
   across devices (phone and PC at once count once); the device split goes in
   the entry's note. One entry per device would double-count in task-os.
+- **Voice connector time rides the same entry.** The day's voice minutes
+  (:mod:`src.usage.voice_time`, from the connector's call log) are added to
+  it, less any minute that was already screen time, and named in the note
+  ("Voice 15 m"). No second key, so nothing is counted twice. Only minutes
+  leave the call log, never its text. A day the call log no longer fully
+  holds (older than ``log_retention_days``) keeps the voice it was sent
+  with: its entry is left as it is rather than lowered.
 - **Idempotent by key.** Each day is ``PUT /api/time/entries/by-source/
   usage:app-launcher:<YYYY-MM-DD>``: a resend replaces the
   entry, never duplicates it. A day that rounds to 0 minutes is a ``DELETE``
@@ -44,7 +51,7 @@ import logging
 import math
 import sqlite3
 from dataclasses import dataclass, field
-from datetime import date, datetime, time, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
@@ -54,9 +61,12 @@ from src import runtime_files
 from src._json_io import atomic_write_json, read_json_or
 from src.clients import _loopback_http
 from src.runtime_data import runtime_data_dir, runtime_db_path
+from src.usage import voice_time
 from src.usage.origin import SCOPES, UNKNOWN
 from src.usage.origin_log import open_origins
 from src.usage_log import foreground_time
+from src.voice_connector import config as voice_config
+from src.voice_connector.call_log import DEFAULT_LOG_PATH as VOICE_LOG_PATH
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -122,6 +132,15 @@ class TaskOsRejected(ExportError):
     exit_code = 5
 
 
+class VoiceLogUnreadable(ExportError):
+    """The voice connector's call log exists and cannot be read. Never read
+    as "no voice time", which would lower what was sent before."""
+
+    kind = "voice_log_unreadable"
+    status = 503
+    exit_code = 7
+
+
 class UsageLogMissing(ExportError):
     """No usage log file yet, so there is nothing to count. Never read as
     "every day is zero", which would delete what was sent before."""
@@ -133,12 +152,17 @@ class UsageLogMissing(ExportError):
 
 @dataclass(frozen=True)
 class DayEntry:
-    """What one completed day sends: ``minutes`` 0 means delete the key."""
+    """What one completed day sends: ``minutes`` 0 means delete the key.
+    ``voice`` is the day's voice connector minutes, part of ``minutes``;
+    ``voice_complete`` is false when the call log no longer holds the whole
+    day, so the figure may be short."""
 
     day: date
     minutes: int
     by_device: Dict[str, int]
     note: str
+    voice: int = 0
+    voice_complete: bool = True
 
     @property
     def source_id(self) -> str:
@@ -222,14 +246,17 @@ def _format_minutes(minutes: int) -> str:
     return f"{hours} h {rest} m" if rest else f"{hours} h"
 
 
-def entry_note(by_device: Mapping[str, int]) -> str:
+def entry_note(by_device: Mapping[str, int], voice: int = 0) -> str:
     """The device split for the entry's note, e.g. "Launcher screen time:
-    PC 1 h 5 m, Phone 20 m". Short enough for task-os's 140-character cap."""
+    PC 1 h 5 m, Phone 20 m, Voice 15 m". Short enough for task-os's
+    140-character cap."""
     parts = [
         f"{label} {_format_minutes(by_device[device])}"
         for device, label in _DEVICE_LABELS
         if by_device.get(device, 0) > 0
     ]
+    if voice > 0:
+        parts.append(f"Voice {_format_minutes(voice)}")
     return "Launcher screen time: " + ", ".join(parts) if parts else "Launcher screen time"
 
 
@@ -287,27 +314,42 @@ def _changed_phrase(outcome: DayOutcome, label: str) -> str:
     return f"{label} {_format_minutes(outcome.minutes)} ({outcome.outcome})"
 
 
-def _local_midnight(day: date) -> datetime:
-    # A naive local time: astimezone() applies the host's DST rules for that
-    # date, the same day boundary the sheet's GET /api/usage/time uses.
-    return datetime.combine(day, time()).astimezone(timezone.utc)
+def _screen_overlap(conn: sqlite3.Connection, spans: List[voice_time.Span]) -> float:
+    """Screen time minutes inside the voice ``spans``: what the union with
+    voice must not count twice."""
+    return sum(foreground_time(conn, a, b, None)["total_minutes"] for a, b in spans)
 
 
-def day_entries(conn: sqlite3.Connection, days: List[date]) -> List[DayEntry]:
-    """Every day in ``days`` (consecutive) with its whole minutes and note."""
-    since = _local_midnight(days[0])
-    until = _local_midnight(days[-1] + timedelta(days=1))
+def day_entries(
+    conn: sqlite3.Connection,
+    days: List[date],
+    voice_spans: Optional[List[voice_time.Span]] = None,
+    voice_from: Optional[datetime] = None,
+) -> List[DayEntry]:
+    """Every day in ``days`` (consecutive) with its whole minutes and note.
+    ``voice_spans`` are the voice connector's stretches of use; a day that
+    starts before ``voice_from`` is no longer whole in the call log."""
+    # Day boundaries are host-local, the same as the sheet's GET /api/usage/time.
+    since = voice_time.local_midnight(days[0])
+    until = voice_time.local_midnight(days[-1] + timedelta(days=1))
     report = foreground_time(conn, since, until, None)
     entries = []
     for row in report["days_series"]:
+        day = date.fromisoformat(row["day"])
         by_device = {k: _whole_minutes(v) for k, v in row["by_device"].items()}
         by_device = {k: v for k, v in by_device.items() if v > 0}
-        minutes = _whole_minutes(row["minutes"])
+        spans = voice_time.day_spans(voice_spans or [], day)
+        voice_minutes = voice_time.span_minutes(spans)
+        total = row["minutes"] + voice_minutes - (_screen_overlap(conn, spans) if spans else 0.0)
+        minutes = _whole_minutes(total)
+        voice = _whole_minutes(voice_minutes)
         entries.append(DayEntry(
-            day=date.fromisoformat(row["day"]),
+            day=day,
             minutes=minutes,
             by_device=by_device,
-            note=entry_note(by_device) if minutes else "",
+            note=entry_note(by_device, voice) if minutes else "",
+            voice=voice,
+            voice_complete=voice_from is None or voice_time.local_midnight(day) >= voice_from,
         ))
     return entries
 
@@ -375,8 +417,12 @@ def resolve_category(base: str, person: str, area_slug: str, category_slug: str)
 
 
 def _sent_record(entry: DayEntry) -> Dict[str, Any]:
-    """What the ledger keeps of a day: whole minutes and the device split."""
-    return {"minutes": entry.minutes, "by_device": dict(entry.by_device)}
+    """What the ledger keeps of a day: whole minutes, the device split and,
+    when there was any, the voice minutes."""
+    record: Dict[str, Any] = {"minutes": entry.minutes, "by_device": dict(entry.by_device)}
+    if entry.voice:
+        record["voice"] = entry.voice
+    return record
 
 
 def send_entries(
@@ -398,6 +444,11 @@ def send_entries(
         before = sent.get(iso)
         if before == record:
             outcome = "unchanged"
+        elif not entry.voice_complete and before and before.get("voice"):
+            # The call log has dropped part of this day: what was sent holds
+            # more of its voice time than can be counted now.
+            outcomes.append(DayOutcome(entry.day, before.get("minutes", 0), "unchanged"))
+            continue
         elif entry.action == "put":
             resp = _call("PUT", url, json={
                 "person": person,
@@ -455,6 +506,26 @@ def default_status_path() -> Path:
     return runtime_data_dir(APP) / STATUS_FILE
 
 
+def default_voice_log_path() -> Path:
+    return VOICE_LOG_PATH
+
+
+def voice_spans(path: Path) -> List[voice_time.Span]:
+    """The voice connector's stretches of use from its call log."""
+    try:
+        return voice_time.stretches(voice_time.read_calls(path))
+    except OSError as exc:
+        logger.warning("⚠️ screen time export: could not read the voice connector log %s (%s)", path, exc)
+        raise VoiceLogUnreadable("could not read the voice connector's call log") from exc
+
+
+def voice_log_start(cfg: WebappConfig, now: Optional[datetime] = None) -> datetime:
+    """The oldest moment the call log is sure to still hold: it drops lines
+    past ``log_retention_days``."""
+    days = voice_config.parse(cfg.voice_connector).log_retention_days
+    return (now or datetime.now(timezone.utc)) - timedelta(days=days)
+
+
 def run_export(
     cfg: WebappConfig,
     *,
@@ -463,6 +534,8 @@ def run_export(
     today: Optional[date] = None,
     db_path: Optional[Path] = None,
     status_path: Optional[Path] = None,
+    voice_log_path: Optional[Path] = None,
+    now: Optional[datetime] = None,
 ) -> ExportResult:
     """Count the days through today and send those that changed; a dry run
     only counts.
@@ -479,9 +552,10 @@ def run_export(
         if not db_path.is_file():
             raise UsageLogMissing("no usage log yet: nothing to send")
         target = None if dry_run else _target(cfg)
+        spans = voice_spans(voice_log_path or default_voice_log_path())
         conn = open_origins(db_path, _SENT_ORIGINS)
         try:
-            entries = day_entries(conn, days)
+            entries = day_entries(conn, days, spans, voice_log_start(cfg, now))
         finally:
             conn.close()
         result = ExportResult(days[0], days[-1], entries, dry_run)

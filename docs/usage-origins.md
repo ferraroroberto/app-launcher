@@ -41,4 +41,4 @@ A script, a Job or an agent that calls the API sends `X-Launcher-Origin` with `c
 - `GET /api/usage/summary`, `GET /api/usage/time` and `GET /api/usage/features` take `scope=you|lanes|scripted|unknown`, default `you`.
 - `GET /api/usage/origins?days=30` is the Usage sheet's report.
 
-The Screen time export to task-os (`src/usage/export.py`) leaves out `chief`, `lane`, `job` and `test` rows and sends `owner` and `unknown` ones, so days recorded before origins existed keep their totals. This is wider than the `you` scope on purpose: only use known to be scripted is dropped.
+The Screen time export to task-os (`src/usage/export.py`) leaves out `chief`, `lane`, `job` and `test` rows and sends `owner` and `unknown` ones, so days recorded before origins existed keep their totals. This is wider than the `you` scope on purpose: only use known to be scripted is dropped. Voice connector time (`src/usage/voice_time.py`) carries no origin: every call reached the connector through the owner's sign-in, so it is shown on You only and always sent.

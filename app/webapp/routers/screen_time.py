@@ -6,10 +6,13 @@ By feature counts.
                                    answer's ``result.summary`` is the toast
     GET  /api/usage/features       uses per input feature over the last N days,
                                    one origin scope (default you)
+    GET  /api/usage/voice-time     voice connector minutes over the last N days,
+                                   in total, per vendor and per day
 
 The minutes come from the vendored ``GET /api/usage/time``; the two export
 routes only drive :mod:`src.usage.export`, the same code the ``usage-export``
-CLI and the nightly Job run. The counts come from :mod:`src.usage.feature_counts`. A failed send answers with the
+CLI and the nightly Job run. The counts come from :mod:`src.usage.feature_counts`, the voice minutes from
+:mod:`src.usage.voice_time` (times and vendors only, never the call log's text). A failed send answers with the
 failure kind's status (409 not set up / category missing / no usage log, 503
 task-os unreachable, 502 task-os refused) and a message fit for the sheet.
 """
@@ -18,12 +21,14 @@ from __future__ import annotations
 
 import logging
 import sqlite3
+from datetime import timedelta
 from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Query, Request
 
 from app.webapp.route_pools import MISC_FILES, SERVICE_CALLS, run_on
 from src.usage import export as usage_export
+from src.usage import voice_time
 from src.usage.feature_counts import empty_feature_counts, feature_counts
 from src.usage.origin import Scope
 from src.usage.origin_log import open_scoped
@@ -67,6 +72,24 @@ def _read_feature_counts(days: int, scope: str) -> Dict[str, Any]:
         finally:
             conn.close()
     return {**report, "days": days, "scope": scope, "log_exists": exists}
+
+
+def _read_voice_time(days: int) -> Dict[str, Any]:
+    since, until = local_window(days)
+    first = since.astimezone().date()
+    day_list = [first + timedelta(days=i) for i in range(days)]
+    path = usage_export.default_voice_log_path()
+    report = voice_time.voice_time(voice_time.read_calls(path), day_list, until)
+    return {**report, "days": days, "log_exists": path.is_file()}
+
+
+@router.get("/api/usage/voice-time")
+async def voice_use(days: int = Query(7, ge=1, le=MAX_TIME_DAYS)) -> Dict[str, Any]:
+    try:
+        return await run_on(MISC_FILES, _read_voice_time, days)
+    except OSError as exc:
+        logger.info("ℹ️ voice connector log: voice time unavailable (%s)", exc)
+        raise HTTPException(status_code=503, detail="voice connector log unavailable") from exc
 
 
 @router.get("/api/usage/features")
