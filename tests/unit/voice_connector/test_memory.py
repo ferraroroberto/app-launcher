@@ -68,7 +68,7 @@ def test_a_note_is_named_by_number_id_or_its_own_words(path):
     items = memory.notes(path)
     assert memory.find("1", items) == first
     assert memory.find(first["id"], items) == first
-    assert memory.find("FLEET chief", items) == first
+    assert memory.find("CHIEF means", items) == first
     with pytest.raises(VoiceToolError, match="More than one"):
         memory.find("e", items)
     with pytest.raises(VoiceToolError, match="No note"):
