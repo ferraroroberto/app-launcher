@@ -74,3 +74,11 @@ def test_reply_timeout_and_retention_default_and_stay_in_bounds():
     assert parse({**COMPLETE, "reply_timeout_s": 1000, "log_retention_days": 0}).reply_timeout_s == 240
     assert parse({**COMPLETE, "log_retention_days": 0}).log_retention_days == 1
     assert parse({**COMPLETE, "reply_timeout_s": "90"}).reply_timeout_s == 50
+
+
+def test_intermediate_steps_are_on_unless_switched_off():
+    assert parse({}).show_steps is True and parse(COMPLETE).show_steps is True
+    assert parse({**COMPLETE, "show_steps": True}).show_steps is True
+    assert parse({**COMPLETE, "show_steps": False}).show_steps is False
+    # Only the literal false turns them off: a typo keeps the default.
+    assert parse({**COMPLETE, "show_steps": "no"}).show_steps is True

@@ -2833,7 +2833,7 @@ surfaces:
       - one row per assistant (Claude, Grok, ChatGPT, Gemini) with its switch, its connector address and a Copy button
       - "the Apps group: one row per app that publishes voice actions (its domain, one-line summary and repo) with its switch, off by default"
       - "the Updates group: one switch per kind of update a voice assistant tells the owner before being asked (a session finished, a question or owner check for the owner, a lane waiting for a yes), each off by default"
-      - "the Setup fields, every other key of the connector's config: the Show intermediate steps switch (off by default), the reply timeout, the call log's retention in days, the port, the Access team domain, the Access audience and the owner email (the last two show masked when the sheet was read without the passkey)"
+      - "the Setup fields, every other key of the connector's config: the Show intermediate steps switch (on by default), the reply timeout, the call log's retention in days, the port, the Access team domain, the Access audience and the owner email (the last two show masked when the sheet was read without the passkey)"
       - the last 20 calls and refusals, each with its time, assistant, tool (and the action a confirmation carried out), verdict, session short id and duration, without what was said, which stays in the log on this PC for the retention shown
     does:
       - the master switch takes the passkey, then waits for the connector to start or stop listening and a toast says whether it did

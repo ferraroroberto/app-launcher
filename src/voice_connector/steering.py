@@ -116,15 +116,21 @@ def send_message(fetch: Fetch, post: Post, vendor: str, session: str, text: str)
             TARGET: target, WAIT_FROM: wait_from}
 
 
+#: Added to a send's answer while the session is still working after the wait:
+#: a tool call answers once, so only a further call carries the next steps.
+KEEP_LISTENING = ("It is still working: tell the owner the progress, then call wait_for_reply for this "
+                  "session next, and keep doing so until it has finished.")
+
+
 def reply_part(reply: Dict[str, Any], timeout_s: float) -> Dict[str, Any]:
     """What a send's answer carries from the wait for the session's reply."""
     keys = ("text", "truncated", "cursor", "timed_out", "incomplete", "steps", "progress")
     part = {k: reply[k] for k in keys if k in reply}
     if reply.get("timed_out") and reply.get("progress"):
-        part["message"] = f"{reply['progress']} Wait for its reply again to hear the rest."
+        part["message"] = f"{reply['progress']} Call wait_for_reply again to hear the rest."
     elif reply.get("timed_out"):
         part["message"] = (f"It has not finished its reply within {int(timeout_s)} seconds; "
-                           "wait for its reply again to hear the rest.")
+                           "call wait_for_reply again to hear the rest.")
     elif reply.get("message"):
         part["message"] = reply["message"]
     return part

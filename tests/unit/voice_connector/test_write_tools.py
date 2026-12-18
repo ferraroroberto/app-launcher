@@ -3,13 +3,17 @@ launcher answer is spoken, and what is never sent."""
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
+import anyio
 import pytest
 
-from src.voice_connector import board_writes, starting, steering
+from app.webapp.voice_connector import write_tools
+from src.voice_connector import board_writes, reading, starting, steering
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.guards import Refused, tag_line
 from src.voice_connector.launcher import LauncherError, WriteOutcomeUnknown
-from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, row
+from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, Transcript, row
 
 PROJECT = {"id": "demo", "name": "demo", "kind": "claude-code"}
 PAST = [
@@ -282,3 +286,62 @@ def test_resume_conversation_reaches_any_life_os_conversation(launcher):
     starting.resume_conversation(launcher.get, launcher.post, "sleep", "31")
     ((_path, body),) = launcher.writes
     assert body["capture"]["path"] == "sleep/c31.md"
+
+
+# ------------------------------------------------- the send's wait: keep listening
+
+
+class _McpCtx:
+    """The slice of an MCP tool context the wait reads: the request's ``_meta``
+    and a recorder for pushed progress."""
+
+    def __init__(self, meta=None):
+        self.request_context = SimpleNamespace(meta=meta, request=None)
+        self.pushed = []
+
+    async def report_progress(self, progress, total=None, message=None):
+        self.pushed.append((progress, message))
+
+
+def _delivered_send(launcher, monkeypatch, *, show_steps, meta=None):
+    """A delivered send to a session that is still working when the wait ends."""
+    monkeypatch.setattr(reading, "POLL_S", 0.01)
+    launcher.answers["input"] = (200, {"reason": "ok", "submit_state": "confirmed"})
+    launcher.sessions[1]["board_status"] = "working"
+    launcher.transcripts.setdefault(LANE_SID, Transcript()).activity = {"working": True, "since": "2026-01-01T00:00:00Z",
+                                               "actions": 1, "last": "Run the unit suite"}
+    ctx = write_tools.WriteContext(vendor="grok", call_log=None, fetch=launcher.get, post=launcher.post,
+                                   rate=None, reply_timeout_s=0.05, show_steps=show_steps)
+    mcp = _McpCtx(meta)
+    sent = steering.send_message(launcher.get, launcher.post, "grok", "lane", "carry on")
+    return mcp, anyio.run(write_tools._wait_for_the_reply, ctx, mcp, sent)
+
+
+def test_a_send_that_leaves_the_session_working_says_to_wait_for_it_next(launcher, monkeypatch):
+    _mcp, answer = _delivered_send(launcher, monkeypatch, show_steps=True)
+    assert answer["message"].endswith(steering.KEEP_LISTENING) and "wait_for_reply" in steering.KEEP_LISTENING
+    assert answer["reply"]["timed_out"] is True and answer["reply"]["steps"] == ["Run the unit suite"]
+    assert "Call wait_for_reply again" in answer["reply"]["message"]
+
+
+def test_a_send_that_finished_adds_no_hint(launcher):
+    launcher.answers["input"] = (200, {"reason": "ok", "submit_state": "confirmed"})
+    launcher.on_write = lambda path, body: (
+        launcher.transcripts.setdefault(LANE_SID, Transcript()).add("assistant", "Done.")
+        if path.endswith("/input") else None)
+    launcher.sessions[1]["board_status"] = "idle-finished"
+    ctx = write_tools.WriteContext(vendor="grok", call_log=None, fetch=launcher.get, post=launcher.post,
+                                   rate=None, reply_timeout_s=5, show_steps=True)
+    sent = steering.send_message(launcher.get, launcher.post, "grok", "lane", "carry on")
+    answer = anyio.run(write_tools._wait_for_the_reply, ctx, _McpCtx(), sent)
+    assert answer["reply"]["text"] == "Done." and steering.KEEP_LISTENING not in answer["message"]
+
+
+def test_steps_are_pushed_as_progress_only_when_the_call_asked_for_it(launcher, monkeypatch):
+    mcp, _answer = _delivered_send(launcher, monkeypatch, show_steps=True, meta={"progress_token": "tok"})
+    assert mcp.pushed == [(1, "Run the unit suite")]
+    mcp, _answer = _delivered_send(launcher, monkeypatch, show_steps=True)
+    assert mcp.pushed == []
+    assert write_tools.step_reporter(_McpCtx({"progress_token": "t"}), "grok", "x") is not None
+    assert write_tools.step_reporter(_McpCtx({}), "grok", "x") is None
+    assert write_tools.step_reporter(_McpCtx(None), "grok", "x") is None
