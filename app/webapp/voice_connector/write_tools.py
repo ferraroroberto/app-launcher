@@ -6,8 +6,8 @@ Every write passes the same gate, in this order, before its body runs:
    answers "not armed" and calls no launcher route;
 2. the rate limit (:class:`src.voice_connector.guards.RateLimit`);
 3. the tool's own refusals (secret or destructive text), then its one launcher
-   write. ``stop_session`` and a ``yolo`` dispatch only hold the action; a
-   second call, ``confirm_action``, carries it out.
+   write. ``stop_session``, a ``yolo`` dispatch and the four answer tools
+   only hold the action; a second call, ``confirm_action``, carries it out.
 
 Each call is one line in the call log with its action and verdict.
 """
@@ -25,7 +25,14 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from src.voice_connector import armed, board_writes, starting, steering
+from src.voice_connector import (
+    armed,
+    board_writes,
+    chief_answers,
+    prompt_answers,
+    starting,
+    steering,
+)
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.call_log import CallLog
 from src.voice_connector.guards import SLOW_DOWN, RateLimit, ReadBack, Refused
@@ -115,9 +122,24 @@ def _confirmed(ctx: WriteContext, confirm_id: str) -> Dict[str, Any]:
         result = steering.stop_session(ctx.post, args["session_id"], args["short"], args["name"])
     elif held.tool == "dispatch_issue":
         result = board_writes.dispatch_issue(ctx.post, args["repo"], args["number"], args["mode"])
-    else:  # pragma: no cover - hold() is only ever called with the two above
+    elif held.tool in _ANSWER_SENDS:
+        result = _ANSWER_SENDS[held.tool](ctx.fetch, ctx.post, args)
+    else:  # pragma: no cover - hold() is only ever called with the tools above
         raise VoiceToolError("That confirmation cannot be carried out.")
     return {**result, "action": held.tool}
+
+
+# What confirm_action runs for each answer tool's held answer.
+_ANSWER_SENDS = {
+    "answer_question": prompt_answers.question_send,
+    "answer_plan": prompt_answers.plan_send,
+    "answer_permission": prompt_answers.permission_send,
+    "answer_chief": chief_answers.chief_send,
+}
+
+
+def _hold_answer(ctx: WriteContext, tool: str, plan: Dict[str, Any]) -> Dict[str, Any]:
+    return _held(ctx, tool, plan["arguments"], plan["summary"], plan["session"])
 
 
 def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
@@ -203,8 +225,51 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
         return await logged_write(ctx, "file_issue", lambda: board_writes.file_issue(
             ctx.post, repo, title, body), text_length=len(title or "") + len(body or ""))
 
-    @server.tool(description=("Carry out an action held for read-back (a stop or a yolo dispatch), after the "
-                              "owner said yes. Each confirm id works once, within a minute."),
+    @server.tool(description=("Carry out an action held for read-back (a stop, a yolo dispatch or an answer), "
+                              "after the owner said yes. Each confirm id works once, within a minute."),
                  annotations=_HELD)
     async def confirm_action(confirm_id: str) -> Dict[str, Any]:
         return await logged_write(ctx, "confirm_action", lambda: _confirmed(ctx, confirm_id))
+
+
+def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
+    """The four answer tools. Each reads the prompt and holds the exact
+    answer for read-back; ``confirm_action`` sends it."""
+    readback = ("Nothing is sent yet: read the summary back to the owner and call confirm_action only if "
+                "they say yes.")
+
+    @server.tool(description=("Answer the question a session waits on: choice is an option's number or "
+                              "label, text the answer in the owner's own words. " + readback),
+                 annotations=_HELD)
+    async def answer_question(session: str, choice: Optional[str] = None,
+                              text: Optional[str] = None) -> Dict[str, Any]:
+        return await logged_write(ctx, "answer_question", lambda: _hold_answer(
+            ctx, "answer_question", prompt_answers.question_hold(ctx.fetch, session, choice, text)),
+            text_length=len(text or ""))
+
+    @server.tool(description=("Answer a session's plan prompt: option is the option's number or label; "
+                              "feedback sends the plan back with what to change. " + readback),
+                 annotations=_HELD)
+    async def answer_plan(session: str, option: Optional[str] = None,
+                          feedback: Optional[str] = None) -> Dict[str, Any]:
+        return await logged_write(ctx, "answer_plan", lambda: _hold_answer(
+            ctx, "answer_plan", prompt_answers.plan_hold(ctx.fetch, session, option, feedback)),
+            text_length=len(feedback or ""))
+
+    @server.tool(description=("Answer a permission prompt on one of the owner's own sessions: answer is "
+                              "allow (once) or deny. " + readback),
+                 annotations=_HELD)
+    async def answer_permission(session: str, answer: str) -> Dict[str, Any]:
+        return await logged_write(ctx, "answer_permission", lambda: _hold_answer(
+            ctx, "answer_permission", prompt_answers.permission_hold(ctx.fetch, session, answer)))
+
+    @server.tool(description=("Answer one of the chief's questions (item is its number in "
+                              "list_pending_prompts' chief questions) or an owner check (item is its repo#number), "
+                              "as the Board's answer sheet does. choice is an option, text the owner's words. "
+                              + readback),
+                 annotations=_HELD)
+    async def answer_chief(item: str, choice: Optional[str] = None,
+                           text: Optional[str] = None) -> Dict[str, Any]:
+        return await logged_write(ctx, "answer_chief", lambda: _hold_answer(
+            ctx, "answer_chief", chief_answers.chief_hold(ctx.fetch, item, choice, text)),
+            text_length=len(text or ""))

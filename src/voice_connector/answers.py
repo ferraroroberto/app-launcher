@@ -8,6 +8,7 @@ an id longer than the 8-character short id.
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from src.voice_connector.launcher import (
@@ -99,6 +100,54 @@ def pick(rows: List[Dict[str, Any]], ref: Any, title_of: Any, what: str) -> Dict
     if partial:
         raise VoiceToolError(f"More than one {what} matches that. Say its number in the list.")
     raise VoiceToolError(f"No {what} matches {ref}. List them and say a number.")
+
+
+def _words(text: Any) -> str:
+    """Lower case, punctuation as spaces, one space between words."""
+    return " ".join(re.sub(r"[^\w]+", " ", str(text or "").lower()).split())
+
+
+def options_list(labels: List[str]) -> str:
+    """``"1 Yes; 2 No"``: the options as a voice model reads them out."""
+    return "; ".join(f"{n} {clip(label, 80)}" for n, label in enumerate(labels, start=1))
+
+
+def choose(labels: List[str], choice: Any) -> int:
+    """The index of the one option ``choice`` names: its number ("2",
+    "option 2"), its label, or words only one label holds. Never a guess:
+    no match or several is a spoken error that lists the options."""
+    wanted = _words(choice)
+    if not wanted:
+        raise VoiceToolError(f"Say which option. The options are: {options_list(labels)}. Nothing was sent.")
+    number = re.fullmatch(r"(?:option |number )?(\d+)", wanted)
+    if number:
+        index = int(number.group(1)) - 1
+        if 0 <= index < len(labels):
+            return index
+        raise VoiceToolError(f"There is no option {number.group(1)}. The options are: "
+                             f"{options_list(labels)}. Nothing was sent.")
+    words = [_words(label) for label in labels]
+    exact = [i for i, w in enumerate(words) if w == wanted]
+    found = exact or [i for i, w in enumerate(words) if f" {wanted} " in f" {w} "]
+    if len(found) == 1:
+        return found[0]
+    if found:
+        several = options_list(labels)
+        raise VoiceToolError(f"More than one option matches {clip(choice, 60)}. The options are: {several}. "
+                             "Say its number. Nothing was sent.")
+    raise VoiceToolError(f"No option matches {clip(choice, 60)}. The options are: {options_list(labels)}. "
+                         "Nothing was sent.")
+
+
+def cut_middle(text: Any, limit: int) -> Tuple[str, bool]:
+    """``(text, cut)``: ``text`` on one line, its middle cut out past
+    ``limit`` characters. The end of a command is what changes something,
+    so it is kept as surely as the start."""
+    flat = " ".join(str(text or "").split())
+    if len(flat) <= limit:
+        return flat, False
+    head = limit // 2
+    return f"{flat[:head].rstrip()} … {flat[-(limit - head):].lstrip()}", True
 
 
 def short_id(session_id: Any) -> str:
