@@ -1410,6 +1410,7 @@ surfaces:
       - "empty: a line saying nothing is running"
       - "a line that cannot be read, or a turn that has written nothing yet: No summary, never an older line"
       - "an agent whose conversation the launcher cannot read: the plain row, its state in the meta"
+      - "an Antigravity lane that has not run a turn yet: idle (or working while its terminal is painting) with the time since its last output, until its first turn gives it a state"
     links:
       - to: board.drawer
         via: tap a session
