@@ -42,10 +42,12 @@ import os
 import subprocess
 import time
 from datetime import datetime
+from functools import partial
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from src import jobs_kinds, runtime_files
+from src.chief.job_silent import publish_job_silent
 from src.jobs import (
     MAX_RUNS_PER_JOB,
     admit_and_spawn,
@@ -387,6 +389,22 @@ def _own_create_time() -> Optional[float]:
         return None
 
 
+def _tell_chief_run_is_silent(job: Job, run_dir: Path, quiet_seconds: int, bound_seconds: int) -> None:
+    """The watchdog's half-bound callback: one ``job-silent`` chief event.
+
+    Runs on the watchdog's own warning thread, so it may read the live config
+    (a switch flipped mid-run applies) without ever touching the watchdog loop.
+    """
+    try:
+        cfg = load_webapp_config()
+    except Exception as exc:  # noqa: BLE001 — a warning must never disturb the run
+        logger.warning(f"⚠️  job-silent: could not load webapp config: {exc}")
+        return
+    publish_job_silent(
+        cfg, job, run_dir, quiet_seconds=quiet_seconds, bound_seconds=bound_seconds
+    )
+
+
 def _spawn_and_wait(
     job: Job,
     argv: List[str],
@@ -457,6 +475,7 @@ def _spawn_and_wait(
                     output_log,
                     max_runtime_seconds=max_runtime_seconds,
                     no_output_seconds=no_output_seconds,
+                    on_silent=partial(_tell_chief_run_is_silent, job, run_dir),
                 )
                 watchdog.start()
             except Exception as exc:  # noqa: BLE001 — backstop is best-effort

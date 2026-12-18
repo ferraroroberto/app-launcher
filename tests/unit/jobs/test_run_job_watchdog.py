@@ -257,6 +257,162 @@ class TestRunWatchdog:
             proc.wait(timeout=10)
 
 
+# ================================== half-bound early warning (job-silent)
+
+
+class TestSilentWarning:
+    """``on_silent`` fires once per run at half the no-output bound.
+
+    Driven by the stepped clock, so each tick lands at a moment the test chose.
+    """
+
+    BOUND = 1000.0
+
+    def _run(self, tmp_path, monkeypatch, *, bound=BOUND, on_silent=True):
+        log = tmp_path / "output.log"
+        log.write_bytes(b"started\n")
+        calls: list = []
+        clock = _SteppedWatchdogClock(monkeypatch)
+        proc = _sleeper()
+        wd = sup.RunWatchdog(
+            proc, log, max_runtime_seconds=None, no_output_seconds=bound,
+            on_silent=(lambda quiet, b: calls.append((quiet, b))) if on_silent else None,
+        )
+        clock.install(wd)
+        wd.start()
+        clock.wait_until_parked()
+        return log, calls, clock, proc, wd
+
+    @staticmethod
+    def _finish(clock, proc, wd):
+        clock.release()
+        wd.stop()
+        if proc.poll() is None:
+            proc.kill()
+        proc.wait(timeout=10)
+
+    def test_half_the_bound_raises_exactly_one_warning(self, tmp_path, monkeypatch):
+        _, calls, clock, proc, wd = self._run(tmp_path, monkeypatch)
+        try:
+            clock.advance(500)  # exactly half is not "more than half"
+            clock.tick()
+            assert not wd._silent_warned
+            clock.advance(10)
+            clock.tick()
+            assert _wait_for(lambda: calls), "no warning raised"
+            clock.advance(100)
+            clock.tick()
+            clock.advance(100)
+            clock.tick()
+            assert calls == [(510, 1000)]
+            assert not wd.fired and proc.poll() is None
+        finally:
+            self._finish(clock, proc, wd)
+
+    def test_the_warning_runs_off_the_watchdog_thread(self, tmp_path, monkeypatch):
+        log = tmp_path / "output.log"
+        log.write_bytes(b"")
+        seen: list = []
+        clock = _SteppedWatchdogClock(monkeypatch)
+        proc = _sleeper()
+        wd = sup.RunWatchdog(
+            proc, log, max_runtime_seconds=None, no_output_seconds=100.0,
+            on_silent=lambda q, b: seen.append(threading.current_thread()),
+        )
+        clock.install(wd)
+        wd.start()
+        try:
+            clock.wait_until_parked()
+            clock.advance(60)
+            clock.tick()
+            assert _wait_for(lambda: seen)
+            assert seen[0] is not wd._thread
+        finally:
+            self._finish(clock, proc, wd)
+
+    def test_output_resuming_before_half_raises_none(self, tmp_path, monkeypatch):
+        log, calls, clock, proc, wd = self._run(tmp_path, monkeypatch)
+        try:
+            clock.advance(400)
+            clock.tick()
+            with log.open("ab") as fh:
+                fh.write(b"alive\n")
+            clock.advance(400)
+            clock.tick()  # growth seen: the quiet clock restarts
+            clock.advance(400)
+            clock.tick()
+            assert calls == [] and not wd._silent_warned
+        finally:
+            self._finish(clock, proc, wd)
+
+    def test_resuming_after_the_warning_does_not_raise_a_second(self, tmp_path, monkeypatch):
+        log, calls, clock, proc, wd = self._run(tmp_path, monkeypatch)
+        try:
+            clock.advance(600)
+            clock.tick()
+            assert _wait_for(lambda: len(calls) == 1)
+            with log.open("ab") as fh:
+                fh.write(b"alive again\n")
+            clock.advance(10)
+            clock.tick()
+            clock.advance(600)  # quiet past half a second time
+            clock.tick()
+            assert len(calls) == 1
+            assert not wd.fired
+        finally:
+            self._finish(clock, proc, wd)
+
+    def test_the_kill_at_the_full_bound_is_unchanged(self, tmp_path, monkeypatch):
+        _, calls, clock, proc, wd = self._run(tmp_path, monkeypatch)
+        try:
+            clock.advance(600)
+            clock.tick()
+            assert _wait_for(lambda: len(calls) == 1)
+            clock.advance(500)
+            clock.tick()
+            assert wd.fired and wd.reason == "no_output"
+            assert wd.note == "watchdog: no output for 18min"
+            assert len(calls) == 1
+        finally:
+            self._finish(clock, proc, wd)
+
+    def test_a_child_that_already_exited_raises_none(self, tmp_path, monkeypatch):
+        _, calls, clock, proc, wd = self._run(tmp_path, monkeypatch)
+        try:
+            proc.kill()
+            proc.wait(timeout=10)
+            clock.advance(600)
+            clock.tick()
+            assert calls == [] and not wd._silent_warned
+        finally:
+            self._finish(clock, proc, wd)
+
+    def test_no_callback_changes_nothing(self, tmp_path, monkeypatch):
+        _, _, clock, proc, wd = self._run(tmp_path, monkeypatch, on_silent=False)
+        try:
+            clock.advance(600)
+            clock.tick()
+            assert not wd._silent_warned and not wd.fired
+        finally:
+            self._finish(clock, proc, wd)
+
+    def test_a_job_with_no_bound_has_no_warning(self, tmp_path):
+        log = tmp_path / "output.log"
+        log.write_bytes(b"")
+        proc = _sleeper(0.05)
+        try:
+            wd = sup.RunWatchdog(
+                proc, log, max_runtime_seconds=None, no_output_seconds=0,
+                on_silent=lambda q, b: pytest.fail("no bound, no warning"),
+            )
+            assert wd.armed is False
+            wd.start()
+            wd._warn_silent(10_000.0)
+            assert not wd._silent_warned
+        finally:
+            proc.wait(timeout=10)
+
+
 # ============================================ _resolve_watchdog_limits
 
 
