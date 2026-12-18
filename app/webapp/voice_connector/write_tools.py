@@ -9,7 +9,9 @@ Every write passes the same gate, in this order, before its body runs:
    write. ``stop_session``, a ``yolo`` dispatch and the four answer tools
    only hold the action; a second call, ``confirm_action``, carries it out.
 
-Each call is one line in the call log with its action and verdict.
+Each call is one line in the call log with its action, verdict, arguments and
+answer. A delivered ``send_message`` then waits for the session's reply, up
+to the reply timeout setting, and answers with it.
 """
 
 from __future__ import annotations
@@ -18,10 +20,10 @@ import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Awaitable, Callable, Dict, Optional
 
 import anyio
-from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
@@ -30,11 +32,13 @@ from src.voice_connector import (
     board_writes,
     chief_answers,
     prompt_answers,
+    reading,
     starting,
     steering,
 )
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.call_log import CallLog
+from src.voice_connector.config import REPLY_TIMEOUT_DEFAULT_S
 from src.voice_connector.guards import SLOW_DOWN, RateLimit, ReadBack, Refused
 from src.voice_connector.launcher import Fetch, Post
 
@@ -63,6 +67,8 @@ class WriteContext:
     rate: RateLimit
     readback: ReadBack = field(default_factory=ReadBack)
     armed_path: Optional[Path] = None
+    # How long a delivered send waits for the session's reply (the setting).
+    reply_timeout_s: float = REPLY_TIMEOUT_DEFAULT_S
 
     def gate(self) -> None:
         if armed.seconds_left(self.armed_path) <= 0:
@@ -71,14 +77,35 @@ class WriteContext:
             raise _Blocked("rate-limited", SLOW_DOWN)
 
 
+def caller_gone(mcp_ctx: Context) -> Callable[[], Awaitable[bool]]:
+    """Whether the HTTP request behind this tool call has closed, so an
+    abandoned voice chat leaves no wait for a reply running. Unknown reads as
+    still there: the wait then ends at its own timeout."""
+
+    async def gone() -> bool:
+        try:
+            request = mcp_ctx.request_context.request
+            is_disconnected = getattr(request, "is_disconnected", None)
+            return bool(is_disconnected and await is_disconnected())
+        except Exception:  # noqa: BLE001 - any failure here means "cannot tell"
+            return False
+
+    return gone
+
+
 async def logged_write(
     ctx: WriteContext, tool: str, body: Callable[[], Dict[str, Any]], *, text_length: int = 0,
+    request: Optional[Dict[str, Any]] = None,
+    then: Optional[Callable[[Dict[str, Any]], Awaitable[Dict[str, Any]]]] = None,
 ) -> Dict[str, Any]:
-    """Gate one write, run it off the event loop, and log it. A body's answer
-    may carry ``verdict`` and ``action`` for the log; both are taken out of
-    what the voice model hears."""
+    """Gate one write, run it off the event loop, and log it with its
+    arguments (``request``) and its answer. A body's answer may carry
+    ``verdict`` and ``action`` for the log; both are taken out of what the
+    voice model hears. ``then`` extends a successful answer before it is
+    logged, as a send's wait for the reply does."""
     started = time.perf_counter()
     verdict, session, action = "error", "", tool
+    response: Any = None
 
     def run() -> Dict[str, Any]:
         ctx.gate()
@@ -89,23 +116,33 @@ async def logged_write(
         verdict = str(result.pop("verdict", "") or "ok")
         action = str(result.pop("action", "") or tool)
         session = str(result.get("session") or "")
+        if then is not None:
+            result = await then(result)
+        response = result
         return result
     except _Blocked as exc:
         verdict = exc.verdict
+        response = str(exc)
         raise ToolError(str(exc)) from exc
     except Refused as exc:
         verdict = f"refused:{exc.kind}"
+        response = str(exc)
         logger.info(f"ℹ️ voice connector {ctx.vendor} {tool}: refused as {exc.kind}")
         raise ToolError(str(exc)) from exc
     except VoiceToolError as exc:
         verdict = "refused"
+        response = str(exc)
         logger.info(f"ℹ️ voice connector {ctx.vendor} {tool}: {exc}")
         raise ToolError(str(exc)) from exc
+    except Exception as exc:
+        response = f"error: {exc}"
+        raise
     finally:
         ctx.call_log.record(
             vendor=ctx.vendor, tool=tool, verdict=verdict,
             duration_ms=(time.perf_counter() - started) * 1000,
             text_length=text_length, session=session, action=action,
+            request=request, response=response,
         )
 
 
@@ -142,15 +179,37 @@ def _hold_answer(ctx: WriteContext, tool: str, plan: Dict[str, Any]) -> Dict[str
     return _held(ctx, tool, plan["arguments"], plan["summary"], plan["session"])
 
 
+async def _wait_for_the_reply(ctx: WriteContext, mcp_ctx: Context, result: Dict[str, Any]) -> Dict[str, Any]:
+    """A delivered send waits, up to the reply timeout setting, for the
+    session's reply and answers with it, so the owner need not ask again. A
+    queued or unconfirmed send does not wait: the turn that ends next is not
+    the one answering this message. The send has happened either way, so a
+    failed wait is reported in ``reply``, never as the tool's error."""
+    target = result.pop(steering.TARGET, None)
+    start = result.pop(steering.WAIT_FROM, None)
+    if target is None or result.get("delivery") != steering.DELIVERED:
+        return result
+    try:
+        reply = await reading.wait_after(ctx.fetch, target, start, ctx.reply_timeout_s,
+                                         caller_gone=caller_gone(mcp_ctx))
+    except VoiceToolError as exc:
+        return {**result, "reply": {"message": str(exc)}}
+    return {**result, "reply": steering.reply_part(reply, ctx.reply_timeout_s)}
+
+
 def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
     """``send_message`` and the tools that open sessions."""
 
     @server.tool(description=("Send a message to a session, or to chief, under a tag saying it was spoken by "
-                              "voice. Answers delivered, queued, unconfirmed or failed; never resend on your own."),
+                              "voice. Answers delivered, queued, unconfirmed or failed; never resend on your own. "
+                              "A delivered message waits for the session's reply and answers with it in reply."),
                  annotations=_WRITE)
-    async def send_message(session: str, text: str) -> Dict[str, Any]:
+    async def send_message(session: str, text: str, mcp_ctx: Context) -> Dict[str, Any]:
+        async def wait(result: Dict[str, Any]) -> Dict[str, Any]:
+            return await _wait_for_the_reply(ctx, mcp_ctx, result)
         return await logged_write(ctx, "send_message", lambda: steering.send_message(
-            ctx.fetch, ctx.post, ctx.vendor, session, text), text_length=len(text or ""))
+            ctx.fetch, ctx.post, ctx.vendor, session, text), text_length=len(text or ""),
+            request={"session": session, "text": text}, then=wait)
 
     @server.tool(description=("Start a coding session in a project. agent is claude (default), codex, "
                               "antigravity, copilot, pi or grok; model and effort are optional."),
@@ -158,32 +217,35 @@ def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
     async def start_session(project: str, agent: Optional[str] = None, model: Optional[str] = None,
                             effort: Optional[str] = None) -> Dict[str, Any]:
         return await logged_write(ctx, "start_session", lambda: starting.start_session(
-            ctx.fetch, ctx.post, project, agent, model, effort))
+            ctx.fetch, ctx.post, project, agent, model, effort),
+            request={"project": project, "agent": agent, "model": model, "effort": effort})
 
     @server.tool(description=("Start a Claude session resumed on one of a project's past conversations; name "
                               "it by its number from list_past_conversations or by its title."),
                  annotations=_WRITE)
     async def resume_session(project: str, conversation: str) -> Dict[str, Any]:
         return await logged_write(ctx, "resume_session", lambda: starting.resume_session(
-            ctx.fetch, ctx.post, project, conversation))
+            ctx.fetch, ctx.post, project, conversation),
+            request={"project": project, "conversation": conversation})
 
     @server.tool(description="Make sure the chief is running; a running chief is kept as it is.",
                  annotations=_WRITE)
     async def start_chief() -> Dict[str, Any]:
-        return await logged_write(ctx, "start_chief", lambda: starting.start_chief(ctx.post))
+        return await logged_write(ctx, "start_chief", lambda: starting.start_chief(ctx.post), request={})
 
     @server.tool(description="Start a new Life OS conversation in a skill, optionally on a chosen model.",
                  annotations=_WRITE)
     async def new_conversation(skill: str, model: Optional[str] = None) -> Dict[str, Any]:
         return await logged_write(ctx, "new_conversation", lambda: starting.new_conversation(
-            ctx.fetch, ctx.post, skill, model))
+            ctx.fetch, ctx.post, skill, model), request={"skill": skill, "model": model})
 
     @server.tool(description=("Resume a Life OS conversation by its number or title from list_conversations, "
                               "or the newest one when none is named. One already open answers with its session."),
                  annotations=_WRITE)
     async def resume_conversation(skill: str, conversation: Optional[str] = None) -> Dict[str, Any]:
         return await logged_write(ctx, "resume_conversation", lambda: starting.resume_conversation(
-            ctx.fetch, ctx.post, skill, conversation))
+            ctx.fetch, ctx.post, skill, conversation),
+            request={"skill": skill, "conversation": conversation})
 
 
 def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
@@ -192,13 +254,14 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
     @server.tool(description="Rename a session, as its menu does.", annotations=_WRITE)
     async def rename_session(session: str, title: str) -> Dict[str, Any]:
         return await logged_write(ctx, "rename_session", lambda: steering.rename_session(
-            ctx.fetch, ctx.post, session, title), text_length=len(title or ""))
+            ctx.fetch, ctx.post, session, title), text_length=len(title or ""),
+            request={"session": session, "title": title})
 
     @server.tool(description="Switch a session's model, for example opus or sonnet, as its model chip does.",
                  annotations=_WRITE)
     async def switch_model(session: str, model: str) -> Dict[str, Any]:
         return await logged_write(ctx, "switch_model", lambda: steering.switch_model(
-            ctx.fetch, ctx.post, session, model))
+            ctx.fetch, ctx.post, session, model), request={"session": session, "model": model})
 
     @server.tool(description=("Stop a session cleanly (it can be resumed). Nothing happens yet: read the summary "
                               "back to the owner and call confirm_action only if they say yes."),
@@ -207,7 +270,7 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
         def body() -> Dict[str, Any]:
             plan = steering.stop_summary(ctx.fetch, session)
             return _held(ctx, "stop_session", plan["arguments"], plan["summary"], plan["session"])
-        return await logged_write(ctx, "stop_session", body)
+        return await logged_write(ctx, "stop_session", body, request={"session": session})
 
     @server.tool(description=("Start work on a GitHub issue as the Board's dispatch bar does; mode is start or "
                               "yolo. A yolo dispatch waits for confirm_action after the owner hears it read back."),
@@ -218,18 +281,21 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
             if args["mode"] == "yolo":
                 return _held(ctx, "dispatch_issue", args, board_writes.dispatch_summary(args))
             return board_writes.dispatch_issue(ctx.post, args["repo"], args["number"], args["mode"])
-        return await logged_write(ctx, "dispatch_issue", body)
+        return await logged_write(ctx, "dispatch_issue", body,
+                                  request={"repo": repo, "number": number, "mode": mode})
 
     @server.tool(description="File a GitHub issue in a repository; it starts nothing.", annotations=_WRITE)
     async def file_issue(repo: str, title: str, body: str = "") -> Dict[str, Any]:
         return await logged_write(ctx, "file_issue", lambda: board_writes.file_issue(
-            ctx.post, repo, title, body), text_length=len(title or "") + len(body or ""))
+            ctx.post, repo, title, body), text_length=len(title or "") + len(body or ""),
+            request={"repo": repo, "title": title, "body": body})
 
     @server.tool(description=("Carry out an action held for read-back (a stop, a yolo dispatch or an answer), "
                               "after the owner said yes. Each confirm id works once, within a minute."),
                  annotations=_HELD)
     async def confirm_action(confirm_id: str) -> Dict[str, Any]:
-        return await logged_write(ctx, "confirm_action", lambda: _confirmed(ctx, confirm_id))
+        return await logged_write(ctx, "confirm_action", lambda: _confirmed(ctx, confirm_id),
+                                  request={"confirm_id": confirm_id})
 
 
 def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
@@ -245,7 +311,7 @@ def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
                               text: Optional[str] = None) -> Dict[str, Any]:
         return await logged_write(ctx, "answer_question", lambda: _hold_answer(
             ctx, "answer_question", prompt_answers.question_hold(ctx.fetch, session, choice, text)),
-            text_length=len(text or ""))
+            text_length=len(text or ""), request={"session": session, "choice": choice, "text": text})
 
     @server.tool(description=("Answer a session's plan prompt: option is the option's number or label; "
                               "feedback sends the plan back with what to change. " + readback),
@@ -254,14 +320,15 @@ def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
                           feedback: Optional[str] = None) -> Dict[str, Any]:
         return await logged_write(ctx, "answer_plan", lambda: _hold_answer(
             ctx, "answer_plan", prompt_answers.plan_hold(ctx.fetch, session, option, feedback)),
-            text_length=len(feedback or ""))
+            text_length=len(feedback or ""), request={"session": session, "option": option, "feedback": feedback})
 
     @server.tool(description=("Answer a permission prompt on one of the owner's own sessions: answer is "
                               "allow (once) or deny. " + readback),
                  annotations=_HELD)
     async def answer_permission(session: str, answer: str) -> Dict[str, Any]:
         return await logged_write(ctx, "answer_permission", lambda: _hold_answer(
-            ctx, "answer_permission", prompt_answers.permission_hold(ctx.fetch, session, answer)))
+            ctx, "answer_permission", prompt_answers.permission_hold(ctx.fetch, session, answer)),
+            request={"session": session, "answer": answer})
 
     @server.tool(description=("Answer one of the chief's questions (item is its number in "
                               "list_pending_prompts' chief questions) or an owner check (item is its repo#number), "
@@ -272,4 +339,4 @@ def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
                            text: Optional[str] = None) -> Dict[str, Any]:
         return await logged_write(ctx, "answer_chief", lambda: _hold_answer(
             ctx, "answer_chief", chief_answers.chief_hold(ctx.fetch, item, choice, text)),
-            text_length=len(text or ""))
+            text_length=len(text or ""), request={"item": item, "choice": choice, "text": text})

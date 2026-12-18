@@ -1868,9 +1868,9 @@ why        = "bounded wait inside one master-switch request: probes the connecto
 
 [[request_budget.loops]]
 path       = "src/voice_connector/reading.py"
-function   = "wait_for_reply"
+function   = "wait_after"
 interval_s = 1
-why        = "bounded wait inside one wait_for_reply call from a voice assistant: reads the session list until the turn ends, at most 50 s, and stops when the caller disconnects"
+why        = "bounded wait inside one wait_for_reply call, or one delivered send_message, from a voice assistant: reads the session list until the turn ends, at most the reply timeout setting (240 s ceiling), and stops when the caller disconnects"
 
 # ---------------------------------------------------------------------------
 # Probe fake ratchet. scripts/verify-before-ship.ps1 runs

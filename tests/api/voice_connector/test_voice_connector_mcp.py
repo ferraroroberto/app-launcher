@@ -17,7 +17,7 @@ from tests import _access_tokens as fake
 from tests._voice_launcher import FakeLauncher
 
 ACCEPT = "application/json, text/event-stream"
-NOTE = "a private note that must never reach the log"
+NOTE = "a private note the log keeps whole for audit"
 
 
 @pytest.fixture(scope="module")
@@ -127,7 +127,7 @@ def test_tools_answer_over_mcp_with_a_valid_token(client, key, call_log):
         ("claude", "echo_note", "ok"),
     ]
     assert calls[1]["text_length"] == len(NOTE)
-    assert "private note" not in call_log.path.read_text(encoding="utf-8")
+    assert calls[1]["request"] == {"text": NOTE} and f"{len(NOTE)} characters" in calls[1]["response"]
 
 
 def test_missing_token_is_401_and_reaches_no_tool(client, call_log):

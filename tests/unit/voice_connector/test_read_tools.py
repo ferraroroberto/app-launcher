@@ -201,7 +201,8 @@ def test_skills_newest_first(life):
 def test_conversations_by_skill_name(life):
     answer = life_os.list_conversations(life.get, "journal")
     assert answer == {"skill": "Journal", "conversations": [
-        {"number": 1, "date": "2026-12-15", "title": "Sleep", "summary": "Went to bed late", "resumable": True}]}
+        {"number": 1, "date": "2026-12-15", "title": "Sleep", "summary": "Went to bed late", "resumable": True}],
+        "page": 1, "pages": 1, "total": 1}
     assert "a-long-conversation-id" not in str(answer)
     assert life_os.list_conversations(life.get, "Money")["message"] == "Money has no conversations yet."
 

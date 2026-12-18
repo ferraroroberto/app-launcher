@@ -126,10 +126,11 @@ def test_launcher_down_is_a_distinct_error_over_mcp(client, key, launcher):
     assert result["isError"] is True and result["content"][0]["text"].endswith(LAUNCHER_DOWN)
 
 
-def test_no_tool_text_reaches_the_log(client, key, call_log):
+def test_the_log_holds_what_a_read_tool_was_asked_and_answered(client, key, call_log):
     token = fake.sign(key)
     session = _open_session(client, "/grok/mcp", token)
     _call(client, token, session, "search_conversations", {"query": "my private worry"}, 3)
-    text = call_log.path.read_text(encoding="utf-8")
-    assert "private worry" not in text
-    assert json.loads(text.splitlines()[-1])["text_length"] == len("my private worry")
+    line = json.loads(call_log.path.read_text(encoding="utf-8").splitlines()[-1])
+    assert line["text_length"] == len("my private worry")
+    assert line["request"] == {"query": "my private worry"}
+    assert line["response"]["message"] == "No conversation matches that."

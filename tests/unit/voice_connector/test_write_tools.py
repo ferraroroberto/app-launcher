@@ -242,3 +242,43 @@ def test_an_unreachable_launcher_sends_nothing_and_says_so(launcher):
     launcher.down = True
     with pytest.raises(VoiceToolError, match="not reachable"):
         starting.start_chief(launcher.post)
+
+
+# ---------------------------------------------------------------- every conversation
+
+def _many_past(n):
+    return [{"id": f"{i:08d}-0000-0000-0000-000000000000", "title": f"Topic {i}",
+             "updated_at": "2026-12-01"} for i in range(1, n + 1)]
+
+
+def test_past_conversations_page_past_the_newest_fifteen_and_keep_their_numbers(launcher):
+    launcher.past["demo"] = _many_past(43)
+    first = starting.list_past_conversations(launcher.get, "demo")
+    assert len(first["conversations"]) == 15 and (first["page"], first["pages"], first["total"]) == (1, 3, 43)
+    assert "page 2" in first["message"]
+    last = starting.list_past_conversations(launcher.get, "demo", 3)
+    assert [c["number"] for c in last["conversations"]] == [31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43]
+    found = starting.list_past_conversations(launcher.get, "demo", 1, "topic 40")
+    assert [(c["number"], c["title"]) for c in found["conversations"]] == [(40, "Topic 40")]
+    with pytest.raises(VoiceToolError, match="only 3 pages"):
+        starting.list_past_conversations(launcher.get, "demo", 4)
+
+
+def test_resume_session_reaches_a_conversation_older_than_the_newest_fifteen(launcher):
+    launcher.past["demo"] = _many_past(43)
+    starting.resume_session(launcher.get, launcher.post, "demo", "40")
+    starting.resume_session(launcher.get, launcher.post, "demo", "Topic 41")
+    assert [body["resume_id"] for _path, body in launcher.writes] == [
+        "00000040-0000-0000-0000-000000000000", "00000041-0000-0000-0000-000000000000"]
+
+
+def test_resume_conversation_reaches_any_life_os_conversation(launcher):
+    launcher.conversations["sleep"] = [
+        {"title": f"Night {i}", "path": f"sleep/c{i}.md", "revision": f"r{i}", "agent": "claude",
+         "sid": f"{i:08d}-bbbb-cccc-dddd-eeeeeeeeeeee", "resumable": True} for i in range(1, 44)]
+    from src.voice_connector import life_os
+    listed = life_os.list_conversations(launcher.get, "sleep", 3, None)
+    assert listed["conversations"][-1] == {**listed["conversations"][-1], "number": 43, "title": "Night 43"}
+    starting.resume_conversation(launcher.get, launcher.post, "sleep", "31")
+    ((_path, body),) = launcher.writes
+    assert body["capture"]["path"] == "sleep/c31.md"

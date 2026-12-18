@@ -27,6 +27,38 @@ def test_describe_reads_switches_state_urls_and_calls(tmp_path):
     assert state["calls"][0]["tool"] == "list_sessions" and state["calls_readable"] is True
 
 
+def test_describe_shows_every_setting_and_no_call_text(tmp_path):
+    log = CallLog(tmp_path / "voice-connector.log")
+    log.record(vendor="claude", tool="send_message", verdict="delivered", duration_ms=5,
+               request={"text": "private words"}, response={"reply": {"text": "private reply"}})
+    state = switches.describe({**ON, "reply_timeout_s": 90, "log_retention_days": 7}, call_log=log,
+                              probe=lambda port: True, host=lambda port: None)
+    assert state["settings"] == {"port": 9999, "access_team_domain": "team.example.test", "access_audience": "aud",
+                                 "owner_email": "owner@example.test", "reply_timeout_s": 90, "log_retention_days": 7}
+    assert state["limits"]["reply_timeout_s"] == {"min": 5, "max": 240}
+    assert "private" not in str(state["calls"])
+
+
+@pytest.mark.parametrize("key, value", [
+    ("reply_timeout_s", 4), ("reply_timeout_s", 241), ("reply_timeout_s", "60"), ("reply_timeout_s", True),
+    ("log_retention_days", 0), ("port", 80), ("owner_email", "nobody"), ("access_audience", 5),
+])
+def test_an_out_of_bounds_setting_is_refused_not_clamped(key, value):
+    with pytest.raises(switches.SwitchError) as caught:
+        switches.edited(ON, key, value)
+    assert caught.value.status == 422
+
+
+def test_a_setting_saves_one_key_and_keeps_the_rest():
+    saved = []
+    out = switches.save_setting(ON, "reply_timeout_s", 120, saved.append)
+    assert saved == [{**ON, "reply_timeout_s": 120}] and out["value"] == 120 and out["problems"] == []
+    assert switches.edited(ON, "owner_email", "  someone@example.test ")["owner_email"] == "someone@example.test"
+    with pytest.raises(switches.SwitchError) as caught:
+        switches.edited(ON, "enabled", True)
+    assert caught.value.status == 404
+
+
 def test_describe_off_with_no_tunnel_hostname(tmp_path):
     state = switches.describe({}, call_log=CallLog(tmp_path / "x.log"), probe=lambda port: None,
                               host=lambda port: None)

@@ -1,6 +1,7 @@
 """The write tools over MCP streamable HTTP, behind the Access gate, against a
-fake launcher: the armed window, the rate limit, the read-back step and the
-call log. Nothing calls Cloudflare, a vendor or a real session."""
+fake launcher: the armed window, the rate limit, the read-back step, the wait
+for a session's reply and the call log. Nothing calls Cloudflare, a vendor or
+a real session."""
 
 from __future__ import annotations
 
@@ -55,6 +56,17 @@ def launcher():
     f.past = {"demo": [{"id": "11111111-2222-3333-4444-555555555555", "title": "Old", "updated_at": "2026-12-17"}]}
     f.skills = [{"id": "sleep", "name": "Sleep"}]
     f.answers["input"] = (200, {"reason": "ok", "submit_state": "confirmed"})
+
+    def reply(path, body):
+        # The session takes the message and ends its turn with a reply.
+        if path.endswith("/input"):
+            sid = path.split("/")[-2]
+            f.transcripts.setdefault(sid, Transcript()).add("assistant", "The plan has two lanes.")
+            for r in f.sessions:
+                if r["session_id"] == sid:
+                    r["board_status"] = "idle-finished"
+
+    f.on_write = reply
     return f
 
 
@@ -130,11 +142,39 @@ def test_armed_the_same_call_goes_through_and_disarm_ends_it(client, key, launch
     line = _log_lines(call_log)[-1]
     assert (line["tool"], line["action"], line["verdict"], line["session"]) == (
         "send_message", "send_message", "delivered", CHIEF_SID[:8])
-    assert line["text_length"] == len("report the plan") and "report the plan" not in call_log.path.read_text()
+    assert line["text_length"] == len("report the plan")
 
     armed.disarm(armed_path)
     refused = s.call("send_message", WRITE_CALLS["send_message"])
     assert refused["isError"] is True and len(launcher.writes) == 1
+
+
+def test_a_delivered_message_waits_for_the_reply_and_the_log_holds_both(
+        client, key, launcher, armed_path, call_log):
+    armed.arm(armed_path)
+    sent = _result(Session(client, key).call("send_message", {"session": "chief", "text": "report the plan"}))
+    assert sent["delivery"] == "delivered"
+    assert sent["reply"]["text"] == "The plan has two lanes." and sent["reply"]["timed_out"] is False
+    assert "_target" not in sent and "_wait_from" not in sent
+    line = _log_lines(call_log)[-1]
+    assert line["request"] == {"session": "chief", "text": "report the plan"}
+    assert line["response"]["reply"]["text"] == "The plan has two lanes."
+
+
+def test_a_queued_message_does_not_wait(client, key, launcher, armed_path, call_log):
+    armed.arm(armed_path)
+    launcher.answers["input"] = (202, {"reason": "deferred"})
+    launcher.on_write = None
+    sent = _result(Session(client, key).call("send_message", {"session": "chief", "text": "report the plan"}))
+    assert sent["delivery"] == "queued" and "reply" not in sent
+    assert _log_lines(call_log)[-1]["request"]["text"] == "report the plan"
+
+
+def test_a_refused_write_logs_what_was_asked_and_what_was_said(client, key, launcher, armed_path, call_log):
+    result = Session(client, key).call("send_message", {"session": "lane", "text": "report the plan"})
+    assert result["isError"] is True
+    line = _log_lines(call_log)[-1]
+    assert line["request"]["text"] == "report the plan" and line["response"] == armed.NOT_ARMED
 
 
 def test_status_speaks_the_time_left(client, key, armed_path):
@@ -201,7 +241,7 @@ def test_past_conversations_are_a_read_and_need_no_arming(client, key, launcher)
     assert listed["conversations"][0]["title"] == "Old" and launcher.writes == []
 
 
-def test_an_answer_is_read_back_then_confirmed_once_and_logged_without_its_text(
+def test_an_answer_is_read_back_then_confirmed_once_and_logged_with_its_text(
         client, key, launcher, armed_path, call_log):
     armed.arm(armed_path)
     launcher.transcripts[LANE_SID] = t = Transcript()
@@ -220,4 +260,5 @@ def test_an_answer_is_read_back_then_confirmed_once_and_logged_without_its_text(
         ("answer_question", "answer_question", "held"),
         ("confirm_action", "answer_question", "unconfirmed"),
         ("confirm_action", "confirm_action", "refused")]
-    assert "release" not in call_log.path.read_text()
+    assert lines[-3]["request"]["text"] == "the release branch"
+    assert "the release branch" in lines[-3]["response"]["summary"]

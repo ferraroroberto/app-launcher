@@ -1,5 +1,6 @@
 /* Settings › Security › Voice connector: the master switch, the armed
- * window, one switch and URL per assistant, and the last 20 calls.
+ * window, one switch and URL per assistant, the setup fields and the last
+ * 20 calls.
  *
  * GET /api/voice-connector reads the switches from the config, whether the
  * connector is listening from its port, each assistant's URL from the
@@ -7,7 +8,8 @@
  * call log. A switch, Arm and Disarm POST through terminalJsonApi, since
  * publishing the endpoint or letting it type into sessions takes the passkey;
  * the master switch waits for the listener to follow, so its toast says what
- * actually happened. Read when Settings opens (for the row's value) and when
+ * actually happened. A setup field saves on change, through the same passkey
+ * path (POST /api/voice-connector/settings). Read when Settings opens (for the row's value) and when
  * the sheet opens; nothing polls, so the time left is as of that read.
  */
 
@@ -151,7 +153,8 @@ function callText(c) {
   const tool = c.action && c.action !== '-' && c.action !== c.tool ? c.tool + ' (' + c.action + ')' : c.tool;
   const parts = [c.vendor, c.tool === '-' ? 'refused request' : tool, c.verdict];
   if (c.session && c.session !== '-') parts.push(c.session);
-  if (typeof c.duration_ms === 'number') parts.push(Math.round(c.duration_ms) + ' ms');
+  // A no-break space keeps the unit on the number's line.
+  if (typeof c.duration_ms === 'number') parts.push(Math.round(c.duration_ms) + '\u00a0ms');
   return parts.join(' · ');
 }
 
@@ -174,11 +177,33 @@ function renderCalls(s) {
   });
 }
 
+// A field being typed in keeps what is typed; the rest show the saved value.
+function renderSetup(s) {
+  const values = s.settings || {};
+  const limits = s.limits || {};
+  document.querySelectorAll('[data-voice-setting]').forEach(function (input) {
+    const key = input.dataset.voiceSetting;
+    if (limits[key]) {
+      input.min = String(limits[key].min);
+      input.max = String(limits[key].max);
+    }
+    if (document.activeElement === input) return;
+    const value = values[key];
+    input.value = value === null || value === undefined ? '' : String(value);
+  });
+  const hint = byId('voiceConnectorCallsHint');
+  if (hint && values.log_retention_days) {
+    hint.textContent = 'The last 20 calls and refusals. The full text of each call stays in the log on this PC for '
+      + values.log_retention_days + ' days.';
+  }
+}
+
 function render(s) {
   state.voiceConnector = s;
   renderSettingsValues();
   renderMaster(s);
   renderArmed(s);
+  renderSetup(s);
   const vendors = byId('voiceConnectorVendors');
   if (vendors) {
     vendors.innerHTML = '';
@@ -273,10 +298,41 @@ async function toggleArmed() {
   }
 }
 
+async function saveSetting(input) {
+  const key = input.dataset.voiceSetting;
+  const label = input.closest('label') ? input.closest('label').querySelector('span').textContent : key;
+  let value = input.value.trim();
+  if (input.type === 'number') {
+    value = Number(value);
+    if (!Number.isInteger(value)) {
+      toast(label + ' must be a whole number.', 'error');
+      await refreshSheet();
+      return;
+    }
+  }
+  try {
+    const res = await terminalJsonApi('/api/voice-connector/settings', {
+      method: 'POST', body: { key: key, value: value },
+    });
+    if (res && res.problems && res.problems.length) {
+      toast(label + ' saved, but the connector cannot start: ' + res.problems.join('; ') + '.', 'error');
+    } else {
+      toast(label + ' saved.', 'good');
+    }
+  } catch (exc) {
+    apiFailToast(label + ' was not saved', exc);
+  } finally {
+    await refreshSheet();
+  }
+}
+
 export function wireVoiceConnector() {
   if (!byId(SHEET)) return;
   const arm = byId('voiceConnectorArm');
   if (arm) arm.addEventListener('click', toggleArmed);
+  document.querySelectorAll('[data-voice-setting]').forEach(function (input) {
+    input.addEventListener('change', function () { saveSetting(input); });
+  });
   document.querySelectorAll('[data-sheet="' + SHEET + '"]').forEach(function (btn) {
     btn.addEventListener('click', refreshSheet);
   });

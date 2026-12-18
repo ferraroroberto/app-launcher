@@ -1,8 +1,9 @@
-"""What Settings › Security › Voice connector shows and switches.
+"""What Settings › Security › Voice connector shows, switches and edits.
 
 The switches are the ``enabled`` flag and the per-vendor flags of the
-``voice_connector`` block in ``config/webapp_config.json``; the tray follows
-that block (``app/tray/voice_connector.py``), so a switch is a config write,
+``voice_connector`` block in ``config/webapp_config.json``; the setup fields
+(:data:`FIELDS`) are the block's other keys. The tray follows that block
+(``app/tray/voice_connector.py``), so a switch or an edit is a config write,
 never a process signal. Whether the connector is listening is read from its
 port, never assumed from the switch.
 
@@ -20,7 +21,8 @@ from typing import Any, Callable, Dict, Optional
 
 import yaml
 
-from src.voice_connector.call_log import CallLog
+from src.voice_connector import config as vc_config
+from src.voice_connector.call_log import CallLog, summary
 from src.voice_connector.config import VENDORS, VoiceConnectorConfig, parse
 
 logger = logging.getLogger(__name__)
@@ -36,6 +38,19 @@ RECENT_CALLS = 20
 #: the switches every 2 s and uvicorn starts or stops in about a second.
 CONFIRM_SECONDS = 8.0
 CONFIRM_POLL_SECONDS = 0.5
+# A setup text value longer than this is not a domain, a tag or an address.
+_TEXT_CAP = 200
+
+#: The setup fields Settings edits: key -> (kind, low, high). Text fields
+#: carry no bounds.
+FIELDS = {
+    "port": ("int", 1024, 65535),
+    "access_team_domain": ("text", None, None),
+    "access_audience": ("text", None, None),
+    "owner_email": ("email", None, None),
+    "reply_timeout_s": ("int", vc_config.REPLY_TIMEOUT_MIN_S, vc_config.REPLY_TIMEOUT_MAX_S),
+    "log_retention_days": ("int", vc_config.LOG_RETENTION_MIN_DAYS, vc_config.LOG_RETENTION_MAX_DAYS),
+}
 
 
 class SwitchError(Exception):
@@ -94,7 +109,8 @@ def describe(
     cfg = parse(block)
     hostname = host(cfg.port)
     up = probe(cfg.port)
-    calls = (call_log or CallLog()).recent(RECENT_CALLS)
+    log = call_log or CallLog(retention_days=cfg.log_retention_days)
+    calls = log.recent(RECENT_CALLS)
     return {
         "enabled": cfg.enabled,
         "state": _state(cfg, up),
@@ -108,8 +124,18 @@ def describe(
             }
             for vendor in VENDORS
         ],
-        "calls": calls,
+        # The text of each exchange stays in the file on this PC.
+        "calls": [summary(c) for c in calls] if calls is not None else None,
         "calls_readable": calls is not None,
+        "settings": {
+            "port": cfg.port,
+            "access_team_domain": cfg.team_domain,
+            "access_audience": cfg.audience,
+            "owner_email": cfg.owner_email,
+            "reply_timeout_s": cfg.reply_timeout_s,
+            "log_retention_days": cfg.log_retention_days,
+        },
+        "limits": {key: {"min": low, "max": high} for key, (kind, low, high) in FIELDS.items() if kind == "int"},
     }
 
 
@@ -124,6 +150,39 @@ def switched(block: Any, target: str, on: bool) -> Dict[str, Any]:
     vendors = patched.get("vendors")
     patched["vendors"] = {**(vendors if isinstance(vendors, dict) else {}), target: on}
     return patched
+
+
+def edited(block: Any, key: str, value: Any) -> Dict[str, Any]:
+    """``block`` with one setup field set; a value out of bounds or of the
+    wrong kind is refused, never clamped, so the sheet shows what was saved."""
+    if key not in FIELDS:
+        raise SwitchError(404, f"no voice connector setting {key!r}")
+    kind, low, high = FIELDS[key]
+    if kind == "int":
+        if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+            raise SwitchError(422, f"{key} must be a whole number from {low} to {high}")
+        stored: Any = value
+    else:
+        if not isinstance(value, str):
+            raise SwitchError(422, f"{key} must be text")
+        stored = value.strip()
+        if len(stored) > _TEXT_CAP:
+            raise SwitchError(422, f"{key} is longer than {_TEXT_CAP} characters")
+        if kind == "email" and stored and "@" not in stored:
+            raise SwitchError(422, f"{key} must be an email address")
+    patched = dict(block) if isinstance(block, dict) else {}
+    patched[key] = stored
+    return patched
+
+
+def save_setting(block: Any, key: str, value: Any, save: Callable[[Dict[str, Any]], None]) -> Dict[str, Any]:
+    """Set one setup field and save the block; the tray restarts a running
+    connector with it within seconds."""
+    patched = edited(block, key, value)
+    save(patched)
+    logger.info(f"ℹ️ voice connector setting {key} changed")
+    cfg = parse(patched)
+    return {"key": key, "value": patched[key], "problems": cfg.problems() if cfg.enabled else []}
 
 
 def confirm(

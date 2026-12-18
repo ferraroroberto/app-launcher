@@ -1,7 +1,7 @@
     <!-- Settings › Security › Voice connector (settings/voice-connector.js,
          src/voice_connector/switches.py, src/voice_connector/armed.py): the
-         master switch, the armed window, one switch and URL per vendor, and
-         the last 20 calls. -->
+         master switch, the armed window, one switch and URL per vendor, the
+         setup fields and the last 20 calls. -->
     <dialog id="voiceConnectorSheet" class="detail-dialog settings-sheet" data-surface="settings.voice-connector" data-track-view="sheet.voice-connector" aria-labelledby="voiceConnectorSheetTitle">
       <div class="detail-card">
         <div class="detail-header settings-sheet-head">
@@ -12,7 +12,7 @@
           </button>
         </div>
         <div class="settings-sheet-body">
-          <p class="opt-hint">Lets a voice assistant list your sessions and read what they wrote. It is off unless you switch it on here. It can act (send a message, start, resume or stop a session, dispatch or file an issue) only for 12 hours after you arm it.</p>
+          <p class="opt-hint">Lets a voice assistant list your sessions and read what they wrote. It is off unless you switch it on here. It can act (send a message and read you the reply, start, resume or stop a session, dispatch or file an issue) only for 12 hours after you arm it.</p>
           <ul class="card-list tunnel-list">
             <li class="tunnel-row">
               <div class="tunnel-row-main">
@@ -38,8 +38,42 @@
             <ul id="voiceConnectorVendors" class="card-list tunnel-list"></ul>
           </div>
           <div class="opt-group">
+            <h3 class="opt-group-title">Setup</h3>
+            <p class="opt-hint">Each field saves when you leave it, after the passkey. A running connector restarts with the change within seconds.</p>
+            <label class="stacked">
+              <span>Wait for a reply (seconds)</span>
+              <input id="voiceConnectorReplyTimeout" data-voice-setting="reply_timeout_s" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="voiceConnectorReplyTimeoutHelp">
+            </label>
+            <p id="voiceConnectorReplyTimeoutHelp" class="field-help">After a message is delivered, the assistant waits this long for the session's reply and reads it out. Past about four minutes an assistant may give up on the call.</p>
+            <label class="stacked">
+              <span>Keep the call log (days)</span>
+              <input id="voiceConnectorLogRetention" data-voice-setting="log_retention_days" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="voiceConnectorLogRetentionHelp">
+            </label>
+            <p id="voiceConnectorLogRetentionHelp" class="field-help">Every call is kept on this PC with its full text, what the assistant sent and what it got back, then dropped after this many days.</p>
+            <label class="stacked">
+              <span>Port</span>
+              <input id="voiceConnectorPort" data-voice-setting="port" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="voiceConnectorPortHelp">
+            </label>
+            <p id="voiceConnectorPortHelp" class="field-help">The port on this PC the connector listens on. The tunnel's hostname for the connector must route to it.</p>
+            <label class="stacked">
+              <span>Access team domain</span>
+              <input id="voiceConnectorTeamDomain" data-voice-setting="access_team_domain" type="text" class="input-native" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="voiceConnectorTeamDomainHelp">
+            </label>
+            <p id="voiceConnectorTeamDomainHelp" class="field-help">The Cloudflare Access team domain whose sign-in the connector trusts.</p>
+            <label class="stacked">
+              <span>Access audience</span>
+              <input id="voiceConnectorAudience" data-voice-setting="access_audience" type="text" class="input-native" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="voiceConnectorAudienceHelp">
+            </label>
+            <p id="voiceConnectorAudienceHelp" class="field-help">The audience tag of the Access application in front of the connector.</p>
+            <label class="stacked">
+              <span>Owner email</span>
+              <input id="voiceConnectorOwnerEmail" data-voice-setting="owner_email" type="email" class="input-native" maxlength="200" autocomplete="off" spellcheck="false" aria-describedby="voiceConnectorOwnerEmailHelp">
+            </label>
+            <p id="voiceConnectorOwnerEmailHelp" class="field-help">The only identity whose sign-in the connector accepts.</p>
+          </div>
+          <div class="opt-group">
             <h3 class="opt-group-title">Recent calls</h3>
-            <p class="opt-hint">The last 20 calls and refusals. What was said is never recorded.</p>
+            <p id="voiceConnectorCallsHint" class="opt-hint">The last 20 calls and refusals. The full text of each call stays in the log on this PC.</p>
             <p id="voiceConnectorCallsEmpty" class="muted small" hidden>No calls yet.</p>
             <ul id="voiceConnectorCalls" class="tunnel-log"></ul>
           </div>

@@ -13,6 +13,17 @@ from typing import FrozenSet, List, Optional
 #: The vendor paths the connector can serve, ``/<vendor>/mcp`` each.
 VENDORS = ("claude", "grok", "chatgpt", "gemini")
 
+#: How long the connector waits for a session's reply, by default and within
+#: bounds. A vendor ends a tool call it has waited on too long (Claude's limit
+#: is reported as 300 s), so the ceiling stays inside that.
+REPLY_TIMEOUT_DEFAULT_S = 50
+REPLY_TIMEOUT_MIN_S = 5
+REPLY_TIMEOUT_MAX_S = 240
+#: How many days the call log keeps a call, by default and within bounds.
+LOG_RETENTION_DEFAULT_DAYS = 30
+LOG_RETENTION_MIN_DAYS = 1
+LOG_RETENTION_MAX_DAYS = 365
+
 
 @dataclass(frozen=True)
 class VoiceConnectorConfig:
@@ -27,6 +38,10 @@ class VoiceConnectorConfig:
     audience: str = ""
     # The only identity whose token is accepted.
     owner_email: str = ""
+    # How long send_message and wait_for_reply wait for a session's reply.
+    reply_timeout_s: int = REPLY_TIMEOUT_DEFAULT_S
+    # How many days a call stays in the call log.
+    log_retention_days: int = LOG_RETENTION_DEFAULT_DAYS
 
     @property
     def issuer(self) -> str:
@@ -66,6 +81,14 @@ def _port(value: object) -> Optional[int]:
     return value if 1 <= value <= 65535 else None
 
 
+def bounded(value: object, low: int, high: int, default: int) -> int:
+    """``value`` as a whole number within ``[low, high]``; ``default`` when it
+    is not a number at all."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return default
+    return max(low, min(high, int(value)))
+
+
 def parse(block: object) -> VoiceConnectorConfig:
     """The config from the raw block; anything absent or malformed reads as off."""
     if not isinstance(block, dict):
@@ -79,4 +102,8 @@ def parse(block: object) -> VoiceConnectorConfig:
         team_domain=_team_domain(block.get("access_team_domain")),
         audience=str(block.get("access_audience") or "").strip(),
         owner_email=str(block.get("owner_email") or "").strip().lower(),
+        reply_timeout_s=bounded(block.get("reply_timeout_s"), REPLY_TIMEOUT_MIN_S,
+                                REPLY_TIMEOUT_MAX_S, REPLY_TIMEOUT_DEFAULT_S),
+        log_retention_days=bounded(block.get("log_retention_days"), LOG_RETENTION_MIN_DAYS,
+                                   LOG_RETENTION_MAX_DAYS, LOG_RETENTION_DEFAULT_DAYS),
     )

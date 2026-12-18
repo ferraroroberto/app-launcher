@@ -107,6 +107,42 @@ def _words(text: Any) -> str:
     return " ".join(re.sub(r"[^\w]+", " ", str(text or "").lower()).split())
 
 
+#: Conversations spoken per page: a voice list, not an archive.
+PAGE_SIZE = 15
+
+
+def paged(rows: List[Dict[str, Any]], page: Any, title: Any, title_of: Any,
+          what: str = "conversations") -> Tuple[List[Tuple[int, Dict[str, Any]]], Dict[str, Any]]:
+    """One page of ``rows`` as ``(number, row)`` pairs, and what to say about
+    the rest.
+
+    ``number`` is the row's place in the whole list, from 1, whatever the page
+    or the title filter, so :func:`pick` over the whole list finds it again.
+    ``title`` keeps the rows whose title holds every one of its words.
+    """
+    numbered = list(enumerate(rows, start=1))
+    wanted = _words(title).split()
+    if wanted:
+        numbered = [(n, r) for n, r in numbered if all(w in _words(title_of(r)) for w in wanted)]
+    total = len(numbered)
+    pages = max(1, -(-total // PAGE_SIZE))
+    try:
+        number = int(page) if page is not None else 1
+    except (TypeError, ValueError):
+        number = 1
+    if number < 1:
+        number = 1
+    if number > pages:
+        raise VoiceToolError(f"There {'is' if pages == 1 else 'are'} only {pages} "
+                             f"page{'' if pages == 1 else 's'} of {what}.")
+    shown = numbered[(number - 1) * PAGE_SIZE:number * PAGE_SIZE]
+    info: Dict[str, Any] = {"page": number, "pages": pages, "total": total}
+    if shown and pages > 1:
+        more = f" Ask for page {number + 1} for older ones." if number < pages else ""
+        info["message"] = f"Page {number} of {pages}: {len(shown)} of {total} {what}.{more}"
+    return shown, info
+
+
 def options_list(labels: List[str]) -> str:
     """``"1 Yes; 2 No"``: the options as a voice model reads them out."""
     return "; ".join(f"{n} {clip(label, 80)}" for n, label in enumerate(labels, start=1))
