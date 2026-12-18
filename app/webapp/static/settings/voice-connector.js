@@ -1,7 +1,7 @@
 /* Settings › Security › Voice connector: the master switch, the armed
  * window, one switch and URL per assistant, one switch per app that publishes
- * voice actions, one switch per proactive update kind, the setup fields and
- * the last 20 calls.
+ * voice actions, one switch per proactive update kind, the memory
+ * (./voice-memory.js), the setup fields and the last 20 calls.
  *
  * GET /api/voice-connector reads the switches from the config, whether the
  * connector is listening from its port, each assistant's URL from the
@@ -20,6 +20,7 @@ import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
 import { terminalJsonApi, terminalTokenAtHand } from '../webauthn.js';
 import { switchEl } from '../_vendored/switch/switch.js';
 import { renderSettingsValues } from './settings-sheets.js';
+import { refreshVoiceMemory, wireVoiceMemory } from './voice-memory.js';
 
 const SHEET = 'voiceConnectorSheet';
 const STATE_WORDS = { on: 'On', off: 'Off', unknown: 'Unknown' };
@@ -430,7 +431,9 @@ export function wireVoiceConnector() {
   });
   document.querySelectorAll('[data-sheet="' + SHEET + '"]').forEach(function (btn) {
     btn.addEventListener('click', refreshSheet);
+    btn.addEventListener('click', refreshVoiceMemory);
   });
+  wireVoiceMemory();
   document.addEventListener('launcher:tab', function (e) {
     if (e.detail && e.detail.tab === 'settings') fetchVoiceConnector().catch(function () {});
   });

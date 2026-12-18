@@ -7,6 +7,9 @@ and recent calls.
     POST /api/voice-connector/disarm  -> {armed, seconds_left, armed_until}
     POST /api/voice-connector/settings {key, value} -> {key, value, problems}
     POST /api/voice-connector/batching-off -> {on: false}
+    GET  /api/voice-connector/memory  -> {notes: [{id, text, created}], max_notes, max_chars}
+    POST /api/voice-connector/memory  {text} -> the saved note
+    POST /api/voice-connector/memory/delete {id} -> the deleted note
 
 The work is :mod:`src.voice_connector.switches` and
 :mod:`src.voice_connector.armed`. A switch publishes or withdraws an endpoint
@@ -18,6 +21,12 @@ is refused here as well as being outside its client's route list. The read
 takes the bearer middleware like every ``/api/*`` route, and runs only when
 the sheet opens: nothing polls it. The Access audience and the owner account
 come back masked unless the caller could also edit them.
+
+The memory routes read and change the owner's standing notes
+(:mod:`src.voice_connector.memory`), which every voice assistant hears as
+the owner's own words, so all three carry the passkey and refuse a request
+that declares the voice origin: the connector changes notes only through its
+own held ``remember`` and ``forget``.
 """
 
 from __future__ import annotations
@@ -30,7 +39,8 @@ from app.webapp.route_pools import APP_PROBES, MISC_FILES, run_on
 from app.webapp.routers._helpers import maybe_json
 from src.middleware import is_pc_itself, terminal_http_gate
 from src.usage import origin as usage_origin
-from src.voice_connector import armed, batching, switches
+from src.voice_connector import armed, batching, memory, switches
+from src.voice_connector.answers import VoiceToolError
 from src.webapp_config import WebappConfig, update_webapp_config
 
 router = APIRouter()
@@ -57,7 +67,7 @@ def _refuse_the_connector(request: Request) -> None:
     """403 for a request that says it comes from the voice connector: the
     connector must never open or close its own window."""
     if usage_origin.declared(request.headers) == "voice":
-        raise HTTPException(status_code=403, detail="the voice connector cannot arm itself")
+        raise HTTPException(status_code=403, detail="the voice connector cannot change this itself")
 
 
 @router.post("/api/voice-connector/arm")
@@ -122,3 +132,40 @@ async def voice_connector_setting(request: Request) -> Dict[str, Any]:
         return await run_on(MISC_FILES, switches.save_setting, cfg.voice_connector, key, body.get("value"), save)
     except switches.SwitchError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+
+
+@router.get("/api/voice-connector/memory")
+async def voice_connector_memory(request: Request) -> Dict[str, Any]:
+    _refuse_the_connector(request)
+    try:
+        items = await run_on(MISC_FILES, memory.notes)
+    except memory.MemoryUnreadable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    return {"notes": items, "max_notes": memory.MAX_NOTES, "max_chars": memory.MAX_CHARS}
+
+
+@router.post("/api/voice-connector/memory")
+async def voice_connector_memory_add(request: Request) -> Dict[str, Any]:
+    _refuse_the_connector(request)
+    body = await maybe_json(request)
+    try:
+        return await run_on(MISC_FILES, memory.add, body.get("text"))
+    except memory.MemoryUnreadable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except VoiceToolError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@router.post("/api/voice-connector/memory/delete")
+async def voice_connector_memory_delete(request: Request) -> Dict[str, Any]:
+    _refuse_the_connector(request)
+    body = await maybe_json(request)
+    note_id = body.get("id")
+    if not isinstance(note_id, str):
+        raise HTTPException(status_code=422, detail="id must be a note's id")
+    try:
+        return await run_on(MISC_FILES, memory.remove, note_id)
+    except memory.MemoryUnreadable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except VoiceToolError as exc:
+        raise HTTPException(status_code=404, detail=str(exc)) from exc

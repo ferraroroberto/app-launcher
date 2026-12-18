@@ -1,7 +1,8 @@
     <!-- Settings › Security › Voice connector (settings/voice-connector.js,
          src/voice_connector/switches.py, src/voice_connector/armed.py): the
          master switch, the armed window, one switch and URL per vendor, the
-         app switches, the update kinds, the setup fields and the last 20 calls. -->
+         app switches, the update kinds, the memory (settings/voice-memory.js,
+         src/voice_connector/memory.py), the setup fields and the last 20 calls. -->
     <dialog id="voiceConnectorSheet" class="detail-dialog settings-sheet" data-surface="settings.voice-connector" data-track-view="sheet.voice-connector" aria-labelledby="voiceConnectorSheetTitle">
       <div class="detail-card">
         <div class="detail-header settings-sheet-head">
@@ -46,6 +47,21 @@
             <h3 class="opt-group-title">Updates</h3>
             <p class="opt-hint">What a voice assistant tells you before you ask, on its next call: one switch per kind, all off by default. Tool calls and intermediate steps are never sent. The connector restarts with the change.</p>
             <ul id="voiceConnectorNotify" class="card-list tunnel-list"></ul>
+          </div>
+          <div class="opt-group">
+            <h3 class="opt-group-title">Memory</h3>
+            <p class="opt-hint">Standing notes every voice assistant hears at the start of each conversation, as your own words: what you call things, how you like answers. They reach every assistant switched on. Reading and changing them takes the passkey; by voice, a note is saved or forgotten only after you hear it read back and say yes.</p>
+            <p id="voiceConnectorMemoryStatus" class="muted small"></p>
+            <ul id="voiceConnectorMemory" class="card-list tunnel-list"></ul>
+            <button id="voiceConnectorMemoryShow" data-track="voice-connector.memory-show" type="button" class="button-tint" hidden>Show notes</button>
+            <div id="voiceConnectorMemoryEdit" hidden>
+              <label class="stacked">
+                <span>New note</span>
+                <input id="voiceConnectorMemoryNew" type="text" class="input-native" maxlength="300" autocomplete="off" aria-describedby="voiceConnectorMemoryNewHelp">
+              </label>
+              <p id="voiceConnectorMemoryNewHelp" class="field-help">At most 300 characters and 50 notes. Text that looks like a password or a key is refused.</p>
+              <button id="voiceConnectorMemoryAdd" data-track="voice-connector.memory-add" type="button" class="button-tint">Add note</button>
+            </div>
           </div>
           <div class="opt-group">
             <h3 class="opt-group-title">Setup</h3>

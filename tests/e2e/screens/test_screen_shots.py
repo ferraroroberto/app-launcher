@@ -395,6 +395,10 @@ _VOICE_CONNECTOR = {
     "limits": {"port": {"min": 1024, "max": 65535}, "reply_timeout_s": {"min": 5, "max": 240},
                "log_retention_days": {"min": 1, "max": 365}},
 }
+# Two fictional standing notes in the Memory group.
+_VOICE_MEMORY = {"notes": [{"id": "a1b2c3d4", "text": "chief means the fleet's chief session", "created": 1},
+                           {"id": "e5f6a7b8", "text": "Answer in two sentences at most.", "created": 2}],
+                 "max_notes": 50, "max_chars": 300}
 # Armed with 11 h 20 min left, after a message sent by voice.
 _VOICE_CONNECTOR_ARMED = {
     **_VOICE_CONNECTOR,
@@ -429,6 +433,7 @@ def test_settings_shots(browser: Browser, base_url: str) -> None:
             # Settings › Security › Voice connector, switched on with two
             # assistants and two calls (state settings.voice-connector.not-armed).
             page.route(re.compile(r".*/api/voice-connector$"), _json_route(_VOICE_CONNECTOR))
+            page.route(re.compile(r".*/api/voice-connector/memory$"), _json_route(_VOICE_MEMORY))
             page.locator('[data-sheet="voiceConnectorSheet"]').click()
             expect(page.locator("#voiceConnectorCalls li")).to_have_count(2)
             expect(page.locator("#voiceConnectorArm")).to_have_text("Arm for 12 hours")

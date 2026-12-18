@@ -126,3 +126,5 @@ docs/ux-surface-map.md
 .proof/
 # Settings > Security > Voice connector: the 12-hour armed window (src/voice_connector/armed.py) — machine-written state
 webapp/voice-connector-armed.json
+# Settings > Security > Voice connector > Memory: the owner's standing notes (src/voice_connector/memory.py)
+webapp/voice-connector-memory.json

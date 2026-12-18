@@ -466,6 +466,13 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "the passkey.",
     ),
     (
+        lambda p: p == "/api/voice-connector/memory" or p.startswith("/api/voice-connector/memory/"),
+        "passkey",
+        "Settings › Security › Voice connector › Memory: the owner's standing notes, "
+        "which every voice assistant hears as the owner's own words at the start of "
+        "every conversation, so reading and changing them carry the passkey.",
+    ),
+    (
         lambda p: p.startswith("/api/claude-code/projects/") and p.endswith("/resume-sessions"),
         "passkey",
         "A project's past conversations by title and first prompt, read from the "
