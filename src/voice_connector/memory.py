@@ -86,7 +86,6 @@ def _is_note(item: Any) -> bool:
 
 def _save(items: List[Dict[str, Any]], path: Optional[Path]) -> None:
     target = _path(path)
-    target.parent.mkdir(parents=True, exist_ok=True)
     atomic_write_json(target, {"notes": items})
 
 
