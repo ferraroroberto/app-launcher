@@ -15,6 +15,7 @@ from src.voice_connector import life_os
 from src.voice_connector.answers import (
     VoiceToolError,
     clip,
+    paged,
     pick,
     read,
     refused,
@@ -27,8 +28,6 @@ APPS = "/api/apps"
 CODING = "claude-code"
 CHIEF_ENSURE = "/api/board/chief/ensure"
 DEFAULT_AGENT = "claude"
-#: Past conversations spoken per answer, newest first.
-PAST_SPOKEN = 15
 
 BEHIND = ("{name} is behind its remote, so no session was started. Pull it first, "
           "or start it from the launcher.")
@@ -111,22 +110,26 @@ def _past(fetch: Fetch, row: Dict[str, Any]) -> List[Dict[str, Any]]:
     return [s for s in body.get("sessions") or [] if isinstance(s, dict) and s.get("id")]
 
 
-def list_past_conversations(fetch: Fetch, project: str) -> Dict[str, Any]:
-    """A project's past Claude conversations, newest first; no live session needed."""
+def list_past_conversations(fetch: Fetch, project: str, page: Any = 1,
+                            title: Optional[str] = None) -> Dict[str, Any]:
+    """One page of a project's past Claude conversations, newest first,
+    numbered by their place in the whole list; no live session needed."""
     row = resolve_project(fetch, project)
     name = str(row.get("name") or row["id"])
     past = _past(fetch, row)
     if not past:
         return {"project": name, "conversations": [], "message": f"{name} has no past conversations."}
+    shown, info = paged(past, page, title, lambda s: s.get("title"))
     answer: Dict[str, Any] = {
         "project": name,
         "conversations": [
-            {"number": i + 1, "date": str(s.get("updated_at") or "")[:10], "title": clip(s.get("title") or "untitled", 120)}
-            for i, s in enumerate(past[:PAST_SPOKEN])
+            {"number": n, "date": str(s.get("updated_at") or "")[:10], "title": clip(s.get("title") or "untitled", 120)}
+            for n, s in shown
         ],
+        **info,
     }
-    if len(past) > PAST_SPOKEN:
-        answer["message"] = f"The newest {PAST_SPOKEN} of {len(past)}."
+    if not shown:
+        answer["message"] = f"No past conversation in {name} has {title} in its title."
     return answer
 
 
@@ -134,7 +137,7 @@ def resume_session(fetch: Fetch, post: Post, project: str, conversation: str) ->
     """A new Claude session resumed on one past conversation of a project."""
     row = resolve_project(fetch, project)
     name = str(row.get("name") or row["id"])
-    chosen = pick(_past(fetch, row)[:PAST_SPOKEN], conversation, lambda s: s.get("title"), "conversation")
+    chosen = pick(_past(fetch, row), conversation, lambda s: s.get("title"), "conversation")
     try:
         _status, launched = write(post, f"/api/apps/{row['id']}/launch",
                                   {"mode": "pty", "agent": DEFAULT_AGENT, "resume_id": chosen["id"]})
@@ -202,9 +205,8 @@ def resume_conversation(fetch: Fetch, post: Post, skill: str, conversation: Opti
     rows = [c for c in listing.get("conversations") or [] if isinstance(c, dict)]
     if not rows:
         return {"skill": name, "message": f"{name} has no conversations yet."}
-    row = pick(rows[:life_os.CONVERSATIONS_SPOKEN], conversation,
-               lambda c: c.get("title") or c.get("topic") or c.get("slug"), "conversation")
-    title = clip(row.get("title") or row.get("topic") or row.get("slug") or "that conversation", 80)
+    row = pick(rows, conversation, life_os.title_of, "conversation")
+    title = clip(life_os.title_of(row) or "that conversation", 80)
     if not row.get("resumable"):
         raise VoiceToolError(f"{title} cannot be resumed; it can only be read.")
     capture = {key: row.get(key) or "" for key in ("path", "revision", "agent", "sid")}

@@ -22,6 +22,7 @@ def _bypass_gate(monkeypatch):
 
 def test_only_the_switch_takes_the_passkey() -> None:
     assert terminal_guard_level("/api/voice-connector/switch") == "passkey"
+    assert terminal_guard_level("/api/voice-connector/settings") == "passkey"
     assert terminal_guard_level("/api/voice-connector") is None
 
 
@@ -63,3 +64,21 @@ def test_a_bad_body_is_refused(webapp_client, _bypass_gate, body) -> None:
 def test_an_unknown_switch_is_404(webapp_client, _bypass_gate) -> None:
     client, _, _ = webapp_client
     assert client.post("/api/voice-connector/switch", json={"target": "siri", "on": True}).status_code == 404
+
+
+def test_a_setting_from_this_pc_is_saved_and_read_back(webapp_client, _bypass_gate, monkeypatch) -> None:
+    monkeypatch.setattr(switches, "listening", lambda port: None)
+    monkeypatch.setattr(switches, "public_host", lambda port: None)
+    client, app, _ = webapp_client
+    resp = client.post("/api/voice-connector/settings", json={"key": "reply_timeout_s", "value": 120})
+    assert resp.status_code == 200 and resp.json()["value"] == 120
+    assert app.state.webapp_config.voice_connector == {"reply_timeout_s": 120}
+    assert client.get("/api/voice-connector").json()["settings"]["reply_timeout_s"] == 120
+    assert client.post("/api/voice-connector/settings", json={"key": "reply_timeout_s", "value": 999}).status_code == 422
+
+
+def test_the_connector_cannot_change_its_own_settings(webapp_client, _bypass_gate) -> None:
+    client, app, _ = webapp_client
+    resp = client.post("/api/voice-connector/settings", json={"key": "owner_email", "value": "x@example.test"},
+                       headers={"X-Launcher-Origin": "voice"})
+    assert resp.status_code == 403 and "owner_email" not in app.state.webapp_config.voice_connector

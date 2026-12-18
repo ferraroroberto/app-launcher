@@ -13,7 +13,7 @@ import secrets
 from typing import Any, Dict
 
 from src.board import answer_jobs
-from src.voice_connector import sessions
+from src.voice_connector import reading, sessions
 from src.voice_connector.answers import (
     SESSION_ENDED,
     VoiceToolError,
@@ -31,6 +31,11 @@ DELIVERED = "delivered"
 QUEUED = "queued"
 UNCONFIRMED = "unconfirmed"
 FAILED = "failed"
+
+#: Keys a send hands its tool for the wait on the reply; the tool takes them
+#: out before anything is spoken or logged.
+TARGET = "_target"
+WAIT_FROM = "_wait_from"
 
 # A title longer than this is not a name; the Coding tab shows far less.
 _TITLE_CAP = 80
@@ -81,6 +86,11 @@ def send_message(fetch: Fetch, post: Post, vendor: str, session: str, text: str)
         raise refused_text
     target = sessions.find(fetch, session)
     answer: Dict[str, Any] = {"session": target.short, "name": target.name}
+    # Where the reply starts, read before the send so a fast reply is caught.
+    try:
+        wait_from = reading.start_cursor(fetch, target)
+    except VoiceToolError:
+        wait_from = None
     try:
         status, body = write(post, f"{SESSIONS}/{target.session_id}/input",
                              {"data": tagged(vendor, message), "submit": True})
@@ -102,7 +112,19 @@ def send_message(fetch: Fetch, post: Post, vendor: str, session: str, text: str)
         QUEUED: f"{target.name} is busy, so the message is waiting and goes in when its turn ends.",
         UNCONFIRMED: f"Sent to {target.name}, but nothing confirmed it arrived. Read its output before sending again.",
     }
-    return {**answer, "delivery": delivery, "verdict": delivery, "message": words[delivery]}
+    return {**answer, "delivery": delivery, "verdict": delivery, "message": words[delivery],
+            TARGET: target, WAIT_FROM: wait_from}
+
+
+def reply_part(reply: Dict[str, Any], timeout_s: float) -> Dict[str, Any]:
+    """What a send's answer carries from the wait for the session's reply."""
+    part = {k: reply[k] for k in ("text", "truncated", "cursor", "timed_out", "incomplete") if k in reply}
+    if reply.get("timed_out"):
+        part["message"] = (f"It has not finished its reply within {int(timeout_s)} seconds; "
+                           "wait for its reply again to hear the rest.")
+    elif reply.get("message"):
+        part["message"] = reply["message"]
+    return part
 
 
 def stop_summary(fetch: Fetch, session: str) -> Dict[str, Any]:

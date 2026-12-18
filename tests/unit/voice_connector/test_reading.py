@@ -12,6 +12,7 @@ import pytest
 
 from src.voice_connector import reading
 from src.voice_connector.answers import SESSION_ENDED, VoiceToolError
+from src.voice_connector.config import REPLY_TIMEOUT_MAX_S
 from tests._voice_launcher import LANE_SID, FakeLauncher, Transcript, card, row
 
 
@@ -165,10 +166,16 @@ def test_wait_times_out_with_what_is_new(launcher):
     assert clock.now == 5
 
 
-def test_wait_is_capped_at_fifty_seconds(launcher):
+def test_wait_is_capped_at_the_settings_ceiling(launcher):
     launcher.sessions[0]["board_status"] = "working"
     answer, clock = _wait(launcher, timeout_s=600)
-    assert answer["timed_out"] is True and clock.now == reading.MAX_WAIT_S
+    assert answer["timed_out"] is True and clock.now == REPLY_TIMEOUT_MAX_S
+
+
+def test_wait_without_a_timeout_uses_the_setting():
+    assert reading.wait_seconds(None, 90) == 90
+    assert reading.wait_seconds("soon", 90) == 90
+    assert reading.wait_seconds(20, 90) == 20
 
 
 def test_wait_stops_polling_when_the_caller_goes(launcher):

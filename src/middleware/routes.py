@@ -458,6 +458,14 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "carry the passkey and are refused over the public tunnel.",
     ),
     (
+        lambda p: p == "/api/voice-connector/settings",
+        "passkey",
+        "Settings › Security › Voice connector: the setup fields decide the "
+        "connector's port, which Access tokens it trusts and whose, how long it "
+        "waits and how long its call log keeps every exchange, so an edit carries "
+        "the passkey.",
+    ),
+    (
         lambda p: p.startswith("/api/claude-code/projects/") and p.endswith("/resume-sessions"),
         "passkey",
         "A project's past conversations by title and first prompt, read from the "

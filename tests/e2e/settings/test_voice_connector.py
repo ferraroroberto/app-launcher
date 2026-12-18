@@ -1,6 +1,6 @@
 """Settings > Security > Voice connector: the master switch, one switch and
-address per assistant, and the recent calls; switching on and off; arming and
-disarming the window in which it may act.
+address per assistant, the setup fields and the recent calls; switching on and
+off; arming and disarming the window in which it may act; editing a setting.
 
 Hermetic: every ``/api/voice-connector`` route is answered by the mock, so no
 config or armed window is written and no port is probed. It measures that each assistant's row
@@ -31,6 +31,12 @@ def _json(route, body: dict) -> None:
     route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
 
 
+# Fictional setup values.
+_SETTINGS = {"port": 8454, "access_team_domain": "example.cloudflareaccess.com",
+                 "access_audience": "example-audience-tag", "owner_email": "owner@example.com",
+                 "reply_timeout_s": 50, "log_retention_days": 30}
+
+
 def _state(enabled: bool, grok: bool) -> dict:
     return {
         "enabled": enabled, "state": "on" if enabled else "off", "problems": [],
@@ -41,6 +47,9 @@ def _state(enabled: bool, grok: bool) -> dict:
                   {"time": "2026-12-17T18:01:00+00:00", "vendor": "claude", "tool": "read_output",
                    "verdict": "ok", "duration_ms": 80.0, "text_length": 0, "session": "1a2b3c4d"}],
         "calls_readable": True,
+        "settings": dict(_SETTINGS),
+        "limits": {"port": {"min": 1024, "max": 65535}, "reply_timeout_s": {"min": 5, "max": 240},
+                   "log_retention_days": {"min": 1, "max": 365}},
     }
 
 
@@ -56,9 +65,11 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
     current = {"enabled": False, "grok": False}
     window = {"armed": False, "seconds_left": 0, "armed_until": None}
     posts: list = []
+    settings = dict(_SETTINGS)
 
     def _read(route):
-        _json(route, {**_state(current["enabled"], current["grok"]), "armed": dict(window)})
+        _json(route, {**_state(current["enabled"], current["grok"]), "armed": dict(window),
+                      "settings": dict(settings)})
 
     def _arm(route):
         arming = route.request.url.endswith("/arm")
@@ -80,6 +91,14 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
     page.route(re.compile(r".*/api/voice-connector$"), _read)
     page.route(re.compile(r".*/api/voice-connector/switch$"), _switch)
     page.route(re.compile(r".*/api/voice-connector/(arm|disarm)$"), _arm)
+
+    def _setting(route):
+        body = route.request.post_data_json
+        posts.append(body)
+        settings[body["key"]] = body["value"]
+        _json(route, {"key": body["key"], "value": body["value"], "problems": []})
+
+    page.route(re.compile(r".*/api/voice-connector/settings$"), _setting)
     page.goto(base_url, wait_until="domcontentloaded")
     open_settings(page)
 
@@ -129,4 +148,17 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
     expect(sheet.locator("#voiceConnectorArmChip")).to_have_text("Not armed")
     expect(button).to_have_text("Arm for 12 hours")
     assert posts[3:] == ["arm", "disarm"]
+
+    # Setup: every other config key is shown, and a field saves when left.
+    expect(sheet.locator("#voiceConnectorOwnerEmail")).to_have_value("owner@example.com")
+    expect(sheet.locator("#voiceConnectorPort")).to_have_value("8454")
+    expect(sheet.locator("#voiceConnectorCallsHint")).to_contain_text("for 30 days")
+    timeout = sheet.locator("#voiceConnectorReplyTimeout")
+    expect(timeout).to_have_value("50")
+    expect(timeout).to_have_attribute("max", "240")
+    timeout.fill("120")
+    timeout.press("Tab")
+    expect(page.locator("#toast")).to_contain_text("Wait for a reply (seconds) saved.")
+    assert posts[5:] == [{"key": "reply_timeout_s", "value": 120}]
+    expect(timeout).to_have_value("120")
 

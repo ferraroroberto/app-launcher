@@ -5,6 +5,7 @@ and recent calls.
     POST /api/voice-connector/switch  {target: "master" | <vendor>, on: bool} -> {target, on, confirmed, problems}
     POST /api/voice-connector/arm     -> {armed, seconds_left, armed_until}
     POST /api/voice-connector/disarm  -> {armed, seconds_left, armed_until}
+    POST /api/voice-connector/settings {key, value} -> {key, value, problems}
 
 The work is :mod:`src.voice_connector.switches` and
 :mod:`src.voice_connector.armed`. A switch publishes or withdraws an endpoint
@@ -71,5 +72,26 @@ async def voice_connector_switch(request: Request) -> Dict[str, Any]:
 
     try:
         return await run_on(APP_PROBES, switches.apply, cfg.voice_connector, target, on, save)
+    except switches.SwitchError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+
+
+@router.post("/api/voice-connector/settings")
+async def voice_connector_setting(request: Request) -> Dict[str, Any]:
+    """Set one setup field: its port, Access values, owner, reply timeout or
+    log retention. The connector itself may not change how it is reached or
+    who it trusts, so a voice-origin request is refused."""
+    _refuse_the_connector(request)
+    body = await maybe_json(request)
+    key = body.get("key")
+    if not isinstance(key, str):
+        raise HTTPException(status_code=422, detail="key must be a setting name")
+    cfg: WebappConfig = request.app.state.webapp_config
+
+    def save(block: Dict[str, Any]) -> None:
+        request.app.state.webapp_config = update_webapp_config(voice_connector=block)
+
+    try:
+        return await run_on(MISC_FILES, switches.save_setting, cfg.voice_connector, key, body.get("value"), save)
     except switches.SwitchError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc

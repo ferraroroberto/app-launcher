@@ -66,3 +66,11 @@ def test_settings_save_keeps_the_block(tmp_path):
     path.write_text(json.dumps({"voice_connector": COMPLETE}), encoding="utf-8")
     save_webapp_config(load_webapp_config(path), path)
     assert json.loads(path.read_text(encoding="utf-8"))["voice_connector"] == COMPLETE
+
+
+def test_reply_timeout_and_retention_default_and_stay_in_bounds():
+    cfg = parse(COMPLETE)
+    assert (cfg.reply_timeout_s, cfg.log_retention_days) == (50, 30)
+    assert parse({**COMPLETE, "reply_timeout_s": 1000, "log_retention_days": 0}).reply_timeout_s == 240
+    assert parse({**COMPLETE, "log_retention_days": 0}).log_retention_days == 1
+    assert parse({**COMPLETE, "reply_timeout_s": "90"}).reply_timeout_s == 50

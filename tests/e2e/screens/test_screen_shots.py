@@ -386,6 +386,11 @@ _VOICE_CONNECTOR = {
               {"time": STAMP, "vendor": "grok", "tool": "list_sessions", "verdict": "ok", "duration_ms": 41.0,
                "text_length": 0, "session": "-"}],
     "armed": {"armed": False, "seconds_left": 0, "armed_until": None},
+    "settings": {"port": 8454, "access_team_domain": "example.cloudflareaccess.com",
+                 "access_audience": "example-audience-tag", "owner_email": "owner@example.com",
+                 "reply_timeout_s": 50, "log_retention_days": 30},
+    "limits": {"port": {"min": 1024, "max": 65535}, "reply_timeout_s": {"min": 5, "max": 240},
+               "log_retention_days": {"min": 1, "max": 365}},
 }
 # Armed with 11 h 20 min left, after a message sent by voice.
 _VOICE_CONNECTOR_ARMED = {

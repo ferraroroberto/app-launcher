@@ -12,7 +12,7 @@ anything unset answers ``(200, {})``.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Mapping, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple, Union
 
 from src.voice_connector.launcher import (
     LauncherError,
@@ -103,6 +103,9 @@ class FakeLauncher:
         self.past: Dict[str, List[Dict[str, Any]]] = {}
         self.writes: List[Tuple[str, Dict[str, Any]]] = []
         self.answers: Dict[str, Union[Tuple[int, Dict[str, Any]], Exception]] = {}
+        # Called with each write before it is answered: a test's stand-in for
+        # what the session does next, such as replying to a message.
+        self.on_write: Optional[Callable[[str, Dict[str, Any]], None]] = None
 
     def post(self, path: str, body: Mapping[str, Any]) -> Tuple[int, Dict[str, Any]]:
         self.writes.append((path, dict(body)))
@@ -110,6 +113,8 @@ class FakeLauncher:
             raise AssertionError(f"the connector wrote to a route it may not call: {path}")
         if self.down:
             raise LauncherUnreachable("connection refused")
+        if self.on_write is not None:
+            self.on_write(path, dict(body))
         answer = self.answers.get(path, self.answers.get(path.rsplit("/", 1)[-1], (200, {})))
         if isinstance(answer, Exception):
             raise answer

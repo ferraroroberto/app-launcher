@@ -25,15 +25,13 @@ from src.voice_connector.answers import (
     VoiceToolError,
     read,
 )
+from src.voice_connector.config import REPLY_TIMEOUT_DEFAULT_S, REPLY_TIMEOUT_MAX_S
 from src.voice_connector.launcher import Fetch
 from src.voice_connector.sessions import SESSIONS, Session, find, live_sessions
 
 #: The most text one answer carries; past it ``truncated`` is set and the
 #: cursor points at what was left out.
 TEXT_CAP = 4000
-#: The longest ``wait_for_reply`` blocks, well inside every vendor's tool
-#: timeout (Claude's is reported as 300 s).
-MAX_WAIT_S = 50.0
 #: ``wait_for_reply`` polls the webapp no faster than this.
 POLL_S = 1.0
 #: Turns on the newest page: the last reply is in the last few.
@@ -170,31 +168,59 @@ async def _never_gone() -> bool:
     return False
 
 
+def wait_seconds(timeout_s: Any, default_s: float) -> float:
+    """The wait a caller asked for, within the connector's bounds;
+    ``default_s`` (the connector setting) when none or no number was given."""
+    try:
+        timeout = float(timeout_s) if timeout_s is not None else float(default_s)
+    except (TypeError, ValueError):
+        timeout = float(default_s)
+    return float(max(POLL_S, min(timeout, REPLY_TIMEOUT_MAX_S)))
+
+
+def start_cursor(fetch: Fetch, s: Session) -> Optional[str]:
+    """Where a wait starts reading: the end of what the session has written so
+    far. Taken before a message is sent, so a fast reply is never skipped."""
+    return _newest(fetch, s).get("cursor")
+
+
 async def wait_for_reply(
     fetch: Fetch,
     session: str,
-    timeout_s: Any = MAX_WAIT_S,
+    timeout_s: Any = None,
+    *,
+    default_s: float = REPLY_TIMEOUT_DEFAULT_S,
+    caller_gone: Callable[[], Awaitable[bool]] = _never_gone,
+    sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
+    clock: Callable[[], float] = time.monotonic,
+) -> Dict[str, Any]:
+    """Block until the session's turn ends or ``timeout_s`` passes (the
+    connector's reply timeout setting, ``default_s``, when none is given),
+    then answer like :func:`read_output` with the text written meanwhile."""
+    s = await anyio.to_thread.run_sync(find, fetch, session)
+    start = await anyio.to_thread.run_sync(start_cursor, fetch, s)
+    return await wait_after(fetch, s, start, wait_seconds(timeout_s, default_s),
+                            caller_gone=caller_gone, sleep=sleep, clock=clock)
+
+
+async def wait_after(
+    fetch: Fetch,
+    s: Session,
+    start: Optional[str],
+    timeout: float,
     *,
     caller_gone: Callable[[], Awaitable[bool]] = _never_gone,
     sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
     clock: Callable[[], float] = time.monotonic,
 ) -> Dict[str, Any]:
-    """Block until the session's turn ends or ``timeout_s`` (at most
-    :data:`MAX_WAIT_S`) passes, then answer like :func:`read_output` with the
-    text written meanwhile.
+    """Block until the session's turn ends or ``timeout`` seconds pass, then
+    answer with what it wrote after ``start``.
 
     The turn has ended when the Board's status says so and either the session
     was seen working first or it has written something new; a session that
     was already idle and stays silent waits out the timeout. The poll stops
     as soon as ``caller_gone`` says the voice chat went away.
     """
-    try:
-        timeout = float(timeout_s)
-    except (TypeError, ValueError):
-        timeout = MAX_WAIT_S
-    timeout = max(POLL_S, min(timeout, MAX_WAIT_S))
-    s = await anyio.to_thread.run_sync(find, fetch, session)
-    start = (await anyio.to_thread.run_sync(_newest, fetch, s)).get("cursor")
     deadline = clock() + timeout
     seen_working = False
 

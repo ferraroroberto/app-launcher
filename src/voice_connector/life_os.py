@@ -9,16 +9,14 @@ date and title.
 
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
-from src.voice_connector.answers import VoiceToolError, clip, read
+from src.voice_connector.answers import VoiceToolError, clip, paged, read
 from src.voice_connector.launcher import Fetch
 
 SKILLS = "/api/life-os/skills"  # term-app-exempt: the Life OS API path
 SEARCH = "/api/life-os/conversations/search"  # term-app-exempt: the Life OS API path
 
-#: Conversations spoken per answer, newest first: a voice list, not an archive.
-CONVERSATIONS_SPOKEN = 15
 SEARCH_LIMIT = 10
 _SUMMARY_CAP = 200
 # The search route refuses a longer query.
@@ -71,26 +69,34 @@ def resolve_skill(skills: List[Dict[str, Any]], ref: str) -> Dict[str, Any]:
     raise VoiceToolError(f"No skill is called {ref}. The skills are: {names}.")
 
 
-def list_conversations(fetch: Fetch, skill: str) -> Dict[str, Any]:
+def title_of(row: Dict[str, Any]) -> Any:
+    """A conversation's title as it is spoken and matched."""
+    return row.get("title") or row.get("topic") or row.get("slug")
+
+
+def list_conversations(fetch: Fetch, skill: str, page: Any = 1, title: Optional[str] = None) -> Dict[str, Any]:
+    """One page of a skill's conversations, newest first, numbered by their
+    place in the whole list so ``resume_conversation`` reaches any of them."""
     chosen = resolve_skill(skills(fetch), skill)
     body = read(fetch, f"{SKILLS}/{chosen['id']}/conversations")
     name = str(chosen.get("name") or chosen["id"])
     rows = [c for c in body.get("conversations") or [] if isinstance(c, dict)]
     if not body.get("available") or not rows:
         return {"skill": name, "conversations": [], "message": f"{name} has no conversations yet."}
+    shown, info = paged(rows, page, title, title_of)
     out = [
         {
-            "number": i + 1,
+            "number": number,
             "date": _day(c.get("last_interaction") or c.get("date")),
-            "title": clip(c.get("title") or c.get("topic") or c.get("slug") or "untitled", 120),
+            "title": clip(title_of(c) or "untitled", 120),
             "summary": clip(c.get("summary") or c.get("decisions") or "", _SUMMARY_CAP),
             "resumable": bool(c.get("resumable")),
         }
-        for i, c in enumerate(rows[:CONVERSATIONS_SPOKEN])
+        for number, c in shown
     ]
-    answer: Dict[str, Any] = {"skill": name, "conversations": out}
-    if len(rows) > CONVERSATIONS_SPOKEN:
-        answer["message"] = f"The newest {CONVERSATIONS_SPOKEN} of {len(rows)}."
+    answer: Dict[str, Any] = {"skill": name, "conversations": out, **info}
+    if not out:
+        answer["message"] = f"No conversation in {name} has {title} in its title."
     return answer
 
 

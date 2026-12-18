@@ -39,6 +39,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.webapp.voice_connector.write_tools import (
     WriteContext,
+    caller_gone,
     register_answer_writes,
     register_session_writes,
     register_steer_writes,
@@ -47,7 +48,7 @@ from src.voice_connector import armed, life_os, reading, sessions, starting, too
 from src.voice_connector.access import HEADER, AccessVerifier
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.call_log import NONE, CallLog
-from src.voice_connector.config import VENDORS, VoiceConnectorConfig
+from src.voice_connector.config import REPLY_TIMEOUT_DEFAULT_S, VENDORS, VoiceConnectorConfig
 from src.voice_connector.guards import RateLimit
 from src.voice_connector.launcher import Fetch, LauncherClient, Post
 
@@ -77,13 +78,16 @@ def _vendor_of(path: str) -> str:
     return ""
 
 
-def _timed(call_log: CallLog, vendor: str, tool: str, text_length: int, reply):
+def _timed(call_log: CallLog, vendor: str, tool: str, text_length: int, reply,
+           request: Optional[Dict[str, Any]] = None):
     """Run one tool body and log it, whether it answers or raises."""
     started = time.perf_counter()
     verdict = "error"
+    response: Any = None
     try:
         result = reply()
         verdict = "ok"
+        response = result
         return result
     finally:
         call_log.record(
@@ -92,28 +96,36 @@ def _timed(call_log: CallLog, vendor: str, tool: str, text_length: int, reply):
             verdict=verdict,
             duration_ms=(time.perf_counter() - started) * 1000,
             text_length=text_length,
+            request=request,
+            response=response,
         )
 
 
 async def _logged_read(
     call_log: CallLog, vendor: str, tool: str, body: Callable[[], Awaitable[Dict[str, Any]]],
-    *, text_length: int = 0,
+    *, text_length: int = 0, request: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
-    """Run one read tool and log it with the session it answered about. A
-    spoken refusal (:class:`VoiceToolError`) reaches the voice model as the
-    tool's error text."""
+    """Run one read tool and log it with the session it answered about, its
+    arguments and its answer. A spoken refusal (:class:`VoiceToolError`)
+    reaches the voice model as the tool's error text."""
     started = time.perf_counter()
     verdict = "error"
     session = ""
+    response: Any = None
     try:
         result = await body()
         verdict = "ok"
         session = str(result.get("session") or "")
+        response = result
         return result
     except VoiceToolError as exc:
         verdict = "refused"
+        response = str(exc)
         logger.info(f"ℹ️ voice connector {vendor} {tool}: {exc}")
         raise ToolError(str(exc)) from exc
+    except Exception as exc:
+        response = f"error: {exc}"
+        raise
     finally:
         call_log.record(
             vendor=vendor,
@@ -122,6 +134,8 @@ async def _logged_read(
             duration_ms=(time.perf_counter() - started) * 1000,
             text_length=text_length,
             session=session,
+            request=request,
+            response=response,
         )
 
 
@@ -130,34 +144,20 @@ def _in_thread(fn: Callable[..., Dict[str, Any]], *args: Any) -> Callable[[], Aw
     return lambda: anyio.to_thread.run_sync(fn, *args)
 
 
-def _caller_gone(ctx: Context) -> Callable[[], Awaitable[bool]]:
-    """Whether the HTTP request behind this tool call has closed, so an
-    abandoned voice chat leaves no ``wait_for_reply`` poll running. Unknown
-    reads as still there: the wait then ends at its own timeout."""
-
-    async def gone() -> bool:
-        try:
-            request = ctx.request_context.request
-            is_disconnected = getattr(request, "is_disconnected", None)
-            return bool(is_disconnected and await is_disconnected())
-        except Exception:  # noqa: BLE001 - any failure here means "cannot tell"
-            return False
-
-    return gone
-
-
 _READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 
 def build_vendor_server(
     vendor: str, call_log: CallLog, version: str, fetch: Fetch, post: Post,
     *, rate: Optional[RateLimit] = None, armed_path: Optional[Path] = None,
+    reply_timeout_s: float = REPLY_TIMEOUT_DEFAULT_S,
 ) -> MCPServer:
     """One vendor's MCP server: the probe's two tools, the read tools and the
-    write tools."""
+    write tools. ``reply_timeout_s`` is how long a wait for a session's reply
+    lasts when the assistant names no timeout."""
     server = MCPServer(name="voice-connector", version=version, instructions=INSTRUCTIONS)
     ctx = WriteContext(vendor=vendor, call_log=call_log, fetch=fetch, post=post,
-                       rate=rate or RateLimit(), armed_path=armed_path)
+                       rate=rate or RateLimit(), armed_path=armed_path, reply_timeout_s=reply_timeout_s)
     register_session_writes(server, ctx)
     register_steer_writes(server, ctx)
     register_answer_writes(server, ctx)
@@ -188,48 +188,61 @@ def build_vendor_server(
                  annotations=_READ)
     async def read_output(session: str, cursor: Optional[str] = None) -> Dict[str, Any]:
         return await _logged_read(
-            call_log, vendor, "read_output", _in_thread(reading.read_output, fetch, session, cursor))
+            call_log, vendor, "read_output", _in_thread(reading.read_output, fetch, session, cursor),
+            request={"session": session, "cursor": cursor})
 
-    @server.tool(description="Wait up to timeout_s seconds (at most 50) for a session to finish its turn, then give what it wrote.",
+    @server.tool(description=(f"Wait for a session to finish its turn, then give what it wrote; without "
+                              f"timeout_s it waits the owner's set time ({int(reply_timeout_s)} s)."),
                  annotations=_READ)
-    async def wait_for_reply(session: str, ctx: Context, timeout_s: float = reading.MAX_WAIT_S) -> Dict[str, Any]:
+    async def wait_for_reply(session: str, ctx: Context, timeout_s: Optional[float] = None) -> Dict[str, Any]:
         async def body() -> Dict[str, Any]:
-            return await reading.wait_for_reply(fetch, session, timeout_s, caller_gone=_caller_gone(ctx))
-        return await _logged_read(call_log, vendor, "wait_for_reply", body)
+            return await reading.wait_for_reply(fetch, session, timeout_s, default_s=reply_timeout_s,
+                                                caller_gone=caller_gone(ctx))
+        return await _logged_read(call_log, vendor, "wait_for_reply", body,
+                                  request={"session": session, "timeout_s": timeout_s})
 
     @server.tool(description="What is waiting on the owner: session questions, plan and permission prompts, chief questions, owner checks.",
                  annotations=_READ)
     async def list_pending_prompts(session: Optional[str] = None) -> Dict[str, Any]:
         return await _logged_read(
-            call_log, vendor, "list_pending_prompts", _in_thread(sessions.list_pending_prompts, fetch, session))
+            call_log, vendor, "list_pending_prompts", _in_thread(sessions.list_pending_prompts, fetch, session),
+            request={"session": session})
 
     @server.tool(description="The chief's plan as short lines: its lanes, its queue and its questions.",
                  annotations=_READ)
     async def read_chief_plan() -> Dict[str, Any]:
         return await _logged_read(call_log, vendor, "read_chief_plan", _in_thread(sessions.read_chief_plan, fetch))
 
-    @server.tool(description="A project's past coding conversations, newest first, numbered for resume_session.",
+    @server.tool(description=("A project's past coding conversations, newest first, 15 a page and numbered for "
+                              "resume_session; page reaches older ones, title keeps those whose title holds "
+                              "those words."),
                  annotations=_READ)
-    async def list_past_conversations(project: str) -> Dict[str, Any]:
+    async def list_past_conversations(project: str, page: int = 1, title: Optional[str] = None) -> Dict[str, Any]:
         return await _logged_read(
             call_log, vendor, "list_past_conversations",
-            _in_thread(starting.list_past_conversations, fetch, project))
+            _in_thread(starting.list_past_conversations, fetch, project, page, title),
+            request={"project": project, "page": page, "title": title})
 
     @server.tool(description="List the Life OS skills, most recently used first.", annotations=_READ)
     async def list_skills() -> Dict[str, Any]:
         return await _logged_read(call_log, vendor, "list_skills", _in_thread(life_os.list_skills, fetch))
 
-    @server.tool(description="List one Life OS skill's conversations, newest first; name the skill by id or name.",
+    @server.tool(description=("List one Life OS skill's conversations (skill by id or name), newest first, 15 a "
+                              "page and numbered for resume_conversation; page reaches older ones, title keeps "
+                              "those whose title holds those words."),
                  annotations=_READ)
-    async def list_conversations(skill: str) -> Dict[str, Any]:
+    async def list_conversations(skill: str, page: int = 1, title: Optional[str] = None) -> Dict[str, Any]:
         return await _logged_read(
-            call_log, vendor, "list_conversations", _in_thread(life_os.list_conversations, fetch, skill))
+            call_log, vendor, "list_conversations",
+            _in_thread(life_os.list_conversations, fetch, skill, page, title),
+            request={"skill": skill, "page": page, "title": title})
 
     @server.tool(description="Search every Life OS conversation for words or a topic.", annotations=_READ)
     async def search_conversations(query: str) -> Dict[str, Any]:
         return await _logged_read(
             call_log, vendor, "search_conversations",
-            _in_thread(life_os.search_conversations, fetch, query), text_length=len(query or ""))
+            _in_thread(life_os.search_conversations, fetch, query), text_length=len(query or ""),
+            request={"query": query})
 
     @server.tool(
         description="Hand the connector a short note. Nothing is stored; the reply is the note's length.",
@@ -245,6 +258,7 @@ def build_vendor_server(
         return _timed(
             call_log, vendor, "echo_note", len(text or ""),
             lambda: tools.echo_note_reply(text),
+            request={"text": text},
         )
 
     return server
@@ -273,6 +287,8 @@ class AccessGate:
             tool=NONE,
             verdict=verdict,
             duration_ms=(time.perf_counter() - started) * 1000,
+            request={"method": scope.get("method"), "path": scope.get("path")},
+            response=verdict,
         )
         logger.info(f"ℹ️ voice connector refused {scope.get('method')} {scope.get('path')}: {verdict}")
 
@@ -330,6 +346,7 @@ def create_app(
     sub_apps = [
         build_vendor_server(
             vendor, call_log, version, fetch, post, rate=rate, armed_path=armed_path,
+            reply_timeout_s=cfg.reply_timeout_s,
         ).streamable_http_app(
             streamable_http_path=f"/{vendor}/mcp",
             transport_security=security,
@@ -366,7 +383,8 @@ def run_voice_connector(cfg: VoiceConnectorConfig, webapp_port: int) -> int:
         logger.error(f"❌ voice connector not started: {'; '.join(problems)}")
         return 1
     version = build_identity()["git_sha"][:7]
-    call_log = CallLog()
+    call_log = CallLog(retention_days=cfg.log_retention_days)
+    call_log.prune()
     launcher = LauncherClient(webapp_port)
     app = create_app(
         cfg,
