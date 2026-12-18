@@ -7,6 +7,7 @@ leaves the connector, or a vendor, off.
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, field
 from typing import FrozenSet, List, Optional
 
@@ -23,6 +24,8 @@ REPLY_TIMEOUT_MAX_S = 240
 LOG_RETENTION_DEFAULT_DAYS = 30
 LOG_RETENTION_MIN_DAYS = 1
 LOG_RETENTION_MAX_DAYS = 365
+#: An app domain's name, as its ``.fleet.toml`` declares it and its tools carry it.
+DOMAIN_NAME = re.compile(r"^[a-z][a-z0-9]{0,15}$")
 
 
 @dataclass(frozen=True)
@@ -44,6 +47,9 @@ class VoiceConnectorConfig:
     log_retention_days: int = LOG_RETENTION_DEFAULT_DAYS
     # Whether replies and waits also carry the session's status steps.
     show_steps: bool = False
+    # The app domains the owner switched on (``voice_connector.domains``); the
+    # tray restarts the connector when this changes, as for every field here.
+    domains: FrozenSet[str] = field(default_factory=frozenset)
 
     @property
     def issuer(self) -> str:
@@ -97,6 +103,8 @@ def parse(block: object) -> VoiceConnectorConfig:
         return VoiceConnectorConfig()
     flags = block.get("vendors")
     flags = flags if isinstance(flags, dict) else {}
+    domain_flags = block.get("domains")
+    domain_flags = domain_flags if isinstance(domain_flags, dict) else {}
     return VoiceConnectorConfig(
         enabled=block.get("enabled") is True,
         vendors=frozenset(v for v in VENDORS if flags.get(v) is True),
@@ -109,4 +117,6 @@ def parse(block: object) -> VoiceConnectorConfig:
         log_retention_days=bounded(block.get("log_retention_days"), LOG_RETENTION_MIN_DAYS,
                                    LOG_RETENTION_MAX_DAYS, LOG_RETENTION_DEFAULT_DAYS),
         show_steps=block.get("show_steps") is True,
+        domains=frozenset(name for name, on in domain_flags.items()
+                          if on is True and isinstance(name, str) and DOMAIN_NAME.match(name)),
     )

@@ -2831,12 +2831,14 @@ surfaces:
       - the master switch with an On, Off or Unknown chip, and why it cannot start when its setup is incomplete
       - the Actions row with an Armed or Not armed chip, the time left in the armed window, and an Arm for 12 hours or Disarm button
       - one row per assistant (Claude, Grok, ChatGPT, Gemini) with its switch, its connector address and a Copy button
+      - "the Apps group: one row per app that publishes voice actions (its domain, one-line summary and repo) with its switch, off by default"
       - "the Setup fields, every other key of the connector's config: the Show intermediate steps switch (off by default), the reply timeout, the call log's retention in days, the port, the Access team domain, the Access audience and the owner email"
       - the last 20 calls and refusals, each with its time, assistant, tool (and the action a confirmation carried out), verdict, session short id and duration, without what was said, which stays in the log on this PC for the retention shown
     does:
       - the master switch takes the passkey, then waits for the connector to start or stop listening and a toast says whether it did
       - Arm for 12 hours takes the passkey and opens the window in which an assistant may send, start, resume, stop and dispatch; Disarm closes it at once
       - an assistant's switch takes the passkey and the connector restarts with it
+      - an app's switch takes the passkey and the connector restarts with that app's list and run tools added or removed
       - Copy puts that assistant's address on the clipboard
       - Show intermediate steps saves when it is switched, after the passkey; while on, replies and waits also carry the session's status steps, and a wait that runs out says how long the session has been working and its latest steps
       - a Setup field saves when it is left, after the passkey, and a toast says it was saved, refused (a value out of bounds) or saved with what still stops the connector starting
@@ -2844,6 +2846,7 @@ surfaces:
       - "settings.voice-connector.not-armed: Not armed, the assistant can only read"
       - "settings.voice-connector.armed: Armed, with the time left as of the last read"
       - No address on a row while the tunnel config routes no hostname to the connector
+      - No app publishes voice actions yet, when no repo's .fleet.toml declares a capabilities domain
       - No calls yet, and a line when the call log could not be read
       - read when Settings or the sheet opens, never polled
     why: the voice connector is off by default; this is where it is switched on, per assistant, armed to act, set up, and where its calls are seen

@@ -26,7 +26,7 @@ import logging
 import time
 from contextlib import AsyncExitStack, asynccontextmanager
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Dict, Iterable, Optional
+from typing import Any, Awaitable, Callable, Dict, Iterable, Mapping, Optional
 
 import anyio
 from mcp.server.mcpserver import Context, MCPServer
@@ -37,6 +37,7 @@ from starlette.applications import Starlette
 from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
+from app.webapp.voice_connector import domain_tools
 from app.webapp.voice_connector.write_tools import (
     WriteContext,
     caller_gone,
@@ -47,6 +48,7 @@ from app.webapp.voice_connector.write_tools import (
 from src.voice_connector import armed, life_os, reading, sessions, starting, tools
 from src.voice_connector.access import HEADER, AccessVerifier
 from src.voice_connector.answers import VoiceToolError
+from src.voice_connector.app_capabilities import DomainSource, discover_fleet
 from src.voice_connector.call_log import NONE, CallLog
 from src.voice_connector.config import (
     REPLY_TIMEOUT_DEFAULT_S,
@@ -196,15 +198,20 @@ def build_vendor_server(
     *, rate: Optional[RateLimit] = None, armed_path: Optional[Path] = None,
     reply_timeout_s: float = REPLY_TIMEOUT_DEFAULT_S,
     show_steps: bool = False,
+    domains: Optional[Mapping[str, DomainSource]] = None,
 ) -> MCPServer:
-    """One vendor's MCP server: the probe's two tools, the read tools and the
-    write tools. ``reply_timeout_s`` is how long a wait for a session's reply
-    lasts when the assistant names no timeout; ``show_steps`` makes that wait
-    report the session's status steps."""
-    server = MCPServer(name="voice-connector", version=version, instructions=INSTRUCTIONS)
+    """One vendor's MCP server: the probe's two tools, the read tools, the
+    write tools and a list and run tool per switched-on app domain.
+    ``reply_timeout_s`` is how long a wait for a session's reply lasts when the
+    assistant names no timeout; ``show_steps`` makes that wait report the
+    session's status steps."""
+    domains = dict(domains or {})
+    server = MCPServer(name="voice-connector", version=version,
+                       instructions=INSTRUCTIONS + domain_tools.instructions(domains))
     ctx = WriteContext(vendor=vendor, call_log=call_log, fetch=fetch, post=post,
                        rate=rate or RateLimit(), armed_path=armed_path, reply_timeout_s=reply_timeout_s,
-                       show_steps=show_steps)
+                       show_steps=show_steps, domains=domains)
+    domain_tools.register_domain_tools(server, ctx, _logged_read)
     register_session_writes(server, ctx)
     register_steer_writes(server, ctx)
     register_answer_writes(server, ctx)
@@ -348,11 +355,13 @@ def create_app(
     fetch: Fetch,
     post: Post,
     armed_path: Optional[Path] = None,
+    domains: Optional[Mapping[str, DomainSource]] = None,
 ) -> ASGIApp:
     """The gated ASGI app serving one MCP endpoint per switched-on vendor.
     ``fetch`` and ``post`` are how the tools reach the launcher
     (``LauncherClient.get`` and ``.post``); ``armed_path`` is the armed
-    window's file (tests point it elsewhere)."""
+    window's file (tests point it elsewhere); ``domains`` are the switched-on
+    app domains, shared by every vendor's server."""
     # DNS-rebinding protection checks the Host header against a fixed list, but
     # cloudflared forwards the public hostname, which lives only in the owner's
     # dashboard. The signed Access token is the check here: a browser tricked
@@ -364,7 +373,7 @@ def create_app(
     sub_apps = [
         build_vendor_server(
             vendor, call_log, version, fetch, post, rate=rate, armed_path=armed_path,
-            reply_timeout_s=cfg.reply_timeout_s, show_steps=cfg.show_steps,
+            reply_timeout_s=cfg.reply_timeout_s, show_steps=cfg.show_steps, domains=domains,
         ).streamable_http_app(
             streamable_http_path=f"/{vendor}/mcp",
             transport_security=security,
@@ -383,6 +392,24 @@ def create_app(
 
     inner = Starlette(routes=[route for sub in sub_apps for route in sub.routes], lifespan=lifespan)
     return AccessGate(inner, verifier=verifier, call_log=call_log, vendors=vendors)
+
+
+def domain_sources(cfg: VoiceConnectorConfig, call_log: CallLog,
+                   discover: Callable[[], Iterable[Any]] = discover_fleet) -> Dict[str, DomainSource]:
+    """The app domains both declared in the fleet and switched on, each
+    reporting a cut or partly dropped manifest to the call log."""
+    found = {d.name: d for d in discover()}
+    for name in sorted(cfg.domains - found.keys()):
+        logger.warning(f"⚠️ voice connector: domain {name} is switched on but no app declares it")
+
+    def problem_logger(name: str) -> Callable[[str, str], None]:
+        def record(verdict: str, detail: str) -> None:
+            call_log.record(vendor=NONE, tool=f"{name}_manifest", verdict=verdict, duration_ms=0,
+                            response=detail)
+        return record
+
+    return {name: DomainSource.for_domain(found[name], on_problem=problem_logger(name))
+            for name in sorted(cfg.domains & found.keys())}
 
 
 def run_voice_connector(cfg: VoiceConnectorConfig, webapp_port: int) -> int:
@@ -404,6 +431,7 @@ def run_voice_connector(cfg: VoiceConnectorConfig, webapp_port: int) -> int:
     call_log = CallLog(retention_days=cfg.log_retention_days)
     call_log.prune()
     launcher = LauncherClient(webapp_port)
+    domains = domain_sources(cfg, call_log)
     app = create_app(
         cfg,
         verifier=AccessVerifier.for_config(cfg),
@@ -411,10 +439,11 @@ def run_voice_connector(cfg: VoiceConnectorConfig, webapp_port: int) -> int:
         version=version,
         fetch=launcher.get,
         post=launcher.post,
+        domains=domains,
     )
     logger.info(
         f"🎙️ voice connector {version} on http://{LOOPBACK}:{cfg.port} for "
-        f"{', '.join(sorted(cfg.vendors))} (log: {call_log.path})"
+        f"{', '.join(sorted(cfg.vendors))}, app domains: {', '.join(domains) or 'none'} (log: {call_log.path})"
     )
     uvicorn.run(app, host=LOOPBACK, port=cfg.port, log_level="warning")
     return 0

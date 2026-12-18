@@ -122,3 +122,16 @@ def test_public_host_is_the_ingress_routed_to_the_port(tmp_path):
     assert switches.public_host(1234, cfg) is None
     assert switches.public_host(9999, tmp_path / "missing.yml") is None
     assert switches.public_host(None, cfg) is None
+
+
+def test_a_domain_switch_writes_only_that_domain_and_lists_declared_apps(tmp_path):
+    from src.voice_connector.app_capabilities import Domain
+    block = {"enabled": True, "domains": {"tasks": True}}
+    patched = switches.switched(block, "domain:home", True)
+    assert patched["domains"] == {"tasks": True, "home": True} and block["domains"] == {"tasks": True}
+    with pytest.raises(switches.SwitchError):
+        switches.switched(block, "domain:Bad Name", True)
+    home = Domain(name="home", summary="Home devices.", port=9999, repo="home-app")
+    state = switches.describe(patched, call_log=CallLog(tmp_path / "x.log"), probe=lambda port: None,
+                              host=lambda port: None, discover=lambda: [home])
+    assert state["domains"] == [{"id": "home", "summary": "Home devices.", "app": "home-app", "on": True}]

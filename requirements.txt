@@ -91,3 +91,5 @@ playwright>=1.61
 # streamable HTTP endpoints; PyJWT checks Cloudflare Access's signed token.
 mcp>=2.3.0
 PyJWT[crypto]>=2.8
+# App domains' argument schemas are checked before any call (docs/voice-connector.md).
+jsonschema>=4.20

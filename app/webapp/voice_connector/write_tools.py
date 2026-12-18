@@ -8,6 +8,7 @@ Every write passes the same gate, in this order, before its body runs:
 3. the tool's own refusals (secret or destructive text), then its one launcher
    write. ``stop_session``, a ``yolo`` dispatch and the four answer tools
    only hold the action; a second call, ``confirm_action``, carries it out.
+   An app domain's write (:mod:`.domain_tools`) is held the same way.
 
 Each call is one line in the call log with its action, verdict, arguments and
 answer. A delivered ``send_message`` then waits for the session's reply, up
@@ -20,7 +21,7 @@ import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Awaitable, Callable, Dict, Optional
+from typing import Any, Awaitable, Callable, Dict, Mapping, Optional
 
 import anyio
 from mcp.server.mcpserver import Context, MCPServer
@@ -31,12 +32,14 @@ from src.voice_connector import (
     armed,
     board_writes,
     chief_answers,
+    domains,
     prompt_answers,
     reading,
     starting,
     steering,
 )
 from src.voice_connector.answers import VoiceToolError
+from src.voice_connector.app_capabilities import DomainSource
 from src.voice_connector.call_log import CallLog
 from src.voice_connector.config import REPLY_TIMEOUT_DEFAULT_S
 from src.voice_connector.guards import SLOW_DOWN, RateLimit, ReadBack, Refused
@@ -71,6 +74,8 @@ class WriteContext:
     reply_timeout_s: float = REPLY_TIMEOUT_DEFAULT_S
     # Whether that wait also reports the session's status steps (the setting).
     show_steps: bool = False
+    # The app domains switched on, by name: their tools and their held writes.
+    domains: Mapping[str, DomainSource] = field(default_factory=dict)
 
     def gate(self) -> None:
         if armed.seconds_left(self.armed_path) <= 0:
@@ -163,6 +168,9 @@ def _confirmed(ctx: WriteContext, confirm_id: str) -> Dict[str, Any]:
         result = board_writes.dispatch_issue(ctx.post, args["repo"], args["number"], args["mode"])
     elif held.tool in _ANSWER_SENDS:
         result = _ANSWER_SENDS[held.tool](ctx.fetch, ctx.post, args)
+    elif held.tool.endswith(domains.RUN_SUFFIX):
+        # The domain's result names its own action ("home:ac_off") for the log.
+        return domains.send_held(ctx.domains, args)
     else:  # pragma: no cover - hold() is only ever called with the tools above
         raise VoiceToolError("That confirmation cannot be carried out.")
     return {**result, "action": held.tool}
