@@ -40,17 +40,17 @@
           <div class="opt-group">
             <h3 class="opt-group-title">Setup</h3>
             <p class="opt-hint">Each field saves when you leave it, after the passkey. A running connector restarts with the change within seconds.</p>
-            <label class="row">
+            <label class="stacked">
               <span>Wait for a reply (seconds)</span>
               <input id="voiceConnectorReplyTimeout" data-voice-setting="reply_timeout_s" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="voiceConnectorReplyTimeoutHelp">
             </label>
             <p id="voiceConnectorReplyTimeoutHelp" class="field-help">After a message is delivered, the assistant waits this long for the session's reply and reads it out. Past about four minutes an assistant may give up on the call.</p>
-            <label class="row">
+            <label class="stacked">
               <span>Keep the call log (days)</span>
               <input id="voiceConnectorLogRetention" data-voice-setting="log_retention_days" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="voiceConnectorLogRetentionHelp">
             </label>
             <p id="voiceConnectorLogRetentionHelp" class="field-help">Every call is kept on this PC with its full text, what the assistant sent and what it got back, then dropped after this many days.</p>
-            <label class="row">
+            <label class="stacked">
               <span>Port</span>
               <input id="voiceConnectorPort" data-voice-setting="port" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="voiceConnectorPortHelp">
             </label>

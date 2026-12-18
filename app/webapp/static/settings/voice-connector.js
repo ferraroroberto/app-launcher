@@ -153,7 +153,8 @@ function callText(c) {
   const tool = c.action && c.action !== '-' && c.action !== c.tool ? c.tool + ' (' + c.action + ')' : c.tool;
   const parts = [c.vendor, c.tool === '-' ? 'refused request' : tool, c.verdict];
   if (c.session && c.session !== '-') parts.push(c.session);
-  if (typeof c.duration_ms === 'number') parts.push(Math.round(c.duration_ms) + ' ms');
+  // A no-break space keeps the unit on the number's line.
+  if (typeof c.duration_ms === 'number') parts.push(Math.round(c.duration_ms) + '\u00a0ms');
   return parts.join(' · ');
 }
 
