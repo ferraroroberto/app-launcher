@@ -1,5 +1,6 @@
-/* Settings › Chief › How the chief works: the loop, the live values, what the
- * chief asks about and never does, and the fixed rules.
+/* Settings › Chief › How the chief works: the loop, the live values, the voice
+ * settings and where each is set, what the chief asks about and never does,
+ * and the fixed rules.
  *
  * Every word and number comes from GET /api/config/chief-explainer, so this
  * module only lays it out. It reads while the sheet is open: on opening, and
@@ -92,6 +93,9 @@ export async function refreshChiefExplainer() {
   if (!body) return;
   renderLoop(body.steps);
   renderNow(body.now);
+  renderLines('chiefVoice', (body.voice || []).map(function (item) {
+    return item.text + ' (' + item.path + ')';
+  }));
   renderLines('chiefAsks', body.asks);
   renderLines('chiefNever', body.never);
   renderLines('chiefRules', body.rules);

@@ -6,6 +6,7 @@ and recent calls.
     POST /api/voice-connector/arm     -> {armed, seconds_left, armed_until}
     POST /api/voice-connector/disarm  -> {armed, seconds_left, armed_until}
     POST /api/voice-connector/settings {key, value} -> {key, value, problems}
+    POST /api/voice-connector/batching-off -> {on: false}
 
 The work is :mod:`src.voice_connector.switches` and
 :mod:`src.voice_connector.armed`. A switch publishes or withdraws an endpoint
@@ -29,7 +30,7 @@ from app.webapp.route_pools import APP_PROBES, MISC_FILES, run_on
 from app.webapp.routers._helpers import maybe_json
 from src.middleware import is_pc_itself, terminal_http_gate
 from src.usage import origin as usage_origin
-from src.voice_connector import armed, switches
+from src.voice_connector import armed, batching, switches
 from src.webapp_config import WebappConfig, update_webapp_config
 
 router = APIRouter()
@@ -69,6 +70,20 @@ async def voice_connector_arm(request: Request) -> Dict[str, Any]:
 async def voice_connector_disarm(request: Request) -> Dict[str, Any]:
     _refuse_the_connector(request)
     return await run_on(MISC_FILES, armed.disarm)
+
+
+@router.post("/api/voice-connector/batching-off")
+async def voice_connector_batching_off(request: Request) -> Dict[str, Any]:
+    """Turn batch confirm off: the quick off the voice tool
+    ``turn_off_batching`` calls, and so the one switch route the connector
+    may reach. It only takes power away, so it needs no passkey; turning it
+    back on is the Settings switch's, through ``POST /api/config``."""
+
+    def turn_off() -> None:
+        request.app.state.webapp_config = update_webapp_config(**{batching.SETTING: False})
+
+    await run_on(MISC_FILES, turn_off)
+    return {"on": False}
 
 
 @router.post("/api/voice-connector/switch")

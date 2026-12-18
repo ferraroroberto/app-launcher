@@ -56,7 +56,8 @@ READ_ROUTES = (
 
 #: Every route the write tools may POST to: send, start, resume, stop,
 #: rename, switch model, the chief, Life OS, the Board's issue routes, and
-#: the answers to a question, a plan, a permission prompt and the Board's sheet.
+#: the answers to a question, a plan, a permission prompt and the Board's sheet,
+#: and the quick off for batch confirm.
 WRITE_ROUTES = (
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/input$"),
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/stop$"),
@@ -73,6 +74,8 @@ WRITE_ROUTES = (
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/plan-answer$"),
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/permission-answer$"),
     re.compile(r"^/api/board/answers$"),
+    # Turns batch confirm off only; nothing here can turn it on.
+    re.compile(r"^/api/voice-connector/batching-off$"),
 )
 
 #: A send or a start can wait on the session-host's own settle-and-verify

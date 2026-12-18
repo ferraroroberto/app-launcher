@@ -11,7 +11,8 @@ safeguard here is code the connector runs before anything is sent:
 - :class:`RateLimit`: at most :data:`WRITES_PER_MINUTE` writes a minute per
   vendor;
 - :class:`ReadBack`: a stop or a yolo dispatch is held until a second call
-  confirms it, once, within a minute, from the same vendor.
+  confirms it, once, within a minute, from the same vendor; routine
+  owner-check answers may be confirmed together (:mod:`.batching`).
 
 The pattern lists are this repo's own copy of fleet-config's Grok Bot relay
 (``skills/_lib/grokbot/refusals.py``), which this repo cannot import; the class
@@ -26,7 +27,7 @@ import threading
 import time
 from collections import deque
 from dataclasses import dataclass, field
-from typing import Any, Callable, Deque, Dict, Optional, Tuple
+from typing import Any, Callable, Deque, Dict, List, Optional, Tuple
 
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.switches import VENDOR_LABELS
@@ -161,6 +162,7 @@ class _Held:
     summary: str
     expires: float
     session: str = ""
+    batchable: bool = False
 
 
 @dataclass
@@ -172,20 +174,27 @@ class ReadBack:
     _held: Dict[str, _Held] = field(default_factory=dict)
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
-    def hold(self, vendor: str, tool: str, arguments: Dict[str, Any], summary: str, *, session: str = "") -> Dict[str, Any]:
+    def hold(self, vendor: str, tool: str, arguments: Dict[str, Any], summary: str, *, session: str = "",
+             batchable: bool = False) -> Dict[str, Any]:
+        """Hold one action. A batchable one also restarts the clock on the
+        vendor's other batchable holds, so the first of several read back
+        together does not run out while the rest are read."""
         now = self.clock()
         confirm_id = secrets.token_hex(4)
+        expires = now + CONFIRM_TTL_S
         with self._lock:
             self._held = {k: v for k, v in self._held.items() if v.expires > now}
-            self._held[confirm_id] = _Held(vendor, tool, dict(arguments), summary, now + CONFIRM_TTL_S, session)
-        return {
-            "confirm_id": confirm_id,
-            "summary": summary,
-            "message": (
-                f"{summary} Nothing has happened yet. Read this back to the owner, and only if they "
-                f"say yes, call confirm_action with confirm id {confirm_id} within a minute."
-            ),
-        }
+            if batchable:
+                for other in self._held.values():
+                    if other.vendor == vendor and other.batchable:
+                        other.expires = expires
+            self._held[confirm_id] = _Held(vendor, tool, dict(arguments), summary, expires, session, batchable)
+        message = (f"{summary} Nothing has happened yet. Read this back to the owner, and only if they "
+                   f"say yes, call confirm_action with confirm id {confirm_id} within a minute.")
+        if batchable:
+            message += (" Answers like this one may be confirmed together: when several are waiting, hold "
+                        "each, read them back as one list, and when the owner says confirm, call confirm_all.")
+        return {"confirm_id": confirm_id, "summary": summary, "message": message}
 
     def take(self, vendor: str, confirm_id: str) -> _Held:
         """The held action, removed so it cannot run twice; a spoken refusal
@@ -202,3 +211,20 @@ class ReadBack:
         if held.expires <= now:
             raise VoiceToolError("That confirmation expired after a minute. Nothing was done; ask again.")
         return held
+
+    def take_batch(self, vendor: str) -> List[Tuple[str, _Held]]:
+        """Every batchable action ``vendor`` holds and that has not expired,
+        oldest first, removed so none can run twice. The rest stay held."""
+        now = self.clock()
+        with self._lock:
+            self._held = {k: v for k, v in self._held.items() if v.expires > now}
+            taken = [(k, v) for k, v in self._held.items() if v.vendor == vendor and v.batchable]
+            for key, _item in taken:
+                del self._held[key]
+        return taken
+
+    def waiting(self, vendor: str) -> List[_Held]:
+        """The actions ``vendor`` still holds that need their own confirm."""
+        now = self.clock()
+        with self._lock:
+            return [v for v in self._held.values() if v.vendor == vendor and v.expires > now and not v.batchable]

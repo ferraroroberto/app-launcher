@@ -379,6 +379,7 @@ class WebappConfig:
     # by default: each lets the chief act on its own, so the owner opts in.
     chief_job_self_heal: bool = False
     chief_weekly_proposals: bool = False
+    chief_voice_batch_confirm: bool = True  # outside voice_connector: see src.voice_connector.batching
     # The chief tick's close-out pass (src.chief.autopilot): off, dry-run or on.
     # Checked on save only, so a hand-edited value reads as off instead of
     # failing the load.

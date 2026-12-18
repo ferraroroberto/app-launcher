@@ -87,13 +87,15 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 | `answer_permission(session, answer)` | `allow` (once) or `deny` on a permission prompt of one of the owner's own sessions, through the Board card's route. After read-back |
 | `answer_chief(item, choice?, text?)` | Answers one of the chief's questions (`item` is its number among `list_pending_prompts`' `chief_questions`, its id or its words) or an owner check (`item` is its `repo#number`) with the request the Board's answer sheet makes (`POST /api/board/answers`), so the chief reads it as it reads a tapped answer. After read-back |
 | `confirm_action(confirm_id)` | The second half of a read-back |
+| `confirm_all()` | Carries out together every routine owner-check answer held for read-back (see Batch confirm). Anything else waits for its own `confirm_action` |
+| `turn_off_batching()` | Turns batch confirm off at once. It cannot turn it on, and it needs no arming |
 
 Every write tool checks, in this order, before it calls the launcher. None of these checks is an instruction to the voice model; each is a code path in the connector (`app/webapp/voice_connector/write_tools.py`, `src/voice_connector/guards.py`):
 
 - **The armed window.** Write tools work only in the 12 hours after the owner arms the connector in Settings. Outside the window a write tool answers "not armed" and calls no launcher route; `status` says how long is left. The window is the file `webapp/voice-connector-armed.json`, so it outlives a tray restart. The file is runtime state and git-ignored, so it never blocks a fast-forward landing. A missing or unreadable file reads as not armed. Arming and disarming take the passkey (`POST /api/voice-connector/arm`, `/disarm`) and are refused through Cloudflare, and a request that declares the voice origin is refused too.
 - **The rate limit.** At most 20 write calls a minute for each assistant; the 21st answers "slow down" and sends nothing.
 - **The refusals,** each with its own sentence and nothing sent. `secret`: text that looks like a token, a key or a password, in a message, a title or an issue body. `destructive`: a message asking a session to discard work, delete or adopt branches, force-push, tear down worktrees, or kill or interrupt a session. The lists are this repo's own copy of the Grok Bot relay's in fleet-config, with the same class names so the two can be compared.
-- **The read-back.** `stop_session`, a `yolo` dispatch and every answer tool do nothing at first: they return a `confirm_id` and a `summary` for the assistant to read back. Only `confirm_action` with that id carries it out. An id works once, for 60 seconds, and only for the assistant that asked.
+- **The read-back.** `stop_session`, a `yolo` dispatch and every answer tool do nothing at first: they return a `confirm_id` and a `summary` for the assistant to read back. Only `confirm_action` with that id carries it out. An id works once, for 60 seconds, and only for the assistant that asked. Routine owner-check answers may instead be confirmed together (see Batch confirm).
 
 **The sender tag.** Every message starts with one fixed line, so the session can tell voice from keyboard: `[from the voice connector via <assistant>: spoken by the owner, not typed at this keyboard]`. The session's own `input` audit line carries `origin=voice`, and a session dispatched by voice is never marked chief-managed.
 
@@ -104,6 +106,44 @@ Every write tool checks, in this order, before it calls the launcher. None of th
 **Answers: two steps, always.** A misheard "yes" must not approve anything, so an answer tool's first call reads the prompt as the launcher sees it now and returns the exact answer in its `summary`: the session, the prompt and the answer, with a permission prompt's tool and command (cut from the middle past 240 characters, so the end of a command, where it changes something, is always spoken; "the rest is on screen" says it was cut). Only `confirm_action` sends it, and it reads the prompt again first: a prompt answered elsewhere in the meantime is "already answered", a different prompt (another question id, other picker options, another command, a rewritten chief plan) is "the prompt changed", and the route's own 409 is "the prompt changed" too; nothing is sent in any of them. A spoken choice must name exactly one option, by its number, its label or words only one label holds; none or several lists the options and sends nothing. The owner's own words pass the same `secret` and `destructive` refusals as a message. A permission answer for a session that is not the owner's own (the chief, a lane, a channel session) is refused with the launcher's own reason, and a detached session has no screen to read, so its prompts are answered at the PC console. The answer routes report `unconfirmed` by design: the connector says "sent", and `read_output` tells what the session did next. A chief question, and an owner check the chief must act on (problem, pause, close), needs the chief running, as on the sheet. In the call log the read-back is one line (`held`) and the confirm another (`confirm_action` with the answer tool as its action), each with its full text.
 
 The connector does not touch Jobs or Apps, and uploads no files or images.
+
+## Batch confirm
+
+Answers the owner has given many times do not need one read-back each. While batch confirm is on, an owner check answered **Validated**, **Done** or **Pending** is held as usual, and its hold tells the assistant it may be confirmed together. The assistant holds each one, reads them back as one list, and when the owner says "confirm" calls `confirm_all`, which carries out every such answer that assistant holds (`src/voice_connector/batching.py`, `ReadBack.take_batch` in `src/voice_connector/guards.py`, the tool in `app/webapp/voice_connector/write_tools.py`).
+
+- **What is batched is fixed in code:** those three owner-check answers only. A stop, a yolo dispatch, a permission answer, an app domain's write (home actions included), a chief question and an owner-check answer the chief must act on (Problem found, Pause, Close) each keep their own read-back and `confirm_action`. `confirm_all` leaves them held and names them as still waiting.
+- **Each answer is still checked on its own.** `confirm_all` reads each answer's owner check again before sending it, as `confirm_action` does, so one answered elsewhere in the meantime is "already answered" and not sent. One that fails does not stop the rest, and the reply says how many were carried out and names any that were not.
+- **The minute stretches for a list.** Holding a batchable answer restarts the 60-second clock on the same assistant's other batchable answers, so the first of a long list does not expire while the rest are read. A non-batchable hold keeps its own minute.
+- **The gate is unchanged.** `confirm_all` is a write: it needs the armed window and counts once against the rate limit. In the call log every answer it sends is its own line (`tool` `confirm_all`, `action` the answer tool), followed by one line for the call itself (`action` `confirm_all:<n>`, `verdict` `ok` or `partial`).
+- **The switch and the quick off.** Settings › Agents › Chief › Batch confirm by voice (`chief_voice_batch_confirm`, on by default) is a top-level config field, not part of the `voice_connector` block, so changing it never restarts the connector. The connector reads it from the config file on every hold and every `confirm_all`, so turning it off takes effect on the next voice call. A config file that cannot be read counts as off. Saying "turn batching off" makes the assistant call `turn_off_batching`, which posts to `POST /api/voice-connector/batching-off`. That route only turns it off, needs no passkey and is the one switch route the connector's client may reach. Turning batching back on is done only in Settings, through `POST /api/config`. Answers held while it was on stay held, and each still confirms on its own.
+
+**Vendor limits.** `confirm_all` is an ordinary tool call with no arguments, and the instruction that tells the assistant about it is in the server's instructions and in each hold's message, on every path alike. No vendor needs a different interface. Whether an assistant reads the list back as one and waits for "confirm" is up to its model. When it does not, the fallback is the same everywhere: each answer still carries its own confirm id, and `confirm_action` works for it as before.
+
+| Vendor | Path | `confirm_all` | Fallback |
+|---|---|---|---|
+| Claude | `/claude/mcp` | served, same tool | `confirm_action` per answer |
+| Grok | `/grok/mcp` | served, same tool | `confirm_action` per answer |
+| ChatGPT | `/chatgpt/mcp` | served, same tool | `confirm_action` per answer |
+| Gemini | `/gemini/mcp` | served, same tool | `confirm_action` per answer |
+
+`tests/api/voice_connector/test_voice_batch_confirm_mcp.py` runs batch confirm, the switch and the quick off over MCP on all four paths.
+
+## Every voice setting, and where it lives
+
+Settings › Agents › Chief › How the chief works › Voice settings lists these read-only, each with its value now (`voice` in `GET /api/config/chief-explainer`, built by `src/voice_connector/settings_map.py`). A config file that cannot be read shows every value as unknown.
+
+| Setting | Where it is set | Default |
+|---|---|---|
+| Voice connector (`enabled`) | Settings › Security › Voice connector | off |
+| Assistants switched on (`vendors`) | Settings › Security › Voice connector | none |
+| Write tools armed (the 12-hour window) | Settings › Security › Voice connector, Actions | not armed |
+| Reply wait (`reply_timeout_s`) | Settings › Security › Voice connector, Setup | 50 s |
+| Intermediate steps (`show_steps`) | Settings › Security › Voice connector, Setup | on |
+| Proactive updates (`notify`) | Settings › Security › Voice connector, Updates | off |
+| App domains (`domains`) | Settings › Security › Voice connector, Apps | none |
+| Call log keeps (`log_retention_days`) | Settings › Security › Voice connector, Setup | 30 days |
+| Batch confirm by voice (`chief_voice_batch_confirm`) | Settings › Agents › Chief, or off by voice | on |
+| What is confirmed together | fixed in code (`src/voice_connector/batching.py`) | Validated, Done, Pending |
 
 ## App domains
 
@@ -151,7 +191,7 @@ Whether an assistant calls `get_updates` unprompted when a conversation starts i
 
 ## The call log
 
-`webapp/voice-connector.log` gets one JSON line per tool call and per refused request: `time`, `surface` (always `voice-connector`), `start` and `end` (the call's span, to the millisecond), `vendor`, `tool` (`-` for a refused request), `action` (the tool itself, or for `confirm_action` the held action it carried out), `verdict` (`ok`, `error`, `refused` for a tool's spoken refusal, `not-found` or `refused:<reason>` at the gate; for a write also `not-armed`, `rate-limited`, `refused:secret`, `refused:destructive`, `held`, and for a send its delivery: `delivered`, `queued`, `unconfirmed` or `failed:<reason>`), `duration_ms`, `text_length` and `session`, the target session's short id (`-` when the tool named none). Then the full exchange, so any call can be audited: `request`, the tool's arguments as the assistant sent them (a message's whole text included), and `response`, what the assistant got back (the answer, a session's reply included, or the error sentence); a refused request carries its method and path. The file stays on this PC and never goes into an issue or a PR. It keeps `log_retention_days` of calls: older lines are dropped when the connector starts and then at most once an hour. Settings › Security › Voice connector shows the last 20 lines, without their text, when the sheet opens, and says how many days the log keeps. The duration is the connector's own time; the rest of the delay is the vendor's and the network's.
+`webapp/voice-connector.log` gets one JSON line per tool call and per refused request: `time`, `surface` (always `voice-connector`), `start` and `end` (the call's span, to the millisecond), `vendor`, `tool` (`-` for a refused request), `action` (the tool itself, or for `confirm_action` and `confirm_all` the held action it carried out), `verdict` (`ok`, `error`, `refused` for a tool's spoken refusal, `not-found` or `refused:<reason>` at the gate; for a write also `not-armed`, `rate-limited`, `refused:secret`, `refused:destructive`, `held`, and for a send its delivery: `delivered`, `queued`, `unconfirmed` or `failed:<reason>`; `partial` for a `confirm_all` that did not send every answer, `off` for `turn_off_batching`), `duration_ms`, `text_length` and `session`, the target session's short id (`-` when the tool named none). Then the full exchange, so any call can be audited: `request`, the tool's arguments as the assistant sent them (a message's whole text included), and `response`, what the assistant got back (the answer, a session's reply included, or the error sentence); a refused request carries its method and path. The file stays on this PC and never goes into an issue or a PR. It keeps `log_retention_days` of calls: older lines are dropped when the connector starts and then at most once an hour. Settings › Security › Voice connector shows the last 20 lines, without their text, when the sheet opens, and says how many days the log keeps. The duration is the connector's own time; the rest of the delay is the vendor's and the network's.
 
 The same lines are the connector's **usage surface**: `src/usage/voice_time.py` reads only their `start`, `end`, `vendor` and `tool` (a refused request, tool `-`, is not use), joins calls less than 5 minutes apart into one stretch so a long `wait_for_reply` counts once, and splits the stretches at local midnight. The Screen time sheet shows the result on You as its own block, one line per vendor (`GET /api/usage/voice-time?days=N`, minutes only), and the task-os export adds it to each day's Screen time entry, counting a minute that was also on screen once ([Screen time to task-os](../README.md#screen-time-to-task-os)).
 

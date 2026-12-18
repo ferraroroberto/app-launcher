@@ -671,6 +671,7 @@ function wireChiefDoorbell() {
   wireConfigSwitch(els.chiefCiFailuresToggle, 'chief_ci_failures', { label: 'Chief CI failures' });
   wireConfigSwitch(els.chiefJobSelfHealToggle, 'chief_job_self_heal', { label: 'Job self-heal' });
   wireConfigSwitch(els.chiefWeeklyProposalsToggle, 'chief_weekly_proposals', { label: 'Weekly proposals' });
+  wireConfigSwitch(els.chiefVoiceBatchConfirmToggle, 'chief_voice_batch_confirm', { label: 'Batch confirm by voice' });
   // The chief tick reads the mode on its next 30 s beat.
   if (els.chiefAutopilotSelect) {
     els.chiefAutopilotSelect.addEventListener('change', function () {
