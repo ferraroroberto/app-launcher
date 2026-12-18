@@ -149,7 +149,11 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
     expect(button).to_have_text("Arm for 12 hours")
     assert posts[3:] == ["arm", "disarm"]
 
-    # Setup: every other config key is shown, and a field saves when left.
+    _check_setup(page, sheet, posts)
+
+
+def _check_setup(page: Page, sheet, posts: list) -> None:
+    """Setup: every other config key is shown, and a field saves when left."""
     expect(sheet.locator("#voiceConnectorOwnerEmail")).to_have_value("owner@example.com")
     expect(sheet.locator("#voiceConnectorPort")).to_have_value("8454")
     expect(sheet.locator("#voiceConnectorCallsHint")).to_contain_text("for 30 days")

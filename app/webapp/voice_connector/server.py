@@ -151,6 +151,42 @@ def _in_thread(fn: Callable[..., Dict[str, Any]], *args: Any) -> Callable[[], Aw
 _READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 
 
+def _register_conversation_reads(server: MCPServer, call_log: CallLog, vendor: str, fetch: Fetch) -> None:
+    """The read tools over past conversations: a Coding project's, and the
+    Life OS skills' with their search."""
+
+    @server.tool(description=("A project's past coding conversations, newest first, 15 a page and numbered for "
+                              "resume_session; page reaches older ones, title keeps those whose title holds "
+                              "those words."),
+                 annotations=_READ)
+    async def list_past_conversations(project: str, page: int = 1, title: Optional[str] = None) -> Dict[str, Any]:
+        return await _logged_read(
+            call_log, vendor, "list_past_conversations",
+            _in_thread(starting.list_past_conversations, fetch, project, page, title),
+            request={"project": project, "page": page, "title": title})
+
+    @server.tool(description="List the Life OS skills, most recently used first.", annotations=_READ)
+    async def list_skills() -> Dict[str, Any]:
+        return await _logged_read(call_log, vendor, "list_skills", _in_thread(life_os.list_skills, fetch))
+
+    @server.tool(description=("List one Life OS skill's conversations (skill by id or name), newest first, 15 a "
+                              "page and numbered for resume_conversation; page reaches older ones, title keeps "
+                              "those whose title holds those words."),
+                 annotations=_READ)
+    async def list_conversations(skill: str, page: int = 1, title: Optional[str] = None) -> Dict[str, Any]:
+        return await _logged_read(
+            call_log, vendor, "list_conversations",
+            _in_thread(life_os.list_conversations, fetch, skill, page, title),
+            request={"skill": skill, "page": page, "title": title})
+
+    @server.tool(description="Search every Life OS conversation for words or a topic.", annotations=_READ)
+    async def search_conversations(query: str) -> Dict[str, Any]:
+        return await _logged_read(
+            call_log, vendor, "search_conversations",
+            _in_thread(life_os.search_conversations, fetch, query), text_length=len(query or ""),
+            request={"query": query})
+
+
 def build_vendor_server(
     vendor: str, call_log: CallLog, version: str, fetch: Fetch, post: Post,
     *, rate: Optional[RateLimit] = None, armed_path: Optional[Path] = None,
@@ -165,6 +201,7 @@ def build_vendor_server(
     register_session_writes(server, ctx)
     register_steer_writes(server, ctx)
     register_answer_writes(server, ctx)
+    _register_conversation_reads(server, call_log, vendor, fetch)
 
     @server.tool(
         description="Check the voice connector is reachable. Speaks a fixed sentence, the version and the server time.",
@@ -216,37 +253,6 @@ def build_vendor_server(
                  annotations=_READ)
     async def read_chief_plan() -> Dict[str, Any]:
         return await _logged_read(call_log, vendor, "read_chief_plan", _in_thread(sessions.read_chief_plan, fetch))
-
-    @server.tool(description=("A project's past coding conversations, newest first, 15 a page and numbered for "
-                              "resume_session; page reaches older ones, title keeps those whose title holds "
-                              "those words."),
-                 annotations=_READ)
-    async def list_past_conversations(project: str, page: int = 1, title: Optional[str] = None) -> Dict[str, Any]:
-        return await _logged_read(
-            call_log, vendor, "list_past_conversations",
-            _in_thread(starting.list_past_conversations, fetch, project, page, title),
-            request={"project": project, "page": page, "title": title})
-
-    @server.tool(description="List the Life OS skills, most recently used first.", annotations=_READ)
-    async def list_skills() -> Dict[str, Any]:
-        return await _logged_read(call_log, vendor, "list_skills", _in_thread(life_os.list_skills, fetch))
-
-    @server.tool(description=("List one Life OS skill's conversations (skill by id or name), newest first, 15 a "
-                              "page and numbered for resume_conversation; page reaches older ones, title keeps "
-                              "those whose title holds those words."),
-                 annotations=_READ)
-    async def list_conversations(skill: str, page: int = 1, title: Optional[str] = None) -> Dict[str, Any]:
-        return await _logged_read(
-            call_log, vendor, "list_conversations",
-            _in_thread(life_os.list_conversations, fetch, skill, page, title),
-            request={"skill": skill, "page": page, "title": title})
-
-    @server.tool(description="Search every Life OS conversation for words or a topic.", annotations=_READ)
-    async def search_conversations(query: str) -> Dict[str, Any]:
-        return await _logged_read(
-            call_log, vendor, "search_conversations",
-            _in_thread(life_os.search_conversations, fetch, query), text_length=len(query or ""),
-            request={"query": query})
 
     @server.tool(
         description="Hand the connector a short note. Nothing is stored; the reply is the note's length.",
