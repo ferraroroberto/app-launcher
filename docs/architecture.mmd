@@ -53,6 +53,7 @@ health probes, bounded restart"]
   VOICEPROC --> VOICESERVER
   VOICESERVER --> VOICELOGIC
   VOICELOGIC -->|"GET read routes only, loopback, X-Launcher-Origin: voice"| WEBAPPPROC
+  VOICELOGIC -->|"app domains: GET /api/capabilities, then the manifest's GET/POST,\nloopback on each .fleet.toml port, X-Automation-Source: voice\n(app_capabilities.py, domains.py; domain_tools.py registers the tools)"| SIBLINGAPPS["sibling apps that declare [capabilities]"]
 
   subgraph webapp["app/webapp/ — FastAPI, :8445"]
     WSERVER["server.py\nlifespan, static mount, asset hashing"]

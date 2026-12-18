@@ -22,6 +22,9 @@ PACKAGES = (ROOT / "src" / "voice_connector", ROOT / "app" / "webapp" / "voice_c
 # The connector reaches the webapp over HTTP (src/voice_connector/launcher.py),
 # never by importing its routers or the session-host client.
 FORBIDDEN_PREFIXES = ("app.webapp.routers", "app.webapp.main", "src.clients.session")
+# The sibling-app client names other apps' routes (their manifests and
+# capability paths), never the launcher's, so the launcher list does not apply.
+APP_ROUTE_MODULES = ("app_capabilities.py",)
 
 
 def _imports(path: Path):
@@ -60,6 +63,7 @@ def test_connector_names_only_listed_routes():
         (path.relative_to(ROOT), literal)
         for package in PACKAGES
         for path in package.glob("*.py")
+        if path.name not in APP_ROUTE_MODULES
         for literal in _route_literals(path)
     ]
     assert literals

@@ -1,6 +1,8 @@
 """What Settings › Security › Voice connector shows, switches and edits.
 
-The switches are the ``enabled`` flag and the per-vendor flags of the
+The switches are the ``enabled`` flag, the per-vendor flags and the
+per-app-domain flags (``domains``, one per app that publishes a capability
+manifest, :mod:`.app_capabilities`) of the
 ``voice_connector`` block in ``config/webapp_config.json``; the setup fields
 (:data:`FIELDS`) are the block's other keys. The tray follows that block
 (``app/tray/voice_connector.py``), so a switch or an edit is a config write,
@@ -17,11 +19,12 @@ import logging
 import socket
 import time
 from pathlib import Path
-from typing import Any, Callable, Dict, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 import yaml
 
 from src.voice_connector import config as vc_config
+from src.voice_connector.app_capabilities import Domain, discover_fleet
 from src.voice_connector.call_log import CallLog, summary
 from src.voice_connector.config import VENDORS, VoiceConnectorConfig, parse
 
@@ -32,6 +35,8 @@ TUNNEL_CONFIG = PROJECT_ROOT / "webapp" / "cloudflared.yml"
 
 VENDOR_LABELS = {"claude": "Claude", "grok": "Grok", "chatgpt": "ChatGPT", "gemini": "Gemini"}
 MASTER = "master"
+#: A domain switch's target is this prefix and the domain name: ``domain:home``.
+DOMAIN_PREFIX = "domain:"
 #: Calls shown under the switches.
 RECENT_CALLS = 20
 #: How long a master switch waits for the listener to follow: the tray reads
@@ -105,9 +110,11 @@ def describe(
     call_log: Optional[CallLog] = None,
     probe: Callable[[Optional[int]], Optional[bool]] = listening,
     host: Callable[[Optional[int]], Optional[str]] = public_host,
+    discover: Callable[[], List[Domain]] = discover_fleet,
 ) -> Dict[str, Any]:
     """The sheet's whole state, for ``GET /api/voice-connector``."""
     cfg = parse(block)
+    declared = discover()
     hostname = host(cfg.port)
     up = probe(cfg.port)
     log = call_log or CallLog(retention_days=cfg.log_retention_days)
@@ -124,6 +131,11 @@ def describe(
                 "url": f"https://{hostname}/{vendor}/mcp" if hostname else None,
             }
             for vendor in VENDORS
+        ],
+        # Every app that publishes a manifest, and whether voice may reach it.
+        "domains": [
+            {"id": d.name, "summary": d.summary, "app": d.repo, "on": d.name in cfg.domains}
+            for d in declared
         ],
         # The text of each exchange stays in the file on this PC.
         "calls": [summary(c) for c in calls] if calls is not None else None,
@@ -146,6 +158,13 @@ def switched(block: Any, target: str, on: bool) -> Dict[str, Any]:
     patched = dict(block) if isinstance(block, dict) else {}
     if target == MASTER:
         patched["enabled"] = on
+        return patched
+    if target.startswith(DOMAIN_PREFIX):
+        name = target[len(DOMAIN_PREFIX):]
+        if not vc_config.DOMAIN_NAME.match(name):
+            raise SwitchError(404, f"no voice connector switch {target!r}")
+        domains = patched.get("domains")
+        patched["domains"] = {**(domains if isinstance(domains, dict) else {}), name: on}
         return patched
     if target not in VENDORS:
         raise SwitchError(404, f"no voice connector switch {target!r}")
@@ -219,7 +238,7 @@ def apply(
     wait: Optional[Callable[[Dict[str, Any]], bool]] = None,
 ) -> Dict[str, Any]:
     """Move one switch, save it, and for the master switch wait for the
-    listener to follow. ``confirmed`` is ``None`` for a vendor switch: the
+    listener to follow. ``confirmed`` is ``None`` for a vendor or domain switch: the
     connector restarts on its own beat and the sheet's next read shows it."""
     patched = switched(block, target, on)
     save(patched)

@@ -381,6 +381,9 @@ _VOICE_CONNECTOR = {
     "vendors": [{"id": vid, "label": label, "on": vid in ("claude", "grok"),
                  "url": f"https://voice.example.com/{vid}/mcp"}
                 for vid, label in (("claude", "Claude"), ("grok", "Grok"), ("chatgpt", "ChatGPT"), ("gemini", "Gemini"))],
+    "domains": [{"id": "home", "summary": "Home devices: a demo plug and the demo alarm.", "app": "demo-home",
+                 "on": True},
+                {"id": "tasks", "summary": "The demo task list.", "app": "demo-tasks", "on": False}],
     "calls": [{"time": STAMP, "vendor": "claude", "tool": "read_output", "verdict": "ok", "duration_ms": 84.0,
                "text_length": 0, "session": "1a2b3c4d"},
               {"time": STAMP, "vendor": "grok", "tool": "list_sessions", "verdict": "ok", "duration_ms": 41.0,

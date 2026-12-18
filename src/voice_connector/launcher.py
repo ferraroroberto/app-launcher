@@ -115,7 +115,8 @@ def is_write_route(path: str) -> bool:
     return any(pattern.match(path) for pattern in WRITE_ROUTES)
 
 
-def _detail(resp: requests.Response) -> str:
+def error_detail(resp: requests.Response) -> str:
+    """An error answer's ``detail``, or ``""`` when the body carries none."""
     try:
         body = resp.json()
         return str(body.get("detail") or "") if isinstance(body, dict) else ""
@@ -166,7 +167,7 @@ class LauncherClient:
             raise LauncherUnreachable(str(exc)) from exc
         if resp.status_code >= 400:
             logger.info(f"ℹ️ voice connector: launcher answered {resp.status_code} for {path}")
-            raise LauncherError(resp.status_code, _detail(resp) or f"HTTP {resp.status_code}")
+            raise LauncherError(resp.status_code, error_detail(resp) or f"HTTP {resp.status_code}")
         try:
             body = resp.json()
         except ValueError as exc:
@@ -196,7 +197,7 @@ class LauncherClient:
             raise WriteOutcomeUnknown(str(exc)) from exc
         if resp.status_code >= 400:
             logger.info(f"ℹ️ voice connector: launcher answered {resp.status_code} for {path}")
-            raise LauncherError(resp.status_code, _detail(resp) or f"HTTP {resp.status_code}")
+            raise LauncherError(resp.status_code, error_detail(resp) or f"HTTP {resp.status_code}")
         try:
             answer = resp.json()
         except ValueError:

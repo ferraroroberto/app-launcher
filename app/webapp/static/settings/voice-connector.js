@@ -1,6 +1,6 @@
 /* Settings › Security › Voice connector: the master switch, the armed
- * window, one switch and URL per assistant, the setup fields and the last
- * 20 calls.
+ * window, one switch and URL per assistant, one switch per app that publishes
+ * voice actions, the setup fields and the last 20 calls.
  *
  * GET /api/voice-connector reads the switches from the config, whether the
  * connector is listening from its port, each assistant's URL from the
@@ -119,6 +119,47 @@ function vendorRow(v) {
   return li;
 }
 
+function domainRow(d) {
+  const li = document.createElement('li');
+  li.className = 'tunnel-row';
+  li.dataset.domain = d.id;
+  const main = document.createElement('div');
+  main.className = 'tunnel-row-main';
+  const title = document.createElement('div');
+  title.className = 'tunnel-row-title';
+  const name = document.createElement('strong');
+  name.textContent = d.id;
+  title.appendChild(name);
+  main.appendChild(title);
+  main.appendChild(line('muted small', d.summary + ' (' + d.app + ')'));
+  li.appendChild(main);
+  const actions = document.createElement('div');
+  actions.className = 'tunnel-row-actions';
+  const sw = switchEl(d.on, {
+    label: d.id,
+    onToggle: function (next) { send('domain:' + d.id, next, d.id); },
+  });
+  sw.dataset.track = 'voice-connector.domain';
+  actions.appendChild(sw);
+  li.appendChild(actions);
+  return li;
+}
+
+function renderDomains(s) {
+  const list = byId('voiceConnectorDomains');
+  if (!list) return;
+  list.innerHTML = '';
+  const found = s.domains || [];
+  if (!found.length) {
+    const empty = document.createElement('li');
+    empty.className = 'tunnel-row';
+    empty.appendChild(line('muted small', 'No app publishes voice actions yet.'));
+    list.appendChild(empty);
+    return;
+  }
+  found.forEach(function (d) { list.appendChild(domainRow(d)); });
+}
+
 // "11 h 40 min", "5 min", "under a minute".
 function leftWords(seconds) {
   const minutes = Math.floor(seconds / 60);
@@ -223,6 +264,7 @@ function render(s) {
     vendors.innerHTML = '';
     s.vendors.forEach(function (v) { vendors.appendChild(vendorRow(v)); });
   }
+  renderDomains(s);
   renderCalls(s);
   const status = byId('voiceConnectorStatus');
   if (status) {
