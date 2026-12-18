@@ -54,6 +54,21 @@ def test_the_sender_tag_comes_first(launcher):
     assert answer["delivery"] == "delivered"
 
 
+def test_a_send_asks_the_launcher_to_wait_for_a_booting_session(launcher):
+    launcher.answers["input"] = (200, {"reason": "ok", "turn_started": True})
+    steering.send_message(launcher.get, launcher.post, "grok", "lane", "start on the task")
+    (body,) = _input_writes(launcher)
+    assert body["await_ready"] is True and body["submit"] is True
+
+
+def test_a_turn_that_never_started_is_spoken_as_in_the_box(launcher):
+    launcher.answers["input"] = (200, {"reason": "not_started", "composer_dirty": True})
+    answer = steering.send_message(launcher.get, launcher.post, "grok", "lane", "start on the task")
+    assert answer["delivery"] == "unconfirmed" and answer["verdict"] == "not_started"
+    assert "input box" in answer["message"] and "did not start" in answer["message"]
+    assert len(_input_writes(launcher)) == 1
+
+
 @pytest.mark.parametrize("status, body, delivery", [
     (200, {"reason": "ok"}, "delivered"),
     (202, {"reason": "deferred"}, "queued"),

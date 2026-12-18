@@ -4,7 +4,9 @@
 Each wraps one launcher route (``/api/claude-code/sessions/{sid}/input``,
 ``/stop``, ``/rename``, ``/model``). A send is made once: whatever its
 verdict, it is reported and never resent, because a resent steer can run a
-shipping command twice.
+shipping command twice. The one exception is the launcher's own bare Enter for
+a submit a booting session dropped: the send asks for it (``await_ready``) and
+the launcher never retypes the text.
 """
 
 from __future__ import annotations
@@ -31,6 +33,9 @@ DELIVERED = "delivered"
 QUEUED = "queued"
 UNCONFIRMED = "unconfirmed"
 FAILED = "failed"
+#: The input route's reason when the text is in the box and no turn began
+#: (app/webapp/session_delivery.py); the call log keeps it as the verdict.
+NOT_STARTED = "not_started"
 
 #: Keys a send hands its tool for the wait on the reply; the tool takes them
 #: out before anything is spoken or logged.
@@ -93,7 +98,7 @@ def send_message(fetch: Fetch, post: Post, vendor: str, session: str, text: str)
         wait_from = None
     try:
         status, body = write(post, f"{SESSIONS}/{target.session_id}/input",
-                             {"data": tagged(vendor, message), "submit": True})
+                             {"data": tagged(vendor, message), "submit": True, "await_ready": True})
     except LauncherError as exc:
         if exc.status == 404:
             raise VoiceToolError(SESSION_ENDED) from exc
@@ -112,7 +117,12 @@ def send_message(fetch: Fetch, post: Post, vendor: str, session: str, text: str)
         QUEUED: f"{target.name} is busy, so the message is waiting and goes in when its turn ends.",
         UNCONFIRMED: f"Sent to {target.name}, but nothing confirmed it arrived. Read its output before sending again.",
     }
-    return {**answer, "delivery": delivery, "verdict": delivery, "message": words[delivery],
+    verdict = delivery
+    if body.get("reason") == NOT_STARTED:
+        verdict = NOT_STARTED
+        words[UNCONFIRMED] = (f"The message is in {target.name}'s input box but it did not start working on it, "
+                              "even after a second Enter. Do not send it again: look at the session or press Enter there.")
+    return {**answer, "delivery": delivery, "verdict": verdict, "message": words[delivery],
             TARGET: target, WAIT_FROM: wait_from}
 
 

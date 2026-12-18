@@ -421,7 +421,7 @@ async def _kill_and_raise(port: int, sid: str, exc: Exception) -> None:
     raise HTTPException(status_code=getattr(exc, "status", 502), detail=str(exc))
 
 
-# An agy lane prints its Remote Control card ~5 s after spawn, and a line typed
+# A lane prints its Remote Control card ~5 s after spawn, and a line typed
 # before it is swallowed by the handshake. Past the cap the card is not coming
 # (signed out, Remote Control off), so the line is typed anyway.
 AGY_CARD_CAP_S = 20.0
@@ -436,18 +436,18 @@ LAUNCH_CONFIRM_POLL_S = 0.5
 LAUNCH_LINE_DROPPED = "launch line not taken by the agent after one retry; lane stopped"
 
 
-async def _await_agy_card(sid: str) -> None:
-    """Block until the agy lane has printed its Remote Control card, or the cap."""
+async def _await_remote_card(sid: str, agent: str) -> None:
+    """Block until the ``agent`` lane has printed its Remote Control card, or the cap."""
     transcript = audit.transcript_path(sid)
     deadline = time.monotonic() + AGY_CARD_CAP_S
     # request-budget-exempt: a bounded wait (at most AGY_CARD_CAP_S) inside one dispatch request, never a background loop.
     while time.monotonic() < deadline:
-        if await run_on(SESSION_HOST, provider_web_url, "antigravity", transcript):
+        if await run_on(SESSION_HOST, provider_web_url, agent, transcript):
             return
         await asyncio.sleep(DISPATCH_POLL_S)
     logger.warning(
-        "⚠️ agy lane %s printed no Remote Control card within %.0fs — typing anyway",
-        sid[:8], AGY_CARD_CAP_S,
+        "⚠️ %s lane %s printed no Remote Control card within %.0fs — typing anyway",
+        agent, sid[:8], AGY_CARD_CAP_S,
     )
 
 
@@ -496,7 +496,7 @@ async def type_launch_line(port: int, sid: str, agent: str, command: str) -> Non
         return
     try:
         await _await_dispatch_ready(port, sid)
-        await _await_agy_card(sid)
+        await _await_remote_card(sid, "antigravity")
         await _await_pty_quiescent(port, sid)
         if await _send_launch_line(port, sid, command):
             return

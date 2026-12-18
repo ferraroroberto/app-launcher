@@ -37,6 +37,7 @@ from starlette.websockets import WebSocketDisconnect
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import InvalidHandshake
 
+from app.webapp import session_delivery
 from app.webapp.hot_poll import BuildSteps, hot_poll
 from app.webapp.route_pools import OUTBOUND, SESSION_HOST, run_on
 from app.webapp.routers import life_os_conversations, voice_ocr_tts
@@ -547,6 +548,12 @@ async def session_input(sid: str, request: Request, response: Response) -> Dict[
     compose Send by hand. Blank ``data`` with ``submit`` false is still a
     400 — there would be nothing to do.
 
+    ``"await_ready": true`` (the voice connector's sends) first waits for a
+    session still booting, then watches the turn start and repeats a dropped
+    submit once, bare (:mod:`app.webapp.session_delivery`); a turn that never
+    started with the text still in the composer answers ``reason:
+    "not_started"``.
+
     ``{"ok": true}`` means the write (and, if requested, the submit) were
     actually accepted by a live session — the session-host reports a dead/
     exited session as a 409 instead of unconditionally claiming delivery,
@@ -584,24 +591,19 @@ async def session_input(sid: str, request: Request, response: Response) -> Dict[
     ``docs/board.md``.
     """
     cfg: WebappConfig = request.app.state.webapp_config
-    text, submit = _input_payload(await maybe_json(request))
+    payload = await maybe_json(request)
+    text, submit = _input_payload(payload)
     try:
-        result = await run_on(SESSION_HOST,
-            session_client.send_input, cfg.session_host_port, sid, text, submit
-        )
+        if payload.get("await_ready") is True and text and submit:
+            result = await session_delivery.send_when_ready(cfg.session_host_port, sid, text)
+        else:
+            result = await run_on(SESSION_HOST,
+                session_client.send_input, cfg.session_host_port, sid, text, submit
+            )
     except session_client.SessionHostError as exc:
         raise await _input_refused(cfg, sid, exc, text, submit)
     verdict = result if isinstance(result, dict) else {}
-    # Audit the verdict, not just the byte count: the three stalled
-    # sessions' logs recorded `bytes=6637 submit=True` for steers that were
-    # never submitted, which made the incident invisible in hindsight.
-    await audit_off_loop(
-        audit.session_log, sid, "input", bytes=len(text), submit=submit,
-        reason=verdict.get("reason"),
-        submit_confirmed=verdict.get("submit_confirmed"),
-        preview=text[:120] or None,
-        origin=usage_origin.declared(request.headers),
-    )
+    await _audit_input(request, sid, text, submit, verdict)
     if verdict.get("reason") == session_client.INPUT_DEFERRED:
         # Mirror the session-host's 202: accepted, submit still in
         # flight with the watcher — not the completed delivery a 200 implies.
@@ -647,6 +649,21 @@ async def session_discard_pending_input(
     if body.get("reason") == "discarding":
         response.status_code = 202
     return {"ok": True, **body}
+
+
+async def _audit_input(
+    request: Request, sid: str, text: str, submit: bool, verdict: Dict[str, Any],
+) -> None:
+    """Audit the verdict, not just the byte count: the three stalled
+    sessions' logs recorded `bytes=6637 submit=True` for steers that were
+    never submitted, which made the incident invisible in hindsight."""
+    await audit_off_loop(
+        audit.session_log, sid, "input", bytes=len(text), submit=submit,
+        reason=verdict.get("reason"),
+        submit_confirmed=verdict.get("submit_confirmed"),
+        preview=text[:120] or None,
+        origin=usage_origin.declared(request.headers),
+    )
 
 
 def _input_payload(body: Dict[str, Any]) -> Tuple[str, bool]:
