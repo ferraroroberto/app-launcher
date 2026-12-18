@@ -15,7 +15,11 @@ from src.voice_connector.call_log import CallLog
 from src.voice_connector.config import VENDORS, parse
 from tests import _access_tokens as fake
 from tests._voice_launcher import CHIEF_SID, FakeLauncher, card, row
-from tests.api.voice_connector.test_voice_connector_mcp import _message, _open_session, _rpc
+from tests.api.voice_connector.test_voice_connector_mcp import (
+    _message,
+    _open_session,
+    _rpc,
+)
 
 NOTE = "chief means the fleet's chief session, not a chat bot"
 
