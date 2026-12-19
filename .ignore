@@ -97,6 +97,7 @@
 /setup.bat
 /src/build_info.py
 /src/compression.py
+/src/fleet_paths.py
 /src/fleet_root.py
 /src/google_connection_routes.py
 /src/google_oauth
@@ -108,9 +109,11 @@
 /src/installer_migrate.py
 /src/login_alert.py
 /src/login_lockout.py
+/src/no_window.py
 /src/notify
 /src/password.py
 /src/ports_scan.py
+/src/remote_bind.py
 /src/request_timing.py
 /src/runtime_data.py
 /src/schema_routes.py
