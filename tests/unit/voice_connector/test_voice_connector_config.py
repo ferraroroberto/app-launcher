@@ -70,10 +70,10 @@ def test_settings_save_keeps_the_block(tmp_path):
 
 def test_reply_timeout_and_retention_default_and_stay_in_bounds():
     cfg = parse(COMPLETE)
-    assert (cfg.reply_timeout_s, cfg.log_retention_days) == (50, 30)
-    assert parse({**COMPLETE, "reply_timeout_s": 1000, "log_retention_days": 0}).reply_timeout_s == 240
+    assert (cfg.reply_timeout_s, cfg.log_retention_days) == (40, 30)
+    assert parse({**COMPLETE, "reply_timeout_s": 1000, "log_retention_days": 0}).reply_timeout_s == 40
     assert parse({**COMPLETE, "log_retention_days": 0}).log_retention_days == 1
-    assert parse({**COMPLETE, "reply_timeout_s": "90"}).reply_timeout_s == 50
+    assert parse({**COMPLETE, "reply_timeout_s": "90"}).reply_timeout_s == 40
 
 
 def test_intermediate_steps_are_on_unless_switched_off():

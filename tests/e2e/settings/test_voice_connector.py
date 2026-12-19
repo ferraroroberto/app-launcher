@@ -35,7 +35,7 @@ def _json(route, body: dict) -> None:
 # Fictional setup values.
 _SETTINGS = {"port": 8454, "access_team_domain": "example.cloudflareaccess.com",
                  "access_audience": "example-audience-tag", "owner_email": "owner@example.com",
-                 "reply_timeout_s": 50, "log_retention_days": 30}
+                 "reply_timeout_s": 40, "log_retention_days": 30}
 
 
 def _state(enabled: bool, grok: bool) -> dict:
@@ -49,7 +49,7 @@ def _state(enabled: bool, grok: bool) -> dict:
                    "verdict": "ok", "duration_ms": 80.0, "text_length": 0, "session": "1a2b3c4d"}],
         "calls_readable": True,
         "settings": dict(_SETTINGS),
-        "limits": {"port": {"min": 1024, "max": 65535}, "reply_timeout_s": {"min": 5, "max": 240},
+        "limits": {"port": {"min": 1024, "max": 65535}, "reply_timeout_s": {"min": 5, "max": 40},
                    "log_retention_days": {"min": 1, "max": 365}},
     }
 
@@ -161,13 +161,13 @@ def _check_setup(page: Page, sheet, posts: list) -> None:
     expect(sheet.locator("#voiceConnectorPort")).to_have_value("8454")
     expect(sheet.locator("#voiceConnectorCallsHint")).to_contain_text("for 30 days")
     timeout = sheet.locator("#voiceConnectorReplyTimeout")
-    expect(timeout).to_have_value("50")
-    expect(timeout).to_have_attribute("max", "240")
-    timeout.fill("120")
+    expect(timeout).to_have_value("40")
+    expect(timeout).to_have_attribute("max", "40")
+    timeout.fill("30")
     timeout.press("Tab")
     expect(page.locator("#toast")).to_contain_text("Wait for a reply (seconds) saved.")
-    assert posts[5:] == [{"key": "reply_timeout_s", "value": 120}]
-    expect(timeout).to_have_value("120")
+    assert posts[5:] == [{"key": "reply_timeout_s", "value": 30}]
+    expect(timeout).to_have_value("30")
 
 
 

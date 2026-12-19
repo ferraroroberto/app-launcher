@@ -66,6 +66,7 @@ from src.voice_connector.app_capabilities import DomainSource, discover_fleet
 from src.voice_connector.call_log import NONE, CallLog
 from src.voice_connector.config import (
     REPLY_TIMEOUT_DEFAULT_S,
+    STEP_SLICE_S,
     VENDORS,
     VoiceConnectorConfig,
 )
@@ -297,8 +298,8 @@ def _in_thread(fn: Callable[..., Dict[str, Any]], *args: Any) -> Callable[[], Aw
 _READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 # Added to wait_for_reply's description when the owner switched steps on, so
 # the assistant knows a timed-out wait is progress to speak and to call again.
-_STEPS_NOTE = ("; steps lists what it did meanwhile, and if it is still working at the timeout, message says "
-               "for how long and its latest steps: speak that and call wait_for_reply again, until it finishes")
+_STEPS_NOTE = ("; steps lists every step since the last update, and if it is still working, message says "
+               "for how long and what it did: speak that and call wait_for_reply again, until it finishes")
 
 
 def _register_conversation_reads(server: MCPServer, call_log: CallLog, vendor: str, fetch: Fetch) -> None:
@@ -338,7 +339,7 @@ def _register_conversation_reads(server: MCPServer, call_log: CallLog, vendor: s
 
 
 def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, fetch: Fetch,
-                            reply_timeout_s: float, show_steps: bool) -> None:
+                            reply_timeout_s: float, show_steps: bool, resume: reading.ResumePoints) -> None:
     """The read tools over running sessions: the list, a reply, a wait for
     one, what waits on the owner and the chief's plan."""
 
@@ -357,13 +358,15 @@ def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, f
 
     @server.tool(description=(f"Wait for a session to finish its turn, then give what it wrote; without "
                               f"timeout_s it waits the owner's set time ({int(reply_timeout_s)} s)"
+                              + (f", or {STEP_SLICE_S} s while it works" if show_steps else "")
                               + (_STEPS_NOTE if show_steps else "") + "."),
                  annotations=_READ)
     async def wait_for_reply(session: str, ctx: Context, timeout_s: Optional[float] = None) -> Dict[str, Any]:
         async def body() -> Dict[str, Any]:
             return await reading.wait_for_reply(fetch, session, timeout_s, default_s=reply_timeout_s,
                                                 steps=show_steps, caller_gone=caller_gone(ctx),
-                                                on_step=step_reporter(ctx, vendor, "wait_for_reply"))
+                                                on_step=step_reporter(ctx, vendor, "wait_for_reply"),
+                                                resume=resume)
         return await _logged_read(call_log, vendor, "wait_for_reply", body,
                                   request={"session": session, "timeout_s": timeout_s})
 
@@ -440,6 +443,7 @@ def build_vendor_server(
                        rate=rate or RateLimit(), armed_path=armed_path, reply_timeout_s=reply_timeout_s,
                        show_steps=show_steps, domains=domains,
                        batching_on=batching_on or batching.enabled, memory_path=memory_path)
+    resume = ctx.resume
     domain_tools.register_domain_tools(server, ctx, _logged_read)
     register_session_writes(server, ctx)
     register_steer_writes(server, ctx)
@@ -466,7 +470,7 @@ def build_vendor_server(
             return tools.status_reply(vendor, version, armed.seconds_left(armed_path))
         return await _logged_read(call_log, vendor, "status", lambda: anyio.to_thread.run_sync(body))
 
-    _register_session_reads(server, call_log, vendor, fetch, reply_timeout_s, show_steps)
+    _register_session_reads(server, call_log, vendor, fetch, reply_timeout_s, show_steps, resume)
     if notice_queue is not None:
         _register_updates(server, call_log, vendor, notice_queue)
 

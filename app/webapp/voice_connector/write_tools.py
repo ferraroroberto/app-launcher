@@ -18,12 +18,15 @@ away, so the owner can always reach it, armed or not.
 
 Each call is one line in the call log with its action, verdict, arguments and
 answer. A delivered ``send_message`` then waits for the session's reply, up
-to the reply timeout setting, and answers with it.
+to the reply timeout setting, and answers with it. The whole call, the
+launcher's wait for a booting session included, stays inside
+:data:`~src.voice_connector.config.CALL_BUDGET_S`.
 """
 
 from __future__ import annotations
 
 import logging
+import threading
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -49,7 +52,7 @@ from src.voice_connector import (
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.app_capabilities import DomainSource
 from src.voice_connector.call_log import CallLog
-from src.voice_connector.config import REPLY_TIMEOUT_DEFAULT_S
+from src.voice_connector.config import CALL_BUDGET_S, REPLY_TIMEOUT_DEFAULT_S
 from src.voice_connector.guards import SLOW_DOWN, RateLimit, ReadBack, Refused
 from src.voice_connector.launcher import Fetch, Post
 
@@ -57,6 +60,9 @@ logger = logging.getLogger(__name__)
 
 _WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 _HELD = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False)
+#: What a send keeps of the call budget for one poll of the reply after its
+#: write, so even a send that waited long on a booting session answers in time.
+_WAIT_FLOOR_S = 2.0
 
 
 class _Blocked(VoiceToolError):
@@ -88,6 +94,11 @@ class WriteContext:
     batching_on: Callable[[], bool] = batching.enabled
     # The owner's standing notes file; ``None`` is the live one.
     memory_path: Optional[Path] = None
+    # Where the next wait on a session picks up; shared with wait_for_reply.
+    resume: reading.ResumePoints = field(default_factory=reading.ResumePoints)
+    # The clock and sleep the send's reply wait runs on (tests pass fakes).
+    clock: Callable[[], float] = time.monotonic
+    sleep: Callable[[float], Awaitable[None]] = anyio.sleep
 
     def gate(self) -> None:
         if armed.seconds_left(self.armed_path) <= 0:
@@ -137,18 +148,33 @@ def step_reporter(mcp_ctx: Context, vendor: str, tool: str) -> Optional[reading.
     return push
 
 
+async def _run_body(run: Callable[[], Dict[str, Any]], answer_by: Optional[float],
+                    overdue: Optional[Callable[[], Dict[str, Any]]]) -> Dict[str, Any]:
+    """``run`` off the event loop; past ``answer_by`` seconds the call answers
+    ``overdue()`` and the thread is left to finish on its own."""
+    if answer_by is None or overdue is None:
+        return await anyio.to_thread.run_sync(run)
+    with anyio.move_on_after(answer_by):
+        return await anyio.to_thread.run_sync(run, abandon_on_cancel=True)
+    return overdue()
+
+
 async def logged_write(
     ctx: WriteContext, tool: str, body: Callable[[], Dict[str, Any]], *, text_length: int = 0,
     request: Optional[Dict[str, Any]] = None,
     then: Optional[Callable[[Dict[str, Any]], Awaitable[Dict[str, Any]]]] = None,
     gated: bool = True,
+    answer_by: Optional[float] = None,
+    overdue: Optional[Callable[[], Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """Gate one write, run it off the event loop, and log it with its
     arguments (``request``) and its answer. A body's answer may carry
     ``verdict`` and ``action`` for the log; both are taken out of what the
     voice model hears. ``then`` extends a successful answer before it is
     logged, as a send's wait for the reply does. ``gated=False`` skips the
-    armed window and the rate limit, for a write that only takes power away."""
+    armed window and the rate limit, for a write that only takes power away.
+    A body still running after ``answer_by`` seconds is answered by
+    ``overdue()`` instead, and carries on in its thread."""
     started = time.perf_counter()
     verdict, session, action = "error", "", tool
     response: Any = None
@@ -159,7 +185,7 @@ async def logged_write(
         return body()
 
     try:
-        result = dict(await anyio.to_thread.run_sync(run))
+        result = dict(await _run_body(run, answer_by, overdue))
         verdict = str(result.pop("verdict", "") or "ok")
         action = str(result.pop("action", "") or tool)
         session = str(result.get("session") or "")
@@ -270,26 +296,93 @@ def _hold_answer(ctx: WriteContext, tool: str, plan: Dict[str, Any]) -> Dict[str
     return _held(ctx, tool, plan["arguments"], plan["summary"], plan["session"])
 
 
-async def _wait_for_the_reply(ctx: WriteContext, mcp_ctx: Context, result: Dict[str, Any]) -> Dict[str, Any]:
-    """A delivered send waits, up to the reply timeout setting, for the
-    session's reply and answers with it, so the owner need not ask again. A
-    queued or unconfirmed send does not wait: the turn that ends next is not
-    the one answering this message. The send has happened either way, so a
-    failed wait is reported in ``reply``, never as the tool's error."""
+class _LateSend:
+    """Who answers a send that outlived its call: the send's own result when
+    it came in time, else the "still getting ready" answer, decided once."""
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()
+        self._result: Optional[Dict[str, Any]] = None
+        self._answered = False
+
+    def finished(self, result: Dict[str, Any]) -> bool:
+        """Record the send's result; whether the call had already answered without it."""
+        with self._lock:
+            self._result = result
+            return self._answered
+
+    def give_up(self) -> Optional[Dict[str, Any]]:
+        """The send's result if it just came in; otherwise ``None``, and it is late from now."""
+        with self._lock:
+            if self._result is None:
+                self._answered = True
+            return self._result
+
+
+def _log_late_send(ctx: WriteContext, began: float, request: Dict[str, Any], result: Dict[str, Any]) -> None:
+    """The outcome of a send the call answered before it finished: its own
+    call-log line, and where the next wait_for_reply on it starts reading."""
+    target = result.pop(steering.TARGET, None)
+    start = result.pop(steering.WAIT_FROM, None)
+    verdict = str(result.pop("verdict", "") or "ok")
+    if target is not None and result.get("delivery") == steering.DELIVERED:
+        ctx.resume.keep(target.session_id, start, ctx.clock(), if_none=True)
+    logger.info(f"ℹ️ voice connector {ctx.vendor} send_message: finished after its call answered: {verdict}")
+    ctx.call_log.record(vendor=ctx.vendor, tool="send_message", verdict=f"late:{verdict}",
+                        duration_ms=(ctx.clock() - began) * 1000, session=str(result.get("session") or ""),
+                        action="send_message", request=request, response=result)
+
+
+async def _wait_for_the_reply(ctx: WriteContext, mcp_ctx: Context, result: Dict[str, Any],
+                              began: Optional[float] = None) -> Dict[str, Any]:
+    """A delivered send waits, up to the reply timeout setting and what is
+    left of the call budget since ``began``, for the session's reply and
+    answers with it, so the owner need not ask again. A queued or unconfirmed
+    send does not wait: the turn that ends next is not the one answering this
+    message. The send has happened either way, so a failed wait is reported in
+    ``reply``, never as the tool's error."""
     target = result.pop(steering.TARGET, None)
     start = result.pop(steering.WAIT_FROM, None)
     if target is None or result.get("delivery") != steering.DELIVERED:
         return result
+    left = CALL_BUDGET_S - (ctx.clock() - began) if began is not None else CALL_BUDGET_S
     try:
-        reply = await reading.wait_after(ctx.fetch, target, start, ctx.reply_timeout_s,
+        reply = await reading.wait_after(ctx.fetch, target, start, max(0.0, min(ctx.reply_timeout_s, left)),
                                          steps=ctx.show_steps, caller_gone=caller_gone(mcp_ctx),
-                                         on_step=step_reporter(mcp_ctx, ctx.vendor, "send_message"))
+                                         on_step=step_reporter(mcp_ctx, ctx.vendor, "send_message"),
+                                         sleep=ctx.sleep, clock=ctx.clock)
     except VoiceToolError as exc:
         return {**result, "reply": {"message": str(exc)}}
     if reply.get("timed_out"):
+        ctx.resume.keep(target.session_id, reply.get("cursor"), ctx.clock())
         # The send's own message is what the assistant speaks first, so it says what to do next.
         result = {**result, "message": f"{result.get('message', '')} {steering.KEEP_LISTENING}".strip()}
     return {**result, "reply": steering.reply_part(reply, ctx.reply_timeout_s)}
+
+
+async def send_and_wait(ctx: WriteContext, mcp_ctx: Context, session: str, text: str) -> Dict[str, Any]:
+    """``send_message``'s body: the send, then the wait for its reply, inside
+    :data:`CALL_BUDGET_S`. A send still in the launcher's wait for a booting
+    session near the budget's end is answered as still getting ready; it
+    goes in once when the session is, and its own outcome is logged then."""
+    began = ctx.clock()
+    request = {"session": session, "text": text}
+    late = _LateSend()
+
+    def body() -> Dict[str, Any]:
+        result = steering.send_message(ctx.fetch, ctx.post, ctx.vendor, session, text)
+        if late.finished(result):
+            _log_late_send(ctx, began, request, dict(result))
+        return result
+
+    def overdue() -> Dict[str, Any]:
+        return late.give_up() or steering.still_getting_ready(session)
+
+    async def wait(result: Dict[str, Any]) -> Dict[str, Any]:
+        return await _wait_for_the_reply(ctx, mcp_ctx, result, began)
+
+    return await logged_write(ctx, "send_message", body, text_length=len(text or ""), request=request,
+                              then=wait, answer_by=CALL_BUDGET_S - _WAIT_FLOOR_S, overdue=overdue)
 
 
 def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
@@ -302,11 +395,7 @@ def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
                               "again and again until it finishes."),
                  annotations=_WRITE)
     async def send_message(session: str, text: str, mcp_ctx: Context) -> Dict[str, Any]:
-        async def wait(result: Dict[str, Any]) -> Dict[str, Any]:
-            return await _wait_for_the_reply(ctx, mcp_ctx, result)
-        return await logged_write(ctx, "send_message", lambda: steering.send_message(
-            ctx.fetch, ctx.post, ctx.vendor, session, text), text_length=len(text or ""),
-            request={"session": session, "text": text}, then=wait)
+        return await send_and_wait(ctx, mcp_ctx, session, text)
 
     @server.tool(description=("Start a coding session in a project. agent is claude (default), codex, "
                               "antigravity, copilot, pi or grok; model and effort are optional."),
