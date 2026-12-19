@@ -49,7 +49,7 @@ app-launcher/
 ├── src/                        # logic layer (no UI imports); flat modules first, then one subpackage per domain
 │   ├── app_config.py           # log level, webapp embed section
 │   ├── webapp_config.py        # host/port/scan-paths/agent settings/secrets/terminal knobs
-│   ├── webapp_settings/        # webapp_config's parts: values.py (defaults and value sets), loaders.py (how each field is read), migrations.py (legacy keys), chief_timings.py, chief_admission.py
+│   ├── webapp_settings/        # webapp_config's parts: values.py (defaults and value sets), loaders.py (how each field is read), migrations.py (legacy keys), fleet_folders.py (the fleet-folder defaults, through fleet_paths), chief_timings.py, chief_admission.py
 │   ├── agents.py               # coding-agent registry (claude/codex/agy/copilot/pi/grok) + PATH detection
 │   ├── registry.py             # apps registry (load/save/scan) + live claude-code rows
 │   ├── scanner.py              # bat classifier + project-dir discovery
