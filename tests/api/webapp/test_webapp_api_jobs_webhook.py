@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import itertools
 import json
 import tempfile
 import time
@@ -27,6 +28,24 @@ def _stub_path(name: str = "hook.py") -> str:
     p = root / name
     p.write_text("print('ok')\n", encoding="utf-8")
     return str(p)
+
+
+_DELIVERIES = itertools.count(1)
+
+
+def _delivery() -> str:
+    """A fresh GitHub delivery id, as GitHub sends one with every delivery."""
+    return f"delivery-{next(_DELIVERIES)}"
+
+
+def _generic_headers(secret: str, body: bytes, *, nonce: str, sent_at: float) -> dict:
+    ts = str(int(sent_at))
+    signed = f"{ts}.{nonce}.".encode() + body
+    return {
+        "X-Webhook-Timestamp": ts,
+        "X-Webhook-Nonce": nonce,
+        "X-Webhook-Signature": "sha256=" + hmac.new(secret.encode(), signed, hashlib.sha256).hexdigest(),
+    }
 
 
 def _github_sig(secret: str, body: bytes) -> str:
@@ -172,7 +191,7 @@ class TestGithubHook:
             f"/api/jobs/{job['id']}/hook",
             content=body,
             headers={
-                "X-Hub-Signature-256": _github_sig("s3cr3t", body),
+                "X-GitHub-Delivery": _delivery(), "X-Hub-Signature-256": _github_sig("s3cr3t", body),
                 "X-GitHub-Event": "push",
                 "Content-Type": "application/json",
             },
@@ -199,7 +218,7 @@ class TestGithubHook:
         resp = client.post(
             f"/api/jobs/{job['id']}/hook",
             content=body,
-            headers={"X-Hub-Signature-256": _github_sig("wrong-secret", body)},
+            headers={"X-GitHub-Delivery": _delivery(), "X-Hub-Signature-256": _github_sig("wrong-secret", body)},
         )
         assert resp.status_code == 401
         assert _run_count(client, job["id"]) == 0
@@ -221,7 +240,7 @@ class TestGithubHook:
             f"/api/jobs/{job['id']}/hook",
             content=body,
             headers={
-                "X-Hub-Signature-256": _github_sig("s3cr3t", body),
+                "X-GitHub-Delivery": _delivery(), "X-Hub-Signature-256": _github_sig("s3cr3t", body),
                 "X-GitHub-Event": "issues",
             },
         )
@@ -238,7 +257,7 @@ class TestGithubHook:
             f"/api/jobs/{job['id']}/hook",
             content=body,
             headers={
-                "X-Hub-Signature-256": _github_sig("s3cr3t", body),
+                "X-GitHub-Delivery": _delivery(), "X-Hub-Signature-256": _github_sig("s3cr3t", body),
                 "X-GitHub-Event": "push",
             },
         )
@@ -275,7 +294,7 @@ class TestGithubHook:
         resp = client.post(
             f"/api/jobs/{job['id']}/hook",
             content=body,
-            headers={"X-Hub-Signature-256": _github_sig("s3cr3t", body)},
+            headers={"X-GitHub-Delivery": _delivery(), "X-Hub-Signature-256": _github_sig("s3cr3t", body)},
         )
         assert resp.status_code == 400
         assert _run_count(client, job["id"]) == 0
@@ -318,26 +337,85 @@ class TestStripeHook:
 
 
 class TestGenericHook:
-    def test_matching_token_fires(self, webapp_client, mocked_jobs_side_effects):
+    def test_signed_fresh_delivery_fires(self, webapp_client, mocked_jobs_side_effects):
         client, _, _ = webapp_client
         job = _seed_generic_job(client)
         resp = client.post(
             f"/api/jobs/{job['id']}/hook",
             content=b"{}",
-            headers={"X-Webhook-Token": "tok123"},
+            headers=_generic_headers("tok123", b"{}", nonce="n1", sent_at=time.time()),
         )
         assert resp.status_code == 200
         assert _run_count(client, job["id"]) == 1
 
-    def test_mismatched_token_401(self, webapp_client, mocked_jobs_side_effects):
+    def test_bare_token_is_no_longer_accepted(self, webapp_client, mocked_jobs_side_effects):
+        client, _, _ = webapp_client
+        job = _seed_generic_job(client)
+        resp = client.post(
+            f"/api/jobs/{job['id']}/hook", content=b"{}", headers={"X-Webhook-Token": "tok123"}
+        )
+        assert resp.status_code == 401
+        assert _run_count(client, job["id"]) == 0
+
+    def test_wrong_secret_401(self, webapp_client, mocked_jobs_side_effects):
         client, _, _ = webapp_client
         job = _seed_generic_job(client)
         resp = client.post(
             f"/api/jobs/{job['id']}/hook",
             content=b"{}",
-            headers={"X-Webhook-Token": "wrong"},
+            headers=_generic_headers("wrong", b"{}", nonce="n1", sent_at=time.time()),
         )
         assert resp.status_code == 401
+        assert _run_count(client, job["id"]) == 0
+
+    def test_repeated_delivery_refused_as_replayed(self, webapp_client, mocked_jobs_side_effects):
+        client, _, _ = webapp_client
+        job = _seed_generic_job(client)
+        headers = _generic_headers("tok123", b"{}", nonce="n1", sent_at=time.time())
+        assert client.post(f"/api/jobs/{job['id']}/hook", content=b"{}", headers=headers).status_code == 200
+        again = client.post(f"/api/jobs/{job['id']}/hook", content=b"{}", headers=headers)
+        assert again.status_code == 409
+        assert again.json()["detail"] == "refused: replayed"
+        assert _run_count(client, job["id"]) == 1
+
+    def test_stale_delivery_refused_as_stale(self, webapp_client, mocked_jobs_side_effects):
+        client, _, _ = webapp_client
+        job = _seed_generic_job(client)
+        headers = _generic_headers("tok123", b"{}", nonce="n2", sent_at=time.time() - 3600)
+        resp = client.post(f"/api/jobs/{job['id']}/hook", content=b"{}", headers=headers)
+        assert resp.status_code == 400
+        assert resp.json()["detail"] == "refused: stale"
+        assert _run_count(client, job["id"]) == 0
+
+
+class TestGithubReplay:
+    def test_replayed_delivery_refused_and_a_fresh_one_runs(self, webapp_client, mocked_jobs_side_effects):
+        client, _, _ = webapp_client
+        job = _seed_github_job(client)
+        body = json.dumps({"repository": {"full_name": "a/b"}, "ref": "refs/heads/main"}).encode()
+        headers = {"X-Hub-Signature-256": _github_sig("s3cr3t", body), "X-GitHub-Delivery": "fixed-id"}
+        first = client.post(f"/api/jobs/{job['id']}/hook", content=body, headers=headers)
+        assert first.status_code == 200
+        again = client.post(f"/api/jobs/{job['id']}/hook", content=body, headers=headers)
+        assert again.status_code == 409
+        assert again.json()["detail"] == "refused: replayed"
+        fresh = client.post(
+            f"/api/jobs/{job['id']}/hook", content=body, headers={**headers, "X-GitHub-Delivery": "other-id"}
+        )
+        assert fresh.status_code == 200
+        assert _run_count(client, job["id"]) == 2
+
+    def test_missing_delivery_id_refused(self, webapp_client, mocked_jobs_side_effects):
+        client, _, _ = webapp_client
+        job = _seed_github_job(client)
+        body = json.dumps({"repository": {"full_name": "a/b"}, "ref": "refs/heads/main"}).encode()
+        resp = client.post(
+            f"/api/jobs/{job['id']}/hook",
+            content=body,
+            headers={"X-Hub-Signature-256": _github_sig("s3cr3t", body)},
+        )
+        assert resp.status_code == 400
+        assert resp.json()["detail"] == "refused: no_id"
         assert _run_count(client, job["id"]) == 0
 
 
@@ -354,7 +432,7 @@ class TestSecretResolution:
         resp = client.post(
             f"/api/jobs/{job['id']}/hook",
             content=body,
-            headers={"X-Hub-Signature-256": _github_sig("resolved-secret", body)},
+            headers={"X-GitHub-Delivery": _delivery(), "X-Hub-Signature-256": _github_sig("resolved-secret", body)},
         )
         assert resp.status_code == 200
 
@@ -367,7 +445,7 @@ class TestSecretResolution:
         resp = client.post(
             f"/api/jobs/{job['id']}/hook",
             content=body,
-            headers={"X-Hub-Signature-256": _github_sig("anything", body)},
+            headers={"X-GitHub-Delivery": _delivery(), "X-Hub-Signature-256": _github_sig("anything", body)},
         )
         assert resp.status_code == 401
         assert _run_count(client, job["id"]) == 0
@@ -386,7 +464,7 @@ class TestBearerExemption:
         resp = client.post(
             f"/api/jobs/{job['id']}/hook",
             content=body,
-            headers={"X-Hub-Signature-256": _github_sig("s3cr3t", body)},
+            headers={"X-GitHub-Delivery": _delivery(), "X-Hub-Signature-256": _github_sig("s3cr3t", body)},
             # deliberately no Authorization header / ?token=
         )
         assert resp.status_code == 200
