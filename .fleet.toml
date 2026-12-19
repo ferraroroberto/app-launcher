@@ -901,7 +901,11 @@ time_budget_s         = 1200
 # walk proves the Voice connector sheet shows the master switch, four assistant switches with their addresses and the
 # recent calls, and switches the connector and an assistant. A new surface with its own two routes; the Tunnels test
 # mocks other routes and measures nothing, while this one measures each assistant row against the sheet's width.
-test_budget = 688
+# 2026-12-19: 688 -> 689, one Chromium node for tests/e2e/compose/test_mic_picker.py: one walk proves the dictation
+# mic's hold-to-choose menu (tap = default input, hold = the named microphones, a pick lasts one take, an unplugged pick
+# falls back, one microphone records at once). The other dictation tests stub one input and none lists devices; no
+# existing same-setup test could carry it. It has no WebKit node: the gate's engines have no real inputs to measure.
+test_budget = 689
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
