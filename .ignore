@@ -107,6 +107,7 @@
 /src/installer_declaration.py
 /src/installer_inplace.py
 /src/installer_migrate.py
+/src/local_caller.py
 /src/login_alert.py
 /src/login_lockout.py
 /src/no_window.py

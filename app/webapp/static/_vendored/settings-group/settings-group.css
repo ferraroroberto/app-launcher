@@ -160,6 +160,19 @@ dialog.settings-page::backdrop { background: var(--settings-canvas); }
 .settings-row + .settings-row:has(> .settings-row-icon)::before {
   left: calc(var(--settings-pad, 16px) + var(--icon-title) + 12px);
 }
+/* The card clips its rows to its 20px corners, so a square row's inset focus
+   ring, pressed fill and current tint lose their corners there. The first and
+   last visible rows take the card's radius on their outer corners; a lone row
+   gets all four, a middle row stays square. A `hidden` row is skipped, so the
+   visible edge rows still count. */
+.settings-group > .settings-row:not([hidden]):not(.settings-row:not([hidden]) ~ *) {
+  border-top-left-radius: inherit;
+  border-top-right-radius: inherit;
+}
+.settings-group > .settings-row:not([hidden]):not(:has(~ .settings-row:not([hidden]))) {
+  border-bottom-left-radius: inherit;
+  border-bottom-right-radius: inherit;
+}
 /* A row that opens something, or toggles its switch from anywhere on it. */
 button.settings-row,
 label.settings-row { cursor: pointer; }
