@@ -71,6 +71,12 @@ def _message(response):
     raise AssertionError(f"no JSON-RPC message in {response.text!r}")
 
 
+def _answer(result):
+    """A tool call's object answer: mcp 2.3 nests it under ``result``, mcp 2.4 does not."""
+    structured = result["structuredContent"]
+    return structured["result"] if isinstance(structured.get("result"), dict) else structured
+
+
 def _rpc(client, path, token, method, params=None, *, msg_id=1, session=None):
     body = {"jsonrpc": "2.0", "id": msg_id, "method": method, "params": params or {}}
     return client.post(path, headers=_headers(token, session), json=body)

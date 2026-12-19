@@ -16,6 +16,7 @@ from src.voice_connector.guards import WRITES_PER_MINUTE
 from tests import _access_tokens as fake
 from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, Transcript, row
 from tests.api.voice_connector.test_voice_connector_mcp import (
+    _answer,
     _log_lines,
     _message,
     _open_session,
@@ -112,7 +113,7 @@ def _text(result):
 
 def _result(result):
     assert result.get("isError") is not True, _text(result)
-    return result["structuredContent"]["result"]
+    return _answer(result)
 
 
 def test_the_write_tools_are_listed_as_writes(client, key):
