@@ -98,7 +98,7 @@ What moves is declared in `[install.migrate]` of `.fleet.toml`. All of it is git
 | `webapp\voice-connector-armed.json` | The voice connector's armed window, so a moved copy keeps the time left |
 | `webapp\voice-connector-memory.json` | The voice connector's standing notes, so a moved copy keeps what every voice assistant is told |
 
-Left behind, because the new copy makes its own: `.venv` (a venv cannot be moved), `webapp\js-bundle\`, `webapp\briefs\`, `webapp\last_tunnel_url.txt`, `webapp\restart-baseline.json`, `webapp\bench\` and `webapp\health\` (local reports), the other `*.log` files, `config\*.lock` and `config\*.bak-*`.
+Left behind, because the new copy makes its own: `.venv` (a venv cannot be moved), `webapp\js-bundle\`, `webapp\briefs\`, `webapp\last_tunnel_url.txt`, `webapp\restart-baseline.json`, `webapp\voice-connector-status.json` (the tray rewrites it when it starts; its write-time `voice-connector-status.json.tmp` too), `webapp\bench\` and `webapp\health\` (local reports), the other `*.log` files, `config\*.lock` and `config\*.bak-*`.
 
 Stays where it is, because it lives outside the app folder: the usage, timing and job-index databases and the other runtime data under `C:\sqlite\app-launcher` (or under `FLEET_DATA_ROOT`); the Cloudflare credentials in `%USERPROFILE%\.cloudflared`; the remote power guard task, whose script is stored inside the task.
 

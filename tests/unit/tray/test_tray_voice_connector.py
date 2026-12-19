@@ -8,6 +8,7 @@ import subprocess
 import pytest
 
 from app.tray import voice_connector as tray_vc
+from src.voice_connector import supervisor_status
 from src.voice_connector.config import parse
 
 ON = {
@@ -42,6 +43,7 @@ class FakeChild:
 @pytest.fixture
 def spawned(monkeypatch, tmp_path):
     monkeypatch.setattr(tray_vc, "PROCESS_LOG", tmp_path / "voice-connector-process.log")
+    monkeypatch.setattr(supervisor_status, "STATUS_FILE", tmp_path / "voice-connector-status.json")
     calls = []
 
     def spawn(cmd, **kwargs):
@@ -116,14 +118,6 @@ def test_tick_follows_the_switches(spawned):
     assert process._child is None and len(calls) == 2
 
 
-def test_a_crashed_connector_is_not_respawned_in_a_loop(spawned):
-    calls, spawn = spawned
-    box, process = _switchable(ON, spawn)
-    process.tick()
-    process._child.poll = lambda: 1  # it exited on its own
-    assert process.tick() is None and len(calls) == 1
-
-
 def test_follow_starts_at_once_and_ends_with_its_event(spawned):
     import threading
 
@@ -163,6 +157,7 @@ def test_master_switch_off_stops_a_real_listener_within_five_seconds(monkeypatch
     import time
 
     monkeypatch.setattr(tray_vc, "PROCESS_LOG", tmp_path / "voice-connector-process.log")
+    monkeypatch.setattr(supervisor_status, "STATUS_FILE", tmp_path / "voice-connector-status.json")
     port = _free_port()
 
     def spawn(cmd, **kwargs):
@@ -188,3 +183,98 @@ def test_master_switch_off_stops_a_real_listener_within_five_seconds(monkeypatch
         assert time.monotonic() - switched_at < 5
     finally:
         process.stop()
+
+
+def test_a_restart_that_loses_the_port_race_starts_once_the_port_frees(spawned):
+    """A switch change stops the child and starts again while the dying child
+    still holds the port: the refused start is retried once the port frees."""
+    calls, spawn = spawned
+    box = {"block": dict(ON)}
+    port = {"busy": False}
+    process = tray_vc.VoiceConnectorProcess(
+        load=lambda: parse(box["block"]), spawn=spawn, port_listening=lambda p: port["busy"]
+    )
+    assert "started" in process.tick()
+
+    box["block"] = {**ON, "notify": {"message": True}}
+    port["busy"] = True  # the stopped child has not let go of the port yet
+    assert "already in use" in process.tick()
+    assert len(calls) == 1
+    assert process.tick() is None  # still held: quiet, nothing spawned
+
+    port["busy"] = False
+    assert "started" in process.tick()
+    assert len(calls) == 2 and process.running()
+
+    assert supervisor_status.read()["state"] == supervisor_status.RUNNING
+
+
+def test_a_refused_start_is_recorded_for_settings(spawned):
+    calls, spawn = spawned
+    process = _process(ON, spawn, listening=True)
+    process.tick()
+    status = supervisor_status.read()
+    assert status["state"] == supervisor_status.WAITING_FOR_PORT
+    assert "already in use" in status["detail"] and calls == []
+
+
+def test_a_crash_is_reported_once_and_left_down(spawned):
+    calls, spawn = spawned
+    seen = []
+    process = tray_vc.VoiceConnectorProcess(
+        load=lambda: parse(ON), spawn=spawn, port_listening=lambda p: False, notify=seen.append
+    )
+    process.tick()
+    process._child.poll = lambda: 1  # it exited on its own; the port is free
+    assert "exited on its own" in process.tick()
+    assert process.tick() is None and process.tick() is None
+    assert len(calls) == 1
+    assert supervisor_status.read()["state"] == supervisor_status.EXITED
+    assert sum("exited on its own" in line for line in seen) == 1
+
+
+def test_every_start_refusal_and_stop_reaches_notify_with_its_cause(spawned):
+    calls, spawn = spawned
+    box = {"block": dict(ON)}
+    port = {"busy": False}
+    seen = []
+    process = tray_vc.VoiceConnectorProcess(
+        load=lambda: parse(box["block"]), spawn=spawn, port_listening=lambda p: port["busy"], notify=seen.append
+    )
+    process.tick()
+    box["block"] = {**ON, "notify": {"message": True}}
+    port["busy"] = True
+    process.tick()
+    port["busy"] = False
+    process.tick()
+    process.stop()
+    assert [line.split(" (")[0] if "(" in line else line for line in seen] == [
+        "voice connector started on :9999",
+        "voice connector stopping",
+        "voice connector not started",
+        "voice connector started on :9999",
+        "voice connector stopping",
+    ]
+    assert "tray start" in seen[0]
+    assert "switches changed" in seen[1] and "switches changed" in seen[2]
+    assert "came free after a refused start" in seen[3]
+    assert "tray quit" in seen[4]
+
+
+def test_a_tray_restart_overlapping_a_switch_change_ends_with_one_connector(spawned):
+    """The fresh tray boots while its predecessor's connector still holds the
+    port, and a switch changes before the port frees: exactly one start."""
+    calls, spawn = spawned
+    box = {"block": dict(ON)}
+    port = {"busy": True}
+    process = tray_vc.VoiceConnectorProcess(
+        load=lambda: parse(box["block"]), spawn=spawn, port_listening=lambda p: port["busy"]
+    )
+    assert "already in use" in process.tick()  # tray start
+    box["block"] = {**ON, "notify": {"turn_ended": True}}
+    assert "already in use" in process.tick()  # switches changed
+    port["busy"] = False
+    assert "came free" in process.tick()
+    for _ in range(3):
+        assert process.tick() is None
+    assert len(calls) == 1 and process.running()

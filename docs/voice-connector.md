@@ -224,6 +224,8 @@ The same lines are the connector's **usage surface**: `src/usage/voice_time.py` 
 
 The process's own output (start-up line, errors) goes to `webapp/voice-connector-process.log`.
 
+The tray supervises the process. Every start, refused start and stop, with its cause, is a line in `webapp/watchdog.log`. A start that finds the port still held (a switch change stops the old process and starts the new one while the old one is still letting go of the port, or a restarted tray's predecessor has not exited yet) is not given up: the tray starts the connector on its first 2-second beat that finds the port free. A connector that exits on its own is reported once and left down, so a crash cannot loop; the next switch, or a tray restart, starts it again. The tray writes its latest state to `webapp/voice-connector-status.json` (`running`, `waiting-for-port`, `exited`, `launch-failed`, `stopped`, `off` or `invalid`), and Settings › Security › Voice connector reads it to say why a switched-on connector is not listening.
+
 ## Config
 
 The `voice_connector` block in `config/webapp_config.json` (gitignored; the sample is in `config/webapp_config.sample.json`):

@@ -4,7 +4,8 @@
  * (./voice-memory.js), the setup fields and the last 20 calls.
  *
  * GET /api/voice-connector reads the switches from the config, whether the
- * connector is listening from its port, each assistant's URL from the
+ * connector is listening from its port, what the tray's supervisor last did
+ * with it (so a connector that is on but not listening says why), each assistant's URL from the
  * tunnel config, the armed window's time left and the newest calls from the
  * call log. A switch, Arm and Disarm POST through terminalJsonApi, since
  * publishing the endpoint or letting it type into sessions takes the passkey;
@@ -46,6 +47,19 @@ function when(iso) {
     : d.toLocaleDateString([], { day: 'numeric', month: 'short' }) + ' ' + time;
 }
 
+// Why a switched-on connector is not listening, from the tray's last word on
+// it; with none to go on, the generic line.
+const NOT_LISTENING = {
+  running: 'Switched on, starting.',
+  'waiting-for-port': 'Switched on, waiting for its port to free; it starts once it does.',
+  exited: 'Switched on but not running: it exited on its own. Switch it off and on to start it again.',
+  'launch-failed': 'Switched on but it failed to launch. Switch it off and on to try again.',
+};
+
+function notListening(supervisor) {
+  return (supervisor && NOT_LISTENING[supervisor.state]) || 'Switched on, not listening yet.';
+}
+
 function renderMaster(s) {
   const chip = byId('voiceConnectorChip');
   if (chip) {
@@ -58,7 +72,7 @@ function renderMaster(s) {
   if (detail) {
     detail.textContent = s.problems.length
       ? 'Cannot start: ' + s.problems.join('; ') + '.'
-      : (s.enabled && s.state !== 'on' ? 'Switched on, not listening yet.' : '');
+      : (s.enabled && s.state !== 'on' ? notListening(s.supervisor) : '');
   }
   const holder = byId('voiceConnectorMaster');
   if (!holder) return;
