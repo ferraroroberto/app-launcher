@@ -12,6 +12,7 @@ from pathlib import Path
 import pytest
 
 from src.life_os import zombie_backup as life_os_zombie_backup
+from tests._pc_trust import treat_testclient_as_pc
 
 SKILL = "journal-daily"
 DAY = "2026-09-14"
@@ -34,8 +35,7 @@ def _archive(root: Path, capture: str, title: str, day: str = DAY) -> None:
 
 @pytest.fixture
 def archive(life_os_client, tmp_path, monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+    treat_testclient_as_pc(monkeypatch)
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
     monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
     root = tmp_path / "zombie-backup"

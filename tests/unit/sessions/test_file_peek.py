@@ -18,6 +18,7 @@ import pytest
 from src.session_view import file_peek
 from src.session_view import outbox as session_outbox
 from src.session_view.outbox import OutboxRefusal
+from tests._pc_trust import treat_testclient_as_pc
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 
@@ -287,11 +288,7 @@ def test_a_batch_of_chips_reads_each_declaration_once(proj: Path, machine_tmp: P
 
 @pytest.fixture
 def _bypass_gate(monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
 
 
 def _live(proj: Path, sid: str = "s1") -> Dict[str, Any]:

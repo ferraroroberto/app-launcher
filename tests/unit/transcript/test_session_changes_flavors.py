@@ -25,6 +25,7 @@ from src.transcript_flavors.codex import (
     _patch_literals,
     parse_apply_patch,
 )
+from tests._pc_trust import treat_testclient_as_pc
 
 
 def _write_jsonl(path: Path, lines: List[Dict[str, Any]]) -> Path:
@@ -366,11 +367,7 @@ def test_a_transcript_of_no_edits_is_an_empty_fold(tmp_path):
 
 @pytest.fixture
 def _bypass_gate(monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
 
 
 def _serve(overrides, monkeypatch, path: Path, project: Path, agent: str) -> None:

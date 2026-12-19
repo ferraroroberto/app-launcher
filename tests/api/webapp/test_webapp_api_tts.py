@@ -12,6 +12,8 @@ from __future__ import annotations
 
 import pytest
 
+from tests._pc_trust import treat_testclient_as_pc
+
 
 class TestTtsGate:
     """``/api/tts/speak`` and ``/api/tts/summarize`` carry the terminal's
@@ -44,12 +46,7 @@ class TestTtsSummarize:
 
     @pytest.fixture(autouse=True)
     def _bypass_gate(self, monkeypatch):
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust,
-            "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     def test_returns_summary(self, webapp_client):
         client, _, overrides = webapp_client
@@ -112,12 +109,7 @@ class TestTtsSpeak:
 
     @pytest.fixture(autouse=True)
     def _bypass_gate(self, monkeypatch):
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust,
-            "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     def _mock_httpx(self, monkeypatch, *, status_code=200, pcm=b"\x01\x02\x03\x04",
                     sample_rate="24000"):

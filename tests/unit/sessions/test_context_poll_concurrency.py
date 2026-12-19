@@ -20,6 +20,7 @@ import httpx
 import pytest
 
 from src.session_view import plan_picker
+from tests._pc_trust import treat_testclient_as_pc
 
 _SESSIONS = 8
 _ROUNDS = 3
@@ -42,10 +43,9 @@ def _capture(percent: int) -> str:
 
 @pytest.fixture
 def screens(webapp_client, monkeypatch, tmp_path):
-    from src import audit, middleware
+    from src import audit
 
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS",
-                        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}))
+    treat_testclient_as_pc(monkeypatch)
     _, app, overrides = webapp_client
     sids = [f"sess{n:04d}" for n in range(_SESSIONS)]
     overrides["session"].list_sessions.return_value = [_live(sid) for sid in sids]

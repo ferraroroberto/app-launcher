@@ -19,6 +19,7 @@ from src.board.transcript import _ExchangeTail, pending_decision_in
 from src.session_view import copilot_ask as ask
 from src.session_view import copilot_ask_screen as ask_form
 from src.session_view import transcript as st
+from tests._pc_trust import treat_testclient_as_pc
 
 CAPTURE = Path(__file__).resolve().parents[2] / "fixtures" / "copilot_ask_user.jsonl"
 
@@ -316,11 +317,9 @@ def answer(webapp_client, monkeypatch, tmp_path):
     question waiting; ``.terminal`` is the fake it types into."""
     from app.webapp.routers import session_answer_copilot as copilot
     from app.webapp.routers import session_screen as router
-    from src import middleware
     from src.clients import session as session_client
 
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS",
-                        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}))
+    treat_testclient_as_pc(monkeypatch)
     monkeypatch.setattr(copilot, "_POLL_S", 0.001)
     monkeypatch.setattr(copilot, "_SETTLE_S", 0.2)
     client = webapp_client[0]

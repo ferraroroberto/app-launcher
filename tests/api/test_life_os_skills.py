@@ -8,6 +8,7 @@ import pytest
 
 from src.life_os.layout import LifeOsLayout
 from src.skill_repo.recap import staleness as _recap_staleness
+from tests._pc_trust import treat_testclient_as_pc
 
 
 # --------------------------------------------------------------- path jail
@@ -83,12 +84,7 @@ class TestLaunchSkill:
         """Treat the TestClient host as loopback: the launch is passkey-gated
         since #1036, and the gate itself is covered by
         test_launch_routes_are_passkey_gated."""
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust,
-            "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     def test_launch_pty_sonnet_appends_skill_command(
         self, life_os_client, monkeypatch

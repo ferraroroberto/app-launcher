@@ -18,6 +18,7 @@ import pytest
 from fastapi import HTTPException
 
 from app.webapp.routers import board_spawn
+from tests._pc_trust import treat_testclient_as_pc
 
 
 @pytest.fixture
@@ -135,13 +136,9 @@ class TestFreeTextDispatchIsGone:
     """#1382: the Add / Build / Yolo endpoint was removed, not just hidden."""
 
     def test_post_board_dispatch_is_404(self, webapp_client, monkeypatch):
-        from src import middleware
 
         # Loopback, so the answer is the router's own and not the tailnet gate's.
-        monkeypatch.setattr(
-            middleware.trust, "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
         client, app, _ = webapp_client
         # The 404 alone proves little (the old route also 404'd an unknown
         # repo), so pin that no route answers the path at all.

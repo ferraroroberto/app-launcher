@@ -21,6 +21,7 @@ from app.webapp.routers._helpers import PROJECT_ROOT, maybe_json
 from src import password
 from src.auth.url_tickets import TICKET_TTL_SECONDS, TicketStore, normalize_path
 from src.auth.webauthn_gate import WebAuthnGate
+from src.local_caller import is_loopback
 from src.login_alert import build_login_alert
 from src.login_lockout import LoginLockout, retry_after_header
 from src.middleware import trust
@@ -128,7 +129,7 @@ def _client_key(client_host: str, headers: Any) -> str:
     and one stranger could lock out the owner; the edge's client header names
     the real caller. A non-loopback socket never gets to say who it is.
     """
-    if client_host in trust.LOOPBACK_HOSTS and trust.via_cloudflare(headers):
+    if is_loopback(client_host) and trust.via_cloudflare(headers):
         return (headers.get("cf-connecting-ip") or "").strip() or client_host
     return client_host
 

@@ -31,7 +31,6 @@ from src.middleware.terminal_gate import (
     ws_terminal_gate,
 )
 from src.middleware.trust import (
-    LOOPBACK_HOSTS,
     client_in_tailnet,
     is_pc_itself,
     via_cloudflare,
@@ -45,7 +44,6 @@ __all__ = [
     "AUTH_EXEMPT_EXACT",
     "AUTH_EXEMPT_PREFIXES",
     "BearerTokenMiddleware",
-    "LOOPBACK_HOSTS",
     "_terminal_guard_level",
     "client_in_tailnet",
     "credential_accepted",

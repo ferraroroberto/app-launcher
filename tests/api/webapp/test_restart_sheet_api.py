@@ -19,6 +19,7 @@ from app.webapp import restart_targets
 from src import self_restart
 from src.middleware import terminal_gate, trust
 from src.runtime_data import runtime_data_dir
+from tests._pc_trust import treat_testclient_as_pc
 
 ORIGIN = {"Origin": "http://testserver"}
 
@@ -158,7 +159,7 @@ def test_another_sites_post_is_refused_even_with_the_passkey(webapp_client, on_t
 
 def test_the_pc_itself_needs_no_passkey(webapp_client, passkey, spawned, monkeypatch):
     client, _app, _ = webapp_client
-    monkeypatch.setattr(trust, "LOOPBACK_HOSTS", frozenset({"testclient", "127.0.0.1", "::1"}))
+    treat_testclient_as_pc(monkeypatch)
     res = client.post("/api/restart", json={"target": "app"}, headers=ORIGIN)
     assert res.status_code == 202
     assert spawned[0]["command"] == list(self_restart.TRAY_RESTART)

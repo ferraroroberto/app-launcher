@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import pytest
 
+from tests._pc_trust import treat_testclient_as_pc
+
 PRESET = {"name": "Opus deep", "agent": "claude", "model": "opus", "effort": "xhigh"}
 CODEX_PRESET = {"name": "Luna wide", "agent": "codex", "model": "gpt-6-luna",
                 "effort": "high", "context": "extended"}
@@ -197,12 +199,8 @@ class TestLifeOsLaunchEffort:
     @pytest.fixture(autouse=True)
     def _loopback_client(self, monkeypatch):
         """The launch is passkey-gated; treat the TestClient host as loopback."""
-        from src import middleware
 
-        monkeypatch.setattr(
-            middleware.trust, "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     def _spawn(self, monkeypatch):
         from app.webapp.routers import life_os_spawn

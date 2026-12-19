@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import pytest
 
+from tests._pc_trust import treat_testclient_as_pc
+
 
 class TestOcrGate:
     """The /api/ocr route carries the terminal's Tailscale-only + passkey
@@ -34,12 +36,7 @@ class TestOcr:
 
     @pytest.fixture(autouse=True)
     def _bypass_gate(self, monkeypatch):
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust,
-            "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     def test_proxies_image_and_returns_text(self, webapp_client):
         client, _, overrides = webapp_client

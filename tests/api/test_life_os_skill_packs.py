@@ -10,6 +10,7 @@ import pytest
 
 from app.webapp.routers.life_os_conversations import _conversation_path
 from src.life_os.layout import LifeOsLayout
+from tests._pc_trust import treat_testclient_as_pc
 from tests.api._life_os_support import RESUMABLE_SID
 
 API = "/api/life-os"
@@ -26,8 +27,7 @@ def _into_pack(engine: Path, pack: Path) -> None:
 
 @pytest.fixture
 def pack_client(life_os_client, tmp_path, monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+    treat_testclient_as_pc(monkeypatch)
     client, app, overrides = life_os_client
     pack = tmp_path / "skill-pack"
     _into_pack(overrides["life_os_dir"], pack)

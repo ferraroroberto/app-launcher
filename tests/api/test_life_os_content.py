@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from tests._pc_trust import treat_testclient_as_pc
 from tests.api._life_os_support import _completed
 
 
@@ -19,12 +20,7 @@ class TestContentBrowser:
 
     @pytest.fixture(autouse=True)
     def _bypass_gate(self, monkeypatch):
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust,
-            "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     def test_files_lists_public_and_private(self, life_os_client):
         client, _, _ = life_os_client

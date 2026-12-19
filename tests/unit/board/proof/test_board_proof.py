@@ -13,6 +13,7 @@ import pytest
 from src.board import proof_judge, proof_reports, proof_verdicts, view_refresh
 from src.clients import github as github_client
 from src.clients import llm
+from tests._pc_trust import treat_testclient_as_pc
 
 REPORT = "<!doctype html><html><body><h1>walkthrough</h1></body></html>"
 
@@ -20,11 +21,7 @@ REPORT = "<!doctype html><html><body><h1>walkthrough</h1></body></html>"
 @pytest.fixture
 def _bypass_gate(monkeypatch):
     """The test client counts as the PC itself, as the outbox route tests do."""
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
 
 
 def _write_proof(projects, repo, pr, body=REPORT):

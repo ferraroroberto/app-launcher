@@ -25,6 +25,7 @@ from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from src.auth import api_tokens
+from tests._pc_trust import treat_testclient_as_pc, treat_testclient_as_remote
 from tests._url_ticket import with_ticket
 
 
@@ -52,9 +53,7 @@ def _force_remote_tailnet(monkeypatch):
     """
     from src import middleware
 
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS", frozenset({"127.0.0.1", "::1"})
-    )
+    treat_testclient_as_remote(monkeypatch)
     monkeypatch.setattr(
         middleware.trust, "client_in_tailnet", lambda host, allow: True
     )
@@ -199,13 +198,10 @@ def test_run_stream_edge_request_is_not_treated_as_the_pc(
     """A request carrying the public edge's own header must not inherit the
     PC's bypass on this socket either, whatever client address reaches it."""
     client, app, _ = webapp_client
-    from src import middleware as mw
 
     app.state.webapp_config.auth_token = "the-real-token"
     app.state.webapp_config.api_tokens = []
-    monkeypatch.setattr(
-        mw.trust, "LOOPBACK_HOSTS", frozenset({"testclient", "127.0.0.1", "::1"})
-    )
+    treat_testclient_as_pc(monkeypatch)
 
     with pytest.raises(WebSocketDisconnect) as excinfo:
         with client.websocket_connect(
@@ -255,12 +251,9 @@ def test_edge_request_is_not_treated_as_the_pc(webapp_client, monkeypatch):
     """A request carrying the public edge's own header must not inherit the
     PC's bypass, whatever client address reaches the app."""
     client, app, _ = webapp_client
-    from src import middleware as mw
 
     app.state.webapp_config.auth_token = "the-real-token"
-    monkeypatch.setattr(
-        mw.trust, "LOOPBACK_HOSTS", frozenset({"testclient", "127.0.0.1", "::1"})
-    )
+    treat_testclient_as_pc(monkeypatch)
 
     # Same request, same (loopback-shaped) client — only the edge header differs.
     assert client.get("/api/config").status_code == 200

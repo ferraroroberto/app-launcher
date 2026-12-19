@@ -8,6 +8,7 @@ from __future__ import annotations
 import pytest
 
 from src.session_view import resume_picker
+from tests._pc_trust import treat_testclient_as_pc
 
 CONVERSATION = "11111111-2222-3333-4444-555555555555"
 LISTED = [{"id": CONVERSATION, "title": "Fix the login bug", "updated_at": "2026-12-17T10:00:00+00:00"}]
@@ -15,9 +16,7 @@ LISTED = [{"id": CONVERSATION, "title": "Fix the login bug", "updated_at": "2026
 
 @pytest.fixture
 def _from_this_pc(monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS",
-                        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}))
+    treat_testclient_as_pc(monkeypatch)
 
 
 @pytest.fixture

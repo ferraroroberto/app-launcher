@@ -12,6 +12,8 @@ from fastapi.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 from websockets.exceptions import InvalidHandshake
 
+from tests._pc_trust import treat_testclient_as_pc
+
 
 class TestListSessions:
     def test_empty_list_when_session_host_returns_none(self, webapp_client):
@@ -597,14 +599,9 @@ class TestProxySessionWS:
         the upstream ``ws_connect`` call under test.
 
         The gate is ``middleware.ws_terminal_gate`` (#1627, shared with
-        ``desktop_screen.screen_ws``), so ``LOOPBACK_HOSTS`` must be patched
-        there — patching the ``sessions`` module's own binding no longer
-        reaches ``is_pc_itself``.
+        ``desktop_screen.screen_ws``), which asks ``trust.is_pc_itself``.
         """
-        from src import middleware
-
-        hosts = frozenset({"testclient", "127.0.0.1", "::1", "localhost"})
-        monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", hosts)
+        treat_testclient_as_pc(monkeypatch)
 
     def _upstream_url_for(self, client, sessions_router, monkeypatch, query):
         """Connect a loopback client and return the upstream URL it chose."""

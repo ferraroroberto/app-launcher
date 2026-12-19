@@ -13,8 +13,8 @@ from dataclasses import replace
 import pytest
 
 from app.webapp.routers import misc
-from src import middleware
 from src.desktop import browser as db
+from tests._pc_trust import treat_testclient_as_pc
 
 
 def test_only_http_links_with_a_host_open():
@@ -82,7 +82,7 @@ def test_route_opens_only_for_the_pc_and_only_web_links(webapp_client, monkeypat
     refused = client.post("/api/open-url", json={"url": "https://example.test/"})
     assert refused.status_code == 403 and opened == []
 
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", middleware.LOOPBACK_HOSTS | {"testclient"})
+    treat_testclient_as_pc(monkeypatch)
     assert client.post("/api/open-url", json={"url": "file:///C:/x"}).status_code == 400
     app.state.webapp_config = replace(app.state.webapp_config, desktop_browser="system")
     ok = client.post("/api/open-url", json={"url": "https://example.test/pr"})

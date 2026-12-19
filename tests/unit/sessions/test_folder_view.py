@@ -19,6 +19,7 @@ from src.session_view import file_peek, folder_view
 from src.session_view.outbox import OutboxRefusal
 from src.webapp_config import SESSION_HOST_PORT_ENV
 from tests._fixture_auth import AUTH
+from tests._pc_trust import treat_testclient_as_pc
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 _BASE = "/api/claude-code/sessions/s1/files/folder"
@@ -245,11 +246,7 @@ def test_a_file_holding_a_credential_is_not_served(proj: Path):
 
 @pytest.fixture
 def _bypass_gate(monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
 
 
 @pytest.fixture

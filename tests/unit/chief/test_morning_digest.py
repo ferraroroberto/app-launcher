@@ -10,6 +10,7 @@ import pytest
 
 from src.board import morning_digest
 from src.board.attention_state import AttentionState
+from tests._pc_trust import treat_testclient_as_pc
 
 
 def _local(day: int, hour: int, minute: int = 0) -> datetime:
@@ -91,11 +92,7 @@ def test_read_hides_the_card_until_the_next_morning(tmp_path):
 
 
 def test_the_board_carries_the_digest_and_the_read_route_stamps_it(webapp_client, monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
     client, _, _ = webapp_client
     assert client.get("/api/board").json()["digest"]["journal"]["state"] == "ok"
     assert client.post("/api/board/digest/read").json()["read_at"] == morning_digest.read_at()

@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from src.chief import plan_prune as chief_plan_prune
+from tests._pc_trust import treat_testclient_as_pc
 
 _WRITER = '''
 import json
@@ -64,13 +65,9 @@ def _plan_file(tmp_path: Path) -> Path:
 @pytest.fixture
 def prune(webapp_client, tmp_path, monkeypatch):
     """(client, plan file) with the app's fleet-config and plan file pinned to scratch paths."""
-    from src import middleware
     # The passkey gate is pinned by test_prune_route_is_passkey_gated; here the
     # TestClient host counts as loopback so the route logic runs.
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
     client, app, _ = webapp_client
     cfg = app.state.webapp_config
     cfg.fleet_config_dir = str(_checkout(tmp_path / "fleet-config"))

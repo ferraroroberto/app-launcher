@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.launching import channel_profiles
+from tests._pc_trust import treat_testclient_as_pc
 from tests.api._life_os_support import OTHER_SID, RESUMABLE_SID
 
 PREFIX = "/api/life-os/channels/health/relay"
@@ -47,11 +48,10 @@ def relay(life_os_client, tmp_path, monkeypatch):
     written as a launch writes it, and the bot's session running."""
     from app.webapp.routers import life_os_relay, life_os_spawn
     from app.webapp.routers import sessions as sessions_router
-    from src import middleware
     from src.clients import session as session_client
 
     client, app, overrides = life_os_client
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+    treat_testclient_as_pc(monkeypatch)
     monkeypatch.setenv("APP_LAUNCHER_DATA_DIR", (tmp_path / "data").as_posix())
     home = tmp_path / "home"
     monkeypatch.setenv("HOME", str(home))

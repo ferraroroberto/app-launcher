@@ -88,6 +88,7 @@ from src.chief.cap_raised import publish_cap_raised
 from src.clients import session as session_client
 from src.launching.flags import build_resume_flags
 from src.launching.launcher import open_local_terminal_window, spawn_claude_session
+from src.middleware import trust
 from src.subprocess_flags import NO_WINDOW
 from src.usage import origin as usage_origin
 from src.webapp_config import WebappConfig, update_webapp_config
@@ -147,13 +148,7 @@ async def _mark_chief_managed(
     alive — whatever became of the mark itself: the caller decides the PC
     window from it. False when either can't be established.
     """
-    # Imported here, not at module load, so a test's `monkeypatch.setattr
-    # (middleware.trust, "LOOPBACK_HOSTS", ...)` is actually observed -- a
-    # module-level import would bind this router's own stale copy at import
-    # time instead (same reasoning as `_helpers.should_mirror_to_pc`).
-    from src.middleware.trust import LOOPBACK_HOSTS
-
-    if not sid or client_ip(request) not in LOOPBACK_HOSTS:
+    if not sid or not trust.is_pc_itself(client_ip(request), request.headers):
         return False
     # The voice connector also calls from loopback, but on the owner's word:
     # its dispatch is the owner's, never the chief's.
