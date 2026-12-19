@@ -62,7 +62,7 @@ A job's `kind` field selects the module. **`kind` is optional** — when absent,
 | `powershell` | required, `.ps1` | — | through `src/launching/ps_script.py`, which never overrides the execution policy: `powershell.exe -NoProfile -NonInteractive -File <script> <args>` (absolute pwsh-5.1 path) where the policy lets a local file run (`Bypass`, `Unrestricted`, `RemoteSigned`), otherwise (`AllSigned`, `Restricted`, or a policy that could not be read) the script is loaded as text and run as a ScriptBlock, its path and arguments passed in the child's environment. Under the ScriptBlock launch `$PSScriptRoot` is the script's folder, but `$PSCommandPath` and `$MyInvocation.MyCommand.Path` are empty | `script_path.parent` |
 | `shell-wsl` | required, `.sh` | — | `wsl bash <script> <args>` | `script_path.parent` |
 | `inline-shell` | must be empty | `{script_body, ext}` | body written to `webapp/jobs/<id>/<run>/_inline<ext>`, then dispatched through whichever of the three shapes above matches `ext` (`.ps1`/`.bat`/`.sh`) | matches the delegated kind |
-| `http-check` | must be empty | `{url, method?, expect_status?, timeout?}` | `python -m src.jobs_kinds.http_check_probe --url … --method … --expect-status … --timeout …` — a tiny built-in probe, no external script | project root |
+| `http-check` | must be empty | `{url, method?, expect_status?, timeout?, allow_loopback?}` | `python -m src.jobs_kinds.http_check_probe --url … --method … --expect-status … --timeout …` — a tiny built-in probe, no external script | project root |
 
 `python`'s venv walk-up (`src.jobs.spawn.resolve_venv_python`) starts from `script_path.parent` and falls back to `sys.executable` if no ancestor `.venv\Scripts\python.exe` is found — the PYTHONPATH bit fixes the "out-of-tree script imports project packages" gotcha (see global CLAUDE.md). `shell-wsl` is opt-in: pre-flight surfaces a warning (not a blocking error) when `wsl.exe` isn't resolvable on PATH.
 
@@ -96,12 +96,12 @@ Polls a URL and succeeds/fails on the response status — the "executor" is `src
   "id": "launcher-health-check",
   "name": "Launcher health check",
   "kind": "http-check",
-  "kind_config": { "url": "https://127.0.0.1:8445/api/version", "expect_status": 200 },
+  "kind_config": { "url": "https://127.0.0.1:8445/api/version", "expect_status": 200, "allow_loopback": true },
   "schedule": { "type": "hourly", "every": 1 }
 }
 ```
 
-`method` defaults to `GET`, `expect_status` to `200`, `timeout` to `10` seconds. The probe's stdout (status/timing/body-tail) lands in `output.log` exactly like any other job's script output — it reuses the executor's normal `subprocess.Popen`/tee/resource-sampler/exit-code machinery, nothing kind-specific.
+`method` defaults to `GET`, `expect_status` to `200`, `timeout` to `10` seconds. The URL goes through the vendored `src/safe_outbound.py`: a private, link-local or cloud-metadata address is refused with its own reason, a redirect to one is refused at that hop, redirects are capped at 3 and a response body past 5 MiB fails the check. Loopback is refused too unless the job sets `allow_loopback: true`, which opens this PC only, never the LAN. The probe's stdout (status/timing/body-tail) lands in `output.log` exactly like any other job's script output — it reuses the executor's normal `subprocess.Popen`/tee/resource-sampler/exit-code machinery, nothing kind-specific.
 
 #### Adding a new kind
 

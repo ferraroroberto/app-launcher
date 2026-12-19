@@ -153,7 +153,7 @@ class TestHttpCheckExecutor:
         _silence_notifier(monkeypatch)
         job = Job(
             id="http-ok", name="HTTP ok", script_path="", kind="http-check",
-            kind_config={"url": local_server, "expect_status": 200},
+            kind_config={"url": local_server, "expect_status": 200, "allow_loopback": True},
         )
         rc = _fire(job)
         assert rc == 0
@@ -169,7 +169,7 @@ class TestHttpCheckExecutor:
         _silence_notifier(monkeypatch)
         job = Job(
             id="http-mismatch", name="HTTP mismatch", script_path="", kind="http-check",
-            kind_config={"url": local_server, "expect_status": 404},
+            kind_config={"url": local_server, "expect_status": 404, "allow_loopback": True},
         )
         rc = _fire(job)
         assert rc == 1
@@ -184,9 +184,38 @@ class TestHttpCheckExecutor:
         # connection-refused without touching the network stack for real.
         job = Job(
             id="http-down", name="HTTP down", script_path="", kind="http-check",
-            kind_config={"url": "http://127.0.0.1:1/", "timeout": 3},
+            kind_config={"url": "http://127.0.0.1:1/", "timeout": 3, "allow_loopback": True},
         )
         rc = _fire(job)
         assert rc == 1
         latest = jobs_mod.latest_run("http-down")
         assert latest["status"] == "failed"
+
+    def test_http_check_loopback_is_refused_without_the_allowance(self, isolated_jobs, monkeypatch, local_server):
+        _silence_notifier(monkeypatch)
+        job = Job(
+            id="http-no-loopback", name="HTTP no loopback", script_path="", kind="http-check",
+            kind_config={"url": local_server, "expect_status": 200},
+        )
+        assert _fire(job) == 1
+
+        latest = jobs_mod.latest_run("http-no-loopback")
+        assert latest["status"] == "failed"
+        output = (jobs_mod.runs_dir("http-no-loopback") / latest["run_id"] / "output.log").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        assert "refused (loopback_address)" in output
+
+    def test_http_check_metadata_address_is_refused_even_with_loopback_allowed(self, isolated_jobs, monkeypatch):
+        _silence_notifier(monkeypatch)
+        job = Job(
+            id="http-metadata", name="HTTP metadata", script_path="", kind="http-check",
+            kind_config={"url": "http://169.254.169.254/latest/meta-data/", "timeout": 3, "allow_loopback": True},
+        )
+        assert _fire(job) == 1
+
+        latest = jobs_mod.latest_run("http-metadata")
+        output = (jobs_mod.runs_dir("http-metadata") / latest["run_id"] / "output.log").read_text(
+            encoding="utf-8", errors="replace"
+        )
+        assert "refused (metadata_address)" in output
