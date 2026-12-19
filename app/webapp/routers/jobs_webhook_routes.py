@@ -25,9 +25,15 @@ from src.jobs.webhook import (
     resolve_secret,
     verify_webhook,
 )
+from src.webhook_replay import REPLAYED, STORE_FULL
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+# A repeat is a conflict with a delivery already accepted; a full id store is the server's
+# state, not the caller's request. Every other refusal (no id, no timestamp, stale, from the
+# future) is a request the sender must correct, so it keeps 400.
+_REPLAY_STATUS = {REPLAYED: 409, STORE_FULL: 503}
 
 
 @router.post("/api/jobs/{job_id}/hook")
@@ -72,6 +78,16 @@ async def run_job_webhook(job_id: str, request: Request) -> Response:
         compose_argv(job, mapped)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
+
+    # After the signature, the event filter and the mapping check, so only a delivery that would
+    # run spends its id; a refused one names its own reason.
+    verdict = request.app.state.webhook_replay.check(job_id, job.webhook, headers)
+    if verdict is not None and not verdict.ok:
+        logger.warning(f"⚠️  webhook {job_id}: delivery refused ({verdict.reason})")
+        raise HTTPException(
+            status_code=_REPLAY_STATUS.get(verdict.reason, 400),
+            detail=f"refused: {verdict.reason}",
+        )
 
     def _persist_webhook_payload(run_dir: Any) -> None:
         jobs_mod.write_webhook_payload(

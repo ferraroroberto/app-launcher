@@ -22,13 +22,16 @@ from __future__ import annotations
 import hmac
 import logging
 import re
+import threading
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from hashlib import sha256
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from src.auth.api_tokens import constant_time_equals
 from src.jobs.secrets import resolve_secret_value
+from src.webhook_replay import ReplayGuard, Verdict
 
 logger = logging.getLogger(__name__)
 
@@ -36,6 +39,18 @@ PROVIDERS = frozenset({"github", "stripe", "generic"})
 
 # Stripe's own SDKs default to a 5-minute replay tolerance window.
 DEFAULT_STRIPE_TOLERANCE_SECONDS = 300
+
+# GitHub signs no timestamp, so a delivery id seen inside this window is the only replay defence;
+# an hour covers its retry and manual-redeliver pattern without holding ids for long.
+GITHUB_REPLAY_WINDOW_SECONDS = 3600.0
+# The generic provider signs its timestamp, so the same window is both the freshness limit and
+# how long a nonce is remembered.
+GENERIC_REPLAY_WINDOW_SECONDS = 300.0
+
+# A nonce sits between two dots in the signed string, so it may hold none: a dot in it would let a
+# signature over (nonce "a", body "b.c") also validate (nonce "a.b", body "c").
+_NONCE_RE = re.compile(r"^[A-Za-z0-9_-]{1,200}$")
+_TIMESTAMP_RE = re.compile(r"^\d{1,12}$")
 
 
 @dataclass
@@ -136,6 +151,8 @@ def resolve_secret(secret_ref: str, webapp_config: Any) -> str:
 
 def verify_github(secret: str, body: bytes, header: Optional[str]) -> bool:
     """``X-Hub-Signature-256: sha256=<hex>`` — HMAC-SHA256 over the raw body."""
+    if not secret:
+        return False
     if not header or not header.startswith("sha256="):
         return False
     expected = hmac.new(secret.encode("utf-8"), body, sha256).hexdigest()
@@ -169,6 +186,8 @@ def verify_stripe(
     default of 5 minutes) to reject replays of an old, otherwise-valid
     signature.
     """
+    if not secret:
+        return False
     if not header:
         return False
     parsed = _parse_stripe_header(header)
@@ -186,11 +205,29 @@ def verify_stripe(
     return constant_time_equals(parsed["v1"], expected)
 
 
-def verify_generic(secret: str, header: Optional[str]) -> bool:
-    """``X-Webhook-Token: <secret>`` — plain constant-time compare."""
-    if not header:
+def verify_generic(
+    secret: str,
+    body: bytes,
+    timestamp: Optional[str],
+    nonce: Optional[str],
+    signature: Optional[str],
+) -> bool:
+    """``X-Webhook-Signature: [sha256=]<hex>`` over ``"<timestamp>.<nonce>." + body``.
+
+    ``X-Webhook-Timestamp`` (epoch seconds) and ``X-Webhook-Nonce`` are covered by the
+    signature, so a replayer cannot move either without invalidating it. A bare shared
+    token is not accepted: it would be a credential anyone who saw one request could reuse.
+    """
+    if not secret:
         return False
-    return constant_time_equals(header, secret)
+    if not (timestamp and nonce and signature):
+        return False
+    if not _TIMESTAMP_RE.match(timestamp) or not _NONCE_RE.match(nonce):
+        return False
+    signed = f"{timestamp}.{nonce}.".encode("utf-8") + body
+    expected = hmac.new(secret.encode("utf-8"), signed, sha256).hexdigest()
+    presented = signature[len("sha256="):] if signature.startswith("sha256=") else signature
+    return constant_time_equals(presented, expected)
 
 
 def verify_webhook(
@@ -210,7 +247,13 @@ def verify_webhook(
     if webhook.provider == "stripe":
         return verify_stripe(resolved_secret, body, headers.get("stripe-signature"))
     if webhook.provider == "generic":
-        return verify_generic(resolved_secret, headers.get("x-webhook-token"))
+        return verify_generic(
+            resolved_secret,
+            body,
+            headers.get("x-webhook-timestamp"),
+            headers.get("x-webhook-nonce"),
+            headers.get("x-webhook-signature"),
+        )
     return False
 
 
@@ -219,6 +262,60 @@ def event_allowed(webhook: WebhookConfig, event_header: Optional[str]) -> bool:
     if not webhook.events:
         return True
     return bool(event_header) and event_header in webhook.events
+
+
+# ---------------------------------------------------------------- replay
+
+
+class WebhookReplayGuards:
+    """One :class:`ReplayGuard` per (job, provider), checked after the signature.
+
+    GitHub deliveries are deduped by ``X-GitHub-Delivery`` inside
+    :data:`GITHUB_REPLAY_WINDOW_SECONDS`. Generic deliveries must carry the signed
+    ``X-Webhook-Timestamp`` and ``X-Webhook-Nonce``: a stale or repeated one is refused.
+    Stripe already bounds replay with its signed timestamp, so it has no guard here.
+    Ids live in memory, so a restart forgets them and only the freshness window
+    (generic) still bounds a replay across one.
+    """
+
+    def __init__(self, clock: Callable[[], float] = time.time) -> None:
+        self._clock = clock
+        self._lock = threading.Lock()
+        self._guards: Dict[Tuple[str, str], ReplayGuard] = {}
+
+    def _guard_for(self, job_id: str, provider: str) -> ReplayGuard:
+        key = (job_id, provider)
+        with self._lock:
+            guard = self._guards.get(key)
+            if guard is None:
+                guard = ReplayGuard(
+                    window_s=(
+                        GITHUB_REPLAY_WINDOW_SECONDS
+                        if provider == "github"
+                        else GENERIC_REPLAY_WINDOW_SECONDS
+                    ),
+                    require_timestamp=provider != "github",
+                    clock=self._clock,
+                )
+                self._guards[key] = guard
+            return guard
+
+    def check(self, job_id: str, webhook: WebhookConfig, headers: Any) -> Optional[Verdict]:
+        """Accept and remember this delivery once; ``None`` when the provider has no guard."""
+        if webhook.provider == "github":
+            return self._guard_for(job_id, "github").check(headers.get("x-github-delivery"))
+        if webhook.provider == "generic":
+            return self._guard_for(job_id, "generic").check(
+                headers.get("x-webhook-nonce"), _epoch_or_none(headers.get("x-webhook-timestamp"))
+            )
+        return None
+
+
+def _epoch_or_none(raw: Optional[str]) -> Optional[float]:
+    try:
+        return float(raw) if raw else None
+    except ValueError:
+        return None
 
 
 # --------------------------------------------------------------- mapping
@@ -280,6 +377,7 @@ __all__ = [
     "verify_stripe",
     "verify_generic",
     "verify_webhook",
+    "WebhookReplayGuards",
     "event_allowed",
     "resolve_mapping",
 ]
