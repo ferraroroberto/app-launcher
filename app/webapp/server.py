@@ -98,6 +98,7 @@ from src import (
     system_load,
 )
 from src.app_config import load_app_config
+from src.auth.url_tickets import TicketStore
 from src.auth.webauthn_gate import WebAuthnGate
 from src.board import state_reconcile
 from src.chief import machine_critical
@@ -805,6 +806,7 @@ def create_app() -> FastAPI:
     app.state.app_config = app_config
     app.state.webapp_config = webapp_cfg
     app.state.webauthn_gate = WebAuthnGate()
+    app.state.url_tickets = TicketStore()
     app.state.login_lockout = auth.build_login_lockout(lambda: app.state.webapp_config)
 
     asset_hashes = compute_asset_hashes(STATIC_DIR)

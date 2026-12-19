@@ -25,8 +25,8 @@ import {
   escapeHtml,
   jsonApi,
   logPollFailure,
-  readToken,
   toast,
+  urlTicket,
   writeClipboard,
 } from './api.js';
 import { confirmDialog } from './confirm-dialog.js';
@@ -51,6 +51,9 @@ import { icon } from './_vendored/icons/icons.js';
 let searchTimer = null;
 let liveSocket = null;
 let liveSocketKey = null;
+// Bumped by every open/stop, so a socket still waiting on its ticket is
+// dropped when the view moved on.
+let liveStreamGen = 0;
 const runExtras = new Map();
 
 function findJob(jobId) {
@@ -492,12 +495,13 @@ function renderArtifacts(jobId, runId, artifacts) {
   artifacts.forEach(function (artifact) {
     const li = document.createElement('li');
     const link = document.createElement('a');
-    let href = '/api/jobs/' + encodeURIComponent(jobId) + '/runs/' +
+    const href = '/api/jobs/' + encodeURIComponent(jobId) + '/runs/' +
       encodeURIComponent(runId) + '/artifacts/' + encodeURIComponent(artifact.name);
-    const token = readToken();
-    if (token) href += '?token=' + encodeURIComponent(token);
     link.href = href;
     link.download = artifact.name;
+    link.addEventListener('click', function (event) {
+      downloadWithTicket(event, href, artifact.name);
+    });
     link.innerHTML = icon('download') + ' ' + escapeHtml(artifact.name);
     const size = document.createElement('span');
     size.textContent = formatBytes(artifact.size) || '';
@@ -609,20 +613,49 @@ async function refreshOutputForRun(jobId, runId) {
   });
 }
 
+// A download link cannot carry the bearer header, so a remote browser asks
+// for a single-use ticket at the tap and follows the link with it. The PC
+// itself (no stored bearer) follows the plain link.
+function downloadWithTicket(event, href, name) {
+  event.preventDefault();
+  urlTicket(href).then(function (ticket) {
+    const a = document.createElement('a');
+    a.href = ticket ? href + '?ticket=' + encodeURIComponent(ticket) : href;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+  }, function (exc) {
+    if (!(exc instanceof AuthRequiredError)) apiFailToast('Download failed', exc);
+  });
+}
+
 function openLiveStream(jobId, runId) {
   const key = jobId + '/' + runId;
-  if (liveSocket && liveSocketKey === key &&
-      (liveSocket.readyState === WebSocket.CONNECTING ||
-       liveSocket.readyState === WebSocket.OPEN)) return;
+  // A null socket under a matching key is one still waiting on its ticket.
+  if (liveSocketKey === key && (!liveSocket ||
+      liveSocket.readyState === WebSocket.CONNECTING ||
+      liveSocket.readyState === WebSocket.OPEN)) return;
   stopLiveStream();
+  liveSocketKey = key;
+  const gen = liveStreamGen;
+  const path = '/api/jobs/' + encodeURIComponent(jobId) + '/runs/' +
+    encodeURIComponent(runId) + '/stream';
+  urlTicket(path).then(function (ticket) {
+    if (gen === liveStreamGen) connectLiveStream(jobId, runId, path, ticket);
+  }, function (exc) {
+    if (gen !== liveStreamGen) return;
+    liveSocketKey = null;
+    logPollFailure('live run output unavailable', exc);
+  });
+}
+
+function connectLiveStream(jobId, runId, path, ticket) {
   const scheme = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-  let url = scheme + '//' + window.location.host + '/api/jobs/' +
-    encodeURIComponent(jobId) + '/runs/' + encodeURIComponent(runId) + '/stream';
-  const token = readToken();
-  if (token) url += '?token=' + encodeURIComponent(token);
+  const url = scheme + '//' + window.location.host + path +
+    (ticket ? '?ticket=' + encodeURIComponent(ticket) : '');
   const socket = new WebSocket(url);
   liveSocket = socket;
-  liveSocketKey = key;
   socket.addEventListener('message', function (event) {
     if (liveSocket !== socket) return;
     let frame;
@@ -646,6 +679,7 @@ function openLiveStream(jobId, runId) {
 }
 
 function stopLiveStream() {
+  liveStreamGen += 1;
   const socket = liveSocket;
   liveSocket = null;
   liveSocketKey = null;

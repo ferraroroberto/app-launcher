@@ -59,9 +59,9 @@ function fakeTerm() {
   return term;
 }
 
-function open(isFullscreen) {
+async function open(isFullscreen) {
   const terminal = { sid: 'fake-sid', tt: '', ws: null, isFullscreen, term: fakeTerm() };
-  connectTerminalWs(terminal);
+  await connectTerminalWs(terminal);
   return terminal;
 }
 
@@ -80,15 +80,15 @@ const CLEAR = '\x1b[H\x1b[2J\x1b[3J';
 
 // Only an inline agent asks for the screen first.
 {
-  assert.match(open(false).ws.url, /[?&]order=screen(&|$)/);
-  assert.doesNotMatch(open(true).ws.url, /order=/);
+  assert.match((await open(false)).ws.url, /[?&]order=screen(&|$)/);
+  assert.doesNotMatch((await open(true)).ws.url, /order=/);
 }
 
 // New host: the screen paints first, the full replay is parsed in one
 // synchronous pass after it, and output that arrived meanwhile follows in
 // order. The marker itself never reaches xterm.
 {
-  const t = open(false);
+  const t = await open(false);
   frame(t, CLEAR + 'screen rows\r\n');
   frame(t, MARKER);
   frame(t, CLEAR + 'old line\r\nscreen rows\r\n');
@@ -108,7 +108,7 @@ const CLEAR = '\x1b[H\x1b[2J\x1b[3J';
 // Old host (ignores order=screen): the single replay frame and live output
 // are written as they always were.
 {
-  const t = open(false);
+  const t = await open(false);
   frame(t, CLEAR + 'whole ring\r\n');
   frame(t, 'live');
   await settle();
@@ -121,11 +121,11 @@ const CLEAR = '\x1b[H\x1b[2J\x1b[3J';
 // A reconnect before the history pass runs drops it: nothing from the old
 // socket lands after the new one's frames.
 {
-  const t = open(false);
+  const t = await open(false);
   frame(t, CLEAR + 'screen\r\n');
   frame(t, MARKER);
   frame(t, CLEAR + 'stale history\r\n');
-  connectTerminalWs(t);
+  await connectTerminalWs(t);
   frame(t, CLEAR + 'fresh ring\r\n');
   await settle();
   assert.deepEqual(t.term.parsed, [
@@ -136,7 +136,7 @@ const CLEAR = '\x1b[H\x1b[2J\x1b[3J';
 
 // Without the core's writeSync the history still lands, queued in order.
 {
-  const t = open(false);
+  const t = await open(false);
   delete t.term._core;
   frame(t, CLEAR + 'screen\r\n');
   frame(t, MARKER);

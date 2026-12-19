@@ -8,10 +8,14 @@ from fastapi import Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from src.auth import api_tokens, delegate_token
+from src.auth import api_tokens, delegate_token, url_tickets
 from src.auth.api_tokens import constant_time_equals
 from src.middleware import trust
-from src.middleware.credentials import credential_required, presented_credential
+from src.middleware.credentials import (
+    credential_required,
+    presented_credential,
+    redeem_url_ticket,
+)
 from src.middleware.routes import (
     AUTH_EXEMPT_EXACT,
     AUTH_EXEMPT_PREFIXES,
@@ -72,6 +76,18 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         cfg = self._get_config()
 
+        # A GET whose URL cannot carry a header (a download link, an
+        # EventSource) carries a single-use ticket instead; it is spent here,
+        # before the terminal gate, which reads its passkey leg.
+        ticket = None
+        if (
+            not is_loopback
+            and request.method == "GET"
+            and url_tickets.QUERY_PARAM in request.query_params
+        ):
+            ticket = redeem_url_ticket(request.app.state, request.query_params, path)
+            request.state.url_ticket = ticket
+
         # The delegate token is decided before every other leg, the terminal
         # gate included, so a delegate caller on the tailnet is still held to
         # its allow-list. Loopback never reaches it and keeps its bypass.
@@ -109,6 +125,9 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
         if not credential_required(cfg):
             auth_logger.info(f"🔒 {client_host}: {request.method} {path} → 403, no access token set")
             return JSONResponse(status_code=403, content={"detail": NO_CREDENTIAL_REFUSAL})
+
+        if ticket is not None:
+            return await call_next(request)
 
         token = (getattr(cfg, "auth_token", "") or "").strip()
         minted = getattr(cfg, "api_tokens", None) or []

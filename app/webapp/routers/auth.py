@@ -1,4 +1,5 @@
-"""Password login → bearer token swap.
+"""Password login → bearer token swap, and the single-use URL tickets that
+stand in for that token where a header cannot ride.
 
 The bearer token in `webapp_config.json` is never sent to the client until
 a correct password is presented. Failed attempts and successful logins
@@ -18,9 +19,12 @@ from app.webapp.bind import state_from_env
 from app.webapp.observability import ensure_file_log_handler
 from app.webapp.routers._helpers import PROJECT_ROOT, maybe_json
 from src import password
+from src.auth.url_tickets import TICKET_TTL_SECONDS, TicketStore, normalize_path
+from src.auth.webauthn_gate import WebAuthnGate
 from src.login_alert import build_login_alert
 from src.login_lockout import LoginLockout, retry_after_header
 from src.middleware import trust
+from src.middleware.credentials import credential_accepted, presented_credential
 from src.notify import Notifier, TelegramConfig, build_notifier
 from src.remote_bind import STATE_NO_PASSWORD
 from src.security_routes import security_router
@@ -171,3 +175,31 @@ async def login(request: Request) -> Dict[str, Any]:
     lockout.reset(key)
     auth_logger.info(f"🔓 Password login from {client_host}")
     return {"token": cfg.auth_token}
+
+
+@router.post("/api/auth/ticket")
+async def mint_url_ticket(request: Request) -> Dict[str, Any]:
+    """A single-use ticket for one URL that cannot carry the bearer header.
+
+    The middleware has already authenticated this request by its header. The
+    caller's credential is re-checked against the path the ticket opens, so a
+    narrowed token cannot mint its way past its scope, and the passkey token
+    in ``X-Terminal-Token`` is recorded so the ticket can stand in for it.
+    """
+    body = await maybe_json(request)
+    path = normalize_path(str(body.get("path") or ""))
+    if not path.startswith("/api/"):
+        raise HTTPException(status_code=400, detail="path must be an /api/ path")
+    cfg: WebappConfig = request.app.state.webapp_config
+    client_host = request.client.host if request.client else ""
+    if not trust.is_pc_itself(client_host, request.headers) and not credential_accepted(
+        cfg, presented_credential(request), "GET", path,
+    ):
+        raise HTTPException(status_code=403, detail="this token may not open that path")
+    gate: WebAuthnGate = request.app.state.webauthn_gate
+    passkey_ok = gate.valid_terminal_token(request.headers.get("x-terminal-token", ""))
+    store: TicketStore = request.app.state.url_tickets
+    return {
+        "ticket": store.mint(path, passkey_ok=passkey_ok),
+        "expires_in": TICKET_TTL_SECONDS,
+    }

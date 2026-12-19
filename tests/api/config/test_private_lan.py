@@ -16,7 +16,7 @@ from fastapi.testclient import TestClient
 from src.middleware import trust
 from src.middleware.terminal_gate import client_allowed, ws_terminal_gate
 from src.webapp_config import WebappConfig, load_webapp_config
-from tests._fixture_auth import AUTH, FIXTURE_TOKEN
+from tests._fixture_auth import AUTH
 
 LAN = "192.168.1.20"
 TAILNET = "100.64.0.5"
@@ -129,7 +129,8 @@ def _ws(app, host: str, query=None) -> SimpleNamespace:
         app=app,
         client=SimpleNamespace(host=host),
         headers={},
-        query_params={"token": FIXTURE_TOKEN} if query is None else query,
+        # A fresh ticket per socket, as the page mints one per connect.
+        query_params={"ticket": app.state.url_tickets.mint("/ws")} if query is None else query,
         url=SimpleNamespace(path="/ws"),
     )
 
@@ -152,15 +153,18 @@ class TestWebSocketGate:
         app.state.webapp_config.screen_allow_private_lan = True
         assert ws_terminal_gate(_ws(app, LAN), label="screen") is None
 
-    def test_the_token_still_applies(self, webapp_client):
+    def test_the_ticket_still_applies(self, webapp_client):
         _, app, _ = webapp_client
         cfg = app.state.webapp_config
         cfg.terminal_allow_private_lan = True
         cfg.auth_token = "secret"
-        assert ws_terminal_gate(_ws(app, LAN), label="terminal") == (
-            4401, "missing or invalid bearer token",
+        assert ws_terminal_gate(_ws(app, LAN, {}), label="terminal") == (
+            4401, "missing or invalid ticket",
         )
-        assert ws_terminal_gate(_ws(app, LAN, {"token": "secret"}), label="terminal") is None
+        assert ws_terminal_gate(_ws(app, LAN, {"token": "secret"}), label="terminal") == (
+            4401, "missing or invalid ticket",
+        )
+        assert ws_terminal_gate(_ws(app, LAN), label="terminal") is None
 
 
 class TestConfigSwitches:

@@ -25,6 +25,7 @@ from starlette.testclient import TestClient
 from starlette.websockets import WebSocketDisconnect
 
 from src.auth import api_tokens
+from tests._url_ticket import with_ticket
 
 
 @pytest.fixture
@@ -36,6 +37,9 @@ def minted_only_config(webapp_client):
     cfg.auth_token = ""
     cfg.api_tokens = [record]
     return client, app, overrides, raw
+
+
+_SESSION_WS = "/api/claude-code/sessions/some-sid/ws"
 
 
 def _force_remote_tailnet(monkeypatch):
@@ -92,7 +96,7 @@ def test_ws_requires_a_credential_when_only_minted_tokens_exist(
 def test_ws_accepts_a_valid_minted_token(minted_only_config, monkeypatch):
     """A minted full-scope token works on every HTTP route; it must not be
     rejected here (the gate reaches the upstream connect, then our stub)."""
-    client, _, _, raw = minted_only_config
+    client, app, _, raw = minted_only_config
     from app.webapp.routers import sessions as sessions_router
 
     _force_remote_tailnet(monkeypatch)
@@ -112,9 +116,7 @@ def test_ws_accepts_a_valid_minted_token(minted_only_config, monkeypatch):
     monkeypatch.setattr(sessions_router, "ws_connect", _RecordingConnect)
 
     with pytest.raises(WebSocketDisconnect):
-        with client.websocket_connect(
-            f"/api/claude-code/sessions/some-sid/ws?token={raw}"
-        ) as ws:
+        with client.websocket_connect(with_ticket(app, _SESSION_WS, raw)) as ws:
             ws.receive_text()
     assert reached.get("yes"), "a valid minted token must pass the gate"
 
@@ -132,9 +134,7 @@ def test_ws_refuses_a_job_scoped_token(webapp_client, monkeypatch):
     monkeypatch.setattr(sessions_router, "ws_connect", _AllowingConnect)
 
     with pytest.raises(WebSocketDisconnect) as excinfo:
-        with client.websocket_connect(
-            f"/api/claude-code/sessions/some-sid/ws?token={raw}"
-        ) as ws:
+        with client.websocket_connect(with_ticket(app, _SESSION_WS, raw)) as ws:
             ws.receive_text()
     assert excinfo.value.code == 4401
 
@@ -150,9 +150,7 @@ def test_ws_still_refuses_a_wrong_legacy_token(webapp_client, monkeypatch):
     monkeypatch.setattr(sessions_router, "ws_connect", _AllowingConnect)
 
     with pytest.raises(WebSocketDisconnect) as excinfo:
-        with client.websocket_connect(
-            "/api/claude-code/sessions/some-sid/ws?token=wrong"
-        ) as ws:
+        with client.websocket_connect(with_ticket(app, _SESSION_WS, "wrong")) as ws:
             ws.receive_text()
     assert excinfo.value.code == 4401
 
@@ -187,10 +185,10 @@ def test_run_stream_accepts_a_valid_minted_token(minted_only_config):
     """A minted full-scope token behaves like the legacy one everywhere else;
     it must not be rejected here. Reaching the unknown-run close (4404) is the
     signal that the gate passed."""
-    client, _, _, raw = minted_only_config
+    client, app, _, raw = minted_only_config
 
     with pytest.raises(WebSocketDisconnect) as excinfo:
-        with client.websocket_connect(f"{_RUN_STREAM}?token={raw}") as ws:
+        with client.websocket_connect(with_ticket(app, _RUN_STREAM, raw)) as ws:
             ws.receive_json()
     assert excinfo.value.code == 4404
 
@@ -248,7 +246,7 @@ def test_run_stream_refuses_a_job_scoped_token(minted_only_config):
     app.state.webapp_config.api_tokens = [record]
 
     with pytest.raises(WebSocketDisconnect) as excinfo:
-        with client.websocket_connect(f"{_RUN_STREAM}?token={raw}") as ws:
+        with client.websocket_connect(with_ticket(app, _RUN_STREAM, raw)) as ws:
             ws.receive_json()
     assert excinfo.value.code == 4401
 

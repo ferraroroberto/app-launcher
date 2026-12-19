@@ -165,6 +165,8 @@ function disposeTerminal(t) {
   clearTerminalReconnect(t);
   // Cancels a screen-first history pass still waiting to parse.
   t.historyGen = (t.historyGen || 0) + 1;
+  // Cancels a socket still waiting on its ticket.
+  t.connectGen = (t.connectGen || 0) + 1;
   unwireSizeTracking(t);
   if (t.disposeTouch) { try { t.disposeTouch(); } catch (_) {} }
   if (t.disposeLatest) { try { t.disposeLatest(); } catch (_) {} }

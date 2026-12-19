@@ -6,7 +6,9 @@
  */
 
 import { els, state } from '../state.js';
-import { apiFailToast, escapeHtml, readToken, sessionRoute } from '../api.js';
+import {
+  AuthRequiredError, apiFailToast, escapeHtml, sessionRoute, urlTicket,
+} from '../api.js';
 import { clearTerminalToken, ensureTerminalToken } from '../webauthn.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { createRepaintClearer } from './repaint-scrollback.js';
@@ -195,12 +197,10 @@ export function flushRepaintBatch(terminal) {
   });
 }
 
-function termWsUrl(sid, terminalToken, order, isMirror) {
+function termWsUrl(sid, ticket, order, isMirror) {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const params = new URLSearchParams();
-  const bearerToken = readToken();
-  if (bearerToken) params.set('token', bearerToken);
-  if (terminalToken) params.set('tt', terminalToken);
+  if (ticket) params.set('ticket', ticket);
   if (order) params.set('order', order);
   // Only the PC mirror window declares role=pc (it never sizes the PTY);
   // the proxy treats every other client, loopback or not, as the sizer.
@@ -264,21 +264,43 @@ export function connectTerminalWs(terminal) {
       // fanned every output frame with nothing left to read them.
       terminal.ws.close();
     } catch (_) { /* dying socket; replacement continues */ }
+    terminal.ws = null;
   }
+  // A history pass the old socket left pending must not land on the new one.
+  terminal.historyGen = (terminal.historyGen || 0) + 1;
+  terminal.awaitingHistory = false;
+  terminal.historyHold = null;
+  // The socket URL carries a single-use ticket, asked for just before it
+  // opens; a newer connect or a dispose while it is awaited supersedes it.
+  // Resolves once the socket is opened or the attempt is settled.
+  const gen = (terminal.connectGen || 0) + 1;
+  terminal.connectGen = gen;
+  return urlTicket(sessionRoute(terminal.sid, '/ws'), terminal.tt).then(function (ticket) {
+    if (terminal.connectGen === gen) openTerminalWs(terminal, ticket);
+  }, function (exc) {
+    if (terminal.connectGen !== gen || terminal !== state.terminal) return;
+    // A 401 already raised the sign-in sheet; anything else is a dropped
+    // network and retries like a dropped socket.
+    if (exc instanceof AuthRequiredError) {
+      setTapToReconnect(terminal, 'Sign in, then tap to reconnect', { icon: 'lock' });
+      return;
+    }
+    if (!terminal.giveUpAt) terminal.giveUpAt = Date.now() + RECONNECT_GIVE_UP_MS;
+    scheduleReconnect(terminal);
+  });
+}
+
+function openTerminalWs(terminal, ticket) {
   // Inline agents ask for the current screen before the scrollback
   // (replay-order.js). A full-screen agent's replay stays concealed behind
   // the repaint batch, so it keeps the single frame.
   const order = terminal.isFullscreen ? '' : SCREEN_FIRST;
-  const ws = new WebSocket(termWsUrl(terminal.sid, terminal.tt, order, terminal.mirror));
+  const ws = new WebSocket(termWsUrl(terminal.sid, ticket, order, terminal.mirror));
   terminal.ws = ws;
   // Inline agents only: a fresh stream, so no carry from the old
   // socket's last message. A full-screen agent paints from the host's VT
   // snapshot and keeps no scrollback of its own to duplicate into.
   terminal.repaintClearer = terminal.isFullscreen ? null : createRepaintClearer();
-  // A history pass the old socket left pending must not land on this one.
-  terminal.historyGen = (terminal.historyGen || 0) + 1;
-  terminal.awaitingHistory = false;
-  terminal.historyHold = null;
 
   ws.onopen = function () {
     if (terminal !== state.terminal) return;

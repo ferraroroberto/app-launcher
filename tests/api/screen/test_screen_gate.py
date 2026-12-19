@@ -84,7 +84,7 @@ def test_monitors_for_the_pc_itself_without_credentials(screen):
 def test_ws_refused_over_cloudflare(screen):
     app, tt, grabs = screen
     code = _ws_close_code(
-        _as(app, TAILNET), _ws_url(TOKEN, tt), headers={"cf-ray": "abc-AMS"}
+        _as(app, TAILNET), _ws_url(app, TOKEN, tt), headers={"cf-ray": "abc-AMS"}
     )
     assert code == 4403
     assert grabs == []
@@ -100,31 +100,31 @@ def test_ws_edge_header_overrides_a_loopback_address(screen):
 
 def test_ws_refused_off_tailnet(screen):
     app, tt, grabs = screen
-    assert _ws_close_code(_as(app, LAN), _ws_url(TOKEN, tt)) == 4403
+    assert _ws_close_code(_as(app, LAN), _ws_url(app, TOKEN, tt)) == 4403
     assert grabs == []
 
 
 def test_ws_refused_without_the_bearer_token(screen):
     app, tt, grabs = screen
-    assert _ws_close_code(_as(app, TAILNET), _ws_url("", tt)) == 4401
+    assert _ws_close_code(_as(app, TAILNET), _ws_url(app, "", tt)) == 4401
     assert grabs == []
 
 
 def test_ws_refused_without_a_passkey_unlock(screen):
     app, _, grabs = screen
-    assert _ws_close_code(_as(app, TAILNET), _ws_url(TOKEN, "")) == 4401
+    assert _ws_close_code(_as(app, TAILNET), _ws_url(app, TOKEN, "")) == 4401
     assert grabs == []
 
 
 def test_ws_refused_with_a_forged_passkey_token(screen):
     app, _, grabs = screen
-    assert _ws_close_code(_as(app, TAILNET), _ws_url(TOKEN, "not-minted")) == 4401
+    assert _ws_close_code(_as(app, TAILNET), _ws_url(app, TOKEN, "not-minted")) == 4401
     assert grabs == []
 
 
 def test_ws_streams_to_an_unlocked_tailnet_client(screen):
     app, tt, grabs = screen
-    with _as(app, TAILNET).websocket_connect(_ws_url(TOKEN, tt)) as ws:
+    with _as(app, TAILNET).websocket_connect(_ws_url(app, TOKEN, tt)) as ws:
         frame = _next_frame(ws)
     assert frame[:2] == b"\xff\xd8", "a JPEG frame"
     assert grabs and grabs[0] == PRIMARY, "no monitor asked for: the primary"

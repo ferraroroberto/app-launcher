@@ -181,13 +181,13 @@ async function mintToken() {
     });
     els.tokenMintValue.value = body.token || '';
     els.tokenMintResult.hidden = false;
-    // Ready-to-paste Stream Deck URL when the tunnel hostname is known
-    // (state.status is filled at boot). Informational only — the token
-    // field above is the canonical show-once value.
+    // Ready-to-paste Stream Deck request when the tunnel hostname is known
+    // (state.status is filled at boot). The token goes in a header, never
+    // the URL: the server reads no credential from a query string.
     const tunnel = (state.status && state.status.tunnel_url) || '';
     els.tokenMintUrl.textContent = tunnel
-      ? 'Stream Deck URL: ' + tunnel + '/api/jobs/' + jobId +
-        '/run?token=' + (body.token || '')
+      ? 'Stream Deck: POST ' + tunnel + '/api/jobs/' + jobId +
+        '/run with the header Authorization: Bearer <the token above>'
       : '';
     els.tokenLabelInput.value = '';
     toast('Token created — copy it now, it is shown only once.', 'good');

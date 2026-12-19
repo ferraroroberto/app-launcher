@@ -17,6 +17,7 @@ from starlette.websockets import WebSocketDisconnect
 from src.desktop import capture as desktop_capture
 from src.desktop import cursor as desktop_cursor
 from src.desktop.capture import Monitor
+from tests._url_ticket import with_ticket
 
 LOOPBACK = "127.0.0.1"
 
@@ -47,9 +48,13 @@ def _as(app, host: str) -> TestClient:
     return TestClient(app, client=(host, 50000))
 
 
-def _ws_url(token: str = "", tt: str = "", monitor: str = "") -> str:
-    params = [f"{k}={v}" for k, v in (("token", token), ("tt", tt), ("monitor", monitor)) if v]
-    return "/api/screen/ws" + ("?" + "&".join(params) if params else "")
+def _ws_url(app=None, token: str = "", tt: str = "", monitor: str = "") -> str:
+    """The screen socket URL; with ``app`` and a credential, carrying a ticket
+    minted with that bearer and passkey token, as the page does."""
+    query = f"monitor={monitor}" if monitor else ""
+    if app is None or not (token or tt):
+        return "/api/screen/ws" + ("?" + query if query else "")
+    return with_ticket(app, "/api/screen/ws", token, tt, query)
 
 
 def _next_frame(ws) -> bytes:

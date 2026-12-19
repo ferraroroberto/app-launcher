@@ -675,7 +675,7 @@ A job can carry `rerun_safe: true`, the owner's statement that the fleet chief m
 | `GET /api/jobs/<id>/runs/<run_id>/artifacts/<filename>` | bearer-token | Download one strictly path-jailed artifact |
 | `POST /api/jobs/<id>/runs/<run_id>/outbox` | **loopback only** | A running Job sends `{path, caption?}` to the owner; see "Sending files to the owner" |
 | `GET /api/jobs/<id>/runs/<run_id>/outbox[/<entry_id>]` | Tailscale + passkey | A run's sent files, and one file's bytes |
-| `WS /api/jobs/<id>/runs/<run_id>/stream` | bearer-token | Live-only snapshot → delta chunks → final status; token travels in the WS query string |
+| `WS /api/jobs/<id>/runs/<run_id>/stream` | bearer-token | Live-only snapshot → delta chunks → final status; the WS URL carries a single-use ticket from `POST /api/auth/ticket`, never the token |
 | `POST /api/jobs/<id>/runs/<run_id>/kill` | bearer-token | Terminate a stuck run's process tree, finalise `run.json` (`status: failed`, `exit_code: -9`, `killed: true`) |
 
 ## Operational signal
@@ -976,14 +976,15 @@ Jobs sit on the **Apps tab side** of the launcher's security model — not the i
 
 ## Stream Deck recipe
 
-A Stream Deck "Website / System" action calls the run endpoint directly — no plugin needed:
+A Stream Deck action that sends an HTTP request with a custom header (an HTTP-request plugin; the stock "Website" action cannot set one) calls the run endpoint directly:
 
 ```
-URL:    https://launcher.<your-domain>/api/jobs/reporting-daily/run?token=<job-scoped-token>
+URL:    https://launcher.<your-domain>/api/jobs/reporting-daily/run
 Method: POST
+Header: Authorization: Bearer <job-scoped-token>
 ```
 
-Mint the token in **Settings → API tokens**, scoped to exactly this job — the mint result shows the ready-to-paste run URL when the tunnel is up. Stream Deck stores button URLs in plaintext, so a scoped token caps what a leaked deck export can do: fire this one job, nothing else. Revoke + re-mint to rotate it without touching the SPA's own `auth_token` (which also still works in the URL if you accept the wider blast radius). Use a tunnel URL (Cloudflare named tunnel or `<host>.<tailnet>.ts.net:8445`) — not loopback. The Stream Deck shows ✓ / ✗ based on the HTTP status; the SPA shows the run in history on the next poll, with a 🎛 chip carrying the token's label.
+The token goes in the header, never the URL: the server reads no credential from a query string. Mint the token in **Settings → API tokens**, scoped to exactly this job — the mint result shows the ready-to-paste request when the tunnel is up. Stream Deck stores button settings in plaintext, so a scoped token caps what a leaked deck export can do: fire this one job, nothing else. Revoke + re-mint to rotate it without touching the SPA's own `auth_token`. Use a tunnel URL (Cloudflare named tunnel or `<host>.<tailnet>.ts.net:8445`) — not loopback. The Stream Deck shows ✓ / ✗ based on the HTTP status; the SPA shows the run in history on the next poll, with a 🎛 chip carrying the token's label.
 
 ## Why not …
 
