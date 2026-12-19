@@ -19,6 +19,7 @@ app-launcher/
 │       ├── restart_targets.py # the build readout's restart sheet: its two targets (app, session-host + live session count) and the passkey guard
 │       ├── worktree_sweep.py  # when the worktree sweep runs: lane end, issue closed, webapp start, a viewed Board
 │       ├── web_push_watch.py  # the Board events pushed to subscribed phones while nobody has the app open
+│       ├── session_delivery.py # a send into a booting session: the launch path's readiness waits, then the turn confirmed, a dropped submit repeated once bare
 │       ├── tunnel_expiry.py   # the app tunnels' auto-off timer and the tunnel log's retention (src/tunnels/)
 │       ├── supervisor.py      # the lifespan loop that probes each moving part of a session and flags it (src/supervisor/)
 │       ├── session_host/      # loopback PTY host on :8446 — owns every claude ConPTY; a second HTTP

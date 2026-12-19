@@ -79,8 +79,10 @@ WRITE_ROUTES = (
 )
 
 #: A send or a start can wait on the session-host's own settle-and-verify
-#: (the input route's ingest check, a spawn): longer than a read, still bounded.
-WRITE_TIMEOUT_S = 45.0
+#: (the input route's ingest check, a spawn) and, for a send to a session still
+#: booting, on its readiness and the turn's start (app/webapp/session_delivery.py):
+#: longer than a read, still bounded.
+WRITE_TIMEOUT_S = 90.0
 
 
 class LauncherUnreachable(Exception):
