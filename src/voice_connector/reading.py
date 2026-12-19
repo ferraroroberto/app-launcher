@@ -26,7 +26,11 @@ from src.voice_connector.answers import (
     VoiceToolError,
     read,
 )
-from src.voice_connector.config import REPLY_TIMEOUT_DEFAULT_S, REPLY_TIMEOUT_MAX_S, STEP_SLICE_S
+from src.voice_connector.config import (
+    REPLY_TIMEOUT_DEFAULT_S,
+    REPLY_TIMEOUT_MAX_S,
+    STEP_SLICE_S,
+)
 from src.voice_connector.launcher import Fetch
 from src.voice_connector.sessions import SESSIONS, Session, find, live_sessions
 from src.voice_connector.steps import StepLog
