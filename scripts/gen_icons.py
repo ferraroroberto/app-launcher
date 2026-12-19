@@ -8,10 +8,10 @@ Writes into ``app/webapp/static/``: ``icon-512.png``, ``icon-512-maskable.png``,
 ``icon-180.png``, ``icon-192.png``, ``favicon.ico``. Into ``assets/tray/``:
 ``app-launcher.ico``. Into ``assets/stream-deck/``: ``app-launcher-144.png``.
 
-The ``project-scaffolding`` checkout is resolved as this repo's sibling, the
-same convention ``src/webapp_config.py`` uses for the ``life-os`` and
-``fleet-config`` checkouts. Set ``PROJECT_SCAFFOLDING_DIR`` to override when
-it lives somewhere else.
+The ``project-scaffolding`` checkout is found through ``src/fleet_paths.py``
+(the fleet root's ``project-scaffolding`` folder), the folder beside this repo
+when the machine has no answer. Set ``PROJECT_SCAFFOLDING_DIR`` to override
+when it lives somewhere else.
 
 Usage:
     python scripts/gen_icons.py
@@ -24,19 +24,22 @@ import sys
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(PROJECT_ROOT))
+
+from src import fleet_paths  # noqa: E402
 
 
 def _scaffolding_dir() -> Path:
     """The ``project-scaffolding`` checkout supplying the shared brand art.
 
-    Derived from this repo's own location rather than hardcoded, so a clone
-    on a different drive or directory layout still works — the sibling
-    convention ``_default_life_os_dir`` / ``_default_fleet_config_dir``
-    already use. ``PROJECT_SCAFFOLDING_DIR`` overrides it for a checkout
-    that isn't a sibling.
+    ``PROJECT_SCAFFOLDING_DIR`` overrides the resolver for a checkout outside
+    the fleet root.
     """
     override = os.environ.get("PROJECT_SCAFFOLDING_DIR", "").strip()
-    return Path(override) if override else PROJECT_ROOT.parent / "project-scaffolding"
+    if override:
+        return Path(override)
+    found = fleet_paths.repo("project-scaffolding").path
+    return found if found is not None else PROJECT_ROOT.parent / "project-scaffolding"
 
 
 SCAFFOLDING_DIR = _scaffolding_dir()

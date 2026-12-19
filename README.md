@@ -213,7 +213,7 @@ restart-on-failure policy the Startup-folder mechanism can't express):
 1. Open **Task Scheduler** → **Create Task…** (not Basic).
 2. **General**: name `Launcher`, **Run only when user is logged on** ✅ (required for visible CMD windows), Configure for Windows 10/11.
 3. **Triggers** → New: At log on, delay 30 s.
-4. **Actions** → New: Start a program → `E:\automation\app-launcher\tray.bat`, Start in `E:\automation\app-launcher`.
+4. **Actions** → New: Start a program → `<root>\app-launcher\tray.bat`, Start in `<root>\app-launcher`.
 5. **Conditions**: uncheck "Start only if on AC power".
 6. **Settings**: Allow on-demand ✅, restart on failure every 1 min × 3, "If already running: do not start a new instance".
 

@@ -53,6 +53,11 @@ from src.usage.providers import DEFAULT_USAGE_PROVIDERS
 from src.webapp_settings.chief_admission import CHIEF_ADMISSION
 from src.webapp_settings.chief_timings import CHIEF_TIMINGS, check_whole_numbers
 from src.webapp_settings.chief_triggers import DEFAULT_LABEL_NAME, check_chief_triggers
+from src.webapp_settings.fleet_folders import (
+    default_fleet_config_dir,
+    default_life_os_dir,
+    default_projects_dir,
+)
 from src.webapp_settings.loaders import load_field, retention_problem
 from src.webapp_settings.migrations import migrate_legacy_keys
 from src.webapp_settings.values import (  # noqa: F401 — re-exported for webapp_config.<name> callers
@@ -124,21 +129,6 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config" / "webapp_config.json"
 
 
-def _default_projects_dir() -> str:
-    """Default to the parent of this repo (so siblings are visible)."""
-    return str(PROJECT_ROOT.parent)
-
-
-def _default_life_os_dir() -> str:
-    """Default to the sibling ``life-os`` checkout next to this repo."""
-    return str(PROJECT_ROOT.parent / "life-os")
-
-
-def _default_fleet_config_dir() -> str:
-    """Default to the sibling ``fleet-config`` checkout next to this repo."""
-    return str(PROJECT_ROOT.parent / "fleet-config")
-
-
 def _default_sessions_state_file() -> str:
     """Where fleet-config's ``session_state`` hook writes the board rows."""
     return str(Path.home() / ".claude" / "hooks" / "state" / "sessions-state.json")
@@ -192,7 +182,7 @@ class WebappConfig:
     port: int = DEFAULT_PORT
     # Master folder whose direct child directories the Claude Code tab
     # lists as launchable projects.
-    projects_dir: str = field(default_factory=_default_projects_dir)
+    projects_dir: str = field(default_factory=default_projects_dir)
     # gitignore-style patterns: directory names under `projects_dir` to
     # exclude from the Claude Code tab (matched case-insensitively, `*`
     # globs honoured). VCS / build dirs are always skipped regardless.
@@ -228,7 +218,7 @@ class WebappConfig:
     # for a task it names no model for. "" = none saved (the Board starts on Sonnet).
     board_dispatch_model: str = ""
     # Where the Apps tab scans recursively for launcher `.bat` files.
-    apps_scan_root: str = field(default_factory=_default_projects_dir)
+    apps_scan_root: str = field(default_factory=default_projects_dir)
     # Folder of helper `.bat` files the Apps tab lists as its Mini apps group;
     # empty (the default) scans none and hides the group.
     mini_apps_root: str = ""
@@ -238,7 +228,7 @@ class WebappConfig:
     # Root of the life-os checkout the Life OS tab surfaces: skills at `.claude/skills`,
     # identity at `identity`. Without the skills dir the tab shows disabled, as Coding
     # does without `projects_dir`.
-    life_os_dir: str = field(default_factory=_default_life_os_dir)
+    life_os_dir: str = field(default_factory=default_life_os_dir)
     # Skill packs: folders holding more Life OS skills under their own `.claude/skills`
     # (marked by a `skill-pack.toml`), read at their real path. A pack skill wins over an
     # engine skill of the same id; an unusable folder is reported `unknown`, never empty.
@@ -259,7 +249,7 @@ class WebappConfig:
     dictation_auto_stop_seconds: int = DEFAULT_DICTATION_AUTO_STOP_SECONDS
     # Root of the fleet-config checkout. The Board, sessions, Life OS conversations and
     # the fleet-chief ensure path read their hooks, state and scripts from it.
-    fleet_config_dir: str = field(default_factory=_default_fleet_config_dir)
+    fleet_config_dir: str = field(default_factory=default_fleet_config_dir)
     # --- Board tab -----------------------------------
     # The sessions-state file written by fleet-config's session_state hook. The board
     # reads it defensively: absent/corrupt/stale degrades to unknown, never an error.

@@ -4,25 +4,25 @@
       "id": "health",
       "label": "Health",
       "skill": "health",
-      "state_dir": "C:/Users/you/.claude/channels/telegram-health"
+      "state_dir": "<your home folder>/.claude/channels/telegram-health"
     },
     {
       "id": "school",
       "label": "School",
       "skill": "school",
-      "state_dir": "C:/Users/you/.claude/channels/telegram-school"
+      "state_dir": "<your home folder>/.claude/channels/telegram-school"
     },
     {
       "id": "finance",
       "label": "Finance",
       "skill": "finance",
-      "state_dir": "C:/Users/you/.claude/channels/telegram-finance"
+      "state_dir": "<your home folder>/.claude/channels/telegram-finance"
     },
     {
       "id": "general",
       "label": "General",
       "skill": "general",
-      "state_dir": "C:/Users/you/.claude/channels/telegram-general"
+      "state_dir": "<your home folder>/.claude/channels/telegram-general"
     }
   ]
 }
