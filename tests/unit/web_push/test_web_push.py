@@ -17,7 +17,11 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 from src import instance_role, web_push
+from src.safe_outbound import OutboundRefused
 from src.web_push import crypto
+
+# Taken at import, before conftest swaps ``_post`` for a sender that refuses everything.
+_REAL_POST = web_push._post
 
 NOON = datetime(2026, 12, 5, 12, 0)
 MIDNIGHT = datetime(2026, 12, 5, 0, 30)
@@ -164,6 +168,24 @@ def test_a_refused_or_failed_send_keeps_the_device(canonical):
     assert web_push.notify("chief_question", "q1", "t", "b", local_now=NOON, transport=_Outbox(500)) == 0
     # conftest's transport raises, as a network failure would.
     assert web_push.notify("chief_question", "q2", "t", "b", local_now=NOON) == 0
+    assert web_push.device_view(sub["endpoint"]) is not None
+
+
+@pytest.mark.parametrize("endpoint", [
+    "https://169.254.169.254/latest/meta-data",
+    "https://127.0.0.1:8445/api/token",
+    "https://192.168.1.10/push",
+])
+def test_an_endpoint_naming_this_pc_the_lan_or_metadata_is_refused(endpoint):
+    with pytest.raises(OutboundRefused):
+        _REAL_POST(endpoint, {}, b"")
+
+
+def test_a_refused_endpoint_is_a_failed_send_not_a_request(canonical):
+    _, sub = _browser()
+    sub["endpoint"] = "https://169.254.169.254/latest/meta-data"
+    web_push.subscribe(sub)
+    assert web_push.notify("chief_question", "q", "t", "b", local_now=NOON, transport=_REAL_POST) == 0
     assert web_push.device_view(sub["endpoint"]) is not None
 
 

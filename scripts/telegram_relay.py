@@ -176,6 +176,8 @@ def _call(method: str, path: str, *, query: Optional[Dict[str, str]] = None,
         context.check_hostname = False
         context.verify_mode = ssl.CERT_NONE
     try:
+        # security-exempt: _env() refuses any LAUNCHER_RELAY_URL whose host is not loopback, and this
+        # script is stdlib-only by contract, so it cannot import the repo's safe_outbound helper
         with urllib.request.urlopen(request, timeout=timeout, context=context) as resp:
             raw = resp.read().decode("utf-8")
     except urllib.error.HTTPError as exc:

@@ -12,19 +12,21 @@ snapshot taken while the webapp is down must say so, not report an idle box.
 
 from __future__ import annotations
 
+import http.client
+import json
 import logging
+import ssl
 import time
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-import httpx
-
 from src import runtime_files
 from src._json_io import read_json_or
 from src.agents import AGENTS
 from src.diagnostics import listener_pids
+from src.safe_outbound import OutboundRefused, fetch
 
 try:
     import psutil  # type: ignore
@@ -111,19 +113,28 @@ def fetch_request_stats(port: int) -> Tuple[Optional[Dict[str, Any]], str]:
     reason = "not tried"
     for scheme in ("https", "http"):
         try:
-            resp = httpx.get(
-                f"{scheme}://127.0.0.1:{port}/api/request-stats",
-                params={"window_s": 300},
-                # probe-fake-exempt: this change only adds a review comment; the probe reads and returns the same values
-                # security-exempt: loopback call to this launcher's own webapp, which serves a self-signed cert
-                verify=False,
+            resp = fetch(
+                f"{scheme}://127.0.0.1:{port}/api/request-stats?window_s=300",
                 timeout=STATS_TIMEOUT_S,
+                allow_loopback=True,
+                tls_context=_self_signed_loopback_tls(),
             )
-            resp.raise_for_status()
-            return resp.json(), ""
-        except (httpx.HTTPError, ValueError) as exc:
+            if resp.status >= 400:
+                reason = f"HTTP {resp.status}"
+                continue
+            return json.loads(resp.body), ""
+        except (OutboundRefused, OSError, http.client.HTTPException, ValueError) as exc:
             reason = f"{type(exc).__name__}"
     return None, f"webapp on :{port} unreachable ({reason})"
+
+
+def _self_signed_loopback_tls() -> ssl.SSLContext:
+    """TLS for this launcher's own webapp on loopback, whose self-signed cert names the tailnet host."""
+    context = ssl.create_default_context()
+    # security-exempt: loopback call to this launcher's own webapp, which serves a self-signed cert
+    context.check_hostname = False
+    context.verify_mode = ssl.CERT_NONE
+    return context
 
 
 def _tail(path: Path, lines: int) -> List[str]:

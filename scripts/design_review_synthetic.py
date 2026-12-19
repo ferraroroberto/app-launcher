@@ -39,6 +39,7 @@ stderr and the two servers log to files under the temp tree.
 from __future__ import annotations
 
 import datetime as _dt
+import http.client
 import json
 import logging
 import os
@@ -51,8 +52,6 @@ import tarfile
 import tempfile
 import threading
 import time
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Dict, List
@@ -67,6 +66,7 @@ from src import runtime_files
 from src.chief.queue_status import QueueStatus  # noqa: E402
 from src.clients.github import GH_CMD_ENV  # noqa: E402
 from src.git_utils import run_git  # noqa: E402
+from src.safe_outbound import OutboundRefused, fetch  # noqa: E402
 from src.subprocess_flags import NO_WINDOW  # noqa: E402
 from tests.e2e.stub_session import STUB_FLAG, write_claude_shim  # noqa: E402
 
@@ -274,17 +274,18 @@ def _listening(port: int) -> bool:
 
 def _healthy(base: str) -> bool:
     try:
-        with urllib.request.urlopen(f"{base}/healthz", timeout=2) as res:
-            return res.status == 200
-    except (urllib.error.URLError, OSError):
+        return fetch(f"{base}/healthz", timeout=2, allow_loopback=True).status == 200
+    except (OutboundRefused, OSError, http.client.HTTPException):
         return False
 
 
 def _post(url: str, body: Dict[str, object], timeout: float) -> Dict[str, object]:
-    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"),
-                                 headers={"Content-Type": "application/json"}, method="POST")
-    with urllib.request.urlopen(req, timeout=timeout) as res:
-        return json.loads(res.read().decode("utf-8") or "{}")
+    """POST to the disposable stack this script booted on loopback; a refusal status raises."""
+    res = fetch(url, method="POST", body=json.dumps(body).encode("utf-8"),
+                headers={"Content-Type": "application/json"}, timeout=timeout, allow_loopback=True)
+    if res.status >= 400:
+        raise RuntimeError(f"POST {url} answered HTTP {res.status}")
+    return json.loads(res.body.decode("utf-8") or "{}")
 
 
 def launch_stub_session(session_host_port: int, project: Path) -> str:
@@ -381,7 +382,7 @@ def run() -> int:
         if sid and session_host_port:
             try:
                 _post(f"http://127.0.0.1:{session_host_port}/sessions/{sid}/stop", {}, timeout=15)
-            except (urllib.error.URLError, OSError, ValueError) as exc:
+            except (OutboundRefused, OSError, http.client.HTTPException, RuntimeError, ValueError) as exc:
                 logger.warning("⚠️ could not stop the stub session %s: %s", sid, exc)
         for proc, what in reversed(procs):
             stop_process(proc, what)
