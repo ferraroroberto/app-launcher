@@ -45,6 +45,14 @@ class HttpCheckKind:
                     message=f"http-check url must start with http:// or https://, got {url!r}.",
                 )
             )
+        if not isinstance(cfg.get("allow_loopback", False), bool):
+            problems.append(
+                Problem(
+                    level="error",
+                    field="kind_config",
+                    message="http-check allow_loopback must be true or false.",
+                )
+            )
         return problems
 
     def build_argv(
@@ -71,4 +79,7 @@ class HttpCheckKind:
             "--timeout",
             str(timeout),
         ]
+        # Off by default: only a check of a sibling service on this PC names loopback.
+        if cfg.get("allow_loopback") is True:
+            argv.append("--allow-loopback")
         return argv, PROJECT_ROOT, dict(param_env)

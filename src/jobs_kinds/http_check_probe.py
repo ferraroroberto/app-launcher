@@ -5,15 +5,23 @@ Invoked as ``python -m src.jobs_kinds.http_check_probe`` by
 script with no dependency on the rest of the Jobs-tab machinery — its
 stdout is captured verbatim into the run's ``output.log`` by the executor,
 exactly like any other job's script output.
+
+The URL is a stored setting, so the fetch goes through the vendored
+``safe_outbound`` helper: a private, link-local or metadata address is
+refused with its own reason, at the first hop and at every redirect hop.
+This PC's own loopback is reachable only when the job says so
+(``--allow-loopback``), for the fleet's health checks of sibling services.
 """
 
 from __future__ import annotations
 
 import argparse
+import http.client
+import ssl
 import sys
 import time
 
-import httpx
+from src.safe_outbound import OutboundRefused, fetch
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -22,24 +30,28 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--method", default="GET")
     parser.add_argument("--expect-status", type=int, default=200)
     parser.add_argument("--timeout", type=float, default=10.0)
+    parser.add_argument("--allow-loopback", action="store_true")
     args = parser.parse_args(argv)
 
     started = time.monotonic()
     try:
-        response = httpx.request(
-            args.method, args.url, timeout=args.timeout, follow_redirects=True
+        response = fetch(
+            args.url, method=args.method, timeout=args.timeout, allow_loopback=args.allow_loopback
         )
-    except httpx.HTTPError as exc:
+    except OutboundRefused as exc:
+        print(f"❌ {args.method} {args.url} refused ({exc.reason}): {exc.detail}")
+        return 1
+    except (OSError, ssl.SSLError, http.client.HTTPException) as exc:
         elapsed = time.monotonic() - started
         print(f"❌ {args.method} {args.url} failed after {elapsed:.2f}s: {exc}")
         return 1
 
     elapsed = time.monotonic() - started
-    body_tail = response.text[-500:] if response.text else ""
-    ok = response.status_code == args.expect_status
+    body_tail = response.body.decode("utf-8", errors="replace")[-500:]
+    ok = response.status == args.expect_status
     marker = "✅" if ok else "❌"
     print(
-        f"{marker} {args.method} {args.url} → {response.status_code} "
+        f"{marker} {args.method} {args.url} → {response.status} "
         f"(expected {args.expect_status}) in {elapsed:.2f}s"
     )
     if body_tail:

@@ -314,6 +314,17 @@ class TestHttpCheckKind:
         assert "204" in argv
         assert "3.0" in argv
 
+    def test_build_argv_loopback_is_off_unless_the_job_allows_it(self, tmp_path):
+        url = "http://127.0.0.1:8445/api/version"
+        closed = _job(kind="http-check", kind_config={"url": url})
+        opened = _job(kind="http-check", kind_config={"url": url, "allow_loopback": True})
+        assert "--allow-loopback" not in HttpCheckKind().build_argv(closed, [], {}, tmp_path)[0]
+        assert "--allow-loopback" in HttpCheckKind().build_argv(opened, [], {}, tmp_path)[0]
+
+    def test_validate_allow_loopback_must_be_a_boolean(self):
+        job = _job(kind="http-check", kind_config={"url": "https://example.com/", "allow_loopback": "yes"})
+        assert any(p.level == "error" for p in HttpCheckKind().validate(job))
+
     def test_build_argv_missing_url_raises(self, tmp_path):
         job = _job(kind="http-check", kind_config={})
         with pytest.raises(ValueError):
