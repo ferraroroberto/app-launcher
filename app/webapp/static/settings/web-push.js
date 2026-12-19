@@ -12,6 +12,7 @@
 import { apiFailToast, jsonApi, toast } from '../api.js';
 import { setSwitch } from '../_vendored/switch/switch.js';
 import { usage } from '../usage.js';
+import { activeRegistration } from './push-worker.js';
 import { terminalJsonApi, terminalTokenAtHand } from '../webauthn.js';
 
 const SW_URL = '/push-sw.js';
@@ -110,8 +111,20 @@ function hideAll(reason) {
   showStatus(reason);
 }
 
+// A step that fails says which one, so a repeat failure is diagnosable from the console.
+async function step(name, work) {
+  try {
+    return await work();
+  } catch (exc) {
+    console.warn('[web-push] ' + name + ' failed:', exc);
+    throw exc;
+  }
+}
+
+// register() resolves while the worker is still installing; the subscribe needs it active.
 async function registration() {
-  return navigator.serviceWorker.register(SW_URL, { scope: '/' });
+  await step('register', function () { return navigator.serviceWorker.register(SW_URL, { scope: '/' }); });
+  return step('worker start', function () { return activeRegistration(navigator.serviceWorker.ready); });
 }
 
 async function loadPrefs() {
@@ -161,9 +174,11 @@ async function subscribeDevice() {
     return;
   }
   const reg = await registration();
-  const sub = await reg.pushManager.subscribe({
-    userVisibleOnly: true,
-    applicationServerKey: keyBytes(view.server.public_key),
+  const sub = await step('subscribe', function () {
+    return reg.pushManager.subscribe({
+      userVisibleOnly: true,
+      applicationServerKey: keyBytes(view.server.public_key),
+    });
   });
   const body = await terminalJsonApi('/api/web-push/subscribe', { method: 'POST', body: { subscription: sub.toJSON() } });
   view.sub = sub;
