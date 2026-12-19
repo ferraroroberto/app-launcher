@@ -32,7 +32,7 @@ Gitignored. Committed template at `config/jobs.sample.json`. Separate file from 
     {
       "id": "reporting-daily",
       "name": "Daily Reporting",
-      "script_path": "E:\\automation\\content-management\\launch_reporting.bat",
+      "script_path": "<root>\\content-management\\launch_reporting.bat",
       "args": "auto",
       "schedule": { "type": "daily", "at": "06:00" },
       "added_at": "2026-05-23T07:00:00"
@@ -40,7 +40,7 @@ Gitignored. Committed template at `config/jobs.sample.json`. Separate file from 
     {
       "id": "linkedin-scrape",
       "name": "LinkedIn Scrape",
-      "script_path": "E:\\automation\\content-management\\engagement\\linkedin\\scrape_comments.py",
+      "script_path": "<root>\\content-management\\engagement\\linkedin\\scrape_comments.py",
       "args": "",
       "schedule": { "type": "daily_times", "at": ["06:00", "12:00", "18:00"] },
       "added_at": "2026-05-23T07:00:00"
@@ -136,7 +136,7 @@ A job can carry `"visible": true` (omitted / `false` is the default). It changes
 {
   "id": "codebase-audit-fleet",
   "name": "Monthly Codebase Audit (fleet)",
-  "script_path": "E:\\automation\\fleet-config\\audit-fleet.bat",
+  "script_path": "<root>\\fleet-config\\audit-fleet.bat",
   "schedule": { "type": "monthly", "day": "THU", "at": "22:00" },
   "visible": true
 }
@@ -156,7 +156,7 @@ A job can carry `"elevated": true` (omitted / `false` is the default) for a scri
 {
   "id": "hwinfo-restart",
   "name": "HWiNFO restart",
-  "script_path": "E:\\automation\\automation\\system\\hwinfo_restart.py",
+  "script_path": "<root>\\automation\\system\\hwinfo_restart.py",
   "schedule": { "type": "hourly", "every": 8 },
   "elevated": true
 }
@@ -165,7 +165,7 @@ A job can carry `"elevated": true` (omitted / `false` is the default) for a scri
 **The launcher never *creates* a Task Scheduler entry for an elevated job.** `/RL HIGHEST` — Task Scheduler's own silent elevation, needed so the scheduled fire runs elevated with no interactive UAC prompt — can only be set by an already-elevated *calling* process (empirically verified: an admin account running non-elevated gets `ERROR: Access is denied` on the `/Create` call; being in the Administrators group is not enough, the token itself must be elevated). The launcher's webapp always runs non-elevated, so `sync_schtasks()` never issues a `/Create` the moment `job.elevated` is true, on `POST /api/jobs`, `PUT /api/jobs/<id>` (any field edit), `pause`, or `resume`. A save still removes a stale **un-elevated** entry — otherwise a job that used to be non-elevated leaves its old scheduled task behind, still firing on its old schedule indefinitely — but it never removes a scheduled name registered with highest privileges, or one whose entry cannot be read: the launcher's delete would succeed and nothing it runs could put the entry back. Setting the schedule to `none`, or deleting the job, removes the entry, since there is nothing to recreate. A changed schedule keeps the old entry until it is re-registered by hand. An elevated job's real Task Scheduler entry is treated as **externally-managed**: everything else (registry row, run history, stats, the computed `next_run` sortable field) keeps working normally, but the entry itself must be registered and updated by hand, from an elevated shell:
 
 ```
-schtasks /Create /F /TN "\AppLauncher\hwinfo-restart" /TR '"E:\automation\app-launcher\.venv\Scripts\pythonw.exe" "E:\automation\app-launcher\scripts\launcher.py" run-job hwinfo-restart' /SC HOURLY /MO 8 /RL HIGHEST
+schtasks /Create /F /TN "\AppLauncher\hwinfo-restart" /TR '"<root>\app-launcher\.venv\Scripts\pythonw.exe" "<root>\app-launcher\scripts\launcher.py" run-job hwinfo-restart' /SC HOURLY /MO 8 /RL HIGHEST
 ```
 
 (Single-quote the `/TR` value in PowerShell — double-quoted strings there don't pass embedded `"` through literally.) The Jobs tab marks an elevated job with a `🔒 external schedule` flag in its job sheet so it's obvious which jobs the app isn't managing. The row still opens the sheet with its run history, and the kebab still offers the side-effect-free dry-run check. Run now is disabled (in the kebab and the sheet, with the reason as its label), pause/resume is withheld, and their API endpoints return `409`: the non-elevated launcher cannot honor those actions safely against an externally managed `/RL HIGHEST` task. `elevated` round-trips through `POST`/`PUT` like `visible` and is omitted from the stored row when false. There's no dedicated UI checkbox yet (same as `visible`) — set it directly in `config/jobs.json` or via the API.
@@ -180,7 +180,7 @@ A job opts out with `"session_less": true`:
 {
   "id": "fleet-private-backup-daily",
   "name": "Fleet private backup",
-  "script_path": "E:\\automation\\fleet-config\\scripts\\backup.py",
+  "script_path": "<root>\\fleet-config\\scripts\\backup.py",
   "schedule": { "type": "daily", "at": "03:00" },
   "session_less": true
 }
@@ -222,7 +222,7 @@ A job can declare a per-job `cooldown_seconds`: a debounce window that prevents 
 {
   "id": "reporting-daily",
   "name": "Daily Reporting",
-  "script_path": "E:\\automation\\content-management\\launch_reporting.bat",
+  "script_path": "<root>\\content-management\\launch_reporting.bat",
   "args": "auto",
   "schedule": { "type": "daily", "at": "06:00" },
   "cooldown_seconds": 120
@@ -320,7 +320,7 @@ A job can declare typed inputs collected at run-time. With no `params`, **Run no
 {
   "id": "linkedin-scrape",
   "name": "LinkedIn Scrape",
-  "script_path": "E:\\automation\\content-management\\engagement\\linkedin\\scrape_comments.py",
+  "script_path": "<root>\\content-management\\engagement\\linkedin\\scrape_comments.py",
   "args": "",
   "schedule": { "type": "none" },
   "params": [
@@ -436,7 +436,7 @@ itself is safe to hand to the external service in plaintext.
 {
   "id": "gh-push-deploy",
   "name": "Deploy on GitHub push",
-  "script_path": "E:\\automation\\automation\\deploy\\deploy.py",
+  "script_path": "<root>\\automation\\deploy\\deploy.py",
   "params": [
     { "name": "repo", "kind": "string", "flag": "--repo" },
     { "name": "branch", "kind": "string", "flag": "--branch" }
@@ -532,7 +532,7 @@ Each entry created, replaced or removed is logged to `webapp/jobs-scheduler.log`
 The `/TR` (task run) command stored in Task Scheduler is quoted so paths containing spaces survive Task Scheduler's own tokenisation:
 
 ```
-"E:\automation\app-launcher\.venv\Scripts\pythonw.exe" "E:\automation\app-launcher\scripts\launcher.py" run-job <job_id>
+"<root>\app-launcher\.venv\Scripts\pythonw.exe" "<root>\app-launcher\scripts\launcher.py" run-job <job_id>
 ```
 
 An `elevated: true` job (see "Elevated (admin) jobs") is never *created/recreated* by the launcher — its Task Scheduler entry (created by hand with `/RL HIGHEST`) is externally-managed. A stale non-elevated entry from a prior schedule is still deleted, though.
@@ -969,7 +969,7 @@ A job can declare an `env: {NAME: value}` overlay in `config/jobs.json` (or via 
 {
   "id": "linkedin-sync",
   "name": "LinkedIn sync",
-  "script_path": "E:\\automation\\social\\sync.py",
+  "script_path": "<root>\\social\\sync.py",
   "env": {"LINKEDIN_API_KEY": "$secret:linkedin_api"}
 }
 ```
