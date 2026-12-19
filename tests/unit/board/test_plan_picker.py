@@ -25,6 +25,7 @@ from src.session_view.statusline_context import (
     last_painted_percent,
     read_footer,
 )
+from tests._pc_trust import treat_testclient_as_pc
 
 RULE = "\u2500" * 40
 DASH = "\u254c" * 40
@@ -245,10 +246,9 @@ def picker_client(webapp_client, monkeypatch, tmp_path):
     is ``capture``, a plans folder, and the PTY socket replaced by a
     recorder — nothing here opens a real socket."""
     from app.webapp.routers import session_screen as router
-    from src import audit, middleware
+    from src import audit
 
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS",
-                        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}))
+    treat_testclient_as_pc(monkeypatch)
     client, _, overrides = webapp_client
     session = overrides["session"]
     session.list_sessions.return_value = [_live()]

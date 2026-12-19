@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from app.cli.commands import run_job_cmd
+from tests._pc_trust import treat_testclient_as_pc
 
 # ---------------------------------------------------------------- child env
 
@@ -58,11 +59,8 @@ def run_dir(webapp_client, monkeypatch, tmp_path: Path) -> Path:
     """A registered job ``demo`` with one running run; the PC is the caller."""
     from app.webapp.routers import jobs_outbox_routes
     from src import jobs as jobs_mod
-    from src import middleware
 
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
     monkeypatch.setattr(jobs_outbox_routes, "get_by_id", lambda cfg, jid: object() if jid == JOB else None)
     folder = jobs_mod.runs_dir(JOB) / RUN
     (folder / "artifacts").mkdir(parents=True)

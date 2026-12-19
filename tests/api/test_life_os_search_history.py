@@ -12,6 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.life_os.index import search_cli
+from tests._pc_trust import treat_testclient_as_pc
 from tests.api._life_os_support import RESUMABLE_SID, _completed
 from tests.api.test_life_os_conversations import TestTargetedResume as _TargetedResume
 
@@ -24,12 +25,7 @@ class TestConversationSearch:
 
     @pytest.fixture(autouse=True)
     def _bypass_gate(self, monkeypatch):
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust,
-            "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     @pytest.fixture
     def stub_cli(self, monkeypatch):
@@ -294,8 +290,7 @@ class TestSearchCliResolution:
 class TestSourceHistoryRegression:
     def test_unknown_uuid_cannot_resume(self, life_os_client, monkeypatch):
         from app.webapp.routers import life_os_spawn
-        from src import middleware
-        monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+        treat_testclient_as_pc(monkeypatch)
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", lambda *a, **k: {"session_id": "synthetic"})
         client, _, _ = life_os_client
         response = client.post("/api/life-os/skills/journal-daily/launch", json={
@@ -316,9 +311,8 @@ class TestSourceHistory:
     @pytest.fixture(autouse=True)
     def _private_access(self, monkeypatch, tmp_path):
         from app.webapp.routers import life_os_conversations
-        from src import middleware
         from src.life_os import history as life_os_history
-        monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+        treat_testclient_as_pc(monkeypatch)
         monkeypatch.setattr(life_os_conversations, "is_installed", lambda agent: True)
         monkeypatch.setattr(life_os_history, "runtime_data_dir", lambda *a, **k: tmp_path)
 

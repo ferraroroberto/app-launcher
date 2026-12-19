@@ -11,6 +11,7 @@ from pathlib import Path
 
 import pytest
 
+from tests._pc_trust import treat_testclient_as_pc
 from tests.api._life_os_support import OTHER_SID, RESUMABLE_SID
 from tests.api.test_life_os_conversations import TestTargetedResume as _TargetedResume
 
@@ -85,12 +86,7 @@ class TestLaunchRecap:
         """Treat the TestClient host as loopback: the launch is passkey-gated
         since #1036, and the gate itself is covered by
         test_launch_routes_are_passkey_gated."""
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust,
-            "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     def test_launch_invokes_weekly_recap_review(self, life_os_client, monkeypatch):
         client, _, _ = life_os_client
@@ -249,10 +245,9 @@ class TestResumeLatest:
 
     @pytest.fixture(autouse=True)
     def _isolated(self, life_os_client, tmp_path, monkeypatch):
-        from src import middleware
         from src.clients import session as session_client
         from src.life_os.transcript import claude_projects_dir
-        monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+        treat_testclient_as_pc(monkeypatch)
         home = tmp_path / "home"
         monkeypatch.setenv("HOME", str(home))
         monkeypatch.setenv("USERPROFILE", str(home))
@@ -407,8 +402,7 @@ class TestKeepModel:
 
     def test_absent_model_still_means_sonnet(self, life_os_client, monkeypatch):
         """An old cached client sends no model and no keep_model: unchanged."""
-        from src import middleware
-        monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+        treat_testclient_as_pc(monkeypatch)
         client, _, _ = life_os_client
         captured = _TargetedResume()._spawn_capture(monkeypatch)
         resp = client.post("/api/life-os/skills/journal-daily/conversations/launch", json={
@@ -420,8 +414,7 @@ class TestKeepModel:
     def test_keep_model_resumes_across_a_provider_mismatch(self, life_os_client, monkeypatch, tmp_path):
         """The conversation row's Resume: a Codex model in the bar no longer blocks
         resuming a Claude conversation, and the bar's model is not applied."""
-        from src import middleware
-        monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+        treat_testclient_as_pc(monkeypatch)
         monkeypatch.setenv("HOME", str(tmp_path / "home"))
         monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
         client, _, _ = life_os_client
@@ -442,8 +435,7 @@ class TestResumeModelOverride:
 
     @pytest.fixture
     def resume(self, life_os_client, monkeypatch, tmp_path):
-        from src import middleware
-        monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+        treat_testclient_as_pc(monkeypatch)
         monkeypatch.setenv("HOME", str(tmp_path / "home"))
         monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
         client, app, _ = life_os_client

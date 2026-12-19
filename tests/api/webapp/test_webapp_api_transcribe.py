@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import pytest
 
+from tests._pc_trust import treat_testclient_as_pc
+
 
 class TestTranscribeGate:
     """The transcribe routes carry the terminal's Tailscale-only + passkey
@@ -45,12 +47,7 @@ class TestTranscribe:
 
     @pytest.fixture(autouse=True)
     def _bypass_gate(self, monkeypatch):
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust,
-            "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     def test_proxies_blob_and_returns_transcript(self, webapp_client):
         client, _, overrides = webapp_client
@@ -120,12 +117,7 @@ class TestTranscribeStreaming:
 
     @pytest.fixture(autouse=True)
     def _bypass_gate(self, monkeypatch):
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust,
-            "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     def test_create_proxies_to_voice_client(self, webapp_client):
         client, _, overrides = webapp_client

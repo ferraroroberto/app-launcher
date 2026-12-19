@@ -12,6 +12,7 @@ import pytest
 from src.middleware import terminal_gate
 from src.middleware.routes import terminal_guard_level
 from src.voice_connector import armed
+from tests._pc_trust import treat_testclient_as_pc, treat_testclient_as_remote
 
 
 @pytest.fixture(autouse=True)
@@ -21,17 +22,13 @@ def _armed_file(tmp_path, monkeypatch):
 
 @pytest.fixture
 def _from_this_pc(monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
 
 
 @pytest.fixture
 def _from_the_tailnet(monkeypatch):
     from src import middleware
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"127.0.0.1", "::1"}))
+    treat_testclient_as_remote(monkeypatch)
     monkeypatch.setattr(middleware.trust, "client_in_tailnet", lambda host, allow: True)
 
 

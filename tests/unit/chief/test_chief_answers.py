@@ -17,6 +17,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.chief import answers as chief_answers
+from tests._pc_trust import treat_testclient_as_pc
 
 
 def _write_plan(path: Path, updated_at: str) -> str:
@@ -36,11 +37,7 @@ def _write_plan(path: Path, updated_at: str) -> str:
 def _bypass_gate(monkeypatch):
     """Treat the TestClient host as loopback so the route logic runs (the
     passkey gate itself is pinned by test_answered_route_is_passkey_gated)."""
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
 
 
 def test_answered_route_is_passkey_gated(webapp_client):

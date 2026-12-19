@@ -594,7 +594,8 @@ def should_mirror_to_pc(
     The default is to mirror; only a caller that explicitly says it will
     render the session itself skips it:
 
-    * **Phone** — non-loopback and no ``desktop`` flag: the PC has no window
+    * **Phone** — not the PC itself (``trust.is_pc_itself``: off loopback,
+      or forwarded by a proxy) and no ``desktop`` flag: the PC has no window
       of its own, so mirror to one.
     * **Desktop browser** — ``desktop: true`` in the launch body: mirror to
       a dedicated, independently-closable Edge window rather
@@ -628,7 +629,7 @@ def should_mirror_to_pc(
     """
     # Imported here to avoid a module-load cycle (middleware imports nothing
     # from the routers package, but keep the dependency edge one-directional).
-    from src.middleware.trust import LOOPBACK_HOSTS
+    from src.middleware import trust
 
     if not show_local_window:
         return False
@@ -636,7 +637,7 @@ def should_mirror_to_pc(
         return False
     if bool(body.get("desktop")):
         return True
-    if client_ip(request) not in LOOPBACK_HOSTS:
+    if not trust.is_pc_itself(client_ip(request), request.headers):
         return True
     return not bool(body.get("in_page"))
 

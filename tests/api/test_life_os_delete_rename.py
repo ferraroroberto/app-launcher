@@ -10,6 +10,7 @@ from datetime import datetime
 import pytest
 
 from src.life_os import title as life_os_title
+from tests._pc_trust import treat_testclient_as_pc, treat_testclient_as_remote
 from tests.api._life_os_support import RESUMABLE_SID
 
 
@@ -28,11 +29,10 @@ class TestDeleteConversation:
 
     @pytest.fixture(autouse=True)
     def _isolated(self, life_os_client, tmp_path, monkeypatch):
-        from src import middleware
         from src.clients import session as session_client
         from src.life_os.transcript import claude_projects_dir
 
-        monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+        treat_testclient_as_pc(monkeypatch)
         home = tmp_path / "home"
         monkeypatch.setenv("HOME", str(home))
         monkeypatch.setenv("USERPROFILE", str(home))
@@ -207,8 +207,7 @@ class TestDeleteConversation:
         assert (self.conversations / self.CAPTURE).exists() and self.CAPTURE in self._index_files()
 
     def test_route_is_passkey_gated(self, monkeypatch):
-        from src import middleware
-        monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset())
+        treat_testclient_as_remote(monkeypatch)
         jsonl = self._transcript()
         resp = self._delete()
         assert resp.status_code in (401, 403), resp.text
@@ -273,9 +272,8 @@ def _stub_title_cli(tmp_path, monkeypatch, calls: list) -> None:
     import sys
 
     from app.webapp.routers import life_os_conversations as router
-    from src import middleware
 
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+    treat_testclient_as_pc(monkeypatch)
     script = tmp_path / "conversation_title_stub.py"
     script.write_text(_TITLE_STUB, encoding="utf-8")
     real_run = subprocess.run
@@ -416,7 +414,7 @@ class TestRenameConversation:
     def test_same_auth_as_delete(self):
         from src import middleware
         assert middleware._terminal_guard_level(self.ENDPOINT) == "passkey"
-        self.monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset())
+        treat_testclient_as_remote(self.monkeypatch)
         resp = self._rename("Ferry")
         assert resp.status_code in (401, 403), resp.text
         assert self.calls == []

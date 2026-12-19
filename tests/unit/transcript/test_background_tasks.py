@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 import pytest
 
 from src.session_view import background_tasks as bt
+from tests._pc_trust import treat_testclient_as_pc
 
 SID = "11111111-2222-3333-4444-555555555555"
 NOW = datetime(2026, 10, 1, 12, 10, 0, tzinfo=timezone.utc)
@@ -251,11 +252,7 @@ _ROUTE = "/api/claude-code/sessions/s1/background-tasks"
 
 @pytest.fixture
 def _bypass_gate(monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
 
 
 def _serve(overrides, monkeypatch, path: Path, agent: str = "claude") -> None:

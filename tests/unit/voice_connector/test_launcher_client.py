@@ -11,7 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from src.middleware.trust import via_proxy
+from src.middleware.trust import is_pc_itself
 from src.voice_connector import sessions
 from src.voice_connector.answers import LAUNCHER_DOWN, VoiceToolError
 from src.voice_connector.launcher import LauncherClient, LauncherUnreachable
@@ -52,7 +52,7 @@ def test_sends_its_origin_and_no_proxy_header(webapp):
     for request in seen:
         headers = request["headers"]
         assert headers["x-launcher-origin"] == "voice"
-        assert not via_proxy(headers), headers
+        assert is_pc_itself("127.0.0.1", headers), headers
         assert not {"cf-access-jwt-assertion", "authorization", "cookie"} & set(headers)
 
 

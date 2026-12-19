@@ -23,6 +23,7 @@ import httpx
 import pytest
 
 from app.webapp import hot_poll
+from tests._pc_trust import treat_testclient_as_pc
 
 _HANG_S = 6.0
 _FREE_S = 0.2
@@ -89,10 +90,8 @@ _ENDPOINTS: Dict[str, tuple] = {
 
 @pytest.fixture
 def chat_app(webapp_client, monkeypatch):
-    from src import middleware
 
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS",
-                        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}))
+    treat_testclient_as_pc(monkeypatch)
     _, app, overrides = webapp_client
     session = overrides["session"]
     session.list_sessions.return_value = [_LIVE]

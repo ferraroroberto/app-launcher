@@ -10,6 +10,7 @@ import pytest
 
 from src.board import lane_steer
 from src.clients.session import SessionHostError
+from tests._pc_trust import treat_testclient_as_pc
 
 SENT_AT = 1_000_000.0
 
@@ -130,10 +131,8 @@ def test_an_unreadable_lane_list_makes_lane_unknown():
 @pytest.fixture
 def lane_client(webapp_client, monkeypatch, tmp_path):
     """The webapp with one live Claude PTY ``s1``, a chief lane in the registry."""
-    from src import middleware
 
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS",
-                        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}))
+    treat_testclient_as_pc(monkeypatch)
     client, app, overrides = webapp_client
     managed = tmp_path / "chief-managed.json"
     managed.write_text(json.dumps({"s1": {"repo": "repo-a", "number": 7}}), encoding="utf-8")

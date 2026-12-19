@@ -5,9 +5,10 @@ import json
 
 import pytest
 
-from src import hub_endpoint, middleware, notifications
+from src import hub_endpoint, notifications
 from src.clients import hub_url
 from src.webapp_config import load_webapp_config
+from tests._pc_trust import treat_testclient_as_pc
 
 _DEFAULT = hub_endpoint.DEFAULTS[hub_endpoint.LOCAL_LLM_HUB]
 _MACHINE = "http://192.168.1.30:8000"
@@ -16,7 +17,7 @@ _MACHINE = "http://192.168.1.30:8000"
 @pytest.fixture(autouse=True)
 def _past_the_terminal_gate(monkeypatch):
     """``/api/tts/summarize`` is gated like the terminal; TestTtsGate covers that."""
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient", "127.0.0.1", "::1"}))
+    treat_testclient_as_pc(monkeypatch)
 
 
 def _hub_answers(monkeypatch, body=None, raises=None):

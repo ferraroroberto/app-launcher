@@ -15,11 +15,10 @@ the router is built (module load of the app), so a long-running process keeps
 reporting the code it started with. ``authorize(request)`` is the app's own auth
 check, called for ``/api/version`` only: it returns truthy to allow, falsy for a
 ``401``, or raises its own ``HTTPException``; it may be ``async``. A loopback
-caller with no proxy header skips it, so the tray and the restart check need no
-token. A request Tailscale serve or Funnel forwards also connects from loopback,
-but carries ``X-Forwarded-For`` or ``Tailscale-Funnel-Request``, so it is
-treated as remote. With no ``authorize`` the route is open, for an app with no
-auth of its own.
+caller with no proxy header skips it (:func:`src.local_caller.is_local_caller`),
+so the tray and the restart check need no token, while a request a local proxy or
+tunnel forwards, which also connects from loopback, is treated as remote. With
+no ``authorize`` the route is open, for an app with no auth of its own.
 
 ``extra`` adds fixed fields to the ``/api/version`` payload (an app's own
 ``version`` string); ``git_sha`` and ``built_at`` always win. An app whose own
@@ -28,41 +27,24 @@ auth of its own.
 ``git_sha`` and ``built_at``.
 
 Vendor-verbatim: adopters copy this file byte-identical into their own ``src/``
-beside ``src/build_info.py`` (manifest key ``health_routes``, which requires
-``build_info``). Needs FastAPI. Python 3.9.
+beside ``src/build_info.py`` and ``src/local_caller.py`` (manifest key
+``health_routes``, which requires ``build_info`` and ``local_caller``). Needs
+FastAPI. Python 3.9.
 """
 
 from __future__ import annotations
 
 import inspect
-import ipaddress
 from collections.abc import Awaitable, Callable, Mapping
 from typing import Any, Union
 
 from fastapi import APIRouter, HTTPException, Request
 
 from src.build_info import build_identity
-
-#: Headers a reverse proxy on this machine sets; their presence means the
-#: loopback peer is the proxy, not the caller.
-PROXY_HEADERS = ("x-forwarded-for", "forwarded", "tailscale-funnel-request")
+from src.local_caller import PROXY_HEADERS as PROXY_HEADERS
+from src.local_caller import is_local_caller as is_local_caller
 
 Authorize = Callable[[Request], Union[bool, Awaitable[bool]]]  # noqa: UP007  # evaluated at import on Python 3.9
-
-
-def is_local_caller(peer: str | None, headers: Mapping[str, str]) -> bool:
-    """Whether a request comes straight from this machine, not through a proxy.
-
-    ``headers`` is looked up with lower-case names, as Starlette's ``Headers``
-    does; pass a plain ``dict`` with lower-case keys in a test.
-    """
-    try:
-        ip = ipaddress.ip_address((peer or "").strip())
-    except ValueError:
-        return False
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped:
-        ip = ip.ipv4_mapped
-    return ip.is_loopback and not any(headers.get(name) is not None for name in PROXY_HEADERS)
 
 
 def health_router(

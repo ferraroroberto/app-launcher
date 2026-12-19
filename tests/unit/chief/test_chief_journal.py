@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 
 from src.chief import journal as chief_journal
+from tests._pc_trust import treat_testclient_as_pc
 
 
 def _line(ts: str, kind: str = "merged", ref: str = "app-launcher#1", text: str = "t") -> str:
@@ -125,11 +126,7 @@ def test_record_look_stamps_utc_seconds(tmp_path):
 
 @pytest.fixture
 def _bypass_gate(monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
 
 
 def test_looked_route_is_passkey_gated(webapp_client):

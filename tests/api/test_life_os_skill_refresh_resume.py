@@ -7,6 +7,7 @@ from __future__ import annotations
 import pytest
 
 from src.life_os import skill_refresh as refresh
+from tests._pc_trust import treat_testclient_as_pc
 from tests.api._life_os_support import RESUMABLE_SID
 from tests.api.test_life_os_conversations import TestTargetedResume as _TargetedResume
 
@@ -17,9 +18,8 @@ CAPTURE = "2026-08-01-0900-ferry-booking.md"
 class TestResumeRefresh:
     @pytest.fixture(autouse=True)
     def _isolated(self, life_os_client, monkeypatch):
-        from src import middleware
         from src.clients import session as session_client
-        monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+        treat_testclient_as_pc(monkeypatch)
         monkeypatch.setattr(session_client, "list_sessions", lambda port: [])
         self.client, self.app, overrides = life_os_client
         self.skill_md = overrides["life_os_dir"] / ".claude" / "skills" / "journal-daily" / "SKILL.md"

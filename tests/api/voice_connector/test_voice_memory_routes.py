@@ -9,6 +9,7 @@ import pytest
 
 from src.middleware.routes import terminal_guard_level
 from src.voice_connector import memory
+from tests._pc_trust import treat_testclient_as_pc
 
 NOTE = "chief means the fleet's chief session"
 
@@ -20,11 +21,7 @@ def _memory_file(tmp_path, monkeypatch):
 
 @pytest.fixture
 def _from_this_pc(monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
 
 
 @pytest.mark.parametrize("path", ["/api/voice-connector/memory", "/api/voice-connector/memory/delete"])

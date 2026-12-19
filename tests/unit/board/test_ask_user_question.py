@@ -27,6 +27,7 @@ from src.ask_user_question import (
 from src.board import transcript as board_transcript
 from src.session_view import agy_question
 from src.session_view import transcript as st
+from tests._pc_trust import treat_testclient_as_pc
 
 
 def _q(question: str, labels: List[str], multi: bool = False) -> Dict[str, Any]:
@@ -226,10 +227,8 @@ def answer_client(webapp_client, monkeypatch, tmp_path):
     transcript is ``path``, no key gap, and the PTY socket replaced by a
     recorder — nothing here opens a real socket."""
     from app.webapp.routers import session_screen as router
-    from src import middleware
 
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS",
-                        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}))
+    treat_testclient_as_pc(monkeypatch)
     client, _, overrides = webapp_client
     session = overrides["session"]
     session.list_sessions.return_value = [_live()]

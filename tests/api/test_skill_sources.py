@@ -7,14 +7,14 @@ from pathlib import Path
 import pytest
 
 from app.webapp.routers import life_os_spawn
+from tests._pc_trust import treat_testclient_as_pc
 
 API = "/api/skill-sources"
 
 
 @pytest.fixture
 def source_client(life_os_client, tmp_path, monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+    treat_testclient_as_pc(monkeypatch)
     client, app, overrides = life_os_client
     skills = tmp_path / "second-skills"
     for name in ("alpha-check", "beta-report"):

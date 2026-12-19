@@ -15,8 +15,8 @@ import shutil
 import pytest
 
 from app.webapp import restart_targets
-from src.middleware import trust
 from src.runtime_data import runtime_data_dir
+from tests._pc_trust import treat_testclient_as_pc
 
 ORIGIN = {"Origin": "http://testserver"}
 
@@ -64,7 +64,7 @@ def test_turning_it_on_needs_the_passkey_like_a_restart(webapp_client):
 
 def test_the_pc_itself_can_turn_it_on_and_off(webapp_client, monkeypatch):
     client, _app, _ = webapp_client
-    monkeypatch.setattr(trust, "LOOPBACK_HOSTS", frozenset({"testclient", "127.0.0.1", "::1"}))
+    treat_testclient_as_pc(monkeypatch)
     on = client.post("/api/restart/auto-update", json={"enabled": True}, headers=ORIGIN)
     assert (on.status_code, on.json()) == (200, {"enabled": True})
     assert client.get("/api/restart/auto-update").json() == {"enabled": True}

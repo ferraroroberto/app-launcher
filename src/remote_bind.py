@@ -33,8 +33,9 @@ In the app (``password_set`` from ``src/password.py``'s ``is_configured``)::
 
 and in the auth check, before anything else::
 
-    if not remote_bind.requires_sign_in(request.client.host if request.client else None):
-        return  # this PC: loopback stays free
+    if not remote_bind.requires_sign_in(request.client.host if request.client else None,
+                                        request.headers):
+        return  # this PC: loopback stays free, a proxied or tunnelled request signs in
 
 A ``.bat`` launcher gets the same answer in one line; it prints the flags
 ``python -m app.webapp.serve`` takes, so a launcher passes them on unchanged::
@@ -42,8 +43,9 @@ A ``.bat`` launcher gets the same answer in one line; it prints the flags
     python -m src.remote_bind serve-args --port 8130 [--remote-access off]
 
 Vendor-verbatim (manifest key ``remote_bind``). Stdlib, plus ``cryptography``
-only when a leaf is read or made. Needs ``src/no_window.py``; the
-``serve-args`` command also reads ``src/password.py``.
+only when a leaf is read or made. Needs ``src/no_window.py`` and
+``src/local_caller.py``; the ``serve-args`` command also reads
+``src/password.py``.
 """
 
 from __future__ import annotations
@@ -61,6 +63,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from src.local_caller import is_local_caller
+from src.local_caller import is_loopback as is_loopback
 from src.no_window import NO_WINDOW
 
 logger = logging.getLogger(__name__)
@@ -143,23 +147,17 @@ def remote_access_enabled(cfg: Mapping[str, Any]) -> bool:
     return bool(value)
 
 
-def is_loopback(host: str | None) -> bool:
-    """True for a loopback address (``127.0.0.0/8``, ``::1``, IPv4-mapped loopback) or ``localhost``."""
-    if not host:
-        return False
-    if host.lower() == "localhost":
-        return True
-    try:
-        address = ipaddress.ip_address(host.split("%", 1)[0])
-    except ValueError:
-        return False
-    mapped = getattr(address, "ipv4_mapped", None)
-    return bool(address.is_loopback or (mapped is not None and mapped.is_loopback))
+def requires_sign_in(client_host: str | None, headers: Mapping[str, str] | None = None) -> bool:
+    """Whether a caller must sign in: everyone but this PC, an unknown caller included.
 
-
-def requires_sign_in(client_host: str | None) -> bool:
-    """Whether a caller must sign in: everyone but this PC, an unknown caller included."""
-    return not is_loopback(client_host)
+    Pass the request's ``headers``: a loopback request a local proxy or tunnel
+    forwarded then signs in too (:func:`src.local_caller.is_local_caller`).
+    Without them the answer rests on the peer address alone, which every
+    request through such a proxy passes.
+    """
+    if headers is None:
+        return not is_loopback(client_host)
+    return not is_local_caller(client_host, headers)
 
 
 def machine_names(extra: Iterable[str] = ()) -> list[str]:

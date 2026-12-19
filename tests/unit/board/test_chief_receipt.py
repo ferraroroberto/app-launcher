@@ -15,6 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.webapp.routers import board_owner, session_transcript
+from tests._pc_trust import treat_testclient_as_pc
 
 CHIEF = {"session_id": "chief-1", "alive": True, "kind": "pty", "label": "chief"}
 KEY = "chief-key-0001"
@@ -40,8 +41,7 @@ def _append(path, line):
 @pytest.fixture
 def sent_unverified(webapp_client, monkeypatch, tmp_path, held_answer_jobs):
     """A chief message typed but not confirmed; yields the client, its transcript and the sends."""
-    from src import middleware
-    monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient", "127.0.0.1", "::1"}))
+    treat_testclient_as_pc(monkeypatch)
     chat = tmp_path / "chief.jsonl"
     # The same words from before the send must never vouch for it.
     chat.write_text(_turn(HEAD, ago_s=3600), encoding="utf-8")

@@ -7,6 +7,7 @@ from datetime import datetime
 
 import pytest
 
+from tests._pc_trust import treat_testclient_as_pc
 from tests.api._life_os_support import RESUMABLE_SID
 
 
@@ -21,12 +22,7 @@ class TestConversationsList:
 
     @pytest.fixture(autouse=True)
     def _bypass_gate(self, monkeypatch):
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust,
-            "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     def test_lists_newest_first(self, life_os_client):
         client, _, _ = life_os_client
@@ -177,8 +173,7 @@ class TestConversationsList:
 class TestTargetedResume:
     @pytest.fixture(autouse=True)
     def _bypass_gate(self, monkeypatch):
-        from src import middleware
-        monkeypatch.setattr(middleware.trust, "LOOPBACK_HOSTS", frozenset({"testclient"}))
+        treat_testclient_as_pc(monkeypatch)
 
     """Resume one exact conversation — ``--resume <sid>``, not the picker."""
 
@@ -365,11 +360,7 @@ class TestConversationTranscript:
 
     @pytest.fixture
     def _loopback(self, monkeypatch):
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust, "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
 
     def test_refused_off_tailnet(self, life_os_client):
         # No _loopback fixture here: the gate is the point of this one.

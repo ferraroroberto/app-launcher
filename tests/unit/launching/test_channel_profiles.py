@@ -19,6 +19,7 @@ from src.launching.channel_profiles import (
 )
 from src.launching.flags import CHANNEL_PLUGIN, build_claude_flags
 from src.webapp_config import WebappConfig
+from tests._pc_trust import treat_testclient_as_pc
 
 
 def _write_profiles(path: Path, rows: list) -> Path:
@@ -157,12 +158,7 @@ class TestSettingsFile:
 # ------------------------------------------------------------------ routes
 @pytest.fixture
 def _bypass_gate(monkeypatch):
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust,
-        "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
 
 
 @pytest.fixture
@@ -676,11 +672,7 @@ class TestSetupChecks:
     def test_setup_block_reports_checks_and_leaks_nothing(
         self, life_os_client, tmp_path, monkeypatch
     ):
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust, "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
         client, app, _ = life_os_client
         from app.webapp.routers import life_os_channels
         life_os_channels.session_client.list_sessions.side_effect = lambda port: []
@@ -712,11 +704,7 @@ class TestSetupChecks:
     def test_setup_without_a_profile_file(
         self, life_os_client, tmp_path, monkeypatch
     ):
-        from src import middleware
-        monkeypatch.setattr(
-            middleware.trust, "LOOPBACK_HOSTS",
-            frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-        )
+        treat_testclient_as_pc(monkeypatch)
         client, app, _ = life_os_client
         app.state.channel_profiles_path = tmp_path / "nope.json"
         body = client.get("/api/life-os/channels").json()

@@ -16,17 +16,14 @@ import pytest
 from src.middleware import _terminal_guard_level
 from src.session_view import git_discard
 from src.subprocess_flags import NO_WINDOW
+from tests._pc_trust import treat_testclient_as_pc
 from tests.api.webapp.test_webapp_api_changes import _git, _make_project
 
 
 @pytest.fixture
 def _bypass_gate(monkeypatch):
     """Treat the TestClient as loopback, so the passkey gate lets it through."""
-    from src import middleware
-    monkeypatch.setattr(
-        middleware.trust, "LOOPBACK_HOSTS",
-        frozenset({"testclient", "127.0.0.1", "::1", "localhost"}),
-    )
+    treat_testclient_as_pc(monkeypatch)
 
 
 @pytest.fixture
