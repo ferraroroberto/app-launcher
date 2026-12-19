@@ -873,6 +873,23 @@ surfaces:
       - the popover stays open across taps so several keys can be sent in a row
       - Ctrl C delivers exactly one interrupt byte
 
+  - id: terminal.mic-menu
+    area: terminal
+    title: Microphone menu
+    root: data-surface
+    reach:
+      - hold the mic button of any dictation (composer, Board answer fields, idea sheet) for half a second
+    holds:
+      - the connected microphones by name, the one the browser records from marked default
+    does:
+      - picking one starts a take from it; that take only, the next tap records from the default again
+      - a tap on the mic never opens it and records from the default
+      - with fewer than two microphones listed the hold starts a default take
+      - a picked microphone that was unplugged meanwhile falls back to the default, with a toast saying so
+    states:
+      - the first hold on a page asks for the microphone permission, because names are unreadable until it is granted
+    why: a Bluetooth headset is the default, but in a busy room the built-in microphone is the better pick for one take
+
   - id: chat.question-card
     area: terminal
     title: Agent question card

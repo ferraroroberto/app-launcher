@@ -29,6 +29,7 @@ import { readTerminalToken } from './webauthn.js';
 import { trackFeature } from './settings/feature-track.js';
 import { usage } from './usage.js';
 import { syncTrackId, watchWithheldClick } from './shared/voice-tap.js';
+import { watchMicLongPress } from './shared/voice-mic-picker.js';
 import { attachMicNotice } from './_vendored/mic-notice/mic-notice.js';
 import { REMOTE_MIC_HINT, inRemoteDesktopSession } from './voice-remote.js';
 import { watchForPause } from './voice-autostop.js';
@@ -163,6 +164,10 @@ function newDictationState(opts) {
     // True from a fallback-run tap until the click iOS may still send for the
     // same touch: that click is swallowed, logged as `mic.late-click`.
     lateClick: false,
+    // The picked input `{ id, label }`, or null for the default; set at every start.
+    pick: null,
+    // A hold opened the picker: the tap fallback must not run that touch (voice-tap.js).
+    micHeld: false,
   };
 }
 
@@ -450,8 +455,23 @@ function takeRecording(d, stream) {
     console.info('[dictation] PCM capture running ' + timing.ms('pcm capture') + ' ms from tap');
   }, function () { /* logged by the capture */ });
   setRecordingUI(d, true);
+  logTakeSource(d, stream);
   watchTakePause(d, stream);
   watchTakeLevel(d, stream);
+}
+
+// One line per take naming the input it records from, so a wrong-mic report
+// can be read off the console.
+function logTakeSource(d, stream) {
+  const track = stream.getAudioTracks ? stream.getAudioTracks()[0] : null;
+  const name = (track && track.label) || (d.pick && d.pick.label) || 'unnamed input';
+  console.info('[dictation] source: ' + name + (d.pick ? ' (picked)' : ' (default)'));
+}
+
+// A picked microphone that is no longer there (a headset unplugged between the
+// pick and the grant) is refused with one of these.
+function pickedMicGone(d, exc) {
+  return !!d.pick && !!exc && (exc.name === 'OverconstrainedError' || exc.name === 'NotFoundError');
 }
 
 // The mic or the recorder could not start; the recorder is ready for the next tap.
@@ -459,6 +479,12 @@ async function takeFailed(d, exc, stage) {
   if (_activeInstance === d.api) _activeInstance = null;
   dropPcm(d);
   setRecordingUI(d, false);
+  if (stage === 'mic' && pickedMicGone(d, exc)) {
+    console.info('[dictation] the picked microphone is gone (' + exc.name + '): recording from the default');
+    toast('That microphone is gone: recording from the default one', undefined, { icon: 'mic' });
+    startRecording(d);
+    return;
+  }
   if (stage === 'recorder') {
     apiFailToast('Recorder failed', exc);
     return;
@@ -505,6 +531,10 @@ function takeEnded(d, end) {
 // held chunks and the release; this file owns the transport and the UI.
 function makeRecorder(d) {
   return createRecorder({
+    // Read when the take asks for the mic, so a picked input applies to that take only.
+    get constraints() {
+      return d.pick ? { audio: { deviceId: { exact: d.pick.id } } } : null;
+    },
     openSession: function (signal) { return openTakeSession(d, signal); },
     onRecording: function (rec) { takeRecording(d, rec.stream); },
     onEnd: function (end) { takeEnded(d, end); },
@@ -512,7 +542,7 @@ function makeRecorder(d) {
   });
 }
 
-function startRecording(d) {
+function startRecording(d, pick) {
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia ||
       !window.MediaRecorder) {
     console.info('[dictation] tap ignored: this browser cannot record');
@@ -530,6 +560,7 @@ function startRecording(d) {
   // settles, and both proceed. Released when the take ends or fails.
   _activeInstance = d.api;
   d.aborted = false;
+  d.pick = pick || null;
   d.takeCtrl = new AbortController();
   d.chunkQueue = [];
   d.drain = null;
@@ -770,7 +801,19 @@ export function createDictation(opts) {
   const d = newDictationState(opts);
   d.recorder = makeRecorder(d);
   syncTrackId(d);
-  if (d.button) watchWithheldClick(d, toggleDictation);
+  if (d.button) {
+    watchWithheldClick(d, toggleDictation);
+    watchMicLongPress(d.button, {
+      canPick: function () {
+        return !d.arming && !d.stopping && !d.finishing && !d.api.isRecording();
+      },
+      start: function (pick) {
+        console.info('[dictation] hold: start recording');
+        startRecording(d, pick);
+      },
+      held: function (on) { d.micHeld = on; },
+    });
+  }
   d.api = {
     toggle: function () { toggleDictation(d); },
     stop: function () { stopRecording(d); },

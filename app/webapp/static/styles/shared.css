@@ -549,6 +549,7 @@ textarea.input-native { height: auto; }
 .row-menu.session-menu,
 .row-menu.terminal-menu,
 .row-menu.composer-menu,
+.row-menu.mic-menu,
 .row-menu.usage-menu,
 .row-menu.tr-file-menu {
   z-index: 315;

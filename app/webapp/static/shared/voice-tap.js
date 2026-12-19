@@ -66,7 +66,7 @@ export function watchWithheldClick(d, toggle) {
     syncTrackId(d);
   }
   button.addEventListener('pointerup', function (ev) {
-    if (ev.pointerType !== 'touch' || button.disabled) return;
+    if (ev.pointerType !== 'touch' || button.disabled || d.micHeld) return;
     // A touch pointer stays captured by the button, so a finger that slid off
     // still ends here; no click is due then.
     const hit = document.elementFromPoint(ev.clientX, ev.clientY);

@@ -508,6 +508,26 @@ body.terminal-open {
 /* Arming: the tap landed and the mic is starting — an
    hourglass in the accent, so a second tap is not needed to find out. */
 .compose-record.arming { color: var(--accent-text); cursor: progress; }
+/* A held mic opens the microphone picker: keep the phone's own callout and text
+   selection off it, or they open over the hold. */
+.mic-pickable {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+/* The picker's stand-in anchor: the vendored menu toggles on its anchor's click,
+   which must stay the mic's plain tap, so it hangs from this unseen button. Out of
+   the toolbar's flow, so it moves nothing. */
+.mic-picker-anchor {
+  position: absolute;
+  width: 0;
+  height: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
 /* Recording in progress — red pulse so the state is unmistakable. */
 .compose-record.recording {
   color: var(--danger-text);
