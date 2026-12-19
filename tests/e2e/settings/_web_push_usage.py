@@ -37,15 +37,25 @@ _PUSH_STUBS = """
   const make = () => ({ endpoint, toJSON: () => ({ endpoint }), unsubscribe: async () => { sub = null; return true; } });
   let sub = make();
   Notification.requestPermission = async () => 'granted';
-  const reg = { pushManager: {
+  // Like a first-time browser: register() resolves while the worker is still
+  // installing, and a subscribe before it is active fails.
+  let activation = null;
+  const reg = { active: null, pushManager: {
     getSubscription: async () => sub,
     subscribe: async () => {
       if (window.__pushRefused) throw new Error('refused by the test');
+      if (!reg.active) throw new Error("Subscription failed - no active Service Worker");
       sub = make();
       return sub;
     },
   } };
-  pin(navigator, 'serviceWorker', { getRegistration: async () => reg, register: async () => reg });
+  const register = async () => {
+    activation = activation || new Promise((resolve) => setTimeout(() => { reg.active = {}; resolve(reg); }, 50));
+    return reg;
+  };
+  window.__pushFreshWorker = () => { reg.active = null; activation = null; };
+  const ready = { then: (ok, no) => (activation || new Promise(() => {})).then(ok, no) };
+  pin(navigator, 'serviceWorker', { getRegistration: async () => reg, register, ready });
   if (!('PushManager' in window)) window.PushManager = function () {};
 })();
 """
@@ -99,7 +109,7 @@ def walk_push_usage(page: Page, base_url: str) -> None:
     page.evaluate("window.__pushRefused = true")
     device.click()
     expect(page.locator(".toast", has_text="Notifications change failed")).to_be_visible()
-    page.evaluate("window.__pushRefused = false")
+    page.evaluate("window.__pushRefused = false; window.__pushFreshWorker()")
     device.click()
     wait_until(page, lambda: len(answers) == 1, "the failed subscribe")
     expect(device).to_have_attribute("aria-checked", "false")
