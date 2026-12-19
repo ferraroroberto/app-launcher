@@ -179,6 +179,24 @@ export async function apiRawJson(path, opts) {
   return jsonVerdict(await apiRaw(path, opts));
 }
 
+// A single-use ticket for one URL that cannot carry the Authorization header
+// (a WebSocket, an EventSource, a download link), so the reusable bearer never
+// rides in a URL where history, logs or a Referer would keep it. `path` is
+// the URL's path, encoded as it will be opened; the ticket opens that path
+// once, within seconds. `terminalToken`, when given, lets the ticket stand in
+// for the passkey leg too. With no stored bearer this browser is the PC
+// itself, which needs no ticket: resolves ''.
+export async function urlTicket(path, terminalToken) {
+  if (!readToken()) return '';
+  const body = await apiRawJson('/api/auth/ticket', {
+    method: 'POST',
+    terminalToken: terminalToken,
+    contentType: 'application/json',
+    body: JSON.stringify({ path: path }),
+  });
+  return (body && body.ticket) || '';
+}
+
 // --------------------------------------------------------------- sign-in
 // Called from every 401. The sheet hands every caller the same promise while
 // it is open, so the follow-up runs once per sign-in, not once per 401.

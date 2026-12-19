@@ -77,7 +77,7 @@ switches off app tunnels whose auto-off time passed, prunes the tunnel log (src/
     subgraph routers["routers/"]
       R_MISC["misc.py — /, /healthz, /api/version, /api/request-stats, /api/system/load, /api/system/health, /api/system/restart
 request stats: src/request_timing.py (vendored), src/request_health"]
-      R_AUTH["auth.py — /api/login, /api/security/password"]
+      R_AUTH["auth.py — /api/login, /api/security/password,\n/api/auth/ticket"]
       R_CONFIG["config.py — /api/config, /api/status, /api/ports"]
       R_EMAIL["email_status/ — /api/email/status\nthe Settings email switch + folder-explorer's search status, read live"]
       R_CONTEXTFILTER["context_filter.py — /api/context-filter\nfleet filter mode + shadow stats (#713/#714)"]
@@ -234,6 +234,7 @@ one machine-critical chief mailbox event per incident"]
     JOBSSECRETS["jobs/secrets.py\n$secret: reference resolution (#72/#73)"]
     APPCFG["app_config.py\nconfig/config.json"]
     WEBAUTHNGATE["auth/webauthn_gate.py"]
+    URLTICKETS["auth/url_tickets.py\nsingle-use, path-scoped tickets\nfor WS / SSE / download URLs"]
     STATICVER["static_versioning.py\nasset content-hash stamping"]
     JSBUNDLE["static_bundles/js_bundle.py\nES modules bundled at start\n(pinned esbuild via npx)"]
     DIAG["diagnostics.py\nport/process introspection; listeners via ports_scan.py"]
@@ -368,6 +369,8 @@ one machine-critical chief mailbox event per incident"]
   R_CONFIG --> APPCFG
   R_TOKENS --> APITOKENS
   MW --> APITOKENS
+  MW --> URLTICKETS
+  R_AUTH --> URLTICKETS
   RUNJOBCMD --> JOBSSECRETS
   RUNJOBCMD --> JOBSTRIGGER
   JOBSQUEUE --> JOBSTRIGGER

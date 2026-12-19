@@ -90,7 +90,7 @@ def test_ws_sends_the_cursor_for_the_monitor_being_viewed(screen, fake_cursor):
     """The cursor rides the picture's socket, behind its gate, for the
     monitor on screen: a shape name and a spot, nothing else."""
     app, tt, _ = screen
-    with _as(app, TAILNET).websocket_connect(_ws_url(TOKEN, tt, monitor="1")) as ws:
+    with _as(app, TAILNET).websocket_connect(_ws_url(app, TOKEN, tt, monitor="1")) as ws:
         cursor = _next_text(ws, "cursor")
     assert fake_cursor["readers"] == [ABOVE]
     assert cursor == {"type": "cursor", "x": 0.5, "y": 0.25, "shape": "text", "visible": True}

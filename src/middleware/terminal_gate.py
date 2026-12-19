@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 
 from src.auth.webauthn_gate import WebAuthnGate
 from src.middleware import trust
-from src.middleware.credentials import credential_accepted
+from src.middleware.credentials import ws_ticket
 from src.middleware.routes import is_screen_path, terminal_guard_level
 
 
@@ -56,10 +56,12 @@ def terminal_http_gate(
         )
     if level == "passkey" and WebAuthnGate.configured(cfg):
         gate: WebAuthnGate = request.app.state.webauthn_gate
-        presented = request.headers.get("x-terminal-token") or (
-            request.query_params.get("tt", "")
-        )
-        if not gate.valid_terminal_token(presented):
+        # A URL that cannot carry the header (an EventSource) carries a ticket
+        # minted while the passkey token was valid; the middleware spent it.
+        ticket = getattr(request.state, "url_ticket", None)
+        ticket_ok = ticket is not None and ticket.passkey_ok
+        presented = request.headers.get("x-terminal-token", "")
+        if not ticket_ok and not gate.valid_terminal_token(presented):
             return JSONResponse(
                 status_code=401,
                 content={"detail": "passkey unlock required"},
@@ -78,8 +80,9 @@ def ws_terminal_gate(
     same order as :func:`terminal_http_gate`'s HTTP siblings: the PC itself
     (loopback with no proxy header) bypasses; anything else must not have
     come over the public edge, must be on the tailnet, must present a
-    credential (with none configured, none is accepted), and must hold a
-    passkey terminal token when the passkey gate is configured. WebSocket handshakes
+    single-use ticket for this path (with no credential configured, none is
+    accepted), and that ticket must have been minted with a valid passkey
+    terminal token when the passkey gate is configured. WebSocket handshakes
     re-apply this inline because Starlette middleware never sees them.
 
     ``label`` names the service in the closed-socket reason text
@@ -95,15 +98,13 @@ def ws_terminal_gate(
         return 4403, f"{label} is Tailscale-only — blocked on the public tunnel"
     if not client_allowed(client_host, cfg, screen=label == "screen"):
         return 4403, f"{label} is Tailscale-only"
-    # With no credential configured nothing is accepted: remote access is off.
-    presented = websocket.query_params.get("token", "").strip()
-    if not credential_accepted(cfg, presented, "GET", websocket.url.path):
-        return 4401, "missing or invalid bearer token"
-    if WebAuthnGate.configured(cfg):
-        gate: WebAuthnGate = websocket.app.state.webauthn_gate
-        tt = websocket.query_params.get("tt", "").strip()
-        if not gate.valid_terminal_token(tt):
-            return 4401, "passkey unlock required"
+    # The handshake carries a single-use ticket, never the reusable bearer or
+    # passkey token. With no credential configured nothing is accepted.
+    ticket = ws_ticket(websocket)
+    if ticket is None:
+        return 4401, "missing or invalid ticket"
+    if WebAuthnGate.configured(cfg) and not ticket.passkey_ok:
+        return 4401, "passkey unlock required"
     return None
 
 

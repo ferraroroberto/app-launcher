@@ -113,9 +113,11 @@ class TestDelegateAllowed:
         assert filed[0]["body"].startswith("Details.")
         assert "delegate token" in filed[0]["body"]
 
-    def test_the_query_parameter_form_works_too(self, gated):
+    def test_the_query_parameter_form_is_refused(self, gated):
+        """A credential in a URL is kept in history, logs and referrers, so
+        the delegate token is read from the header only."""
         app, _main, raw, _ = gated
-        assert _as(app, TAILNET).get(f"/api/board?token={raw}").status_code == 200
+        assert _as(app, TAILNET).get(f"/api/board?token={raw}").status_code == 401
 
 
 class TestDelegateRefused:

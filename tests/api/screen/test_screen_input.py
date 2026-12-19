@@ -41,7 +41,7 @@ def test_a_refused_socket_injects_nothing(
     screen, fake_injector, fake_cursor, host, token, with_tt, headers, code
 ):
     app, tt, grabs = screen
-    url = _ws_url(token, tt if with_tt else "")
+    url = _ws_url(app, token, tt if with_tt else "")
     assert _ws_input_refused(_as(app, host), url, headers) == code
     time.sleep(0.1)  # give a (wrongly) running reader every chance to act
     assert fake_injector.batches == [], "a refused socket's input reached the injector"
@@ -53,7 +53,7 @@ def test_a_refused_socket_injects_nothing(
 
 def test_a_forged_passkey_token_injects_nothing(screen, fake_injector):
     app, _, _ = screen
-    assert _ws_input_refused(_as(app, TAILNET), _ws_url(TOKEN, "not-minted")) == 4401
+    assert _ws_input_refused(_as(app, TAILNET), _ws_url(app, TOKEN, "not-minted")) == 4401
     time.sleep(0.1)
     assert fake_injector.batches == []
 
@@ -62,7 +62,7 @@ def test_an_unlocked_tailnet_client_clicks_where_it_taps(screen, fake_injector):
     from src.desktop import input as di
 
     app, tt, _ = screen
-    with _as(app, TAILNET).websocket_connect(_ws_url(TOKEN, tt)) as ws:
+    with _as(app, TAILNET).websocket_connect(_ws_url(app, TOKEN, tt)) as ws:
         _next_frame(ws)
         ws.send_text(_CLICK)
         _wait_for(lambda: fake_injector.batches, "the click")
@@ -122,7 +122,7 @@ def test_the_close_audit_counts_inputs_and_never_logs_what_was_typed(
 def test_a_clipboard_set_on_the_gated_socket_lands_and_is_answered(screen, fake_clipboard):
     app, tt, _ = screen
     secret = "hunter2-ñ€ correct horse"
-    with _as(app, TAILNET).websocket_connect(_ws_url(TOKEN, tt)) as ws:
+    with _as(app, TAILNET).websocket_connect(_ws_url(app, TOKEN, tt)) as ws:
         _next_frame(ws)
         ws.send_text(_clipboard_frame(secret))
         reply = _next_text(ws, "clipboard")
@@ -155,7 +155,7 @@ def test_a_clipboard_set_over_the_cap_is_answered_and_copies_nothing(screen, fak
 )
 def test_a_refused_socket_copies_nothing(screen, fake_clipboard, host, token, with_tt, headers, code):
     app, tt, _ = screen
-    url = _ws_url(token, tt if with_tt else "")
+    url = _ws_url(app, token, tt if with_tt else "")
     with pytest.raises(WebSocketDisconnect) as excinfo:
         with _as(app, host).websocket_connect(url, headers=headers or {}) as ws:
             ws.send_text(_clipboard_frame("never copied"))

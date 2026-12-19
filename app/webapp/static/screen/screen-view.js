@@ -32,7 +32,7 @@
  * device and reopened by its rectangle, then its id, then the primary.
  */
 
-import { isDesktopClient, readToken, AuthRequiredError } from '../api.js';
+import { isDesktopClient, urlTicket, AuthRequiredError } from '../api.js';
 import { clearTerminalToken, ensureTerminalToken, terminalJsonApi } from '../webauthn.js';
 import { setAsyncState, staleMessage } from '../async-state.js';
 import { controlStyle, wheelFromWheelEvent } from './screen-gestures.js';
@@ -211,16 +211,16 @@ function frameWidth() {
   return Math.min(MAX_FRAME_WIDTH, Math.round(longSide * dpr) || MAX_FRAME_WIDTH);
 }
 
-function socketUrl(terminalToken) {
+const SCREEN_WS_PATH = '/api/screen/ws';
+
+function socketUrl(ticket) {
   const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
   const params = new URLSearchParams();
   params.set('monitor', String(view.monitorId));
   params.set('width', String(frameWidth()));
   params.set('preset', view.preset);
-  const bearer = readToken();
-  if (bearer) params.set('token', bearer);
-  if (terminalToken) params.set('tt', terminalToken);
-  return proto + '//' + location.host + '/api/screen/ws?' + params.toString();
+  if (ticket) params.set('ticket', ticket);
+  return proto + '//' + location.host + SCREEN_WS_PATH + '?' + params.toString();
 }
 
 async function connect() {
@@ -236,7 +236,18 @@ async function connect() {
     return;
   }
   if (gen !== view.connectGen || !view.open) return;
-  const ws = new WebSocket(socketUrl(tt));
+  // The socket URL carries a single-use ticket, never the reusable tokens.
+  let ticket;
+  try {
+    ticket = await urlTicket(SCREEN_WS_PATH, tt);
+  } catch (exc) {
+    if (gen === view.connectGen && view.open && !(exc instanceof AuthRequiredError)) {
+      showRefusal('Could not reach the PC.');
+    }
+    return;
+  }
+  if (gen !== view.connectGen || !view.open) return;
+  const ws = new WebSocket(socketUrl(ticket));
   ws.binaryType = 'blob';
   view.ws = ws;
   view.serverStats = null;

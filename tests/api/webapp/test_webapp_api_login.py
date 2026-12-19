@@ -84,12 +84,13 @@ class TestBearerGate:
         )
         assert resp.status_code == 200
 
-    def test_authed_endpoint_ok_with_token_query_param(self, webapp_client):
+    def test_a_valid_token_in_the_query_string_is_refused(self, webapp_client):
+        """No route reads a reusable credential from a URL."""
         client, app, _ = webapp_client
         app.state.webapp_config.auth_token = "secret-token"
-        # A client of its own: the fixture's header would win over ?token=.
+        # A client of its own, so the fixture's header does not ride along.
         resp = TestClient(app).get("/api/config?token=secret-token")
-        assert resp.status_code == 200
+        assert resp.status_code == 401
 
     def test_healthz_always_exempt(self, webapp_client):
         client, app, _ = webapp_client

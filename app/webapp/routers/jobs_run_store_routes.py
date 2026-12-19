@@ -11,11 +11,8 @@ from starlette.websockets import WebSocketDisconnect
 from app.webapp.route_pools import JOBS_FILES, run_on
 from app.webapp.routers._helpers import known_run_dir, maybe_json
 from src import jobs as jobs_mod
-from src.middleware import (
-    credential_accepted,
-    is_pc_itself,
-    trust,
-)
+from src.middleware import is_pc_itself, trust
+from src.middleware.credentials import ws_ticket
 
 router = APIRouter()
 
@@ -60,29 +57,26 @@ async def download_job_artifact(job_id: str, run_id: str, filename: str) -> File
 async def stream_job_run(websocket: WebSocket, job_id: str, run_id: str) -> None:
     """Send one output snapshot, incremental chunks, then final status."""
     await websocket.accept()
-    cfg = websocket.app.state.webapp_config
     client_host = websocket.client.host if websocket.client else ""
     # Starlette middleware never sees a WebSocket handshake, so the HTTP
     # choke point's gate is re-applied inline here. Go through the shared
     # helpers rather than keeping a local copy of the rule: `is_pc_itself`
     # declines to treat a proxy-forwarded request as the PC however its
-    # client address happens to resolve, and `credential_accepted` honours
-    # both credential classes with the scope re-checked per request; with
-    # no credential configured it accepts nothing, so remote access is off. Same credential leg `sessions.proxy_session_ws`
-    # runs — that socket is terminal-grade and adds Tailscale + passkey legs
-    # on top; this one is not, so the shape it owes is the HTTP choke point's.
+    # client address happens to resolve, and `ws_ticket` accepts only a
+    # single-use ticket minted for this path by a caller whose credential
+    # (scope re-checked) was good for it; with no credential configured it
+    # accepts nothing, so remote access is off. Same credential leg
+    # `sessions.proxy_session_ws` runs — that socket is terminal-grade and
+    # adds Tailscale + passkey legs on top; this one is not, so the shape it
+    # owes is the HTTP choke point's.
     # The shared contract is pinned by tests/api/webapp/test_ws_gate_contract.py.
     if is_pc_itself(client_host, websocket.headers):
         if trust.from_another_site(websocket.headers):
             await websocket.close(code=4403, reason="refuses another site's page")
             return
-    else:
-        presented = websocket.query_params.get("token", "").strip()
-        if not credential_accepted(cfg, presented, "GET", websocket.url.path):
-            await websocket.close(
-                code=4401, reason="missing or invalid bearer token"
-            )
-            return
+    elif ws_ticket(websocket) is None:
+        await websocket.close(code=4401, reason="missing or invalid ticket")
+        return
     run_dir = known_run_dir(job_id, run_id)
     if run_dir is None:
         await websocket.close(code=4404, reason="unknown job or run")
