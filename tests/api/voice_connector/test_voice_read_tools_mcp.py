@@ -24,6 +24,7 @@ from tests._voice_launcher import (
     row,
 )
 from tests.api.voice_connector.test_voice_connector_mcp import (
+    _answer,
     _log_lines,
     _message,
     _open_session,
@@ -93,14 +94,14 @@ def test_read_tools_answer_over_mcp_and_log_the_session(client, key, call_log):
     session = _open_session(client, "/grok/mcp", token)
 
     status = _call(client, token, session, "status", {}, 3)
-    assert status["structuredContent"]["result"]["vendor"] == "grok"
-    assert status["structuredContent"]["result"]["writes"] == "not armed"
+    assert _answer(status)["vendor"] == "grok"
+    assert _answer(status)["writes"] == "not armed"
 
-    listed = _call(client, token, session, "list_sessions", {}, 4)["structuredContent"]["result"]
+    listed = _answer(_call(client, token, session, "list_sessions", {}, 4))
     assert [s["id"] for s in listed["sessions"]] == [CHIEF_SID[:8], LANE_SID[:8]]
 
     said = _call(client, token, session, "read_output", {"session": "chief"}, 5)
-    assert said["structuredContent"]["result"]["text"] == "The chief's last word"
+    assert _answer(said)["text"] == "The chief's last word"
 
     lines = [line for line in _log_lines(call_log) if line["tool"] != "-"]
     assert [(line["tool"], line["verdict"], line["session"]) for line in lines] == [

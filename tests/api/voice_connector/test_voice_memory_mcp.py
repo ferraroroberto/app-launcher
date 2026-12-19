@@ -16,6 +16,7 @@ from src.voice_connector.config import VENDORS, parse
 from tests import _access_tokens as fake
 from tests._voice_launcher import CHIEF_SID, FakeLauncher, card, row
 from tests.api.voice_connector.test_voice_connector_mcp import (
+    _answer,
     _message,
     _open_session,
     _rpc,
@@ -80,16 +81,16 @@ def test_every_vendor_path_hears_the_notes_three_ways(client, key, memory_path, 
     assert NOTE in _initialize(client, path, token)["instructions"]
 
     session = _open_session(client, path, token)
-    got = _call(client, token, path, session, "recall", 2)["structuredContent"]["result"]
+    got = _answer(_call(client, token, path, session, "recall", 2))
     assert got["notes"] == [{"number": 1, "text": NOTE}]
 
     # recall counted as hearing them, so another tool on this connection carries nothing more.
-    assert "standing_notes" not in _call(client, token, path, session, "list_sessions", 3)["structuredContent"]["result"]
+    assert "standing_notes" not in _answer(_call(client, token, path, session, "list_sessions", 3))
 
     # A new connection that never calls recall hears them on its first answered call, once.
     other = _open_session(client, path, token)
     first = _call(client, token, path, other, "list_sessions", 2)
-    assert first["structuredContent"]["result"]["standing_notes"] == [{"number": 1, "text": NOTE}]
+    assert _answer(first)["standing_notes"] == [{"number": 1, "text": NOTE}]
     assert first["content"][-1]["text"].endswith(f"1. {NOTE}")
     assert len(_call(client, token, path, other, "ping", 3)["content"]) == 1
 
@@ -105,13 +106,13 @@ def test_every_vendor_path_remembers_and_forgets_only_after_the_yes(client, key,
     assert refused["isError"] and "not armed" in refused["content"][0]["text"]
 
     armed.arm(armed_path)
-    held = _call(client, token, path, session, "remember", 3, {"text": NOTE})["structuredContent"]["result"]
+    held = _answer(_call(client, token, path, session, "remember", 3, {"text": NOTE}))
     assert memory.notes(memory_path) == []
     done = _call(client, token, path, session, "confirm_action", 4, {"confirm_id": held["confirm_id"]})
     assert not done.get("isError")
     assert [n["text"] for n in memory.notes(memory_path)] == [NOTE]
 
-    held = _call(client, token, path, session, "forget", 5, {"note": "1"})["structuredContent"]["result"]
+    held = _answer(_call(client, token, path, session, "forget", 5, {"note": "1"}))
     assert held["summary"] == f"Forget this note: {NOTE}"
     assert len(memory.notes(memory_path)) == 1
     _call(client, token, path, session, "confirm_action", 6, {"confirm_id": held["confirm_id"]})

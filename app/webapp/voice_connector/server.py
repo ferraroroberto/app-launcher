@@ -186,14 +186,28 @@ def _live_instructions(server: MCPServer, extra: Callable[[], str]) -> None:
     low.__class__ = _LiveInstructions
 
 
+def _object_answer(structured: Any) -> Optional[Dict[str, Any]]:
+    """The object a tool answered with, inside its structured content, or
+    ``None`` when the answer is not an object (a text tool's ``{"result": "pong"}``).
+    mcp 2.3 wraps a dict return as ``{"result": {...}}``; mcp 2.4 hands the dict
+    over as is. No tool's own answer has a ``result`` key, so its absence marks
+    the unwrapped shape."""
+    if not isinstance(structured, dict):
+        return None
+    if "result" not in structured:
+        return structured
+    inner = structured["result"]
+    return inner if isinstance(inner, dict) else None
+
+
 def attach_notes(result: CallToolResult, items: list) -> None:
     """Add the owner's standing notes to a tool's answer: a spoken line beside
     its text, and a ``standing_notes`` list inside a structured object answer."""
     result.content.append(TextContent(type="text", text="The owner's standing notes, kept across "
                                       "conversations: " + memory.numbered(items)))
-    structured = result.structured_content
-    if isinstance(structured, dict) and isinstance(structured.get("result"), dict):
-        structured["result"]["standing_notes"] = memory.listing(items)
+    answer = _object_answer(result.structured_content)
+    if answer is not None:
+        answer["standing_notes"] = memory.listing(items)
 
 
 def attach_notices(result: CallToolResult, held: list) -> None:
@@ -201,9 +215,9 @@ def attach_notices(result: CallToolResult, held: list) -> None:
     ``notices`` list inside a structured answer that is an object."""
     result.content.append(TextContent(type="text", text="Updates for the owner: "
                                       + " ".join(n["text"] for n in held)))
-    structured = result.structured_content
-    if isinstance(structured, dict) and isinstance(structured.get("result"), dict):
-        structured["result"]["notices"] = held
+    answer = _object_answer(result.structured_content)
+    if answer is not None:
+        answer["notices"] = held
 
 
 def _vendor_of(path: str) -> str:

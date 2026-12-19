@@ -18,6 +18,7 @@ from src.voice_connector.notices import NoticeQueue
 from tests import _access_tokens as fake
 from tests._voice_launcher import CHIEF_SID, FakeLauncher, card, row
 from tests.api.voice_connector.test_voice_connector_mcp import (
+    _answer,
     _message,
     _open_session,
     _rpc,
@@ -62,14 +63,14 @@ def test_every_vendor_path_hears_the_updates_once(key, tmp_path, vendor):
         assert "get_updates" in {t["name"] for t in listed["result"]["tools"]}
 
         queue.add("turn_ended", "demo-3183 finished its turn.")
-        got = _call(client, token, path, session, "get_updates", 3)["structuredContent"]["result"]
+        got = _answer(_call(client, token, path, session, "get_updates", 3))
         assert got["notices"] == [{"kind": "turn_ended", "text": "demo-3183 finished its turn."}]
-        assert _call(client, token, path, session, "get_updates", 4)["structuredContent"]["result"]["notices"] == []
+        assert _answer(_call(client, token, path, session, "get_updates", 4))["notices"] == []
 
         # Any other tool's reply carries what came in since, spoken and structured.
         queue.add("turn_ended", "The chief finished its turn.")
         listed = _call(client, token, path, session, "list_sessions", 5)
-        assert listed["structuredContent"]["result"]["notices"][0]["text"] == "The chief finished its turn."
+        assert _answer(listed)["notices"][0]["text"] == "The chief finished its turn."
         assert listed["content"][-1]["text"] == "Updates for the owner: The chief finished its turn."
         queue.add("action", "Lane waits for your yes to run a tool.")
         assert _call(client, token, path, session, "ping", 6)["content"][-1]["text"].endswith("run a tool.")
@@ -84,8 +85,8 @@ def test_one_queue_is_heard_by_whichever_vendor_calls_first(key, tmp_path):
         queue.add("message", "The chief asks: Ship it?")
         first = _call(client, token, "/gemini/mcp", sessions["gemini"], "get_updates", 2)
         second = _call(client, token, "/claude/mcp", sessions["claude"], "get_updates", 3)
-        assert len(first["structuredContent"]["result"]["notices"]) == 1
-        assert second["structuredContent"]["result"]["notices"] == []
+        assert len(_answer(first)["notices"]) == 1
+        assert _answer(second)["notices"] == []
 
 
 def test_with_every_kind_off_no_vendor_has_updates(key, tmp_path):
@@ -96,7 +97,7 @@ def test_with_every_kind_off_no_vendor_has_updates(key, tmp_path):
             session = _open_session(client, path, token)
             listed = _message(_rpc(client, path, token, "tools/list", msg_id=2, session=session))
             assert "get_updates" not in {t["name"] for t in listed["result"]["tools"]}
-            assert "notices" not in _call(client, token, path, session, "list_sessions", 3)["structuredContent"]["result"]
+            assert "notices" not in _answer(_call(client, token, path, session, "list_sessions", 3))
 
 
 def test_the_running_connector_watches_the_launcher(key, tmp_path, monkeypatch):
