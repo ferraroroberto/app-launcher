@@ -11,6 +11,7 @@ from datetime import datetime
 import pytest
 
 from src.request_health import snapshot as hs
+from src.safe_outbound import Response
 
 NOW = datetime(2026, 3, 4, 12, 0, 0)
 ROWS = [
@@ -99,8 +100,20 @@ def test_save_writes_one_redacted_file_and_touches_nothing_else(sources, tmp_pat
 
 def test_an_unreachable_webapp_is_reported_by_the_reader(monkeypatch):
     def refuse(*args, **kwargs):
-        raise hs.httpx.ConnectError("refused")
+        raise ConnectionRefusedError("refused")
 
-    monkeypatch.setattr(hs.httpx, "get", refuse)
+    monkeypatch.setattr(hs, "fetch", refuse)
     stats, why = hs.fetch_request_stats(8445)
-    assert stats is None and "unreachable" in why and "ConnectError" in why
+    assert stats is None and "unreachable" in why and "ConnectionRefusedError" in why
+
+
+def test_the_reader_reaches_only_its_own_loopback_webapp(monkeypatch):
+    seen = []
+
+    def answer(url, **kwargs):
+        seen.append((url, kwargs["allow_loopback"]))
+        return Response(200, {}, json.dumps(STATS).encode(), url)
+
+    monkeypatch.setattr(hs, "fetch", answer)
+    assert hs.fetch_request_stats(8445) == (STATS, "")
+    assert seen == [("https://127.0.0.1:8445/api/request-stats?window_s=300", True)]

@@ -24,8 +24,6 @@ from __future__ import annotations
 
 import json
 import logging
-import urllib.error
-import urllib.request
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from datetime import time as dtime
@@ -35,6 +33,7 @@ from urllib.parse import urlsplit
 
 from src import instance_role, runtime_files
 from src._json_io import atomic_write_json, file_lock, read_json_or
+from src.safe_outbound import fetch
 from src.web_push import crypto
 
 logger = logging.getLogger(__name__)
@@ -260,15 +259,15 @@ def in_quiet(quiet: Mapping[str, Any], local_now: datetime) -> bool:
 # --- delivery ---------------------------------------------------------------
 
 def _post(endpoint: str, headers: Dict[str, str], body: bytes) -> int:
-    """POST one encrypted push; returns the HTTP status (an error status included)."""
+    """POST one encrypted push; returns the HTTP status (an error status included).
+
+    The endpoint is whatever URL a browser registered, so it goes through the
+    SSRF-safe helper: a push service is a public host, and an endpoint naming
+    this PC, the LAN or a metadata address is refused (``OutboundRefused``).
+    """
     if urlsplit(endpoint).scheme != "https":
         raise ValueError("a push endpoint must be an https URL")
-    request = urllib.request.Request(endpoint, data=body, headers=headers, method="POST")  # noqa: S310 — https checked above
-    try:
-        with urllib.request.urlopen(request, timeout=_SEND_TIMEOUT_SECONDS) as response:  # noqa: S310 — https checked above
-            return int(response.status)
-    except urllib.error.HTTPError as exc:
-        return int(exc.code)
+    return fetch(endpoint, method="POST", headers=headers, body=body, timeout=_SEND_TIMEOUT_SECONDS).status
 
 
 def _send(sub: Mapping[str, Any], push: Push, vapid: Mapping[str, Any], transport: Transport) -> str:
