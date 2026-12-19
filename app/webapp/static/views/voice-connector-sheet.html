@@ -79,7 +79,7 @@
               <span>Wait for a reply (seconds)</span>
               <input id="voiceConnectorReplyTimeout" data-voice-setting="reply_timeout_s" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="voiceConnectorReplyTimeoutHelp">
             </label>
-            <p id="voiceConnectorReplyTimeoutHelp" class="field-help">After a message is delivered, the assistant waits this long for the session's reply and reads it out. Past about four minutes an assistant may give up on the call.</p>
+            <p id="voiceConnectorReplyTimeoutHelp" class="field-help">After a message is delivered, the assistant waits up to this long for the session's reply and reads it out. An assistant gives up on a call after about 50 seconds, so the wait stops at 40 and a longer turn is heard as progress updates.</p>
             <label class="stacked">
               <span>Keep the call log (days)</span>
               <input id="voiceConnectorLogRetention" data-voice-setting="log_retention_days" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="voiceConnectorLogRetentionHelp">

@@ -33,6 +33,8 @@ DELIVERED = "delivered"
 QUEUED = "queued"
 UNCONFIRMED = "unconfirmed"
 FAILED = "failed"
+#: Still in the launcher's wait for a booting session when the call had to answer.
+PENDING = "pending"
 #: The input route's reason when the text is in the box and no turn began
 #: (app/webapp/session_delivery.py); the call log keeps it as the verdict.
 NOT_STARTED = "not_started"
@@ -124,6 +126,14 @@ def send_message(fetch: Fetch, post: Post, vendor: str, session: str, text: str)
                               "even after a second Enter. Do not send it again: look at the session or press Enter there.")
     return {**answer, "delivery": delivery, "verdict": verdict, "message": words[delivery],
             TARGET: target, WAIT_FROM: wait_from}
+
+
+def still_getting_ready(session: str) -> Dict[str, Any]:
+    """A send's answer while the launcher still waits for the session to be
+    ready: the message is on its way, once, and the reply is heard next."""
+    return {"session": session, "delivery": PENDING, "verdict": PENDING,
+            "message": ("The session is still getting ready, so the message goes in as soon as it can take it. "
+                        "Do not send it again: tell the owner, then call wait_for_reply for this session.")}
 
 
 #: Added to a send's answer while the session is still working after the wait:

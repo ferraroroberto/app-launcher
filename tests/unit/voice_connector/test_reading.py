@@ -13,7 +13,7 @@ import pytest
 
 from src.voice_connector import reading, steering
 from src.voice_connector.answers import SESSION_ENDED, VoiceToolError
-from src.voice_connector.config import REPLY_TIMEOUT_MAX_S
+from src.voice_connector.config import REPLY_TIMEOUT_MAX_S, STEP_SLICE_S
 from src.voice_connector.steps import StepLog
 from tests._voice_launcher import LANE_SID, FakeLauncher, Transcript, card, row
 
@@ -175,9 +175,9 @@ def test_wait_is_capped_at_the_settings_ceiling(launcher):
 
 
 def test_wait_without_a_timeout_uses_the_setting():
-    assert reading.wait_seconds(None, 90) == 90
-    assert reading.wait_seconds("soon", 90) == 90
-    assert reading.wait_seconds(20, 90) == 20
+    assert reading.wait_seconds(None, 30) == 30
+    assert reading.wait_seconds("soon", 30) == 30
+    assert reading.wait_seconds(20, 30) == 20
 
 
 def test_wait_stops_polling_when_the_caller_goes(launcher):
@@ -237,8 +237,20 @@ def test_wait_is_cancelled_with_its_caller(launcher):
     assert before == after
 
 
-def _steps_wait(launcher, *, timeout_s, steps, on_tick):
-    clock = _Clock()
+# ------------------------------------------------- live steps (show_steps)
+
+
+def _working():
+    return {"working": True, "since": "2026-01-01T00:00:00Z", "actions": 1, "last": "Thinking"}
+
+
+def _call(t, label, name="Bash", verb="ran"):
+    """One quick tool call: written and finished between two polls."""
+    t.add("tool_call", "", name=name, label=label, summary="cmd", action={"verb": verb}, result="ok")
+
+
+def _steps_wait(launcher, *, timeout_s, steps, on_tick, on_step=None, resume=None, clock=None):
+    clock = clock or _Clock()
 
     async def sleep(seconds):
         clock.sleeps.append(seconds)
@@ -246,109 +258,120 @@ def _steps_wait(launcher, *, timeout_s, steps, on_tick):
         on_tick(len(clock.sleeps))
 
     async def main():
-        return await reading.wait_for_reply(launcher.get, "Lane", timeout_s, steps=steps, sleep=sleep, clock=clock)
+        return await reading.wait_for_reply(launcher.get, "Lane", timeout_s, steps=steps, on_step=on_step,
+                                            sleep=sleep, clock=clock, resume=resume)
 
     return anyio.run(main)
 
 
-def _working(last):
-    return {"working": True, "since": "2026-01-01T00:00:00Z", "actions": 1, "last": last}
-
-
-@pytest.mark.parametrize("steps", [True, False])
-def test_wait_reports_the_status_steps_only_when_switched_on(launcher, steps):
+def _busy_turn(launcher, calls_per_tick, *, finish_at=None):
+    """A working session making several quick calls between every two polls."""
     launcher.sessions[0]["board_status"] = "working"
     t = launcher.transcripts[LANE_SID]
-    seen = ["Locate the resume route", "Thinking", "Running Bash", "Locate the resume route", "Writing a reply"]
-    t.activity = _working(seen[0])
+    t.activity = _working()
+    made = []
 
     def tick(n):
-        if n < len(seen):
-            t.activity = _working(seen[n])
-        else:
+        if finish_at is not None and n >= finish_at:
             t.add("assistant", "All done")
             t.activity = None
             launcher.sessions[0]["board_status"] = "idle-finished"
+            return
+        for i in range(calls_per_tick):
+            label = f"Step {len(made) + 1}"
+            _call(t, label)
+            made.append(label)
 
+    return tick, made
+
+
+@pytest.mark.parametrize("steps", [True, False])
+def test_every_quick_call_is_a_step_and_none_is_dropped_between_polls(launcher, steps):
+    tick, made = _busy_turn(launcher, 5, finish_at=4)
     answer = _steps_wait(launcher, timeout_s=30, steps=steps, on_tick=tick)
     assert answer["text"] == "All done" and answer["timed_out"] is False
     if steps:
-        assert answer["steps"] == ["Locate the resume route", "Running Bash"]
+        assert len(made) == 15 and answer["steps"] == ["3 earlier steps"] + made[3:]
     else:
         assert "steps" not in answer and "progress" not in answer
 
 
-def test_a_timed_out_wait_says_it_is_still_working(launcher, monkeypatch):
-    launcher.sessions[0]["board_status"] = "working"
-    t = launcher.transcripts[LANE_SID]
-    t.activity = _working("Run the unit suite")
-    answer = _steps_wait(launcher, timeout_s=3, steps=True, on_tick=lambda n: None)
-    assert answer["timed_out"] is True and answer["text"] == "" and answer["steps"] == ["Run the unit suite"]
-    assert answer["progress"].startswith("Still working, ") and answer["progress"].endswith(
-        " s in. Latest steps: Run the unit suite.")
-    assert answer["message"] == answer["progress"] + " Say this, then call wait_for_reply again to hear the next steps."
+def test_a_working_session_is_reported_within_the_step_slice(launcher):
+    tick, made = _busy_turn(launcher, 2)
+    clock = _Clock()
+    answer = _steps_wait(launcher, timeout_s=REPLY_TIMEOUT_MAX_S, steps=True, on_tick=tick, clock=clock)
+    assert answer["timed_out"] is True and clock.now == STEP_SLICE_S <= 15
+    assert len(made) == 2 * STEP_SLICE_S and answer["steps"][-1] == made[-1]
+    assert answer["progress"].startswith("Still working, ") and "Steps since the last update: " in answer["progress"]
+    assert answer["message"] == answer["progress"] + " Say this, then call wait_for_reply again for the next update."
+
+
+def test_the_next_wait_picks_up_every_step_made_between_the_two_calls(launcher):
+    """Three slices of a busy turn, with calls made while no wait runs: every
+    call is heard exactly once across the answers."""
+    tick, made = _busy_turn(launcher, 1)
+    resume = reading.ResumePoints()
+    clock = _Clock()
+    heard = []
+    for _ in range(3):
+        answer = _steps_wait(launcher, timeout_s=6, steps=True, on_tick=tick, resume=resume, clock=clock)
+        assert answer["timed_out"] is True and "earlier step" not in " ".join(answer["steps"])
+        heard += answer["steps"]
+        _call(launcher.transcripts[LANE_SID], f"Between {len(heard)}")
+        made.append(f"Between {len(heard)}")
+    assert heard == made[:-1]
+
+
+def test_a_stale_resume_point_is_not_replayed():
+    points = reading.ResumePoints()
+    points.keep(LANE_SID, "v1.log.10", now=0)
+    assert points.take(LANE_SID, now=reading.RESUME_TTL_S + 1) is None
+    points.keep(LANE_SID, "v1.log.10", now=0)
+    points.keep(LANE_SID, "v1.log.5", now=1, if_none=True)
+    assert points.take(LANE_SID, now=2) == "v1.log.10" and points.take(LANE_SID, now=2) is None
 
 
 def test_each_new_step_is_pushed_once_as_it_is_seen(launcher):
-    launcher.sessions[0]["board_status"] = "working"
-    t = launcher.transcripts[LANE_SID]
-    seen = ["Locate the resume route", "Thinking", "Running Bash", "Running Bash", "Edit the route"]
-    t.activity = _working(seen[0])
+    tick, made = _busy_turn(launcher, 2, finish_at=3)
     pushed = []
 
     async def sink(step, number):
         pushed.append((step, number))
 
-    def tick(n):
-        if n < len(seen):
-            t.activity = _working(seen[n])
-        else:
-            t.add("assistant", "All done")
-            t.activity = None
-            launcher.sessions[0]["board_status"] = "idle-finished"
-
-    clock = _Clock()
-
-    async def sleep(seconds):
-        clock.sleeps.append(seconds)
-        clock.now += seconds
-        tick(len(clock.sleeps))
-
-    async def main():
-        return await reading.wait_for_reply(launcher.get, "Lane", 30, steps=True, on_step=sink,
-                                            sleep=sleep, clock=clock)
-
-    answer = anyio.run(main)
-    assert pushed == [("Locate the resume route", 1), ("Running Bash", 2), ("Edit the route", 3)]
-    assert answer["steps"] == [step for step, _ in pushed]
+    answer = _steps_wait(launcher, timeout_s=30, steps=True, on_tick=tick, on_step=sink)
+    assert pushed == [(step, n) for n, step in enumerate(made, start=1)] and answer["steps"] == made
 
 
 def test_a_sink_that_fails_never_stops_the_wait(launcher):
-    launcher.sessions[0]["board_status"] = "working"
-    launcher.transcripts[LANE_SID].activity = _working("Run the unit suite")
+    tick, made = _busy_turn(launcher, 1)
 
     async def broken(step, number):
         raise RuntimeError("stream closed")
 
-    clock = _Clock()
+    answer = _steps_wait(launcher, timeout_s=3, steps=True, on_tick=tick, on_step=broken)
+    assert answer["timed_out"] is True and answer["steps"] == made
 
-    async def sleep(seconds):
-        clock.now += seconds
 
-    async def main():
-        return await reading.wait_for_reply(launcher.get, "Lane", 3, steps=True, on_step=broken,
-                                            sleep=sleep, clock=clock)
-
-    answer = anyio.run(main)
-    assert answer["timed_out"] is True and answer["steps"] == ["Run the unit suite"]
-
+def test_steps_are_named_by_description_or_verb_and_runs_are_folded():
+    log = StepLog(LANE_SID)
+    log.take([
+        {"kind": "tool_call", "offset": 1, "label": "Locate the route", "summary": "rg x"},
+        {"kind": "tool_call", "offset": 2, "label": "a.py", "summary": "a.py", "action": {"verb": "read"}},
+        {"kind": "tool_call", "offset": 2, "label": "b.py", "summary": "b.py", "action": {"verb": "read"}},
+        {"kind": "tool_call", "offset": 3, "label": "ls", "summary": "ls", "name": "Bash", "action": {"verb": "ran"}},
+        {"kind": "tool_call", "offset": 4, "label": "x", "summary": "x", "sidechain": True},
+        {"kind": "assistant", "offset": 5, "text": "hi"},
+    ])
+    log.take([{"kind": "tool_call", "offset": 3, "label": "ls", "summary": "ls", "name": "Bash"}])
+    assert log.recent() == ["Locate the route", "Read a file (2 times)", "Ran Bash"]
 
 
 def test_progress_counts_from_the_turn_start_and_a_send_speaks_it():
     log = StepLog(LANE_SID)
-    log.note(_working("Run the unit suite"))
+    log.note(_working())
+    log.steps.append("Run the unit suite")
     assert log.progress(7, now=lambda: datetime(2026, 1, 1, 0, 1, 30, tzinfo=timezone.utc)) == (
-        "Still working, 90 s in. Latest steps: Run the unit suite.")
-    assert StepLog(LANE_SID).progress(7) == "Still working, 7 s in. No steps reported yet."
+        "Still working, 90 s in. Steps since the last update: Run the unit suite.")
+    assert StepLog(LANE_SID).progress(7) == "Still working, 7 s in. No new steps since the last update."
     part = steering.reply_part({"text": "", "timed_out": True, "steps": ["a"], "progress": "Still working, 9 s in."}, 50)
     assert part["steps"] == ["a"] and part["message"] == "Still working, 9 s in. Call wait_for_reply again to hear the rest."

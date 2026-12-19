@@ -3,6 +3,8 @@ launcher answer is spoken, and what is never sent."""
 
 from __future__ import annotations
 
+import threading
+import time
 from types import SimpleNamespace
 
 import anyio
@@ -11,6 +13,7 @@ import pytest
 from app.webapp.voice_connector import write_tools
 from src.voice_connector import board_writes, reading, starting, steering
 from src.voice_connector.answers import VoiceToolError
+from src.voice_connector.config import CALL_BUDGET_S
 from src.voice_connector.guards import Refused, tag_line
 from src.voice_connector.launcher import LauncherError, WriteOutcomeUnknown
 from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, Transcript, row
@@ -323,8 +326,10 @@ def _delivered_send(launcher, monkeypatch, *, show_steps, meta=None):
     monkeypatch.setattr(reading, "POLL_S", 0.01)
     launcher.answers["input"] = (200, {"reason": "ok", "submit_state": "confirmed"})
     launcher.sessions[1]["board_status"] = "working"
-    launcher.transcripts.setdefault(LANE_SID, Transcript()).activity = {"working": True, "since": "2026-01-01T00:00:00Z",
-                                               "actions": 1, "last": "Run the unit suite"}
+    t = launcher.transcripts.setdefault(LANE_SID, Transcript())
+    t.activity = {"working": True, "since": "2026-01-01T00:00:00Z", "actions": 1, "last": "Thinking"}
+    launcher.on_write = lambda path, body: t.add("tool_call", "", name="Bash", label="Run the unit suite",
+                                                 summary="pytest", result=None)
     ctx = write_tools.WriteContext(vendor="grok", call_log=None, fetch=launcher.get, post=launcher.post,
                                    rate=None, reply_timeout_s=0.05, show_steps=show_steps)
     mcp = _McpCtx(meta)
@@ -360,3 +365,62 @@ def test_steps_are_pushed_as_progress_only_when_the_call_asked_for_it(launcher, 
     assert write_tools.step_reporter(_McpCtx({"progress_token": "t"}), "grok", "x") is not None
     assert write_tools.step_reporter(_McpCtx({}), "grok", "x") is None
     assert write_tools.step_reporter(_McpCtx(None), "grok", "x") is None
+
+# ------------------------------------------------- the send's call budget
+
+
+class _Log:
+    def __init__(self):
+        self.lines = []
+
+    def record(self, **fields):
+        self.lines.append(fields)
+
+
+class _FakeClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def __call__(self):
+        return self.now
+
+    async def sleep(self, seconds):
+        self.now += seconds
+
+
+def _armed_ctx(launcher, monkeypatch, **fields):
+    monkeypatch.setattr(write_tools.armed, "seconds_left", lambda path=None: 60)
+    return write_tools.WriteContext(vendor="grok", call_log=_Log(), fetch=launcher.get, post=launcher.post,
+                                    rate=write_tools.RateLimit(), **fields)
+
+
+def test_a_send_after_a_long_boot_wait_still_answers_inside_the_budget(launcher, monkeypatch):
+    """The launcher's wait for a booting session took 35 s of the call; the
+    reply wait gets only what is left, so the whole call stays in budget."""
+    clock = _FakeClock()
+    ctx = _armed_ctx(launcher, monkeypatch, reply_timeout_s=CALL_BUDGET_S, clock=clock, sleep=clock.sleep)
+    launcher.answers["input"] = (200, {"reason": "ok", "turn_started": True})
+    launcher.sessions[1]["board_status"] = "working"
+    launcher.on_write = lambda path, body: setattr(clock, "now", clock.now + 35)
+    answer = anyio.run(write_tools.send_and_wait, ctx, _McpCtx(), "lane", "carry on")
+    assert answer["delivery"] == "delivered" and answer["reply"]["timed_out"] is True
+    assert 35 < clock.now <= CALL_BUDGET_S < 50
+
+
+def test_a_send_stuck_in_the_boot_wait_answers_and_logs_its_outcome_later(launcher, monkeypatch):
+    monkeypatch.setattr(write_tools, "CALL_BUDGET_S", write_tools._WAIT_FLOOR_S + 0.2)
+    ctx = _armed_ctx(launcher, monkeypatch)
+    launcher.answers["input"] = (200, {"reason": "ok", "turn_started": True})
+    release = threading.Event()
+    launcher.on_write = lambda path, body: release.wait(10)
+    began = time.monotonic()
+    answer = anyio.run(write_tools.send_and_wait, ctx, _McpCtx(), "lane", "carry on")
+    assert time.monotonic() - began < 2 and answer["delivery"] == steering.PENDING
+    assert "Do not send it again" in answer["message"] and "wait_for_reply" in answer["message"]
+    release.set()
+    deadline = time.monotonic() + 5
+    while len(ctx.call_log.lines) < 2 and time.monotonic() < deadline:
+        time.sleep(0.01)
+    first, late = ctx.call_log.lines
+    assert first["verdict"] == "pending" and late["verdict"] == "late:delivered"
+    assert len(_input_writes(launcher)) == 1 and ctx.resume.peek(LANE_SID, ctx.clock()) is not None

@@ -70,10 +70,10 @@ def test_a_setting_from_this_pc_is_saved_and_read_back(webapp_client, _bypass_ga
     monkeypatch.setattr(switches, "listening", lambda port: None)
     monkeypatch.setattr(switches, "public_host", lambda port: None)
     client, app, _ = webapp_client
-    resp = client.post("/api/voice-connector/settings", json={"key": "reply_timeout_s", "value": 120})
-    assert resp.status_code == 200 and resp.json()["value"] == 120
-    assert app.state.webapp_config.voice_connector == {"reply_timeout_s": 120}
-    assert client.get("/api/voice-connector").json()["settings"]["reply_timeout_s"] == 120
+    resp = client.post("/api/voice-connector/settings", json={"key": "reply_timeout_s", "value": 30})
+    assert resp.status_code == 200 and resp.json()["value"] == 30
+    assert app.state.webapp_config.voice_connector == {"reply_timeout_s": 30}
+    assert client.get("/api/voice-connector").json()["settings"]["reply_timeout_s"] == 30
     assert client.post("/api/voice-connector/settings", json={"key": "reply_timeout_s", "value": 999}).status_code == 422
 
 

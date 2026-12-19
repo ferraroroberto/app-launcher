@@ -15,12 +15,19 @@ from typing import FrozenSet, List, Optional
 #: The vendor paths the connector can serve, ``/<vendor>/mcp`` each.
 VENDORS = ("claude", "grok", "chatgpt", "gemini")
 
+#: The longest any voice tool call runs, a send's wait for a booting session
+#: included. A vendor's voice app gives up on a tool call after about 50 s and
+#: speaks nothing from it (an owner trial lost a 56 s ``send_message``), so
+#: this keeps 10 s for the network and the vendor's own overhead.
+CALL_BUDGET_S = 40
+#: While a session works and steps are on, a wait answers after this long with
+#: the steps so far: the assistant can only speak when a call returns.
+STEP_SLICE_S = 12
 #: How long the connector waits for a session's reply, by default and within
-#: bounds. A vendor ends a tool call it has waited on too long (Claude's limit
-#: is reported as 300 s), so the ceiling stays inside that.
-REPLY_TIMEOUT_DEFAULT_S = 50
+#: bounds; never past :data:`CALL_BUDGET_S`.
+REPLY_TIMEOUT_DEFAULT_S = CALL_BUDGET_S
 REPLY_TIMEOUT_MIN_S = 5
-REPLY_TIMEOUT_MAX_S = 240
+REPLY_TIMEOUT_MAX_S = CALL_BUDGET_S
 #: How many days the call log keeps a call, by default and within bounds.
 LOG_RETENTION_DEFAULT_DAYS = 30
 LOG_RETENTION_MIN_DAYS = 1
