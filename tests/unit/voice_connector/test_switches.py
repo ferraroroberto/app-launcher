@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.voice_connector import switches
+from src.voice_connector import supervisor_status, switches
 from src.voice_connector.call_log import CallLog
 
 ON = {
@@ -74,6 +74,25 @@ def test_an_enabled_but_incomplete_config_names_its_problems(tmp_path):
                               probe=lambda port: None, host=lambda port: None)
     assert state["state"] == "unknown"
     assert "voice_connector.port is not set" in state["problems"]
+
+
+def test_describe_carries_the_supervisors_last_state(tmp_path):
+    status_file = tmp_path / "voice-connector-status.json"
+    assert supervisor_status.read(status_file) is None  # nothing written yet
+    supervisor_status.write(supervisor_status.EXITED, "voice connector exited on its own", status_file)
+    state = switches.describe(ON, call_log=CallLog(tmp_path / "x.log"), probe=lambda port: False,
+                              host=lambda port: None, supervisor=lambda: supervisor_status.read(status_file))
+    assert state["state"] == "off"
+    assert state["supervisor"]["state"] == "exited"
+    assert "exited on its own" in state["supervisor"]["detail"]
+
+
+def test_an_unknown_supervisor_state_is_not_trusted(tmp_path):
+    status_file = tmp_path / "voice-connector-status.json"
+    status_file.write_text('{"state": "bogus"}', encoding="utf-8")
+    assert supervisor_status.read(status_file) is None
+    status_file.write_text('{"state": "runn', encoding="utf-8")  # a torn write reads as nothing
+    assert supervisor_status.read(status_file) is None
 
 
 def test_a_switch_moves_one_key_and_keeps_the_rest():

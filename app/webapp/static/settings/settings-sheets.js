@@ -240,6 +240,15 @@ function renderTunnelsValue() {
   else setValue('tunnels', state.tunnelsKnown ? 'All off' : 'Unknown');
 }
 
+// Why a switched-on connector is not listening, in a row value's few words,
+// from the tray supervisor's last state; the sheet's detail line says more.
+const VOICE_NOT_LISTENING = {
+  running: 'Starting',
+  'waiting-for-port': 'Waiting for port',
+  exited: 'Stopped',
+  'launch-failed': 'Failed to start',
+};
+
 // The voice connector's value comes from settings/voice-connector.js's read:
 // listening is worth a glance; unknown when the read failed.
 function renderVoiceConnectorValue() {
@@ -247,7 +256,8 @@ function renderVoiceConnectorValue() {
   if (s === undefined) setValue('voice-connector', '');
   else if (s === null) setValue('voice-connector', 'Unknown');
   else if (s.state === 'on') setValue('voice-connector', 'On', 'attention');
-  else setValue('voice-connector', s.enabled ? 'Not listening' : 'Off');
+  else if (!s.enabled) setValue('voice-connector', 'Off');
+  else setValue('voice-connector', (s.supervisor && VOICE_NOT_LISTENING[s.supervisor.state]) || 'Not listening');
 }
 
 // The context filter's sheet is context-filter.js's: read the mode it shows.

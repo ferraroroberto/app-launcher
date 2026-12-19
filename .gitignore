@@ -128,3 +128,6 @@ docs/ux-surface-map.md
 webapp/voice-connector-armed.json
 # Settings > Security > Voice connector > Memory: the owner's standing notes (src/voice_connector/memory.py)
 webapp/voice-connector-memory.json
+# Settings > Security > Voice connector: what the tray's supervisor last did (src/voice_connector/supervisor_status.py)
+webapp/voice-connector-status.json
+webapp/voice-connector-status.json.tmp

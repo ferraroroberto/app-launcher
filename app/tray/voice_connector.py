@@ -8,7 +8,8 @@ port and the tray log says the connector is off.
 
 Settings › Security › Voice connector writes the switches into the config
 block; :meth:`VoiceConnectorProcess.follow` re-reads it every
-:data:`FOLLOW_INTERVAL_S` and stops or restarts the connector to match.
+:data:`FOLLOW_INTERVAL_S` and stops or restarts the connector to match. Each
+state change is written to :data:`supervisor_status.STATUS_FILE` for Settings.
 """
 
 from __future__ import annotations
@@ -23,6 +24,7 @@ from typing import Callable, Optional
 from app.tray import registered_trays
 from src import runtime_files
 from src.subprocess_flags import NO_WINDOW
+from src.voice_connector import supervisor_status
 from src.voice_connector.config import VoiceConnectorConfig, parse
 from src.webapp_config import load_webapp_config
 
@@ -54,34 +56,46 @@ class VoiceConnectorProcess:
         spawn: Callable[..., subprocess.Popen] = subprocess.Popen,
         port_listening: Callable[[int], bool] = registered_trays.port_listening,
         notify: Callable[[str], None] = logger.info,
+        status_file: Optional[Path] = None,
     ) -> None:
         self._load = load
         self._spawn = spawn
         self._port_listening = port_listening
         self._notify = notify
+        self._status_file = status_file or supervisor_status.STATUS_FILE
         self._child: Optional[subprocess.Popen] = None
         self._lock = threading.Lock()
         # The config the process was last started or stopped for.
         self._applied: Optional[VoiceConnectorConfig] = None
+        self._state: Optional[str] = None
 
-    def start(self, cfg: Optional[VoiceConnectorConfig] = None) -> str:
+    def _report(self, state: str, msg: str, level: int = logging.INFO) -> str:
+        """Log an outcome, hand it to ``notify`` (the tray's watchdog log, since
+        the windowless tray's own log goes nowhere) and record the state."""
+        self._state = state
+        logger.log(level, msg)
+        self._notify(msg)
+        supervisor_status.write(state, msg, self._status_file)
+        return msg
+
+    def start(self, cfg: Optional[VoiceConnectorConfig] = None, cause: str = "tray start") -> str:
         """Start the connector if the config asks for it; return what happened."""
         if cfg is None:
             cfg = self._load()
             self._applied = cfg
         if not cfg.enabled:
-            msg = "voice connector off (voice_connector.enabled is not true); nothing started"
-            logger.info(f"ℹ️ {msg}")
-            return msg
+            msg = f"voice connector off (voice_connector.enabled is not true); nothing started ({cause})"
+            return self._report(supervisor_status.OFF, msg)
         problems = cfg.problems()
         if problems:
-            msg = f"voice connector not started: {'; '.join(problems)}"
-            logger.error(f"❌ {msg}")
-            return msg
+            msg = f"voice connector not started ({cause}): {'; '.join(problems)}"
+            return self._report(supervisor_status.INVALID, msg, logging.ERROR)
         if self._port_listening(cfg.port):
-            msg = f"voice connector not started: :{cfg.port} is already in use"
-            logger.error(f"❌ {msg}")
-            return msg
+            msg = (
+                f"voice connector not started ({cause}): :{cfg.port} is already in use;"
+                " it starts once the port is free"
+            )
+            return self._report(supervisor_status.WAITING_FOR_PORT, msg, logging.WARNING)
         cmd = [sys.executable, str(PROJECT_ROOT / "scripts" / "launcher.py"), "voice-connector"]
         with self._lock:
             try:
@@ -90,9 +104,8 @@ class VoiceConnectorProcess:
                     PROCESS_LOG, "a", encoding="utf-8", errors="replace"
                 )
             except OSError as exc:
-                msg = f"voice connector not started: its log {PROCESS_LOG} cannot be opened ({exc})"
-                logger.error(f"❌ {msg}")
-                return msg
+                msg = f"voice connector not started ({cause}): its log {PROCESS_LOG} cannot be opened ({exc})"
+                return self._report(supervisor_status.LAUNCH_FAILED, msg, logging.ERROR)
             try:
                 self._child = self._spawn(
                     cmd,
@@ -102,28 +115,27 @@ class VoiceConnectorProcess:
                     creationflags=NO_WINDOW,
                 )
             except OSError as exc:
-                msg = f"voice connector failed to launch: {exc}"
-                logger.error(f"❌ {msg}")
-                return msg
+                msg = f"voice connector failed to launch ({cause}): {exc}"
+                return self._report(supervisor_status.LAUNCH_FAILED, msg, logging.ERROR)
             finally:
                 # The child holds its own handle; the tray's copy would pin the file.
                 log_handle.close()
-        msg = f"voice connector started on :{cfg.port} (pid {self._child.pid})"
-        logger.info(f"🎙️ {msg}")
-        return msg
+            pid = self._child.pid
+        return self._report(supervisor_status.RUNNING, f"voice connector started on :{cfg.port} (pid {pid}, {cause})")
 
-    def stop(self) -> None:
+    def stop(self, cause: str = "tray quit") -> None:
         """Stop the child this tray started, if any."""
         with self._lock:
             child, self._child = self._child, None
         if child is None or child.poll() is not None:
             return
-        logger.info(f"🛑 Stopping voice connector (pid {child.pid})")
+        self._report(supervisor_status.STOPPED, f"voice connector stopping (pid {child.pid}, {cause})")
         child.terminate()
         try:
             child.wait(timeout=STOP_TIMEOUT_S)
         except subprocess.TimeoutExpired:
             logger.warning(f"⚠️ voice connector pid {child.pid} ignored terminate; killing it")
+            self._notify(f"voice connector pid {child.pid} ignored terminate; killed")
             child.kill()
 
     def running(self) -> bool:
@@ -133,30 +145,46 @@ class VoiceConnectorProcess:
     def tick(self) -> Optional[str]:
         """Follow Settings' switches: when the config differs from the one last
         acted on, stop the connector and start it again as the new config
-        says. Returns what happened, or ``None`` when nothing changed.
+        says. Under an unchanged config, a start refused because the port was
+        held (the child just stopped had not let go of it yet, or a restarted
+        tray's predecessor had not) is retried on the first beat that finds the
+        port free. Returns what happened, or ``None`` when nothing changed.
 
-        A connector that exits on its own under an unchanged config is not
-        restarted here, so a crash cannot become a restart loop; the next
-        switch, or a tray restart, starts it again.
+        A connector that exits on its own is reported once and not restarted,
+        so a crash cannot become a restart loop; the next switch, or a tray
+        restart, starts it again.
         """
         cfg = self._load()
-        if cfg == self._applied:
-            return None
-        self._applied = cfg
-        self.stop()
-        return self.start(cfg)
+        if cfg != self._applied:
+            cause = "tray start" if self._applied is None else "switches changed"
+            self._applied = cfg
+            self.stop(cause)
+            return self.start(cfg, cause)
+        if self._state == supervisor_status.WAITING_FOR_PORT:
+            if self._port_listening(cfg.port):
+                return None
+            return self.start(cfg, f":{cfg.port} came free after a refused start")
+        if self._state == supervisor_status.RUNNING:
+            with self._lock:
+                child = self._child
+            code = child.poll() if child is not None else None
+            if code is not None:
+                msg = (
+                    f"voice connector exited on its own (pid {child.pid}, code {code});"
+                    " not restarted until a switch changes or the tray restarts"
+                )
+                return self._report(supervisor_status.EXITED, msg, logging.WARNING)
+        return None
 
     def follow(self, stop_event: threading.Event, interval_s: float = FOLLOW_INTERVAL_S) -> None:
         """The tray's loop: start (or report off) at once, then :meth:`tick`
         every ``interval_s`` until ``stop_event`` is set. One thread owns every
-        start, so a boot start and a switch can never race."""
+        start, so a boot start and a switch can never race. Each outcome
+        reaches ``notify`` from where it happens."""
         while True:
             try:
-                outcome = self.tick()
+                self.tick()
             except Exception as exc:  # noqa: BLE001 - the loop must outlive one bad read
                 logger.warning(f"⚠️ voice connector: could not follow the switches: {exc}")
-                outcome = None
-            if outcome:
-                self._notify(outcome)
             if stop_event.wait(interval_s):
                 return

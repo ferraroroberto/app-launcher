@@ -25,6 +25,7 @@ from typing import Any, Callable, Dict, List, Optional
 import yaml
 
 from src.voice_connector import config as vc_config
+from src.voice_connector import supervisor_status
 from src.voice_connector.app_capabilities import Domain, discover_fleet
 from src.voice_connector.call_log import CallLog, summary
 from src.voice_connector.config import (
@@ -139,6 +140,7 @@ def describe(
     probe: Callable[[Optional[int]], Optional[bool]] = listening,
     host: Callable[[Optional[int]], Optional[str]] = public_host,
     discover: Callable[[], List[Domain]] = discover_fleet,
+    supervisor: Callable[[], Optional[Dict[str, Any]]] = supervisor_status.read,
     reveal_identity: bool = True,
 ) -> Dict[str, Any]:
     """The sheet's whole state, for ``GET /api/voice-connector``.
@@ -155,6 +157,10 @@ def describe(
         "enabled": cfg.enabled,
         "state": _state(cfg, up),
         "problems": cfg.problems() if cfg.enabled else [],
+        # What the tray's supervisor last did, so a switched-on connector that
+        # is not listening can say whether it is starting, waiting for its
+        # port or stopped after exiting on its own.
+        "supervisor": supervisor(),
         "vendors": [
             {
                 "id": vendor,
