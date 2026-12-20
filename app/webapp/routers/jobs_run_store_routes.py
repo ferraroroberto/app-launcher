@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from typing import Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Request, WebSocket
 from fastapi.responses import FileResponse
@@ -53,29 +54,39 @@ async def download_job_artifact(job_id: str, run_id: str, filename: str) -> File
     return FileResponse(candidate, filename=candidate.name)
 
 
+def _stream_gate(websocket: WebSocket) -> Optional[Tuple[int, str]]:
+    """``(code, reason)`` to close a run-output socket with, or ``None`` when it may stream.
+
+    Starlette middleware never sees a WebSocket handshake, so the HTTP
+    choke point's gate is re-applied inline here. Go through the shared
+    helpers rather than keeping a local copy of the rule: `is_pc_itself`
+    declines to treat a proxy-forwarded request as the PC however its
+    client address happens to resolve, and `ws_ticket` accepts only a
+    single-use ticket minted for this path by a caller whose credential
+    (scope re-checked) was good for it; with no credential configured it
+    accepts nothing, so remote access is off. Same credential leg
+    `sessions.proxy_session_ws` runs — that socket is terminal-grade and
+    adds Tailscale + passkey legs on top; this one is not, so the shape it
+    owes is the HTTP choke point's.
+    The shared contract is pinned by tests/api/webapp/test_ws_gate_contract.py.
+    """
+    client_host = websocket.client.host if websocket.client else ""
+    if is_pc_itself(client_host, websocket.headers):
+        if trust.from_another_site(websocket.headers):
+            return 4403, "refuses another site's page"
+        return None
+    if ws_ticket(websocket) is None:
+        return 4401, "missing or invalid ticket"
+    return None
+
+
 @router.websocket("/api/jobs/{job_id}/runs/{run_id}/stream")
 async def stream_job_run(websocket: WebSocket, job_id: str, run_id: str) -> None:
     """Send one output snapshot, incremental chunks, then final status."""
     await websocket.accept()
-    client_host = websocket.client.host if websocket.client else ""
-    # Starlette middleware never sees a WebSocket handshake, so the HTTP
-    # choke point's gate is re-applied inline here. Go through the shared
-    # helpers rather than keeping a local copy of the rule: `is_pc_itself`
-    # declines to treat a proxy-forwarded request as the PC however its
-    # client address happens to resolve, and `ws_ticket` accepts only a
-    # single-use ticket minted for this path by a caller whose credential
-    # (scope re-checked) was good for it; with no credential configured it
-    # accepts nothing, so remote access is off. Same credential leg
-    # `sessions.proxy_session_ws` runs — that socket is terminal-grade and
-    # adds Tailscale + passkey legs on top; this one is not, so the shape it
-    # owes is the HTTP choke point's.
-    # The shared contract is pinned by tests/api/webapp/test_ws_gate_contract.py.
-    if is_pc_itself(client_host, websocket.headers):
-        if trust.from_another_site(websocket.headers):
-            await websocket.close(code=4403, reason="refuses another site's page")
-            return
-    elif ws_ticket(websocket) is None:
-        await websocket.close(code=4401, reason="missing or invalid ticket")
+    refusal = _stream_gate(websocket)
+    if refusal is not None:
+        await websocket.close(code=refusal[0], reason=refusal[1])
         return
     run_dir = known_run_dir(job_id, run_id)
     if run_dir is None:

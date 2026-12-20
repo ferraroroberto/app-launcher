@@ -2789,6 +2789,8 @@ surfaces:
       - tokens that each run one job from a button or script, with a label and the job to bind, and a Create token button
       - the new token's value, shown once, with a Copy button, and the request to paste into a Stream Deck when the tunnel is up, with the token in its Authorization header, never its URL
       - the delegate token for an outside agent, with Turn on, Turn off and Regenerate
+    does:
+      - creating, revoking, turning on, regenerating and turning off take the passkey on a tailnet device, and are refused over the public tunnel
     states:
       - No tokens yet
 

@@ -611,6 +611,7 @@ def create_app(
                 stack.callback(tasks.cancel_scope.cancel)
             yield
 
+    # security-exempt: every response is an MCP JSON or event-stream reply to a vendor's server-to-server call behind AccessGate, never a document a browser could frame or sniff
     inner = Starlette(routes=[route for sub in sub_apps for route in sub.routes], lifespan=lifespan)
     return AccessGate(inner, verifier=verifier, call_log=call_log, vendors=vendors)
 

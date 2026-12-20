@@ -46,7 +46,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Dict, Iterable, Optional, Tuple
+from typing import Any, Dict, Iterable, Mapping, Optional, Tuple
 
 from fastapi import APIRouter, FastAPI, HTTPException, Request, UploadFile, WebSocket
 from fastapi.responses import JSONResponse
@@ -418,6 +418,9 @@ async def session_large_file(
 
 @router.websocket("/sessions/{sid}/ws")
 async def session_ws(websocket: WebSocket, sid: str) -> None:
+    if _browser_page_gate(websocket.headers):
+        await websocket.close(code=4403, reason="a browser page may not open a terminal")
+        return
     session = manager.get(sid)
     if session is None:
         await websocket.close(code=4404)
@@ -500,8 +503,27 @@ async def session_ws(websocket: WebSocket, sid: str) -> None:
         session.unsubscribe(queue)
 
 
+def _browser_page_gate(headers: Mapping[str, str]) -> bool:
+    """True when a browser page sent this request, which is never a caller here.
+
+    Every caller is this machine's own webapp or console tooling, none of
+    which sends an ``Origin`` header; a browser always does on a socket
+    handshake and on a cross-site write. A page open in this PC's browser
+    could otherwise reach the loopback port and type into a live terminal.
+    """
+    return bool(headers.get("origin"))
+
+
 def create_app() -> FastAPI:
+    # security-exempt: answers JSON and a terminal socket only, never a document a browser could frame or sniff; a browser's own request is refused outright by the origin gate below
     app = FastAPI(title="Launcher session-host", version="0.1.0", lifespan=_lifespan)
+
+    @app.middleware("http")
+    async def refuse_browser_pages(request: Request, call_next):
+        if _browser_page_gate(request.headers):
+            return JSONResponse(status_code=403, content={"detail": "a browser page may not call the session-host"})
+        return await call_next(request)
+
     app.include_router(router)
     return app
 
