@@ -1313,12 +1313,14 @@ surfaces:
     does:
       - tap a row's note glyph opens its plan note
       - tap a question opens the answer sheet
+      - on a phone, swipe a question left or right to Remove it, with no message to the chief; an Undo toast holds the removal for six seconds before it is written
       - Retry on a failed sent answer resends that answer alone
       - Dismiss removes a message to the chief that never showed up in the chief's chat
     states:
       - a plan with nothing waiting folds to one line
       - on a PC with no fleet-config the card says the plan is unknown and that it needs fleet-config, never an empty plan
       - a message to the chief not confirmed turns done once the chief's chat shows it, else offers Dismiss after ten minutes
+      - a removal refused because the chief rewrote its questions since brings the question back with the reason
     links:
       - to: board.plan-note-sheet
         via: a row's note
@@ -1405,6 +1407,7 @@ surfaces:
       - a Clear all / Pick all recommended toggle, shown while a question has a recommended option
       - an attach button that puts a file or image into the answer
       - an owner check's exact step in copyable blocks, with what to expect
+      - a Remove question button under each chief question
       - a row per sent answer at the top, its state in words, a Retry on a failed one
     does:
       - the title and the ✕ stay pinned at the top while the list scrolls; the defaults line and Clear all scroll away
@@ -1412,6 +1415,7 @@ surfaces:
       - once nothing is left to ask, the main button reads Close; closing cancels nothing, and the rows stay on the Chief's plan card
       - Retry on a failed row resends that answer alone, never a second time once it landed
       - Dismiss removes a message to the chief that never showed up in the chief's chat, and sends nothing
+      - Remove question takes a moot question off the chief's plan and out of the sheet, sending the chief nothing; Undo in the toast brings it back
       - Clear all drops every option pick; Pick all recommended puts the recommended ones back
       - Copy puts an owner step's lines on the clipboard, with this PC's fleet root in place of <root>
       - tap a web address in a question or its detail opens it in a new tab

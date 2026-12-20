@@ -19,8 +19,10 @@
  * the chief's PTY.
  *
  * The app never writes the plan file: the chief removes the items it has
- * taken. Until the plan's `updated_at` moves, the items sent are marked
- * "answered, waiting for the chief" on every device: once the message is
+ * taken, and a block's Remove question asks fleet-config's writer to drop a
+ * moot one with no message (question-dismiss.js). Until the plan's
+ * `updated_at` moves, the items sent are marked "answered, waiting for the
+ * chief" on every device: once the message is
  * typed into the chief, the webapp records them, and the plan the Board
  * polls carries them back as `answered`. This page also remembers what it
  * sent, in memory, so its own marks show at once. The card's "Answer N
@@ -75,6 +77,8 @@ import {
   ownerSheetKey, shownOwnerItems,
 } from './owner-checks.js';
 import { allJobs, answeringRefs, jobList, newAnswerKey, rememberJobs, shownJobs } from './answer-jobs.js';
+import { canRemove, removeQuestion } from './questions/question-dismiss.js';
+import { icon } from '../_vendored/icons/icons.js';
 
 const PICKS_LABEL = { clear: 'Clear all', recommend: 'Pick all recommended' };
 // Question and answer are joined by an arrow in the message the chief
@@ -355,8 +359,36 @@ function renderItem(item, index) {
   block.appendChild(other.row);
   block.appendChild(other.count);
   block.appendChild(other.files.extra);
+  if (canRemove(item)) block.appendChild(removeButton(item, index));
   paint();
   return block;
+}
+
+// Remove question: drops a moot question from the chief's plan with no
+// message to the chief (question-dismiss.js). Its block leaves the sheet at
+// once; an Undo, or a removal the webapp refused, brings it back where it was,
+// its draft intact.
+function removeButton(item, index) {
+  const btn = document.createElement('button');
+  btn.dataset.track = 'board.answer-remove';
+  btn.type = 'button';
+  btn.className = 'button-tint danger chief-answer-remove';
+  btn.innerHTML = icon('trash-2') + ' ';
+  btn.appendChild(document.createTextNode('Remove question'));
+  btn.addEventListener('click', function () {
+    const before = sheet.shown.slice();
+    const version = sheet.version;
+    removeQuestion(sheet.plan, item, {
+      host: els.chiefAnswersToast,
+      onRestore: function () {
+        if (!sheet || sheet.mode !== 'chief' || sheet.version !== version || !els.chiefAnswersDialog.open) return;
+        const back = before.filter(function (i) { return i === index || sheet.shown.indexOf(i) !== -1; });
+        openSheet('chief', sheet.plan, chiefRun, back, sheet.owner, itemKey(item, index));
+      },
+    });
+    openSheet('chief', sheet.plan, chiefRun, sheet.shown.filter(function (i) { return i !== index; }), sheet.owner, null);
+  });
+  return btn;
 }
 
 // A line of the chief's own words, its bare http(s) URLs made tappable: the

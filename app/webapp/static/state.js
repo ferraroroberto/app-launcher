@@ -218,6 +218,7 @@ export const els = {
   boardAnswerAttachTemplate: document.getElementById('boardAnswerAttachTemplate'),
   chiefAnswersNote: document.getElementById('chiefAnswersNote'),
   chiefAnswersDone: document.getElementById('chiefAnswersDone'),
+  chiefAnswersToast: document.getElementById('chiefAnswersToast'),
 
   lifeOsList: document.getElementById('lifeOsList'),
   lifeOsEmpty: document.getElementById('lifeOsEmpty'),

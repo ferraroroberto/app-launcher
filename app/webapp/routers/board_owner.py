@@ -14,6 +14,8 @@
                               proof judge's doubt on a Done row
     POST /api/board/proof/{repo}/{pr}/judge → judge one PR's proof now, before
                               merge, and store the verdict (loopback only)
+    POST /api/board/chief/questions/{qid}/dismiss → remove a moot chief
+                              question, no chief turn (``board_questions``)
     (File a fix on that doubt files through ``POST /api/board/issues/file``,
     which then calls :func:`answer_doubt_with_fix` here.)
 
@@ -51,6 +53,7 @@ from app.webapp.route_pools import (
     SESSION_HOST,
     run_on,
 )
+from app.webapp.routers import board_questions
 from app.webapp.routers._helpers import audit_off_loop, maybe_json
 from app.webapp.routers.board_chief import _live_sessions_with_chief_label
 from app.webapp.routers.session_transcript import history_path
@@ -75,6 +78,8 @@ from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+# A moot chief question is removed rather than answered; mounted with the answers.
+router.include_router(board_questions.router)
 
 # Bounds one send's owner checks: a sheet lists one group, well under it.
 _MAX_ANSWERS = 30

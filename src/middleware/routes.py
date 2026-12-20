@@ -286,7 +286,7 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "Fleet chief (#245): ensure spawns + types into a PTY, settings steer "
         "it — both terminal-grade; /answered (#1487) records what the answer "
         "sheet typed into it; /chief-plan/prune (#1866) rewrites the plan "
-        "file the chief steers by. Loopback (the daily job, the /chief skill) "
+        "file the chief steers by, as /questions/{id}/dismiss does. Loopback (the daily job, the /chief skill) "
         "bypasses like everything else.",
     ),
     (

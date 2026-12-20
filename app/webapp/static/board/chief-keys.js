@@ -1,4 +1,4 @@
-/* Which of the chief's questions are answered (one module).
+/* Which of the chief's questions are answered, or being removed (one module).
  *
  * A question's key is the chief's own id, else its position in the plan's
  * list. The answer sheet records answered keys with it (board-answers.js),
@@ -14,12 +14,29 @@ export function itemKey(item, index) {
   return item.id || String(index);
 }
 
-// How many of `waiting` no device has answered: `answered` is the list of
-// answered keys.
+// How many of `waiting` no device has answered and this page is not removing:
+// `answered` is the list of answered keys.
 export function unansweredCount(waiting, answered) {
   return (waiting || []).filter(function (item, i) {
-    return answered.indexOf(itemKey(item, i)) === -1;
+    return answered.indexOf(itemKey(item, i)) === -1 && !isRemoving(item);
   }).length;
+}
+
+// Question ids this page is removing (question-dismiss.js): hidden and
+// uncounted while the Undo toast is up and the write is in flight, so the
+// Board reads as the plan will once it lands.
+const removing = new Set();
+
+export function setRemoving(id, on) {
+  if (on) removing.add(id); else removing.delete(id);
+}
+
+export function isRemoving(item) {
+  return !!(item && item.id) && removing.has(item.id);
+}
+
+export function removingIds() {
+  return Array.from(removing).sort();
 }
 
 // What this page sent, on which version of the plan: its own marks show at
