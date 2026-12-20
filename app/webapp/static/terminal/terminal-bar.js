@@ -5,7 +5,7 @@
  * ✕ Kill or ↓ Jump control, so the bar fits a 390px phone without
  * scrolling.
  *
- *   ⋮ menu — Rename · Copy link · Download snapshot · Changed files · [Background tasks, Claude
+ *   ⋮ menu — Rename · Copy link · Download snapshot · Changed files · Show repo diff · [Background tasks, Claude
  *   sessions only] · Read aloud · [Summarize & read, hub up] · [Hide/Show steps · Reload, Chat mode
  *   only] · [Compact, Claude sessions only] · Stop and kill. Copy link is the
  *   sessions list's own action (sessions.js::copySessionLink): the
@@ -28,7 +28,7 @@ import {
   canCompact, copySessionLink, openSessionRename, sendOutcome,
   sendSessionMessage, sessionTitle, stopSession,
 } from '../sessions.js';
-import { openSessionChanges } from '../changes/changes-overlay.js';
+import { openRepoDiff, openSessionChanges } from '../changes/changes-overlay.js';
 import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
 import { hasLinks, openLinks } from '../links/links-sheet.js';
 import { openSnapshot } from '../snapshot/snapshot-sheet.js';
@@ -104,6 +104,18 @@ const SNAPSHOT_ITEM = {
   },
 };
 
+// Show repo diff: git's view of the whole checkout the session runs in, so it
+// also holds work from outside this session. Any agent, any mode.
+const REPO_DIFF_ITEM = {
+  dataset: { item: 'overlay-repo-diff-btn', track: 'terminal.repo-diff' },
+  glyph: 'git-branch', label: 'Show repo diff',
+  hidden: function () { const s = currentSession(); return !s || !s.project_dir; },
+  onTap: function () {
+    const s = currentSession();
+    if (s) openRepoDiff(s, sessionTitle(s));
+  },
+};
+
 // Background tasks: what this Claude session launched in the background,
 // running and finished, in both modes.
 const BACKGROUND_TASKS_ITEM = {
@@ -156,7 +168,7 @@ export function wireTerminalMenu() {
     COPY_LINK_ITEM,
     SNAPSHOT_ITEM,
     // Changed files: every file this session edited, folded from
-    // its transcript into the Show changes panel. In both modes.
+    // its transcript into the changes panel. In both modes.
     {
       glyph: 'file-diff', label: 'Changed files',
       hidden: function () { return !hasChangedFiles(currentSession()); },
@@ -165,6 +177,7 @@ export function wireTerminalMenu() {
         if (s) openSessionChanges(s, sessionTitle(s));
       },
     },
+    REPO_DIFF_ITEM,
     BACKGROUND_TASKS_ITEM,
     LINKS_ITEM,
     // Read aloud / Summarize & read (terminal-readaloud.js), in both modes.

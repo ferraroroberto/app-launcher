@@ -551,12 +551,12 @@ surfaces:
       - a Launch row per visible agent that is not the favorite
       - GitHub issues
       - Open in VS Code
-      - Show changes
+      - Show diff, the repo's git diff against HEAD
       - Pull, shown only when it would work
       - Open folder
     links:
       - to: code.changes-overlay
-        via: Show changes
+        via: Show diff
 
   - id: code.git-sync-sheet
     area: code
@@ -580,13 +580,16 @@ surfaces:
     title: Changed files overlay
     root: data-surface
     reach:
-      - Project menu › Show changes
+      - Project menu › Show diff
       - Session menu › Changed files
+      - Session menu › Show repo diff
       - Board › Leftover worktrees › See changes
     holds:
       - a bar with the title, a kebab (Re-read, a type filter, and on a project Discard all) and Close
       - a search field over a long session list
-      - the changed and untracked files with A, M and D badges and added and removed counts
+      - the changed and untracked files with A, M, D and R badges and added and removed counts
+      - on a session's Changed files, a file a shell command removed or moved (rm, git rm, mv, git mv) with a "via" hint, and a footer linking to Show repo diff when a command could not be read
+      - from Show repo diff, a note that the list is the whole checkout, including work from outside the session, and no discard
       - on a project, a kebab at the end of each file row
       - each file opens into its diff, with a switch between the diff and the whole file
     states:
@@ -607,7 +610,7 @@ surfaces:
     title: Project changed file menu
     root: data-surface
     reach:
-      - the kebab at the end of a file row in a project's Show changes
+      - the kebab at the end of a file row in a project's Show diff
     holds:
       - Discard changes, for a tracked file (back to the last commit)
       - Delete file, for an untracked or newly added file (to the Recycle Bin)
@@ -755,6 +758,7 @@ surfaces:
       - Rename and Copy link
       - Download snapshot, where the agent has a transcript
       - Changed files, Background tasks and Links where the agent supports them
+      - Show repo diff, the session's whole checkout as git sees it
       - in Chat mode, Hide or Show steps, Hide or Show automatic, Load new and Reload
       - Compact, for a Claude session
       - Read aloud and Summarize and read
@@ -769,6 +773,8 @@ surfaces:
         via: Download snapshot
       - to: code.changes-overlay
         via: Changed files
+      - to: code.changes-overlay
+        via: Show repo diff
       - to: terminal.bg-tasks-sheet
         via: Background tasks
       - to: terminal.links-sheet

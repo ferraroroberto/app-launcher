@@ -188,7 +188,7 @@ def test_row_carries_three_controls_and_the_menu_holds_the_rest(
             "Codex CLI",
             "GitHub issues",
             "Open in VS Code",
-            "Show changes",
+            "Show diff",
             "Open folder",
         ]
     )
