@@ -905,7 +905,11 @@ time_budget_s         = 1200
 # mic's hold-to-choose menu (tap = default input, hold = the named microphones, a pick lasts one take, an unplugged pick
 # falls back, one microphone records at once). The other dictation tests stub one input and none lists devices; no
 # existing same-setup test could carry it. It has no WebKit node: the gate's engines have no real inputs to measure.
-test_budget = 689
+# 2026-12-20: 689 -> 690, one Chromium node for tests/e2e/board/test_chief_question_remove.py: one walk proves Remove
+# question, its Undo, the write after the Undo window with the plan stamp, and a stale refusal bringing the question
+# back. It installs the fake clock before the first navigation to jump the six-second Undo window; no answer-sheet
+# test runs on a fake clock, so none could carry it. No WebKit node: it measures nothing visual.
+test_budget = 690
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
