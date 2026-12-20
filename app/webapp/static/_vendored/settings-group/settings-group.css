@@ -160,6 +160,12 @@ dialog.settings-page::backdrop { background: var(--settings-canvas); }
 .settings-row + .settings-row:has(> .settings-row-icon)::before {
   left: calc(var(--settings-pad, 16px) + var(--icon-title) + 12px);
 }
+/* A focused row's 2px inset ring and a 1px separator share a band, and the
+   separator paints over the outline. Both separators that touch the ring, the
+   row's own on its top edge and the next row's on its bottom edge, step aside
+   while it shows, so the ring stays unbroken. */
+button.settings-row:focus-visible::before,
+button.settings-row:focus-visible + .settings-row::before { background: transparent; }
 /* The card clips its rows to its 20px corners, so a square row's inset focus
    ring, pressed fill and current tint lose their corners there. The first and
    last visible rows take the card's radius on their outer corners; a lone row
