@@ -64,7 +64,7 @@ def boot_url(base_url: str) -> str:
 
 def check_boot(page: Page, resolves: list) -> None:
     """The boot link toasted and opened nothing; its hash is spent."""
-    expect(page.locator("#toast")).to_contain_text(f"This PC has no conversation {UNKNOWN_CID}")
+    expect(page.locator("#toast")).to_contain_text(f"This PC has no conversation {UNKNOWN_CID[:8]}…")
     expect(page.locator("#terminalOverlay")).to_be_hidden()
     assert page.evaluate("location.hash") == ""
     assert resolves[0] == (UNKNOWN_CID, {})

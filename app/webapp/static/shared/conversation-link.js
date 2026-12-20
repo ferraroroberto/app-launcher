@@ -100,7 +100,8 @@ export async function openResumeLink(link) {
       await launchResumed(link, found, t0);
     }
   } catch (exc) {
-    if (exc && exc.status === 404) toast('This PC has no conversation ' + link.id, 'warn');
+    // The id's first 8 characters, as the logs show it: a whole one wraps mid-id on a phone.
+    if (exc && exc.status === 404) toast('This PC has no conversation ' + link.id.slice(0, 8) + '…', 'warn');
     else apiFailToast('Could not open the conversation', exc);
   } finally {
     inFlight = '';
