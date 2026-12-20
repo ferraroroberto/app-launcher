@@ -7,8 +7,8 @@
 
 Answering a moot question costs a chief turn and leaves the chief to read the
 answer as "drop it"; this removes it deterministically instead. Owner checks
-keep their own sheet and flow (``board_owner.py``). Mounted on
-``board.router`` like the other Board sub-routers.
+keep their own sheet and flow in ``board_owner.py``, whose router mounts this
+one, so it reaches ``board.router`` with the answers.
 """
 
 from __future__ import annotations

@@ -77,7 +77,7 @@ import {
   ownerSheetKey, shownOwnerItems,
 } from './owner-checks.js';
 import { allJobs, answeringRefs, jobList, newAnswerKey, rememberJobs, shownJobs } from './answer-jobs.js';
-import { canRemove, removeQuestion } from './question-dismiss.js';
+import { canRemove, removeQuestion } from './questions/question-dismiss.js';
 import { icon } from '../_vendored/icons/icons.js';
 
 const PICKS_LABEL = { clear: 'Clear all', recommend: 'Pick all recommended' };

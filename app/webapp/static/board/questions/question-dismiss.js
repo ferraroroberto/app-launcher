@@ -12,12 +12,12 @@
  * the id alone, never a position that a rewritten plan could shift.
  */
 
-import { state } from '../state.js';
-import { apiFailToast, jsonApi, toast } from '../api.js';
-import { ensureTerminalToken, terminalJsonApi } from '../webauthn.js';
-import { usage } from '../usage.js';
-import { renderBoard } from '../board.js';
-import { setRemoving } from './chief-keys.js';
+import { state } from '../../state.js';
+import { apiFailToast, jsonApi, toast } from '../../api.js';
+import { ensureTerminalToken, terminalJsonApi } from '../../webauthn.js';
+import { usage } from '../../usage.js';
+import { renderBoard } from '../../board.js';
+import { setRemoving } from '../chief-keys.js';
 
 // How long Undo is offered before the removal is written: long enough to
 // notice the toast and reach it, short enough that the plan rarely moves

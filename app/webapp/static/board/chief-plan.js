@@ -11,7 +11,7 @@ import { actionRow } from '../action-rows.js';
 import { openChiefAnswers, openOwnerAnswers, syncChiefAnswers } from './board-answers.js';
 import { agoText, newestDateFirst, plural, shortDate } from '../shared/format.js';
 import { answeredKeys, isRemoving, itemKey, removingIds } from './chief-keys.js';
-import { canRemove, removeQuestion } from './question-dismiss.js';
+import { canRemove, removeQuestion } from './questions/question-dismiss.js';
 import { boardRepoFilter, isChiefCard, matchesRepoFilter } from './board-dispatch.js';
 import { DESKTOP_BOARD, renderBoard, setLaneException } from '../board.js';
 import { clearMergedButton, mergedCount } from './plan-prune.js';
