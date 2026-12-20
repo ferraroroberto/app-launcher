@@ -14,6 +14,16 @@ import json
 import pytest
 
 from src import jobs as jobs_mod
+from src.middleware import terminal_gate
+
+
+@pytest.fixture(autouse=True)
+def _client_on_the_tailnet(monkeypatch):
+    """Token writes step up (a tailnet device with its passkey, or the PC), so
+    the TestClient is a tailnet device; ``TestGateOnWrites`` drives the refusals."""
+    from src import middleware
+
+    monkeypatch.setattr(middleware.trust, "client_in_tailnet", lambda host, allow: True)
 
 
 @pytest.fixture
@@ -283,3 +293,75 @@ class TestEnvSecretNoLeak:
         assert "super-secret-value" not in resp.text
         detail = client.get(f"/api/jobs/{job_id}/runs")
         assert "super-secret-value" not in detail.text
+
+
+class TestGateOnWrites:
+    """A bearer alone, even a valid full-scope one, may not mint, revoke or
+    replace a credential: the PC itself, or the tailnet and an unlocked passkey."""
+
+    WRITES = [
+        ("POST", "/api/tokens", {"label": "x", "scope": "*"}),
+        ("DELETE", "/api/tokens/tok-1", None),
+        ("POST", "/api/delegate-token", None),
+        ("DELETE", "/api/delegate-token", None),
+    ]
+
+    @pytest.fixture
+    def passkey(self, monkeypatch, webapp_client):
+        """The passkey gate configured; only ``good-token`` is a valid unlock."""
+        from unittest.mock import MagicMock
+
+        _client, app, _ = webapp_client
+        gate_cls = MagicMock()
+        gate_cls.configured.return_value = True
+        monkeypatch.setattr(terminal_gate, "WebAuthnGate", gate_cls)
+        gate = MagicMock()
+        gate.valid_terminal_token.side_effect = lambda tok: tok == "good-token"
+        app.state.webauthn_gate = gate
+
+    @pytest.mark.parametrize("method,path,body", WRITES)
+    def test_a_caller_off_the_tailnet_is_refused(
+        self, webapp_client, tmp_path, monkeypatch, method, path, body
+    ):
+        from src import middleware
+
+        monkeypatch.setattr(middleware.trust, "client_in_tailnet", lambda host, allow: False)
+        client, app, _ = webapp_client
+        legacy = _enable_legacy_auth(tmp_path, app)
+        resp = client.request(method, path, json=body, headers=_auth(legacy))
+        assert resp.status_code == 403, resp.text
+        assert app.state.webapp_config.api_tokens in (None, [])
+
+    @pytest.mark.parametrize("method,path,body", WRITES)
+    def test_a_tailnet_caller_needs_the_passkey(
+        self, webapp_client, tmp_path, passkey, method, path, body
+    ):
+        client, app, _ = webapp_client
+        legacy = _enable_legacy_auth(tmp_path, app)
+        resp = client.request(method, path, json=body, headers=_auth(legacy))
+        assert resp.status_code == 401, resp.text
+        assert not app.state.webapp_config.api_tokens
+        assert not app.state.webapp_config.delegate_token
+
+    def test_an_unlocked_tailnet_caller_mints(self, webapp_client, tmp_path, passkey):
+        client, app, _ = webapp_client
+        legacy = _enable_legacy_auth(tmp_path, app)
+        headers = {**_auth(legacy), "X-Terminal-Token": "good-token"}
+        resp = client.post("/api/tokens", json={"label": "x", "scope": "*"}, headers=headers)
+        assert resp.status_code == 200, resp.text
+        assert client.post("/api/delegate-token", headers=headers).status_code == 200
+
+    def test_the_reads_stay_on_the_bearer(self, webapp_client, tmp_path, passkey):
+        client, app, _ = webapp_client
+        legacy = _enable_legacy_auth(tmp_path, app)
+        assert client.get("/api/tokens", headers=_auth(legacy)).status_code == 200
+        assert client.get("/api/delegate-token", headers=_auth(legacy)).status_code == 200
+
+    def test_this_pc_needs_no_passkey(self, webapp_client, passkey, monkeypatch):
+        from tests._pc_trust import treat_testclient_as_pc
+
+        treat_testclient_as_pc(monkeypatch)
+        client, _, _ = webapp_client
+        resp = client.post("/api/tokens", json={"label": "x", "scope": "*"})
+        assert resp.status_code == 200, resp.text
+

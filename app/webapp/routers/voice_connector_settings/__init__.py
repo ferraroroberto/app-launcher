@@ -51,6 +51,7 @@ def _may_edit(request: Request) -> bool:
     device holding a passkey token? Anyone else reads the identity fields masked."""
     client_host = request.client.host if request.client else ""
     if is_pc_itself(client_host, request.headers):
+        # security-exempt: it only decides whether a read shows the identity fields unmasked, and another site's page cannot read the response; every write is refused from another site by BearerTokenMiddleware's loopback leg and carries the passkey gate
         return True
     return terminal_http_gate(request, level="passkey") is None
 

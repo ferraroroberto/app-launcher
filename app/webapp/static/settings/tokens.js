@@ -18,6 +18,7 @@ import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
 import { confirmDialog } from '../confirm-dialog.js';
 import { revealInCard } from '../dom-utils.js';
 import { renderSettingsValues } from './settings-sheets.js';
+import { terminalJsonApi } from '../webauthn.js';
 
 let loaded = false;
 let delegateOn = false;
@@ -70,7 +71,7 @@ function renderTokens(tokens) {
         action: 'Revoke',
       }))) return;
       try {
-        await jsonApi('/api/tokens/' + encodeURIComponent(t.id), {
+        await terminalJsonApi('/api/tokens/' + encodeURIComponent(t.id), {
           method: 'DELETE',
         });
         toast('Token revoked.', 'good');
@@ -122,7 +123,7 @@ async function regenerateDelegate() {
     action: 'Regenerate',
   }))) return;
   try {
-    const body = await jsonApi('/api/delegate-token', { method: 'POST' });
+    const body = await terminalJsonApi('/api/delegate-token', { method: 'POST' });
     els.delegateTokenValue.value = body.token || '';
     els.delegateTokenResult.hidden = false;
     renderDelegate(body);
@@ -139,7 +140,7 @@ async function disableDelegate() {
     action: 'Turn off',
   }))) return;
   try {
-    renderDelegate(await jsonApi('/api/delegate-token', { method: 'DELETE' }));
+    renderDelegate(await terminalJsonApi('/api/delegate-token', { method: 'DELETE' }));
     els.delegateTokenValue.value = '';
     els.delegateTokenResult.hidden = true;
     toast('Delegate token turned off.', 'good');
@@ -174,10 +175,9 @@ async function mintToken() {
     return;
   }
   try {
-    const body = await jsonApi('/api/tokens', {
+    const body = await terminalJsonApi('/api/tokens', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ label: label, jobs: [jobId] }),
+      body: { label: label, jobs: [jobId] },
     });
     els.tokenMintValue.value = body.token || '';
     els.tokenMintResult.hidden = false;

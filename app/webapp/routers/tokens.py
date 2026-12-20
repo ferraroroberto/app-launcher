@@ -9,22 +9,44 @@ gate before the routes run.
 ``/api/delegate-token`` is the same panel's one regenerate / off control for
 the delegate token (:mod:`src.auth.delegate_token`). Its own allow-list keeps it off
 these paths, so only full access can change it.
+
+Every write (mint, revoke, regenerate, turn off) also steps up: this PC itself, or
+a tailnet device with its passkey unlocked, never the public tunnel on a bearer alone.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 from typing import Any, Dict
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.webapp.routers._helpers import maybe_json
 from src.auth import api_tokens, delegate_token
 from src.jobs.config import get_by_id, load_jobs
+from src.middleware import is_pc_itself, terminal_http_gate
 from src.webapp_config import update_webapp_config
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
+
+
+def require_passkey_step_up(request: Request) -> None:
+    """Refuse a mint, regenerate or revoke unless this PC itself, or the tailnet and a passkey.
+
+    A stolen bearer must not be enough to mint a replacement that outlives its
+    own revocation, so every write on this panel steps up like the other
+    credential-grade settings; the reads stay on the bearer.
+    """
+    client_host = request.client.host if request.client else ""
+    if is_pc_itself(client_host, request.headers):
+        return
+    refused = terminal_http_gate(request, level="passkey")
+    if refused is not None:
+        detail = json.loads(bytes(refused.body)).get("detail", "access change refused")
+        logger.warning("⚠️ access change refused for %s: %s", client_host, detail)
+        raise HTTPException(status_code=refused.status_code, detail=detail)
 
 
 def _persist(request: Request, tokens: list) -> None:
@@ -41,7 +63,7 @@ async def list_tokens(request: Request) -> Dict[str, Any]:
     }
 
 
-@router.post("/api/tokens")
+@router.post("/api/tokens", dependencies=[Depends(require_passkey_step_up)])
 async def mint_token(request: Request) -> Dict[str, Any]:
     """Mint a token. Body: ``{label, jobs: [ids]}`` or ``{label, scope: "*"}``.
 
@@ -84,7 +106,7 @@ async def mint_token(request: Request) -> Dict[str, Any]:
     return {"token": raw, **public}
 
 
-@router.delete("/api/tokens/{token_id}")
+@router.delete("/api/tokens/{token_id}", dependencies=[Depends(require_passkey_step_up)])
 async def revoke_token(token_id: str, request: Request) -> Dict[str, Any]:
     cfg = request.app.state.webapp_config
     tokens = list(cfg.api_tokens or [])
@@ -104,7 +126,7 @@ async def get_delegate_token(request: Request) -> Dict[str, Any]:
     return delegate_token.public_dict(cfg.delegate_token)
 
 
-@router.post("/api/delegate-token")
+@router.post("/api/delegate-token", dependencies=[Depends(require_passkey_step_up)])
 async def regenerate_delegate_token(request: Request) -> Dict[str, Any]:
     """Turn the delegate token on, or replace it: the old value stops at once.
 
@@ -116,7 +138,7 @@ async def regenerate_delegate_token(request: Request) -> Dict[str, Any]:
     return {"token": raw, **delegate_token.public_dict(record)}
 
 
-@router.delete("/api/delegate-token")
+@router.delete("/api/delegate-token", dependencies=[Depends(require_passkey_step_up)])
 async def disable_delegate_token(request: Request) -> Dict[str, Any]:
     request.app.state.webapp_config = update_webapp_config(delegate_token={})
     logger.info("🗑️ delegate token turned off")
