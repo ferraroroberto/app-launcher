@@ -98,6 +98,8 @@ resume, context
 reads the PTY screen + types keystrokes (#1424)"]
       R_MODELSWITCH["session_model_switch/ — /api/claude-code/sessions/{sid}/model
 the model chip's switch: refuses at once, stores a job, types it in the background"]
+      R_CONVLINK["conversation_link/ — /api/claude-code/resolve-conversation/{id}
+the #resume/<id> deep link: the conversation's project + the live session on it"]
       R_PERMISSION["session_permission/ — /api/claude-code/sessions/{sid}/permission-prompt, permission-answer
 the Board's permission card: the same screen read, owner's sessions only"]
       R_DESKTOP["desktop_screen.py — /api/screen/monitors, WS /api/screen/ws\nthe PC desktop, live, passkey-gated (#1520)\n+ click / drag / scroll / type on the same socket (#1521)"]
@@ -271,6 +273,7 @@ one machine-critical chief mailbox event per incident"]
   R_TRANSCRIPT --> SESSAUTO
   R_SCREEN --> SESSCLIENT
   R_MODELSWITCH --> R_SCREEN
+  R_CONVLINK --> R_TRANSCRIPT
   R_PERMISSION --> R_SCREEN
   R_JOBS --> JOBSFACADE
   RUNJOBCMD --> JOBSFACADE

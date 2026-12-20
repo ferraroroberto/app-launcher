@@ -57,6 +57,7 @@ import { wireSnapshot } from './snapshot/snapshot-sheet.js';
 import { markMirrorWindowEarly } from './terminal/terminal-mirror.js';
 import { loadXtermScripts } from './terminal/xterm-loader.js';
 import { warmTimeFormat } from './shared/time-stamp.js';
+import { openResumeLink, pendingResumeLink, wireResumeLink } from './shared/conversation-link.js';
 import { fetchWebauthnStatus, wireWebauthn, writeTerminalToken } from './webauthn.js';
 import { renderSettingsHead } from './home-head.js';
 import { isWideLayout } from './layout.js';
@@ -325,6 +326,9 @@ async function boot() {
   // card, drawer open — mutually exclusive with the session links by
   // construction (each link carries one param).
   const deepLinkSid = mirrorSid || sharedSessionSid;
+  // #resume/<conversation-id> (another fleet app's link to a conversation)
+  // yields to a session link, which names its session outright.
+  const resumeLink = deepLinkSid ? null : pendingResumeLink();
   const boardSid = deepLinkSid ? null : consumeUrlParam('board');
   const convo = deepLinkSid ? null : consumeUrlParam('convo');
 
@@ -364,6 +368,12 @@ async function boot() {
 
   armPolls({ lists, usage, listeners, running, webauthn, load, git });
 
+  // The resume link needs only the passkey gate's state, never the lists: its
+  // one resolve call carries the session row, so it opens ahead of them.
+  const resumed = resumeLink
+    ? Promise.all([status, webauthn]).then(function () { return openResumeLink(resumeLink); })
+    : Promise.resolve();
+
   if (deepLinkSid) {
     await Promise.all([lists, status, webauthn]);
     const found = state.sessions.find(function (s) {
@@ -374,7 +384,7 @@ async function boot() {
   // safe() never rejects, so neither does this: boot() resolves once every
   // boot fetch has settled.
   await Promise.all([lists, skills, status, webauthn, git, usage, listeners, running, load,
-    early.view].concat(others));
+    resumed, early.view].concat(others));
   perfTiming.bootDone();
   warmSessionOpen();
 }
@@ -525,6 +535,7 @@ wireHtmlViewer();
 wireFolderView();
 wireScreenView();
 wireTerminal();
+wireResumeLink();
 wireChatPane();
 wireQuoteCopy();
 wireChanges();

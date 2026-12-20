@@ -30,6 +30,9 @@ def project(webapp_client, monkeypatch):
         return [dict(s) for s in LISTED]
 
     monkeypatch.setattr(resume_picker, "list_sessions", listing)
+    # A launch checks its one conversation, against the same listing here.
+    monkeypatch.setattr(resume_picker, "offered_session",
+                        lambda project_dir, sid: resume_picker.pick_session(listing(project_dir), sid))
     return client, seen
 
 

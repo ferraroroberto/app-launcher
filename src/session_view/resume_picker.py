@@ -283,16 +283,53 @@ def list_sessions(project_dir: str) -> Optional[List[Dict[str, Any]]]:
     for mtime, path in sorted(candidates.values(), key=lambda c: c[0], reverse=True):
         if len(found) >= LIST_CAP:
             break
-        head = _first_prompt(path)
-        if head is None or head["entrypoint"] == PRINT_MODE_ENTRYPOINT:
-            continue
-        custom, ai = _claude_declared_titles(path)
-        found.append({
-            "id": path.stem,
-            "title": _one_line(custom or ai or head["prompt"]),
-            "updated_at": datetime.fromtimestamp(mtime, timezone.utc).isoformat(),
-        })
+        row = _offered_row(path, mtime)
+        if row is not None:
+            found.append(row)
     return found
+
+
+def _offered_row(path: Path, mtime: float) -> Optional[Dict[str, Any]]:
+    """One transcript as ``/resume`` lists it, ``None`` when the picker leaves
+    it out (no user turn, or a print-mode conversation)."""
+    head = _first_prompt(path)
+    if head is None or head["entrypoint"] == PRINT_MODE_ENTRYPOINT:
+        return None
+    custom, ai = _claude_declared_titles(path)
+    return {
+        "id": path.stem,
+        "title": _one_line(custom or ai or head["prompt"]),
+        "updated_at": datetime.fromtimestamp(mtime, timezone.utc).isoformat(),
+    }
+
+
+def offered_session(project_dir: str, session_id: Any) -> Dict[str, Any]:
+    """The conversation ``session_id`` names, as :func:`list_sessions` would
+    list it for ``project_dir``, read from that one transcript.
+
+    A launch checks a single id, so it reads one file instead of listing the
+    project: the listing reads up to :data:`LIST_CAP` transcripts (measured at
+    0.6-0.7 s on a project with a thousand conversations) and stops at that
+    cap, while ``claude --resume <id>`` takes a conversation of any age.
+
+    Raises :class:`ValueError` for a malformed id and :class:`ResumeRefused`
+    when the project's folders hold no resumable conversation with that id.
+    """
+    if not isinstance(session_id, str) or not _SESSION_ID_RE.match(session_id):
+        raise ValueError("session_id must be a Claude Code session id")
+    folders = claude_project_folders_all_spellings(project_dir) if project_dir else None
+    if folders is None:
+        raise ResumeRefused("this project's sessions can't be read, so nothing was sent")
+    for folder in folders:
+        path = folder / f"{session_id}.jsonl"
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            continue
+        row = _offered_row(path, mtime) if path.is_file() else None
+        if row is not None:
+            return row
+    raise ResumeRefused("that session is not one /resume offers for this project: nothing was sent")
 
 
 def pick_session(sessions: Optional[List[Dict[str, Any]]], session_id: Any) -> Dict[str, Any]:
