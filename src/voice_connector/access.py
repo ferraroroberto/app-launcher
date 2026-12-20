@@ -8,6 +8,8 @@ the team's published keys), issuer, audience, expiry and the owner's identity.
 
 from __future__ import annotations
 
+import http.client
+import json
 import logging
 import threading
 import time
@@ -16,7 +18,7 @@ from typing import Callable, Dict, Optional
 
 import jwt
 
-from src.clients._loopback_http import pooled_request
+from src.safe_outbound import OutboundRefused, fetch
 from src.voice_connector.config import VoiceConnectorConfig
 
 logger = logging.getLogger(__name__)
@@ -160,11 +162,21 @@ FETCH_TIMEOUT_S = 10
 
 
 def fetch_key_set(url: str) -> dict:
-    """The team's published signing keys, through the pooled session."""
-    response = pooled_request("GET", url, timeout=FETCH_TIMEOUT_S)
-    if response.status_code != 200:
-        raise KeySetUnavailable(f"{url} answered {response.status_code}")
+    """The team's published signing keys.
+
+    The host is the owner's configured team domain, but it is still a setting,
+    so the fetch goes through ``safe_outbound``: a value that names this PC or
+    the LAN, or a redirect to one, is refused rather than trusted as a key source.
+    """
     try:
-        return response.json()
+        response = fetch(url, timeout=FETCH_TIMEOUT_S)
+    except OutboundRefused as exc:
+        raise KeySetUnavailable(f"{url} refused ({exc.reason})") from exc
+    except (OSError, http.client.HTTPException) as exc:
+        raise KeySetUnavailable(f"{url} unreachable: {type(exc).__name__}") from exc
+    if response.status != 200:
+        raise KeySetUnavailable(f"{url} answered {response.status}")
+    try:
+        return json.loads(response.body)
     except ValueError as exc:
         raise KeySetUnavailable(f"{url} did not return JSON") from exc

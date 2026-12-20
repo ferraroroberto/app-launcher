@@ -257,6 +257,7 @@ async def upload_large_file(
     url = base_url(port) + f"/sessions/{session_id}/large-file"
     try:
         async with httpx.AsyncClient(timeout=_LARGE_UPLOAD_TIMEOUT, trust_env=False) as client:
+            # security-exempt: the url is built from the session host's loopback base_url(port) and a session id, never a request-supplied host
             resp = await client.post(
                 url,
                 params={"name": name, "max_bytes": max_bytes},

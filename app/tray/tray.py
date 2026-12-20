@@ -637,6 +637,7 @@ class TrayApp:
             try:
                 from src.clients._loopback_http import pooled_request
 
+                # security-exempt: the URL is this launcher's own webapp on 127.0.0.1 and a port from its config, never a request value
                 resp = pooled_request(
                     "POST", url, json={"seconds": 300}, timeout=5, verify=False
                 )

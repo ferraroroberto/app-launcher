@@ -185,6 +185,8 @@ class WebappManager:
         for scheme in ("https", "http"):
             url = _probe_url(scheme, self.config.port) + "/healthz"
             try:
+                # security-exempt: the URL is this launcher's own webapp on 127.0.0.1 and a port from its config, never a request value
+                # probe-fake-exempt: this change only adds a review comment; the probe reads and returns the same values
                 r = self._session.get(url, timeout=self.config.request_timeout_seconds)
                 if r.status_code == 200:
                     self._answered_scheme = scheme
