@@ -383,6 +383,41 @@ def test_a_bad_tap_is_a_400_and_a_failed_write_says_how_far_it_got(picker_client
     assert r.json()["detail"] == "Answer only partly sent (1 of 3 keys): check the terminal"
 
 
+def test_stop_presses_esc_in_a_full_control_pty_only(picker_client, monkeypatch):
+    """The session menu's Stop: one raw Esc (Ctrl+C for Grok), passkey-gated; a
+    detached, gone or unreachable session types nothing, and a failed write
+    says nothing landed."""
+    from app.webapp.routers import session_screen as router
+    from src.clients.session import SessionHostError
+    from src.middleware import _terminal_guard_level
+
+    assert _terminal_guard_level("/api/claude-code/sessions/abc/interrupt") == "passkey"
+    client, session, _, typed = picker_client
+    url = "/api/claude-code/sessions/s1/interrupt"
+    r = client.post(url)
+    assert r.status_code == 200 and r.json() == {"ok": True, "delivered": "unconfirmed", "key": "Esc"}
+    assert typed == [("s1", [("\x1b", False)])]
+    session.list_sessions.return_value = [dict(_live(), agent="grok")]
+    assert client.post(url).json()["key"] == "Ctrl+C"
+    assert typed[-1] == ("s1", [("\x03", False)])
+    session.list_sessions.return_value = [_live(kind="remote")]
+    assert client.post(url).status_code == 409
+    session.list_sessions.return_value = []
+    assert client.post(url).status_code == 409
+    session.list_sessions.side_effect = SessionHostError("timed out")
+    assert client.post(url).status_code == 503
+    assert len(typed) == 2
+
+    async def broken(port, sid, keys):
+        raise router._PartialAnswer(0, 1, "terminal socket failed: gone")
+
+    session.list_sessions.side_effect = None
+    session.list_sessions.return_value = [_live()]
+    monkeypatch.setattr(router, "_type_into_pty", broken)
+    r = client.post(url)
+    assert r.status_code == 502 and r.json()["detail"] == "Stop not sent: nothing reached the terminal"
+
+
 # ------------------------------------------------------ context use (#1223)
 
 # Footers as the fleet statusline paints them (statusline-command.ps1),

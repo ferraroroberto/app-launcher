@@ -26,8 +26,10 @@ The Board tab's drill-down drawer offers the same four actions as one row of equ
 The bar carries *‹* back, the title, an icon-only **Terminal ⇄ Chat** toggle, and the **⋮** menu:
 
 - **Rename · Copy link · Stop and kill** — always.
+- **Stop** — right above Stop and kill, for a full-control session. It presses the agent's interrupt key in its terminal (Esc, or Ctrl+C for Grok Build, which ignores Esc), which ends its current action and leaves the session open, and works in Chat too with no terminal connected. Nothing can see the agent take the key, so the toast names the key that was sent, not that the agent stopped. A detached session and a hidden Telegram session have none, and in Chat a Claude session whose turn has finished hides it.
+- Every item's tap is counted in the usage log under its own constant id (`terminal.session-menu.stop` and the like).
 - **Download snapshot** — for any agent with a transcript reader, in either mode. See [Download snapshot](#download-snapshot).
-- **Hide steps** (or **Show steps** once hidden), **Hide automatic** (or **Show automatic**), **Load new** and **Reload** — while Chat is showing.
+- **Hide steps** (or **Show steps** once hidden) and **Hide automatic** (or **Show automatic**) — while Chat is showing.
 - **Compact** — for a Claude session. One tap sends `/compact` through the same verified input route as Chat's Send, in either mode, and the toast says whether it landed.
 - **Changed files** — for any agent with a transcript reader, in either mode. See [Changed files](#changed-files).
 - **Background tasks** — for a Claude session, in either mode and in the Coding tab's row menu. See [Background tasks](#background-tasks).
@@ -188,15 +190,10 @@ The conversation keeps itself up to date while you are reading it: new prompts, 
 - **Only for the chat you are looking at.** A window showing Terminal does not also fetch chat, a closed session view fetches nothing, and a backgrounded tab or a locked phone stops entirely and does one catch-up fetch when you come back, rather than replaying every tick it missed. On the PC, where several session windows can be open at once, each window refreshes only its own conversation, and only while it is showing Chat.
 - **Incremental.** Only what the agent has appended is fetched and added to the bottom, so your scroll position, an open tool-call group and read-aloud are never disturbed. An unchanged session costs the PC one file-size check rather than a re-read (measured flat at ~2.8 ms of server time per check whatever the session's size, versus 5-45 ms to re-read the newest page of a long one).
 - **A session that ends** stops refreshing and says so instead of polling a dead session.
-- **A session that moves to another history file** (a resume, `/clear`) reloads the chat from that file. Each read names its file (`log_id`), because the position the last read reached means nothing in another one. A read asked for while that page is loading (Load new, the check after a send, a returning tab) waits for it and starts from the position the page reached.
+- **A session that moves to another history file** (a resume, `/clear`) reloads the chat from that file. Each read names its file (`log_id`), because the position the last read reached means nothing in another one. A read asked for while that page is loading (a pull up, the check after a send, a returning tab) waits for it and starts from the position the page reached.
 - **The turn in progress**, as one line in the bottom strip: `⏱ 15:02 · 10 actions · Running Bash`. It shows elapsed time since your last message, how many tool calls the agent has made since, and its newest step, and it is gone when the turn ends. It rides the same read as the refresh above, so it costs no request of its own, and the counter ticks on the phone. "Working" is Claude's busy title on a PTY that is still producing output, or, for every agent, a transcript that ends mid-turn and was written within the last two minutes; an interrupted turn that stopped writing does not stay lit. An agent whose history records no tool calls would show the time alone, never a guessed `0 actions`. A connection status ("Reconnecting…") always takes the strip instead, and the line returns when it clears.
 
-Two menu items are the manual escape hatches:
-
-- **Reload** restarts refresh after repeated network failures or a finished session, and re-reads the conversation from scratch.
-- **Load new** fetches only what came after the newest turn shown — the live refresh's own read, forced now — and appends it without rebuilding anything. It says *No new messages* briefly when there are none, in the same bottom strip.
-
-On the phone, the same read as Load new is a **pull up** past the bottom of the list, and a **pull down** at the top loads older turns (this also works on a list too short to scroll). Both gestures only read the drag, so ordinary scrolling, iOS's bounce and the Latest pill behave as before.
+A **pull up** past the bottom of the list fetches only what came after the newest turn shown — the live refresh's own read, forced now — and appends it without rebuilding anything. It says *No new messages* briefly when there are none, in the same bottom strip. Reopening the chat re-reads the conversation from scratch. A **pull down** at the top loads older turns (this also works on a list too short to scroll). Both gestures only read the drag, so ordinary scrolling, iOS's bounce and the Latest pill behave as before.
 
 ## Loading older and newer turns
 

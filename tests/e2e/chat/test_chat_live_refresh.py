@@ -17,7 +17,6 @@ from tests.e2e.chat._support import (
     _OTHER_SID,
     _SID,
     _boot,
-    _menu_item,
     _mock_sessions_list,
     _open_chat,
     _Picker,
@@ -46,15 +45,21 @@ _SENT_REFRESH_MS = 3_000
 _SESSIONS_POLL_MS = 5_000
 
 
+def _load_new(page: Page) -> None:
+    """Force a read the way a finger does: a pull up past the bottom."""
+    page.evaluate("const b = document.getElementById('transcriptBody'); b.scrollTop = b.scrollHeight")
+    _pull(page, -120)
+
+
 def _check_forced_read_via_load_new(page: Page, tr, open_turn) -> None:
     """Cover the forced read: Load new with nothing new, then with a new turn."""
     # -- #1292: forcing a read, for when polling seems stuck --
-    # ⋮ Load new with nothing new says so, briefly, and rebuilds nothing.
+    # Load new with nothing new says so, briefly, and rebuilds nothing.
     # The note lives in the bottom strip (#1387), not over the transcript.
     newer = page.locator("#terminalActivity")
     expect(page.locator("#transcriptNewer")).to_have_count(0)
     page.evaluate("document.querySelector('#transcriptList .tr-turn')._kept = 1")
-    _menu_item(page, "Load new messages").click()
+    _load_new(page)
     expect(newer).to_have_text("No new messages")
     _fake_clock.advance(page, 2_500)       # NEWER_NOTE_MS (2 s) in session-transcript.js
     expect(newer).to_be_hidden()
@@ -65,7 +70,7 @@ def _check_forced_read_via_load_new(page: Page, tr, open_turn) -> None:
     _tick(page, tr)
     tr.append(_turn("user", "and the second flake?", 350))
     before = tr.tail_calls()
-    _menu_item(page, "Load new messages").click()
+    _load_new(page)
     expect(page.locator("#transcriptList")).to_contain_text("and the second flake?", timeout=1_500)
     assert tr.tail_calls() > before
     # Appended, never rebuilt: the first turn is the same node.
@@ -337,7 +342,7 @@ def _check_a_moved_log_reloads_its_whole_history(page: Page, tr) -> None:
     _tick(page, tr)
     wait_until(page, lambda: tr.held_pages, "the reload's page read")
     tr.hold = True
-    _menu_item(page, "Load new messages").click()
+    _load_new(page)
     flush_requests(page)
     tr.release_pages()
     chat = page.locator("#transcriptList")
@@ -656,7 +661,7 @@ def test_overlapping_reads_append_once_a_transient_source_recovers_and_an_ended_
     `no_transcript` for as long as its hook row is deleted and the filesystem
     fallback can't name the file (#1023) — a condition that clears by itself,
     so refresh must back off and recover rather than latch off and make the
-    reader tap Reload. A session that ends stops refreshing and says so.
+    reader reopen the chat. A session that ends stops refreshing and says so.
     """
     page = authed_page
     tr = _boot(page, base_url)

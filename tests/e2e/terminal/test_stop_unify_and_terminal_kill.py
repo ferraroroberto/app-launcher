@@ -143,13 +143,13 @@ def test_kill_from_terminal_view_stops_and_returns_to_list(
 
     # ⋮ opens Rename · Copy link · Changed files (#1349) · Background tasks · Links ·
     # Read aloud · Summarize & read (hub up) · Compact (#1218) — all for a
-    # Claude session — · Stop and kill, in that order.
+    # Claude session — · Stop · Stop and kill, in that order.
     wait_for_hub_probe(authed_page)
     authed_page.locator("#terminalMenu").click()
     menu = authed_page.locator(".terminal-menu")
     expect(menu).to_be_visible()
     expect(menu.locator(".row-menu-label")).to_have_text(
-        ["Rename", "Copy link", "Download snapshot", "Changed files", "Show repo diff", "Background tasks", "Links", "Read aloud", "Summarize & read", "Compact", "Stop and kill"]
+        ["Rename", "Copy link", "Download snapshot", "Changed files", "Show repo diff", "Background tasks", "Links", "Read aloud", "Summarize & read", "Compact", "Stop", "Stop and kill"]
     )
     # The overlay's own copy of the unified stop (#253) — the same path the
     # row menu's Stop calls, reached from inside the session view.

@@ -6,8 +6,9 @@
  * scrolling.
  *
  *   ⋮ menu — Rename · Copy link · Download snapshot · Changed files · Show repo diff · [Background tasks, Claude
- *   sessions only] · Read aloud · [Summarize & read, hub up] · [Hide/Show steps · Reload, Chat mode
- *   only] · [Compact, Claude sessions only] · Stop and kill. Copy link is the
+ *   sessions only] · Read aloud · [Summarize & read, hub up] · [Hide/Show steps · Hide/Show automatic,
+ *   Chat mode only] · [Compact, Claude sessions only] · Stop · Stop and kill. Every
+ *   item carries a constant data-track id, so each tap lands in the usage log. Copy link is the
  *   sessions list's own action (sessions.js::copySessionLink): the
  *   provider-native URL, else this launcher's tailnet-only ?session= link.
  *   Built once on the vendored row-menu component
@@ -25,8 +26,8 @@
 import { els, state } from '../state.js';
 import { apiFailToast, toast } from '../api.js';
 import {
-  canCompact, copySessionLink, openSessionRename, sendOutcome,
-  sendSessionMessage, sessionTitle, stopSession,
+  canCompact, canInterrupt, copySessionLink, interruptSession, openSessionRename,
+  sendOutcome, sendSessionMessage, sessionTitle, stopSession,
 } from '../sessions.js';
 import { openRepoDiff, openSessionChanges } from '../changes/changes-overlay.js';
 import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
@@ -36,7 +37,7 @@ import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
 import { createLatestPill } from '../latest-pill.js';
 import { refreshTerminalTitle, setTerminalTitleText } from './terminal-mirror.js';
 import {
-  automaticIsHidden, groupsAreHidden, hasTranscriptReader, loadNew, reloadNewest,
+  agentIsKnownIdle, automaticIsHidden, groupsAreHidden, hasTranscriptReader,
   toggleAutomatic, toggleGroups,
 } from '../chat/session-transcript.js';
 import { inChatMode } from '../session-overlay.js';
@@ -119,7 +120,7 @@ const REPO_DIFF_ITEM = {
 // Background tasks: what this Claude session launched in the background,
 // running and finished, in both modes.
 const BACKGROUND_TASKS_ITEM = {
-  dataset: { item: 'overlay-tasks-btn' }, glyph: 'clipboard-list', label: 'Background tasks',
+  dataset: { item: 'overlay-tasks-btn', track: 'terminal.session-menu.background-tasks' }, glyph: 'clipboard-list', label: 'Background tasks',
   ariaLabel: 'Show background tasks',
   hidden: function () { return !hasBackgroundTasks(currentSession()); },
   onTap: function () {
@@ -130,7 +131,7 @@ const BACKGROUND_TASKS_ITEM = {
 
 // Links: every artifact and URL the transcript mentioned, in both modes.
 const LINKS_ITEM = {
-  dataset: { item: 'overlay-links-btn' }, glyph: 'link', label: 'Links',
+  dataset: { item: 'overlay-links-btn', track: 'terminal.session-menu.links' }, glyph: 'link', label: 'Links',
   ariaLabel: 'Show links',
   hidden: function () { return !hasLinks(currentSession()); },
   onTap: function () {
@@ -155,6 +156,24 @@ const HIDE_AUTOMATIC_ITEM = {
   onTap: toggleAutomatic,
 };
 
+// Stop: the agent's interrupt key (Esc; Ctrl+C for Grok, chosen by the
+// server), which ends its current action and leaves the
+// session open. Absent where it means nothing: a hidden Telegram session, a
+// detached one (no PTY to press Esc in), and in Chat mode a Claude turn the
+// transcript already shows has finished. Only Claude's idle is trusted: its
+// busy signal is the live title, while the other agents' "not working" is
+// only a quiet transcript, which a long tool call also leaves.
+const STOP_ITEM = {
+  dataset: { item: 'action-interrupt', track: 'terminal.session-menu.stop' },
+  glyph: 'square', label: 'Stop', ariaLabel: 'Stop the current action',
+  hidden: function () {
+    const s = currentSession();
+    if (!canInterrupt(s)) return true;
+    return inChatMode() && (s.agent || 'claude') === 'claude' && agentIsKnownIdle(s.session_id);
+  },
+  onTap: interruptCurrentSession,
+};
+
 // The shared ↓ Latest pill (latest-pill.js) over the xterm buffer,
 // created by wireTerminalMenu().
 let latestPill = null;
@@ -162,6 +181,7 @@ let latestPill = null;
 export function wireTerminalMenu() {
   terminalMenu.attach('terminal', els.terminalMenu, [
     {
+      dataset: { track: 'terminal.session-menu.rename' },
       glyph: 'pencil', label: 'Rename', ariaLabel: 'Rename session',
       onTap: renameCurrentSession,
     },
@@ -170,6 +190,7 @@ export function wireTerminalMenu() {
     // Changed files: every file this session edited, folded from
     // its transcript into the changes panel. In both modes.
     {
+      dataset: { track: 'terminal.session-menu.changed-files' },
       glyph: 'file-diff', label: 'Changed files',
       hidden: function () { return !hasChangedFiles(currentSession()); },
       onTap: function () {
@@ -183,11 +204,11 @@ export function wireTerminalMenu() {
     // Read aloud / Summarize & read (terminal-readaloud.js), in both modes.
     READ_ALOUD_ITEM,
     SUMMARIZE_READ_ITEM,
-    // Chat-only: the transcript bar's 👁 and 🔄 moved here when the
-    // transcript became a pane of this overlay. Absent from the DOM in
+    // Chat-only: the step-line toggle. Absent from the DOM in
     // Terminal mode (function-valued `hidden`, the row menu). The step lines
     // show by default, so the item reads "Hide steps" first.
     {
+      dataset: { track: 'terminal.session-menu.toggle-steps' },
       glyph: function () { return groupsAreHidden() ? 'eye' : 'eye-off'; },
       label: function () { return groupsAreHidden() ? 'Show steps' : 'Hide steps'; },
       ariaLabel: function () {
@@ -199,29 +220,20 @@ export function wireTerminalMenu() {
       onTap: toggleGroups,
     },
     HIDE_AUTOMATIC_ITEM,
-    // Load new: only what came after the newest turn shown, the
-    // live tick's own read, forced now. Reload stays as the full escape hatch.
-    {
-      glyph: 'arrow-down', label: 'Load new', ariaLabel: 'Load new messages',
-      hidden: notInChat,
-      onTap: loadNew,
-    },
-    {
-      glyph: 'rotate-ccw', label: 'Reload', ariaLabel: 'Reload transcript',
-      hidden: notInChat,
-      onTap: reloadNewest,
-    },
     // Compact: sends Claude Code's /compact in one tap, in either
     // mode, through the same verified /input route Chat's Send uses, so the
     // toast says what actually happened. Claude only: /compact is its
     // command, and other agents would take it as a prompt.
     {
+      dataset: { track: 'terminal.session-menu.compact' },
       glyph: 'chevrons-down-up', label: 'Compact', ariaLabel: 'Compact conversation',
       hidden: function () { return !canCompact(currentSession()); },
       onTap: compactCurrentSession,
     },
+    STOP_ITEM,
     {
-      dataset: { item: 'action-stop-close' }, glyph: 'x', danger: true,
+      dataset: { item: 'action-stop-close', track: 'terminal.session-menu.stop-and-kill' },
+      glyph: 'x', danger: true,
       label: 'Stop and kill', ariaLabel: 'Stop and kill session',
       // A hidden Telegram session can be looked at, never stopped.
       hidden: function () { return isHiddenChannel(currentSession()); },
@@ -280,6 +292,20 @@ function compactCurrentSession() {
       toast('Compact: ' + outcome.text, outcome.kind, { icon: 'chevrons-down-up' });
     },
     function (exc) { apiFailToast('Compact failed', exc); }
+  );
+}
+
+// The menu's Stop, with the outcome in a toast. Nothing can see the agent
+// take the key, so success reads "sent", never "stopped".
+function interruptCurrentSession() {
+  const s = currentSession();
+  if (!canInterrupt(s)) return;
+  interruptSession(s.session_id).then(
+    function (res) {
+      const key = (res && res.key) || 'Esc';
+      toast('Stop sent: ' + key + ' pressed, the session stays open', 'good', { icon: 'square' });
+    },
+    function (exc) { apiFailToast('Stop failed', exc); }
   );
 }
 

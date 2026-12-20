@@ -75,6 +75,12 @@ router = APIRouter()
 # questions) still types in a few seconds.
 _ANSWER_KEY_GAP_S = 0.35
 
+# The key that ends an agent's current action, and its name for the toast.
+# Esc for every agent but Grok Build, which only shows a hint on Esc and
+# cancels a turn on Ctrl+C (docs/interactive-terminal.md, Keys).
+_INTERRUPT_KEY = ("\x1b", "Esc")
+_INTERRUPT_KEYS = {"grok": ("\x03", "Ctrl+C")}
+
 # Per transcript flavour: the question tool's name and its picker's keys.
 _ANSWER_KEYS = {
     "claude": (ASK_TOOL_NAME, answer_keystrokes),
@@ -224,6 +230,44 @@ async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
     )
     logger.info("⌨️ answer %s typed (%s, %d steps); the transcript confirms it", sid[:8], kind, len(keys))
     return {"ok": True, "delivered": "unconfirmed", "steps": len(keys), "kind": kind}
+
+
+@router.post("/api/claude-code/sessions/{sid}/interrupt")
+async def session_interrupt(sid: str, request: Request) -> Dict[str, Any]:
+    """The session menu's Stop: one key into a full-control session's PTY,
+    the one that ends the agent's current action and leaves the session up
+    (:data:`_INTERRUPT_KEYS`, else Esc).
+
+    A raw key over the PTY socket, the frame the terminal's own key bar sends,
+    so it works with no browser terminal connected (Chat mode). A detached
+    session has no PTY to press a key in: 409. ``delivered`` is
+    ``"unconfirmed"``: nothing here can see the agent take the key, and
+    ``key`` names the one pressed.
+    """
+    cfg: WebappConfig = request.app.state.webapp_config
+    live, host_error = await run_on_session_files(
+        "read_live_sessions", read_live_sessions, cfg.session_host_port
+    )
+    session = next((s for s in live if str(s.get("session_id")) == str(sid)), None)
+    if session is None:
+        _refuse_if_host_unreachable(SESSION_HOST_UNREACHABLE if host_error else None)
+        raise HTTPException(status_code=409, detail="This session is no longer running")
+    if str(session.get("kind") or "pty") == "remote":
+        raise HTTPException(
+            status_code=409, detail="A detached session has no terminal here: stop it in the PC console"
+        )
+    data, key = _INTERRUPT_KEYS.get(_agent(session), _INTERRUPT_KEY)
+    try:
+        await _type_into_pty(cfg.session_host_port, sid, [(data, False)])
+    except _PartialAnswer as exc:
+        await audit_off_loop(
+            audit.session_log, sid, "interrupt", key=key, reason="error", detail=exc.detail[:200]
+        )
+        logger.info("⚠️ interrupt %s failed: %s", sid[:8], exc.detail[:200])
+        raise HTTPException(status_code=502, detail="Stop not sent: nothing reached the terminal") from exc
+    await audit_off_loop(audit.session_log, sid, "interrupt", key=key, reason="unverified")
+    logger.info("⌨️ interrupt %s: %s typed into the PTY", sid[:8], key)
+    return {"ok": True, "delivered": "unconfirmed", "key": key}
 
 
 # --- The terminal's screen: plan picker, context use --------

@@ -740,6 +740,18 @@ export async function sendSessionMessage(sid, text) {
   );
 }
 
+// Whether ⋮ Stop applies: a full-control session, since a detached one has
+// no PTY to press a key in, and never a hidden Telegram session.
+export function canInterrupt(s) {
+  return !!s && s.kind !== 'remote' && !isHiddenChannel(s);
+}
+
+// ⋮ Stop: the agent's interrupt key into the session's PTY (the server
+// picks it and names it in `key`). Passkey-gated like /input.
+export async function interruptSession(sid) {
+  return terminalJsonApi(sessionRoute(sid, '/interrupt'), { method: 'POST' });
+}
+
 // The toast for one successful /input answer: `{ text, kind }`. Each verdict
 // gets its own words, because folding them into "sent" is exactly what
 // the delivery bugs came from. The failures never get here — a payload the

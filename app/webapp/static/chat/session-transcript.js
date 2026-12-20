@@ -255,26 +255,21 @@ export function toggleAutomatic() {
   if (stick) els.transcriptBody.scrollTop = els.transcriptBody.scrollHeight;
 }
 
-// ⋮ menu — "Reload transcript": the newest page again, from scratch.
-//
-// Kept deliberately even though refresh is automatic. Live refresh is a
-// best-effort background tick that can stop for reasons the reader cannot
-// see: it backs off on repeated fetch failures, and it latches off entirely
-// when the session ends. This is the one control that restarts it, and it is
-// also the way back from the rare cosmetic drift a forward cursor can leave
-// (a harness that rewrites its history rather than appending to it). New
-// turns also arrive without it, so it earns its slot as the escape hatch,
-// not as the refresh button.
-export function reloadNewest() {
-  if (view) loadNewest();
+// True only when the transcript Chat shows for `sid` says no turn is in
+// progress; an unknown activity (no read yet, a harness that reports none)
+// is never idle, so ⋮ Stop stays offered.
+export function agentIsKnownIdle(sid) {
+  if (!view || view.session.session_id !== sid) return false;
+  const a = view.activity;
+  return !!a && a.working === false;
 }
 
-// ⋮ menu — "Load new", and a pull up past the bottom of the list:
+// A pull up past the bottom of the list:
 // one forward read now, the same one the live tick makes, so what
 // arrives is appended without rebuilding the list. For when polling seems
 // stuck: it runs whether or not a tick is due, and says what it found. A
 // tick already in flight is waited out first, never raced.
-export async function loadNew() {
+async function loadNew() {
   if (!view || view.forcing) return;
   const target = view;
   target.forcing = true;
@@ -562,7 +557,7 @@ async function readForward(target, manual) {
     }
     // Quietly, and slower each time: a tick is background work the reader
     // did not ask for, so a failing one must not toast over the pane the way
-    // a tapped Reload does.
+    // a forced Load new does.
     target.backoff = Math.min(
       LIVE_BACKOFF_MAX_MS, (target.backoff || LIVE_POLL_MS) * 2
     );
@@ -976,6 +971,6 @@ export function wireChatPane() {
       loadOlder();
     }
   });
-  // A pull down at the top is Load older; up past the bottom, ⋮ Load new.
+  // A pull down at the top is Load older; up past the bottom, Load new.
   wirePullGestures(els.transcriptBody, loadOlder, loadNew);
 }
