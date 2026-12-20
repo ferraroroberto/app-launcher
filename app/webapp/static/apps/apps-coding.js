@@ -36,7 +36,7 @@ import { canPull, fetchAll, pullProject, syncAll, wireGitSync } from './git-sync
 // `github` and `vscode` are pseudo-agent ids: neither button spawns a coding
 // agent, but both are hideable the same way, without inventing a second
 // config key per button. `vscode` names the whole ⋯ project menu
-// (VS Code · Show changes · Open folder) — the key is kept so an existing
+// (VS Code · Show diff · Open folder) — the key is kept so an existing
 // hidden list keeps working, the label says what it hides now.
 const GITHUB_BUTTON_ID = 'github';
 const GITHUB_BUTTON_LABEL = 'GitHub issues';
@@ -341,7 +341,7 @@ function projectMenuItems(a, gs, agents, favoriteId, hidden) {
   //   · Open in VS Code — the project's sibling `.code-workspace`,
   //     created server-side first if missing. Greyed when the `code` CLI
   //     isn't on PATH.
-  //   · Show changes — the read-only working-tree viewer (changes-
+  //   · Show diff — the read-only working-tree viewer (changes-
   //     overlay.js). Hidden once git-status says the folder isn't a repo.
   //     This is the only route in from the row: the coloured
   //     name can't be its own tap target inside the row's launch button.
@@ -390,7 +390,7 @@ function projectMenuItems(a, gs, agents, favoriteId, hidden) {
     },
     {
       dataset: { item: 'project-changes-btn' }, glyph: 'git-branch',
-      label: 'Show changes',
+      label: 'Show diff',
       hidden: !!(gs && !gs.is_git),
       onTap: function () { openChanges(a, function () { refreshGitStatus({ quiet: true, fresh: true }); }); },
     },

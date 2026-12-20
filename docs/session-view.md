@@ -70,10 +70,10 @@ The **Background tasks** sheet lists what the session launched with `run_in_back
 
 ## Changed files
 
-The ⋮ menu's **Changed files** lists every file this session's edits created, modified or deleted, in the same panel as the Coding tab's Show changes, so the two viewers match:
+The ⋮ menu's **Changed files** lists every file this session's edits created, modified or deleted, in the same panel as the Coding tab's Show diff, so the two viewers match. It is the session's own edits, not the repo's state: the ⋮ menu's **Show repo diff** is the other view, git's diff of the folder the session runs in (`GET /api/claude-code/sessions/{sid}/repo-changes`, read-only, with a note that it includes work from outside the session):
 
 - The summary line says what was read: `3 files · +9 −3 · from this session's transcript`.
-- Each file carries a badge — **A** created by the session, **M** modified, **D** deleted — and its `+N −M`. The totals are the sum of the Chat steps' own counts; a failed step counts nowhere.
+- Each file carries a badge — **A** created by the session, **M** modified, **D** deleted, **R** moved by a shell command — and its `+N −M`. A removal or move done in a shell (`rm`, `git rm`, `mv`, `git mv`) is read off the recorded command, best effort, and shows a *via* hint; a command the fold can't read (glob, variable, `xargs`, `find -delete`) adds a footer pointing at Show repo diff. The totals are the sum of the Chat steps' own counts; a failed step counts nowhere.
 - Tapping a file opens each of the session's edits to it, in order, labelled *Created* / *Edit 2 of 3* / *Deleted* with the time, each drawn like a Chat step. Claude's diffs are numbered; the other agents record only an edit's own text, so theirs show no line numbers and the panel says so.
 - **Built from the transcript, never `git diff`.** The working tree mixes this session's edits with any other work in the folder, and shows nothing once the work is committed or a worktree removed; the transcript still holds after both.
 - **Deleted is mostly best effort.** Apart from a Codex patch's own *Delete File* step, the session deletes through shell commands, which record no diff, so **D** usually means "the session edited it and it is no longer on disk". With the project folder itself gone (a removed worktree) nothing is marked deleted, and the panel says why.
@@ -83,7 +83,7 @@ The ⋮ menu's **Changed files** lists every file this session's edits created, 
 - **Under the switch, the file's absolute path** in Windows form, as text you can select, and **Copy path**, which puts it on the clipboard and toasts *Path copied*.
 - **Open on PC** (the monitor glyph) shows only when the page runs on the PC itself (a loopback page or a session's mirror window), never on the phone, where the editor would open in front of nobody; the route also refuses anyone else (403). It opens the file in **VS Code**, or, without VS Code, selects it in Explorer. Never the file's default app, which would run a changed `.bat` or `.ps1`. A disposable e2e / verify instance opens nothing.
 - A session with no edits, no transcript, or one that has ended each gets its own sentence.
-- **Rows read name first:** the file's name in mono, its folder under it as the hint (*project root* for a file at the top), then the counts. The Coding tab's Show changes uses the same row.
+- **Rows read name first:** the file's name in mono, its folder under it as the hint (*project root* for a file at the top), then the counts. The Coding tab's Show diff uses the same row.
 - **Opened from a turn's Edited card** (see [Edited N files](#edited-n-files)), the panel starts on **This turn**: only the files that turn edited, with that turn's own counts, and each file opens into that turn's own steps on it. It is drawn from the steps Chat already loaded, so it costs no request. **Whole session** switches to the list above. A card row opens the panel with that file already open and scrolled to the top, in either scope; the card's header opens it on the turn with nothing open. From the ⋮ menu there is no switch: the panel is the whole session, as before.
 
 ## Stop and kill

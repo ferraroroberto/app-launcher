@@ -191,6 +191,7 @@ def test_changed_files_lists_the_sessions_edits_and_opens_one(
     expect(overlay).to_be_hidden()
     expect(authed_page.locator("#terminalOverlay")).to_be_visible()
     _assert_a_slow_read_from_an_earlier_open_is_dropped(authed_page)
+    _assert_show_repo_diff_says_it_is_repo_wide(authed_page)
 
 
 def _bar_menu(page: Page):
@@ -459,3 +460,37 @@ def _assert_partial_read_loads_older_in_chunks(page: Page, diffs: list) -> None:
     assert len(diffs) == seen_diffs + 1 and "since=0" in diffs[-1], diffs
     fit = stable_read(lambda: page.evaluate(_FIT))
     assert fit["body"] <= 0 and fit["doc"] <= 0, f"sideways scroll at 390px: {fit}"
+
+
+def _assert_show_repo_diff_says_it_is_repo_wide(authed_page: Page) -> None:
+    """The session ⋮ keeps Changed files and gains Show repo diff (#3256). A
+    shell removal reads with its command, an unreadable command leaves a
+    footer that opens the repo diff, and that panel names itself the whole
+    checkout with no discard."""
+    files = {**_FILES, "unsure": True, "counts": {"additions": 0, "deletions": 0}, "files": [
+        {"path": "gone.txt", "key": "<root>/gone.txt", "status": "D",
+         "additions": 0, "deletions": 0, "steps": 1, "via": "rm"}]}
+    _serve_files(authed_page, files)
+    repo = {"id": _SID, "name": "proj", "dir": "<root>", "branch": "main",
+            "counts": {"files": 1, "additions": 1, "deletions": 0},
+            "files": [{"path": "other.py", "status": "M", "staged": False, "old_path": None,
+                       "additions": 1, "deletions": 0, "binary": False}]}
+    authed_page.route(
+        re.compile(r".*/api/claude-code/sessions/" + re.escape(_SID) + r"/repo-changes$"),
+        lambda route: route.fulfill(status=200, content_type="application/json", body=_json.dumps(repo)),
+    )
+    menu = _menu(authed_page)
+    expect(menu.get_by_role("menuitem", name="Changed files")).to_have_count(1)
+    expect(menu.get_by_role("menuitem", name="Show repo diff")).to_have_count(1)
+    menu.get_by_role("menuitem", name="Changed files").click()
+    row = authed_page.locator("#changesList .chg-file")
+    expect(row.locator(".chg-dir")).to_contain_text("via rm")
+    footer = authed_page.locator("#changesList .chg-unsure")
+    expect(footer).to_contain_text("may have removed or moved files")
+    footer.get_by_role("button", name="Show repo diff").click()
+    expect(authed_page.locator("#changesTitle")).to_contain_text("Repo diff · Changes demo")
+    expect(authed_page.locator("#changesList .chg-note")).to_contain_text("includes work from outside this session")
+    expect(authed_page.locator("#changesList .chg-file .chg-base")).to_have_text("other.py")
+    authed_page.locator("#changesClose").click()
+    _menu(authed_page).get_by_role("menuitem", name="Show repo diff").click()
+    expect(authed_page.locator("#changesTitle")).to_contain_text("Repo diff · Changes demo")

@@ -77,6 +77,7 @@ from app.webapp.routers import (
     screen_time,
     session_model_switch,
     session_permission,
+    session_repo_diff,
     session_screen,
     session_transcript,
     sessions,
@@ -743,6 +744,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(sessions.router)
     app.include_router(claude_code.router)
     app.include_router(session_transcript.router)
+    app.include_router(session_repo_diff.router)
     app.include_router(session_screen.router)
     app.include_router(session_model_switch.router)
     app.include_router(session_permission.router)

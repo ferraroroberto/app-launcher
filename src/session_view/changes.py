@@ -40,9 +40,11 @@ from __future__ import annotations
 
 import json
 import posixpath
+import re
 from pathlib import Path, PureWindowsPath
 from typing import Any, Dict, Iterator, List, NamedTuple, Optional, Set, Tuple
 
+from src.session_view.shell_changes import MAY_CHANGE_FILES, file_ops
 from src.session_view.transcript import FLAVORS
 from src.transcript_flavors._shared import (
     DIFF_FULL_BYTES,
@@ -57,11 +59,14 @@ SCAN_CEILING = 256 * 1024 * 1024
 FLAVOR_SCAN_CEILING = 64 * 1024 * 1024
 FLAVOR_WINDOW = 16 * 1024 * 1024
 _EDIT_MARKER = b'"structuredPatch"'
-_EDIT_VERBS = frozenset({"edited", "wrote", "deleted"})
+_EDIT_VERBS = frozenset({"edited", "wrote", "deleted", "ran"})
+_SHELL_CALL = re.compile(rb'"name":\s*"(?:Bash|PowerShell)"')
+_MAY_CHANGE_FILES = re.compile(MAY_CHANGE_FILES.pattern.encode())
 
 STATUS_ADDED = "A"
 STATUS_MODIFIED = "M"
 STATUS_DELETED = "D"
+STATUS_RENAMED = "R"
 
 
 class Edit(NamedTuple):
@@ -74,6 +79,9 @@ class Edit(NamedTuple):
     added: int = 0
     removed: int = 0
     truncated: bool = False    # the recorded diff was already cut at DIFF_FULL_BYTES
+    renamed_from: Optional[str] = None   # a shell move: the path it came from
+    via: Optional[str] = None            # the shell command that did it ("rm", "git mv", ...)
+    unsure: bool = False                 # a command that may have removed files it did not name
 
 
 def _key(path: str) -> str:
@@ -107,15 +115,58 @@ def _span(path: Path, ceiling: int, before: Optional[int], since: Optional[int])
     return (first if first < end else start), end
 
 
+def _shell_edits(command: Any, ts: Any, project: Optional[str]) -> List[Edit]:
+    """The removals and moves one shell command makes, as edits; a command
+    that may also have touched files it did not name adds one ``unsure`` edit
+    (no path) so the list can say so."""
+    if not isinstance(command, str):
+        return []
+    ops, unsure = file_ops(command, project, lambda p: Path(p).is_dir())
+    out = [
+        Edit(op.src, [], False, ts, deleted=True, via=op.via) if op.dest is None
+        else Edit(op.dest, [], False, ts, renamed_from=op.src, via=op.via)
+        for op in ops
+    ]
+    if unsure:
+        out.append(Edit("", [], False, ts, unsure=True))
+    return out
+
+
+def _claude_shell_call(raw: bytes, project: Optional[str]) -> Optional[Tuple[bytes, List[Edit]]]:
+    """``(tool_use id, edits)`` for a Bash/PowerShell call line that may remove
+    or move files, else None."""
+    if not _SHELL_CALL.search(raw) or not _MAY_CHANGE_FILES.search(raw):
+        return None
+    obj = _loads(raw.decode("utf-8", errors="replace"))
+    content = (obj.get("message") or {}).get("content") if isinstance(obj, dict) else None
+    for block in content if isinstance(content, list) else []:
+        if isinstance(block, dict) and block.get("type") == "tool_use" and isinstance(block.get("id"), str):
+            edits = _shell_edits((block.get("input") or {}).get("command"), obj.get("timestamp"), project)
+            return (block["id"].encode("utf-8"), edits) if edits else None
+    return None
+
+
+def _claude_result_failed(raw: bytes) -> bool:
+    """Whether a result line reports its call as failed."""
+    obj = _loads(raw.decode("utf-8", errors="replace"))
+    content = (obj.get("message") or {}).get("content") if isinstance(obj, dict) else None
+    return any(isinstance(b, dict) and b.get("type") == "tool_result" and b.get("is_error")
+               for b in content or []) if isinstance(content, list) else False
+
+
 def _claude_edits(path: Path, needle: Optional[bytes] = None, before: Optional[int] = None,
-                  since: Optional[int] = None) -> Tuple[Iterator[Edit], int]:
+                  since: Optional[int] = None, project: Optional[str] = None) -> Tuple[Iterator[Edit], int]:
     """``(edits, offset)``: every successful recorded edit in file order from
     ``offset`` on (at most :data:`SCAN_CEILING` bytes ending at ``before``, or
     from ``since``); a non-zero ``offset`` means older lines were not read.
-    ``needle`` pre-filters raw lines before parsing (one file's diff)."""
+    ``needle`` pre-filters raw lines before parsing (one file's diff); it
+    never applies to a shell command, which may name its file relatively.
+    A file-moving shell call is held until its result says it worked, and one
+    with no result in the window counts as made, like a flavour's call."""
     first, end = _span(path, SCAN_CEILING, before, since)
 
     def walk() -> Iterator[Edit]:
+        pending: Dict[bytes, List[Edit]] = {}
         with path.open("rb") as fh:
             fh.seek(first)
             pos = first
@@ -123,7 +174,18 @@ def _claude_edits(path: Path, needle: Optional[bytes] = None, before: Optional[i
                 if pos >= end:
                     break
                 pos += len(raw)
-                if _EDIT_MARKER not in raw or (needle is not None and needle not in raw):
+                if _EDIT_MARKER not in raw:
+                    done = next((tid for tid in pending if tid in raw), None) if pending else None
+                    if done is not None:
+                        edits = pending.pop(done)
+                        if not _claude_result_failed(raw):
+                            yield from edits
+                    else:
+                        call = _claude_shell_call(raw, project)
+                        if call is not None:
+                            pending[call[0]] = call[1]
+                    continue
+                if needle is not None and needle not in raw:
                     continue
                 obj = _loads(raw.decode("utf-8", errors="replace"))
                 if obj is None or obj.get("type") != "user":
@@ -137,6 +199,8 @@ def _claude_edits(path: Path, needle: Optional[bytes] = None, before: Optional[i
                 if edit is not None:
                     added, removed = diff_counts(edit[1])
                     yield Edit(edit[0], edit[1], edit[2], obj.get("timestamp"), added=added, removed=removed)
+        for edits in pending.values():
+            yield from edits
 
     return walk(), first
 
@@ -166,7 +230,7 @@ def _windows(path: Path, first: int, end: int) -> Iterator[List[Tuple[int, str]]
 
 
 def _flavor_edits(path: Path, flavor: str, before: Optional[int] = None,
-                  since: Optional[int] = None) -> Tuple[Iterator[Edit], int]:
+                  since: Optional[int] = None, project: Optional[str] = None) -> Tuple[Iterator[Edit], int]:
     """``(edits, offset)`` from the flavour's own entry builder, in file
     order, bounded like :func:`_claude_edits`. A call's outcome can sit in the
     next window, so a successful-looking edit with no result yet is held back
@@ -203,13 +267,21 @@ def _flavor_edits(path: Path, flavor: str, before: Optional[int] = None,
                 seen.add((offset, n))
                 if e.get("error"):
                     continue
-                edit = _edit_of(action, e.get("timestamp"))
-                if edit is not None:
-                    yield edit
+                yield from _steps_of(action, e.get("timestamp"), project)
             carried = [line for line in lines if waiting is not None and line[0] >= waiting]
             window = following
 
     return walk(), first
+
+
+def _steps_of(action: Dict[str, Any], ts: Any, project: Optional[str]) -> Iterator[Edit]:
+    """The edits a built step stands for: its own, or a shell command's moves."""
+    if action.get("verb") == "ran":
+        yield from _shell_edits(action.get("command"), ts, project)
+        return
+    edit = _edit_of(action, ts)
+    if edit is not None:
+        yield edit
 
 
 def _edit_of(action: Dict[str, Any], ts: Any) -> Optional[Edit]:
@@ -238,7 +310,7 @@ def _resolved(path: str, project: Optional[str], flavor: str) -> str:
     """The path an edit names, made absolute against the project folder when
     the agent recorded it relative (a Codex patch names files from its
     working folder). Claude records absolute paths and is left untouched."""
-    if flavor == "claude" or not project or _absolute(path):
+    if flavor == "claude" or not project or not path or _absolute(path):
         return path
     return posixpath.normpath(project.replace("\\", "/").rstrip("/") + "/" + path.replace("\\", "/"))
 
@@ -246,8 +318,8 @@ def _resolved(path: str, project: Optional[str], flavor: str) -> str:
 def _edits(path: Path, flavor: str, project: Optional[str], needle: Optional[bytes] = None,
            before: Optional[int] = None, since: Optional[int] = None) -> Tuple[Iterator[Edit], int]:
     if flavor == "claude":
-        return _claude_edits(path, needle, before, since)
-    edits, offset = _flavor_edits(path, flavor, before, since)
+        return _claude_edits(path, needle, before, since, project)
+    edits, offset = _flavor_edits(path, flavor, before, since, project)
     return (e._replace(path=_resolved(e.path, project, flavor)) for e in edits), offset
 
 
@@ -280,10 +352,20 @@ def changed_files(path: Path, project_dir: Optional[str], flavor: str = "claude"
     best effort — when the file is gone from disk while the project folder is
     still there (with the folder gone, a missing file says nothing, so
     nothing is marked). A later edit of a deleted file makes it ``M`` again.
+
+    A file a shell command removed (``rm``, ``git rm``) or moved (``mv``,
+    ``git mv``) is a row too — ``D``, or ``R`` with ``old_path`` — carrying
+    ``via``, the command. ``unsure`` says a command also did something the
+    fold could not name (a glob, a variable, ``xargs``), so the list may be
+    short: the repo diff reads the disk instead.
     """
     edits, offset = _edits(path, flavor, project_dir, before=before)
     files: Dict[str, Dict[str, Any]] = {}
+    unsure = False
     for edit in edits:
+        if edit.unsure:
+            unsure = True
+            continue
         row = files.get(_key(edit.path))
         if row is None:
             row = files[_key(edit.path)] = {
@@ -293,8 +375,16 @@ def changed_files(path: Path, project_dir: Optional[str], flavor: str = "claude"
             }
         if edit.deleted:
             row["status"] = STATUS_DELETED
+        elif edit.renamed_from:
+            if row["steps"] == 0 or row["status"] == STATUS_DELETED:
+                row["status"] = STATUS_RENAMED
+            row["old_path"] = _display(edit.renamed_from, project_dir)
         elif row["status"] == STATUS_DELETED:
             row["status"] = STATUS_MODIFIED
+        if edit.via:
+            row["via"] = edit.via
+        elif row["status"] != STATUS_DELETED:
+            row.pop("via", None)
         row["additions"] += edit.added
         row["deletions"] += edit.removed
         row["steps"] += 1
@@ -313,6 +403,7 @@ def changed_files(path: Path, project_dir: Optional[str], flavor: str = "claude"
         "partial": offset > 0,
         "next_cursor": offset or None,
         "project_exists": project_exists,
+        "unsure": unsure,
     }
 
 
@@ -348,6 +439,10 @@ def file_steps(path: Path, key: str, max_bytes: int = DIFF_FULL_BYTES,
         step: Dict[str, Any] = {"timestamp": edit.ts, "created": edit.created, "diff": diff}
         if edit.deleted:
             step["deleted"] = True
+        if edit.renamed_from:
+            step["renamed_from"] = _display(edit.renamed_from, project_dir)
+        if edit.via:
+            step["via"] = edit.via
         steps.append(step)
         if diff["truncated"] or edit.truncated or budget <= 0:
             truncated = True

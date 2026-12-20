@@ -186,6 +186,12 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "jailed to the session's own edited set: terminal-grade content.",
     ),
     (
+        lambda p: p.startswith("/api/claude-code/sessions/") and "/repo-changes" in p,
+        "passkey",
+        "Session repo diff (#3256): the session checkout's git working tree and one file's "
+        "diff, read-only: the repo's own contents, as sensitive as the transcript.",
+    ),
+    (
         lambda p: p.startswith("/api/claude-code/changes/") and p.endswith("/discard"),
         "passkey",
         "Show changes' discard: throws away working-tree edits and moves files to the "
