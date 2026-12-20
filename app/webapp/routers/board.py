@@ -67,7 +67,7 @@ from fastapi.responses import Response
 
 from app.webapp import supervisor
 from app.webapp.chief_fallback import managed_sids
-from app.webapp.hot_poll import BuildSteps, hot_poll, session_poll
+from app.webapp.hot_poll import FRESH_DEADLINE_S, BuildSteps, hot_poll, session_poll
 from app.webapp.quota_cache import rate_limits_cache, read_quota_lines
 from app.webapp.route_pools import BOARD_FILES, OUTBOUND, SESSION_HOST, run_on
 from app.webapp.routers import board_chief, board_lane, board_owner, board_playbooks
@@ -199,9 +199,10 @@ def _refresh_codex_for_lines(
 
 
 @router.get("/api/board")
-async def get_board(request: Request) -> Dict[str, Any]:
+async def get_board(request: Request, fresh: bool = False) -> Dict[str, Any]:
     """The five columns + source health, cheap enough for the 5s poll.
 
+    ``fresh=1`` waits up to :data:`FRESH_DEADLINE_S` for a build; the phone's poll keeps 1.5 s.
     Built through :class:`app.webapp.hot_poll.HotPoll`: ``stale``
     is ``true`` when the build ran past its deadline and this is the last
     good board, ``age_seconds`` old (``generated_at`` says when it was built).
@@ -210,7 +211,7 @@ async def get_board(request: Request) -> Dict[str, Any]:
     if request.headers.get(view_refresh.VIEW_HEADER) == "1":
         view_refresh.on_view(request.app.state, cfg)
     poll = hot_poll(request.app.state, "GET /api/board")
-    payload = await poll.get(functools.partial(_build_board_payload, cfg))
+    payload = await poll.get(functools.partial(_build_board_payload, cfg), FRESH_DEADLINE_S if fresh else None)
     # fleet_root: what Copy puts in place of an owner step's ``<root>``; null is unknown.
     return supervisor.with_parts(payload, request.app.state, fleet_root=owner_checks.fleet_root(cfg.projects_dir))
 

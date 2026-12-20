@@ -60,6 +60,11 @@ slow_logger = logging.getLogger("launcher.slowreq")
 DEADLINE_S = 1.5
 SLOW_STEP_S = 2.0
 
+# A caller that must not act on an old copy (the chief, before it starts a lane)
+# waits this long for a build that started after it asked. On a slow machine
+# every build outruns DEADLINE_S, so a plain read never turns fresh there.
+FRESH_DEADLINE_S = 20.0
+
 # A build runs at most four steps at once (the Board's gather), one build per
 # endpoint, plus a stuck build's steps that are still running.
 _POOL = TimedExecutor("hot-poll", max_workers=8)
@@ -165,14 +170,18 @@ class HotPoll:
         self._next_build: Optional[Build] = None
         self._last: Optional[Built] = None
 
-    async def get(self, build: Build) -> Dict[str, Any]:
-        """The payload, fresh when a build lands within the deadline, else the last good one."""
+    async def get(self, build: Build, deadline_s: Optional[float] = None) -> Dict[str, Any]:
+        """The payload, fresh when a build lands within the deadline, else the last good one.
+
+        ``deadline_s`` replaces the poll's own deadline for this call only.
+        """
+        deadline = self.deadline_s if deadline_s is None else deadline_s
         target = self._fresh(build)
         if self._last is None:
-            return self._fresh_answer(await self._first_build(target))
+            return self._fresh_answer(await self._first_build(target, deadline))
         try:
             return self._fresh_answer(
-                await asyncio.wait_for(asyncio.shield(target), self.deadline_s)
+                await asyncio.wait_for(asyncio.shield(target), deadline)
             )
         except TimeoutError:
             pass
@@ -183,11 +192,11 @@ class HotPoll:
             slow_logger.info(
                 "⏳ %s answered from the last good payload (%.1fs old): build still "
                 "running after %.1fs, in %s",
-                self.label, now - self._last[0], self.deadline_s, steps.in_flight(now),
+                self.label, now - self._last[0], deadline, steps.in_flight(now),
             )
         return self._answer(self._last, stale=True)
 
-    async def _first_build(self, target: "asyncio.Future[Built]") -> Built:
+    async def _first_build(self, target: "asyncio.Future[Built]", deadline: float) -> Built:
         """Wait for a build with no payload to fall back on, saying so past the deadline.
 
         The caller still waits (there is nothing else to give it), but a phone
@@ -195,7 +204,7 @@ class HotPoll:
         step the build is in.
         """
         try:
-            return await asyncio.wait_for(asyncio.shield(target), self.deadline_s)
+            return await asyncio.wait_for(asyncio.shield(target), deadline)
         except TimeoutError:
             pass
         steps = self._running_steps
@@ -203,7 +212,7 @@ class HotPoll:
             steps.reported_stale = True
             slow_logger.info(
                 "⏳ %s has no payload yet: first build still running after %.1fs, in %s",
-                self.label, self.deadline_s, steps.in_flight(time.monotonic()),
+                self.label, deadline, steps.in_flight(time.monotonic()),
             )
         return await asyncio.shield(target)
 

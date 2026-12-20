@@ -231,3 +231,47 @@ def test_a_first_build_past_the_deadline_names_its_step(caplog):
     assert body["ok"] == 1, "the first caller still gets the build"
     assert "GET /x has no payload yet: first build still running" in caplog.text
     assert "read_thing" in caplog.text
+
+
+def test_a_per_call_deadline_turns_a_slow_build_fresh():
+    """A build slower than the poll's deadline is stale; the same build under a longer
+    per-call deadline answers fresh (the chief's ``fresh=1`` re-read)."""
+    poll = hot_poll.HotPoll("test", deadline_s=0.05)
+    delays = iter([0.0, 0.4, 0.4])
+
+    async def build(_steps):
+        await asyncio.sleep(next(delays))
+        return {"ok": True}
+
+    async def run():
+        await poll.get(build)
+        plain = await poll.get(build)
+        # Let the build the plain read left running land before the next read.
+        await asyncio.sleep(0.5)
+        fresh = await poll.get(build, deadline_s=2.0)
+        return plain, fresh
+
+    plain, fresh = asyncio.run(run())
+    assert plain["stale"] is True
+    assert fresh["stale"] is False
+
+
+def test_the_fresh_deadline_outlasts_the_poll_deadline():
+    assert hot_poll.FRESH_DEADLINE_S > hot_poll.DEADLINE_S
+
+
+def test_board_fresh_query_passes_the_longer_deadline(webapp_client, monkeypatch):
+    seen = []
+    real_get = hot_poll.HotPoll.get
+
+    async def spy(self, build, deadline_s=None):
+        if self.label == "GET /api/board":
+            seen.append(deadline_s)
+        return await real_get(self, build, deadline_s)
+
+    monkeypatch.setattr(hot_poll.HotPoll, "get", spy)
+    client, _app, _overrides = webapp_client
+
+    assert client.get("/api/board").status_code == 200
+    assert client.get("/api/board?fresh=1").status_code == 200
+    assert seen == [None, hot_poll.FRESH_DEADLINE_S]
