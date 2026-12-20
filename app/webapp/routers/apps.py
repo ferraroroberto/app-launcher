@@ -31,6 +31,10 @@ from app.webapp.routers._helpers import (
     spawn_launcher_session,
     spawn_session_or_400,
 )
+from app.webapp.routers.conversation_link import (
+    conversation_launch_lock,
+    live_session_on,
+)
 from src import agents, app_runtime, audit
 from src import registry as registry_mod  # read at call time: tests repoint its path
 from src.app_config import AppConfig
@@ -78,7 +82,7 @@ from src.registry import (
     set_autostart_by_id,
 )
 from src.scanner import KIND_CLAUDE_CODE, KIND_TRAY, KIND_TUNNEL, git_status
-from src.session_view import resume_picker
+from src.session_view import conversation_link, resume_picker
 from src.webapp_config import (
     VALID_CLAUDE_MODELS,
     VALID_CODEX_MODELS,
@@ -332,7 +336,15 @@ async def launch_app(app_id: str, request: Request) -> Dict[str, Any]:
     # streamed). `agent` must be a key in `agents.AGENTS` (see
     # `src/agents.py` for the full set).
     if entry.kind == KIND_CLAUDE_CODE:
-        return await _launch_coding(entry, cfg, request)
+        resume_id = conversation_link.normalize_id((await maybe_json(request)).get("resume_id"))
+        if resume_id is None:
+            return await _launch_coding(entry, cfg, request)
+        # A named conversation is started at most once: the live check and
+        # the spawn run under one lock per conversation, so a double click (or
+        # two devices) finds the first launch's session instead of a second.
+        async with conversation_launch_lock(resume_id):
+            await _refuse_if_live(cfg, entry, resume_id)
+            return await _launch_coding(entry, cfg, request)
 
     # everything else: a fresh CMD window running the bat. `stealth` picks the Apps tab's 🚫👁 button
     # instead of its ⚡ one — same bat, same process shape, no console window on screen. Absent or false keeps
@@ -392,6 +404,26 @@ async def _refuse_if_behind(entry: AppEntry, body: Dict[str, Any]) -> None:
     refusal = await run_on(OUTBOUND, _behind_refusal, Path(entry.project_dir))
     if refusal:
         raise HTTPException(status_code=409, detail=f"{entry.name}: {refusal}")
+
+
+async def _refuse_if_live(cfg: WebappConfig, entry: AppEntry, resume_id: str) -> None:
+    """409 when a live session already runs the conversation ``resume_id``."""
+    live, busy = await live_session_on(cfg, resume_id, [str(entry.project_dir or "")])
+    if busy:
+        logger.info("ℹ️ launch of conversation %s refused: held by an unnamed Claude process", resume_id[:8])
+        raise HTTPException(
+            status_code=409,
+            detail="That conversation is already running in a Claude session on this PC: "
+                   "open it from the Code tab instead of starting a second one",
+        )
+    if live is not None:
+        sid = str(live.get("session_id") or "")
+        logger.info("ℹ️ launch of conversation %s refused: live in session %s", resume_id[:8], sid[:8])
+        raise HTTPException(
+            status_code=409,
+            detail=f"That conversation is already open in a live session ({sid[:8]}): "
+                   "open that session instead of starting a second one",
+        )
 
 
 async def _launch_coding(entry: AppEntry, cfg: WebappConfig, request: Request) -> Dict[str, Any]:
@@ -485,17 +517,18 @@ async def _launch_coding(entry: AppEntry, cfg: WebappConfig, request: Request) -
 
 async def _listed_resume_id(entry: AppEntry, body: Dict[str, Any], agent: str) -> str:
     """A launch's ``resume_id``: one Claude conversation ``/resume`` offers for
-    this project right now (``GET /api/claude-code/projects/{id}/resume-sessions``),
-    ``""`` for none. 400 for a malformed id or another agent, 409 when the
-    project's fresh listing no longer offers it."""
+    this project right now, of any age (the listing at
+    ``GET /api/claude-code/projects/{id}/resume-sessions`` shows the newest
+    only), ``""`` for none. 400 for a malformed id or another agent, 409 when
+    the project's folders no longer offer it."""
     raw = body.get("resume_id")
     if raw in (None, ""):
         return ""
     if agent != agents.DEFAULT_AGENT:
         raise HTTPException(status_code=400, detail="resume_id resumes a Claude conversation only")
-    listed = await run_on(OUTBOUND, resume_picker.list_sessions, str(entry.project_dir))
     try:
-        return str(resume_picker.pick_session(listed, raw)["id"])
+        found = await run_on(OUTBOUND, resume_picker.offered_session, str(entry.project_dir), raw)
+        return str(found["id"])
     except resume_picker.ResumeRefused as exc:
         raise HTTPException(
             status_code=409, detail=f"That conversation is no longer offered for this project: {exc}"

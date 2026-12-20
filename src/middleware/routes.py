@@ -490,6 +490,12 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "transcripts with no live session: terminal-grade content, like the "
         "session-keyed resume list.",
     ),
+    (
+        lambda p: p.startswith("/api/claude-code/resolve-conversation/"),
+        "passkey",
+        "The #resume/<id> deep link: names the live session running a conversation "
+        "and the project it belongs to, the first step of opening that session.",
+    ),
 )
 
 

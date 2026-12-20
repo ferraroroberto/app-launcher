@@ -13,7 +13,7 @@ Opening the app, the session list and the Board must feel instant, on a slow PC 
 
 ## No boot read waits on another
 
-The session list is read beside `/api/config`, not after it, and so is the Board or the Jobs list when the page boots on that tab. The lists render safely before the config lands (Telegram sessions stay hidden until it says otherwise) and redraw once it has. Without the boot read, a reload on the Board or Jobs tab would wait for its first poll (5 s and 4 s).
+The session list is read beside `/api/config`, not after it, and so is the Board or the Jobs list when the page boots on that tab. The lists render safely before the config lands (Telegram sessions stay hidden until it says otherwise) and redraw once it has. Without the boot read, a reload on the Board or Jobs tab would wait for its first poll (5 s and 4 s). A `#resume/<conversation-id>` link waits only for the terminal's reachability and the passkey state: its one resolve call carries the session row, so the session view opens ahead of the lists.
 
 ## Tab views load on first open
 

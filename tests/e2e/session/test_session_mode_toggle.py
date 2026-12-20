@@ -22,7 +22,8 @@ Availability rules (issue text): a detached session opens in Chat with the
 Terminal segment aria-disabled and an inline "Detached session — no
 terminal" line; a full-control session of an agent with no transcript
 reader opens in Terminal with Chat aria-disabled; a tap on a disabled
-segment toasts the reason.
+segment toasts the reason. The detached test also drives the
+``#resume/<conversation-id>`` deep link (``_resume_link_flow``).
 
 Boot fetches that could rebuild the row under a click are stubbed before
 ``goto()`` (#510); state assertions use auto-retrying ``expect()`` (#680).
@@ -45,6 +46,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e._surface import surface
 from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS
+from tests.e2e.session import _resume_link_flow
 
 pytestmark = pytest.mark.smoke
 
@@ -335,13 +337,16 @@ def test_detached_session_opens_in_chat_with_terminal_off(
 ) -> None:
     calls: list = []
     context_calls: list = []
+    resolves: list = []
+    launches: list = []
+    detached = _session_row(_DETACHED_SID, kind="remote", agent="claude", title="Detached demo")
     _mock_git_status(authed_page)
-    _mock_sessions_list(authed_page, [
-        _session_row(_DETACHED_SID, kind="remote", agent="claude", title="Detached demo"),
-    ])
+    _mock_sessions_list(authed_page, [detached])
     _mock_transcript(authed_page, _DETACHED_SID, calls)
     _mock_context_unknown(authed_page, context_calls)
-    authed_page.goto(base_url, wait_until="domcontentloaded")
+    _resume_link_flow.install(authed_page, detached, _transcript_body, resolves, launches)
+    authed_page.goto(_resume_link_flow.boot_url(base_url), wait_until="domcontentloaded")
+    _resume_link_flow.check_boot(authed_page, resolves)
     row = _row(authed_page, _DETACHED_SID)
     overlay = authed_page.locator("#terminalOverlay")
 
@@ -374,6 +379,7 @@ def test_detached_session_opens_in_chat_with_terminal_off(
     expect(row.locator(".session-gear")).to_have_count(0)
     expect(row.locator(".session-chevron")).to_have_count(0)
     expect(row.locator(".session-kebab")).to_be_visible()
+    _resume_link_flow.drive(authed_page, launches, resolves)
 
 
 def test_reader_less_agent_opens_in_terminal_with_chat_off(
