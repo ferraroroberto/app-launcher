@@ -12,6 +12,13 @@ keep the read inside the fleet:
   resolved under ``<projects_dir>/<repo>`` and refused unless its real path
   stays inside that folder, so a symlink pointing out is refused too.
 
+The documents a button in the UI opens by id (``data-open-document``) are
+built in (:data:`BUILTIN_DOCUMENTS`) and merged under the config's list
+(:func:`merged_documents`), so a config written before such a button existed
+still serves it; a config row with the same id replaces the built-in. The
+Settings list stays the config's own rows, so a built-in is opened by its
+button only.
+
 A relative Markdown link inside a document is resolved here too
 (:func:`linked_documents`), against the list only, so the browser follows it
 by ``id`` and still never names a path.
@@ -63,6 +70,20 @@ class Document:
     repo: str
     path: str
     section: str = DEFAULT_SECTION
+
+
+# One per id a ``data-open-document`` button names: the UI needs these to open
+# whatever the machine-local config lists, so they cannot live only there.
+BUILTIN_DOCUMENTS = (
+    Document(
+        "grok-bot-skill-pack", "Grok Bot directive", "fleet-config",
+        "docs/grok-bot-skill-pack.md", "Fleet",
+    ),
+    Document(
+        "chief-prompt", "Chief prompt", "fleet-config",
+        ".claude/skills/chief/SKILL.md", "Chief",
+    ),
+)
 
 
 class DocumentError(Exception):
@@ -146,6 +167,18 @@ def parse_documents(raw: Any) -> List[Document]:
         seen.add(ident)
         out.append(Document(ident, title, repo, path, _section_of(index, row.get("section"))))
     return out
+
+
+def merged_documents(raw: Any) -> List[Document]:
+    """The config's documents followed by each built-in the config does not list.
+
+    A config row wins over a built-in of the same id, so the owner can repoint
+    one; a built-in only fills a gap. Used to read a document and to resolve
+    its links, never to list.
+    """
+    configured = parse_documents(raw)
+    listed = {d.id for d in configured}
+    return configured + [d for d in BUILTIN_DOCUMENTS if d.id not in listed]
 
 
 def find_document(documents: Iterable[Document], doc_id: str) -> Optional[Document]:
