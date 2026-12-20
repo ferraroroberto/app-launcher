@@ -51,6 +51,22 @@ a.chief-answer-ref::before {
   background: transparent;
 }
 .chief-answers-note { margin: 0; text-align: center; }
+/* The title row stays put while the list scrolls, so the sheet closes without
+   a trip back to the top. The card's own top padding is pulled into the
+   header (--answers-pad-top) so scrolled content never shows above it; the
+   hairline echoes the pinned Send band below. Only this sheet: the shared
+   .detail-header scrolls everywhere else. */
+.chief-answers-dialog .detail-card { --answers-pad-top: 18px; }
+.chief-answers-dialog .detail-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: calc(-1 * var(--answers-pad-top)) -18px 10px;
+  padding: var(--answers-pad-top) 18px 8px;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
 .chief-answers-defaults { margin: 0 0 8px; }
 .chief-answers-picks { display: block; margin-bottom: 12px; }
 @media (max-width: 520px) {
@@ -67,9 +83,11 @@ a.chief-answer-ref::before {
   .chief-answers-dialog .detail-card, .idea-sheet-dialog .detail-card {
     min-height: 100%;
     border-radius: 0;
-    padding-top: calc(env(safe-area-inset-top, 0px) + 18px);
+    --answers-pad-top: calc(env(safe-area-inset-top, 0px) + 18px);
+    padding-top: var(--answers-pad-top);
     padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 18px);
   }
+  .chief-answers-dialog .detail-header { border-radius: 0; }
 }
 /* The sent answers (answer-jobs.js): one flat row each, a status glyph, the
    item and its state in words, a Retry on a failed one, a Dismiss on one that

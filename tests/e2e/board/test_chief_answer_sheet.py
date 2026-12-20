@@ -141,6 +141,47 @@ def _assert_sheet_fits_viewport(page: Page, dialog) -> None:
         assert box["width"] <= 440, f"desktop sheet should stay a centred dialog: {box}"
 
 
+# Header and defaults geometry against the scrolling dialog: the title row's
+# distance below the dialog's top edge, and whether the defaults line and
+# Clear all have scrolled out above it.
+_PINNED_GEOMETRY = """dialog => {
+  const top = dialog.getBoundingClientRect().top;
+  const rect = (sel) => dialog.querySelector(sel).getBoundingClientRect();
+  const header = rect(".detail-header");
+  return {
+    scrollTop: dialog.scrollTop,
+    headerTop: header.top - top,
+    closeInHeader: rect("#chiefAnswersClose").bottom <= header.bottom + 1,
+    defaultsAbove: rect("#chiefAnswersDefaults").bottom <= header.top + 1,
+    picksAbove: rect("#chiefAnswersPicks").bottom <= header.top + 1,
+    sendBottomGap: dialog.getBoundingClientRect().bottom - rect("#chiefAnswersDone").bottom,
+  };
+}"""
+
+
+def _assert_title_and_close_stay_pinned(page: Page, dialog) -> None:
+    """#3269: on a short window the title and X stay at the top of the sheet
+    while the defaults line and Clear all scroll away, and Send stays pinned."""
+    original = page.viewport_size
+    page.set_viewport_size({"width": original["width"], "height": 420})
+    try:
+        dialog.evaluate("d => { d.scrollTop = 0; }")
+        expect(dialog.locator("#chiefAnswersPicks")).to_be_in_viewport()
+        at_rest = stable_eval(dialog, _PINNED_GEOMETRY)
+        assert at_rest["scrollTop"] == 0 and not at_rest["defaultsAbove"], at_rest
+        dialog.evaluate("d => { d.scrollTop = d.scrollHeight; }")
+        scrolled = stable_eval(dialog, _PINNED_GEOMETRY)
+        assert scrolled["scrollTop"] > 50, f"the sheet did not scroll: {scrolled}"
+        assert abs(scrolled["headerTop"]) <= 1, f"title row left the top: {scrolled}"
+        assert scrolled["closeInHeader"], scrolled
+        assert scrolled["defaultsAbove"] and scrolled["picksAbove"], scrolled
+        assert -1 <= scrolled["sendBottomGap"] < 40, scrolled
+        expect(dialog.locator("#chiefAnswersTitleText")).to_be_in_viewport()
+        dialog.evaluate("d => { d.scrollTop = 0; }")
+    finally:
+        page.set_viewport_size(original)
+
+
 def _assert_urls_are_tappable_links(page: Page, dialog) -> None:
     """Assert, at phone width, that only the http(s) addresses are links, the
     rest of the text is shown as written, and a tap opens a new tab."""
@@ -193,7 +234,8 @@ def test_answer_sheet_renders_questions_and_done_sends_one_message(
     every answer, to type into the running chief; the sheet shows its
     Received row at once, a toast says so, and the card marks what this
     viewer answered. A web address in a
-    question or its detail is a link that opens in a new tab."""
+    question or its detail is a link that opens in a new tab. The title and X
+    stay pinned while the sheet scrolls (#3269)."""
     _mock_board(authed_page, _board_payload(with_chief=True))
     _route_plan_from(authed_page, {"plan": _plan_with(tmp_path, _LINKED_QUESTIONS)})
     ensured: dict = {}
@@ -240,6 +282,7 @@ def test_answer_sheet_renders_questions_and_done_sends_one_message(
     _assert_sheet_fits_viewport(authed_page, dialog)
     _assert_ref_link_targets(authed_page, dialog)
     _assert_urls_are_tappable_links(authed_page, dialog)
+    _assert_title_and_close_stay_pinned(authed_page, dialog)
 
     done.click()
     expect(authed_page.locator("#toast")).to_contain_text("Received")
