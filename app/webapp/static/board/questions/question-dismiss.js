@@ -42,7 +42,7 @@ function dismissPath(id) {
 function stampFor(plan, item) {
   const live = state.chiefPlan;
   if (live && live.state === 'ok' && live.updated_at) {
-    const now = (live.waiting_on_roberto || []).find(function (w) { return w.id === item.id; });
+    const now = (live.waiting_on_roberto || []).find(function (w) { return w.id === item.id; }); // term-name-exempt: the plan format's own field name
     if (now && JSON.stringify(now) === JSON.stringify(item)) return live.updated_at;
   }
   return (plan && plan.updated_at) || '';
