@@ -28,6 +28,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e._readaloud_menu import stub_hub_health, wait_for_hub_probe
 from tests.e2e.fixtures.ui import open_session_row, stub_session_mirror
+from tests.e2e.fixtures.usage_events import capture_taps
 from tests.e2e.fixtures.waits import stable_read, wait_until
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
@@ -167,24 +168,27 @@ _DETACHED_SID = "s-send-967-detached"
 # Chat mode's full set (#982): the chat-only rows sit between Copy link and
 # Stop, and nothing named Send appears for either kind. Changed files (#1349)
 # follows Copy link in both modes; the read-aloud rows follow Links with the
-# hub up; Compact (#1218) sits last in the safe group, above the destructive
-# divider.
-_CHAT_MENU = ["Rename", "Copy link", "Download snapshot", "Changed files", "Show repo diff", "Background tasks", "Links", "Read aloud",
-              "Summarize & read", "Hide steps", "Hide automatic", "Load new", "Reload", "Compact",
-              "Stop and kill"]
+# hub up; Compact (#1218) sits last in the safe group, then Stop (an Esc, for
+# a full-control session only) right above Stop and kill.
+_DETACHED_CHAT_MENU = ["Rename", "Copy link", "Download snapshot", "Changed files", "Show repo diff", "Background tasks",
+                       "Links", "Read aloud", "Summarize & read", "Hide steps", "Hide automatic", "Compact",
+                       "Stop and kill"]
+_CHAT_MENU = _DETACHED_CHAT_MENU[:-1] + ["Stop", "Stop and kill"]
 
 
 def _assert_menu_is_a_vertical_icon_and_label_list(menu) -> None:
     """#967's shape contract for the shared row-menu component, on the
     overlay's ⋮ menu in Terminal mode: Rename · Copy link · Download snapshot ·
-    Changed files · Show repo diff · Background tasks · Links · Read aloud · Summarize & read · Compact · Stop
-    and kill (the chat-only rows are detached from the DOM, not hidden — #982;
+    Changed files · Show repo diff · Background tasks · Links · Read aloud · Summarize & read · Compact · Stop ·
+    Stop and kill (the chat-only rows are detached from the DOM, not hidden — #982;
     Changed files and Compact show in both modes for a Claude session —
     #1349, #1218)."""
     buttons = menu.locator("button")
-    expect(buttons).to_have_count(11)
+    expect(buttons).to_have_count(12)
     labels = menu.locator(".row-menu-label")
-    expect(labels).to_have_text(["Rename", "Copy link", "Download snapshot", "Changed files", "Show repo diff", "Background tasks", "Links", "Read aloud", "Summarize & read", "Compact", "Stop and kill"])
+    expect(labels).to_have_text(["Rename", "Copy link", "Download snapshot", "Changed files", "Show repo diff", "Background tasks", "Links", "Read aloud", "Summarize & read", "Compact", "Stop", "Stop and kill"])
+    # Every item names its usage-log id, so each tap is counted.
+    expect(menu.locator("button:not([data-track])")).to_have_count(0)
     for i in range(6):
         expect(buttons.nth(i).locator("svg.icon")).to_have_count(1)
         expect(labels.nth(i)).to_be_visible()
@@ -209,12 +213,12 @@ def _assert_menu_is_a_vertical_icon_and_label_list(menu) -> None:
     )
 
 
-def _assert_chat_menu_has_no_send_and_compacts(page: Page, menu, captured: dict) -> None:
+def _assert_chat_menu_has_no_send_and_compacts(page: Page, menu, captured: dict, labels: list) -> None:
     """#983: the chat composer covers both kinds, so no menu offers Send. ⋮
     Compact sends /compact through the same /input route Chat's Send uses,
     and the toast names the verdict (#1218)."""
     expect(menu.locator('button[aria-label="Send message"]')).to_have_count(0)
-    expect(menu.locator(".row-menu-label")).to_have_text(_CHAT_MENU)
+    expect(menu.locator(".row-menu-label")).to_have_text(labels)
     expect(page.locator("#sessionSendDialog")).to_have_count(0)
     _clear_toast(page)
     menu.locator('button[aria-label="Compact conversation"]').click()
@@ -248,6 +252,16 @@ def test_session_menu_is_a_vertical_list_with_no_send_item_for_either_kind(
     detached: dict = {}
     _mock_input(authed_page, full_control, [(200, verdict)])
     _mock_input(authed_page, detached, [(200, verdict)], sid=_DETACHED_SID)
+    interrupts: list = []
+    authed_page.route(
+        re.compile(r".*/api/claude-code/sessions/[^/]+/interrupt$"),
+        lambda route: (
+            interrupts.append(route.request.url),
+            route.fulfill(status=200, content_type="application/json",
+                          body=_json.dumps({"ok": True, "delivered": "unconfirmed", "key": "Esc"})),
+        )[-1],
+    )
+    taps = capture_taps(authed_page)
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
     menu = _open_session_menu(authed_page, mode="terminal")
@@ -258,14 +272,24 @@ def test_session_menu_is_a_vertical_list_with_no_send_item_for_either_kind(
     expect(authed_page.locator("#terminalOverlay")).to_have_attribute("data-mode", "chat")
     authed_page.locator("#terminalMenu").click()
     expect(menu).to_be_visible()
-    _assert_chat_menu_has_no_send_and_compacts(authed_page, menu, full_control)
+    _assert_chat_menu_has_no_send_and_compacts(authed_page, menu, full_control, _CHAT_MENU)
+    # Stop presses Esc through /interrupt, leaves the session open, and the
+    # toast says only what is known: the key went in.
+    authed_page.locator("#terminalMenu").click()
+    menu.locator('button[aria-label="Stop the current action"]').click()
+    expect(authed_page.locator("#toast")).to_contain_text("Stop sent: Esc pressed, the session stays open")
+    assert len(interrupts) == 1 and _SID in interrupts[0], interrupts
+    expect(authed_page.locator("#terminalOverlay")).to_be_visible()
+    assert taps("terminal.session-menu.") == [
+        "terminal.session-menu.compact", "terminal.session-menu.stop",
+    ]
 
     authed_page.locator("#terminalBack").click()
     expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
     open_session_row(authed_page, _open_row(authed_page, _DETACHED_SID), mode="chat")
     authed_page.locator("#terminalMenu").click()
     expect(menu).to_be_visible()
-    _assert_chat_menu_has_no_send_and_compacts(authed_page, menu, detached)
+    _assert_chat_menu_has_no_send_and_compacts(authed_page, menu, detached, _DETACHED_CHAT_MENU)
     assert full_control["calls"] == 1, "the detached Compact went to the full-control session"
 
 

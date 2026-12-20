@@ -759,12 +759,15 @@ surfaces:
       - Download snapshot, where the agent has a transcript
       - Changed files, Background tasks and Links where the agent supports them
       - Show repo diff, the session's whole checkout as git sees it
-      - in Chat mode, Hide or Show steps, Hide or Show automatic, Load new and Reload
+      - in Chat mode, Hide or Show steps and Hide or Show automatic
       - Compact, for a Claude session
       - Read aloud and Summarize and read
+      - Stop, for a full-control session, right above Stop and kill
       - Stop and kill, last, behind a divider
     does:
       - Compact sends /compact through the same verified route as Send
+      - Stop presses the agent's interrupt key (Esc, Ctrl+C for Grok) in its terminal, ending its current action with the session left open, and the toast names the key sent
+      - every item's tap is counted in the usage log
       - Stop and kill ends the session at once and closes the view, asking the confirm dialog only for the chief and for a Telegram session
     links:
       - to: terminal.rename-dialog

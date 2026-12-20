@@ -94,6 +94,11 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "the same write power as /input.",
     ),
     (
+        lambda p: p.startswith("/api/claude-code/sessions/") and p.endswith("/interrupt"),
+        "passkey",
+        "Session menu Stop: presses Esc in a live PTY, the same write power as /input.",
+    ),
+    (
         lambda p: p.startswith("/api/claude-code/sessions/") and p.endswith("/plan-picker"),
         "passkey",
         "Chat plan card (#1151): reads the plan picker, and the plan, off a live "

@@ -6,9 +6,8 @@ under a click. Since #982 the transcript is the **Chat mode** of the one
 session overlay (``#terminalOverlay[data-mode="chat"]``), opened from the
 gear's "Open chat" item; the pane's own ids (``#transcriptList`` …) are
 unchanged, and the bar's 👁 / 🔄 became the ⋮ menu's chat-only "Show tool
-calls" (now "Hide steps", the step lines showing by default since #1476) /
-"Reload transcript" (the ⇕ collapse-all was dropped — a turn still
-collapses on its own summary):
+calls" (now "Hide steps", the step lines showing by default since #1476)
+(the ⇕ collapse-all was dropped — a turn still collapses on its own summary):
 
   * the row's single gear opens a floating menu (Terminal · Chat · Rename ·
     Stop for a full-control row) and any tap outside closes it; a detached
@@ -158,6 +157,14 @@ def _menu_item(page: Page, name: str):
     menu = page.locator(".terminal-menu")
     expect(menu).to_be_visible()
     return menu.get_by_role("menuitem", name=name)
+
+
+def _reopen_chat(page: Page) -> None:
+    """Back to the list and into Chat again: the pane reads the newest page
+    from scratch, so a test sees what its stub now serves."""
+    page.locator("#terminalBack").click()
+    expect(page.locator("#terminalOverlay")).to_be_hidden()
+    _open_chat(page, _row(page))
 
 
 @pytest.mark.iphone
@@ -369,7 +376,7 @@ def _assert_step_group_folds_and_items(authed_page: Page) -> None:
     wait_for_hub_probe(authed_page)
     eye = _menu_item(authed_page, "Hide steps: tool calls and system entries")
     expect(menu.locator(".row-menu-label")).to_have_text(
-        ["Rename", "Copy link", "Download snapshot", "Changed files", "Show repo diff", "Background tasks", "Links", "Read aloud", "Summarize & read", "Hide steps", "Hide automatic", "Load new", "Reload", "Compact", "Stop and kill"]
+        ["Rename", "Copy link", "Download snapshot", "Changed files", "Show repo diff", "Background tasks", "Links", "Read aloud", "Summarize & read", "Hide steps", "Hide automatic", "Compact", "Stop", "Stop and kill"]
     )
     eye.click()
     expect(menu).to_be_hidden()
@@ -510,10 +517,10 @@ def test_unavailable_reasons_are_distinct_sentences(authed_page: Page, base_url:
     expect(state).to_have_text("No transcript found for this session")
     expect(authed_page.locator("#transcriptOlder")).to_be_hidden()
 
-    # Same pane, a read failure after ⋮ → Reload: a different sentence, never
+    # Same pane, a read failure on a fresh open: a different sentence, never
     # "nothing".
     unavailable["reason"] = "read_failed"
-    _menu_item(authed_page, "Reload transcript").click()
+    _reopen_chat(authed_page)
     expect(state).to_have_text("Couldn’t read the transcript")
 
     # The third outcome state exists only where it is true: a harness that
@@ -521,7 +528,7 @@ def test_unavailable_reasons_are_distinct_sentences(authed_page: Page, base_url:
     # no caveat line cluttering every card.
     unavailable.clear()
     unavailable.update(_outcome_page(tool_errors="reported", failed=False))
-    _menu_item(authed_page, "Reload transcript").click()
+    _reopen_chat(authed_page)
     group = authed_page.locator("#transcriptList .tr-step")
     expect(group).to_be_visible()
     group.locator("summary.tr-step-line").click()
@@ -702,7 +709,7 @@ def test_quote_fence_and_turn_copies_put_clean_text_on_the_clipboard(
     _assert_blockquote_copies_clean_text(authed_page)
 
     pages[None] = _reply_page(_assistant(fence_reply))
-    _menu_item(authed_page, "Reload transcript").click()
+    _reopen_chat(authed_page)
     _assert_fence_copies_the_listing(authed_page)
 
     pages[None] = _reply_page(
@@ -710,7 +717,7 @@ def test_quote_fence_and_turn_copies_put_clean_text_on_the_clipboard(
          "text": "short prompt", "truncated": False, "sidechain": False},
         _assistant(_CAPPED_REPLY, offset=4096, truncated=True),
     )
-    _menu_item(authed_page, "Reload transcript").click()
+    _reopen_chat(authed_page)
     _assert_turn_copies_and_a_truncated_reply_upgrades(authed_page)
 
 
@@ -794,7 +801,7 @@ def _assert_long_run_and_thumbnail_fit(authed_page: Page, pages: dict) -> None:
     # duration trail it whole, inside the line, at phone width.
     authed_page.set_viewport_size({"width": 390, "height": 844})
     pages[None] = _long_run_page()
-    _menu_item(authed_page, "Reload transcript").click()
+    _reopen_chat(authed_page)
     long_group = authed_page.locator("#transcriptList .tr-step")
     expect(long_group.locator(".tr-step-label")).to_contain_text("stage-orchestrator-pipeline.js")
     expect(long_group.locator(".tr-step-delta")).to_be_visible()
@@ -912,7 +919,7 @@ def _assert_unreported_outcome_says_so(page: Page, pages: dict) -> None:
     quiet as it was before.
     """
     pages[None] = _outcome_page(tool_errors="none", failed=False)
-    _menu_item(page, "Reload transcript").click()
+    _reopen_chat(page)
     group = page.locator("#transcriptList .tr-step")
     # …and the closed header is unchanged from a `reported` flavour: the
     # one step in plain words (#1532).
