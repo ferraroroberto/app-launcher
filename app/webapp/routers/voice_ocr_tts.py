@@ -108,6 +108,7 @@ async def transcribe_events(vid: str, request: Request) -> StreamingResponse:
             # so a read deadline would cut a live stream.
             # security-exempt: voice-transcriber serves a self-signed cert with no CA to check it against, as in src/clients/voice.py
             async with httpx.AsyncClient(verify=False, timeout=None) as client:  # noqa: S113
+                # security-exempt: url is the owner's voice_transcriber_url setting plus a session id the transcriber minted, never a request-supplied host
                 async with client.stream("GET", url) as upstream:
                     if upstream.status_code >= 400:
                         yield (
@@ -294,6 +295,7 @@ async def tts_speak(request: Request) -> StreamingResponse:
     # The speech stream's length follows the text, so a read deadline would cut
     # a long reply short.
     client = httpx.AsyncClient(timeout=None)  # noqa: S113
+    # security-exempt: upstream_url is the owner's local-llm-hub address from hub_url.endpoint (config or the Settings switch), never a request value
     stream_cm = client.stream(
         "POST", upstream_url, json=payload, headers=llm_client.client_headers("tts-speak")
     )

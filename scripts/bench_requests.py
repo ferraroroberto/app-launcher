@@ -64,6 +64,7 @@ def summarise(samples: List[Sample]) -> Dict[str, Any]:
 
 def _timed(client: httpx.Client, method: str, path: str, **kwargs: Any) -> Tuple[httpx.Response, Sample]:
     start = time.perf_counter()
+    # security-exempt: the client's base_url is this launcher's own webapp, named by the operator on the command line; path is a fixed endpoint list
     resp = client.request(method, path, **kwargs)
     elapsed_ms = (time.perf_counter() - start) * 1000
     resp.raise_for_status()

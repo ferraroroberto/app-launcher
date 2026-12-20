@@ -771,6 +771,7 @@ def _probe_health_sync(tunnel_url: str) -> str:
     """Blocking GET ``<origin>/healthz`` → ``"up"`` | ``"down"``."""
     base = tunnel_url.split("?", 1)[0].rstrip("/")
     try:
+        # security-exempt: tunnel_url is the owner's own apps.json entry for a sibling (loopback or tailnet, which safe_outbound would refuse as non-public), never a request value
         resp = _health_session.get(f"{base}/healthz", timeout=3)
         return "up" if resp.status_code == 200 else "down"
     except requests.RequestException:

@@ -4,13 +4,17 @@ fatal. Every URL and title is synthetic; no test reaches a network or ``gh``.
 
 from __future__ import annotations
 
+import http.server
+import logging
 import threading
 import time
 from typing import Any, Dict, List
 
 import pytest
 
+from src.safe_outbound import Response
 from src.session_view import link_titles as lt
+from tests.security._security_contract import redirecting_server
 
 
 @pytest.fixture(autouse=True)
@@ -115,41 +119,75 @@ def test_lookups_per_request_are_capped(monkeypatch):
     assert len(calls) == 3
 
 
-class _Resp:
-    def __init__(self, body: bytes, status: int = 200, ctype: str = "text/html"):
-        self._body = body
-        self.status_code = status
-        self.headers = {"content-type": ctype}
-        self.encoding = "utf-8"
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *exc):
-        return False
-
-    def iter_content(self, _n):
-        yield self._body
+def _resp(body: bytes, status: int = 200, ctype: str = "text/html; charset=utf-8") -> Response:
+    return Response(status, {"content-type": ctype}, body, "https://example.org/")
 
 
 @pytest.mark.parametrize("resp, expected", [
-    (_Resp(b"<html><head><title>\n  Report &amp; Plan \n</title></head>"), "Report & Plan"),
-    (_Resp(b"<title>Claude</title>"), None),
-    (_Resp(b"no title here"), None),
-    (_Resp(b"<title>Gone</title>", status=404), None),
-    (_Resp(b"<title>Data</title>", ctype="application/json"), None),
+    (_resp(b"<html><head><title>\n  Report &amp; Plan \n</title></head>"), "Report & Plan"),
+    (_resp(b"<title>Claude</title>"), None),
+    (_resp(b"no title here"), None),
+    (_resp(b"<title>Gone</title>", status=404), None),
+    (_resp(b"<title>Data</title>", ctype="application/json"), None),
+    (_resp(b"<title>Odd</title>", ctype="text/html; charset=no-such-codec"), "Odd"),
 ])
 def test_page_title_reads_a_title_and_refuses_the_rest(monkeypatch, resp, expected):
-    monkeypatch.setattr(lt, "pooled_request", lambda *a, **k: resp)
+    monkeypatch.setattr(lt, "fetch", lambda *a, **k: resp)
     assert lt.page_title("https://example.org/") == expected
 
 
 def test_page_title_gives_up_quietly_on_a_network_error(monkeypatch):
     def refuse(*a, **k):
-        raise lt.requests.ConnectionError("refused")
+        raise ConnectionRefusedError("refused")
 
-    monkeypatch.setattr(lt, "pooled_request", refuse)
+    monkeypatch.setattr(lt, "fetch", refuse)
     assert lt.page_title("http://localhost:9/") is None
+
+
+def test_page_title_reads_a_local_dev_server():
+    class Page(http.server.BaseHTTPRequestHandler):
+        def do_GET(self):  # noqa: N802 - the stdlib handler's method name
+            body = b"<title>Dev Preview</title>"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/html")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, format, *args):  # noqa: A002 - the stdlib signature
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        assert lt.page_title("http://127.0.0.1:%d/" % server.server_address[1]) == "Dev Preview"
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+
+
+@pytest.mark.parametrize("target, reason", [
+    ("http://169.254.169.254/latest/meta-data/", "metadata_address"),
+    ("http://192.168.1.1/", "private_address"),
+])
+def test_page_title_refuses_a_redirect_to_a_private_address(caplog, target, reason):
+    with redirecting_server(target) as url, caplog.at_level(logging.INFO, logger=lt.logger.name):
+        assert lt.page_title(url) is None
+    assert "link title not fetched (%s)" % reason in caplog.text
+
+
+@pytest.mark.parametrize("url, reason", [
+    ("http://169.254.169.254/latest/meta-data/", "metadata_address"),
+    ("http://192.168.1.1/admin", "private_address"),
+    ("http://[::ffff:10.0.0.1]/", "private_address"),
+    ("ftp://example.org/", "bad_scheme"),
+])
+def test_page_title_refuses_a_session_named_internal_address(caplog, url, reason):
+    with caplog.at_level(logging.INFO, logger=lt.logger.name):
+        assert lt.page_title(url) is None
+    assert "link title not fetched (%s)" % reason in caplog.text
 
 
 def test_github_title_asks_gh_for_the_item_and_survives_its_failure(monkeypatch):
@@ -167,6 +205,6 @@ def test_github_title_asks_gh_for_the_item_and_survives_its_failure(monkeypatch)
 
 
 def test_the_artifact_hosting_shells_generic_title_is_not_a_title(monkeypatch):
-    resp = _Resp(b"<title>Claude Artifact</title>")
-    monkeypatch.setattr(lt, "pooled_request", lambda *a, **k: resp)
+    resp = _resp(b"<title>Claude Artifact</title>")
+    monkeypatch.setattr(lt, "fetch", lambda *a, **k: resp)
     assert lt.page_title("https://claude.ai/artifact/AbCdEfGh") is None

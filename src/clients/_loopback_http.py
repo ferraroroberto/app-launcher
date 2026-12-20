@@ -72,8 +72,10 @@ def pooled_request(
     error on the next poll.
     """
     try:
+        # security-exempt: callers name a same-host sibling app from the owner's config; a URL that comes from a request, a page or a transcript goes through src.safe_outbound instead
         return SESSION.request(method, url, timeout=timeout, verify=verify, **kwargs)
     except requests.exceptions.ConnectionError:
+        # security-exempt: the retry of the call above, same owner-configured sibling URL
         return SESSION.request(method, url, timeout=timeout, verify=verify, **kwargs)
 
 
@@ -128,6 +130,7 @@ def request(
     ``headers``, ...) flow straight to ``requests.request``.
     """
     try:
+        # security-exempt: the url is a sibling app's address from the owner's config, passed in by that app's client module, never a request value
         resp = pooled_request(method, url, timeout=timeout, verify=verify, **kwargs)
     except requests.exceptions.ReadTimeout as exc:
         if read_timeout_status is None:

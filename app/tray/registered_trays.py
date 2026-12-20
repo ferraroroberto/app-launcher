@@ -134,6 +134,8 @@ def _fetch_ok(url: str) -> tuple[Optional[Any], str]:
     """``(body, "")`` for a 200 (``body`` is the parsed JSON, or ``True`` when it
     is not JSON), ``(None, reason)`` for anything else."""
     try:
+        # security-exempt: the url is built from 127.0.0.1 and a registered tray's own port in probe_tray, never a request value; the tray serves a self-signed cert
+        # probe-fake-exempt: this change only adds a review comment; the probe reads and returns the same values
         resp = pooled_request("GET", url, timeout=_PROBE_TIMEOUT_S, verify=False)
     except requests.RequestException as exc:
         return None, type(exc).__name__

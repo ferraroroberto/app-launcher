@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import pytest
 
+from src.safe_outbound import Response
+from src.voice_connector import access
 from tests import _access_tokens as fake
+from tests.security._security_contract import redirecting_server
 
 
 @pytest.fixture(scope="module")
@@ -107,3 +110,31 @@ def test_refusals_carry_distinct_messages(key, source):
     missing = check.verify(None)
     bad = check.verify(fake.sign(key, email="someone@example.test"))
     assert missing.message != bad.message
+
+
+class TestKeySetFetch:
+    """The key set is a setting-named URL, so it goes through safe_outbound."""
+
+    def test_a_key_set_on_a_private_address_is_refused(self):
+        for url in ("http://192.168.1.1/certs", "http://169.254.169.254/certs", "http://127.0.0.1:1/certs"):
+            with pytest.raises(access.KeySetUnavailable, match="refused"):
+                access.fetch_key_set(url)
+
+    def test_a_redirect_to_the_metadata_address_is_refused(self, monkeypatch):
+        # The first hop is this test's loopback server, so loopback is allowed for it alone.
+        real_fetch = access.fetch
+        monkeypatch.setattr(access, "fetch", lambda url, **kw: real_fetch(url, allow_loopback=True, **kw))
+        with redirecting_server("http://169.254.169.254/latest/meta-data/") as url:
+            with pytest.raises(access.KeySetUnavailable, match=r"refused \(metadata_address\)"):
+                access.fetch_key_set(url)
+
+    def test_a_key_set_is_read_as_json(self, monkeypatch):
+        body = b'{"keys": []}'
+        monkeypatch.setattr(access, "fetch", lambda url, **kw: Response(200, {}, body, url))
+        assert access.fetch_key_set("https://team.example/certs") == {"keys": []}
+
+    @pytest.mark.parametrize("status, body, message", [(503, b"", "answered 503"), (200, b"<html>", "did not return JSON")])
+    def test_an_unusable_answer_is_a_key_set_failure(self, monkeypatch, status, body, message):
+        monkeypatch.setattr(access, "fetch", lambda url, **kw: Response(status, {}, body, url))
+        with pytest.raises(access.KeySetUnavailable, match=message):
+            access.fetch_key_set("https://team.example/certs")
