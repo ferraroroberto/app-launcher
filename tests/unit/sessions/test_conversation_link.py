@@ -75,8 +75,12 @@ def test_an_unknown_id_or_hint_answers_none_never_an_error(projects, tmp_path):
     assert conversation_link.locate(CID, [], hint="nope") is None
 
 
-def test_an_unreadable_projects_folder_raises(tmp_path, monkeypatch):
+def test_no_projects_folder_is_no_conversation_but_an_unreadable_one_raises(tmp_path, monkeypatch):
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path / "missing")
+    assert conversation_link.locate(CID, []) is None
+    not_a_folder = tmp_path / "file"
+    not_a_folder.write_text("", encoding="utf-8")
+    monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", not_a_folder)
     with pytest.raises(OSError):
         conversation_link.locate(CID, [])
 

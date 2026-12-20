@@ -70,16 +70,20 @@ def _in_folders(folders: Iterable[Path], name: str) -> Optional[Path]:
 def find_transcript(conversation_id: str, hint_dir: str = "") -> Optional[Path]:
     """``<projects>/<folder>/<id>.jsonl``, the hinted project's folders first.
 
-    Raises :class:`OSError` when the projects folder cannot be listed: that is
-    not the same answer as "no such conversation".
+    ``None`` too when there is no projects folder at all (Claude Code has never
+    run here). Raises :class:`OSError` when the folder exists but cannot be
+    listed: that is not the same answer as "no such conversation".
     """
     name = f"{conversation_id}.jsonl"
     if hint_dir:
         found = _in_folders(claude_project_folders_all_spellings(hint_dir) or [], name)
         if found is not None:
             return found
-    folders = [c for c in transcript_locate._CLAUDE_PROJECTS_DIR.iterdir() if c.is_dir()]
-    return _in_folders(folders, name)
+    try:
+        children = list(transcript_locate._CLAUDE_PROJECTS_DIR.iterdir())
+    except FileNotFoundError:
+        return None
+    return _in_folders([c for c in children if c.is_dir()], name)
 
 
 def _folder_slug(project_dir: str) -> str:
