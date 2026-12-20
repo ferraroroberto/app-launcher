@@ -116,3 +116,7 @@ a.chief-answer-ref::before {
 .answer-job[data-delivery="unconfirmed"] .answer-job-status { color: var(--attention-text); }
 .answer-job[data-delivery="failed"] .answer-job-status { color: var(--danger-text); }
 .answer-job-action { flex: none; }
+/* A block's Remove question (question-dismiss.js): the outlined destructive
+   recipe at its own width, closing the block, so it never reads as the
+   sheet's one full-width primary action. */
+.chief-answers-list .chief-answer-remove { width: auto; align-self: flex-start; margin-top: 8px; }

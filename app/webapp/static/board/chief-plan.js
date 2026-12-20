@@ -10,13 +10,15 @@ import { chip } from '../glance.js';
 import { actionRow } from '../action-rows.js';
 import { openChiefAnswers, openOwnerAnswers, syncChiefAnswers } from './board-answers.js';
 import { agoText, newestDateFirst, plural, shortDate } from '../shared/format.js';
-import { answeredKeys, itemKey } from './chief-keys.js';
+import { answeredKeys, isRemoving, itemKey, removingIds } from './chief-keys.js';
+import { canRemove, removeQuestion } from './question-dismiss.js';
 import { boardRepoFilter, isChiefCard, matchesRepoFilter } from './board-dispatch.js';
 import { DESKTOP_BOARD, renderBoard, setLaneException } from '../board.js';
 import { clearMergedButton, mergedCount } from './plan-prune.js';
 import { allJobs, jobRows, shownJobs } from './answer-jobs.js';
 import { CLOSED, NOT_LOADED, bucketIndex, bucketName, groupPlanRows } from './plan-buckets.js';
 import { openPlanNoteSheet } from './plan-note-sheet.js';
+import { usage } from '../usage.js';
 
 // The fleet chief records its lanes, its queue and what waits on Roberto in a
 // plan file (format v1, fleet-config's `chief_ops.py plan`); the server reads
@@ -344,7 +346,7 @@ export function chevron(glyph, onTap) {
 function pendingQuestions(plan, answered, filter) {
   if (plan.state !== 'ok') return 0;
   return (plan.waiting_on_roberto || []).filter(function (w, i) {
-    return planRowShown(w, filter) && answered.indexOf(itemKey(w, i)) === -1;
+    return planRowShown(w, filter) && answered.indexOf(itemKey(w, i)) === -1 && !isRemoving(w);
   }).length;
 }
 
@@ -352,7 +354,8 @@ function pendingQuestions(plan, answered, filter) {
 // question), its ref and date on the meta line under it, so a long title never
 // squeezes the issue number out of the ref; a tap opens the answer sheet on
 // it. One already answered says so and does nothing on tap: the sheet skips
-// it.
+// it. An open one with the chief's id swipes either way to Remove (the
+// sheet's Remove question is the route for a mouse and assistive tech).
 function questionRow(plan, run, open, i, answered) {
   const w = plan.waiting_on_roberto[i];
   const sent = answered.indexOf(itemKey(w, i)) !== -1;
@@ -368,7 +371,21 @@ function questionRow(plan, run, open, i, answered) {
     onMain: openSheet,
     inert: sent,
     trailing: sent ? null : chevron('chevron-right', openSheet),
+    swipe: !sent && canRemove(w) ? removeSwipe(plan, w) : null,
   }).li;
+}
+
+// Both sides remove: the question is moot whichever way the thumb goes, and
+// the Undo toast covers a slip. A swipe has no click, so it counts itself.
+function removeSwipe(plan, w) {
+  const side = {
+    label: 'Remove', glyph: 'trash-2', tone: 'neutral',
+    onCommit: function () {
+      usage.track('board.question-swipe-remove');
+      removeQuestion(plan, w);
+    },
+  };
+  return { leading: side, trailing: side };
 }
 
 // The owner-check sheet from an owner-check row or its group's button
@@ -414,7 +431,7 @@ export function renderChiefPlan(body, liveRead) {
     ? bucketIndex(backlog) : null;
   const sent = shownJobs(allJobs(body && body.answer_jobs));
   // Rebuilt only when what it shows changes, not on every 5 s poll.
-  const sig = JSON.stringify([plan, run, age, answered, filter, index, sent]);
+  const sig = JSON.stringify([plan, run, age, answered, filter, index, sent, removingIds()]);
   if (host.dataset.sig === sig) return;
   host.dataset.sig = sig;
   host.dataset.state = plan.state;
@@ -435,12 +452,13 @@ export function renderChiefPlan(body, liveRead) {
     const waiting = plan.waiting_on_roberto || [];
     // Positions, not items: an answer's key is its place in the whole list.
     const shown = [];
-    waiting.forEach(function (w, i) { if (planRowShown(w, filter)) shown.push(i); });
+    // A question this page is removing is gone already, Undo aside.
+    waiting.forEach(function (w, i) { if (planRowShown(w, filter) && !isRemoving(w)) shown.push(i); });
     // Newest asked first, an undated one last; the plan order breaks a tie.
     shown.sort(function (a, b) {
       return newestDateFirst(waiting[a].asked_at, waiting[b].asked_at) || a - b;
     });
-    const hidden = waiting.length - shown.length;
+    const hidden = waiting.filter(function (w) { return !isRemoving(w); }).length - shown.length;
     if (shown.length) {
       // Answered from any device: not counted, not asked again.
       const open = shown.filter(function (i) {

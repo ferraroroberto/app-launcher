@@ -70,7 +70,7 @@ from app.webapp.chief_fallback import managed_sids
 from app.webapp.hot_poll import FRESH_DEADLINE_S, BuildSteps, hot_poll, session_poll
 from app.webapp.quota_cache import rate_limits_cache, read_quota_lines
 from app.webapp.route_pools import BOARD_FILES, OUTBOUND, SESSION_HOST, run_on
-from app.webapp.routers import board_chief, board_lane, board_owner, board_playbooks
+from app.webapp.routers import board_chief, board_lane, board_owner, board_playbooks, board_questions
 from app.webapp.routers._helpers import (
     attach_provider_web_urls,
     audit_session_start_and_maybe_mirror,
@@ -125,6 +125,7 @@ router.include_router(board_chief.router)
 router.include_router(board_owner.router)
 router.include_router(board_playbooks.router)
 router.include_router(board_lane.router)
+router.include_router(board_questions.router)
 
 _quota_refresh_gate = quota_usage.RefreshGate()
 _quota_refresh_task: asyncio.Task[str] | None = None
