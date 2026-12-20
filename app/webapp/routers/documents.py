@@ -5,7 +5,7 @@
                                 documents, by id (Tailscale + passkey)
 
 The browser never sends a path: it names an ``id`` from the ``documents``
-allowlist in the webapp config, and ``src.documents`` turns that into a file
+allowlist in the webapp config (plus the built-ins in ``src.documents``, which are read but never listed), and ``src.documents`` turns that into a file
 under one repo's primary checkout. The list carries titles and times only and
 stays token-gated like the Life OS skills list; the text itself is gated like
 the Life OS file reader (see ``src/middleware/routes.py``).
@@ -17,6 +17,7 @@ import logging
 from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import JSONResponse
 
 from app.webapp.route_pools import MISC_FILES, run_on
 from app.webapp.routers._helpers import audit_off_loop, client_ip
@@ -36,6 +37,9 @@ _STATUS_BY_KIND = {
 }
 
 
+UNLISTED_DETAIL = "This PC's settings don't list this document."
+
+
 @router.get("/api/documents")
 async def list_documents(request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
@@ -47,10 +51,11 @@ async def list_documents(request: Request) -> Dict[str, Any]:
 @router.get("/api/documents/{doc_id}")
 async def get_document(doc_id: str, request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
-    allowed = documents.parse_documents(cfg.documents)
+    allowed = documents.merged_documents(cfg.documents)
     doc = documents.find_document(allowed, doc_id)
     if doc is None:
-        raise HTTPException(status_code=404, detail="no such document")
+        # `kind` lets the page drop Retry: a retry cannot add an id to the config.
+        return JSONResponse(status_code=404, content={"detail": UNLISTED_DETAIL, "kind": "unlisted"})
     try:
         body = await run_on(MISC_FILES, documents.read_document, cfg.projects_dir, doc, allowed)
     except documents.DocumentError as exc:

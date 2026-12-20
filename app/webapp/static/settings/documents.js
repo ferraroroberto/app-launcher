@@ -218,6 +218,11 @@ async function loadDocument(id, top) {
     body = await terminalJsonApi('/api/documents/' + encodeURIComponent(id));
   } catch (exc) {
     if (mine !== openSeq) return;
+    // An id this PC's settings don't list stays unlisted on a retry, so it gets none.
+    if (exc && exc.body && exc.body.kind === 'unlisted') {
+      showState(exc.message, false);
+      return;
+    }
     showState("Couldn't read this document: " + (exc.message || exc), true);
     return;
   }

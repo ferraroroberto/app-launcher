@@ -289,6 +289,17 @@ def _assert_the_chief_sheet_opens_the_directive_and_copies_the_raw_file(page: Pa
     expect(copy).to_be_hidden()
 
 
+def _assert_an_unlisted_id_names_the_cause_and_offers_no_retry(page: Page) -> None:
+    page.unroute_all()
+    page.route(re.compile(r".*/api/documents/[^/]+$"), lambda r: _json(
+        r, 404, {"detail": "This PC's settings don't list this document.", "kind": "unlisted"}))
+    page.locator("#chiefSheet [data-open-document='chief-prompt']").click()
+    expect(page.locator("#documentStateMessage")).to_have_text("This PC's settings don't list this document.")
+    expect(page.locator("#documentRetry")).to_be_hidden()
+    page.locator("#documentSheet [data-sheet-back]").click()
+    expect(page.locator("#chiefSheet")).to_be_visible()
+
+
 def _assert_the_chief_prompt_follows_a_link_and_back_returns(page: Page) -> None:
     docs = {
         "chief-prompt": "# Prompt\n\n[notes](notes.md) and [gone](gone.md)\n"
@@ -334,7 +345,8 @@ def test_documents_list_states_a_failed_read_github_and_the_chief_directive(
     """One page through the group's other states, each step leaving the next
     one's start: no documents hides the group and an unread list says so with
     Retry; a document that cannot be read says why and Retry works; Open on
-    GitHub opens the page and hides without a remote; the list groups by
+    GitHub opens the page and hides without a remote; an id the config does not
+    list names the cause with no Retry; the list groups by
     section with the Chief folded; and the Chief sheet
     opens the Grok Bot directive and copies the raw file."""
     page = authed_page
@@ -353,6 +365,7 @@ def test_documents_list_states_a_failed_read_github_and_the_chief_directive(
     page.locator("#documentSheet [data-sheet-back]").click()
     expect(page.locator("#documentSheet")).to_be_hidden()
     _assert_the_chief_sheet_opens_the_directive_and_copies_the_raw_file(page)
+    _assert_an_unlisted_id_names_the_cause_and_offers_no_retry(page)
 
 
 @pytest.mark.iphone

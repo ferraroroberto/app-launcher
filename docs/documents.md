@@ -11,13 +11,14 @@ Settings › **Documents** lists the fleet's sources of truth (the fleet guide, 
 - Settings › Chief also has a **Chief prompt** row, under How the chief works, which opens `chief-prompt` (the chief skill's `SKILL.md`) the same way. The notes that file loads on demand are listed documents of their own (`chief-*`).
 - **A link to another listed document** is tappable and opens it in this sheet. Back (and Escape) returns to the document it was followed from, at the same reading position, and only then leaves the sheet; ✕ and Done close it at once. A relative link, heading anchor or drive path that is not on the list shows only its label, as plain text; an `http(s)://` link stays live, a `file:` link shows its label as a code chip, and any other address (`mailto:`) stays as written.
 - **Copy Markdown** (beside Open on GitHub, shown once the text has loaded) puts the document's raw file text on the clipboard, byte for byte as the file reads, not the rendered page.
-- Settings › Chief has a **Grok Bot directive** row whose Open button shows the `grok-bot-skill-pack` document in this same sheet, stacked on the Chief sheet so Back returns there. The owner reads the directive's updated time and copies the Markdown into Grok Bot when it is newer than the pasted copy. Any control carrying `data-open-document="<id>"` opens that document the same way; an id missing from the configured list shows "no such document" with Retry.
+- Settings › Chief has a **Grok Bot directive** row whose Open button shows the `grok-bot-skill-pack` document in this same sheet, stacked on the Chief sheet so Back returns there. The owner reads the directive's updated time and copies the Markdown into Grok Bot when it is newer than the pasted copy. Any control carrying `data-open-document="<id>"` opens that document the same way; an id that neither the configured list nor the built-ins carry shows "This PC's settings don't list this document." with no Retry, since a retry cannot add it.
+- **Built-in documents.** `chief-prompt` and `grok-bot-skill-pack`, the ids the Chief sheet's buttons open, are defaults in `src/documents/` merged under the configured list, so a config written before a button existed still serves it. A configured row with the same id replaces the built-in; the built-ins are read by id only and never added to the list, so Settings shows exactly the configured rows.
 - No document configured: the group is hidden. The list cannot be read: one muted row with Retry, never an empty group.
 - A document that cannot be read says why in the sheet ("file not found", the size limit, "Passkey unlock required") with Retry.
 
 ## Configuration
 
-`documents` in `config/webapp_config.json` (gitignored; `config/webapp_config.sample.json` has the first entries, including `grok-bot-skill-pack` and `chief-prompt` for the Chief sheet's two rows and the chief's on-demand notes; the live file needs each entry added by hand):
+`documents` in `config/webapp_config.json` (gitignored; `config/webapp_config.sample.json` has the first entries, including the chief's on-demand notes; the live file needs each entry added by hand, except the two built-ins above):
 
 ```json
 "documents": [
@@ -60,7 +61,7 @@ The browser never sends a path. `GET /api/documents` returns `{documents: [{id, 
 - **Entry validation.** `repo` is one bare folder name (no separator, no leading dot, not a `-wt-N` worktree, so a worktree is never read); `path` has no `..`, `.`, empty segment, drive letter, leading slash or backslash.
 - **The jail.** The repo folder and the file are resolved with symlinks and junctions followed. The repo folder must sit directly under the fleet root and the file inside the repo folder, so a link pointing out is refused.
 
-A read can fail four distinct ways: no such id (`404 no such document`), file missing (`404 file not found`), outside the jail (`403`), over 512 KB (`413`, never truncated).
+A read can fail four distinct ways: an id on neither list (`404`, body `{detail, kind: "unlisted"}`, the `kind` being what drops Retry), file missing (`404 file not found`), outside the jail (`403`), over 512 KB (`413`, never truncated).
 
 The text is gated like the Life OS file reader: Tailscale-only, refused over the public tunnel, passkey-required. The list carries titles and times only, stays on the bearer token and so draws without a passkey prompt. "Last changed" is the file's modification time, a plain `stat` with no `git` spawn.
 
