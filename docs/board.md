@@ -221,7 +221,7 @@ The card reads the prompt through `GET /api/claude-code/sessions/{sid}/permissio
 
 | Fact | Finding |
 |---|---|
-| Shape | A solid `─` rule, the title (`Bash command`, `Edit file`, …) and the body (the command in a dashed box, its description, any warning), then the question, the numbered options with `❯` on the highlighted one, and an `Esc to cancel` footer. |
+| Shape | A solid `─` rule, the title (`Bash command`, `Edit file`, …) and the body (the command in a dashed box, its description, any warning), then the question, the numbered options with `❯` on the highlighted one, and a footer holding the cancel hint (`Esc to cancel` first, or `tab to amend · … · esc to cancel` in 2.1.353, read in any letter case). |
 | Question | `Do you want to proceed?`, `Do you want to make this edit to <file>?`, `Do you want to create <file>?`. |
 | Options | `1. Yes`, an optional `2. Yes, and don't ask again …` / `Yes, allow all edits during this session`, then `No` (`No, and tell Claude what to do differently (esc)` on earlier versions). |
 | Keys | The digit of `Yes` approves at once and the digit of `No` denies at once, with no Enter; a digit past the last option only moves the highlight. |
