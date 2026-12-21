@@ -39,8 +39,8 @@ from app.tray.self_heal import RestartBudget, SelfHealer, should_heal_webapp
 from app.tray.single_instance import SingleInstance
 from app.tray.voice_connector import VoiceConnectorProcess
 from app.tray.watchdog import (
-    BreadcrumbLog,
     DEFAULT_FAILURES_TO_ALERT,
+    BreadcrumbLog,
     HealthWatchdog,
     RespawnGuard,
     RespawnOutcome,
