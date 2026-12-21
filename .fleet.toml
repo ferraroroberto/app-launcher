@@ -1955,3 +1955,17 @@ enabled = true
 enabled  = true
 baseline = ".ratchets/security.json"
 tools    = ["ruff", "semgrep", "pip-audit"]
+
+# ---------------------------------------------------------------------------
+# fleet-ratchets update bot (project-scaffolding docs/ratchets-package.md, "Update bot").
+# A daily local job opens a pull request here when a newer ratchets-v release is tagged,
+# with the changelog entry and the gate result in its body. auto_merge is the owner's
+# switch: off, every bump waits for a person; on, a passing patch or minor merges itself.
+# A major never merges itself.
+[ratchets_update]
+enabled    = true
+auto_merge = false
+forge      = "github"
+remote     = "origin"
+base       = "main"
+gate       = ["{python}", "-m", "fleet_ratchets.run_ratchets"]
