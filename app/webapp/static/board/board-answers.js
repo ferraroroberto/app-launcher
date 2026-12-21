@@ -317,6 +317,7 @@ function renderItem(item, index) {
     ariaLabel: (options.length ? 'Other answer to: ' : 'Answer to: ') + (question || 'the question'),
     files: itemFiles(draft, 'question ' + (index + 1)),
     mic: otherMics.hook(),
+    trailing: canRemove(item) ? removeButton(item, index) : null,
     onInput: function (field) {
       draft.other = field.value;
       // Single-select: typing is the answer, so it drops a pick.
@@ -359,7 +360,6 @@ function renderItem(item, index) {
   block.appendChild(other.row);
   block.appendChild(other.count);
   block.appendChild(other.files.extra);
-  if (canRemove(item)) block.appendChild(removeButton(item, index));
   paint();
   return block;
 }
@@ -367,15 +367,48 @@ function renderItem(item, index) {
 // Remove question: drops a moot question from the chief's plan with no
 // message to the chief (question-dismiss.js). Its block leaves the sheet at
 // once; an Undo, or a removal the webapp refused, brings it back where it was,
-// its draft intact.
+// its draft intact. A trash icon at the right end of the Other row, like the
+// mic and the paperclip; a first tap only arms it (it turns danger and says
+// Confirm delete), a second tap within ARM_MS removes, and a timeout, a tap
+// anywhere else or a re-render of the sheet disarms it.
+const ARM_MS = 4000;
+
 function removeButton(item, index) {
   const btn = document.createElement('button');
   btn.dataset.track = 'board.answer-remove';
   btn.type = 'button';
-  btn.className = 'button-tint danger chief-answer-remove';
-  btn.innerHTML = icon('trash-2') + ' ';
-  btn.appendChild(document.createTextNode('Remove question'));
+  btn.className = 'icon-button danger tr-ask-remove chief-answer-remove';
+  btn.title = 'Remove question';
+  btn.setAttribute('aria-label', 'Remove question');
+  btn.innerHTML = icon('trash-2');
+  const tip = el('span', 'tr-ask-remove-tip', 'Confirm delete');
+  tip.hidden = true;
+  tip.setAttribute('aria-hidden', 'true');
+  btn.appendChild(tip);
+
+  let timer = null;
+  const away = function (e) { if (!btn.contains(e.target)) disarm(); };
+  function disarm() {
+    clearTimeout(timer);
+    timer = null;
+    document.removeEventListener('pointerdown', away, true);
+    btn.classList.remove('is-armed');
+    btn.title = 'Remove question';
+    btn.setAttribute('aria-label', 'Remove question');
+    tip.hidden = true;
+  }
+  function arm() {
+    btn.classList.add('is-armed');
+    btn.title = 'Confirm delete';
+    btn.setAttribute('aria-label', 'Confirm delete');
+    tip.hidden = false;
+    timer = setTimeout(disarm, ARM_MS);
+    document.addEventListener('pointerdown', away, true);
+  }
+
   btn.addEventListener('click', function () {
+    if (!btn.classList.contains('is-armed')) { arm(); return; }
+    disarm();
     const before = sheet.shown.slice();
     const version = sheet.version;
     removeQuestion(sheet.plan, item, {
