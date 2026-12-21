@@ -99,14 +99,9 @@ def _assert_options_card_is_gone_and_toggles_live_on_projects_card(
     """#496 item 2, retargeted by #1435. Formerly
     ``test_home_head.py::test_options_card_is_last_and_toggles_live_on_projects_card``."""
     # The Options card is gone from the Coding tab: its controls moved into
-    # Settings › Launch defaults (#1435), and the tab ends on the Projects card.
+    # Settings › Launch defaults (#1435), and the tab ends on Projects, then Packages.
     expect(page.locator("#codingOptions")).to_have_count(0)
-    last_class = page.evaluate(
-        "document.getElementById('paneClaude').lastElementChild.className"
-    )
-    assert "projects-card" in last_class.split(), (
-        f"the Code tab must end on the Projects card, got {last_class!r}"
-    )
+    expect(page.locator("#paneClaude > .projects-card + #packageSyncCard:last-child")).to_have_count(1)
 
     # Detached + Resume live on the Projects card — the surface sessions are
     # launched from — in its toolbar since #1132, not its <summary>.

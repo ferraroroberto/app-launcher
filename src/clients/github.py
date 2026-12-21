@@ -55,7 +55,8 @@ _ISSUE_LIMIT = 100
 # every open issue: GitHub's search API serves at most 1000 results, and a
 # fetch that fills it is flagged ``truncated`` rather than read as complete.
 _OPEN_ISSUE_LIMIT = 1000
-_PR_LIMIT = 50
+#: The most open PRs one search returns; a full page may be missing some.
+PR_LIMIT = 50
 
 #: The pause between one search call ending and the next one starting.
 SEARCH_GAP_SECONDS = 1.0
@@ -280,7 +281,7 @@ def search_open_prs(owner: str) -> List[Dict[str, Any]]:
         "--owner", owner,
         "--state", "open",
         "--sort", "updated",
-        "--limit", str(_PR_LIMIT),
+        "--limit", str(PR_LIMIT),
         "--json", _SEARCH_FIELDS + ",isDraft,labels",
     ])
     prs = [_norm_pr(r) for r in rows]

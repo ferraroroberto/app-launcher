@@ -141,3 +141,8 @@ html[data-usage-shows=""] .usage-card { display: none; }
 .channel-row .avatar-glyph { color: var(--accent); }
 .sessions-card #sessionsList:empty + .channel-row { border-top: 0; }
 
+
+/* Packages: a row's pin, auto-merge and bump-PR words wrap rather than truncate, so an
+ * unknown PR keeps its reason readable at phone width; the chips take the line below. */
+#packageSyncList .action-row-meta.has-chips { flex-wrap: wrap; row-gap: 2px; }
+#packageSyncList .action-row-meta.has-chips .action-row-meta-text { flex-basis: 100%; white-space: normal; }

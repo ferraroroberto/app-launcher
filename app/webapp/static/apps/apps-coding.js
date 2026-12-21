@@ -584,7 +584,19 @@ function checkGitNow() {
 
 // The Projects card's controls, wired from apps.js::wireApps so this
 // module owns every listener that reads its own state.
+// The Packages card's module and first read wait for the card's first open.
+function wirePackagesCard() {
+  const card = document.getElementById('packageSyncCard');
+  if (!card) return;
+  card.addEventListener('toggle', function () {
+    import('./package-sync.js')
+      .then(function (m) { m.wirePackageSync(card); })
+      .catch(function (exc) { apiFailToast('Could not load Packages', exc); });
+  }, { once: true });
+}
+
 export function wireCoding() {
+  wirePackagesCard();
   // No projects found: its fix is the Projects folder.
   const claudeEmptyAction = document.getElementById('claudeEmptyAction');
   if (claudeEmptyAction) {

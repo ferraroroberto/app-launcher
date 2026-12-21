@@ -161,4 +161,17 @@
         <p id="gitCheckedFooter" class="group-footer git-checked-footer" hidden></p>
         </div>
       </details>
+
+      <!-- Packages: each repo that pins a fleet package; apps/package-sync.js builds the body on first open. -->
+      <details id="packageSyncCard" data-surface="code.package-sync" class="card card--collapsible action-list">
+        <summary data-track="coding.fold-package-sync" class="collapse-summary">
+          <span class="collapse-main">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-package"></use></svg>
+            <h3 class="collapse-title">Packages</h3>
+            <span id="packageSyncMeta" class="collapse-count" hidden></span>
+          </span>
+          <span class="collapse-chevron" aria-hidden="true">›</span>
+        </summary>
+        <div id="packageSyncBody" class="collapse-body"></div>
+      </details>
     </section>
