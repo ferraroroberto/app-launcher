@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import pytest
+from fleet_ratchets.security_contract import redirecting_server
 
 from src.safe_outbound import Response
 from src.voice_connector import access
 from tests import _access_tokens as fake
-from tests.security._security_contract import redirecting_server
 
 
 @pytest.fixture(scope="module")

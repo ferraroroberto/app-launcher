@@ -53,35 +53,6 @@ _VENDORED_VERBATIM_EXEMPT = {
         "The scaffold's e2e classifier (#955), hash-verified by fleet-config's "
         "e2e_route.py bootstrap; it spawns git with creationflags=_NO_WINDOW."
     ),
-    "scripts/comment_ratchet.py": (
-        "The scaffold's comment ratchet, vendored byte-for-byte and declared in "
-        ".fleet.toml [vendored]; it spawns git with creationflags=_NO_WINDOW."
-    ),
-    "scripts/static_ratchet.py": (
-        "The scaffold's static ratchet, vendored byte-for-byte and declared in "
-        ".fleet.toml [vendored]; it spawns npx and ruff with a locally derived "
-        "_NO_WINDOW."
-    ),
-    "scripts/docs_ratchet.py": (
-        "The scaffold's docs ratchet, vendored byte-for-byte and declared in "
-        ".fleet.toml [vendored]; it spawns git with creationflags=_NO_WINDOW."
-    ),
-    "scripts/structure_ratchet.py": "The scaffold's structure ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/instruction_ratchet.py": "The scaffold's instruction ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/doc_refs_ratchet.py": "The scaffold's doc references ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/dead_code_ratchet.py": "The scaffold's dead code ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/conventions_ratchet.py": "The scaffold's conventions ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/runtime_write_ratchet.py": "The scaffold's runtime write ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/request_budget_ratchet.py": "The scaffold's request budget ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/windows_only_ratchet.py": "The scaffold's windows-only ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/probe_fake_ratchet.py": "The scaffold's probe fake ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/glossary_ratchet.py": "The scaffold's glossary ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/security_ratchet.py": "The scaffold's security ratchet, vendored byte-for-byte; scanner spawns use a local _NO_WINDOW.",
-    "scripts/design_lint_ratchet.py": "The scaffold's design lint ratchet, vendored byte-for-byte; its spawns use a local _NO_WINDOW.",
-    "scripts/usage_track_ratchet.py": "The scaffold's usage track ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/ux_surface_ratchet.py": "The scaffold's UX surface ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/personal_data_ratchet.py": "The scaffold's personal-data ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
-    "scripts/port_host_ratchet.py": "The scaffold's port host ratchet, vendored byte-for-byte; git spawn uses a local _NO_WINDOW.",
     "scripts/shot_baseline.py": (
         "The scaffold's screenshot baseline, vendored byte-for-byte and declared in "
         ".fleet.toml [vendored]; it spawns git and pytest with a locally derived _NO_WINDOW."

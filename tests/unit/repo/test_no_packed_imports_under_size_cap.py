@@ -11,7 +11,7 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-from scripts.structure_ratchet import DEFAULT_MAX_FILE_LINES
+from fleet_ratchets.structure_ratchet import DEFAULT_MAX_FILE_LINES
 
 PROJECT_ROOT = Path(__file__).resolve().parents[3]
 
