@@ -57,7 +57,7 @@ function rowItem(row) {
     id: row.id + ':' + row.package,
     title: row.name,
     userTitle: true,
-    meta: [row.pinned + ' → ' + (row.latest || 'unknown'), row.package, autoMergeWords(row), prWords(row.pr),
+    meta: [row.pinned + ' · latest ' + (row.latest || 'unknown'), row.package, autoMergeWords(row), prWords(row.pr),
       row.settings_error].filter(Boolean).join(' · '),
     chips: chips,
     inert: true,

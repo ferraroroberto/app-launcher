@@ -215,6 +215,36 @@ def _shoot_board_journal(page: Page, base_url: str, variant) -> None:
     shot(page, SHOTS_DIR / f"board-journal-{variant.slug}.png")
 
 
+_PACKAGES = {
+    "packages": [{"name": "fleet-ratchets", "latest": "1.2.0", "error": None}],
+    "prs_read_at": STAMP,
+    "repos": [
+        {"id": "alpha-site", "name": "alpha-site", "package": "fleet-ratchets", "pinned": "1.1.0",
+         "latest": "1.2.0", "state": "behind", "part": "minor", "auto_merge": False, "settings_error": None,
+         "pr": {"state": "open", "number": 41, "url": "https://example.invalid/41", "to": "1.2.0"}},
+        {"id": "beta-tools", "name": "beta-tools", "package": "fleet-ratchets", "pinned": "1.2.0",
+         "latest": "1.2.0", "state": "current", "part": "", "auto_merge": True, "settings_error": None,
+         "pr": {"state": "none"}},
+        {"id": "gamma-lab", "name": "gamma-lab", "package": "fleet-ratchets", "pinned": "0.9.0",
+         "latest": "1.2.0", "state": "behind", "part": "major", "auto_merge": False, "settings_error": None,
+         "pr": {"state": "unknown", "why": "no GitHub remote"}},
+    ],
+}
+
+
+def _shoot_packages_card(page: Page, variant) -> None:
+    """The Code tab's Packages card opened: a PR waiting, an up-to-date repo and an unknown PR."""
+    page.route(re.compile(r".*/api/package-sync(\?.*)?$"), _json_route(_PACKAGES))
+    card = page.locator("#packageSyncCard")
+    card.locator("summary").click()
+    expect(card.locator("li.action-row")).to_have_count(3)
+    expect(card.locator("#packageSyncMeta")).to_have_text("2")
+    expect(card.locator("li.action-row").nth(0)).to_contain_text("PR #41")
+    expect(card.locator("li.action-row").nth(2)).to_contain_text("PR unknown: no GitHub remote")
+    card.evaluate("el => el.scrollIntoView()")
+    shot(page, SHOTS_DIR / f"code-packages-{variant.slug}.png")
+
+
 @pytest.mark.parametrize("name", _TABS)
 def test_tab_shots(browser: Browser, base_url: str, name: str) -> None:
     tab, ready = _TABS[name]
@@ -228,6 +258,8 @@ def test_tab_shots(browser: Browser, base_url: str, name: str) -> None:
             shot(page, SHOTS_DIR / f"{name}-{variant.slug}.png")
             if name == "board":
                 _shoot_board_journal(page, base_url, variant)
+            if name == "code":
+                _shoot_packages_card(page, variant)
 
 
 _REPORT_HTML = (
@@ -367,42 +399,6 @@ def test_apps_perf_card_shots(browser: Browser, base_url: str) -> None:
             page.locator(".apps-perf-card summary").click()
             expect(page.locator("#perfMeasured li.perf-row")).to_have_count(2)
             shot(page, SHOTS_DIR / f"apps-perf-{variant.slug}.png")
-
-
-_PACKAGES = {
-    "packages": [{"name": "fleet-ratchets", "latest": "1.2.0", "error": None}],
-    "prs_read_at": STAMP,
-    "repos": [
-        {"id": "alpha-site", "name": "alpha-site", "package": "fleet-ratchets", "pinned": "1.1.0",
-         "latest": "1.2.0", "state": "behind", "part": "minor", "auto_merge": False, "settings_error": None,
-         "pr": {"state": "open", "number": 41, "url": "https://example.invalid/41", "to": "1.2.0"}},
-        {"id": "beta-tools", "name": "beta-tools", "package": "fleet-ratchets", "pinned": "1.2.0",
-         "latest": "1.2.0", "state": "current", "part": "", "auto_merge": True, "settings_error": None,
-         "pr": {"state": "none"}},
-        {"id": "gamma-lab", "name": "gamma-lab", "package": "fleet-ratchets", "pinned": "0.9.0",
-         "latest": "1.2.0", "state": "behind", "part": "major", "auto_merge": False, "settings_error": None,
-         "pr": {"state": "unknown", "why": "no GitHub remote"}},
-    ],
-}
-
-
-def test_packages_card_shots(browser: Browser, base_url: str) -> None:
-    """The Code tab's Packages card opened: a PR waiting, an up-to-date repo and an unknown PR."""
-    for variant in variants():
-        with variant_page(browser, variant) as page:
-            page.add_init_script(f"localStorage.setItem('app-launcher.theme', '{variant.theme}');")
-            _mock_data(page)
-            page.route(re.compile(r".*/api/package-sync(\?.*)?$"), _json_route(_PACKAGES))
-            _goto(page, base_url)
-            page.locator("#tabClaude").click()
-            card = page.locator("#packageSyncCard")
-            card.locator("summary").click()
-            expect(card.locator("li.action-row")).to_have_count(3)
-            expect(card.locator("#packageSyncMeta")).to_have_text("2")
-            expect(card.locator("li.action-row").nth(0)).to_contain_text("PR #41")
-            expect(card.locator("li.action-row").nth(2)).to_contain_text("PR unknown: no GitHub remote")
-            card.evaluate("el => el.scrollIntoView()")
-            shot(page, SHOTS_DIR / f"code-packages-{variant.slug}.png")
 
 
 _CONFIG = {"projects_dir": "C:/stub/projects", "projects_ignore": [], "apps_scan_root": "C:/stub",
