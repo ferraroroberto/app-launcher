@@ -24,6 +24,9 @@ read back from earlier captures)::
 
      Esc to cancel · Tab to amend
 
+(2.1.353 writes it ``tab to amend · ctrl+x r to report unwanted prompt · esc to
+cancel``, in lower case.)
+
 The question also reads "Do you want to make this edit to <file>?" or
 "Do you want to create <file>?". Keys, as probed: the digit of "Yes" approves
 at once and the digit of "No" denies at once, with no Enter. A digit past the
@@ -48,7 +51,10 @@ DENY = "deny"
 ANSWERS = (ALLOW, DENY)
 
 ALLOW_LABEL = "Yes"
-FOOTER_PREFIX = "Esc to cancel"
+# Compared lower-cased: 2.1.353 writes the footer in lower case and puts the
+# cancel hint last (``tab to amend · … · esc to cancel``), where it opened the
+# footer before.
+FOOTER_WORDS = "esc to cancel"
 
 _CURSOR = "❯"  # ❯
 _RULE = "─"  # ─, the prompt's top frame; the command box inside it is dashed
@@ -87,6 +93,22 @@ def _options(lines: List[str], start: int) -> tuple[List[Dict[str, Any]], int]:
             continue
         break
     return options, i
+
+
+def _footer(lines: List[str], start: int) -> str:
+    """The footer under the options, lower-cased: the first non-blank row
+    from ``start`` and the rows right under it, since a narrow terminal wraps
+    it (and can split the cancel hint over two)."""
+    rows = [line.strip() for line in lines[start:]]
+    first = next((i for i, row in enumerate(rows) if row), None)
+    if first is None:
+        return ""
+    kept: List[str] = []
+    for row in rows[first:]:
+        if not row:
+            break
+        kept.append(row)
+    return " ".join(kept).lower()
 
 
 def _block(lines: List[str], question_row: int) -> Optional[List[str]]:
@@ -130,12 +152,12 @@ def parse_permission_prompt(lines: List[str]) -> Optional[Dict[str, Any]]:
     cursor = next(o["n"] for o in raw if o["cursor"])
     allow = next((o for o in options if o["n"] == 1 and o["label"] == ALLOW_LABEL), None)
     deny = next((o for o in options if _is_deny(o["label"])), None)
-    footer = next((line.strip() for line in lines[after:] if line.strip()), "")
+    footer = _footer(lines, after)
     block = _block(lines, q)
     numbered = [o["n"] for o in options] == list(range(1, len(options) + 1))
     recognised = bool(
         numbered and len(options) >= 2 and allow and deny and block
-        and footer.startswith(FOOTER_PREFIX)
+        and FOOTER_WORDS in footer
     )
     title = block[0].strip() if block else ""
     text = "\n".join(block[1:]).strip("\n").rstrip()[:TEXT_CAP] if block else ""

@@ -20,7 +20,8 @@ Codex 0.164.0):
       Enter to set as default · s to use this session only · Esc to cancel
 
   (2.1.337 words that footer ``↑/↓ to navigate · s to use this session only ·
-  Enter to save · Esc to cancel``, and without its first part on a phone width.)
+  Enter to save · Esc to cancel``, and without its first part on a phone width;
+  2.1.353 writes it in lower case and marks the current model ``✓``.)
 
   so the switch types ``/model``, reads the picker off the screen, moves its
   cursor to the picked row and presses ``s`` (:func:`picker_keys`); Enter is
@@ -72,9 +73,13 @@ PICKER_HEADING = "Select model"
 SESSION_ONLY_HINT = "s to use this session only"
 SESSION_ONLY_KEY = "s"
 # How the footer's first line opens, across the versions and widths probed.
-_FOOTER_STARTS = ("Enter to ", "↑/↓ to ", "s to use this ")
+# Lower case: 2.1.353 writes the footer's words in lower case, so a footer is
+# compared lower-cased.
+_FOOTER_STARTS = ("enter to ", "↑/↓ to ", "s to use this ")
 # The footer's closing words: a footer without them is still painting.
-FOOTER_END = "Esc to "
+FOOTER_END = "esc to "
+# The marks on the model in use, in the probed builds (✔ before 2.1.353, ✓ after).
+_CURRENT_MARKS = str.maketrans("", "", "✔✓")
 # Ctrl+U: Claude Code's prompt clears its whole line.
 CLEAR_LINE = chr(21)
 ESCAPE = "\x1b"
@@ -136,7 +141,7 @@ def _picker_rows(lines: List[str]) -> Optional[Tuple[List[Tuple[bool, str]], boo
     rows: List[Tuple[bool, str]] = []
     footer: List[str] = []
     for line in lines[heads[-1] + 1:]:
-        if footer or line.strip().startswith(_FOOTER_STARTS):
+        if footer or line.strip().lower().startswith(_FOOTER_STARTS):
             # A phone-width terminal wraps the footer over several lines.
             if not line.strip():
                 break
@@ -144,8 +149,8 @@ def _picker_rows(lines: List[str]) -> Optional[Tuple[List[Tuple[bool, str]], boo
             continue
         match = _PICK_ROW_RE.match(line)
         if match:
-            rows.append((bool(match.group(1)), match.group(3).replace("✔", "").strip()))
-    text = " ".join(footer)
+            rows.append((bool(match.group(1)), match.group(3).translate(_CURRENT_MARKS).strip()))
+    text = " ".join(footer).lower()
     if FOOTER_END not in text:
         return None
     return rows, SESSION_ONLY_HINT in text

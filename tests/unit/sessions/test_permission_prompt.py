@@ -338,3 +338,37 @@ def test_only_the_owners_own_sessions_keep_the_card(card, managed, keeps):
     owner_sessions.keep_owner_permission_cards(cards, managed)
     assert cards[0]["decision"] == ("permission" if keeps else None)
     assert cards[0]["status"] == "awaiting-decision" and cards[1]["decision"] == "plan"
+
+
+# ----------------------------------------- Claude Code 2.1.353's footer
+# Captured from a throwaway session at 100 columns: lower case, the cancel
+# hint last.
+FOOTER_353 = " tab to amend \u00b7 ctrl+x r to report unwanted prompt \u00b7 esc to cancel"
+OPTIONS_353 = [
+    f" {CUR} 1. Yes",
+    "   2. Yes, and always allow access to",
+    "      the scratch folder from this",
+    "      project",
+    "   3. Yes, and switch to auto mode \u00b7 auto mode handles these prompts for you",
+    "   4. No",
+]
+
+
+@pytest.mark.parametrize("footer", [
+    FOOTER_353,
+    # A phone width wraps the footer over rows; the cancel hint can be split.
+    " tab to amend \u00b7 ctrl+x r to report unwanted prompt \u00b7 esc to\n cancel",
+])
+def test_the_lower_case_footer_is_recognised_and_still_approves_and_denies(footer):
+    first, *wrapped = footer.split("\n")
+    lines = _screen(OPTIONS_353, footer=first)
+    at = lines.index(first)
+    lines[at + 1:at + 1] = wrapped
+    p = perm.parse_permission_prompt(lines)
+    assert p["recognised"] is True
+    assert (p["allow"], p["deny"]) == ({"n": 1, "label": "Yes"}, {"n": 4, "label": "No"})
+
+
+def test_a_screen_whose_footer_says_nothing_of_cancel_is_still_not_recognised():
+    p = perm.parse_permission_prompt(_screen(OPTIONS_353, footer=" tab to amend \u00b7 ctrl+x r to report unwanted prompt"))
+    assert p["recognised"] is False
