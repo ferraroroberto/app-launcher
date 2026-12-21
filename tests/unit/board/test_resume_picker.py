@@ -539,3 +539,38 @@ def test_nothing_is_typed_when_the_screen_or_the_list_no_longer_backs_the_pick(r
     r = post({"session_id": _IDS[0], "via": "composer"})
     assert r.status_code == 409 and "PC console" in r.json()["detail"]
     assert typed == []
+
+
+# --- Claude Code 2.1.353: the footer's words are lower case ----------------
+# Captured from a throwaway session at 100 columns.
+_PICKER_353 = [
+    "\u276f /resume",
+    _RULE_140,
+    "  Resume session",
+    "  \u2315 type to search",
+    "    throwaway",
+    "  \u276f Ok",
+    "    28 seconds ago \u00b7 HEAD \u00b7 457.2KB",
+    "",
+    "  space to preview \u00b7 enter to resume \u00b7 ctrl+a to show all projects \u00b7 ctrl+b to only show current",
+    "  branch \u00b7 ctrl+r to rename \u00b7 ctrl+e to archive \u00b7 esc to close",
+]
+# Up from the row focuses the search box: the row keeps its mark on the screen,
+# but Enter there is not a pick, so no row counts as highlighted.
+_PICKER_353_SEARCH_FOCUS = [*_PICKER_353[:7], "  \u2193 to navigate \u00b7 esc to go back"]
+_PICKER_353_NO_MATCH = [*_PICKER_353[:3], "  \u2315 z", "  No sessions match \"z\".", "  esc to clear"]
+
+
+def test_the_lower_case_footer_reads_as_showing():
+    assert resume_picker.parse_resume_picker(_PICKER_353) is True
+    assert resume_picker.highlighted_title(_PICKER_353) == "Ok"
+    assert resume_picker.parse_resume_picker(_PICKER_353_NO_MATCH) is True
+
+
+def test_the_search_box_focused_in_2_1_353_highlights_no_row():
+    assert resume_picker.parse_resume_picker(_PICKER_353_SEARCH_FOCUS) is True
+    assert resume_picker.highlighted_title(_PICKER_353_SEARCH_FOCUS) is None
+
+
+def test_a_lower_case_footer_not_yet_painted_to_its_end_is_not_showing():
+    assert resume_picker.parse_resume_picker(_PICKER_353[:-1] + ["  branch \u00b7 ctrl+r to rename \u00b7 esc to"]) is False

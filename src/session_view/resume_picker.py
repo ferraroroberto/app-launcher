@@ -44,6 +44,10 @@ list drops the ``(1 of 50)`` count, which follows the highlight)::
         worktrees · Space to preview · Ctrl+R to
         rename · Type to search · Esc to cancel
 
+2.1.353 words the footer in lower case (``… · ctrl+e to archive · esc to
+close``) and, with the search box focused and empty, ``↓ to navigate · esc to
+go back``.
+
 The card's list comes from the transcripts on disk, not from this screen
 (the screen shows a scrolled window of it). Only a title-or-first-prompt
 line and a time ever leave this module: never the transcript text.
@@ -67,9 +71,13 @@ from src.session_view.transcript_locate import _claude_declared_titles
 # scroll.
 _HEADING_RE = re.compile(r"^Resume session(?: \((\d+) of (\d+)\))?$")
 SEARCH_GLYPH = "⌕"  # ⌕
-# The footer's last words: on the list, and with the search box focused (Up
-# from the first row, or typing a search), where Escape clears the search.
-FOOTER_ENDS = ("Esc to cancel", "Esc to clear")
+# The footer's last words, compared lower-cased (2.1.353 writes them in lower
+# case): on the list, and with the search box focused (Up from the first row,
+# or typing a search), where Escape clears the search or goes back.
+FOOTER_ENDS = ("esc to cancel", "esc to close", "esc to clear", "esc to go back")
+# The footer of a search box with focus but no typing: 2.1.353 keeps the last
+# row's mark painted there, though Enter on it is not a pick.
+_SEARCH_FOCUS_END = "esc to go back"
 NOT_FOUND = "No conversations found to resume."
 CANCELLED = "Resume cancelled"
 
@@ -97,9 +105,9 @@ def _picker_rows(lines: List[str]) -> Optional[Tuple[List[str], int, Optional[in
     counts, when it shows one.
 
     Strict on purpose: the "Resume session" heading, the search box right
-    under it, and the key-hint footer ending "Esc to cancel" (or "Esc to
-    clear" while the search box has focus) as the last thing on the
-    screen. Anything below the footer (a prompt, a reply, a
+    under it, and the key-hint footer ending "Esc to cancel" or "Esc to
+    close" (or "Esc to clear" / "Esc to go back" while the search box has
+    focus), in either case, as the last thing on the screen. Anything below the footer (a prompt, a reply, a
     status line) means the picker is not what the terminal shows now.
     """
     rows = [line.rstrip() for line in lines]
@@ -121,7 +129,7 @@ def _picker_rows(lines: List[str]) -> Optional[Tuple[List[str], int, Optional[in
         return None
     # The footer wraps over several rows at a narrow width; its end is the
     # last non-blank row on the screen.
-    if not " ".join(tail[-4:]).endswith(FOOTER_ENDS):
+    if not " ".join(tail[-4:]).lower().endswith(FOOTER_ENDS):
         return None
     total = int(match.group(2)) if match.group(2) else None
     return rows, search, total
@@ -147,6 +155,8 @@ def highlighted_title(lines: List[str]) -> Optional[str]:
     if not found:
         return None
     rows, search, _total = found
+    if " ".join(r.strip() for r in rows[search + 1:] if r.strip()).lower().endswith(_SEARCH_FOCUS_END):
+        return None
     for row in rows[search + 1:]:
         text = row.strip()
         if text.startswith(CURSOR + " "):

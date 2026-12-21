@@ -95,6 +95,27 @@ PICKER_337_NARROW = PICKER_NARROW[:-2] + [
     "  cancel",
 ]
 
+# 2.1.353 writes the footer in lower case (captured from a throwaway session).
+PICKER_353 = [
+    "❯ /model",
+    "─" * 100,
+    "  Select model",
+    "  Your pick is the default for new sessions. For other models, use --model.",
+    "    1.  Default (recommended)  Opus 5.5 · For complex work and everyday tasks",
+    "  ❯ 2.  Opus 5.5 ✔             For complex work and everyday tasks",
+    "    3.  Fable 5.2              For your toughest challenges",
+    "    4.  Sonnet 5.5             Most efficient for simpler tasks",
+    "    5.  Haiku 5.5              Fastest for quick answers",
+    "    ▸   More models",
+    "  ◐ Medium effort (default) ←/→ to adjust",
+    "  ↑/↓ to navigate · s to use this session only · enter to save · esc to cancel",
+]
+# The wrapped phone-width footer, in the same lower case.
+PICKER_353_NARROW = [line.replace("✔", "✓") for line in PICKER_NARROW[:-2]] + [
+    "  s to use this session only · enter to save · esc to",
+    "  cancel",
+]
+
 # The same terminal once the switch went in: the dialog is gone.
 AFTER = [
     "❯ /model",
@@ -239,6 +260,31 @@ def test_a_wrapped_footer_without_the_session_only_key_is_still_refused():
 @pytest.mark.parametrize("picker", [PICKER_337, PICKER_337_NARROW])
 def test_the_reworded_footer_is_still_read(picker):
     assert ms.picker_keys(picker, "Sonnet")[-1] == ("s", False)
+
+
+@pytest.mark.parametrize("picker", [PICKER_353, PICKER_353_NARROW])
+def test_the_lower_case_footer_is_read_and_takes_the_session_only_key(picker):
+    keys = ms.picker_keys(picker, "Fable")
+    assert keys is not None and keys[-1] == ("s", False)
+    assert all(text != chr(13) for text, _enter in keys)
+
+
+def test_a_lower_case_footer_is_not_decided_until_its_end_has_painted():
+    half = PICKER_353[:-1] + ["  ↑/↓ to navigate · s to use this session only · enter to save"]
+    assert ms.picker_keys(half, "Opus") is None
+
+
+def test_a_lower_case_footer_without_the_session_only_key_is_refused():
+    old = PICKER_353[:-1] + ["  enter to confirm · esc to exit"]
+    with pytest.raises(ms.SwitchRefused):
+        ms.picker_keys(old, "Opus")
+
+
+@pytest.mark.parametrize("tick", ["✔", "✓"])
+def test_either_tick_on_the_current_model_is_stripped_from_its_row(tick):
+    picker = [line.replace("✔", tick) for line in PICKER]
+    rows, _session_only = ms._picker_rows(picker)
+    assert (True, "Sonnet 5.5") in rows
 
 
 @pytest.mark.parametrize("lines,label,reported", [
