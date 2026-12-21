@@ -54,7 +54,7 @@ def _codex_title_label(live_title: str) -> Optional[str]:
 
 
 def _claude_id_label(model_id: str) -> Optional[str]:
-    """Display name for a full Claude model id (``claude-opus-5-5``): the
+    """Display name for a full Claude model id (``claude-opus-5-6``): the
     catalog family named as a whole hyphen-delimited segment, else ``None``."""
     segments = model_id.strip().lower().split("-")
     for family, spec in CLAUDE_SESSION_MODEL_SPECS.items():

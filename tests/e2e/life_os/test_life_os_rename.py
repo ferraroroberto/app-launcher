@@ -239,7 +239,7 @@ def test_life_os_rename_refusal_says_why_and_resume_posts_the_session_id(
             status=200, content_type="application/json",
             body=_json.dumps({
                 "launched": "journal-daily", "name": "journal-daily",
-                "agent": "claude", "mode": "remote", "model": "claude-opus-5-5",
+                "agent": "claude", "mode": "remote", "model": "claude-opus-5-6",
                 "model_kept": True, "resume": True, "resume_sid": _RESUMABLE_SID,
                 "session": {"session_id": "x", "kind": "remote"},
             }),
@@ -289,7 +289,7 @@ def _pick_a_model_for_one_resume(page: Page) -> None:
         re.compile(r".*/api/life-os/skills/journal-daily/conversations/model\?.*"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
-            body=_json.dumps({"agent": "claude", "model": "claude-opus-5-5"})))
+            body=_json.dumps({"agent": "claude", "model": "claude-opus-5-6"})))
     writes: list = []
     page.on("request", lambda req: writes.append(req.url) if (
         req.method != "GET" and "/api/" in req.url and "/conversations" not in req.url) else None)

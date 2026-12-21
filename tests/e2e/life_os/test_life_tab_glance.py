@@ -788,7 +788,7 @@ def _pick_a_session_opens_claudes_picker_whatever_the_resume_switch_says(
 
 def _resume_last_keeps_the_conversations_own_model(page: Page) -> None:
     posted = _resume_latest_route(page, {
-        "conversation_action": "resume", "model": "claude-opus-5-5", "model_kept": True,
+        "conversation_action": "resume", "model": "claude-opus-5-6", "model_kept": True,
         "session": {"session_id": "s-r", "kind": "remote"}})
     # Detached so nothing opens a terminal; the combo shows Sonnet.
     life_launch_switch(page, "#lifeOsDetached")
@@ -870,7 +870,7 @@ def test_a_swipe_resumes_or_rests_on_new_and_never_starts_from_a_scroll_a_mouse_
     _phone(authed_page)
     page = life()
     resumed = _resume_latest_route(page, {
-        "conversation_action": "resume", "model": "claude-sonnet-5-5", "model_kept": True,
+        "conversation_action": "resume", "model": "claude-sonnet-5-6", "model_kept": True,
         "session": {"session_id": "s-r", "kind": "remote"}})
     launched = _launch_route(page)
     # Detached, so nothing opens a terminal; Resume on, which swipes ignore.

@@ -20,7 +20,7 @@ const AGENTS = ['claude', 'codex'];
 // null while the read is in flight; `pick` is the { value, label } chosen.
 let shown = null;
 
-// 'claude-opus-5-5' is the Opus family; a Codex id is its own value.
+// 'claude-opus-5-6' is the Opus family; a Codex id is its own value.
 function ownValue(agent, raw) {
   if (!raw) return '';
   if (agent !== 'claude') return agent + ':' + raw;

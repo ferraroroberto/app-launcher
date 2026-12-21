@@ -11,14 +11,16 @@ from dataclasses import replace
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 
 # ``default_effort`` is the model's own documented default (Anthropic's effort
-# page: "Claude Opus 5.5 and Claude Haiku 5.5 default to medium", every other
-# model to high), so sending it is the same as sending nothing. The ``opus``
-# alias is Opus 5.5 today; ``tests/unit/launching/test_effort_resolver.py`` pins the value, so
-# an alias that moves to another Opus forces a deliberate edit here.
+# page: Opus 5.6, Opus 5.5, Sonnet 5.6 and Haiku 5.5 default to medium, every
+# other model to high), so sending it is the same as sending nothing. The keys
+# are Claude Code's aliases, which it resolves itself: ``opus`` is Opus 5.6 and
+# ``sonnet`` is Sonnet 5.6 (2.1.354 or later).
+# ``tests/unit/launching/test_effort_resolver.py`` pins the values, so an alias
+# that moves to another model forces a deliberate edit here.
 CLAUDE_MODEL_SPECS: Dict[str, Dict[str, Any]] = {
     "sonnet": {
         "label": "Sonnet", "efforts": ("low", "medium", "high", "xhigh", "max"),
-        "default_effort": "high", "available": True,
+        "default_effort": "medium", "available": True,
     },
     "opus": {
         "label": "Opus", "efforts": ("low", "medium", "high", "xhigh", "max"),
@@ -78,7 +80,8 @@ CODEX_MODEL_SPECS: Dict[str, Dict[str, Any]] = {
 
 # Pi is intentionally restricted to the two subscription-backed providers.
 # ``default_effort`` is ``high`` throughout: nothing is published for
-# Pi's providers, and Pi pins Opus 5 (not 5.5), whose documented default is high.
+# Pi's providers, and Pi pins Opus 5 and Sonnet 5 (its ``claude-agent-sdk``
+# provider lists no newer id), whose documented default is high.
 # Pi's ``--thinking`` ladder is ``VALID_PI_EFFORTS``, so there is no per-spec
 # ``efforts`` list.
 # Never add the native ``anthropic`` provider here: it uses metered API credit.

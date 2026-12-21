@@ -26,9 +26,9 @@ from src.session_model import (
     ({"agent": "claude", "flags": "--model claude-opus-9"}, None),
     # The model that last answered (read from the transcript) comes first: it
     # covers a resume / default-model session and follows an in-session /model.
-    ({"agent": "claude", "flags": "", "transcript_model": "claude-opus-5-5"}, "Opus"),
+    ({"agent": "claude", "flags": "", "transcript_model": "claude-opus-5-6"}, "Opus"),
     ({"agent": "claude", "flags": "--permission-mode auto", "transcript_model": "claude-fable-5-1"}, "Fable"),
-    ({"agent": "claude", "flags": "--model opus", "transcript_model": "claude-sonnet-5-5"}, "Sonnet"),
+    ({"agent": "claude", "flags": "--model opus", "transcript_model": "claude-sonnet-5-6"}, "Sonnet"),
     # Not answered yet: the spawn flag, then nothing.
     ({"agent": "claude", "flags": "--model opus", "transcript_model": None}, "Opus"),
     ({"agent": "claude", "flags": "", "transcript_model": None}, None),
@@ -40,8 +40,8 @@ from src.session_model import (
     # A family name must be a whole id segment.
     ({"agent": "claude", "flags": "", "transcript_model": "claude-opusx-5"}, None),
     # Codex and Pi ignore the Claude transcript field.
-    ({"agent": "codex", "flags": "--model gpt-5.6-terra", "transcript_model": "claude-opus-5-5"}, "Terra"),
-    ({"agent": "pi", "flags": "", "transcript_model": "claude-opus-5-5"}, None),
+    ({"agent": "codex", "flags": "--model gpt-5.6-terra", "transcript_model": "claude-opus-5-6"}, "Terra"),
+    ({"agent": "pi", "flags": "", "transcript_model": "claude-opus-5-6"}, None),
     # Agent missing from the payload defaults to Claude, like the launcher.
     ({"flags": "--model opus"}, "Opus"),
     # Codex: flag, or the live title, which wins (an in-session /model switch).

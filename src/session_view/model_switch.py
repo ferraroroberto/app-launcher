@@ -2,22 +2,23 @@
 
 Each agent's own in-session command does the switch, typed into the PTY like
 any other prompt. Every switch here applies to that session only: new sessions
-keep the default the owner set. Probed live (Claude Code 2.1.323 and 2.1.325,
-Codex 0.164.0):
+keep the default the owner set. Probed live (Claude Code 2.1.323, 2.1.325 and
+2.1.354, Codex 0.164.0):
 
 * Claude Code's ``/model <id>`` saves the pick as the default for new sessions
   (the ``model`` key of the user settings file every session shares). Its
   session-only switch is in the bare ``/model`` picker instead::
 
       Select model
-      Switch between Claude models. Your pick becomes the default for new sessions. ...
-        1.  Default (recommended)  Opus 5.5 · Best for everyday, complex tasks
-      ❯ 2.  Opus 5.5 ✔             For complex work and everyday tasks
+      Your pick is the default for new sessions. For other models, use --model.
+        1.  Default (recommended)  Opus 5.6 · For complex work and everyday tasks
+      ❯ 2.  Opus 5.6 ✔             For complex work and everyday tasks
         3.  Fable 5.2              For your toughest challenges
-        4.  Sonnet 5.5             Most efficient for simpler tasks
+        4.  Sonnet 5.6             Most efficient for simpler tasks
         5.  Haiku 5.5              Fastest for quick answers
         ▸   More models
-      Enter to set as default · s to use this session only · Esc to cancel
+      ◐ Medium effort (default) ←/→ to adjust
+      ↑/↓ to navigate · s to use this session only · enter to save · esc to cancel
 
   (2.1.337 words that footer ``↑/↓ to navigate · s to use this session only ·
   Enter to save · Esc to cancel``, and without its first part on a phone width;
@@ -26,16 +27,17 @@ Codex 0.164.0):
   so the switch types ``/model``, reads the picker off the screen, moves its
   cursor to the picked row and presses ``s`` (:func:`picker_keys`); Enter is
   never pressed there. On a phone-width terminal the footer wraps (``s to use
-  this session`` / ``only · Esc to cancel``), so it is read across its lines. In a conversation with history Claude then asks,
-  because the whole conversation is re-read::
+  this session`` / ``only · Esc to cancel``), so it is read across its lines. In a conversation with history Claude may then
+  ask, because the whole conversation is re-read (2.1.354 switched after one
+  exchange without asking)::
 
       Switch model?
       Your next response will be slower and use more tokens
-      This conversation is cached for the current model. Switching to Opus 5.5 means the full history gets re-read.
-      ❯ 1. Yes, switch to Opus 5.5
+      This conversation is cached for the current model. Switching to Opus 5.6 means the full history gets re-read.
+      ❯ 1. Yes, switch to Opus 5.6
         2. No, go back
 
-  Once applied it writes ``Set model to `Opus 5.5` for this session only``
+  Once applied it writes ``Set model to `Opus 5.6` for this session only``
   into the transcript as a local-command line, which is what confirms the
   switch (:func:`set_model_id`). The same line shows under the typed
   ``/model``, with or without a dialog and even for the model already running;
@@ -134,7 +136,7 @@ def switch_keys(agent: Any, value: Any) -> Tuple[List[Keystroke], str]:
 def _picker_rows(lines: List[str]) -> Optional[Tuple[List[Tuple[bool, str]], bool]]:
     """``(rows, session_only)`` for the last ``/model`` picker on the screen,
     or ``None`` when none is showing or its footer has not painted yet. Each
-    row is ``(has_cursor, name)``, the name as shown (``Opus 5.5``)."""
+    row is ``(has_cursor, name)``, the name as shown (``Opus 5.6``)."""
     heads = [i for i, line in enumerate(lines) if line.strip() == PICKER_HEADING]
     if not heads:
         return None
@@ -243,8 +245,8 @@ def set_model_id(content: Any) -> Optional[str]:
     """A Claude model id for the ``Set model to <name>`` line a switch writes
     into the transcript, or ``None`` when ``content`` is not one.
 
-    The line names the model, not its id (``Opus 5.5``), so the id is built
-    from the name (``claude-opus-5-5``), which
+    The line names the model, not its id (``Opus 5.6``), so the id is built
+    from the name (``claude-opus-5-6``), which
     :func:`src.session_model.session_model_label` reads by its family segment.
     """
     if not isinstance(content, str) or "Set model to" not in content:

@@ -28,9 +28,9 @@ class TestPatchConfig:
         sonnet = client.post("/api/config", json={"claude_model": "sonnet"})
         assert sonnet.status_code == 200
         # Sonnet never inherits Opus's override: it runs at its own default.
-        assert "--effort high" in sonnet.json()["claude_flags"]
+        assert "--effort medium" in sonnet.json()["claude_flags"]
         claude = client.get("/api/config").json()["claude"]
-        assert claude["effort"] == "high" and claude["default_effort"] == "high"
+        assert claude["effort"] == "medium" and claude["default_effort"] == "medium"
         assert claude["model_efforts"] == {"opus": "max"}
         assert app.state.webapp_config.claude_model_efforts == {"opus": "max"}
 

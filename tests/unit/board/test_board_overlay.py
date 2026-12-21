@@ -535,20 +535,20 @@ def test_transcript_model_is_the_newest_assistant_record(tmp_path: Path):
     """A resumed session, then an in-session /model switch: the last answer wins."""
     assert _transcript_model_of(
         tmp_path,
-        _assistant_line("claude-opus-5-5"),
+        _assistant_line("claude-opus-5-6"),
         json.dumps({"type": "user", "message": {"content": "hi"}}) + "\n",
-        _assistant_line("claude-sonnet-5-5"),
+        _assistant_line("claude-sonnet-5-6"),
         json.dumps({"type": "system", "timestamp": "x"}) + "\n",
-    ) == "claude-sonnet-5-5"
+    ) == "claude-sonnet-5-6"
 
 
 def test_transcript_model_skips_synthetic_and_torn_lines(tmp_path: Path):
     assert _transcript_model_of(
         tmp_path,
-        _assistant_line("claude-opus-5-5"),
+        _assistant_line("claude-opus-5-6"),
         _assistant_line("<synthetic>"),
         '{"type": "assistant", "message": {"model": "claude-fab',
-    ) == "claude-opus-5-5"
+    ) == "claude-opus-5-6"
 
 
 def test_transcript_model_unknown_without_a_readable_answer(tmp_path: Path):
@@ -571,18 +571,18 @@ def test_an_in_session_switch_is_the_model_before_anything_answers(tmp_path: Pat
     """The chip's switch is confirmed by the line /model writes, not by the
     next answer, which may be hours away."""
     assert _transcript_model_of(
-        tmp_path, _assistant_line("claude-sonnet-5-5"), _set_model_line("Opus 5.5"),
-    ) == "claude-opus-5-5"
+        tmp_path, _assistant_line("claude-sonnet-5-6"), _set_model_line("Opus 5.6"),
+    ) == "claude-opus-5-6"
 
 
 def test_an_answer_after_a_switch_is_still_the_newest_truth(tmp_path: Path):
     assert _transcript_model_of(
-        tmp_path, _set_model_line("Opus 5.5"), _assistant_line("claude-sonnet-5-5"),
-    ) == "claude-sonnet-5-5"
+        tmp_path, _set_model_line("Opus 5.6"), _assistant_line("claude-sonnet-5-6"),
+    ) == "claude-sonnet-5-6"
 
 
 def test_transcript_model_reads_claude_only(tmp_path: Path):
-    assert _transcript_model_of(tmp_path, _assistant_line("claude-opus-5-5"), agent="codex") is None
+    assert _transcript_model_of(tmp_path, _assistant_line("claude-opus-5-6"), agent="codex") is None
 
 
 def test_attach_transcript_model_does_not_mutate_input():

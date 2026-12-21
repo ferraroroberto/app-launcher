@@ -116,6 +116,23 @@ PICKER_353_NARROW = [line.replace("✔", "✓") for line in PICKER_NARROW[:-2]] 
     "  cancel",
 ]
 
+# 2.1.354, the first build listing Opus 5.6 and Sonnet 5.6 (captured from a
+# throwaway session).
+PICKER_354 = [
+    "❯ /model",
+    "─" * 120,
+    "  Select model",
+    "  Your pick is the default for new sessions. For other models, use --model.",
+    "    1.  Default (recommended)  Opus 5.6 · For complex work and everyday tasks",
+    "  ❯ 2.  Opus 5.6 ✔             For complex work and everyday tasks",
+    "    3.  Fable 5.2              For your toughest challenges",
+    "    4.  Sonnet 5.6             Most efficient for simpler tasks",
+    "    5.  Haiku 5.5              Fastest for quick answers",
+    "    ▸   More models",
+    "  ◐ Medium effort (default) ←/→ to adjust",
+    "  ↑/↓ to navigate · s to use this session only · enter to save · esc to cancel",
+]
+
 # The same terminal once the switch went in: the dialog is gone.
 AFTER = [
     "❯ /model",
@@ -278,6 +295,16 @@ def test_a_lower_case_footer_without_the_session_only_key_is_refused():
     old = PICKER_353[:-1] + ["  enter to confirm · esc to exit"]
     with pytest.raises(ms.SwitchRefused):
         ms.picker_keys(old, "Opus")
+
+
+def test_the_5_6_picker_and_its_confirmation_line_are_read():
+    assert ms.picker_keys(PICKER_354, "Sonnet") == [(DOWN, False)] * 2 + [("s", False)]
+    assert ms.picker_keys(PICKER_354, "Opus") == [("s", False)]
+    applied = ["❯ /model", "  ⎿  Set model to Sonnet 5.6 for this session only", ""]
+    assert ms.screen_reports_switch(applied, "Sonnet")
+    for name, model_id in (("Sonnet 5.6", "claude-sonnet-5-6"), ("Opus 5.6", "claude-opus-5-6")):
+        line = f"<local-command-stdout>Set model to `{name}` for this session only</local-command-stdout>"
+        assert ms.set_model_id(line) == model_id
 
 
 @pytest.mark.parametrize("tick", ["✔", "✓"])
