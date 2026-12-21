@@ -79,7 +79,7 @@ pytest-xdist>=3.6
 ruff>=0.15.21
 
 # The gate's ratchets (stdlib only, Python 3.11+); an update edits the version in this one line.
-fleet-ratchets @ https://github.com/ferraroroberto/project-scaffolding/releases/download/ratchets-v1.0.0/fleet_ratchets-1.0.0-py3-none-any.whl
+fleet-ratchets @ https://github.com/ferraroroberto/project-scaffolding/releases/download/ratchets-v1.0.98/fleet_ratchets-1.0.98-py3-none-any.whl
 
 # End-to-end browser smoke tests (tests/e2e). After install:
 #   .venv\Scripts\python.exe -m playwright install chromium webkit
