@@ -127,6 +127,12 @@ _TITLED_DIALOGS = [
     ("jobSheet", "jobSheetTitle"),
     ("jobsAgendaSheet", "jobsAgendaSheetTitle"),
     ("confirmDialog", "confirmDialogTitle"),
+    ("chiefAnswersDialog", "chiefAnswersTitle"),
+    ("ideaSheetDialog", "ideaSheetTitle"),
+    ("planNoteDialog", "planNoteTitle"),
+    ("planRefineDialog", "planRefineHeading"),
+    ("playbookStartDialog", "playbookStartTitle"),
+    ("proofFixDialog", "proofFixHeading"),
 ]
 
 # A control a tab renders only once its data arrives, which the sweep waits
