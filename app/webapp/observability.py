@@ -1,8 +1,7 @@
 """Slow-request breadcrumbs and the webapp's log files.
 
-The webapp runs under ``--log-level warning`` and the tray spawns it with
-stdout/stderr DEVNULL'd, so when :8445 wedges there is zero evidence trail.
-The vendored ``RequestTimingMiddleware`` (``src/request_timing.py``) leaves one,
+The webapp runs under ``--log-level warning``, so its own output says nothing
+about requests when :8445 wedges. The vendored ``RequestTimingMiddleware`` (``src/request_timing.py``) leaves one,
 configured here by :func:`request_timing_options`, in ``webapp/slow-requests.log``:
 
 * one line per request slower than ``LAUNCHER_SLOW_REQUEST_S`` (default 3 s);
@@ -71,9 +70,9 @@ def ensure_file_log_handler(
 ) -> None:
     """Attach an INFO ``FileHandler`` at ``path`` to every logger in
     ``loggers``, exactly once each. Idempotent per logger — safe to call
-    from ``create_app()`` on every boot. Under the tray's ``pythonw`` there
-    is no stderr, so a logger with no file handler of its own simply has no
-    evidence trail; this is the one place that attaches one for auth.log,
+    from ``create_app()`` on every boot. The server runs with no log level
+    below WARNING of its own, so a logger with no file handler simply has no
+    INFO trail; this is the one place that attaches one for auth.log,
     slow-requests.log and channel-autostart.log."""
     resolved = path.resolve()
     pending = [
@@ -103,7 +102,7 @@ def ensure_file_log_handler(
 def ensure_slow_log_handler() -> None:
     """Attach the slow-requests.log file handler exactly once. Idempotent —
     safe to call from ``create_app()`` on every boot. Without a file handler
-    the breadcrumbs would vanish into the tray's DEVNULL exactly when they
+    the breadcrumbs would be lost exactly when they
     matter. INFO, so the hot polls' step timings land here too."""
     ensure_file_log_handler(_SLOW_LOG_PATH, slow_logger)
 
@@ -111,11 +110,11 @@ def ensure_slow_log_handler() -> None:
 def ensure_autostart_log_handler(*targets: logging.Logger) -> None:
     """Send the Telegram autostart breadcrumbs to
     ``webapp/channel-autostart.log`` at INFO. Idempotent per logger —
-    safe to call from ``create_app()`` on every boot. Under the tray's
-    ``pythonw`` there is no stderr and these loggers have no file handler, so
-    the "autostart is off" / per-profile started-or-skipped lines (and the
-    unreachable-session-host warning, which falls to ``logging.lastResort``
-    and its ``None`` stderr) would otherwise vanish. The relay idle close's
+    safe to call from ``create_app()`` on every boot. These
+    loggers have no file handler of their own, so the "autostart is off" /
+    per-profile started-or-skipped lines would otherwise vanish, and the
+    unreachable-session-host warning would sit only in the short-lived
+    stderr log. The relay idle close's
     lines join them, for the same reason. Pass these channel loggers only,
     never the root: other modules' INFO stays out."""
     ensure_file_log_handler(
@@ -149,10 +148,10 @@ def ensure_scheduler_log_handler() -> None:
 def ensure_warning_log_handler() -> None:
     """Persist every WARNING+ record the webapp logs to the rotating
     ``webapp/webapp-warnings.log``. Idempotent — safe to call from
-    ``create_app()`` on every boot. The tray spawns the webapp with stderr
-    DEVNULL'd, so a warning from a module with no file handler of its own
-    (the server's errors included, since hypercorn's logger propagates)
-    would otherwise reach ``logging.lastResort`` and vanish. Attached to the
+    ``create_app()`` on every boot. The tray points the webapp's stderr at
+    ``webapp-stderr.log``, which keeps only the current and the previous run,
+    so a warning from a module with no file handler of its own (the server's
+    errors included, since hypercorn's logger propagates) needs this longer trail. Attached to the
     root logger at WARNING only, leaving the root level untouched, so no
     module's INFO lands here."""
     root = logging.getLogger()

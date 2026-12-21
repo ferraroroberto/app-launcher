@@ -42,6 +42,7 @@ from app.webapp.bind import BIND_STATE_ENV, resolve_bind
 from app.webapp.event_loop import LOOP_FACTORY
 from app.webapp.serve import HYPERCORN, SERVERS
 from src.launching.process_checkout import FOREIGN, OURS, port_owner
+from src.monitoring import webapp_stderr
 from src.remote_bind import remote_access_enabled
 from src.subprocess_flags import NO_WINDOW, NO_WINDOW_NEW_GROUP
 
@@ -327,11 +328,12 @@ class WebappManager:
             logger.info(f"🚀 Starting webapp: {' '.join(cmd)}")
             self._answered_scheme = None
 
+            log_handle = webapp_stderr.open_for_spawn()
             try:
                 popen_kwargs: Dict[str, Any] = dict(
                     cwd=str(PROJECT_ROOT),
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL,
+                    stdout=log_handle or subprocess.DEVNULL,
+                    stderr=subprocess.STDOUT if log_handle else subprocess.DEVNULL,
                     env=env,
                     creationflags=NO_WINDOW_NEW_GROUP,
                 )
@@ -340,6 +342,10 @@ class WebappManager:
                 raise RuntimeError(f"❌ python launcher not found: {exc}") from exc
             except Exception as exc:
                 raise RuntimeError(f"❌ failed to launch webapp: {exc}") from exc
+            finally:
+                # The child has its own duplicate of the handle.
+                if log_handle is not None:
+                    log_handle.close()
 
             if wait:
                 self.wait_until_ready()
@@ -430,6 +436,9 @@ class WebappManager:
         bind = resolve_bind(self.config.port, self.config.remote_access)
         cmd = [
             sys.executable,
+            # A hard crash leaves its stack in webapp-stderr.log.
+            "-X",
+            "faulthandler",
             "-m",
             "app.webapp.serve",
             *bind.serve_args(),

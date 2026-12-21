@@ -9,9 +9,11 @@ from typing import List
 
 from app.tray import tray
 from app.tray.self_heal import (
+    MAX_TRACEBACK_LINES,
     WEDGE_GRACE_PROBES,
     RestartBudget,
     SelfHealer,
+    failure_detail,
     should_heal_webapp,
 )
 from app.tray.watchdog import RespawnGuard
@@ -91,10 +93,48 @@ def test_deferral_logs_once_per_streak_and_failures_are_logged_not_raised():
     assert healer.attempt("t3") is False
     assert lines == [
         "SELF-HEAL webapp restarting (t1)",
-        "SELF-HEAL webapp restart failed: RuntimeError: bind failed",
+        lines[1],
         lines[2],
     ]
+    assert lines[1].startswith("SELF-HEAL webapp restart failed: RuntimeError: bind failed\n  Traceback")
     assert lines[2].startswith("SELF-HEAL webapp deferred (t2): backing off")
+
+
+def test_a_failed_restart_logs_the_error_a_systemerror_wraps(tmp_path, monkeypatch):
+    """The field report: the one line kept named the wrapper, never the OSError inside."""
+    log = tmp_path / "watchdog.log"
+    monkeypatch.setattr(tray, "WATCHDOG_LOG", log)
+
+    def _boom() -> str:
+        try:
+            raise OSError(13, "socket is held", None, 10013)
+        except OSError as inner:
+            raise SystemError("<class 'OSError'> returned a result with an exception set") from inner
+
+    SelfHealer("webapp", _boom, RestartBudget(), tray._wd_log).attempt("down")
+    text = log.read_text(encoding="utf-8")
+    assert "restart failed: SystemError: <class 'OSError'> returned a result" in text
+    inner = OSError(13, "socket is held", None, 10013)
+    assert f"{type(inner).__name__} errno={inner.errno} winerror={getattr(inner, 'winerror', None)}" in text
+    assert "in _boom" in text and "The above exception was the direct cause" in text
+
+
+def test_a_long_traceback_keeps_both_ends():
+    def _deep(n: int) -> None:
+        if n:
+            exec("_deep(n - 1)", {"_deep": _deep, "n": n})  # a frame per level: no repeat folding
+        raise OSError(5, "first")
+
+    try:
+        try:
+            _deep(60)
+        except OSError as inner:
+            raise RuntimeError("last") from inner
+    except RuntimeError as exc:
+        detail = failure_detail(exc).splitlines()
+    assert len(detail) == 2 + MAX_TRACEBACK_LINES
+    assert detail[2].strip().startswith("Traceback") and detail[-1].strip() == "RuntimeError: last"
+    assert sum("lines left out" in line for line in detail) == 1
 
 
 class _FakeManager:

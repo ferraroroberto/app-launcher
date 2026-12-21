@@ -34,7 +34,7 @@ inline, raising exactly as before. The Board turns it into its
 ``unreadable`` card.
 
 Its breadcrumbs go to ``webapp/slow-requests.log`` (the ``launcher.slowreq``
-logger): the webapp's own stdout is discarded by the tray.
+logger): the webapp's own stdout carries no INFO line.
 """
 
 from __future__ import annotations

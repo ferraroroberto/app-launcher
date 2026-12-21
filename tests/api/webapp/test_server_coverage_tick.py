@@ -169,6 +169,8 @@ class TestLifespanGate:
                 self.lag_ticks.append(task)
             elif coro.__qualname__ == "ListenerSampler.tick_forever":
                 self.listener_ticks.append(task)
+            elif coro.__qualname__ == "watch_forever" and module == "src.monitoring.stall_watch":
+                self.stall_watches.append(task)
             elif coro.__qualname__ == "DemandCache.tick_forever":
                 self.demand_ticks.append(task)
             elif coro.__qualname__ == "tick_forever" and module in (
@@ -194,6 +196,7 @@ class TestLifespanGate:
         self.snapshot_ticks = []
         self.load_ticks = []
         self.lag_ticks = []
+        self.stall_watches = []
         self.demand_ticks = []
         self.listener_ticks = []
         self.doorbell_ticks = []
@@ -221,6 +224,20 @@ class TestLifespanGate:
         await self._run_lifespan(_app(), monkeypatch)
         assert len(self.snapshot_ticks) == 1
         assert self.snapshot_ticks[0].cancelled()
+
+    async def test_the_stall_watch_runs_on_every_instance(self, monkeypatch):
+        """It idles by itself where stderr is not the webapp's log, as in a test run."""
+        monkeypatch.setenv(SESSION_HOST_PORT_ENV, "54321")  # disposable
+        await self._run_lifespan(_app(), monkeypatch)
+        assert len(self.stall_watches) == 1
+        assert self.stall_watches[0].done()
+
+    async def test_the_stall_watch_runs_on_every_instance(self, monkeypatch):
+        """It idles by itself where stderr is not the webapp's log, as in a test run."""
+        monkeypatch.setenv(SESSION_HOST_PORT_ENV, "54321")  # disposable
+        await self._run_lifespan(_app(), monkeypatch)
+        assert len(self.stall_watches) == 1
+        assert self.stall_watches[0].done()
 
     async def test_system_load_sampler_runs_on_every_instance(self, monkeypatch):
         """The header's CPU reading (#1522) polls on every instance, so its

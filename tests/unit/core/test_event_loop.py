@@ -132,13 +132,13 @@ def test_request_hops_stay_fast_beside_cpu_bound_threads(default_switch_interval
     )
 
 
-SERVE_ARGV = ["-m", "app.webapp.serve"]
+SERVE_ARGV = ["-X", "faulthandler", "-m", "app.webapp.serve"]
 
 
 def test_manager_build_command_launches_serve():
     mgr = WebappManager(WebappManagerConfig(port=18445))
     cmd, _env = mgr.plan_launch()
-    assert cmd[1:3] == SERVE_ARGV
+    assert cmd[1:5] == SERVE_ARGV
     assert "uvicorn" not in cmd
     assert cmd[cmd.index("--loop") + 1] == LOOP_FACTORY
 
@@ -233,7 +233,7 @@ def test_named_tunnel_script_builds_the_managers_argv(monkeypatch):
     module._spawn_uvicorn(18445)
 
     cmd = captured["cmd"]
-    assert cmd[1:3] == SERVE_ARGV
+    assert cmd[1:5] == SERVE_ARGV
     expected, _env = WebappManager(WebappManagerConfig(port=18445)).plan_launch()
     assert cmd == expected, (
         "named-tunnel argv diverged from WebappManager.plan_launch() "
