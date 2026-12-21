@@ -91,6 +91,7 @@ def _chief_automations_payload(cfg: WebappConfig) -> Dict[str, Any]:
         # Chief automations fleet-config reads; off by default.
         "chief_job_self_heal": cfg.chief_job_self_heal,
         "chief_weekly_proposals": cfg.chief_weekly_proposals,
+        "chief_ask_when_lane_free": cfg.chief_ask_when_lane_free,
         # Batch confirm by voice, on by default (src.voice_connector.batching).
         "chief_voice_batch_confirm": cfg.chief_voice_batch_confirm,
         # The chief tick's close-out pass: off (default), dry-run or on.
@@ -437,6 +438,7 @@ _SWITCH_KEYS = (
     "chief_ci_failures",
     "chief_job_self_heal",
     "chief_weekly_proposals",
+    "chief_ask_when_lane_free",
     "chief_voice_batch_confirm",
     "chief_trigger_label",
     "chief_trigger_ci",
@@ -499,6 +501,7 @@ _PATCH_KEYS = frozenset({
     "chief_ci_failures",
     "chief_job_self_heal",
     "chief_weekly_proposals",
+    "chief_ask_when_lane_free",
     "chief_voice_batch_confirm",
     "chief_autopilot",
     "chief_trigger_label",

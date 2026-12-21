@@ -264,27 +264,7 @@ export async function fetchConfig(shouldApply) {
   renderLidKeepAwake(body);
   renderChiefAutoCompact(body);
   renderChiefWake(body);
-  if (els.chiefAutoDrainToggle) {
-    setSwitch(els.chiefAutoDrainToggle, body.chief_auto_drain !== false);
-  }
-  if (els.chiefJobFailuresToggle) {
-    setSwitch(els.chiefJobFailuresToggle, body.chief_job_failures !== false);
-  }
-  if (els.chiefCiFailuresToggle) {
-    setSwitch(els.chiefCiFailuresToggle, body.chief_ci_failures !== false);
-  }
-  if (els.chiefJobSelfHealToggle) {
-    setSwitch(els.chiefJobSelfHealToggle, body.chief_job_self_heal === true);
-  }
-  if (els.chiefAutopilotSelect) {
-    setFieldValue(els.chiefAutopilotSelect, body.chief_autopilot || 'off');
-  }
-  if (els.chiefWeeklyProposalsToggle) {
-    setSwitch(els.chiefWeeklyProposalsToggle, body.chief_weekly_proposals === true);
-  }
-  if (els.chiefVoiceBatchConfirmToggle) {
-    setSwitch(els.chiefVoiceBatchConfirmToggle, body.chief_voice_batch_confirm !== false);
-  }
+  renderChiefSwitches(body);
   renderChiefTriggers(body);
   if (els.grokbotEnabledToggle) {
     setSwitch(els.grokbotEnabledToggle, body.grokbot_enabled !== false);
@@ -369,6 +349,35 @@ function renderUsageShows(body) {
     setSwitch(sw, current.indexOf(sw.dataset.provider) !== -1);
   });
   setUsageShows(current);
+}
+
+// Settings › Chief's Automations switches. One that can act on its own reads off
+// unless the server says exactly true; the rest read on unless it says false.
+function renderChiefSwitches(body) {
+  if (els.chiefAutoDrainToggle) {
+    setSwitch(els.chiefAutoDrainToggle, body.chief_auto_drain !== false);
+  }
+  if (els.chiefJobFailuresToggle) {
+    setSwitch(els.chiefJobFailuresToggle, body.chief_job_failures !== false);
+  }
+  if (els.chiefCiFailuresToggle) {
+    setSwitch(els.chiefCiFailuresToggle, body.chief_ci_failures !== false);
+  }
+  if (els.chiefJobSelfHealToggle) {
+    setSwitch(els.chiefJobSelfHealToggle, body.chief_job_self_heal === true);
+  }
+  if (els.chiefAutopilotSelect) {
+    setFieldValue(els.chiefAutopilotSelect, body.chief_autopilot || 'off');
+  }
+  if (els.chiefWeeklyProposalsToggle) {
+    setSwitch(els.chiefWeeklyProposalsToggle, body.chief_weekly_proposals === true);
+  }
+  if (els.chiefAskWhenLaneFreeToggle) {
+    setSwitch(els.chiefAskWhenLaneFreeToggle, body.chief_ask_when_lane_free === true);
+  }
+  if (els.chiefVoiceBatchConfirmToggle) {
+    setSwitch(els.chiefVoiceBatchConfirmToggle, body.chief_voice_batch_confirm !== false);
+  }
 }
 
 // Settings › Chief's auto-compact: 0 is off, shown as the switch off and the percent

@@ -91,6 +91,7 @@ class TestChiefSettings:
             "auto_drain": True,
             "chief_job_self_heal": False,
             "chief_weekly_proposals": False,
+            "chief_ask_when_lane_free": False,
             "chief_autopilot": "off",
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
@@ -98,7 +99,9 @@ class TestChiefSettings:
             **TRIGGERS_OFF,
         }
 
-    @pytest.mark.parametrize("key", ["chief_job_self_heal", "chief_weekly_proposals"])
+    @pytest.mark.parametrize("key", [
+        "chief_job_self_heal", "chief_weekly_proposals", "chief_ask_when_lane_free",
+    ])
     def test_automation_switches_follow_the_config_and_survive_a_put(
         self, webapp_client, _bypass_gate, key,
     ):
@@ -177,6 +180,7 @@ class TestChiefSettings:
             "auto_drain": True,
             "chief_job_self_heal": False,
             "chief_weekly_proposals": False,
+            "chief_ask_when_lane_free": False,
             "chief_autopilot": "off",
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
