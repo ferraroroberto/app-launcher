@@ -75,8 +75,11 @@ pytest-timeout>=2.3
 pytest-xdist>=3.6
 
 # Unused-import / unused-variable pass of the gate's static ratchet
-# (scripts/static_ratchet.py); the script selects F401,F841 itself.
+# (fleet_ratchets.static_ratchet); the script selects F401,F841 itself.
 ruff>=0.15.21
+
+# The gate's ratchets (stdlib only, Python 3.11+); an update edits the version in this one line.
+fleet-ratchets @ https://github.com/ferraroroberto/project-scaffolding/releases/download/ratchets-v1.0.0/fleet_ratchets-1.0.0-py3-none-any.whl
 
 # End-to-end browser smoke tests (tests/e2e). After install:
 #   .venv\Scripts\python.exe -m playwright install chromium webkit

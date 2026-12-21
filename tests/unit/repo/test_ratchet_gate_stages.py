@@ -1,13 +1,12 @@
 """The gate's docs-, structure-, instruction-, doc-refs-, dead-code-, conventions-, runtime-write-, request-budget-, windows-only-, probe-fake-, port-host-, install-standard- and start-here-ratchet stages fail on exit 3 and on a new finding, by name.
 
 The real stage text runs against a throwaway repo with `Fail` stubbed to exit 1; a bare
-`& $python scripts/<ratchet>.py` would let exit 3 ("not confirmed") pass."""
+`& $python -m fleet_ratchets.<ratchet>` would let exit 3 ("not confirmed") pass."""
 
 from __future__ import annotations
 
 import os
 import pathlib
-import shutil
 import subprocess
 import sys
 
@@ -22,16 +21,12 @@ _NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 pytestmark = pytest.mark.skipif(sys.platform != "win32", reason="the gate is a PowerShell script")
 
 
-# A ratchet that refuses to run without its own keys (conventions needs `rules`); the
-# throwaway repo has no [vendored] table, so runtime write is told to skip its own copy.
+# A ratchet that refuses to run without its own keys (conventions needs `rules`).
 _EXTRA_KEYS = {
     "conventions": 'rules = ["logging-not-print"]\n',
-    "runtime_write": 'exclude = ["scripts/**"]\n',
     "request_budget": 'browser_paths = ["static/**"]\n',
     # The throwaway repo has no origin/main; its own commit is the merge base.
     "probe_fake": 'probes = ["src/*.py"]\nbase_ref = "HEAD"\n',
-    # The start here ratchet calls ratchet_baseline.repo_root; this throwaway repo copies only the one script.
-    "dead_code": 'allow = ["scripts/ratchet_baseline.py:repo_root"]\n',
 }
 # The install standard ratchet lists `hits`, not the `entries` the others do.
 _NO_HITS = '{"version": 1, "hits": []}\n'
@@ -69,7 +64,7 @@ def _stage(name: str) -> str:
      ["instruction ratchet failed", "CLAUDE.md", "R-03"]),
     ("instruction", {"CLAUDE.md": "# T\n\nPlain prose.\n"}, 0, ["STAGE-PASSED"]),
     ("doc_refs", {"README.md": "# T\n\n```\nnever closed\n"}, 1, ["doc refs ratchet NOT CONFIRMED ("]),
-    ("doc_refs", {"README.md": "# T\n\nRun `scripts/missing.py` first.\n"}, 1,
+    ("doc_refs", {"README.md": "# T\n\nRun `scripts/missing.py` first.\n", "scripts/present.py": "x = 1\n"}, 1,
      ["doc refs ratchet failed", "README.md", "scripts/missing.py"]),
     ("doc_refs", {"README.md": "# T\n\nPlain prose.\n"}, 0, ["STAGE-PASSED"]),
     ("dead_code", {"src/a.py": "def broken(:\n"}, 1, ["dead code ratchet NOT CONFIRMED ("]),
@@ -114,25 +109,6 @@ def _stage(name: str) -> str:
     ("start_here", _GUIDE, 0, ["STAGE-PASSED"]),
 ])
 def test_stage_verdict(tmp_path, name: str, files: dict[str, str], code: int, expected: list[str]) -> None:
-    (tmp_path / "scripts").mkdir()
-    shutil.copy2(REPO_ROOT / "scripts" / f"{name}_ratchet.py", tmp_path / "scripts")
-    shutil.copy2(REPO_ROOT / "scripts" / "ratchet_baseline.py", tmp_path / "scripts")
-    if name == "structure":
-        for sibling in ("structure_layout.py", "structure_band.py"):
-            shutil.copy2(REPO_ROOT / "scripts" / sibling, tmp_path / "scripts")
-    if name == "instruction":
-        for sibling in ("instruction_frontmatter.py", "instruction_repeats.py"):
-            shutil.copy2(REPO_ROOT / "scripts" / sibling, tmp_path / "scripts")
-    if name == "conventions":
-        for sibling in ("conventions_readers.py", "conventions_state.py", "conventions_hub.py"):
-            shutil.copy2(REPO_ROOT / "scripts" / sibling, tmp_path / "scripts")
-    if name == "runtime_write":
-        shutil.copy2(REPO_ROOT / "scripts" / "runtime_write_resolve.py", tmp_path / "scripts")
-    if name == "request_budget":
-        shutil.copy2(REPO_ROOT / "scripts" / "request_budget_scan.py", tmp_path / "scripts")
-    if name == "doc_refs":
-        (tmp_path / "scripts" / "doc_refs").mkdir()
-        shutil.copy2(REPO_ROOT / "scripts" / "doc_refs" / "doc_refs_trees.py", tmp_path / "scripts" / "doc_refs")
     files = {f".ratchets/{name.replace('_', '-')}.json": '{"version": 1, "entries": []}\n', **files}
     files[".fleet.toml"] = files.get(".fleet.toml", "") + f"[{name}_ratchet]\nenabled = true\n{_EXTRA_KEYS.get(name, '')}"
     for path, text in files.items():

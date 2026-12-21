@@ -437,13 +437,26 @@ def guard_incoming(incoming: Path, folder: Path, report: Any, runner: Runner, sn
     return True
 
 
+def _branch_of(folder: Path, runner: Runner) -> str:
+    """The branch a checkout is on, worded for the report; a failed read is not a detached HEAD.
+
+    ``symbolic-ref`` exists on every Git (``branch --show-current`` needs 2.22) and exits 1 on a detached
+    HEAD, so a second read of HEAD tells that case from a git that did not run.
+    """
+    branch: str | None = m.git(["symbolic-ref", "--quiet", "--short", "HEAD"], folder, runner)
+    if branch:
+        return branch
+    if m.git(["rev-parse", "--verify", "--quiet", "HEAD"], folder, runner):
+        return "a detached HEAD"
+    return "a HEAD git could not read"
+
+
 def _guard_renamed(folders: list[Path], report: Any, runner: Runner) -> bool:
     """Each folder the run renames: not this run's python; its uncommitted edits reported as kept."""
     if not _python_outside(folders, report):
         return False
     for folder in folders:
-        branch = m.git(["branch", "--show-current"], folder, runner)
-        report.add("guard", m.OK, folder.name, f"on {branch or 'a detached HEAD'}; the clone takes the remote's "
+        report.add("guard", m.OK, folder.name, f"on {_branch_of(folder, runner)}; the clone takes the remote's "
                    "default branch")
         changes = m.git(["status", "--porcelain", "--untracked-files=no"], folder, runner)
         if changes:

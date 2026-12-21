@@ -135,7 +135,7 @@ function Invoke-RatchetStage($stage) {
 
 # ratchet-stages:begin
 $ratchetStages = @(
-    @{ Name = "comment"; Argv = @("scripts/comment_ratchet.py")
+    @{ Name = "comment"; Argv = @("-m", "fleet_ratchets.comment_ratchet")
        NotConfirmed = "a file could not be scanned or git was unusable"
        Failed = "a file has more #NNN comment references than .ratchets/comment.json." }
     # tests/ lines over src/ + app/ lines may not rise above .fleet.toml [test_weight] ratio_ceiling.
@@ -143,83 +143,83 @@ $ratchetStages = @(
        NotConfirmed = "git was unusable or a file could not be read"
        Failed = "the test-to-code ratio is above .fleet.toml [test_weight] ratio_ceiling, or the table is malformed." }
     # Duplicate blocks (jscpd via npx) and unused imports/variables (ruff).
-    @{ Name = "static"; Argv = @("scripts/static_ratchet.py")
+    @{ Name = "static"; Argv = @("-m", "fleet_ratchets.static_ratchet")
        NotConfirmed = "a detector could not run: Node/npx or ruff missing, or output unparseable"
        Failed = "a new duplicate block or unused import/variable, or a baseline problem; see .ratchets/static.json." }
     # README size and history markers (issue references, dated and changelog headings).
-    @{ Name = "docs"; Argv = @("scripts/docs_ratchet.py")
+    @{ Name = "docs"; Argv = @("-m", "fleet_ratchets.docs_ratchet")
        NotConfirmed = "git was unusable, or a doc is not UTF-8 or has a fence/comment that never closes"
        Failed = "README.md grew past its size budget, or a doc gained an issue reference or dated/changelog heading; see .ratchets/docs.json." }
     # File size, function length, flat directories, the src -> app layer contract and the root layout.
-    @{ Name = "structure"; Argv = @("scripts/structure_ratchet.py")
+    @{ Name = "structure"; Argv = @("-m", "fleet_ratchets.structure_ratchet")
        NotConfirmed = "git was unusable, a file could not be read or parsed, or the declared shape is unknown"
        Failed = "a new or grown file, function or directory, a src -> app import, or a root folder the shape does not list; see docs/layout.md and .ratchets/structure.json." }
     # Lint rules over CLAUDE.md, AGENTS.md and every SKILL.md: AGENTS.md decides how CLAUDE.md is read.
-    @{ Name = "instruction"; Argv = @("scripts/instruction_ratchet.py")
+    @{ Name = "instruction"; Argv = @("-m", "fleet_ratchets.instruction_ratchet")
        NotConfirmed = "git was unusable, or an instruction file is not UTF-8, has a fence that never closes, or a skill description that cannot be read"
        Failed = "an instruction file gained a lint hit or passed its size cap beyond .ratchets/instruction.json; see the named rule and lines above." }
     # A code change can strand a doc reference without touching the doc.
-    @{ Name = "doc refs"; Argv = @("scripts/doc_refs_ratchet.py")
+    @{ Name = "doc refs"; Argv = @("-m", "fleet_ratchets.doc_refs_ratchet")
        NotConfirmed = "git was unusable, or a doc is not UTF-8 or has a fence or HTML comment that never closes"
        Failed = "a doc names a repo path, module, link or port that does not exist beyond .ratchets/doc-refs.json; see the named reference above." }
     # Deleting the last caller in one file strands a definition in another.
-    @{ Name = "dead code"; Argv = @("scripts/dead_code_ratchet.py")
+    @{ Name = "dead code"; Argv = @("-m", "fleet_ratchets.dead_code_ratchet")
        NotConfirmed = "git was unusable, or a tracked .py file cannot be read or does not parse"
        Failed = "a function, class or method nothing refers to is not in .ratchets/dead-code.json; see the named definition above." }
     # A rule added to .fleet.toml must see every file.
-    @{ Name = "conventions"; Argv = @("scripts/conventions_ratchet.py")
+    @{ Name = "conventions"; Argv = @("-m", "fleet_ratchets.conventions_ratchet")
        NotConfirmed = "git was unusable, or a tracked .py file cannot be read or does not parse"
        Failed = "a file's count for a convention rule rose above .ratchets/conventions.json; see the named rule and lines above." }
     # Writes resolving under a code folder: runtime output belongs under the runtime root.
-    @{ Name = "runtime write"; Argv = @("scripts/runtime_write_ratchet.py")
+    @{ Name = "runtime write"; Argv = @("-m", "fleet_ratchets.runtime_write_ratchet")
        NotConfirmed = "a new write target could not be resolved, git was unusable, or a tracked .py file does not parse"
        Failed = "a file gained a write target resolving under a code folder beyond .ratchets/runtime-write.json; see the named target above." }
     # Every UX control tracked in the usage log: a new untracked control or sheet fails the ship.
-    @{ Name = "usage track"; Argv = @("scripts/usage_track_ratchet.py")
+    @{ Name = "usage track"; Argv = @("-m", "fleet_ratchets.usage_track_ratchet")
        NotConfirmed = "a web file could not be read or its JS never closed, so it was not checked"
        Failed = "a rule's hits rose above .ratchets/usage-track.json, or the usage log is not wired; see the named control above." }
     # Every surface a person can reach carries a data-surface id with one entry in docs/ux-surfaces.yaml, and that map renders.
-    @{ Name = "ux surface"; Argv = @("scripts/ux_surface_ratchet.py")
+    @{ Name = "ux surface"; Argv = @("-m", "fleet_ratchets.ux_surface_ratchet")
        NotConfirmed = "a web file could not be read, its JS never closed, git was unusable, or docs/ux-surfaces.yaml is outside the strict subset"
        Failed = "a surface root has no data-surface id, an id has no entry in docs/ux-surfaces.yaml (or the reverse), one id sits on two surfaces, a link names no entry, the map does not render, or the change commits the generated page; see the named hit above." }
     # Design lint: a new design-system contract finding, or a vendored UI file edited here, fails the ship; exit 3 (not confirmed) fails too.
-    @{ Name = "design lint"; Argv = @("scripts/design_lint_ratchet.py")
+    @{ Name = "design lint"; Argv = @("-m", "fleet_ratchets.design_lint_ratchet")
        NotConfirmed = "fleet-config, the scaffold checkout, the lint, the spec or git could not answer, so the design was not checked"
        Failed = "a design contract finding or an in-app edit of a vendored file that .ratchets/design-lint.json does not hold; see the named finding above." }
     # Polling and background-loop waste only goes down: a new fixed-rate poll, sub-2 s poll, fast server loop, shared-pool submit or handler scan fails the ship.
-    @{ Name = "request budget"; Argv = @("scripts/request_budget_ratchet.py")
+    @{ Name = "request budget"; Argv = @("-m", "fleet_ratchets.request_budget_ratchet")
        NotConfirmed = "a browser or Python file could not be read or parsed, its JS never closed, or git was unusable"
        Failed = "a file's count for a request budget rule rose above .ratchets/request-budget.json; see the named rule and lines above." }
     # A test that needs Windows but carries no windows_only marker passes here and turns the Mac nightly red a day later.
-    @{ Name = "windows only"; Argv = @("scripts/windows_only_ratchet.py")
+    @{ Name = "windows only"; Argv = @("-m", "fleet_ratchets.windows_only_ratchet")
        NotConfirmed = "a test module could not be read or parsed, or git was unusable"
        Failed = "a test touches a Windows-only API without the windows_only marker beyond .ratchets/windows-only.json; mark it, or see the named test above." }
     # The gate runs on Windows only, so a probe that reads macOS differently needs a fake or it fails a night later.
-    @{ Name = "probe fake"; Argv = @("scripts/probe_fake_ratchet.py")
+    @{ Name = "probe fake"; Argv = @("-m", "fleet_ratchets.probe_fake_ratchet")
        NotConfirmed = "git could not find the merge base with origin/main, or a probe or test module could not be read or parsed"
        Failed = "a probe module lacks a fake for a platform, or this diff changes one with no change to a test reaching it, beyond .ratchets/probe-fake.json; see the named hit above." }
     # A port, host or hub address written in code is a value some machine would have to edit in a tracked file.
-    @{ Name = "port host"; Argv = @("scripts/port_host_ratchet.py")
+    @{ Name = "port host"; Argv = @("-m", "fleet_ratchets.port_host_ratchet")
        NotConfirmed = "git was unusable, or a script or code file could not be read, decoded or parsed"
        Failed = "a file gained a port, host or hub address literal beyond .ratchets/port-host.json; ask src/hub_endpoint.py or the config, see the named line above." }
     # An app whose installer falls behind, or loses its migration table, needs a hand-made move to another PC.
-    @{ Name = "install standard"; Argv = @("scripts/install_standard_ratchet.py")
+    @{ Name = "install standard"; Argv = @("-m", "fleet_ratchets.install_standard_ratchet")
        NotConfirmed = "an installer module or docs/install.md could not be read, or src/installer_migrate.py does not load"
        Failed = "an installer module is behind or undeclared, [install.migrate] does not parse, or docs/install.md lost a section, beyond .ratchets/install-standard.json; see the named hit above." }
     # A word the fleet glossary or GLOSSARY.md says to avoid may not gain a new use.
-    @{ Name = "glossary"; Argv = @("scripts/glossary_ratchet.py")
+    @{ Name = "glossary"; Argv = @("-m", "fleet_ratchets.glossary_ratchet")
        NotConfirmed = "git was unusable, a tracked file could not be read, or the fleet glossary is missing"
        Failed = "a file gained an avoided word beyond .ratchets/glossary.json, or a glossary entry is malformed; see the named word above." }
     # The repo is going to be shared: no new local path, personal address, handle or listed name.
-    @{ Name = "personal data"; Argv = @("scripts/personal_data_ratchet.py")
+    @{ Name = "personal data"; Argv = @("-m", "fleet_ratchets.personal_data_ratchet")
        NotConfirmed = "no term list to read, git was unusable, or a tracked file could not be read, decoded or parsed"
        Failed = "a file gained a personal-data hit beyond .ratchets/personal-data.json, or its baseline or configuration is unusable; see the named file, line and rule above." }
     # The two fleet guide pages: docs/start-here.md (numbered steps, each with a check and a fail line, closed by a For an agent section) and docs/quick-reference.md, with the README linking the first.
-    @{ Name = "start here"; Argv = @("scripts/start_here_ratchet.py")
+    @{ Name = "start here"; Argv = @("-m", "fleet_ratchets.start_here_ratchet")
        NotConfirmed = "the README or a guide page exists but could not be read as UTF-8"
        Failed = "a guide page is missing or still holds template text, the README does not link docs/start-here.md, or a step lacks its check or fail line beyond .ratchets/start-here.json; see the named hit above." }
     # Maintained scanners (ruff bandit codes, Semgrep, pip-audit) keyed into one baseline that only shrinks.
-    @{ Name = "security"; Argv = @("scripts/security_ratchet.py")
+    @{ Name = "security"; Argv = @("-m", "fleet_ratchets.security_ratchet")
        NotConfirmed = "a listed scanner is not installed or did not answer, or git could not name the touched files"
        Failed = "a new High finding, or a new finding in a touched file, beyond .ratchets/security.json; see the named tool, rule and file above." }
 )
@@ -227,6 +227,13 @@ $ratchetStages = @(
 
 if (-not (Test-Path $python)) {
     Fail ".venv missing -- run setup.bat first."
+}
+
+# The ratchets are the pinned fleet-ratchets package (requirements.txt); a venv from before the pin
+# would otherwise fail every stage with a bare "No module named" exit 1.
+& $python -c "import fleet_ratchets.run_ratchets" 2>$null
+if ($LASTEXITCODE -ne 0) {
+    Fail "fleet-ratchets is not installed in .venv -- run .venv\Scripts\python.exe -m pip install -r requirements.txt."
 }
 
 Push-Location $repoRoot
@@ -254,7 +261,7 @@ try {
     # code folders, so the probe after the test runs names only what they wrote.
     $runtimeSnapshot = Join-Path ([IO.Path]::GetTempPath()) "runtime-write-snapshot-$PID.json"
     Phase "runtime write probe (snapshot)..."
-    & $python scripts/runtime_write_ratchet.py --snapshot $runtimeSnapshot
+    & $python -m fleet_ratchets.runtime_write_ratchet --snapshot $runtimeSnapshot
     if ($LASTEXITCODE -ne 0) { Fail "runtime write probe could not take its snapshot (exit $LASTEXITCODE)." }
     Phase "pytest (non-e2e, $unitLabel)..."
     & $python -m pytest -q --ignore=tests/e2e @($unitPlan.Args)
@@ -481,7 +488,7 @@ try {
 
     # Runtime write probe, second half: any file the unit, e2e and shot runs left under a code folder.
     Phase "runtime write probe..."
-    & $python scripts/runtime_write_ratchet.py --probe $runtimeSnapshot
+    & $python -m fleet_ratchets.runtime_write_ratchet --probe $runtimeSnapshot
     $probeExit = $LASTEXITCODE
     if ($probeExit -eq 3) { Fail "runtime write probe NOT CONFIRMED (the snapshot could not be read)." }
     if ($probeExit -ne 0) { Fail "runtime write probe failed: the test runs left a file under a code folder." }

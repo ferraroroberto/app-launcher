@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from scripts.ux_surface_map import load
+from fleet_ratchets.ux_surface_map import load
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SURFACE_MAP = REPO_ROOT / "docs" / "ux-surfaces.yaml"

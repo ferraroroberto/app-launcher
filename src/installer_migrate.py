@@ -78,6 +78,7 @@ MIN_SHA_LEN = 7
 TEXT_SCAN_MAX_BYTES = 1_000_000
 # The local addresses a connection to 127.0.0.1 can meet: the wildcards and loopback itself. A reverse proxy on a
 # LAN or VPN address may share the port number without being a rival.
+# security-exempt: addresses compared against a listener table; nothing here binds a socket.
 LOOPBACK_LISTENERS = frozenset({"0.0.0.0", "::", "127.0.0.1", "::1"})
 
 PYTHON_NAMES = ("python.exe", "pythonw.exe", "python", "pythonw", "py.exe")

@@ -1,6 +1,6 @@
 """Security contract: the outbound, webhook-replay and socket-ticket checks, each driven through this app's own code.
 
-Contract: docs/security-ratchet.md ("Safe remote control"); the checks: tests/security/_security_contract.py.
+Contract: docs/security-ratchet.md ("Safe remote control"); the checks: the `fleet_ratchets.security_contract` helper.
 """
 
 from __future__ import annotations
@@ -11,18 +11,18 @@ import time
 from typing import Any
 
 import pytest
+from fleet_ratchets.security_contract import (
+    assert_redirect_to_metadata_refused,
+    assert_replayed_delivery_refused,
+    assert_ticket_single_use,
+    redirecting_server,
+)
 
 from src.auth.url_tickets import TicketStore
 from src.jobs.config import job_from_dict
 from src.jobs.config_models import JobsConfig
 from src.jobs_kinds import http_check_probe
 from src.safe_outbound import OutboundRefused, fetch
-from tests.security._security_contract import (
-    assert_redirect_to_metadata_refused,
-    assert_replayed_delivery_refused,
-    assert_ticket_single_use,
-    redirecting_server,
-)
 
 WEBHOOK_SECRET = "contract-secret"
 SOCKET_PATH = "/api/sessions/contract/ws"

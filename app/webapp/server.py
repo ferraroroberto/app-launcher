@@ -147,6 +147,7 @@ _DAY_CACHE_SUFFIXES = {".webmanifest", ".png", ".ico", ".svg"}
 _VENDOR_DIRS = ("vendor",)
 
 
+# static-mount-exempt: this mount owns the JS import rewrite and per-suffix cache rules; the vendored static_mount.py is not adopted here.
 class _VersionedStatic(StaticFiles):
     """Static mount that stamps Cache-Control + rewrites JS imports.
 
