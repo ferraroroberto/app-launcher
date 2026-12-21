@@ -90,13 +90,13 @@ def test_remove_question_undo_then_write_with_no_chief_message(
     first = blocks.nth(0).locator(".tr-ask-question")
     expect(first).to_have_text("Approve the four plans?")
     # The trash sits at the right end of the Other row, after the paperclip.
-    trash = blocks.nth(0).locator(".tr-ask-other > :last-child")
-    expect(trash).to_have_class(re.compile(r"chief-answer-remove"))
+    expect(blocks.nth(0).locator(".tr-ask-other > :last-child")).to_have_class(re.compile(r"chief-answer-remove"))
+    trash = blocks.nth(0).locator(".chief-answer-remove")
     expect(trash).to_have_attribute("aria-label", "Remove question")
     # One tap only arms; the timeout and a tap elsewhere both disarm.
     trash.click()
     expect(trash).to_have_attribute("aria-label", "Confirm delete")
-    expect(trash.locator(".tr-ask-remove-tip")).to_be_visible()
+    expect(blocks.nth(0).locator(".tr-ask-remove-tip")).to_be_visible()
     expect(blocks).to_have_count(3)
     _fake_clock.advance(page, _ARM_MS + 500)
     expect(trash).to_have_attribute("aria-label", "Remove question")

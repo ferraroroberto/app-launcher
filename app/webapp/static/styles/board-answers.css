@@ -118,23 +118,16 @@ a.chief-answer-ref::before {
 .answer-job-action { flex: none; }
 /* A block's Remove question (question-dismiss.js): a trash icon-button at the
    right end of the Other row, 44px like the mic and the paperclip. Armed by a
-   first tap, it takes the danger tone and a "Confirm delete" tip floats above
-   it (out of flow, so the field never shrinks under the owner's thumb). */
+   first tap, it takes the danger tone and a "Confirm delete" line shows under
+   the row, right-aligned beneath the icon. */
+.chief-answers-list .tr-ask-other { flex-wrap: wrap; }
 .tr-ask-remove { --icon-btn-box: var(--hit-min); }
 .tr-ask-remove.is-armed { color: var(--danger-text); }
 .tr-ask-remove-tip {
-  position: absolute;
-  right: 0;
-  bottom: calc(100% + 6px);
-  z-index: 1;
-  padding: 6px 10px;
-  border: 1px solid var(--deficit);
-  border-radius: var(--radius-md);
-  background: var(--card);
+  flex: 0 0 100%;
+  text-align: right;
   color: var(--danger-text);
   font-size: var(--font-caption);
   font-weight: 600;
-  white-space: nowrap;
-  box-shadow: var(--shadow);
 }
 .tr-ask-remove-tip[hidden] { display: none; }

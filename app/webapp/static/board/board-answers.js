@@ -381,10 +381,11 @@ function removeButton(item, index) {
   btn.title = 'Remove question';
   btn.setAttribute('aria-label', 'Remove question');
   btn.innerHTML = icon('trash-2');
+  // Its own line under the row (joined to it on the first arm), so it never
+  // covers the option above.
   const tip = el('span', 'tr-ask-remove-tip', 'Confirm delete');
   tip.hidden = true;
   tip.setAttribute('aria-hidden', 'true');
-  btn.appendChild(tip);
 
   let timer = null;
   const away = function (e) { if (!btn.contains(e.target)) disarm(); };
@@ -401,6 +402,7 @@ function removeButton(item, index) {
     btn.classList.add('is-armed');
     btn.title = 'Confirm delete';
     btn.setAttribute('aria-label', 'Confirm delete');
+    if (!tip.parentNode && btn.parentNode) btn.parentNode.appendChild(tip);
     tip.hidden = false;
     timer = setTimeout(disarm, ARM_MS);
     document.addEventListener('pointerdown', away, true);
