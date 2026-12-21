@@ -357,7 +357,7 @@ class TestPatchConfig:
         assert getattr(load_webapp_config(cfg_path), key) is False
         assert client.get("/api/config").json()[key] is False
 
-    @pytest.mark.parametrize("key", ["chief_job_self_heal", "chief_weekly_proposals",
+    @pytest.mark.parametrize("key", ["chief_job_self_heal", "chief_weekly_proposals", "chief_ask_when_lane_free",
                                      "chief_trigger_label", "chief_trigger_ci", "chief_trigger_schedule"])
     def test_new_chief_automations_default_off_and_round_trip(self, webapp_client, key):
         """The two Automations switches fleet-config reads: off until the
@@ -375,7 +375,7 @@ class TestPatchConfig:
         assert client.post("/api/config", json={key: False}).status_code == 200
         assert load_webapp_config(overrides["tmp_webapp_cfg_path"]).__dict__[key] is False
 
-    @pytest.mark.parametrize("key", ["chief_job_self_heal", "chief_weekly_proposals",
+    @pytest.mark.parametrize("key", ["chief_job_self_heal", "chief_weekly_proposals", "chief_ask_when_lane_free",
                                      "chief_trigger_label", "chief_trigger_ci", "chief_trigger_schedule"])
     @pytest.mark.parametrize("junk", ["true", "false", 0, 1, None])
     def test_new_chief_automations_reject_non_booleans(self, webapp_client, key, junk):

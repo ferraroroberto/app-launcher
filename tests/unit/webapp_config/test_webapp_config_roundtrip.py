@@ -258,3 +258,16 @@ def test_usage_providers_keeps_an_empty_list_and_card_order(tmp_path):
     assert load_webapp_config(
         _write(tmp_path, {"usage_providers": ["grok", "nope", "claude"]})
     ).usage_providers == ["claude", "grok"]
+
+
+@pytest.mark.parametrize("stored", [None, "true", 1, "yes"])
+def test_ask_when_lane_free_reads_as_off_unless_a_real_true(tmp_path, stored):
+    """The chief reads this switch as a permission to ask the owner, so a
+    missing, null or hand-typed non-boolean value must never turn it on."""
+    assert load_webapp_config(_write(tmp_path, {})).chief_ask_when_lane_free is False
+    assert load_webapp_config(
+        _write(tmp_path, {"chief_ask_when_lane_free": stored})
+    ).chief_ask_when_lane_free is False
+    assert load_webapp_config(
+        _write(tmp_path, {"chief_ask_when_lane_free": True})
+    ).chief_ask_when_lane_free is True
