@@ -14,7 +14,7 @@ A night is the window's start date, so 02:00 belongs to the evening before.
 ``webapp_config.json``, which also feeds the sheet's "Restarted automatically
 at 02:14" line.
 
-The live webapp's own logger is discarded by the tray, so the breadcrumbs go to
+The live webapp's own stdout carries no INFO line, so the breadcrumbs go to
 ``launcher.slowreq`` (persisted to ``webapp/slow-requests.log``).
 """
 

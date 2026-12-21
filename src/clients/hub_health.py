@@ -15,8 +15,8 @@ failed read is cached for less time than a good one, so a hub that comes back
 is noticed quickly without a down hub costing a connect timeout per poll.
 
 Transitions into and out of ``unknown`` leave one breadcrumb each on the
-``launcher.slowreq`` logger: the live webapp's own stdout is discarded by the
-tray, and that logger persists to ``webapp/slow-requests.log``.
+``launcher.slowreq`` logger: the live webapp's own stdout carries no INFO
+line, and that logger persists to ``webapp/slow-requests.log``.
 """
 
 from __future__ import annotations

@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import logging
 import time
+import traceback
 from collections import deque
 from typing import Callable, Deque, Optional
 
@@ -36,6 +37,34 @@ DEFAULT_MAX_PER_HOUR = 3
 DEFAULT_BASE_BACKOFF_S = 120.0
 DEFAULT_MAX_BACKOFF_S = 1800.0
 _HOUR_S = 3600.0
+# A chained traceback of a failed restart is 20 to 40 lines; past that the middle goes.
+MAX_TRACEBACK_LINES = 40
+
+
+def failure_detail(exc: BaseException) -> str:
+    """``exc`` for the log: its type and text, the OS error codes in its chain, its traceback.
+
+    A ``SystemError: ... returned a result with an exception set`` only wraps
+    the error that matters, so the codes come from every exception in the chain.
+    """
+    head = [f"{type(exc).__name__}: {exc}"]
+    link: Optional[BaseException] = exc
+    seen: set[int] = set()
+    while link is not None and id(link) not in seen:
+        seen.add(id(link))
+        if isinstance(link, OSError):
+            head.append(
+                f"  {type(link).__name__} errno={link.errno} winerror={getattr(link, 'winerror', None)}"
+            )
+        link = link.__cause__ or link.__context__
+    trace = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__)).splitlines()
+    if len(trace) > MAX_TRACEBACK_LINES:
+        # Both ends stay: the first error of the chain opens it, the raised one closes it.
+        half = MAX_TRACEBACK_LINES // 2
+        cut = len(trace) - 2 * half + 1
+        trace = [*trace[:half], f"... {cut} lines left out ...", *trace[-(half - 1):]]
+    # Indented, so no line of the message reads as a log line of its own.
+    return "\n".join(head + [f"  {line}" for line in trace])
 
 
 def should_heal_webapp(health: str, failures: int, failures_to_alert: int) -> bool:
@@ -138,7 +167,7 @@ class SelfHealer:
         try:
             outcome = self._action()
         except Exception as exc:  # noqa: BLE001 — a failed restart is logged, never raised into the watchdog thread
-            self._log(f"SELF-HEAL {self._name} restart failed: {type(exc).__name__}: {exc}")
+            self._log(f"SELF-HEAL {self._name} restart failed: {failure_detail(exc)}")
             return True
         self._log(f"SELF-HEAL {self._name} {outcome}")
         return True

@@ -1816,6 +1816,12 @@ interval_s = 0.05
 why        = "bounded wait during a send for the agent's turn to start; ends after 15 s"
 
 [[request_budget.loops]]
+path       = "src/monitoring/stall_watch.py"
+function   = "StallWatch._run"
+interval_s = 5
+why        = "pings the event loop so a wedge leaves its stacks on disk; a stall happens whether or not a page is open, and a tick is one loop callback and one fstat"
+
+[[request_budget.loops]]
 path       = "src/system_load.py"
 function   = "tick_forever"
 interval_s = 1

@@ -40,6 +40,7 @@ health probes, bounded restart"]
   TRAY --> TRAYHEAL
 
   TRAY -->|spawns, owns subtree :T kill/T restart| WEBAPPPROC["webapp process :8445"]
+  WEBAPPPROC -->|own output, crash stacks, stall dumps| STDERRLOG["src/monitoring/webapp_stderr.py + stall_watch.py\nwebapp/webapp-stderr.log, capped"]
   TRAY -->|spawns DETACHED, re-adopts on start\nexcluded from tray reclaim sweep| HOSTPROC["session-host process :8446"]
   TRAY -->|optional| TUNNEL["cloudflared tunnel"]
   TRAY -->|"spawns only while voice_connector.enabled\nfollows the Settings switches every 2 s\nchild of the tray, restarts with it\n(app/tray/voice_connector.py)"| VOICEPROC["voice connector process :8454"]

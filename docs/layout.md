@@ -67,6 +67,7 @@ app-launcher/
 │   ├── diagnostics.py          # log ring buffer + port-owner introspection
 │   ├── request_timing.py       # vendored: per-request queue/worker time, the timing middleware, in-flight peaks
 │   ├── request_health/         # `__init__.py`: the launcher's request classes and their limits; snapshot.py: the read-only `scripts/launcher.py health` report
+│   ├── monitoring/             # the webapp's own output on disk (webapp_stderr.py) and the event-loop stall dumps (stall_watch.py)
 │   ├── static_versioning.py    # content-hash query strings for asset cache-busting
 │   ├── stylesheet_bundle.py    # the linked stylesheets concatenated into the one /static/bundle.css
 │   ├── static_bundles/         # js_bundle.py: main.js's module graph bundled at start by a pinned esbuild into /static/js-bundle/
