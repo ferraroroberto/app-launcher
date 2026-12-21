@@ -162,7 +162,7 @@ SKILL_CONVOS = ".claude/skills/journal-daily/conversations"
 def _claude_transcript(home: Path, sid: str, model: str) -> None:
     folder = home / ".claude" / "projects" / "proj-a"
     folder.mkdir(parents=True, exist_ok=True)
-    lines = [{"type": "assistant", "message": {"model": "claude-sonnet-5-5"}},
+    lines = [{"type": "assistant", "message": {"model": "claude-sonnet-5-6"}},
              {"type": "assistant", "message": {"model": model}}]
     (folder / f"{sid}.jsonl").write_text(
         "\n".join(json.dumps(line) for line in lines) + "\n", encoding="utf-8")
@@ -282,7 +282,7 @@ class TestResumeLatest:
         os.utime(self.folder / "2026-08-01-0900-ferry-booking.md", (now - 86400, now - 86400))
         # Created later by its name, but last touched before the ferry capture.
         self._add_capture("2026-09-03-0800-seed-order.md", OTHER_SID, mtime=now - 5 * 86400)
-        _claude_transcript(self.home, RESUMABLE_SID, "claude-opus-5-5")
+        _claude_transcript(self.home, RESUMABLE_SID, "claude-opus-5-6")
         resp = self.client.post(self.ENDPOINT, json={"mode": "pty", "model": "claude:haiku"})
         assert resp.status_code == 200, resp.text
         flags = self.captured["flags"]
@@ -292,7 +292,7 @@ class TestResumeLatest:
         assert "/journal-daily" not in flags
         body = resp.json()
         assert body["model_kept"] is True
-        assert body["model"] == "claude-opus-5-5"
+        assert body["model"] == "claude-opus-5-6"
         assert body["conversation_action"] == "resume"
 
     def test_a_newer_bot_chat_is_skipped_for_the_newest_own_conversation(self):
@@ -390,7 +390,7 @@ class TestKeepModel:
         cfg = app.state.webapp_config
         kept = build_resume_flags(cfg, "claude", model_override="opus",
                                   session_id=RESUMABLE_SID, keep_model=True,
-                                  effort_model="claude-opus-5-5")
+                                  effort_model="claude-opus-5-6")
         chosen = build_resume_flags(cfg, "claude", model_override="opus", session_id=RESUMABLE_SID)
         assert "--model" not in kept and "--model opus" in chosen
         assert kept == chosen.replace(" --model opus", "")

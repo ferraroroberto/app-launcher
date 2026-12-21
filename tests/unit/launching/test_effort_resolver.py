@@ -53,11 +53,11 @@ def _effort_arg(flags: str) -> str:
 
 class TestCatalogDefaults:
     def test_claude_defaults_follow_the_documented_model_defaults(self):
-        # Anthropic's effort page: Opus 5.5 and Haiku 5.5 default to medium,
-        # every other model to high. The `opus` alias is Opus 5.5 today; if it
-        # moves to another Opus this pin forces a deliberate catalog edit.
+        # Anthropic's effort page: Opus 5.6, Sonnet 5.6 and Haiku 5.5 default to
+        # medium, Fable 5.2 to high. If an alias moves to another model these
+        # pins force a deliberate catalog edit.
         assert CLAUDE_MODEL_SPECS["opus"]["default_effort"] == "medium"
-        assert CLAUDE_MODEL_SPECS["sonnet"]["default_effort"] == "high"
+        assert CLAUDE_MODEL_SPECS["sonnet"]["default_effort"] == "medium"
         assert CLAUDE_MODEL_SPECS["fable"]["default_effort"] == "high"
         assert default_effort("claude", "haiku") == "medium"  # legacy entry, no spec row
 
@@ -70,14 +70,14 @@ class TestResolver:
     def test_catalog_default_when_nothing_is_overridden(self):
         cfg = _cfg()
         assert effective_effort("claude", "opus", cfg) == "medium"
-        assert effective_effort("claude", "sonnet", cfg) == "high"
+        assert effective_effort("claude", "sonnet", cfg) == "medium"
         assert effective_effort("claude", "fable", cfg) == "high"
         assert effective_effort("claude", "haiku", cfg) == "medium"
 
     def test_override_wins_for_its_model_only(self):
         cfg = _cfg(claude_model_efforts={"opus": "max"})
         assert effective_effort("claude", "opus", cfg) == "max"
-        assert effective_effort("claude", "sonnet", cfg) == "high"
+        assert effective_effort("claude", "sonnet", cfg) == "medium"
 
     def test_off_is_a_valid_override(self):
         cfg = _cfg(claude_model_efforts={"sonnet": "off"})
@@ -103,7 +103,7 @@ class TestResolver:
 
 class TestClaudeArgv:
     @pytest.mark.parametrize(
-        "model,expected", [("opus", "medium"), ("sonnet", "high"), ("fable", "high")]
+        "model,expected", [("opus", "medium"), ("sonnet", "medium"), ("fable", "high")]
     )
     def test_each_model_launches_at_its_own_default(self, model, expected):
         assert _effort_arg(build_claude_flags(_cfg(claude_model=model))) == expected
@@ -112,7 +112,7 @@ class TestClaudeArgv:
         cfg = _cfg(claude_model="opus", claude_model_efforts={"opus": "max"})
         flags = build_claude_flags(cfg, model_override="sonnet")
         assert "--model sonnet" in flags
-        assert _effort_arg(flags) == "high"
+        assert _effort_arg(flags) == "medium"
         assert _effort_arg(build_claude_flags(cfg)) == "max"
 
     def test_off_sends_no_effort_flag(self):
@@ -124,7 +124,7 @@ class TestClaudeArgv:
 
     def test_a_channel_session_uses_the_channel_models_effort(self):
         cfg = _cfg(claude_model="opus")
-        flags = build_claude_flags(cfg, model_override="sonnet", channel_settings="C:/x/s.json")
+        flags = build_claude_flags(cfg, model_override="fable", channel_settings="C:/x/s.json")
         assert _effort_arg(flags) == "high"
 
 
@@ -151,18 +151,18 @@ class TestResume:
         cfg = _cfg(claude_model_efforts={"fable": "xhigh"})
         picker = build_resume_flags(cfg, "claude", model_override="fable")
         assert _effort_arg(picker) == "xhigh"
-        assert _effort_arg(build_resume_flags(cfg, "claude", model_override="sonnet")) == "high"
+        assert _effort_arg(build_resume_flags(cfg, "claude", model_override="sonnet")) == "medium"
         assert _effort_arg(build_resume_flags(cfg, "claude")) == "medium"  # selected: opus
 
     def test_keep_model_resolves_the_recorded_models_family(self):
         cfg = _cfg(claude_model="fable", claude_model_efforts={"sonnet": "low"})
         flags = build_resume_flags(
-            cfg, "claude", keep_model=True, session_id="s", effort_model="claude-sonnet-5-5"
+            cfg, "claude", keep_model=True, session_id="s", effort_model="claude-sonnet-5-6"
         )
         assert "--model" not in flags
         assert _effort_arg(flags) == "low"
         opus = build_resume_flags(
-            cfg, "claude", keep_model=True, session_id="s", effort_model="claude-opus-5-5"
+            cfg, "claude", keep_model=True, session_id="s", effort_model="claude-opus-5-6"
         )
         assert _effort_arg(opus) == "medium"
 
@@ -175,7 +175,7 @@ class TestResume:
         assert "--model" not in flags and "--effort" not in flags
 
     def test_model_family_is_read_from_the_recorded_id(self):
-        assert claude_model_family("claude-opus-5-5-20260101") == "opus"
+        assert claude_model_family("claude-opus-5-6") == "opus"
         assert claude_model_family("claude-haiku-5-5") == "haiku"
         assert claude_model_family("gpt-5.6-sol") == ""
         assert claude_model_family("") == ""
@@ -290,7 +290,7 @@ class TestPiResolver:
     """#1713: Pi rides the same resolver; its catalog defaults are all ``high``."""
 
     def test_every_pi_spec_defaults_to_high(self):
-        # Nothing is published for Pi's providers, and Pi pins Opus 5 (not 5.5),
+        # Nothing is published for Pi's providers, and Pi pins Opus 5 and Sonnet 5,
         # whose documented default is high.
         assert set(PI_MODEL_SPECS) >= {"claude-opus-5", "gpt-5.6-sol", "gpt-6-astra"}
         for model, spec in PI_MODEL_SPECS.items():

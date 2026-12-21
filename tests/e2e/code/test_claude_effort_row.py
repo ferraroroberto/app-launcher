@@ -21,7 +21,7 @@ from tests.e2e.fixtures.waits import stable_eval, wait_until
 
 pytestmark = pytest.mark.smoke
 
-_DEFAULTS = {"opus": "medium", "sonnet": "high", "fable": "high"}
+_DEFAULTS = {"opus": "medium", "sonnet": "medium", "fable": "high"}
 
 
 def _config(state: dict) -> dict:
@@ -118,22 +118,22 @@ def test_effort_row_fits_the_phone_width_follows_the_model_and_edits_its_overrid
     )
 
     # Switching the model re-renders the row for that model.
-    _pick_model(authed_page, "sonnet")
+    _pick_model(authed_page, "fable")
     expect(effort).to_have_value("")
     expect(chosen).to_have_text("Model default (High)")
 
     # An override is POSTed as the bare field and lands on the selected model.
     effort.select_option("low")
     wait_until(authed_page, lambda: {"claude_effort": "low"} in state["patches"],
-               "the Sonnet effort override POST")
+               "the Fable effort override POST")
     expect(effort).to_have_value("low")
-    assert state["overrides"] == {"sonnet": "low"}
+    assert state["overrides"] == {"fable": "low"}
 
-    # It belongs to Sonnet only: Opus still shows its default, Sonnet its override.
+    # It belongs to Fable only: Opus still shows its default, Fable its override.
     _pick_model(authed_page, "opus")
     expect(effort).to_have_value("")
     expect(chosen).to_have_text("Model default (Medium)")
-    _pick_model(authed_page, "sonnet")
+    _pick_model(authed_page, "fable")
     expect(effort).to_have_value("low")
 
     # "Model default" clears it with an empty string.

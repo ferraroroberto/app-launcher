@@ -133,7 +133,7 @@ def test_life_os_resume_toasts_in_the_sheet_drops_a_second_tap_and_reports_done(
 
     _answer(waiting[0], {
         "launched": "journal-daily", "name": "journal-daily", "agent": "claude",
-        "mode": "remote", "model": "claude-opus-5-5", "model_kept": True,
+        "mode": "remote", "model": "claude-opus-5-6", "model_kept": True,
         "session": {"session_id": "x", "kind": "remote"},
     })
     expect(authed_page.locator("#lifeOsConvoSheet")).to_be_hidden()

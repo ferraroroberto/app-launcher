@@ -94,7 +94,7 @@ def effective_effort(agent: str, model: str, cfg: WebappConfig) -> str:
 
 
 def claude_model_family(recorded: str) -> str:
-    """The Claude model a recorded id belongs to (``claude-opus-5-5`` → ``opus``),
+    """The Claude model a recorded id belongs to (``claude-opus-5-6`` → ``opus``),
     or ``""`` when it names none of ours."""
     lowered = (recorded or "").lower()
     return next((m for m in VALID_CLAUDE_MODELS if m in lowered), "")
