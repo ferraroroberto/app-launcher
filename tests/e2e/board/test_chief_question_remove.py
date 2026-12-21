@@ -24,6 +24,16 @@ pytestmark = pytest.mark.smoke
 # question-dismiss.js UNDO_MS: the removal is written once the Undo toast runs out.
 _UNDO_MS = 6000
 _STAMP = "2026-09-27T09:00:00Z"
+# board-answers.js ARM_MS: a first tap on the trash only arms it for this long.
+_ARM_MS = 4000
+
+
+def _remove_twice(block) -> None:
+    """Arm the block's trash with one tap, then confirm with a second."""
+    trash = block.locator(".chief-answer-remove")
+    trash.click()
+    expect(trash).to_have_attribute("aria-label", "Confirm delete")
+    trash.click()
 
 
 def _route_dismiss(page: Page, current: dict, tmp_path, refused: tuple = ()) -> list:
@@ -79,7 +89,25 @@ def test_remove_question_undo_then_write_with_no_chief_message(
 
     first = blocks.nth(0).locator(".tr-ask-question")
     expect(first).to_have_text("Approve the four plans?")
-    blocks.nth(0).locator(".chief-answer-remove").click()
+    # The trash sits at the right end of the Other row, after the paperclip.
+    expect(blocks.nth(0).locator(".tr-ask-other > :last-child")).to_have_class(re.compile(r"chief-answer-remove"))
+    trash = blocks.nth(0).locator(".chief-answer-remove")
+    expect(trash).to_have_attribute("aria-label", "Remove question")
+    # One tap only arms; the timeout and a tap elsewhere both disarm.
+    trash.click()
+    expect(trash).to_have_attribute("aria-label", "Confirm delete")
+    expect(blocks.nth(0).locator(".tr-ask-remove-tip")).to_be_visible()
+    expect(blocks).to_have_count(3)
+    _fake_clock.advance(page, _ARM_MS + 500)
+    expect(trash).to_have_attribute("aria-label", "Remove question")
+    trash.click()
+    expect(trash).to_have_attribute("aria-label", "Confirm delete")
+    first.click()
+    expect(trash).to_have_attribute("aria-label", "Remove question")
+    expect(blocks).to_have_count(3)
+    assert calls == [], "arming writes nothing"
+
+    _remove_twice(blocks.nth(0))
     expect(blocks).to_have_count(2)
     expect(rows).to_have_count(2)
     toast = dialog.locator("#chiefAnswersToast")
@@ -91,7 +119,7 @@ def test_remove_question_undo_then_write_with_no_chief_message(
     _fake_clock.advance(page, _UNDO_MS + 500)
     assert calls == [], "an Undo writes nothing"
 
-    blocks.nth(0).locator(".chief-answer-remove").click()
+    _remove_twice(blocks.nth(0))
     expect(blocks).to_have_count(2)
     _fake_clock.advance(page, _UNDO_MS + 500)
     expect(rows).to_have_count(2)
@@ -99,7 +127,7 @@ def test_remove_question_undo_then_write_with_no_chief_message(
 
     # q-days is now first; the stub refuses it as stale.
     expect(blocks.nth(0).locator(".tr-ask-question")).to_have_text("Which days work?")
-    blocks.nth(0).locator(".chief-answer-remove").click()
+    _remove_twice(blocks.nth(0))
     expect(blocks).to_have_count(1)
     _fake_clock.advance(page, _UNDO_MS + 500)
     expect(blocks).to_have_count(2)
