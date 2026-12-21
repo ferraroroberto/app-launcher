@@ -515,6 +515,25 @@ surfaces:
       - to: settings.folders
         via: Open Settings
 
+  - id: code.package-sync
+    area: code
+    title: Packages card
+    root: data-surface
+    reach:
+      - the card after Projects on the Code tab, closed by default
+    holds:
+      - the heading's count of repos behind
+      - a Refresh button
+      - one line per package source with its latest release, or why it could not be read
+      - one row per project and package it pins - pinned and latest version, auto-merge on, off or unknown, a chip (patch, minor or major behind, up to date, or version unknown), and the update bot's PR (waiting with a link, none, or unknown with why)
+      - a footer with when GitHub was last read for pull requests
+    does:
+      - reads only on open and on Refresh, which reads the package sources again
+      - a row's link button opens the bump pull request
+    states:
+      - "empty: No repo in the projects folder pins a package"
+      - "error: Could not read the pinned packages, with Retry"
+
   - id: code.model-menu
     area: code
     title: Launch model menu
