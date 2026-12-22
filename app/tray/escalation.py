@@ -106,7 +106,7 @@ class Escalation:
         waited = self._clock() - self._restarted_at
         if waited < ESCALATE_AFTER_S:
             return None
-        return f"still not answering {waited / 60:.0f} min after a restart"
+        return f"still silent {waited / 60:.0f} min after a restart"
 
     def _run(self, trigger: str, health: str, failures: int) -> None:
         now = datetime.now()

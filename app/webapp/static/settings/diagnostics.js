@@ -18,11 +18,11 @@ const OUTCOMES = {
   'restart-failed': ['Restart failed', 'danger'],
   pending: ['Not confirmed', 'attention'],
 };
-const HEALTH = { down: 'nothing listening', bound_not_answering: 'not answering' };
 
 function reasonText(incident) {
-  const saw = incident.failed_probes + ' failed checks, ' + (HEALTH[incident.health] || incident.health);
-  return [incident.error || incident.trigger, incident.stall_frame, saw].filter(Boolean).join(' · ');
+  const saw = incident.failed_probes + ' failed checks' + (incident.health === 'down' ? ', nothing listening' : '');
+  // A non-breaking space before the dot, so no wrapped line starts with one.
+  return [incident.error || incident.trigger, incident.stall_frame, saw].filter(Boolean).join('\u00a0· ');
 }
 
 function incidentRow(incident) {

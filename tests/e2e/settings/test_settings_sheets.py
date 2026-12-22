@@ -547,7 +547,7 @@ def test_pc_load_passkeys_and_telegram_sheets(
 def _assert_diagnostics_lists_forced_restarts_and_saves_the_log(page: Page) -> None:
     """Five incidents fit the sheet without scrolling, each saying whether the
     webapp came back; an unreadable list says so; Save log asks for the window."""
-    row = {"trigger": "still not answering 5 min after a restart", "health": "bound_not_answering",
+    row = {"trigger": "still silent 5 min after a restart", "health": "bound_not_answering",
            "failed_probes": 18, "error": "", "stall_frame": "asyncio/events.py:88 in _run",
            "pid_stopped": 11, "pid_started": 12, "settled_at": ""}
     outcomes = ["came-back", "not-back", "restart-failed", "pending", "came-back"]
@@ -563,8 +563,9 @@ def _assert_diagnostics_lists_forced_restarts_and_saves_the_log(page: Page) -> N
         ["Came back", "Did not come back", "Restart failed", "Not confirmed", "Came back"])
     expect(rows.first.locator(".settings-row-hint")).to_contain_text("events.py:88 in _run")
     expect(rows.first.locator(".settings-row-label")).to_have_text("2026-01-09 03:14")
-    clipped = rows.locator(".settings-row-label, .settings-row-value").evaluate_all(
-        "els => els.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)")
+    clipped = rows.locator("span").evaluate_all(
+        "els => els.filter(e => e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)"
+        ".map(e => e.textContent)")
     assert clipped == []
     expect(rows.last).to_be_in_viewport(ratio=1)
     expect(page.locator("#diagnosticsSave")).to_be_in_viewport(ratio=1)

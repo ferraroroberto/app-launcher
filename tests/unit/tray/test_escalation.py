@@ -80,7 +80,7 @@ def test_a_webapp_silent_after_its_restart_is_forced_once_and_alerted_once(monke
     rig = _Rig(monkeypatch, tmp_path, HEALTH_BOUND_NOT_ANSWERING)
     rig.probe_until(120)
 
-    assert rig.log.count("FORCE-RESTART webapp (still not answering 5 min after a restart") == 1
+    assert rig.log.count("FORCE-RESTART webapp (still silent 5 min after a restart") == 1
     assert "FORCE-RESTART webapp stopped pid 101, started pid 102" in rig.log
     assert len(rig.alerts) == 1 and "still not answering" in rig.alerts[0][1]
     (incident,) = heal_incidents.load()
