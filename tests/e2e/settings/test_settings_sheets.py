@@ -280,6 +280,78 @@ def _assert_password_is_set_from_the_security_group(page: Page, posted: list) ->
     expect(page.locator('[data-surface="app.restart-sheet"]')).to_be_visible()
 
 
+def _assert_flags_preview_keeps_each_flag_whole(page: Page, agent_id: str) -> None:
+    """Every token in an agent's command preview stays on one line across
+    widths, keeps plain ASCII text for copy-paste, and stays inside its sheet."""
+    preview = page.locator(f'#agentSheet [data-agent-group="{agent_id}"] .flags-preview')
+    expect(preview).to_be_visible()
+    result = preview.evaluate("""(el) => {
+      const checkSplits = () => {
+        const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+        const segments = [];
+        let full = '';
+        let node;
+        while ((node = walker.nextNode())) {
+          const start = full.length;
+          full += node.textContent;
+          segments.push({ node, start, end: full.length });
+        }
+        const posAt = (idx) => {
+          for (const seg of segments) {
+            if (idx <= seg.end) return [seg.node, idx - seg.start];
+          }
+          const last = segments[segments.length - 1];
+          return [last.node, last.end - last.start];
+        };
+        const splits = [];
+        const re = /\\S+/g;
+        let m;
+        while ((m = re.exec(full)) !== null) {
+          const [sn, so] = posAt(m.index);
+          const [en, eo] = posAt(m.index + m[0].length);
+          const range = document.createRange();
+          range.setStart(sn, so);
+          range.setEnd(en, eo);
+          const rects = Array.from(range.getClientRects()).filter(r => r.width > 0 && r.height > 0);
+          if (rects.length < 2) continue;
+          const tops = rects.map(r => r.top);
+          if (Math.max(...tops) - Math.min(...tops) > 4) splits.push(m[0]);
+        }
+        return { full, splits };
+      };
+      const sheet = el.closest('dialog').getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      const natural = checkSplits();
+      const swept = [];
+      const prevWidth = el.style.width;
+      try {
+        for (const w of [200, 240, 280, 320, 360, 400]) {
+          el.style.width = w + 'px';
+          const res = checkSplits();
+          if (res.splits.length) swept.push({ width: w, splits: res.splits });
+        }
+      } finally {
+        el.style.width = prevWidth;
+      }
+      const tokens = natural.full.trim().split(/\\s+/).filter(Boolean);
+      const spanTexts = [...el.querySelectorAll('.flags-token')].map(s => s.textContent);
+      return {
+        text: natural.full,
+        naturalSplits: natural.splits,
+        sweptSplits: swept,
+        nonAsciiBreakChar: /[\\u00a0\\u2011\\u2060]/.test(natural.full),
+        tokens,
+        spanTexts,
+        fitsSheet: box.left >= sheet.left - 1 && box.right <= sheet.right + 1,
+      };
+    }""")
+    assert result["naturalSplits"] == [], (agent_id, result)
+    assert result["sweptSplits"] == [], (agent_id, result)
+    assert not result["nonAsciiBreakChar"], (agent_id, result)
+    assert result["spanTexts"] == result["tokens"], (agent_id, result)
+    assert result["fitsSheet"], (agent_id, result)
+
+
 @pytest.mark.iphone
 def test_every_sheet_opens_and_closes(authed_page: Page, base_url: str, auth_token: str) -> None:
     """The groups and rows render with the saved config's values, then every
@@ -323,6 +395,7 @@ def test_every_sheet_opens_and_closes(authed_page: Page, base_url: str, auth_tok
         expect(authed_page.locator("#agentSheetTitle")).to_have_text(label)
         expect(authed_page.locator("#agentSheet [data-agent-group]:visible")).to_have_count(1)
         expect(authed_page.locator("#launchDefaultsSheet")).to_be_hidden()
+        _assert_flags_preview_keeps_each_flag_whole(authed_page, agent_id)
         surface(authed_page, f"settings.agent-{agent_id}")
         authed_page.locator("#agentSheet [data-sheet-back]").click()
         expect(authed_page.locator("#launchDefaultsSheet")).to_be_visible()

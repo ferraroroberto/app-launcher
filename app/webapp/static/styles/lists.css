@@ -190,10 +190,13 @@
   border-radius: var(--radius-sm);
   padding: 8px 10px;
   margin: 4px 0 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
+  white-space: normal;
+  overflow-x: auto;
   line-height: 1.4;
 }
+/* Keep each CLI token whole across wrapped lines so a browser never breaks
+   after a flag's leading or inner hyphens. */
+.flags-token { white-space: nowrap; }
 
 /* ---------- card list ---------- */
 .card-list {

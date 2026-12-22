@@ -469,6 +469,23 @@ function renderSegmented(host, items, currentValue, labelFn, onSelect, valueFn) 
   });
 }
 
+// Render each CLI token in its own nowrap span separated by plain spaces so
+// lines wrap only between tokens and never after a flag's hyphens, while
+// keeping plain ASCII text for copy-paste.
+function renderFlagsPreview(el, command, flags) {
+  if (!el) return;
+  const line = (command + (flags ? ' ' + flags : '')).trim();
+  const tokens = line ? line.split(/\s+/) : [];
+  el.replaceChildren();
+  tokens.forEach(function (token, i) {
+    if (i > 0) el.appendChild(document.createTextNode(' '));
+    const span = document.createElement('span');
+    span.className = 'flags-token';
+    span.textContent = token;
+    el.appendChild(span);
+  });
+}
+
 // Effort / reasoning is a select-native, not pills: the lists run
 // three to seven options and "Extra high" won't fit a segment, past segmented's
 // five-option, one-line contract. onchange is assigned, not added, because
@@ -530,7 +547,7 @@ function renderClaudeSubsection() {
   );
   setSwitch(els.claudeVerbose, !!c.verbose);
   setSwitch(els.claudeDebug, !!c.debug);
-  els.claudeFlagsPreview.textContent = 'claude ' + (c.computed_flags || '');
+  renderFlagsPreview(els.claudeFlagsPreview, 'claude', c.computed_flags);
 }
 
 function renderCodexSubsection() {
@@ -556,7 +573,7 @@ function renderCodexSubsection() {
     function (p) { return p === 'skip' ? 'Skip permissions' : 'Auto mode'; },
     function (p) { patchConfig({ codex_permission_mode: p }); }
   );
-  els.codexFlagsPreview.textContent = 'codex ' + (c.computed_flags || '');
+  renderFlagsPreview(els.codexFlagsPreview, 'codex', c.computed_flags);
 }
 
 function renderAntigravitySubsection() {
@@ -566,8 +583,7 @@ function renderAntigravitySubsection() {
   setSwitch(els.antigravitySandbox, !!a.sandbox);
   // The Antigravity CLI has no model/effort flags — the preview is just
   // the bare command plus whichever of the two toggles are on.
-  els.antigravityFlagsPreview.textContent =
-    'agy' + (a.computed_flags ? ' ' + a.computed_flags : '');
+  renderFlagsPreview(els.antigravityFlagsPreview, 'agy', a.computed_flags);
 }
 
 function renderCopilotSubsection() {
@@ -578,8 +594,7 @@ function renderCopilotSubsection() {
   // could only ever assert a model the session might not be running.
   // `/model` in-session owns it, as it does for the Antigravity CLI.
   setSwitch(els.copilotSkipPerms, !!c.skip_permissions);
-  els.copilotFlagsPreview.textContent =
-    'copilot' + (c.computed_flags ? ' ' + c.computed_flags : '');
+  renderFlagsPreview(els.copilotFlagsPreview, 'copilot', c.computed_flags);
 }
 
 function renderPiSubsection() {
@@ -614,8 +629,7 @@ function renderPiSubsection() {
     function (t) { return t === 'trust' ? 'Trust' : 'Ask'; },
     function (t) { patchConfig({ pi_trust_mode: t }); }
   );
-  els.piFlagsPreview.textContent =
-    'pi' + (p.computed_flags ? ' ' + p.computed_flags : '');
+  renderFlagsPreview(els.piFlagsPreview, 'pi', p.computed_flags);
 }
 
 function renderGrokSubsection() {
@@ -641,7 +655,7 @@ function renderGrokSubsection() {
     function (p) { return p === 'skip' ? 'Skip permissions' : 'Auto mode'; },
     function (p) { patchConfig({ grok_permission_mode: p }); }
   );
-  els.grokFlagsPreview.textContent = 'grok ' + (g.computed_flags || '');
+  renderFlagsPreview(els.grokFlagsPreview, 'grok', g.computed_flags);
 }
 
 async function postConfigPatch(patch) {
