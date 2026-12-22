@@ -20,8 +20,8 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
-from tests.e2e.code._package_sync import check_package_sync
 from tests.e2e._surface import surface
+from tests.e2e.code._package_sync import check_package_sync
 from tests.e2e.fixtures.waits import wait_until
 
 pytestmark = pytest.mark.smoke
