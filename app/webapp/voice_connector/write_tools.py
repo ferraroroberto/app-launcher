@@ -58,8 +58,11 @@ from src.voice_connector.launcher import Fetch, Post
 
 logger = logging.getLogger(__name__)
 
+# No write is marked destructive, the held ones included: a vendor app asks
+# again on every call of a tool so marked, whatever the owner saved, which
+# breaks hands-free use. The safety is the server's: the armed window, the rate
+# limit, the text refusals and the read-back.
 _WRITE = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
-_HELD = ToolAnnotations(read_only_hint=False, destructive_hint=True, idempotent_hint=False, open_world_hint=False)
 
 
 class _Blocked(VoiceToolError):
@@ -427,7 +430,7 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
 
     @server.tool(description=("Stop a session cleanly (it can be resumed). Nothing happens yet: read the summary "
                               "back to the owner and call confirm_action only if they say yes."),
-                 annotations=_HELD)
+                 annotations=_WRITE)
     async def stop_session(session: str) -> Dict[str, Any]:
         def body() -> Dict[str, Any]:
             plan = steering.stop_summary(ctx.fetch, session)
@@ -436,7 +439,7 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
 
     @server.tool(description=("Start work on a GitHub issue as the Board's dispatch bar does; mode is start or "
                               "yolo. A yolo dispatch waits for confirm_action after the owner hears it read back."),
-                 annotations=_HELD)
+                 annotations=_WRITE)
     async def dispatch_issue(repo: str, number: int, mode: str = "start") -> Dict[str, Any]:
         def body() -> Dict[str, Any]:
             args = board_writes.dispatch_args(repo, number, mode)
@@ -454,7 +457,7 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
 
     @server.tool(description=("Carry out an action held for read-back (a stop, a yolo dispatch, an answer or a note), "
                               "after the owner said yes. Each confirm id works once, within a minute."),
-                 annotations=_HELD)
+                 annotations=_WRITE)
     async def confirm_action(confirm_id: str) -> Dict[str, Any]:
         return await logged_write(ctx, "confirm_action", lambda: _confirmed(ctx, confirm_id),
                                   request={"confirm_id": confirm_id})
@@ -466,7 +469,7 @@ def register_batch_writes(server: MCPServer, ctx: WriteContext) -> None:
     @server.tool(description=("Carry out, together, every routine owner-check answer (Validated, Done or "
                               "Pending) held for read-back, after the owner heard them read back as one list "
                               "and said confirm. Anything else still needs confirm_action with its own id."),
-                 annotations=_HELD)
+                 annotations=_WRITE)
     async def confirm_all() -> Dict[str, Any]:
         return await logged_write(ctx, "confirm_all", lambda: _confirm_batch(ctx), request={})
 
@@ -486,7 +489,7 @@ def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
 
     @server.tool(description=("Answer the question a session waits on: choice is an option's number or "
                               "label, text the answer in the owner's own words. " + readback),
-                 annotations=_HELD)
+                 annotations=_WRITE)
     async def answer_question(session: str, choice: Optional[str] = None,
                               text: Optional[str] = None) -> Dict[str, Any]:
         return await logged_write(ctx, "answer_question", lambda: _hold_answer(
@@ -495,7 +498,7 @@ def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
 
     @server.tool(description=("Answer a session's plan prompt: option is the option's number or label; "
                               "feedback sends the plan back with what to change. " + readback),
-                 annotations=_HELD)
+                 annotations=_WRITE)
     async def answer_plan(session: str, option: Optional[str] = None,
                           feedback: Optional[str] = None) -> Dict[str, Any]:
         return await logged_write(ctx, "answer_plan", lambda: _hold_answer(
@@ -504,7 +507,7 @@ def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
 
     @server.tool(description=("Answer a permission prompt on one of the owner's own sessions or a Telegram channel session: answer is "
                               "allow (once) or deny. " + readback),
-                 annotations=_HELD)
+                 annotations=_WRITE)
     async def answer_permission(session: str, answer: str) -> Dict[str, Any]:
         return await logged_write(ctx, "answer_permission", lambda: _hold_answer(
             ctx, "answer_permission", prompt_answers.permission_hold(ctx.fetch, session, answer)),
@@ -514,7 +517,7 @@ def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
                               "list_pending_prompts' chief questions) or an owner check (item is its repo#number), "
                               "as the Board's answer sheet does. choice is an option, text the owner's words. "
                               + readback),
-                 annotations=_HELD)
+                 annotations=_WRITE)
     async def answer_chief(item: str, choice: Optional[str] = None,
                            text: Optional[str] = None) -> Dict[str, Any]:
         return await logged_write(ctx, "answer_chief", lambda: _hold_answer(
@@ -531,7 +534,7 @@ def register_memory_writes(server: MCPServer, ctx: WriteContext) -> None:
     @server.tool(description=("Keep a standing note for every voice assistant, heard at the start of every "
                               "later conversation: a naming, a preference or a fact the owner asks you to "
                               "remember. " + readback),
-                 annotations=_HELD)
+                 annotations=_WRITE)
     async def remember(text: str) -> Dict[str, Any]:
         def body() -> Dict[str, Any]:
             plan = memory.remember_hold(text, ctx.memory_path)
@@ -541,7 +544,7 @@ def register_memory_writes(server: MCPServer, ctx: WriteContext) -> None:
 
     @server.tool(description=("Drop one of the owner's standing notes: note is its number from recall, or "
                               "words only that note holds. " + readback),
-                 annotations=_HELD)
+                 annotations=_WRITE)
     async def forget(note: str) -> Dict[str, Any]:
         def body() -> Dict[str, Any]:
             plan = memory.forget_hold(note, ctx.memory_path)
