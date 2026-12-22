@@ -246,6 +246,10 @@ _QUIET_SYSTEM_LOAD = json.dumps({
     "level": "normal", "reason": None, "cpu_percent": 12.0,
     "memory": {"used_bytes": 8 * 1024**3, "total_bytes": 32 * 1024**3, "percent": 25.0},
     "top": [], "cores": 8, "age_seconds": 1.0,
+    "launcher": {
+        "level": "ok", "why": None, "session_host": {"state": "ok", "detail": "answering"},
+        "restart": {"state": "none"}, "doorbell": {"state": "ok", "failed": 0, "rings": 2},
+    },
 })
 
 

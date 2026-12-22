@@ -17,6 +17,27 @@
       </div>
     </dialog>
 
+    <!-- The health light's sheet, filled by health/launcher-sheet.js. -->
+    <dialog id="launcherSheet" data-surface="chrome.launcher-sheet" class="detail-dialog" data-track-view="sheet.launcher" aria-labelledby="launcherSheetTitle">
+      <div class="detail-card">
+        <div class="detail-header">
+          <h2 id="launcherSheetTitle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-activity"></use></svg> Launcher health</h2>
+          <button data-track="launcher.close" type="button" id="launcherSheetClose" class="icon-button detail-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div id="launcherSheetBody" class="usage-sheet-body cpu-sheet-body"></div>
+        <button data-track="launcher.diagnostics" type="button" id="launcherSheetDiagnostics" class="settings-row cpu-sheet-screen">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-settings"></use></svg>
+          <span class="settings-row-label">Diagnostics</span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <div class="detail-actions">
+          <button data-track="launcher.done" type="button" id="launcherSheetDone" class="button-primary detail-save-btn">Done</button>
+        </div>
+      </div>
+    </dialog>
+
     <!-- The CPU sheet (#1522), behind every page header's CPU reading: total
          CPU, memory and the busiest processes (names only). system-load.js
          fills it on open and on each poll while it is open. -->

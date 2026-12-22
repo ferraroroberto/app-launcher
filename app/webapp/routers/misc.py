@@ -41,6 +41,7 @@ from src.hub_endpoint import SOURCE_UNKNOWN
 from src.launching.vscode_workspace import is_vscode_installed
 from src.middleware import is_pc_itself
 from src.middleware.trust import is_browser_on_this_pc
+from src.monitoring import launcher_health
 from src.ports.app_links import (
     app_url,
     forget_gone_listeners,
@@ -72,6 +73,9 @@ _CLAUDE_MD_PATH = PROJECT_ROOT / "CLAUDE.md"
 # How often the snapshot behind /api/version is rebuilt while it is polled. The
 # restart recipes poll this route for a changed sha, so the delay stays small.
 VERSION_TICK_S = 5.0
+# The health light's facts. The page asks every 10 s; a tick under that keeps each
+# answer from the last poll or two.
+LAUNCHER_HEALTH_TICK_S = 8.0
 
 
 def _stamped_index(app: Any, bundled: bool) -> Tuple[str, str]:
@@ -346,10 +350,25 @@ async def agents() -> Dict[str, Any]:
 
 
 @router.get("/api/system/load")
-async def system_load_reading() -> Dict[str, Any]:
-    """The page header's CPU reading: the shared sampler's cached
-    sample, never a scan on request. A read also keeps the sampler awake."""
-    return system_load.read()
+async def system_load_reading(request: Request) -> Dict[str, Any]:
+    """The page header's CPU reading, and under ``launcher`` the facts behind its
+    health light: both cached answers, never a scan on request, so a session host
+    that hangs never holds up the reading. A read also keeps both awake."""
+    launcher = launcher_health_cache(request.app).peek() or {"level": "unknown", "why": "warming"}
+    return {**system_load.read(), "launcher": launcher}
+
+
+def launcher_health_cache(app: Any) -> DemandCache[Dict[str, Any]]:
+    """The app's health light facts (its lifespan keeps them fresh while polled)."""
+    cache = getattr(app.state, "launcher_health_cache", None)
+    if cache is None:
+        cache = app.state.launcher_health_cache = DemandCache(
+            "launcher health",
+            lambda: run_on(SESSION_HOST, launcher_health.read, app.state.webapp_config),
+            tick_s=LAUNCHER_HEALTH_TICK_S,
+            max_age_s=3 * LAUNCHER_HEALTH_TICK_S,
+        )
+    return cache
 
 
 def _git_status_age_s(request: Request) -> Optional[float]:

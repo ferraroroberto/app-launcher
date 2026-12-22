@@ -45,6 +45,45 @@
   background: var(--attention-text);
 }
 .home-head .cpu-reading[data-pc-health="danger"]::after { background: var(--danger-text); }
+/* The launcher's health light, left of the CPU reading: a mark whose shape says
+   the state as well as its colour (health/launcher-light.js). It takes 3px
+   from the header line, which has 6px to spare at 390px in its longest compact
+   form. The 44px target reaches left, over the line's text; the reading's own
+   gives up its left overhang so the two never share a pixel. */
+.home-head .health-light {
+  position: relative;
+  flex: none;
+  width: 10px;
+  height: 34px;
+  margin: 0 -11px 0 -8px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+}
+.home-head .health-light::before { inset: -5px 0 -5px -34px; }
+.home-head .cpu-reading::before { left: -1px; }
+.home-head .health-light::after {
+  content: '';
+  display: block;
+  box-sizing: border-box;
+  width: 10px;
+  height: 10px;
+  margin: auto;
+  border: 2px solid var(--muted);
+  border-radius: 50%;
+}
+.home-head .health-light[data-level="ok"]::after { border: none; background: var(--success); }
+.home-head .health-light[data-level="attention"]::after {
+  width: 12px;
+  height: 11px;
+  margin-left: -1px;
+  border: none;
+  border-radius: 0;
+  background: var(--attention);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.home-head .health-light[data-level="danger"]::after { border: none; border-radius: 2px; background: var(--danger); }
 /* A reason or fix from the hub: a sentence under the Health row, wrapping. */
 .cpu-sheet-note {
   margin: 0;

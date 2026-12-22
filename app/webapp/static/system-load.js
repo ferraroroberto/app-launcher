@@ -11,7 +11,7 @@
  * One small poll for the whole page, never one per tab: the server answers
  * from its shared sampler's cached sample, and the poll skips while the
  * page is hidden. Coming back to the foreground reads once at once. While
- * the sampler is still taking its first sample, one short retry follows.
+ * a sampler is still taking its first sample, a few short retries follow.
  *
  * Every header's reading also carries a dot (data-pc-health) for the
  * local-llm-hub's verdict on the machine, drawn only for "watch" or "act"
@@ -24,13 +24,18 @@
  * opens; an address that could not be read is "Unknown" and Copy is disabled.
  */
 
-import { SYSTEM_LOAD_WARMING_RETRY_MS, state } from './state.js';
+import { SYSTEM_LOAD_WARMING_MAX_RETRIES, SYSTEM_LOAD_WARMING_RETRY_MS, state } from './state.js';
 import { jsonApi, logPollFailure, toast, apiFailToast } from './api.js';
 import { confirmDialog } from './confirm-dialog.js';
 import { el, sheetRow } from './dom-utils.js';
 import { pctText } from './shared/format.js';
 import { appendMachineRows } from './machine-health.js';
 import { copyText } from './apps/apps-listeners.js';
+import { launcherAnswered, launcherFailed, wireLauncherLight } from './health/launcher-light.js';
+
+// A webapp that hangs never fails a read by itself, and the poll waits for each
+// one to settle. Under the poll's 10 s, so a hang shows within one interval.
+const LOAD_TIMEOUT_MS = 8000;
 
 // The last payload; null when the fetch itself failed. Before the first
 // answer it reads as the server's own "still taking the first sample".
@@ -39,6 +44,7 @@ let reading = { level: 'unknown', reason: 'warming' };
 // could not be asked.
 let health;
 let retryTimer = null;
+let warmingRetries = 0;
 
 function readingKnown(r) {
   return !!(r && r.level !== 'unknown' && typeof r.cpu_percent === 'number');
@@ -301,17 +307,23 @@ export async function fetchSystemLoad() {
   // must never hold up the CPU reading.
   fetchHealth().catch(function () {});
   try {
-    reading = await jsonApi('/api/system/load');
+    reading = await jsonApi('/api/system/load', { signal: AbortSignal.timeout(LOAD_TIMEOUT_MS) });
   } catch (exc) {
     reading = null;
     render();
+    launcherFailed(exc);
     logPollFailure('system load poll failed', exc);
     return;
   }
   render();
-  // The sampler's first sample lands ~2 s after the first read wakes it:
-  // one short retry instead of a "–" for a whole poll.
-  if (reading && reading.reason === 'warming' && !retryTimer) {
+  const launcher = reading && reading.launcher;
+  launcherAnswered(launcher);
+  // The first answers land ~2 s after the first read wakes their samplers: a
+  // short retry instead of a "–" for a whole poll, a bounded number of times.
+  if (!reading || (reading.reason !== 'warming' && !(launcher && launcher.why === 'warming'))) {
+    warmingRetries = 0;
+  } else if (!retryTimer && warmingRetries < SYSTEM_LOAD_WARMING_MAX_RETRIES) {
+    warmingRetries += 1;
     retryTimer = setTimeout(function () {
       retryTimer = null;
       fetchSystemLoad().catch(function () {});
@@ -337,6 +349,7 @@ function closeSheet() {
 export function wireSystemLoad() {
   renderReadings();
   renderHealthMark();
+  wireLauncherLight();
   document.querySelectorAll('.cpu-reading').forEach(function (btn) {
     btn.addEventListener('click', openSheet);
   });

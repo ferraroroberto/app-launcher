@@ -12,7 +12,7 @@ import { el, saveFile } from '../dom-utils.js';
 import { runBusy } from '../_vendored/button/busy.js';
 import { ensureTerminalToken, terminalJsonApi } from '../webauthn.js';
 
-const OUTCOMES = {
+export const OUTCOMES = {
   'came-back': ['Came back', ''],
   'not-back': ['Did not come back', 'danger'],
   'restart-failed': ['Restart failed', 'danger'],
@@ -46,7 +46,7 @@ function paint(incidents, note) {
   els.diagnosticsNote.hidden = !note;
 }
 
-async function readIncidents() {
+export async function readIncidents() {
   paint([], 'Loading…');
   try {
     const body = await terminalJsonApi('/api/diagnostics/incidents');
