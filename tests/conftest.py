@@ -214,6 +214,24 @@ def _no_real_restart(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_real_tray_side_effects(tmp_path, monkeypatch):
+    """Never install a package or alert the owner's phone from a test that drives
+    the tray's restarts, nor record its made-up incidents in the live list. A test
+    of one of the three replaces its stub."""
+    from src.launching import requirements_sync
+    from src.monitoring import heal_incidents
+
+    def _refuse(lines):
+        raise AssertionError(f"a test tried to install {lines}")
+
+    monkeypatch.setattr(requirements_sync, "run_pip", _refuse)
+    monkeypatch.setattr(heal_incidents, "STORE", tmp_path / "self-heal-incidents.json")
+    tray = sys.modules.get("app.tray.tray")
+    if tray is not None:
+        monkeypatch.setattr(tray, "_alert", lambda title, message: None)
+
+
+@pytest.fixture(autouse=True)
 def _no_real_task_start(monkeypatch):
     """Never start a real Task Scheduler entry from a test: it would run a live Job."""
     from src.jobs import schtasks

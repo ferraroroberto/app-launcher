@@ -64,6 +64,7 @@ from app.webapp.routers import (
     conversation_link,
     data_structure,
     desktop_screen,
+    diagnostics,
     documents,
     email_status,
     fleet_scope,
@@ -739,6 +740,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(inspiration.router)
     app.include_router(progress.router)
     app.include_router(documents.router)
+    app.include_router(diagnostics.router)
     app.include_router(data_structure.router)
     app.include_router(worktrees.router)
     app.include_router(tokens.router)

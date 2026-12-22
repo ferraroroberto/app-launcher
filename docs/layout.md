@@ -66,7 +66,7 @@ app-launcher/
 │   ├── session_retention.py    # daily webapp/sessions retention sweep (session_retention_days)
 │   ├── diagnostics.py          # log ring buffer + port-owner introspection
 │   ├── request_health/         # `__init__.py`: the launcher's request classes and their limits; snapshot.py: the read-only `scripts/launcher.py health` report
-│   ├── monitoring/             # the webapp's own output on disk (webapp_stderr.py) and the event-loop stall dumps (stall_watch.py)
+│   ├── monitoring/             # the webapp's own output on disk (webapp_stderr.py), the event-loop stall dumps (stall_watch.py), the tray's forced restarts (heal_incidents.py) and the logs' last minutes as one text (log_window.py)
 │   ├── static_versioning.py    # content-hash query strings for asset cache-busting
 │   ├── stylesheet_bundle.py    # the linked stylesheets concatenated into the one /static/bundle.css
 │   ├── static_bundles/         # js_bundle.py: main.js's module graph bundled at start by a pinned esbuild into /static/js-bundle/
@@ -100,7 +100,7 @@ app-launcher/
 │   ├── clients/                # loopback HTTP clients: the shared _loopback_http.py base, the session-host (session.py),
 │   │                           #   local-llm-hub (llm.py, tts.py), photo-ocr, voice-transcriber, folder-explorer's search status (folder_explorer.py), and `gh` (github.py)
 │   ├── launching/              # coding-agent launch: per-agent CLI flags (flags.py), spawn helpers (launcher.py),
-│   │                           #   the model catalog, Antigravity's read from `agy models` (agy_models.py), Telegram channel profiles, VS Code workspaces, the tray-restart replacement check (restart_check.py), which checkout a running process serves from (process_checkout.py), the refusal to start a standalone webapp on a port already in use (port_guard.py, run by scripts/webapp.bat), the Apps row Refresh (app_refresh.py: stop a tracked instance, refuse the launcher's own bat and ports), the AllSigned-safe PowerShell launcher (ps_script.py), setup.bat's app-side checklist probes (install_checks.py)
+│   │                           #   the model catalog, Antigravity's read from `agy models` (agy_models.py), Telegram channel profiles, VS Code workspaces, the tray-restart replacement check (restart_check.py), which checkout a running process serves from (process_checkout.py), the refusal to start a standalone webapp on a port already in use (port_guard.py, run by scripts/webapp.bat), the Apps row Refresh (app_refresh.py: stop a tracked instance, refuse the launcher's own bat and ports), the AllSigned-safe PowerShell launcher (ps_script.py), setup.bat's app-side checklist probes (install_checks.py), the requirements.txt check before every webapp start (requirements_sync.py)
 │   ├── ports/                  # listening ports: the cached Other ports list (listeners.py), the address and scheme of every app link (app_links.py)
 │   ├── perf_ledger/            # Apps tab: the read-only reader of fleet-config's perf-review ledger (latest result, cold-ready trend, row mapping)
 │   ├── board/                  # Board backend: kanban assembly (__init__.py), session-state join (state.py),

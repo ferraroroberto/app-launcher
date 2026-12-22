@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import List
 
 from app.tray import tray
+from app.tray.escalation import Escalation
 from app.tray.self_heal import (
     MAX_TRACEBACK_LINES,
     WEDGE_GRACE_PROBES,
@@ -209,8 +210,10 @@ def _tray(
         stop_tree=table.stop_tree,
         clock=table.clock,
     )
-    app.webapp_healer = SelfHealer(
-        "webapp", app._restart_webapp_for_heal, RestartBudget(), lines.append
+    budget = RestartBudget(clock=table.clock)
+    app.webapp_healer = SelfHealer("webapp", app._restart_webapp_for_heal, budget, lines.append)
+    app.escalation = Escalation(
+        app._force_restart_webapp, budget, lines.append, lambda *a: tray._alert(*a), clock=table.clock
     )
     return app
 
@@ -254,7 +257,7 @@ def test_a_child_past_its_startup_window_is_stopped_before_the_next_spawn(monkey
     table.alive.add(102)
     table.now = 301.0
 
-    assert app._restart_webapp_for_heal() == "spawned webapp pid 102"
+    assert app._restart_webapp_for_heal() == "stopped webapp pid 101, spawned webapp pid 102"
     assert table.stopped == [101]
     assert manager.calls == ["start", "start"]
 

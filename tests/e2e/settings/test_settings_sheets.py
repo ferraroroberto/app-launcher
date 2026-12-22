@@ -47,7 +47,7 @@ _SHEETS = [
     "channelsSheet", "contextFilterSheet", "fleetScopeSheet", "inspirationSheet", "tokensSheet", "tunnelsSheet",
     "voiceConnectorSheet",
     "foldersSheet",
-    "passkeysSheet", "terminalSheet", "pcLoadSheet", "hubSheet",
+    "passkeysSheet", "terminalSheet", "pcLoadSheet", "hubSheet", "diagnosticsSheet",
 ]
 # The design inventory's name for each sheet (surface() wants lowercase).
 _SURFACE_NAMES = {
@@ -58,9 +58,10 @@ _SURFACE_NAMES = {
     "tokensSheet": "tokens", "tunnelsSheet": "tunnels", "voiceConnectorSheet": "voice-connector",
     "foldersSheet": "folders",
     "passkeysSheet": "passkeys", "terminalSheet": "terminal", "pcLoadSheet": "pc-load", "hubSheet": "hub",
+    "diagnosticsSheet": "diagnostics",
 }
 # A sheet's one primary: Done, unless it has a job of its own.
-_PRIMARY = {"screenTimeSheet": "Send to task-os"}
+_PRIMARY = {"screenTimeSheet": "Send to task-os", "diagnosticsSheet": "Save log"}
 _AGENT_LABELS = {
     "claude": "Claude Code", "codex": "Codex", "antigravity": "Antigravity",
     "copilot": "GitHub Copilot", "pi": "Pi", "grok": "Grok Build",
@@ -105,6 +106,9 @@ def _assert_groups_render_with_values_matching_the_saved_config(authed_page: Pag
     expect(authed_page.locator("#webPushStatus")).to_contain_text(re.compile("notifications", re.I))
     expect(authed_page.locator("#webPushGroup .toggle:visible")).to_have_count(0)
     expect(authed_page.locator("#paneSettings button.settings-row[data-sheet]")).to_have_count(len(_SHEETS))
+    chevron_edges = authed_page.locator("#paneSettings button.settings-row[data-sheet] .settings-row-chevron").evaluate_all(
+        "els => [...new Set(els.map(e => Math.round(e.getBoundingClientRect().right)))]")
+    assert len(chevron_edges) == 1, chevron_edges
     # Every row is at least the one-line row height and its value sits in
     # the row (a chevron row), never wrapped below it.
     for sheet_id in _SHEETS:
@@ -535,8 +539,48 @@ def test_pc_load_passkeys_and_telegram_sheets(
     close_settings_sheets(page)
     expect(_value(page, "pc-load")).to_have_text("Night restart 21:00–06:30")
     _assert_local_hub_refuses_an_unreachable_address_and_turns_the_hub_off(page, base_url, auth_token)
+    _assert_diagnostics_lists_forced_restarts_and_saves_the_log(page)
     _assert_passkeys_list_remove_and_enrol(page, passkeys)
     _assert_telegram_reads_plain_and_only_exceptions_wear_a_chip(page, channels)
+
+
+def _assert_diagnostics_lists_forced_restarts_and_saves_the_log(page: Page) -> None:
+    """Five incidents fit the sheet without scrolling, each saying whether the
+    webapp came back; an unreadable list says so; Save log asks for the window."""
+    row = {"trigger": "still not answering 5 min after a restart", "health": "bound_not_answering",
+           "failed_probes": 18, "error": "", "stall_frame": "asyncio/events.py:88 in _run",
+           "pid_stopped": 11, "pid_started": 12, "settled_at": ""}
+    outcomes = ["came-back", "not-back", "restart-failed", "pending", "came-back"]
+    answer = {"error": "", "incidents": [
+        {**row, "at": f"2026-01-0{9 - n}T03:14:00", "outcome": outcome} for n, outcome in enumerate(outcomes)]}
+    asked: list[str] = []
+    page.route("**/api/diagnostics/incidents", lambda route: route.fulfill(json=answer))
+    page.route("**/api/diagnostics/log?**", lambda route: (
+        asked.append(route.request.url), route.fulfill(content_type="text/plain", body="one line")))
+    open_settings_sheet(page, "diagnosticsSheet")
+    rows = page.locator("#diagnosticsIncidents .settings-row")
+    expect(rows.locator(".settings-row-value")).to_have_text(
+        ["Came back", "Did not come back", "Restart failed", "Not confirmed", "Came back"])
+    expect(rows.first.locator(".settings-row-hint")).to_contain_text("events.py:88 in _run")
+    expect(rows.first.locator(".settings-row-label")).to_have_text("2026-01-09 03:14")
+    clipped = rows.locator(".settings-row-label, .settings-row-value").evaluate_all(
+        "els => els.filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent)")
+    assert clipped == []
+    expect(rows.last).to_be_in_viewport(ratio=1)
+    expect(page.locator("#diagnosticsSave")).to_be_in_viewport(ratio=1)
+    surface(page, "settings.diagnostics")
+    page.locator("#diagnosticsWindow").select_option("15")
+    with page.expect_download() as download:
+        page.locator("#diagnosticsSave").click()
+    assert download.value.suggested_filename == "app-launcher-diagnostics-15min.txt"
+    assert len(asked) == 1 and asked[0].endswith("minutes=15")
+    close_settings_sheets(page)
+
+    answer.update(incidents=[], error="unreadable")
+    open_settings_sheet(page, "diagnosticsSheet")
+    expect(page.locator("#diagnosticsNote")).to_contain_text("could not be read")
+    expect(rows).to_have_count(0)
+    close_settings_sheets(page)
 
 
 def _assert_local_hub_refuses_an_unreachable_address_and_turns_the_hub_off(
