@@ -11,10 +11,13 @@ from datetime import datetime, timezone
 import anyio
 import pytest
 
-from src.voice_connector import reading
+from src.voice_connector import config as vc_config
+from src.voice_connector import pacing, reading
 from src.voice_connector.answers import SESSION_ENDED, VoiceToolError
-from src.voice_connector.config import REPLY_TIMEOUT_MAX_S, STEP_SLICE_S
+from src.voice_connector.config import REPLY_TIMEOUT_MAX_S
+from src.voice_connector.pacing import Pacing
 from src.voice_connector.steps import StepLog
+from src.webapp_config import WebappConfig
 from tests._voice_launcher import LANE_SID, FakeLauncher, Transcript, card, row
 
 
@@ -249,7 +252,7 @@ def _call(t, label, name="Bash", verb="ran"):
     t.add("tool_call", "", name=name, label=label, summary="cmd", action={"verb": verb}, result="ok")
 
 
-def _steps_wait(launcher, *, timeout_s, steps, on_tick, on_step=None, resume=None, clock=None):
+def _steps_wait(launcher, *, timeout_s, steps, on_tick, on_step=None, resume=None, clock=None, pacing=Pacing()):
     clock = clock or _Clock()
 
     async def sleep(seconds):
@@ -259,7 +262,7 @@ def _steps_wait(launcher, *, timeout_s, steps, on_tick, on_step=None, resume=Non
 
     async def main():
         return await reading.wait_for_reply(launcher.get, "Lane", timeout_s, steps=steps, on_step=on_step,
-                                            sleep=sleep, clock=clock, resume=resume)
+                                            sleep=sleep, clock=clock, resume=resume, pacing=pacing)
 
     return anyio.run(main)
 
@@ -288,7 +291,7 @@ def _busy_turn(launcher, calls_per_tick, *, finish_at=None):
 @pytest.mark.parametrize("steps", [True, False])
 def test_every_quick_call_is_a_step_and_none_is_dropped_between_polls(launcher, steps):
     tick, made = _busy_turn(launcher, 5, finish_at=4)
-    answer = _steps_wait(launcher, timeout_s=30, steps=steps, on_tick=tick)
+    answer = _steps_wait(launcher, timeout_s=30, steps=steps, on_tick=tick, pacing=Pacing(hold_s=15))
     assert answer["text"] == "All done" and answer["timed_out"] is False
     if steps:
         assert len(made) == 15 and answer["steps"] == ["3 earlier steps"] + made[3:]
@@ -296,12 +299,12 @@ def test_every_quick_call_is_a_step_and_none_is_dropped_between_polls(launcher, 
         assert "steps" not in answer and "progress" not in answer
 
 
-def test_a_working_session_is_reported_within_the_step_slice(launcher):
+def test_new_steps_are_reported_after_the_hold(launcher):
     tick, made = _busy_turn(launcher, 2)
     clock = _Clock()
     answer = _steps_wait(launcher, timeout_s=REPLY_TIMEOUT_MAX_S, steps=True, on_tick=tick, clock=clock)
-    assert answer["timed_out"] is True and clock.now == STEP_SLICE_S <= 15
-    assert len(made) == 2 * STEP_SLICE_S and answer["steps"][-1] == made[-1]
+    assert answer["timed_out"] is True and clock.now == Pacing().hold_s == 3
+    assert len(made) == 2 * 3 and answer["steps"][-1] == made[-1]
     assert answer["progress"].startswith("Still working, ") and "Steps since the last update: " in answer["progress"]
     assert answer["message"] == answer["progress"] + " Say this, then call wait_for_reply again for the next update."
 
@@ -320,6 +323,49 @@ def test_the_next_wait_picks_up_every_step_made_between_the_two_calls(launcher):
         _call(launcher.transcripts[LANE_SID], f"Between {len(heard)}")
         made.append(f"Between {len(heard)}")
     assert heard == made[:-1]
+
+
+def test_an_unchanged_still_working_is_not_said_again_inside_the_gap(launcher):
+    launcher.sessions[0]["board_status"] = "working"
+    launcher.transcripts[LANE_SID].activity = _working()
+    resume, clock, pace = reading.ResumePoints(), _Clock(), Pacing(hold_s=3, gap_s=20)
+
+    def wait(timeout_s):
+        return _steps_wait(launcher, timeout_s=timeout_s, steps=True, on_tick=lambda n: None,
+                           resume=resume, clock=clock, pacing=pace)
+
+    quiet = wait(8)
+    assert clock.now == 8 and quiet["message"] == reading.NOTHING_NEW and "progress" not in quiet
+    spoken = wait(30)
+    assert clock.now == 20 and spoken["progress"].endswith("No new steps since the last update.")
+    again = wait(30)
+    assert clock.now == 40 and again["progress"]
+
+
+def test_a_turn_that_ends_between_two_waits_answers_at_once(launcher):
+    tick, _made = _busy_turn(launcher, 1)
+    resume, clock = reading.ResumePoints(), _Clock()
+    _steps_wait(launcher, timeout_s=30, steps=True, on_tick=tick, resume=resume, clock=clock)
+    launcher.sessions[0]["board_status"] = "idle-finished"
+    before = clock.now
+    answer = _steps_wait(launcher, timeout_s=30, steps=True, on_tick=tick, resume=resume, clock=clock)
+    assert answer["timed_out"] is False and clock.now == before
+
+
+def test_pacing_is_bounded_and_read_from_the_block():
+    assert pacing.parse({}) == Pacing(3, 20) and pacing.parse(None) == Pacing(3, 20)
+    assert pacing.parse({"reply_hold_s": 99, "update_gap_s": 1}) == Pacing(15, 5)
+
+
+def test_a_saved_pacing_is_read_by_the_next_wait_without_a_restart():
+    """The tray restarts the connector when its parsed config changes, so the
+    pacing stays outside it and is read from the block each time."""
+    block = {}
+    cfg = WebappConfig(voice_connector=block)
+    assert pacing.live(lambda: cfg) == Pacing()
+    block.update({"reply_hold_s": 5, "update_gap_s": 60})
+    assert pacing.live(lambda: cfg) == Pacing(5, 60)
+    assert vc_config.parse(block) == vc_config.parse({})
 
 
 def test_a_stale_resume_point_is_not_replayed():

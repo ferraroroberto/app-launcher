@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, List, Optional
 import yaml
 
 from src.voice_connector import config as vc_config
-from src.voice_connector import supervisor_status
+from src.voice_connector import pacing, supervisor_status
 from src.voice_connector.app_capabilities import Domain, discover_fleet
 from src.voice_connector.call_log import CallLog, summary
 from src.voice_connector.config import (
@@ -71,6 +71,8 @@ FIELDS = {
     "reply_timeout_s": ("int", vc_config.REPLY_TIMEOUT_MIN_S, vc_config.REPLY_TIMEOUT_MAX_S),
     "log_retention_days": ("int", vc_config.LOG_RETENTION_MIN_DAYS, vc_config.LOG_RETENTION_MAX_DAYS),
     "show_steps": ("bool", None, None),
+    pacing.HOLD_KEY: ("int", pacing.HOLD_MIN_S, pacing.HOLD_MAX_S),
+    pacing.GAP_KEY: ("int", pacing.GAP_MIN_S, pacing.GAP_MAX_S),
 }
 
 
@@ -148,6 +150,7 @@ def describe(
     ``reveal_identity`` False masks the owner account and the Access audience:
     a caller who could not edit them has no need to read them."""
     cfg = parse(block)
+    pace = pacing.parse(block)
     declared = discover()
     hostname = host(cfg.port)
     up = probe(cfg.port)
@@ -189,6 +192,8 @@ def describe(
             "reply_timeout_s": cfg.reply_timeout_s,
             "log_retention_days": cfg.log_retention_days,
             "show_steps": cfg.show_steps,
+            pacing.HOLD_KEY: pace.hold_s,
+            pacing.GAP_KEY: pace.gap_s,
         },
         "limits": {key: {"min": low, "max": high} for key, (kind, low, high) in FIELDS.items() if kind == "int"},
     }
