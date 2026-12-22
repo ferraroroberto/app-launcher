@@ -19,6 +19,8 @@ psutil>=5.9
 # brand_gen.py, which rasterizes the vendored Lucide master SVGs with resvg-py
 # (prebuilt wheel, no system deps). resvg-py is dev-only; generated icons are
 # committed and the webapp never imports it.
+# CVE-2026-137940 (Pillow) is accepted in the security baseline because ImageMath, the affected module, is not used
+# here. Remove this note and that one entry once Pillow ships a fixed release.
 Pillow>=10.0
 resvg-py>=0.3.0
 
