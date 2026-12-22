@@ -14,8 +14,8 @@ A night is the window's start date, so 02:00 belongs to the evening before.
 ``webapp_config.json``, which also feeds the sheet's "Restarted automatically
 at 02:14" line.
 
-The live webapp's own stdout carries no INFO line, so the breadcrumbs go to
-``launcher.slowreq`` (persisted to ``webapp/slow-requests.log``).
+The breadcrumbs go to ``launcher.slowreq`` (persisted to
+``webapp/slow-requests.log``), since ``webapp-stderr.log`` keeps only the last two runs.
 """
 
 from __future__ import annotations

@@ -70,9 +70,8 @@ def ensure_file_log_handler(
 ) -> None:
     """Attach an INFO ``FileHandler`` at ``path`` to every logger in
     ``loggers``, exactly once each. Idempotent per logger — safe to call
-    from ``create_app()`` on every boot. The server runs with no log level
-    below WARNING of its own, so a logger with no file handler simply has no
-    INFO trail; this is the one place that attaches one for auth.log,
+    from ``create_app()`` on every boot. A logger with no file handler of its own has no
+    lasting trail (``webapp-stderr.log`` keeps only two runs); this is the one place that attaches one for auth.log,
     slow-requests.log and channel-autostart.log."""
     resolved = path.resolve()
     pending = [
@@ -102,8 +101,8 @@ def ensure_file_log_handler(
 def ensure_slow_log_handler() -> None:
     """Attach the slow-requests.log file handler exactly once. Idempotent —
     safe to call from ``create_app()`` on every boot. Without a file handler
-    the breadcrumbs would be lost exactly when they
-    matter. INFO, so the hot polls' step timings land here too."""
+    the breadcrumbs would last only two runs in
+    ``webapp-stderr.log``. INFO, so the hot polls' step timings land here too."""
     ensure_file_log_handler(_SLOW_LOG_PATH, slow_logger)
 
 
@@ -112,9 +111,8 @@ def ensure_autostart_log_handler(*targets: logging.Logger) -> None:
     ``webapp/channel-autostart.log`` at INFO. Idempotent per logger —
     safe to call from ``create_app()`` on every boot. These
     loggers have no file handler of their own, so the "autostart is off" /
-    per-profile started-or-skipped lines would otherwise vanish, and the
-    unreachable-session-host warning would sit only in the short-lived
-    stderr log. The relay idle close's
+    per-profile started-or-skipped lines and the unreachable-session-host
+    warning would otherwise sit only in the short-lived stderr log. The relay idle close's
     lines join them, for the same reason. Pass these channel loggers only,
     never the root: other modules' INFO stays out."""
     ensure_file_log_handler(

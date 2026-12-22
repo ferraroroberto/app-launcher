@@ -27,7 +27,7 @@ as unknown with the reason, never as an empty list: "nothing listens" and "could
 not look" are different answers, and only the first may clear the rows.
 
 Breadcrumbs go to ``webapp/slow-requests.log`` (the ``launcher.slowreq``
-logger): the live webapp's own stdout carries no INFO line.
+logger): ``webapp-stderr.log`` keeps only the last two runs.
 """
 
 from __future__ import annotations
