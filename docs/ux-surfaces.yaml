@@ -522,17 +522,43 @@ surfaces:
     reach:
       - the card after Projects on the Code tab, closed by default
     holds:
-      - the heading's count of repos behind
-      - a Refresh button
+      - the heading's count of repos behind, or how far a sync run is
+      - a Sync packages button with the behind count, and Refresh
       - one line per package source with its latest release, or why it could not be read
-      - one row per project and package it pins - pinned and latest version, auto-merge on, off or unknown, a chip (patch, minor or major behind, up to date, or version unknown), and the update bot's PR (waiting with a link, none, or unknown with why)
+      - one row per project and package it pins - pinned and latest version, whether a pass merges itself or waits for you (or auto-merge unknown), a chip (patch, minor or major behind, up to date, or version unknown), an auto-merge chip where on, and the update bot's PR (waiting with a link, none, or unknown with why)
       - a footer with when GitHub was last read for pull requests
     does:
-      - reads only on open and on Refresh, which reads the package sources again
+      - reads on open and on Refresh, which reads the package sources again
+      - Sync packages opens the run sheet
       - a row's link button opens the bump pull request
+      - a row's revert button asks once, then moves that repo back
+    links:
+      - to: code.package-sync-run
+        via: Sync packages
+      - to: chrome.confirm
+        via: Revert
     states:
       - "empty: No repo in the projects folder pins a package"
       - "error: Could not read the pinned packages, with Retry"
+
+  - id: code.package-sync-run
+    area: code
+    title: Sync packages sheet
+    root: data-surface
+    reach:
+      - Sync packages on the Packages card, or Report on the run's closing toast
+    holds:
+      - the plan, one line per repo with what a run will do
+      - during a run, how far it is and each finished repo with its result and reason
+      - after it, the totals per result and one line per repo
+    does:
+      - one confirm starts the run; closing the sheet leaves it going
+      - Restart on a result asks once for another repo, or opens this app's own restart sheet
+    links:
+      - to: chrome.confirm
+        via: Restart on another repo's result
+    states:
+      - "stopped early: why the run ended before its last repo"
 
   - id: code.model-menu
     area: code

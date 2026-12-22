@@ -1,5 +1,8 @@
-"""Package versions: which repos pin a versioned fleet package, and how far behind each one is.
+"""Package versions: which repos pin a versioned fleet package, how far behind, and moving them.
 
-Read only: each repo's update bot (project-scaffolding) owns the version moves, so this
-package lists pins, releases and the bot's open pull requests and changes nothing.
+The list (``listing``) changes nothing. A sync run (``run``) is one repo at a time, with a
+result per repo (merged, open, failed, skipped, unknown or current) and a reason. Each repo's
+own gate decides; a session mid-turn skips its repo and nothing restarts unasked; a pass
+merges only where the repo switched auto-merge on and the bump is a patch or a minor.
+Reference: docs/package-sync.md.
 """

@@ -49,6 +49,14 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "Coding-tab image paste into a live PTY.",
     ),
     (
+        lambda p: p.startswith("/api/package-sync/"),
+        "passkey",
+        "Package sync: a run commits a pin, installs it, runs each repo's gate and "
+        "pushes with this computer's git sign-in. The list at /api/package-sync and "
+        "the count at /api/package-sync-progress stay token-gated, so the Code card "
+        "draws without a passkey.",
+    ),
+    (
         lambda p: p.startswith("/api/claude-code/sessions/") and p.endswith("/large-file"),
         "passkey",
         "Compose-bar large-file attach (#1430): writes a file of up to "

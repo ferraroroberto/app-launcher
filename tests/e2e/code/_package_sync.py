@@ -1,0 +1,85 @@
+"""The Packages card's browser check, run from the Sync all test's page (the same mocked Code tab).
+
+The card lists each pinning repo; Sync packages opens the plan, one confirm starts the run, the
+sheet counts it, closing the sheet leaves the count in the card's heading, and the end brings a
+totals toast whose Report reopens the summary. Every endpoint is mocked with fictional repos.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+
+from playwright.sync_api import Page, expect
+
+from tests.e2e import _fake_clock
+
+_IDLE = {"done": 0, "total": 0, "current": None, "results": [], "error": None,
+         "started_at": None, "finished_at": None}
+_ROWS = [
+    {"id": "alpha-site", "name": "alpha-site", "package": "fleet-ratchets", "pinned": "1.0.0", "latest": "1.1.0",
+     "state": "behind", "part": "minor", "auto_merge": True, "settings_error": None, "source_error": None,
+     "revert_to": None, "pr": {"state": "none"}},
+    {"id": "beta-tools", "name": "beta-tools", "package": "fleet-ratchets", "pinned": "0.9.0", "latest": "1.1.0",
+     "state": "behind", "part": "major", "auto_merge": False, "settings_error": None, "source_error": None,
+     "revert_to": "0.8.0", "pr": {"state": "none"}},
+]
+_RESULTS = [
+    {"id": "alpha-site", "name": "alpha-site", "from": "1.0.0", "to": "1.1.0", "outcome": "merged",
+     "reason": "merged and pushed to its origin; it is running (python) on the old version",
+     "package": "fleet-helpers", "restart": "tray"},
+    {"id": "beta-tools", "name": "beta-tools", "from": "0.9.0", "to": "1.1.0", "outcome": "failed",
+     "reason": "the ratchets failed at: security ratchet: FAIL (security baseline)"},
+]
+
+
+def check_package_sync(page: Page) -> None:
+    running = {**_IDLE, "total": 2, "current": "alpha-site", "started_at": "s"}
+    progress = {"now": running}
+
+    def answer(body):
+        return lambda route: route.fulfill(status=200, content_type="application/json", body=json.dumps(body))
+
+    page.route(re.compile(r".*/api/package-sync(\?.*)?$"), answer({"packages": [], "repos": _ROWS, "run": _IDLE}))
+    page.route("**/api/package-sync/run", answer(running))
+    page.route("**/api/package-sync-progress", lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps(progress["now"])))
+
+    card = page.locator("#packageSyncCard")
+    card.locator("summary").click()
+    expect(card.locator(".action-row-meta").first).to_contain_text("latest 1.1.0 · fleet-ratchets · merges itself on a pass")
+    expect(card.locator("#packageSyncMeta")).to_have_text("2")
+    expect(card.get_by_role("button", name="Revert to 0.8.0")).to_be_visible()
+
+    card.locator("#packageSyncGo").click()
+    sheet = page.locator("#packageSyncSheet")
+    expect(sheet.locator("#packageSyncSteps li").nth(1)).to_contain_text("a major: its gate runs, then it waits for you")
+    sheet.locator("#packageSyncConfirm").click()
+    expect(sheet.locator("#packageSyncIntro")).to_contain_text("Syncing 1 of 2")
+    expect(sheet.locator("#packageSyncConfirm")).to_be_disabled()
+
+    # Closed, the run goes on and the card's heading counts it.
+    sheet.locator(".detail-close").click()
+    progress["now"] = {**running, "done": 1, "current": "beta-tools", "results": _RESULTS[:1]}
+    _fake_clock.jump_interval(page, 1000, "package-sync-progress")
+    expect(card.locator("#packageSyncMeta")).to_have_text("Syncing 2 of 2")
+
+    # The end: a totals toast, and Report reopens the summary.
+    progress["now"] = {**running, "done": 2, "current": None, "results": _RESULTS, "finished_at": "f"}
+    _fake_clock.jump_interval(page, 1000, "package-sync-progress")
+    expect(page.locator("#toast")).to_contain_text("Sync packages: failed 1 · merged 1")
+    page.locator("#toast .toast-action").click()
+    expect(sheet.locator('#packageSyncSummary li[data-step="failed"]')).to_contain_text("beta-tools")
+    expect(sheet.locator('#packageSyncSteps li[data-step="failed"]')).to_contain_text("security ratchet: FAIL")
+    # Nothing restarts until asked: the offer opens a confirm, and only its action posts.
+    restarts = []
+    page.route("**/api/package-sync/restart/alpha-site?package=fleet-helpers",
+               lambda route: restarts.append(route.request.url) or answer({"restarted": "alpha-site"})(route))
+    sheet.get_by_role("button", name="Restart…").click()
+    assert restarts == []
+    page.get_by_role("button", name="Restart app", exact=True).click()
+    expect(sheet.get_by_role("button", name="Restarted")).to_be_disabled()
+    assert len(restarts) == 1
+
+    sheet.locator("#packageSyncConfirm").click()
+    expect(sheet).not_to_be_visible()

@@ -72,6 +72,8 @@ SERVICE_CALLS = TimedExecutor("service-calls", max_workers=6)
 # Settings and the smaller sheets read a file or two per open, never in bulk.
 MISC_FILES = TimedExecutor("misc-files", max_workers=4)
 SWEEP = TimedExecutor("worktree-sweep", max_workers=1)
+# A package sync run (one at a time) and a restart it offered, each held for minutes.
+PACKAGE_SYNC = TimedExecutor("package-sync", max_workers=2)
 
 
 async def run_on(pool: TimedExecutor, fn: Callable[..., T], /, *args: Any, **kwargs: Any) -> T:
