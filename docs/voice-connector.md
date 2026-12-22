@@ -97,6 +97,8 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 | `remember(text)` | Keeps a standing note for every voice assistant (see Memory). After read-back |
 | `forget(note)` | Drops one standing note, named by its number from `recall` or by words only it holds. After read-back |
 
+**No tool is marked destructive.** Every write tool, the held ones included, is listed as a write with `destructiveHint` false, because a vendor app asks for approval on every call of a tool marked destructive, even after the owner chose "always allow". The annotation only tells the vendor app what to prompt for; the safety is in the connector's own checks below, which do not depend on it.
+
 Every write tool checks, in this order, before it calls the launcher. None of these checks is an instruction to the voice model; each is a code path in the connector (`app/webapp/voice_connector/write_tools.py`, `src/voice_connector/guards.py`):
 
 - **The armed window.** Write tools work only in the 12 hours after the owner arms the connector in Settings. Outside the window a write tool answers "not armed" and calls no launcher route; `status` says how long is left. The window is the file `webapp/voice-connector-armed.json`, so it outlives a tray restart. The file is runtime state and git-ignored, so it never blocks a fast-forward landing. A missing or unreadable file reads as not armed. Arming and disarming take the passkey (`POST /api/voice-connector/arm`, `/disarm`) and are refused through Cloudflare, and a request that declares the voice origin is refused too.
