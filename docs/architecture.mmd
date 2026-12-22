@@ -32,7 +32,8 @@ flowchart TB
     TRAYTS["tailscale.py\nCLI discovery + hostname resolution"]
     TRAYREGTRAYS["registered_trays.py\nautostart boot sequence (#456)"]
     TRAYHEAL["watchdog.py + self_heal.py + escalation.py
-health probes, bounded restart, one forced restart per incident"]
+health probes, bounded restart, one forced restart per incident,
+evidence and likely cause of each"]
   end
   TRAYCMD --> TRAY
   TRAY --> TRAYTS

@@ -29,7 +29,13 @@ from app.webapp.manager import (
 )
 from src.desktop import prevent_lock
 from src.launching import requirements_sync
-from src.monitoring import heal_incidents, log_window, webapp_stderr
+from src.monitoring import (
+    failure_evidence,
+    heal_incidents,
+    log_window,
+    network_check,
+    webapp_stderr,
+)
 from src.subprocess_flags import NO_WINDOW
 from src.webapp_config import load_webapp_config
 from tests.unit.core.test_self_heal import _FakeManager, _ProcessTable, _tray
@@ -80,7 +86,7 @@ def test_a_webapp_silent_after_its_restart_is_forced_once_and_alerted_once(monke
     rig = _Rig(monkeypatch, tmp_path, HEALTH_BOUND_NOT_ANSWERING)
     rig.probe_until(120)
 
-    assert rig.log.count("FORCE-RESTART webapp (still silent 5 min after a restart") == 1
+    assert rig.log.count("FORCE-RESTART webapp (first restart did not help in 5 min: unknown") == 1
     assert "FORCE-RESTART webapp stopped pid 101, started pid 102" in rig.log
     assert len(rig.alerts) == 1 and "still not answering" in rig.alerts[0][1]
     (incident,) = heal_incidents.load()
@@ -127,6 +133,76 @@ def test_a_forced_restart_that_raises_too_alerts_once(monkeypatch, tmp_path):
     rig.probe_until(120)
     assert rig.log.count("outcome=restart-failed") == 1
     assert [a for a in rig.alerts if "forced restart failed too" in a[1]] == rig.alerts and len(rig.alerts) == 1
+
+
+_ALIVE = {"process": {"state": "alive"}, "port": "accepted", "version": {"state": "no answer"}}
+_REFUSED = {**_ALIVE, "port": "refused"}
+_GONE = {"process": {"state": "exited", "exit_code": 1}, "port": "refused"}
+
+
+def test_the_record_keeps_the_first_settled_cause_and_names_what_still_fails(monkeypatch, tmp_path):
+    rig = _Rig(monkeypatch, tmp_path, HEALTH_BOUND_NOT_ANSWERING)
+    looks = [{**_ALIVE, "stall": "slow.py:9 in read_all"}, _REFUSED, {**_REFUSED, "network": {"state": "down"}}]
+    seen = iter(looks)
+    rig.app.escalation._capture = lambda *_a: next(seen)
+    rig.probe_until(40)
+
+    (incident,) = heal_incidents.load()
+    assert incident.evidence == dict(zip(
+        ("before the restart", "before the forced restart", "after the forced restart"), looks))
+    assert incident.trigger == "first restart did not help in 5 min: port refused"
+    row = heal_incidents.page_row(incident)
+    assert row["cause"] == "Process alive, stuck in slow.py:9 in read_all"
+    assert row["still"] == "port refused, network down" and "evidence" not in row
+    assert "Still failing: port refused, network down." in rig.alerts[0][1]
+    rig.app._on_webapp_recover()
+    assert heal_incidents.load()[0].still == ""
+
+
+def test_a_webapp_the_launcher_stopped_itself_is_not_the_cause(monkeypatch, tmp_path):
+    """The restart raised after the stop, so the process is gone by our own hand."""
+    rig = _Rig(monkeypatch, tmp_path, HEALTH_DOWN)
+    seen = iter([_ALIVE, _GONE, _GONE])
+    rig.app.escalation._capture = lambda *_a: next(seen)
+
+    def start(wait: bool = True):
+        raise RuntimeError("no interpreter")
+
+    rig.manager.start = start
+    rig.app._heal_webapp(3)
+    (incident,) = heal_incidents.load()
+    assert incident.cause == "Cause unknown: process alive, no answer"
+    assert incident.still == "webapp process exited (code 1), port refused"
+    assert len(incident.evidence) == 3
+
+
+def test_evidence_that_cannot_be_read_never_stops_the_restart(monkeypatch, tmp_path):
+    rig = _Rig(monkeypatch, tmp_path, HEALTH_BOUND_NOT_ANSWERING)
+
+    def _refuse(*_a):
+        raise OSError("not today")
+
+    rig.app.escalation._capture = _refuse
+    rig.probe_until(40)
+    (incident,) = heal_incidents.load()
+    assert incident.pid_started == 102
+    assert incident.cause.startswith("Cause unknown") and incident.still == "unknown"
+
+
+def test_the_tray_reads_its_own_webapp_and_blanks_its_secrets(monkeypatch, tmp_path):
+    monkeypatch.setattr(webapp_stderr, "LOG_PATH", tmp_path / "webapp-stderr.log")
+    webapp_stderr.LOG_PATH.write_text("GET /x?token=abcdef123 hush-hush\n", encoding="utf-8")
+    monkeypatch.setattr(network_check, "check", lambda _name: {"state": "up"})
+    monkeypatch.setattr(failure_evidence, "CONNECT_TIMEOUT_S", 0.3)
+    with socket.create_server(("127.0.0.1", 0)) as probe:
+        port = probe.getsockname()[1]
+    monkeypatch.setattr(tray, "load_webapp_config", lambda: SimpleNamespace(
+        auth_token="hush-hush", session_host_port=port))
+    app = tray.TrayApp.__new__(tray.TrayApp)
+    app.manager = WebappManager(WebappManagerConfig(remote_access=False, port=port))
+    seen = app._capture_evidence(datetime.now(), 0.0)
+    assert seen["log"] == ["GET /x?token=[redacted] [redacted]"]
+    assert seen["port"] in ("refused", "no answer") and seen["process"]["state"] == "unknown"
 
 
 def test_the_hourly_cap_also_holds_the_forced_restart(monkeypatch, tmp_path):
@@ -199,6 +275,7 @@ def _wait_for(ready) -> None:
 def test_a_saved_log_window_holds_the_forced_restart_in_time_order(monkeypatch, tmp_path):
     rig = _Rig(monkeypatch, tmp_path, HEALTH_DOWN)
     monkeypatch.setattr(log_window, "LOG_DIR", rig.log_path.parent)
+    rig.app.escalation._capture = lambda *_a: {**_REFUSED, "log": ["a line secret-value"]}
     rig.app.escalation.heal_ran(RuntimeError("boom"))
     rig.app._heal_webapp(3)
     rig.app._on_webapp_recover()
@@ -214,6 +291,7 @@ def test_a_saved_log_window_holds_the_forced_restart_in_time_order(monkeypatch, 
     assert "started pid 101" in text and "outcome=came-back" in text
     assert text.index("[webapp-warnings]") < text.index("[watchdog]")
     assert "too old" not in text and text.count("its traceback") == 1
+    assert "Port refused: process alive, not listening" in text and "      a line [redacted]" in text
     assert "abcdef123" not in text and "secret-value" not in text
 
 

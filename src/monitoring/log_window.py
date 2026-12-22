@@ -5,6 +5,8 @@ keeps the dated lines inside the window, tags each with its file and merges
 them in time order. An undated line (a traceback) stays with the line above it.
 Per-session logs live in a subfolder and are never read: they hold what the
 owner typed. Configured secrets and credentials in URLs or headers are blanked.
+The kept forced restarts lead the text, whatever the window, each with the
+evidence behind its likely cause.
 """
 
 from __future__ import annotations
@@ -15,6 +17,8 @@ import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, List, Optional, Tuple
+
+from src.monitoring import failure_evidence, heal_incidents
 
 logger = logging.getLogger(__name__)
 
@@ -45,6 +49,35 @@ def configured_secrets(cfg: Any) -> List[str]:
     values.extend((getattr(cfg, "secrets", None) or {}).values())
     kept = {v for v in values if isinstance(v, str) and len(v) >= _MIN_SECRET}
     return sorted(kept, key=len, reverse=True)
+
+
+def redact(text: str, secrets: List[str]) -> str:
+    """``text`` with ``secrets`` and any credential in a URL or header blanked."""
+    for secret in secrets:
+        text = text.replace(secret, "[redacted]")
+    return _CREDENTIAL.sub(r"\1[redacted]", text)
+
+
+def _incident_lines() -> List[str]:
+    """The kept forced restarts, newest first, each with the evidence behind its cause."""
+    try:
+        incidents = heal_incidents.load()
+    except heal_incidents.UnreadableStore as exc:
+        return [f"not read: {exc}"]
+    out: List[str] = []
+    for row in incidents:
+        out.append(f"{row.at}: {row.cause_text}")
+        out.append(
+            f"  {row.outcome}; {row.trigger}; {row.failed_probes} failed checks, health={row.health}; "
+            f"stopped pid {row.pid_stopped or 'none'}, started pid {row.pid_started or 'none'}")
+        if row.error:
+            out.append(f"  error: {row.error}")
+        if row.still:
+            out.append(f"  after the forced restart, still failing: {row.still}")
+        for moment, seen in row.evidence.items():
+            out.append(f"  {moment} ({seen.get('at') or 'time unknown'}):")
+            out.extend(f"    {line}" for line in failure_evidence.lines(seen))
+    return out or ["none recorded"]
 
 
 def _tail(path: Path) -> List[str]:
@@ -94,7 +127,7 @@ def build(cfg: Any, minutes: int, *, now: Optional[datetime] = None) -> str:
     if unreadable:
         head.append(f"not read: {', '.join(unreadable)}")
     body = ["\n    ".join([f"[{source}] {lines[0]}", *lines[1:]]) for _at, source, lines in records]
-    text = "\n".join([*head, "", *body]) + "\n"
-    for secret in configured_secrets(cfg):
-        text = text.replace(secret, "[redacted]")
-    return _CREDENTIAL.sub(r"\1[redacted]", text)
+    text = "\n".join([
+        *head, "", "== Forced webapp restarts, newest first", *_incident_lines(),
+        "", "== Logs, oldest first", *body]) + "\n"
+    return redact(text, configured_secrets(cfg))

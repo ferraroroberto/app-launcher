@@ -5,20 +5,25 @@ raises, or the webapp still does not answer :data:`ESCALATE_AFTER_S` later, this
 module force-restarts the webapp process the tray owns, once per incident and
 inside the same hourly cap. Each forced restart leaves dated ``FORCE-RESTART``
 lines in ``webapp/watchdog.log``, one short record for Settings > Diagnostics
-and one alert, sent when it is known whether the webapp came back.
+and one alert, sent when it is known whether the webapp came back. The record
+names the likely cause, from the evidence read before each restart and again
+when the forced one did not help.
 
 An incident runs from the first failed probe to the next answered one.
 """
 
 from __future__ import annotations
 
+import logging
 import time
 from datetime import datetime, timedelta
-from typing import Callable, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from app.tray.self_heal import RestartBudget
 from app.tray.watchdog import DEFAULT_INTERVAL_S
-from src.monitoring import heal_incidents
+from src.monitoring import failure_cause, heal_incidents
+from src.monitoring.failure_cause import Cause, duration
+from src.monitoring.failure_evidence import CpuTrail
 from src.monitoring.heal_incidents import (
     CAME_BACK,
     NOT_BACK,
@@ -27,11 +32,18 @@ from src.monitoring.heal_incidents import (
     Incident,
 )
 
+logger = logging.getLogger(__name__)
+
 # The respawn guard's startup window: a slow boot takes minutes to bind, and a
 # child stopped sooner might only have been starting.
 ESCALATE_AFTER_S = 300.0
 # A stall is dumped up to a minute or so before the first probe fails.
 _STALL_LEAD_S = 120.0
+
+# The evidence bundles of one record, oldest first.
+BEFORE_RESTART = "before the restart"
+BEFORE_FORCED_RESTART = "before the forced restart"
+AFTER_FORCED_RESTART = "after the forced restart"
 
 _ALERT_OUTCOME = {
     CAME_BACK: "It is answering again.",
@@ -41,7 +53,8 @@ _ALERT_OUTCOME = {
 
 
 class Escalation:
-    """One webapp's forced restart. ``force`` returns the pids it stopped and started, or raises."""
+    """One webapp's forced restart. ``force`` returns the pids it stopped and started, or
+    raises; ``capture(since, busy_for_s)`` reads the evidence now."""
 
     def __init__(
         self,
@@ -49,12 +62,15 @@ class Escalation:
         budget: RestartBudget,
         log: Callable[[str], None],
         alert: Callable[[str, str], None],
+        capture: Callable[[datetime, float], Dict[str, Any]],
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._force = force
         self._budget = budget
         self._log = log
         self._alert = alert
+        self._capture = capture
+        self._cpu = CpuTrail()
         self._clock = clock
         self._reset()
 
@@ -64,6 +80,38 @@ class Escalation:
         self._incident: Optional[Incident] = None
         self._forced_at = 0.0
         self._capped = False
+        self._since: Optional[datetime] = None
+        self._evidence: Dict[str, Dict[str, Any]] = {}
+        self._causes: List[Cause] = []
+        self._cpu.reset()
+
+    def failing(self, failures: int) -> None:
+        """One more failed probe, the ``failures``-th in a row: called once for each."""
+        self._cpu.note()
+        if self._since is None:
+            self._since = datetime.now() - timedelta(seconds=failures * DEFAULT_INTERVAL_S + _STALL_LEAD_S)
+
+    def before_restart(self) -> None:
+        """The self-heal is about to restart the webapp: keep what it looked like while failing."""
+        if BEFORE_RESTART not in self._evidence:
+            self._causes.append(failure_cause.classify(self._look(BEFORE_RESTART)))
+            self._log(f"EVIDENCE before the restart: {self._causes[-1].text}")
+
+    def _look(self, moment: str) -> Dict[str, Any]:
+        try:
+            seen = self._capture(self._since or datetime.now(), self._cpu.busy_for_s())
+        except Exception as exc:  # noqa: BLE001 -- a restart never waits on its own evidence
+            logger.warning(f"⚠️ restart evidence not captured: {type(exc).__name__}: {exc}")
+            seen = {}
+        self._evidence[moment] = seen
+        # A stall dumped from here on belongs to the webapp the next restart starts.
+        self._since = datetime.now()
+        return seen
+
+    def _cause(self) -> str:
+        """Why the webapp stopped answering: the earliest evidence that settles it."""
+        settled = (cause for cause in self._causes if cause.code != failure_cause.UNKNOWN)
+        return next(settled, self._causes[0]).text if self._causes else ""
 
     def heal_ran(self, error: Optional[BaseException]) -> None:
         """An ordinary self-heal restart ran; ``error`` is what it raised."""
@@ -106,9 +154,16 @@ class Escalation:
         waited = self._clock() - self._restarted_at
         if waited < ESCALATE_AFTER_S:
             return None
-        return f"still silent {waited / 60:.0f} min after a restart"
+        return f"first restart did not help in {duration(waited)}"
 
     def _run(self, trigger: str, health: str, failures: int) -> None:
+        seen = self._look(BEFORE_FORCED_RESTART)
+        # After a restart that raised, the webapp is gone because the launcher stopped it:
+        # that says nothing about why it had stopped answering.
+        if self._error is None or not self._causes:
+            self._causes.append(failure_cause.classify(seen))
+        if self._error is None:
+            trigger = f"{trigger}: {failure_cause.still_failing(seen)}"
         now = datetime.now()
         failing_s = failures * DEFAULT_INTERVAL_S
         incident = self._incident = Incident(
@@ -118,10 +173,13 @@ class Escalation:
             failed_probes=failures,
             error=_error_text(self._error),
             stall_frame=heal_incidents.last_stall_frame(now - timedelta(seconds=failing_s + _STALL_LEAD_S)),
+            cause=self._cause(),
+            evidence=self._evidence,
         )
         self._budget.record()
         self._forced_at = self._clock()
         self._log(f"FORCE-RESTART webapp ({trigger}; {failures} failed probes, health={health})")
+        self._log(f"FORCE-RESTART webapp likely cause: {incident.cause}")
         try:
             incident.pid_stopped, incident.pid_started = self._force()
         except Exception as exc:  # noqa: BLE001 -- recorded and alerted, never raised into the watchdog thread
@@ -133,14 +191,23 @@ class Escalation:
 
     def _settle(self, outcome: str, *, alert: bool = True) -> None:
         incident = self._incident
+        after_s = self._clock() - self._forced_at
+        incident.still = "" if outcome == CAME_BACK else failure_cause.still_failing(self._look(AFTER_FORCED_RESTART))
         incident.outcome = outcome
         incident.settled_at = datetime.now().isoformat(timespec="seconds")
-        after_s = self._clock() - self._forced_at
         reason = f": {incident.error}" if outcome == RESTART_FAILED else ""
         self._log(f"FORCE-RESTART webapp outcome={outcome} after {after_s:.0f}s, pid {incident.pid_started}{reason}")
+        if incident.still:
+            self._log(f"FORCE-RESTART webapp still failing: {incident.still}")
         self._save()
         if alert:
-            detail = [f"Why: {incident.trigger}, {incident.failed_probes} failed checks.", _ALERT_OUTCOME[outcome]]
+            detail = [
+                f"{incident.cause}.",
+                f"Why now: {incident.trigger}, {incident.failed_probes} failed checks.",
+                _ALERT_OUTCOME[outcome],
+            ]
+            if incident.still:
+                detail.append(f"Still failing: {incident.still}.")
             if incident.error:
                 detail.append(incident.error)
             self._alert(f"Launcher webapp force-restarted at {incident.at[11:16]}", "\n".join(detail))

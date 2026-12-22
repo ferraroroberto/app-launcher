@@ -66,7 +66,7 @@ app-launcher/
 │   ├── session_retention.py    # daily webapp/sessions retention sweep (session_retention_days)
 │   ├── diagnostics.py          # log ring buffer + port-owner introspection
 │   ├── request_health/         # `__init__.py`: the launcher's request classes and their limits; snapshot.py: the read-only `scripts/launcher.py health` report
-│   ├── monitoring/             # the webapp's own output on disk (webapp_stderr.py), the event-loop stall dumps (stall_watch.py), the tray's forced restarts (heal_incidents.py) and the logs' last minutes as one text (log_window.py)
+│   ├── monitoring/             # the webapp's own output on disk (webapp_stderr.py), the event-loop stall dumps (stall_watch.py), the tray's forced restarts (heal_incidents.py), the evidence read around each (failure_evidence.py, network_check.py) and the likely cause it gives (failure_cause.py), and the logs' last minutes as one text (log_window.py)
 │   ├── static_versioning.py    # content-hash query strings for asset cache-busting
 │   ├── stylesheet_bundle.py    # the linked stylesheets concatenated into the one /static/bundle.css
 │   ├── static_bundles/         # js_bundle.py: main.js's module graph bundled at start by a pinned esbuild into /static/js-bundle/

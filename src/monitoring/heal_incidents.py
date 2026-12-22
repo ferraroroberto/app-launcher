@@ -2,24 +2,26 @@
 
 The tray writes a record when it force-restarts the webapp and settles its
 outcome later; Settings > This PC > Diagnostics reads the list. The dated lines
-in ``webapp/watchdog.log`` hold the full story, this file only the reason.
+in ``webapp/watchdog.log`` hold the full story. A record carries its likely cause
+(:mod:`src.monitoring.failure_cause`) and the evidence behind it, which only the
+saved log file shows.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import List, Optional
+from typing import Any, Dict, List, Optional
 
 from src import runtime_files
 from src._json_io import atomic_write_json
 from src.monitoring import webapp_stderr
 
 STORE = Path(__file__).resolve().parents[2] / "webapp" / "self-heal-incidents.json"
-# Two lines each, so the list fits one phone screenshot.
+# Few enough that the list fits one phone screenshot.
 KEEP = 5
 
 PENDING = "pending"
@@ -45,6 +47,14 @@ class Incident:
     pid_started: Optional[int] = None
     outcome: str = PENDING
     settled_at: str = ""
+    cause: str = ""         # the likely cause, one plain line
+    still: str = ""         # what was failing after the forced restart did not help
+    # One bundle of src/monitoring/failure_evidence.py per moment, oldest first.
+    evidence: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+
+    @property
+    def cause_text(self) -> str:
+        return self.cause or "Cause unknown: not recorded"
 
 
 class UnreadableStore(RuntimeError):
@@ -71,6 +81,18 @@ def save(incident: Incident) -> None:
     rows = [incident, *(row for row in kept if row.at != incident.at)][:KEEP]
     runtime_files.make_dirs(STORE.parent)
     atomic_write_json(runtime_files.checked(STORE), [asdict(row) for row in rows])
+
+
+def page_row(incident: Incident) -> Dict[str, Any]:
+    """One incident as Settings > Diagnostics shows it: the cause, never the evidence."""
+    row = asdict(incident)
+    del row["evidence"]
+    return {**row, "cause": incident.cause_text}
+
+
+def is_stack_line(line: str) -> bool:
+    """Whether ``line`` is part of a thread stack dump (a traceback's lines are not)."""
+    return "(most recent call first)" in line or bool(_FRAME.match(line))
 
 
 def _frame_text(match: re.Match[str]) -> str:

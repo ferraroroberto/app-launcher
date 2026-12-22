@@ -1,8 +1,8 @@
 /* Settings > This PC > Diagnostics.
  *
  * The sheet lists the last times the tray had to force-restart the webapp
- * (GET /api/diagnostics/incidents), two lines each so they fit one phone
- * screenshot. Save log fetches every log's lines in the chosen window
+ * (GET /api/diagnostics/incidents), each led by its likely cause and short
+ * enough for one phone screenshot. The evidence is only in the saved log. Save log fetches every log's lines in the chosen window
  * (GET /api/diagnostics/log) and saves them on this device as one text file.
  * Both carry the passkey token: the logs name sessions and paths.
  */
@@ -22,7 +22,8 @@ const OUTCOMES = {
 function reasonText(incident) {
   const saw = incident.failed_probes + ' failed checks' + (incident.health === 'down' ? ', nothing listening' : '');
   // A non-breaking space before the dot, so no wrapped line starts with one.
-  return [incident.error || incident.trigger, incident.stall_frame, saw].filter(Boolean).join('\u00a0· ');
+  const why = incident.still ? 'still failing: ' + incident.still : incident.error || incident.trigger;
+  return [why, saw].filter(Boolean).join('\u00a0· ');
 }
 
 function incidentRow(incident) {
@@ -33,7 +34,8 @@ function incidentRow(incident) {
   const outcome = el('span', 'settings-row-value', label);
   if (tone) outcome.dataset.tone = tone;
   // Stamped like the log's own lines, so a row can be matched to them.
-  row.append(el('span', 'settings-row-label', incident.at.slice(0, 16).replace('T', ' ')), outcome, reason);
+  const at = el('span', 'diagnostics-at', incident.at.slice(0, 16).replace('T', ' '));
+  row.append(el('span', 'settings-row-label', incident.cause), at, outcome, reason);
   return row;
 }
 

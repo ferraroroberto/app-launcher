@@ -33,7 +33,7 @@ import threading
 import time
 import webbrowser
 from pathlib import Path
-from typing import Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
 from app.tray import registered_trays, tailscale
 from app.tray.escalation import Escalation
@@ -52,6 +52,7 @@ from app.webapp.manager import (
     HEALTH_ANSWERING,
     HEALTH_BOUND_NOT_ANSWERING,
     OWNERSHIP_OURS,
+    PROBE_HOST,
     WebappManager,
     load_config,
 )
@@ -59,11 +60,15 @@ from src import AppConfig, runtime_files
 from src._tunnel_config import read_tunnel_hostname
 from src.launching import ps_script, requirements_sync, tray_helper
 from src.launching.process_checkout import FOREIGN, OURS, port_owner
+from src.monitoring import failure_evidence, log_window
 from src.notify import TelegramNotifier
 from src.subprocess_flags import NO_WINDOW, NO_WINDOW_NEW_GROUP
 from src.webapp_config import append_auth_token, load_webapp_config
 
 logger = logging.getLogger(__name__)
+
+# A public name this PC resolves every day; only asked to see whether DNS answers.
+KNOWN_HOST = "github.com"
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 TUNNEL_URL_FILE = PROJECT_ROOT / "webapp" / "last_tunnel_url.txt"
@@ -269,7 +274,9 @@ class TrayApp:
         self.webapp_healer = SelfHealer(
             "webapp", self._restart_webapp_for_heal, budget, _wd_log
         )
-        self.escalation = Escalation(self._force_restart_webapp, budget, _wd_log, _alert)
+        self.escalation = Escalation(
+            self._force_restart_webapp, budget, _wd_log, _alert, self._capture_evidence
+        )
         self.watchdog = HealthWatchdog(
             probe=self.manager.is_reachable,
             on_wedge=self._on_webapp_wedge,
@@ -490,7 +497,10 @@ class TrayApp:
         if not self.manager.config.enabled or self._preparing:
             return
         health = self.manager.probe_health()
-        if health == HEALTH_ANSWERING or self.escalation.on_failing(health, failures):
+        if health == HEALTH_ANSWERING:
+            return
+        self.escalation.failing(failures)
+        if self.escalation.on_failing(health, failures):
             return
         if not should_heal_webapp(health, failures, DEFAULT_FAILURES_TO_ALERT):
             return
@@ -506,6 +516,7 @@ class TrayApp:
     def _restart_webapp_for_heal(self) -> str:
         """Free the webapp port the way tray.bat --restart does, then start fresh."""
         port = self.manager.config.port
+        self.escalation.before_restart()
         if self.manager.probe_health() == HEALTH_BOUND_NOT_ANSWERING:
             self.manager.stop()  # terminates a wedge this tray spawned
         if self.manager.probe_health() == HEALTH_BOUND_NOT_ANSWERING:
@@ -520,6 +531,19 @@ class TrayApp:
             return f"refused: webapp pid {self.respawn_guard.pid} is still starting"
         stopped = "" if previous is None else f"stopped webapp pid {previous}, "
         return f"{stopped}spawned webapp pid {self.respawn_guard.pid}"
+
+    def _capture_evidence(self, since: datetime.datetime, busy_for_s: float) -> Dict[str, Any]:
+        """What the PC and the webapp look like now, for the forced restart's record."""
+        cfg = load_webapp_config()
+        secrets = log_window.configured_secrets(cfg)
+        target = failure_evidence.Target(
+            host=PROBE_HOST, port=self.manager.config.port, base_url=self.manager.base_url,
+            pid=self.manager.child_pid(), exit_code=self.manager.child_exit_code(),
+            session_host_port=cfg.session_host_port, known_host=KNOWN_HOST,
+        )
+        return failure_evidence.capture(
+            target, since=since, busy_for_s=busy_for_s,
+            redact=lambda text: log_window.redact(text, secrets))
 
     def _force_restart_webapp(self) -> Tuple[Optional[int], int]:
         """Stop the webapp process this tray launched, whatever state it is in, and
