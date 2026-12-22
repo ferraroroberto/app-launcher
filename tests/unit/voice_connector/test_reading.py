@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 import anyio
 import pytest
 
-from src.voice_connector import reading, steering
+from src.voice_connector import reading
 from src.voice_connector.answers import SESSION_ENDED, VoiceToolError
 from src.voice_connector.config import REPLY_TIMEOUT_MAX_S, STEP_SLICE_S
 from src.voice_connector.steps import StepLog
@@ -366,12 +366,10 @@ def test_steps_are_named_by_description_or_verb_and_runs_are_folded():
     assert log.recent() == ["Locate the route", "Read a file (2 times)", "Ran Bash"]
 
 
-def test_progress_counts_from_the_turn_start_and_a_send_speaks_it():
+def test_progress_counts_from_the_turn_start():
     log = StepLog(LANE_SID)
     log.note(_working())
     log.steps.append("Run the unit suite")
     assert log.progress(7, now=lambda: datetime(2026, 1, 1, 0, 1, 30, tzinfo=timezone.utc)) == (
         "Still working, 90 s in. Steps since the last update: Run the unit suite.")
     assert StepLog(LANE_SID).progress(7) == "Still working, 7 s in. No new steps since the last update."
-    part = steering.reply_part({"text": "", "timed_out": True, "steps": ["a"], "progress": "Still working, 9 s in."}, 50)
-    assert part["steps"] == ["a"] and part["message"] == "Still working, 9 s in. Call wait_for_reply again to hear the rest."

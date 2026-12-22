@@ -39,10 +39,13 @@ PENDING = "pending"
 #: (app/webapp/session_delivery.py); the call log keeps it as the verdict.
 NOT_STARTED = "not_started"
 
-#: Keys a send hands its tool for the wait on the reply; the tool takes them
-#: out before anything is spoken or logged.
+#: Keys a send hands its tool for the wait on the reply that follows it; the
+#: tool takes them out before anything is spoken or logged.
 TARGET = "_target"
 WAIT_FROM = "_wait_from"
+#: Ends a delivered send's message: its answer never carries the reply, so the
+#: assistant has to ask for it.
+HEAR_THE_REPLY = "Tell the owner it was sent, then call wait_for_reply for this session to hear the reply."
 
 # A title longer than this is not a name; the Coding tab shows far less.
 _TITLE_CAP = 80
@@ -115,7 +118,7 @@ def send_message(fetch: Fetch, post: Post, vendor: str, session: str, text: str)
         raise
     delivery = verdict_of(status, body)
     words = {
-        DELIVERED: f"Sent to {target.name}; it took the message.",
+        DELIVERED: f"Sent to {target.name}; it took the message. {HEAR_THE_REPLY}",
         QUEUED: f"{target.name} is busy, so the message is waiting and goes in when its turn ends.",
         UNCONFIRMED: f"Sent to {target.name}, but nothing confirmed it arrived. Read its output before sending again.",
     }
@@ -134,26 +137,6 @@ def still_getting_ready(session: str) -> Dict[str, Any]:
     return {"session": session, "delivery": PENDING, "verdict": PENDING,
             "message": ("The session is still getting ready, so the message goes in as soon as it can take it. "
                         "Do not send it again: tell the owner, then call wait_for_reply for this session.")}
-
-
-#: Added to a send's answer while the session is still working after the wait:
-#: a tool call answers once, so only a further call carries the next steps.
-KEEP_LISTENING = ("It is still working: tell the owner the progress, then call wait_for_reply for this "
-                  "session next, and keep doing so until it has finished.")
-
-
-def reply_part(reply: Dict[str, Any], timeout_s: float) -> Dict[str, Any]:
-    """What a send's answer carries from the wait for the session's reply."""
-    keys = ("text", "truncated", "cursor", "timed_out", "incomplete", "steps", "progress")
-    part = {k: reply[k] for k in keys if k in reply}
-    if reply.get("timed_out") and reply.get("progress"):
-        part["message"] = f"{reply['progress']} Call wait_for_reply again to hear the rest."
-    elif reply.get("timed_out"):
-        part["message"] = (f"It has not finished its reply within {int(timeout_s)} seconds; "
-                           "call wait_for_reply again to hear the rest.")
-    elif reply.get("message"):
-        part["message"] = reply["message"]
-    return part
 
 
 def stop_summary(fetch: Fetch, session: str) -> Dict[str, Any]:

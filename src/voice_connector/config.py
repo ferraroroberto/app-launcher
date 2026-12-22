@@ -54,7 +54,7 @@ class VoiceConnectorConfig:
     audience: str = ""
     # The only identity whose token is accepted.
     owner_email: str = ""
-    # How long send_message and wait_for_reply wait for a session's reply.
+    # How long wait_for_reply waits for a session's reply.
     reply_timeout_s: int = REPLY_TIMEOUT_DEFAULT_S
     # How many days a call stays in the call log.
     log_retention_days: int = LOG_RETENTION_DEFAULT_DAYS

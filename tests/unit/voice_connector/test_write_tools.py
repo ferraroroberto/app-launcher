@@ -13,7 +13,6 @@ import pytest
 from app.webapp.voice_connector import write_tools
 from src.voice_connector import board_writes, reading, starting, steering
 from src.voice_connector.answers import VoiceToolError
-from src.voice_connector.config import CALL_BUDGET_S
 from src.voice_connector.guards import Refused, tag_line
 from src.voice_connector.launcher import LauncherError, WriteOutcomeUnknown
 from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, Transcript, row
@@ -306,7 +305,7 @@ def test_resume_conversation_reaches_any_life_os_conversation(launcher):
     assert body["capture"]["path"] == "sleep/c31.md"
 
 
-# ------------------------------------------------- the send's wait: keep listening
+# ------------------------------------------------- steps pushed as progress
 
 
 class _McpCtx:
@@ -321,52 +320,16 @@ class _McpCtx:
         self.pushed.append((progress, message))
 
 
-def _delivered_send(launcher, monkeypatch, *, show_steps, meta=None):
-    """A delivered send to a session that is still working when the wait ends."""
-    monkeypatch.setattr(reading, "POLL_S", 0.01)
-    launcher.answers["input"] = (200, {"reason": "ok", "submit_state": "confirmed"})
-    launcher.sessions[1]["board_status"] = "working"
-    t = launcher.transcripts.setdefault(LANE_SID, Transcript())
-    t.activity = {"working": True, "since": "2026-01-01T00:00:00Z", "actions": 1, "last": "Thinking"}
-    launcher.on_write = lambda path, body: t.add("tool_call", "", name="Bash", label="Run the unit suite",
-                                                 summary="pytest", result=None)
-    ctx = write_tools.WriteContext(vendor="grok", call_log=None, fetch=launcher.get, post=launcher.post,
-                                   rate=None, reply_timeout_s=0.05, show_steps=show_steps)
-    mcp = _McpCtx(meta)
-    sent = steering.send_message(launcher.get, launcher.post, "grok", "lane", "carry on")
-    return mcp, anyio.run(write_tools._wait_for_the_reply, ctx, mcp, sent)
-
-
-def test_a_send_that_leaves_the_session_working_says_to_wait_for_it_next(launcher, monkeypatch):
-    _mcp, answer = _delivered_send(launcher, monkeypatch, show_steps=True)
-    assert answer["message"].endswith(steering.KEEP_LISTENING) and "wait_for_reply" in steering.KEEP_LISTENING
-    assert answer["reply"]["timed_out"] is True and answer["reply"]["steps"] == ["Run the unit suite"]
-    assert "Call wait_for_reply again" in answer["reply"]["message"]
-
-
-def test_a_send_that_finished_adds_no_hint(launcher):
-    launcher.answers["input"] = (200, {"reason": "ok", "submit_state": "confirmed"})
-    launcher.on_write = lambda path, body: (
-        launcher.transcripts.setdefault(LANE_SID, Transcript()).add("assistant", "Done.")
-        if path.endswith("/input") else None)
-    launcher.sessions[1]["board_status"] = "idle-finished"
-    ctx = write_tools.WriteContext(vendor="grok", call_log=None, fetch=launcher.get, post=launcher.post,
-                                   rate=None, reply_timeout_s=5, show_steps=True)
-    sent = steering.send_message(launcher.get, launcher.post, "grok", "lane", "carry on")
-    answer = anyio.run(write_tools._wait_for_the_reply, ctx, _McpCtx(), sent)
-    assert answer["reply"]["text"] == "Done." and steering.KEEP_LISTENING not in answer["message"]
-
-
-def test_steps_are_pushed_as_progress_only_when_the_call_asked_for_it(launcher, monkeypatch):
-    mcp, _answer = _delivered_send(launcher, monkeypatch, show_steps=True, meta={"progress_token": "tok"})
-    assert mcp.pushed == [(1, "Run the unit suite")]
-    mcp, _answer = _delivered_send(launcher, monkeypatch, show_steps=True)
-    assert mcp.pushed == []
-    assert write_tools.step_reporter(_McpCtx({"progress_token": "t"}), "grok", "x") is not None
+def test_steps_are_pushed_as_progress_only_when_the_call_asked_for_it():
+    asked = _McpCtx({"progress_token": "tok"})
+    push = write_tools.step_reporter(asked, "grok", "wait_for_reply")
+    anyio.run(push, "Run the unit suite", 1)
+    assert asked.pushed == [(1, "Run the unit suite")]
     assert write_tools.step_reporter(_McpCtx({}), "grok", "x") is None
     assert write_tools.step_reporter(_McpCtx(None), "grok", "x") is None
 
-# ------------------------------------------------- the send's call budget
+
+# ------------------------------------------------- a send answers on delivery
 
 
 class _Log:
@@ -384,9 +347,6 @@ class _FakeClock:
     def __call__(self):
         return self.now
 
-    async def sleep(self, seconds):
-        self.now += seconds
-
 
 def _armed_ctx(launcher, monkeypatch, **fields):
     monkeypatch.setattr(write_tools.armed, "seconds_left", lambda path=None: 60)
@@ -394,27 +354,58 @@ def _armed_ctx(launcher, monkeypatch, **fields):
                                     rate=write_tools.RateLimit(), **fields)
 
 
-def test_a_send_after_a_long_boot_wait_still_answers_inside_the_budget(launcher, monkeypatch):
-    """The launcher's wait for a booting session took 35 s of the call; the
-    reply wait gets only what is left, so the whole call stays in budget."""
+def test_a_delivered_send_answers_without_waiting_for_the_reply(launcher, monkeypatch):
+    """The session is still working on the message; the send answers all the same."""
     clock = _FakeClock()
-    ctx = _armed_ctx(launcher, monkeypatch, reply_timeout_s=CALL_BUDGET_S, clock=clock, sleep=clock.sleep)
+    ctx = _armed_ctx(launcher, monkeypatch, clock=clock)
     launcher.answers["input"] = (200, {"reason": "ok", "turn_started": True})
     launcher.sessions[1]["board_status"] = "working"
-    launcher.on_write = lambda path, body: setattr(clock, "now", clock.now + 35)
-    answer = anyio.run(write_tools.send_and_wait, ctx, _McpCtx(), "lane", "carry on")
-    assert answer["delivery"] == "delivered" and answer["reply"]["timed_out"] is True
-    assert 35 < clock.now <= CALL_BUDGET_S < 50
+    launcher.on_write = lambda path, body: setattr(clock, "now", clock.now + 3)
+    answer = anyio.run(write_tools.send_and_answer, ctx, "lane", "carry on")
+    assert answer["delivery"] == "delivered" and "reply" not in answer and clock.now == 3
+    assert answer["message"].endswith(steering.HEAR_THE_REPLY) and "wait_for_reply" in steering.HEAR_THE_REPLY
+    assert not {steering.TARGET, steering.WAIT_FROM} & set(answer)
+
+
+def test_the_wait_after_a_send_hears_a_reply_written_between_the_two_calls(launcher, monkeypatch):
+    launcher.answers["input"] = (200, {"reason": "ok", "turn_started": True})
+    history = launcher.transcripts.setdefault(LANE_SID, Transcript())
+    history.add("assistant", "An older reply.")
+    launcher.sessions[1]["board_status"] = "idle-finished"
+    launcher.on_write = lambda path, body: history.add("assistant", "Done.")
+    ctx = _armed_ctx(launcher, monkeypatch)
+    # A point left by an earlier wait would replay what came before this message.
+    ctx.resume.keep(LANE_SID, reading.make_cursor(history.log_id, 0), ctx.clock())
+    anyio.run(write_tools.send_and_answer, ctx, "lane", "carry on")
+
+    async def wait():
+        return await reading.wait_for_reply(launcher.get, "lane", 5, resume=ctx.resume)
+
+    reply = anyio.run(wait)
+    assert reply["text"] == "Done." and reply["timed_out"] is False
+
+
+@pytest.mark.parametrize("answer_with, delivery, verdict", [
+    (LauncherError(502, "the composer never echoed the text"), "failed", "failed:not_ingested"),
+    ((202, {"reason": "deferred"}), "queued", "queued"),
+    ((200, {"reason": "not_started"}), "unconfirmed", "not_started"),
+])
+def test_a_send_that_was_not_delivered_never_says_it_was(launcher, monkeypatch, answer_with, delivery, verdict):
+    launcher.answers["input"] = answer_with
+    ctx = _armed_ctx(launcher, monkeypatch)
+    answer = anyio.run(write_tools.send_and_answer, ctx, "lane", "carry on")
+    assert answer["delivery"] == delivery and steering.HEAR_THE_REPLY not in answer["message"]
+    assert ctx.call_log.lines[-1]["verdict"] == verdict and ctx.resume.peek(LANE_SID, ctx.clock()) is None
 
 
 def test_a_send_stuck_in_the_boot_wait_answers_and_logs_its_outcome_later(launcher, monkeypatch):
-    monkeypatch.setattr(write_tools, "CALL_BUDGET_S", write_tools._WAIT_FLOOR_S + 0.2)
+    monkeypatch.setattr(write_tools, "CALL_BUDGET_S", 0.2)
     ctx = _armed_ctx(launcher, monkeypatch)
     launcher.answers["input"] = (200, {"reason": "ok", "turn_started": True})
     release = threading.Event()
     launcher.on_write = lambda path, body: release.wait(10)
     began = time.monotonic()
-    answer = anyio.run(write_tools.send_and_wait, ctx, _McpCtx(), "lane", "carry on")
+    answer = anyio.run(write_tools.send_and_answer, ctx, "lane", "carry on")
     assert time.monotonic() - began < 2 and answer["delivery"] == steering.PENDING
     assert "Do not send it again" in answer["message"] and "wait_for_reply" in answer["message"]
     release.set()

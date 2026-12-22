@@ -124,6 +124,7 @@ def test_the_write_tools_are_listed_as_writes(client, key):
     for name in WRITE_CALLS:
         assert tools[name]["annotations"]["readOnlyHint"] is False, name
     assert tools["stop_session"]["annotations"]["destructiveHint"] is True
+    assert "call wait_for_reply" in tools["send_message"]["description"]
     assert "arm" not in " ".join(tools)
 
 
@@ -150,19 +151,21 @@ def test_armed_the_same_call_goes_through_and_disarm_ends_it(client, key, launch
     assert refused["isError"] is True and len(launcher.writes) == 1
 
 
-def test_a_delivered_message_waits_for_the_reply_and_the_log_holds_both(
+def test_a_delivered_message_answers_at_once_and_the_next_wait_brings_the_reply(
         client, key, launcher, armed_path, call_log):
     armed.arm(armed_path)
-    sent = _result(Session(client, key).call("send_message", {"session": "chief", "text": "report the plan"}))
-    assert sent["delivery"] == "delivered"
-    assert sent["reply"]["text"] == "The plan has two lanes." and sent["reply"]["timed_out"] is False
+    s = Session(client, key)
+    sent = _result(s.call("send_message", {"session": "chief", "text": "report the plan"}))
+    assert sent["delivery"] == "delivered" and "reply" not in sent
     assert "_target" not in sent and "_wait_from" not in sent
     line = _log_lines(call_log)[-1]
     assert line["request"] == {"session": "chief", "text": "report the plan"}
-    assert line["response"]["reply"]["text"] == "The plan has two lanes."
+    assert line["response"]["delivery"] == "delivered"
+    reply = _result(s.call("wait_for_reply", {"session": "chief"}))
+    assert reply["text"] == "The plan has two lanes." and reply["timed_out"] is False
 
 
-def test_a_queued_message_does_not_wait(client, key, launcher, armed_path, call_log):
+def test_a_queued_message_says_queued(client, key, launcher, armed_path, call_log):
     armed.arm(armed_path)
     launcher.answers["input"] = (202, {"reason": "deferred"})
     launcher.on_write = None
