@@ -23,6 +23,7 @@ import { terminalJsonApi } from '../webauthn.js';
 const LIST_PATH = '/api/package-sync';
 // A run's count moves once a repo's gate ends, minutes apart; a second keeps the step current.
 const POLL_MS = 1000;
+const SEP = '\u00a0· ';
 const OUTCOME = {
   merged: ['merged', 'accent'], open: ['waits for you', 'attention'], failed: ['failed', 'danger'],
   skipped: ['skipped', 'attention'], unknown: ['unknown', 'attention'], current: ['current', 'neutral'],
@@ -121,8 +122,9 @@ function rowItem(row) {
     id: row.id + ':' + row.package,
     title: row.name,
     userTitle: true,
-    meta: [row.pinned + ' · latest ' + (row.latest || 'unknown'), row.package, autoMergeWords(row), prWords(row.pr),
-      row.settings_error].filter(Boolean).join(' · '),
+    // A no-break space before each dot, so a wrapped line never starts with one.
+    meta: [row.pinned + SEP + 'latest ' + (row.latest || 'unknown'), row.package, autoMergeWords(row), prWords(row.pr),
+      row.settings_error].filter(Boolean).join(SEP),
     chips: chips,
     inert: true,
     trailing: verbs(row),
