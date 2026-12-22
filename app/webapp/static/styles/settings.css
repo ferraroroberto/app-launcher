@@ -534,7 +534,7 @@
 
 /* Diagnostics: a forced restart is its likely cause, then its time and outcome
    on one line, then its reason across the row; cause and reason wrap to a few
-   lines at most, so a phone screenshot of the sheet holds all five. */
+   lines at most, so a phone screenshot of the sheet holds every kept one. */
 .diagnostics-incidents { margin: 0 0 var(--space-md); padding: 0; list-style: none; }
 .diagnostics-incidents .settings-row { flex-wrap: wrap; row-gap: 0; }
 .diagnostics-incidents .diagnostics-at { font-size: var(--font-body-sm); color: var(--muted); }

@@ -22,7 +22,7 @@ from src.monitoring import webapp_stderr
 
 STORE = Path(__file__).resolve().parents[2] / "webapp" / "self-heal-incidents.json"
 # Few enough that the list fits one phone screenshot.
-KEEP = 5
+KEEP = 4
 
 PENDING = "pending"
 CAME_BACK = "came-back"

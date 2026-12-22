@@ -295,10 +295,10 @@ def test_a_saved_log_window_holds_the_forced_restart_in_time_order(monkeypatch, 
     assert "abcdef123" not in text and "secret-value" not in text
 
 
-def test_only_the_last_five_incidents_are_kept_and_a_damaged_list_is_said(tmp_path):
+def test_only_the_last_four_incidents_are_kept_and_a_damaged_list_is_said(tmp_path):
     for n in range(7):
         heal_incidents.save(heal_incidents.Incident(f"2026-01-01T00:00:0{n}", "t", "down", 3))
-    assert [i.at[-1] for i in heal_incidents.load()] == ["6", "5", "4", "3", "2"]
+    assert [i.at[-1] for i in heal_incidents.load()] == ["6", "5", "4", "3"]
     heal_incidents.STORE.write_text("{", encoding="utf-8")
     with pytest.raises(heal_incidents.UnreadableStore):
         heal_incidents.load()

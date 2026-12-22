@@ -618,13 +618,13 @@ def test_pc_load_passkeys_and_telegram_sheets(
 
 
 def _assert_diagnostics_lists_forced_restarts_and_saves_the_log(page: Page) -> None:
-    """Five incidents fit the sheet without scrolling, each saying whether the
+    """Every kept incident fits the sheet without scrolling, each saying whether the
     webapp came back; an unreadable list says so; Save log asks for the window."""
     row = {"trigger": "first restart did not help in 5 min: port open, no answer", "still": "",
            "cause": "Process alive, stuck in asyncio/events.py:88 in _run", "health": "bound_not_answering",
            "failed_probes": 18, "error": "", "stall_frame": "asyncio/events.py:88 in _run",
            "pid_stopped": 11, "pid_started": 12, "settled_at": ""}
-    outcomes = ["came-back", "not-back", "restart-failed", "pending", "came-back"]
+    outcomes = ["came-back", "not-back", "restart-failed", "pending"]
     answer = {"error": "", "incidents": [
         {**row, "at": f"2026-01-0{9 - n}T03:14:00", "outcome": outcome,
          "still": "port open, no answer" if outcome in ("not-back", "restart-failed") else ""} for n, outcome in enumerate(outcomes)]}
@@ -635,7 +635,7 @@ def _assert_diagnostics_lists_forced_restarts_and_saves_the_log(page: Page) -> N
     open_settings_sheet(page, "diagnosticsSheet")
     rows = page.locator("#diagnosticsIncidents .settings-row")
     expect(rows.locator(".settings-row-value")).to_have_text(
-        ["Came back", "Did not come back", "Restart failed", "Not confirmed", "Came back"])
+        ["Came back", "Did not come back", "Restart failed", "Not confirmed"])
     expect(rows.first.locator("span").first).to_have_text("Process alive, stuck in asyncio/events.py:88 in _run")
     expect(rows.first.locator(".diagnostics-at")).to_have_text("2026-01-09 03:14")
     expect(rows.nth(1).locator(".settings-row-hint")).to_contain_text("still failing: port open, no answer")
