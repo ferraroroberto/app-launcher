@@ -531,3 +531,17 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* Diagnostics: a forced restart is its time and outcome on one line, then its
+   reason across the row, three lines at most, so a phone screenshot of the
+   sheet holds all five. */
+.diagnostics-incidents { margin: 0 0 var(--space-md); padding: 0; list-style: none; }
+.diagnostics-incidents .settings-row { flex-wrap: wrap; row-gap: 0; }
+.diagnostics-incidents .settings-row-hint {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  flex: 1 0 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

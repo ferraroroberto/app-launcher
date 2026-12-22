@@ -36,7 +36,7 @@ _SETTINGS = ".pane:not([hidden]) .settings-open-btn"
 _SHEETS = (
     "screenTimeSheet", "activityUsageSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet",
     "channelsSheet", "contextFilterSheet", "tokensSheet", "foldersSheet",
-    "passkeysSheet", "terminalSheet", "pcLoadSheet",
+    "passkeysSheet", "terminalSheet", "pcLoadSheet", "diagnosticsSheet",
 )
 _AGENTS = ("claude", "codex", "antigravity", "copilot", "pi", "grok")
 

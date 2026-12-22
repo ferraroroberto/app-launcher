@@ -30,11 +30,13 @@ import signal
 import subprocess
 import sys
 import threading
+import time
 import webbrowser
 from pathlib import Path
-from typing import Optional
+from typing import Optional, Tuple
 
 from app.tray import registered_trays, tailscale
+from app.tray.escalation import Escalation
 from app.tray.self_heal import RestartBudget, SelfHealer, should_heal_webapp
 from app.tray.single_instance import SingleInstance
 from app.tray.voice_connector import VoiceConnectorProcess
@@ -44,8 +46,10 @@ from app.tray.watchdog import (
     HealthWatchdog,
     RespawnGuard,
     RespawnOutcome,
+    stop_process_tree,
 )
 from app.webapp.manager import (
+    HEALTH_ANSWERING,
     HEALTH_BOUND_NOT_ANSWERING,
     OWNERSHIP_OURS,
     WebappManager,
@@ -53,8 +57,9 @@ from app.webapp.manager import (
 )
 from src import AppConfig, runtime_files
 from src._tunnel_config import read_tunnel_hostname
-from src.launching import ps_script, tray_helper
+from src.launching import ps_script, requirements_sync, tray_helper
 from src.launching.process_checkout import FOREIGN, OURS, port_owner
+from src.notify import TelegramNotifier
 from src.subprocess_flags import NO_WINDOW, NO_WINDOW_NEW_GROUP
 from src.webapp_config import append_auth_token, load_webapp_config
 
@@ -84,6 +89,9 @@ RECLAIM_TIMEOUT_S = 10
 # Bound on `clip` copying a short URL or token into the clipboard: it returns in
 # milliseconds, so a wedged clipboard owner must not freeze the tray menu thread.
 CLIP_TIMEOUT_S = 10
+# How long a stopped webapp's process gets to leave the process table before a
+# forced restart reads it as having survived.
+STOPPED_WAIT_S = 5.0
 
 # The loopback PTY session-host. It is a *linked-but-independent* child:
 # it hosts the user's Coding PTYs and MUST survive a
@@ -207,6 +215,19 @@ def _notify(title: str, message: str) -> None:
         logger.debug(f"winotify failed: {exc}")
 
 
+def _alert(title: str, message: str) -> None:
+    """Send one message to the owner's Telegram; a toast when that cannot be done.
+    Never raises: a restart is waiting on the caller."""
+    try:
+        cfg = load_webapp_config()
+        TelegramNotifier(cfg.telegram_bot_token, cfg.telegram_chat_id).send_text(f"{title}\n\n{message}")
+    except Exception as exc:  # noqa: BLE001 -- an unreadable config or an unreachable Telegram falls back to the toast
+        _wd_log(f"ALERT not sent by Telegram, shown as a toast instead ({type(exc).__name__}: {exc}): {title}")
+        _notify(title, message)
+        return
+    _wd_log(f"ALERT sent by Telegram: {title}")
+
+
 class TrayApp:
     """Owns the webapp + tunnel + session-host lifecycle behind the tray icon.
 
@@ -215,6 +236,12 @@ class TrayApp:
     a class with real instance attributes and bound methods — same
     behavior, independently readable/testable state.
     """
+
+    # True while a restart installs packages: nothing listens then, and that is
+    # no reason to alert or to restart a second time.
+    _preparing = False
+    # The failed install already alerted, so a retry on every restart stays quiet.
+    _alerted_install = ""
 
     def __init__(self, app_config: AppConfig, instance: SingleInstance) -> None:
         # `instance` is intentionally kept referenced for the tray's
@@ -238,9 +265,11 @@ class TrayApp:
         # still importing, port not yet bound) must never be answered with a
         # second spawn, which would leave two copies sharing the port.
         self.respawn_guard = RespawnGuard(_wd_log)
+        budget = RestartBudget()
         self.webapp_healer = SelfHealer(
-            "webapp", self._restart_webapp_for_heal, RestartBudget(), _wd_log
+            "webapp", self._restart_webapp_for_heal, budget, _wd_log
         )
+        self.escalation = Escalation(self._force_restart_webapp, budget, _wd_log, _alert)
         self.watchdog = HealthWatchdog(
             probe=self.manager.is_reachable,
             on_wedge=self._on_webapp_wedge,
@@ -382,6 +411,8 @@ class TrayApp:
         out leaves a tracked child behind, never an anonymous one a later
         respawn would stack a second copy next to.
         """
+        if restart or self.manager.probe_health() != HEALTH_ANSWERING:
+            self._sync_requirements()
         if restart:
             self.manager.restart(wait=False)
         else:
@@ -392,6 +423,20 @@ class TrayApp:
         self.respawn_guard.track(pid)
         self.manager.wait_until_ready()
 
+    def _sync_requirements(self) -> None:
+        """Bring the packages in line with requirements.txt; the webapp starts whatever comes of it."""
+        self._preparing = True
+        try:
+            result = requirements_sync.sync()
+        finally:
+            self._preparing = False
+        if result.state == requirements_sync.OK:
+            return
+        _wd_log(f"REQUIREMENTS {result.state}: {result.detail}")
+        if result.state == requirements_sync.FAILED and result.detail != self._alerted_install:
+            self._alerted_install = result.detail
+            _alert("Launcher packages not updated", f"The webapp starts on what is installed. {result.detail}")
+
     def _spawn_webapp(self) -> int:
         """The guard's spawn: start the child and return its pid before readiness."""
         self.manager.start(wait=False)
@@ -401,6 +446,10 @@ class TrayApp:
         return pid
 
     def _on_webapp_wedge(self, failures: int) -> None:
+        if self._preparing:
+            _wd_log(f"webapp down while its packages install ({failures} failed probes)")
+            self.watchdog.rearm()
+            return
         if self.respawn_guard.is_starting():
             # Our own child is still booting: not a wedge, so no alert and no heal.
             _wd_log(
@@ -420,6 +469,7 @@ class TrayApp:
 
     def _on_webapp_recover(self) -> None:
         self.webapp_healer.recovered()
+        self.escalation.recovered()
         self.respawn_guard.mark_healthy()
         msg = f"webapp on :{self.manager.config.port} answering /healthz again"
         logger.info(f"✅ {msg}")
@@ -435,17 +485,23 @@ class TrayApp:
         return "exit code unknown (no live child of this tray)"
 
     def _heal_webapp(self, failures: int) -> None:
-        """Watchdog ``on_failing``: restart the webapp once it is due."""
-        if not self.manager.config.enabled:
+        """Watchdog ``on_failing``: restart the webapp once it is due, by force
+        when an earlier restart did not bring it back."""
+        if not self.manager.config.enabled or self._preparing:
             return
         health = self.manager.probe_health()
+        if health == HEALTH_ANSWERING or self.escalation.on_failing(health, failures):
+            return
         if not should_heal_webapp(health, failures, DEFAULT_FAILURES_TO_ALERT):
             return
         if self.respawn_guard.is_starting():
             return  # a child we spawned is still booting; a restart would stack a copy
-        self.webapp_healer.attempt(
+        if self.webapp_healer.attempt(
             f"{failures} failed probes, health={health}, {self._webapp_exit_detail()}"
-        )
+        ):
+            self.escalation.heal_ran(self.webapp_healer.last_error)
+            if self.webapp_healer.last_error is not None:
+                self.escalation.on_failing(health, failures)
 
     def _restart_webapp_for_heal(self) -> str:
         """Free the webapp port the way tray.bat --restart does, then start fresh."""
@@ -456,11 +512,32 @@ class TrayApp:
             error = _reclaim_port(port)
             if error is not None:
                 raise RuntimeError(f"could not reclaim :{port}: {error}")
+        self._sync_requirements()
+        previous = self.respawn_guard.pid
         # Readiness is the watchdog probe's job, not this restart's: a wait that
         # times out would drop the child's pid and let the next spawn double it.
         if self.respawn_guard.respawn(self._spawn_webapp) is RespawnOutcome.STARTING:
             return f"refused: webapp pid {self.respawn_guard.pid} is still starting"
-        return f"spawned webapp pid {self.respawn_guard.pid}"
+        stopped = "" if previous is None else f"stopped webapp pid {previous}, "
+        return f"{stopped}spawned webapp pid {self.respawn_guard.pid}"
+
+    def _force_restart_webapp(self) -> Tuple[Optional[int], int]:
+        """Stop the webapp process this tray launched, whatever state it is in, and
+        start a fresh one. Only that pid and its children: a port held by any other
+        process makes the start raise. Returns the pids stopped and started."""
+        guard = self.respawn_guard
+        previous = guard.pid
+        if guard.is_starting():
+            # The guard spares a child inside its startup window; this one has had its time.
+            stop_process_tree(previous)
+            deadline = time.monotonic() + STOPPED_WAIT_S
+            # request-budget-exempt: a bounded wait (at most STOPPED_WAIT_S) inside one forced restart, never a background loop.
+            while guard.is_starting() and time.monotonic() < deadline:
+                time.sleep(0.1)
+        self._sync_requirements()
+        if guard.respawn(self._spawn_webapp) is RespawnOutcome.STARTING:
+            raise RuntimeError(f"webapp pid {previous} survived its stop")
+        return previous, guard.pid
 
     def _on_session_host_down(self, failures: int) -> None:
         msg = (

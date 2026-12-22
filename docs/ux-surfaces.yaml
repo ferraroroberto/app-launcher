@@ -2412,7 +2412,7 @@ surfaces:
       - "Notifications: This device, one switch per kind and Quiet hours"
       - "Connections: Telegram, Context filter, Fleet scope, Inspiration"
       - "Security: the Password row (Set, Not set, or Unknown), Passkeys and API tokens"
-      - "This PC: Folders, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed, Prevent lock and Email through folder-explorer switches"
+      - "This PC: Folders, Terminal, PC load, Local hub, Diagnostics, and the Start at log on, Hide shut down remotely, Awake with lid closed, Prevent lock and Email through folder-explorer switches"
       - Voice, in a Remote Desktop session only
     does:
       - a row that shows a value opens its sheet; a switch saves when you tap anywhere on its row
@@ -2462,6 +2462,8 @@ surfaces:
         via: PC load
       - to: settings.hub
         via: Local hub
+      - to: settings.diagnostics
+        via: Diagnostics
       - to: settings.remote-power-guard
         via: Hide shut down remotely, when Windows needs administrator rights
 
@@ -3008,6 +3010,22 @@ surfaces:
     states:
       - the row in Settings reads This PC for a loopback address, the hub's host and port otherwise, Off, or Not confirmed when the address cannot be read
       - the PC health dot reads unknown, with its reason, while the address is empty or nothing answers
+
+  - id: settings.diagnostics
+    area: settings
+    title: Diagnostics sheet
+    root: data-surface
+    reach:
+      - Settings › This PC › Diagnostics
+    holds:
+      - the last five forced restarts of the webapp, newest first, each with its time, its reason and whether the webapp came back
+      - a Log window choice of Last 15 minutes, Last hour and Last 3 hours
+    does:
+      - Save log saves every log's lines in the window as one text file on the device, with tokens and passwords blanked
+      - the list and the log go through the passkey unlock
+    states:
+      - No forced restarts recorded, or that the list could not be read and why
+      - a restart reads Came back, Did not come back, Restart failed, or Not confirmed while its outcome is open
 
   - id: settings.remote-power-guard
     area: settings

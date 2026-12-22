@@ -10,6 +10,10 @@
 requests>=2.31
 PyYAML>=6.0
 
+# Reads requirements.txt lines and compares versions, so a restart installs only
+# what is missing or changed (src/launching/requirements_sync.py).
+packaging>=23.2
+
 # Process introspection (port-owner lookup, smart kill)
 psutil>=5.9
 

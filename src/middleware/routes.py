@@ -316,6 +316,12 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "only and stays token-gated, so Settings can draw it without a passkey.",
     ),
     (
+        lambda p: p.startswith("/api/diagnostics/"),
+        "passkey",
+        "Settings > Diagnostics: the launcher's own logs and the reasons for its "
+        "forced restarts, which name sessions, paths and addresses.",
+    ),
+    (
         lambda p: p == "/api/life-os/file" or p.startswith("/api/life-os/file/"),
         "passkey",
         "Life OS private-content browser (#102): file read/delete/rename, and "

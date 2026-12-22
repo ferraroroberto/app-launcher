@@ -17,7 +17,7 @@ Windows keeps one idle clock for all input, the nudge's own included. The loop r
 
 ## State
 
-The switch is `prevent_lock` in `config/webapp_config.json`, saved through `POST /api/config` like the other switches, so it survives a restart. `GET /api/config` returns the stored value and the page paints from it. Only the canonical webapp runs the loop: a disposable gate webapp never moves the real pointer.
+The switch is `prevent_lock` in `config/webapp_config.json`, saved through `POST /api/config` like the other switches, so it survives a restart: every webapp start, a self-heal or a forced restart included, arms the loop again from the saved value. `GET /api/config` returns the stored value and the page paints from it. Only the canonical webapp runs the loop: a disposable gate webapp never moves the real pointer.
 
 ## Known limits
 
