@@ -11,7 +11,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from src.voice_connector import armed, batching
+from src.voice_connector import armed, batching, pacing
 from src.voice_connector.config import parse
 from src.voice_connector.switches import VENDOR_LABELS
 from src.webapp_config import WebappConfig
@@ -30,6 +30,7 @@ def voice_settings(cfg: WebappConfig, armed_path: Optional[Path] = None) -> List
     readable = not cfg.load_error
     vc = parse(cfg.voice_connector)
     window = armed.describe(armed_path)
+    pace = pacing.parse(cfg.voice_connector)
 
     def item(key: str, label: str, value: str, path: str = VOICE_PATH) -> Dict[str, str]:
         return {"key": key, "text": f"{label}: {value if readable else _UNKNOWN}", "path": path}
@@ -44,6 +45,8 @@ def voice_settings(cfg: WebappConfig, armed_path: Optional[Path] = None) -> List
         {"key": "armed", "text": f"Write tools: {left}", "path": VOICE_PATH},
         item("reply_timeout_s", "Reply wait", f"{vc.reply_timeout_s} s"),
         item("show_steps", "Intermediate steps", _on_off(vc.show_steps)),
+        item(pacing.HOLD_KEY, "New steps reported after", f"{pace.hold_s} s"),
+        item(pacing.GAP_KEY, "Gap between still-working updates", f"{pace.gap_s} s"),
         item("notify", "Proactive updates", updates),
         item("domains", "App domains", ", ".join(sorted(vc.domains)) or "none"),
         item("log_retention_days", "Call log keeps", f"{vc.log_retention_days} days"),
