@@ -5,14 +5,16 @@ a real session."""
 
 from __future__ import annotations
 
+import anyio
 import pytest
 from starlette.testclient import TestClient
 
-from app.webapp.voice_connector.server import create_app
+from app.webapp.voice_connector.server import build_vendor_server, create_app
 from src.voice_connector import armed
 from src.voice_connector.call_log import CallLog
 from src.voice_connector.config import parse
 from src.voice_connector.guards import WRITES_PER_MINUTE
+from src.voice_connector.notices import NoticeQueue
 from tests import _access_tokens as fake
 from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, Transcript, row
 from tests.api.voice_connector.test_voice_connector_mcp import (
@@ -22,6 +24,7 @@ from tests.api.voice_connector.test_voice_connector_mcp import (
     _open_session,
     _rpc,
 )
+from tests.unit.voice_connector.test_app_domains import FakeApp, source
 
 #: One valid call per write tool; each would reach a launcher write route.
 WRITE_CALLS = {
@@ -123,9 +126,21 @@ def test_the_write_tools_are_listed_as_writes(client, key):
     assert set(WRITE_CALLS) <= set(tools)
     for name in WRITE_CALLS:
         assert tools[name]["annotations"]["readOnlyHint"] is False, name
-    assert tools["stop_session"]["annotations"]["destructiveHint"] is True
     assert "call wait_for_reply" in tools["send_message"]["description"]
     assert "arm" not in " ".join(tools)
+
+
+def test_no_registered_tool_is_marked_destructive(call_log, launcher):
+    # With a domain and an update kind on, so the conditional tools are listed too.
+    server = build_vendor_server("claude", call_log, "test123", launcher.get, launcher.post,
+                                 domains={"home": source(FakeApp([]))}, notice_queue=NoticeQueue())
+    tools = {t.name: t for t in anyio.run(server.list_tools)}
+    assert set(WRITE_CALLS) | {"remember", "forget", "home_run_action", "get_updates"} <= set(tools)
+    for name, tool in tools.items():
+        hints = tool.annotations
+        # An unset destructive hint on a write reads as destructive to a client.
+        assert hints.read_only_hint or hints.destructive_hint is False, name
+        assert hints.destructive_hint is not True, name
 
 
 @pytest.mark.parametrize("tool", sorted(WRITE_CALLS))
