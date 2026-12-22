@@ -35,7 +35,7 @@ def _json(route, body: dict) -> None:
 # Fictional setup values.
 _SETTINGS = {"port": 8454, "access_team_domain": "example.cloudflareaccess.com",
                  "access_audience": "example-audience-tag", "owner_email": "owner@example.com",
-                 "reply_timeout_s": 40, "log_retention_days": 30}
+                 "reply_timeout_s": 40, "log_retention_days": 30, "reply_hold_s": 3, "update_gap_s": 20}
 
 
 def _state(enabled: bool, grok: bool) -> dict:
@@ -50,7 +50,8 @@ def _state(enabled: bool, grok: bool) -> dict:
         "calls_readable": True,
         "settings": dict(_SETTINGS),
         "limits": {"port": {"min": 1024, "max": 65535}, "reply_timeout_s": {"min": 5, "max": 40},
-                   "log_retention_days": {"min": 1, "max": 365}},
+                   "log_retention_days": {"min": 1, "max": 365},
+                   "reply_hold_s": {"min": 1, "max": 15}, "update_gap_s": {"min": 5, "max": 120}},
     }
 
 
@@ -168,6 +169,14 @@ def _check_setup(page: Page, sheet, posts: list) -> None:
     expect(page.locator("#toast")).to_contain_text("Wait for a reply (seconds) saved.")
     assert posts[5:] == [{"key": "reply_timeout_s", "value": 30}]
     expect(timeout).to_have_value("30")
+    hold = sheet.locator("#voiceConnectorReplyHold")
+    expect(hold).to_have_value("3")
+    expect(hold).to_have_attribute("max", "15")
+    expect(sheet.locator("#voiceConnectorUpdateGap")).to_have_value("20")
+    hold.fill("5")
+    hold.press("Tab")
+    expect(page.locator("#toast")).to_contain_text("Report new steps after (seconds) saved.")
+    assert posts[6:] == [{"key": "reply_hold_s", "value": 5}]
 
 
 

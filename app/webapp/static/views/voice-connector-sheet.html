@@ -64,13 +64,27 @@
             </div>
           </div>
           <div class="opt-group">
+            <h3 class="opt-group-title">While a session works</h3>
+            <p class="opt-hint">How soon and how often the assistant speaks up during a long turn. A finished turn is always read at once. Both apply while Show intermediate steps is on, from the next wait, with no restart.</p>
+            <label class="stacked">
+              <span>Report new steps after (seconds)</span>
+              <input id="voiceConnectorReplyHold" data-voice-setting="reply_hold_s" data-track="voice-connector.reply-hold" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="voiceConnectorReplyHoldHelp">
+            </label>
+            <p id="voiceConnectorReplyHoldHelp" class="field-help">A wait answers with the session's new steps once it has run this long. Lower is quicker and talks more. 1 to 15; 3 by default.</p>
+            <label class="stacked">
+              <span>Repeat "still working" after (seconds)</span>
+              <input id="voiceConnectorUpdateGap" data-voice-setting="update_gap_s" data-track="voice-connector.update-gap" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="voiceConnectorUpdateGapHelp">
+            </label>
+            <p id="voiceConnectorUpdateGapHelp" class="field-help">With nothing new, the assistant does not say the session is still working again until this long has passed. Higher is quieter. 5 to 120; 20 by default.</p>
+          </div>
+          <div class="opt-group">
             <h3 class="opt-group-title">Setup</h3>
             <p class="opt-hint">Each field saves when you leave it, after the passkey. A running connector restarts with the change within seconds.</p>
             <ul class="card-list tunnel-list">
               <li class="tunnel-row">
                 <div class="tunnel-row-main">
                   <div class="tunnel-row-title"><strong>Show intermediate steps</strong></div>
-                  <span class="muted small">While a session works, replies and waits also say every step it took since the last update. A wait answers every 12 seconds with how long it has been working and its steps, instead of saying nothing.</span>
+                  <span class="muted small">While a session works, replies and waits also say every step it took since the last update. A wait also answers during the turn with how long it has been working and its steps, instead of saying nothing.</span>
                 </div>
                 <div id="voiceConnectorShowSteps" class="tunnel-row-actions"></div>
               </li>

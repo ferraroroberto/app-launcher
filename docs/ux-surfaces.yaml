@@ -2889,6 +2889,7 @@ surfaces:
       - "the Apps group: one row per app that publishes voice actions (its domain, one-line summary and repo) with its switch, off by default"
       - "the Updates group: one switch per kind of update a voice assistant tells the owner before being asked (a session finished, a question or owner check for the owner, a lane waiting for a yes), each off by default"
       - "the Memory group: the owner's standing notes every voice assistant hears at the start of each conversation, numbered, each with a Delete button, and a New note field with Add note; read only with the passkey, so without a passkey token at hand it shows Show notes instead"
+      - "the While a session works group: Report new steps after and Repeat \"still working\" after, both in seconds"
       - "the Setup fields, every other key of the connector's config: the Show intermediate steps switch (on by default), the reply timeout, the call log's retention in days, the port, the Access team domain, the Access audience and the owner email (the last two show masked when the sheet was read without the passkey)"
       - the last 20 calls and refusals, each with its time, assistant, tool (and the action a confirmation carried out), verdict, session short id and duration, without what was said, which stays in the log on this PC for the retention shown
     does:
@@ -2900,6 +2901,7 @@ surfaces:
       - Copy puts that assistant's address on the clipboard
       - Show intermediate steps saves when it is switched, after the passkey; while on, replies and waits also carry the session's status steps, and a wait that runs out says how long the session has been working and its latest steps
       - Show notes takes the passkey and lists the notes; Add note saves the typed note and Delete removes one, each after the passkey, with a toast saying it was saved, deleted or refused (too long, a full memory, text that looks like a secret)
+      - a While a session works field saves when it is left, after the passkey, and applies from the next wait without restarting the connector
       - a Setup field saves when it is left, after the passkey, and a toast says it was saved, refused (a value out of bounds) or saved with what still stops the connector starting
     states:
       - "settings.voice-connector.not-armed: Not armed, the assistant can only read"

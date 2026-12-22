@@ -22,8 +22,7 @@ from src.voice_connector.sessions import SESSIONS
 
 logger = logging.getLogger(__name__)
 
-#: The newest steps an answer names one by one: one a poll for a whole step
-#: slice. Older ones in the same answer are counted, so a burst of calls is
+#: The newest steps an answer names one by one. Older ones in the same answer are counted, so a burst of calls is
 #: still accounted for without a recitation.
 KEPT = 12
 # A call with no description is named by its flavour-normalised verb.
@@ -74,6 +73,8 @@ class StepLog:
         self._seen: Set[Tuple[Any, int]] = set()
         self.since: Optional[str] = None
         self.working = False
+        # Whether the session wrote text of its own since the cursor.
+        self.wrote = False
 
     def poll(self, fetch: Fetch) -> None:
         """Read what the session wrote since the last poll. A failed read
@@ -100,7 +101,11 @@ class StepLog:
         """Keep each top-level tool call of ``entries`` not kept before."""
         ordinal: Dict[Any, int] = {}
         for entry in entries:
-            if not isinstance(entry, dict) or entry.get("kind") != "tool_call" or entry.get("sidechain"):
+            if not isinstance(entry, dict) or entry.get("sidechain"):
+                continue
+            if entry.get("kind") == "assistant" and str(entry.get("text") or "").strip():
+                self.wrote = True
+            if entry.get("kind") != "tool_call":
                 continue
             offset = entry.get("offset")
             # One transcript line can hold several calls, all at its offset.

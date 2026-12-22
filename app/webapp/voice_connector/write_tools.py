@@ -333,6 +333,8 @@ def _reply_comes_next(ctx: WriteContext, result: Dict[str, Any]) -> Dict[str, An
     start = result.pop(steering.WAIT_FROM, None)
     if target is not None and result.get("delivery") == steering.DELIVERED:
         ctx.resume.keep(target.session_id, start, ctx.clock())
+        # "Sent" is what the owner hears next: the update gap counts from it.
+        ctx.resume.heard(target.session_id, ctx.clock())
     return result
 
 

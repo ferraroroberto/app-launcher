@@ -20,9 +20,6 @@ VENDORS = ("claude", "grok", "chatgpt", "gemini")
 #: speaks nothing from it (an owner trial lost a 56 s ``send_message``), so
 #: this keeps 10 s for the network and the vendor's own overhead.
 CALL_BUDGET_S = 40
-#: While a session works and steps are on, a wait answers after this long with
-#: the steps so far: the assistant can only speak when a call returns.
-STEP_SLICE_S = 12
 #: How long the connector waits for a session's reply, by default and within
 #: bounds; never past :data:`CALL_BUDGET_S`.
 REPLY_TIMEOUT_DEFAULT_S = CALL_BUDGET_S

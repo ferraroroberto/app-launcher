@@ -55,6 +55,7 @@ from src.voice_connector import (
     life_os,
     memory,
     notices,
+    pacing,
     reading,
     sessions,
     starting,
@@ -66,7 +67,6 @@ from src.voice_connector.app_capabilities import DomainSource, discover_fleet
 from src.voice_connector.call_log import NONE, CallLog
 from src.voice_connector.config import (
     REPLY_TIMEOUT_DEFAULT_S,
-    STEP_SLICE_S,
     VENDORS,
     VoiceConnectorConfig,
 )
@@ -299,7 +299,7 @@ def _in_thread(fn: Callable[..., Dict[str, Any]], *args: Any) -> Callable[[], Aw
 _READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 # Added to wait_for_reply's description when the owner switched steps on, so
 # the assistant knows a timed-out wait is progress to speak and to call again.
-_STEPS_NOTE = ("; steps lists every step since the last update, and if it is still working, message says "
+_STEPS_NOTE = (", or sooner while it works once there is something to report; steps lists every step since the last update, and if it is still working, message says "
                "for how long and what it did: speak that and call wait_for_reply again, until it finishes")
 
 
@@ -340,7 +340,8 @@ def _register_conversation_reads(server: MCPServer, call_log: CallLog, vendor: s
 
 
 def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, fetch: Fetch,
-                            reply_timeout_s: float, show_steps: bool, resume: reading.ResumePoints) -> None:
+                            reply_timeout_s: float, show_steps: bool, resume: reading.ResumePoints,
+                            paced: Callable[[], pacing.Pacing]) -> None:
     """The read tools over running sessions: the list, a reply, a wait for
     one, what waits on the owner and the chief's plan."""
 
@@ -359,12 +360,12 @@ def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, f
 
     @server.tool(description=(f"Wait for a session to finish its turn, then give what it wrote; without "
                               f"timeout_s it waits the owner's set time ({int(reply_timeout_s)} s)"
-                              + (f", or {STEP_SLICE_S} s while it works" if show_steps else "")
                               + (_STEPS_NOTE if show_steps else "") + "."),
                  annotations=_READ)
     async def wait_for_reply(session: str, ctx: Context, timeout_s: Optional[float] = None) -> Dict[str, Any]:
         async def body() -> Dict[str, Any]:
-            return await reading.wait_for_reply(fetch, session, timeout_s, default_s=reply_timeout_s,
+            pace = await anyio.to_thread.run_sync(paced)
+            return await reading.wait_for_reply(fetch, session, timeout_s, default_s=reply_timeout_s, pacing=pace,
                                                 steps=show_steps, caller_gone=caller_gone(ctx),
                                                 on_step=step_reporter(ctx, vendor, "wait_for_reply"),
                                                 resume=resume)
@@ -425,6 +426,7 @@ def build_vendor_server(
     notice_queue: Optional[NoticeQueue] = None,
     batching_on: Optional[Callable[[], bool]] = None,
     memory_path: Optional[Path] = None,
+    paced: Optional[Callable[[], pacing.Pacing]] = None,
 ) -> MCPServer:
     """One vendor's MCP server: the probe's two tools, the read tools, the
     write tools and a list and run tool per switched-on app domain.
@@ -434,7 +436,9 @@ def build_vendor_server(
     kind is switched on, adds ``get_updates`` and hands its notices over on
     every answered call. ``batching_on`` reads the batch confirm switch
     (tests pass their own; the default reads the config file each call).
-    ``memory_path`` is the owner's notes file (tests point it elsewhere)."""
+    ``memory_path`` is the owner's notes file (tests point it elsewhere).
+    ``paced`` reads how soon and how often a wait speaks, called on every wait
+    (the default reads the config file)."""
     domains = dict(domains or {})
     server = NoticingServer(
         name="voice-connector", version=version, vendor=vendor, notice_queue=notice_queue,
@@ -470,7 +474,8 @@ def build_vendor_server(
             return tools.status_reply(vendor, version, armed.seconds_left(armed_path))
         return await _logged_read(call_log, vendor, "status", lambda: anyio.to_thread.run_sync(body))
 
-    _register_session_reads(server, call_log, vendor, fetch, reply_timeout_s, show_steps, resume)
+    _register_session_reads(server, call_log, vendor, fetch, reply_timeout_s, show_steps, resume,
+                            paced or pacing.live)
     if notice_queue is not None:
         _register_updates(server, call_log, vendor, notice_queue)
 
@@ -565,6 +570,7 @@ def create_app(
     watch: bool = True,
     batching_on: Optional[Callable[[], bool]] = None,
     memory_path: Optional[Path] = None,
+    paced: Optional[Callable[[], pacing.Pacing]] = None,
 ) -> ASGIApp:
     """The gated ASGI app serving one MCP endpoint per switched-on vendor.
     ``fetch`` and ``post`` are how the tools reach the launcher
@@ -590,7 +596,7 @@ def create_app(
         build_vendor_server(
             vendor, call_log, version, fetch, post, rate=rate, armed_path=armed_path,
             reply_timeout_s=cfg.reply_timeout_s, show_steps=cfg.show_steps, domains=domains,
-            notice_queue=notice_queue, batching_on=batching_on, memory_path=memory_path,
+            notice_queue=notice_queue, batching_on=batching_on, memory_path=memory_path, paced=paced,
         ).streamable_http_app(
             streamable_http_path=f"/{vendor}/mcp",
             transport_security=security,

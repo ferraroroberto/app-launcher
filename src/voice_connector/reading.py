@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import logging
 import time
-from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
+from typing import Any, Awaitable, Callable, Dict, List, Optional, Set, Tuple
 
 import anyio
 
@@ -29,9 +29,9 @@ from src.voice_connector.answers import (
 from src.voice_connector.config import (
     REPLY_TIMEOUT_DEFAULT_S,
     REPLY_TIMEOUT_MAX_S,
-    STEP_SLICE_S,
 )
 from src.voice_connector.launcher import Fetch
+from src.voice_connector.pacing import Pacing
 from src.voice_connector.sessions import SESSIONS, Session, find, live_sessions
 from src.voice_connector.steps import StepLog
 
@@ -52,6 +52,12 @@ _CURSOR_PREFIX = "v1"
 #: by the next one: the assistant calls again within seconds, and an older
 #: point would replay a turn the owner already heard.
 RESUME_TTL_S = 120.0
+
+#: A wait that ran out of its caller's time with nothing new, sooner than the
+#: owner's gap between "still working" updates.
+NOTHING_NEW = "Nothing new yet. Say nothing about it and call wait_for_reply again."
+# Carried from ``wait_after`` to ``wait_for_reply``, never heard.
+_WORKING = "_working"
 
 INCOMPLETE = "This session's history cannot be read directly, so this text may be incomplete."
 
@@ -186,16 +192,36 @@ async def _never_gone() -> bool:
 class ResumePoints:
     """Where the next wait on a session picks up, after one answered while it
     still worked: the cursor that answer ended at, so the steps and text in
-    between two calls are heard, not skipped."""
+    between two calls are heard, not skipped. Also when the owner last heard
+    about each session, which the gap between updates counts from."""
 
     def __init__(self) -> None:
         self._points: Dict[str, Tuple[str, float]] = {}
+        self._working: Set[str] = set()
+        self._heard: Dict[str, float] = {}
 
-    def keep(self, session_id: str, cursor: Optional[str], now: float, *, if_none: bool = False) -> None:
-        """Remember ``cursor``; with ``if_none``, only when no fresher one is kept."""
+    def keep(self, session_id: str, cursor: Optional[str], now: float, *, if_none: bool = False,
+             working: bool = False) -> None:
+        """Remember ``cursor``; with ``if_none``, only when no fresher one is
+        kept. ``working``: the session was seen working when it was taken."""
         if not cursor or (if_none and self.peek(session_id, now)):
             return
         self._points[session_id] = (cursor, now)
+        self._working.discard(session_id)
+        if working:
+            self._working.add(session_id)
+
+    def was_working(self, session_id: str, now: float) -> bool:
+        return self.peek(session_id, now) is not None and session_id in self._working
+
+    def heard(self, session_id: str, now: float) -> None:
+        self._heard[session_id] = now
+
+    def heard_at(self, session_id: str) -> Optional[float]:
+        return self._heard.get(session_id)
+
+    def forget_heard(self, session_id: str) -> None:
+        self._heard.pop(session_id, None)
 
     def peek(self, session_id: str, now: float) -> Optional[str]:
         point = self._points.get(session_id)
@@ -237,6 +263,7 @@ async def wait_for_reply(
     sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
     clock: Callable[[], float] = time.monotonic,
     resume: Optional[ResumePoints] = None,
+    pacing: Pacing = Pacing(),
 ) -> Dict[str, Any]:
     """Block until the session's turn ends or ``timeout_s`` passes (the
     connector's reply timeout setting, ``default_s``, when none is given),
@@ -247,13 +274,24 @@ async def wait_for_reply(
     from now."""
     resume = resume if resume is not None else ResumePoints()
     s = await anyio.to_thread.run_sync(find, fetch, session)
+    was_working = resume.was_working(s.session_id, clock())
     start = resume.take(s.session_id, clock())
     if start is None:
         start = await anyio.to_thread.run_sync(start_cursor, fetch, s)
+    heard_at = resume.heard_at(s.session_id)
+    if heard_at is None:
+        heard_at = clock()
+        resume.heard(s.session_id, heard_at)
     answer = await wait_after(fetch, s, start, wait_seconds(timeout_s, default_s), steps=steps,
-                              caller_gone=caller_gone, on_step=on_step, sleep=sleep, clock=clock)
+                              caller_gone=caller_gone, on_step=on_step, sleep=sleep, clock=clock,
+                              pacing=pacing, heard_at=heard_at, was_working=was_working)
+    working = bool(answer.pop(_WORKING, False))
     if answer.get("timed_out"):
-        resume.keep(s.session_id, answer.get("cursor"), clock())
+        resume.keep(s.session_id, answer.get("cursor"), clock(), working=working)
+        if "progress" in answer:
+            resume.heard(s.session_id, clock())
+    else:
+        resume.forget_heard(s.session_id)
     return answer
 
 
@@ -268,26 +306,34 @@ async def wait_after(
     on_step: Optional[StepSink] = None,
     sleep: Callable[[float], Awaitable[None]] = anyio.sleep,
     clock: Callable[[], float] = time.monotonic,
+    pacing: Pacing = Pacing(),
+    heard_at: Optional[float] = None,
+    was_working: bool = False,
 ) -> Dict[str, Any]:
     """Block until the session's turn ends or ``timeout`` seconds pass, then
     answer with what it wrote after ``start``.
 
     The turn has ended when the Board's status says so and either the session
-    was seen working first or it has written something new; a session that
+    was seen working first (``was_working``: in the wait this one picks up
+    from) or it has written something new; a session that
     was already idle and stays silent waits out the timeout. The poll stops
     as soon as ``caller_gone`` says the voice chat went away.
 
     With ``steps`` (the connector's ``show_steps`` setting) each poll also
     collects the tool calls the session made since the last one, and the
     answer carries ``steps``, every call since ``start`` in order; the wait
-    then answers within :data:`STEP_SLICE_S`, and one that ends on a session
-    still working says so in ``progress`` and ``message`` instead of
-    answering with nothing. ``on_step`` is told each new step as it is seen,
-    so a caller that can push progress does not wait for the answer.
+    then also answers before the turn ends, after ``pacing.hold_s`` once there
+    is a new step or text, or with nothing new once ``pacing.gap_s`` has
+    passed since the owner last heard (``heard_at``, else this wait's start).
+    One that ends on a session still working says so in ``progress`` and
+    ``message``; with nothing new inside the gap it asks for silence instead.
+    ``on_step`` is told each new step as it is seen, so a caller that can push
+    progress does not wait for the answer.
     """
     begun = clock()
-    deadline = begun + (min(timeout, STEP_SLICE_S) if steps else timeout)
-    seen_working = False
+    deadline = begun + timeout
+    heard_at = begun if heard_at is None else heard_at
+    seen_working = was_working
     log = _step_log(s, start) if steps else None
     told = 0
 
@@ -305,11 +351,20 @@ async def wait_after(
                 return {**answer, "timed_out": False, **_steps_part(log)}
         elif status != card_status.UNKNOWN:
             seen_working = True
-        if clock() >= deadline:
-            answer = {**await anyio.to_thread.run_sync(latest), "timed_out": True, **_steps_part(log)}
+        now = clock()
+        news = log is not None and bool(log.steps or log.wrote)
+        gap_over = now - heard_at >= pacing.gap_s
+        due = log is not None and now - begun >= pacing.hold_s and (news or gap_over)
+        if due or now >= deadline:
+            answer = {**await anyio.to_thread.run_sync(latest), "timed_out": True, **_steps_part(log),
+                      _WORKING: seen_working}
             if log is not None and (seen_working or log.working):
-                answer["progress"] = log.progress(clock() - begun)
-                answer["message"] = f"{answer['progress']} Say this, then call wait_for_reply again for the next update."
+                if news or gap_over:
+                    answer["progress"] = log.progress(now - begun)
+                    answer["message"] = (f"{answer['progress']} Say this, then call wait_for_reply again for the "
+                                         "next update.")
+                else:
+                    answer["message"] = NOTHING_NEW
             return answer
         if await caller_gone():
             return {"session": s.short, "name": s.name, "text": "", "cursor": start, "timed_out": False,

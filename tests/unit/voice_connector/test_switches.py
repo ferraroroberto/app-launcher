@@ -35,7 +35,7 @@ def test_describe_shows_every_setting_and_no_call_text(tmp_path):
                               probe=lambda port: True, host=lambda port: None)
     assert state["settings"] == {"port": 9999, "access_team_domain": "team.example.test", "access_audience": "aud",
                                  "owner_email": "owner@example.test", "reply_timeout_s": 30, "log_retention_days": 7,
-                                 "show_steps": True}
+                                 "show_steps": True, "reply_hold_s": 3, "update_gap_s": 20}
     assert state["limits"]["reply_timeout_s"] == {"min": 5, "max": 40}
     assert "private" not in str(state["calls"])
 
