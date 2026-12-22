@@ -1951,4 +1951,5 @@ auto_merge = false
 forge      = "github"
 remote     = "origin"
 base       = "main"
-gate       = ["{python}", "-m", "pytest", "-q", "-n", "4", "tests", "--ignore=tests/e2e"]
+# The one deselected test starts a script through ./.venv, which the bot's temporary checkout does not have.
+gate       = ["{python}", "-m", "pytest", "-q", "-n", "4", "tests", "--ignore=tests/e2e", "--deselect", "tests/unit/launching/test_ps_script.py::TestUnderAllSigned::test_the_session_host_restart_starts_under_allsigned"]
