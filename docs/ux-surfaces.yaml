@@ -128,7 +128,7 @@ surfaces:
       - whether the webapp answers, and the time of its last answer
       - whether the session host answers
       - the last forced restart with its likely cause and how it ended, or None recorded
-      - the chief doorbell over the last hour, how many rings and how many failed, No rings or Off
+      - the chief doorbell over the last hour, how many rings, how many failed and why the last one did, No rings or Off
       - a Diagnostics row
       - Done
     does:

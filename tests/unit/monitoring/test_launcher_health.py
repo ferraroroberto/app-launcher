@@ -28,8 +28,8 @@ _SKIP = "🔕 chief fallback skip: rang within the last period (idle=True)"
 async def _ring_line(caplog, why: str, taken: bool) -> str:
     def send(*_a):
         if not taken:
-            raise SessionHostError("refused")
-        return {"reason": "unverified"}
+            raise SessionHostError("refused", status=403)
+        return {"reason": "ok", "delivered": True, "submit_state": "confirmed"}
 
     caplog.clear()
     with caplog.at_level(logging.INFO, logger=chief_doorbell.logger.name):
@@ -44,6 +44,8 @@ async def box(tmp_path, monkeypatch, caplog):
     incidents = tmp_path / "self-heal-incidents.json"
     monkeypatch.setattr(heal_incidents, "STORE", incidents)
     monkeypatch.setattr(log_window, "LOG_DIR", tmp_path)
+    monkeypatch.setattr(misc, "session_host_against_webapp",
+                        lambda _port: {"git_sha": "abc1234", "freshness": "fresh"})
     log_file = tmp_path / launcher_health.DOORBELL_LOG_NAME
 
     def log(*lines):
@@ -89,6 +91,7 @@ async def test_a_failed_ring_this_hour_is_amber_even_once_the_bell_is_off(box):
         facts = box.read(cfg)
         assert facts["level"] == "attention"
         assert (facts["doorbell"]["failed"], facts["doorbell"]["rings"]) == (1, 2)
+        assert facts["doorbell"]["last_why"] == "the session host refused the call"
         assert datetime.fromisoformat(facts["doorbell"]["last_failed_at"]) == _NOW - timedelta(minutes=50)
 
 

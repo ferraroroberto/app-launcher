@@ -359,7 +359,7 @@ async def tick_once(
     observe_fn: Callable[[Any], Awaitable[Facts]] = observe,
     ring_fn: Callable[..., Awaitable[str]] = chief_doorbell.ring,
 ) -> str:
-    """One check. Returns ``"ring"``, ``"ring failed"`` or the skip reason."""
+    """One check. Returns the ring's outcome (:func:`chief_doorbell.ring`) or the skip reason."""
     tick_now = now()
     minutes = fallback_minutes(cfg) if cfg is not None else 0
     if minutes <= 0:

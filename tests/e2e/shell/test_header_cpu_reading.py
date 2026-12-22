@@ -104,7 +104,8 @@ def _launcher(level: str, **facts) -> dict:
 
 _RESTART = {"state": "recent", "at": "2026-01-15T09:30:00+00:00", "cause": "PC busy: CPU at 97%",
             "outcome": "came-back"}
-_FAILING = {"state": "failing", "failed": 2, "rings": 3, "last_failed_at": "2026-01-15T09:40:00+00:00"}
+_FAILING = {"state": "failing", "failed": 2, "rings": 3, "last_failed_at": "2026-01-15T09:40:00+00:00",
+            "last_why": "typed, but the chief started no turn"}
 # What the server says, the light's level, and a sheet row with its words.
 _LIGHTS = [
     (_launcher("ok"), "ok", "doorbell", "2 rings, none failed"),
@@ -140,6 +141,8 @@ def _assert_the_health_light_says_each_state_and_goes_red_when_the_webapp_stops(
         expect(body.locator("[data-row='webapp']")).to_contain_text("Answering")
         if facts and facts.get("restart") == _RESTART:
             expect(body).to_contain_text("PC busy: CPU at 97% · Came back")
+        if facts and facts.get("doorbell") == _FAILING:
+            expect(body).to_contain_text("typed, but the chief started no turn")
         page.locator("#launcherSheetDone").click()
     assert len(set(marks.values())) == 4, f"two states share a shape: {marks}"
 

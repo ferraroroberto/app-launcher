@@ -200,7 +200,7 @@ async def _build_version_facts(port: int) -> Dict[str, Any]:
         run_on(OUTBOUND, resolve_deployed_sha),
         run_on(SESSION_HOST, session_client.identity, port),
     )
-    session_host = await run_on(OUTBOUND, _session_host_freshness, host_identity, deployed_sha)
+    session_host = await run_on(OUTBOUND, session_host_freshness, host_identity, deployed_sha)
     return {"head_sha": head_sha, "session_host": session_host}
 
 
@@ -244,7 +244,7 @@ def _freshness_state(
     return "stale-relevant" if stale_relevant else "stale-irrelevant"
 
 
-def _session_host_freshness(
+def session_host_freshness(
     identity: Optional[Dict[str, Any]], deployed_sha: str
 ) -> Dict[str, Any]:
     """``{"reachable", "git_sha", "started_at", "stale", "stale_relevant",
@@ -288,6 +288,11 @@ def _session_host_freshness(
         "stale_relevant": stale_relevant,
         "freshness": _freshness_state(True, stale, stale_relevant),
     }
+
+
+def session_host_against_webapp(port: int) -> Dict[str, Any]:
+    """:func:`session_host_freshness` measured against the build this webapp loaded."""
+    return session_host_freshness(session_client.identity(port), _GIT_SHA)
 
 
 def _session_host_path_relevance(host_sha: str, deployed_sha: str) -> Optional[bool]:
