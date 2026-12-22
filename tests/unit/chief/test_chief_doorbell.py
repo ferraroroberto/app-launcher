@@ -308,7 +308,7 @@ async def _run_ticks(cfg, obs, *, ticks=3, send=None, records=None):
         sends.append((port, sid, data, submit))
         if send is not None:
             return send()
-        return {"reason": "ok"}
+        return {"reason": "ok", "delivered": True, "submit_state": "confirmed"}
 
     def fake_record(sid, text, origin, *, now=None):
         rows.append((sid, text, origin, now))
@@ -374,7 +374,7 @@ class TestTickOnce:
 
     async def test_a_refused_ring_writes_no_ledger_row(self):
         def refuse():
-            raise session_client.SessionHostError(502, "never echoed")
+            raise session_client.SessionHostError("never echoed", status=502)
 
         rows = []
         await _run_ticks(_cfg(), _obs(), ticks=3, send=refuse, records=rows)
@@ -386,7 +386,7 @@ class TestTickOnce:
 
     async def test_a_refused_write_is_a_logged_skip_and_waits_the_back_off(self, caplog):
         def refuse():
-            raise session_client.SessionHostError(502, "never echoed")
+            raise session_client.SessionHostError("never echoed", status=502)
 
         with caplog.at_level(logging.WARNING, logger=bell_mod.logger.name):
             decisions, sends, _ = await _run_ticks(_cfg(), _obs(), ticks=4, send=refuse)

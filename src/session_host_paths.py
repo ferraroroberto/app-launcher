@@ -2,7 +2,7 @@
 staleness scoping, and the loaded-sha lineage check the webapp uses to
 name a session-host that predates a feature.
 
-`_session_host_freshness()` in `app/webapp/routers/misc.py` would flag the
+`session_host_freshness()` in `app/webapp/routers/misc.py` would flag the
 session-host `stale` the instant its loaded `git_sha` differed from the
 repo's current `HEAD` — true after *any* merge anywhere in the repo, not just
 one that touched code the session-host actually loads. This module supplies

@@ -18,11 +18,11 @@ no answer.
 from __future__ import annotations
 
 import logging
-import re
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from src.chief import ring_log
 from src.monitoring import heal_incidents, log_window
 from src.supervisor import DOWN, OK, Probe
 from src.supervisor.parts import probe_session_host
@@ -33,11 +33,6 @@ RECENT = timedelta(hours=1)
 DOORBELL_LOG_NAME = "chief-doorbell.log"
 #: An hour of doorbell lines is a few KB; the cap keeps a read cheap on a log that never rolls.
 LOG_TAIL_BYTES = 256 * 1024
-
-# The two lines ``app.webapp.chief_doorbell.ring`` writes. The fallback wake names its
-# reason in brackets; its skip line ("skip: rang within the last period") matches neither.
-_RANG = re.compile(r"chief (?:doorbell|fallback \(.*\)) rang \(")
-_RING_FAILED = re.compile(r"chief (?:doorbell|fallback \(.*\)) ring failed: ")
 
 
 def restart_fact(now: datetime, secrets: List[str]) -> Dict[str, Any]:
@@ -79,11 +74,13 @@ def doorbell_fact(log: Path, switched_on: bool, now: datetime) -> Dict[str, Any]
             return {"state": "off"}
         logger.debug("launcher health: doorbell log unreadable (%s)", type(exc).__name__)
         return {"state": "unknown"}
-    failed = [at for at, line in lines if _RING_FAILED.search(line)]
-    rings = len(failed) + sum(1 for _, line in lines if _RANG.search(line))
+    failed = [(at, line) for at, line in lines if ring_log.RING_LOST.search(line)]
+    rings = len(failed) + sum(1 for _, line in lines if ring_log.RANG.search(line))
     if failed:
+        last_at, last_line = max(failed)
         return {"state": "failing", "failed": len(failed), "rings": rings,
-                "last_failed_at": max(failed).astimezone().isoformat(timespec="seconds")}
+                "last_failed_at": last_at.astimezone().isoformat(timespec="seconds"),
+                "last_why": ring_log.read_why(last_line)}
     if not switched_on:
         return {"state": "off"}
     return {"state": "ok" if whole_hour else "unknown", "failed": 0, "rings": rings}

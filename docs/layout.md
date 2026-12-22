@@ -116,7 +116,7 @@ app-launcher/
 │   │                           #   red GitHub CI per fleet repo (ci_runs.py: one Actions call per repo, cached; ci_nightly.py: the Mac nightly's adopter reds); the viewed Board's single-flight refresh (view_refresh.py)
 │   ├── chief/                  # the fleet chief: identity.py (which live session is the chief), the plan card, its pointer,
 │   │                           #   answered questions, dispatch briefs and the named playbooks kept from them, the job-failed, job-silent, ci-failed, machine-critical and cap-raised events,
-│   │                           #   reminders.py (the tick's call that fires the plan's due follow-ups),
+│   │                           #   reminders.py (the tick's call that fires the plan's due follow-ups), ring_log.py (a doorbell ring's log words and why one was lost),
 │   │                           #   fleet_constants.py (the numbers fleet-config's chief enforces, parsed from its source)
 │   ├── session_view/           # a live Coding session's views: typed transcript pages, Changed files, the Chat outbox,
 │   │                           #   background tasks, the plan and `/resume` pickers, Antigravity's ask_question, Copilot's ask_user form, transcript-file location, the working-tree diff
