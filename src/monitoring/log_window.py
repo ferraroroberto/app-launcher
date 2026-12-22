@@ -80,20 +80,26 @@ def _incident_lines() -> List[str]:
     return out or ["none recorded"]
 
 
-def _tail(path: Path) -> List[str]:
+def tail(path: Path, max_bytes: int = _TAIL_BYTES) -> List[str]:
+    """The whole lines in the last ``max_bytes`` of ``path``. Raises ``OSError``."""
     with open(path, "rb") as fh:
-        start = max(0, fh.seek(0, os.SEEK_END) - _TAIL_BYTES)
+        start = max(0, fh.seek(0, os.SEEK_END) - max_bytes)
         fh.seek(start)
-        lines = fh.read(_TAIL_BYTES).decode("utf-8", errors="replace").splitlines()
+        lines = fh.read(max_bytes).decode("utf-8", errors="replace").splitlines()
     return lines[1:] if start else lines
+
+
+def line_time(line: str) -> Optional[datetime]:
+    """When a log line was written, this PC's time; ``None`` for an undated one."""
+    match = _STAMP.match(line)
+    return datetime.fromisoformat(f"{match[1]}T{match[2]}") if match else None
 
 
 def _records(path: Path, source: str, start: datetime, end: datetime) -> List[Record]:
     records: List[Record] = []
     current: Optional[List[str]] = None
-    for line in _tail(path):
-        if match := _STAMP.match(line):
-            at = datetime.fromisoformat(f"{match[1]}T{match[2]}")
+    for line in tail(path):
+        if at := line_time(line):
             current = [line] if start <= at <= end else None
             if current is not None:
                 records.append((at, source, current))

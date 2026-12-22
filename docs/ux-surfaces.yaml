@@ -100,19 +100,45 @@ surfaces:
     holds:
       - the tab's name and icon
       - one context line that names only the exceptions in their tone colour, in a compact form when the full one does not fit
+      - the launcher health light left of the CPU reading, a green dot, amber triangle, red square or hollow ring for good, needs a look, not answering and not known
       - the CPU reading, a muted percentage that turns amber then red, or a dash when no sample was taken
       - the theme toggle
       - the Settings gear
     does:
+      - the health light opens the Launcher health sheet
       - the CPU reading opens the PC load sheet
       - the toggle flips light and dark and remembers it on this device
       - the gear opens Settings
     why: Settings left the nav so five tabs keep readable labels; the CPU reading answers "is the PC loaded" from any tab
     links:
+      - to: chrome.launcher-sheet
+        via: health light
       - to: chrome.cpu-sheet
         via: CPU reading
       - to: settings.pane
         via: gear
+
+  - id: chrome.launcher-sheet
+    area: chrome
+    title: Launcher health sheet
+    root: data-surface
+    reach:
+      - the health light in any page header
+    holds:
+      - whether the webapp answers, and the time of its last answer
+      - whether the session host answers
+      - the last forced restart with its likely cause and how it ended, or None recorded
+      - the chief doorbell over the last hour, how many rings and how many failed, No rings or Off
+      - a Diagnostics row
+      - Done
+    does:
+      - Diagnostics closes the sheet and opens the Diagnostics sheet in Settings
+    states:
+      - opens while the webapp is down, with Not answering, the last answer's time and Unknown for the rest
+      - a fact that could not be read says Unknown, never a good state
+    links:
+      - to: settings.diagnostics
+        via: Diagnostics
 
   - id: chrome.cpu-sheet
     area: chrome

@@ -666,6 +666,9 @@ async def _lifespan(app: FastAPI):
     tasks.append(asyncio.create_task(port_listeners.SAMPLER.tick_forever()))
     # The snapshot behind /api/version, rebuilt only while that route is polled.
     tasks.append(asyncio.create_task(misc.version_cache(app).tick_forever()))
+    # The header's health light: session host, last forced restart and doorbell
+    # rings, re-read only while the CPU reading's route is polled.
+    tasks.append(asyncio.create_task(misc.launcher_health_cache(app).tick_forever()))
     # The Settings card's channel list, rebuilt only while it is polled.
     tasks.append(asyncio.create_task(life_os_channels.channels_cache(app).tick_forever()))
     # The context-filter card's stats, parsed only while that route is polled.

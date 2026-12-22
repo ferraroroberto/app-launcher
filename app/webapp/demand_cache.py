@@ -11,6 +11,7 @@ path instead:
 * a read finding the answer younger than :attr:`max_age_s` returns it at once;
 * a read finding it older (the first after an idle spell, or a tick that fell
   behind) waits for a rebuild, so an old answer is never served as current;
+* :meth:`peek` never waits: it hands back what is young enough, or nothing;
 * :meth:`mark_dirty` is called by every write in this process that changes the
   answer: the next read waits for a rebuild that *started after* the mark, never
   for one already running.
@@ -90,14 +91,29 @@ class DemandCache(Generic[T]):
             waited = True
             await self._rebuild()
 
+    def peek(self) -> Optional[T]:
+        """The answer without waiting, for a route that must never be held up by it:
+        ``None`` when there is none young enough. Counts as a read, and starts a
+        rebuild when the answer is due."""
+        now = self._clock()
+        self._demanded_at = now
+        built = self._built
+        age = None if built is None or built.generation != self._generation else now - built.started
+        if age is None or age >= self.tick_s:
+            self._start_rebuild()
+        return built.value if built is not None and age is not None and age <= self.max_age_s else None
+
     async def _rebuild(self) -> None:
+        await asyncio.shield(self._start_rebuild())
+
+    def _start_rebuild(self) -> "asyncio.Task[None]":
         task = self._task
         if task is None or task.done():
             task = self._task = asyncio.ensure_future(self._run())
             # Whoever awaits sees a failure; one that left (cancelled) must not
             # leave an unretrieved exception behind.
             task.add_done_callback(lambda done: done.cancelled() or done.exception())
-        await asyncio.shield(task)
+        return task
 
     async def _run(self) -> None:
         generation = self._generation

@@ -35,6 +35,7 @@ export const WEBAUTHN_POLL_MS = 15000;
 // twice in a row by much. The retry covers the sampler's ~2 s first sample.
 export const SYSTEM_LOAD_POLL_MS = 10000;
 export const SYSTEM_LOAD_WARMING_RETRY_MS = 3000;
+export const SYSTEM_LOAD_WARMING_MAX_RETRIES = 3;
 // Git-status refresh (not tap-only): slow on
 // purpose — one git run per project per tick, gated to the tabs that show
 // the flags (Coding tiles, Board backlog) and to a foreground page.

@@ -263,3 +263,13 @@ def test_context_filter_stats_are_not_re_parsed_per_poll(webapp_client, monkeypa
         again = client.get("/api/context-filter").json()
     assert parses["n"] == 1
     assert again["stats"] == first["stats"] and isinstance(again["age_seconds"], float)
+
+
+async def test_peek_never_waits_and_hands_back_nothing_too_old():
+    source, clock = Source(), Clock()
+    cache = make(source, clock)
+    assert cache.peek() is None  # nothing yet, but the read started a build
+    first, _age = await cache.get()
+    assert cache.peek() == first
+    clock.now += 16.0
+    assert cache.peek() is None, "an answer past max_age_s must not read as current"

@@ -9,7 +9,8 @@ page, never per tab, and stops while the page is hidden.
 The level is the server's (tests/unit/usage/test_system_load.py pins the rules); this
 pins what the header draws for each, the sheet, and the hidden-page gate.
 ``/api/system/load`` is route-mocked with invented data before ``goto()``
-and the poll is jumped on the fake clock (#1376), never waited out.
+and the poll is jumped on the fake clock (#1376), never waited out. The
+launcher's health light rides the same poll, so its states and sheet are pinned here too.
 """
 from __future__ import annotations
 
@@ -96,6 +97,94 @@ def _set_hidden(page: Page, hidden: bool) -> None:
     )
 
 
+def _launcher(level: str, **facts) -> dict:
+    return {"level": level, "why": None, "session_host": {"state": "ok", "detail": "answering"},
+            "restart": {"state": "none"}, "doorbell": {"state": "ok", "failed": 0, "rings": 2}, **facts}
+
+
+_RESTART = {"state": "recent", "at": "2026-01-15T09:30:00+00:00", "cause": "PC busy: CPU at 97%",
+            "outcome": "came-back"}
+_FAILING = {"state": "failing", "failed": 2, "rings": 3, "last_failed_at": "2026-01-15T09:40:00+00:00"}
+# What the server says, the light's level, and a sheet row with its words.
+_LIGHTS = [
+    (_launcher("ok"), "ok", "doorbell", "2 rings, none failed"),
+    (_launcher("attention", restart=_RESTART), "attention", "restart", "Last forced restart"),
+    (_launcher("attention", doorbell=_FAILING), "attention", "doorbell", "2 of 3 rings failed"),
+    (_launcher("danger", session_host={"state": "down", "detail": "not reachable"}), "danger", "host", "Not answering"),
+    (_launcher("unknown", doorbell={"state": "unknown"}), "unknown", "doorbell", "Unknown"),
+    ({"level": "unknown", "why": "stale"}, "unknown", "host", "Unknown"),
+    (None, "unknown", "restart", "Unknown"),
+]
+
+
+def _assert_the_health_light_says_each_state_and_goes_red_when_the_webapp_stops(
+    page: Page, current: dict
+) -> None:
+    """The light beside the CPU reading: each level its own mark, the sheet's row
+    behind it, and anything unread "unknown", never good. A poll the webapp does not
+    answer turns it red on that same poll with the last answer's time, while an error
+    it did send is an answer; the sheet opens during the outage."""
+    light = page.locator("#paneClaude > .home-head .health-light")
+    sheet = page.locator("#launcherSheet")
+    body = page.locator("#launcherSheetBody")
+    marks = {}
+    for facts, level, row, words in _LIGHTS:
+        current["body"] = {**_reading("normal", 20.0), "launcher": facts}
+        _poll(page)
+        expect(light).to_have_attribute("data-level", level)
+        marks[level] = light.evaluate(
+            "el => { const s = getComputedStyle(el, '::after');"
+            " return [s.clipPath, s.borderRadius, s.borderTopWidth].join(); }")
+        light.click()
+        expect(body.locator(f"[data-row='{row}']")).to_contain_text(words)
+        expect(body.locator("[data-row='webapp']")).to_contain_text("Answering")
+        if facts and facts.get("restart") == _RESTART:
+            expect(body).to_contain_text("PC busy: CPU at 97% · Came back")
+        page.locator("#launcherSheetDone").click()
+    assert len(set(marks.values())) == 4, f"two states share a shape: {marks}"
+
+    load = re.compile(r".*/api/system/load$")
+    down = [lambda route: route.abort("connectionrefused"),
+            lambda route: route.fulfill(status=502, content_type="text/html", body="<h1>Bad gateway</h1>")]
+    for outage in down:
+        page.route(load, outage)
+        _fake_clock.jump_interval(page, _POLL_MS, "fetchSystemLoad")
+        expect(light).to_have_attribute("data-level", "danger")
+        expect(light).to_have_attribute("aria-label", re.compile(r"not answering, last answer at \d\d:\d\d"))
+        light.click()
+        expect(body.locator("[data-row='webapp']")).to_contain_text("Not answering")
+        expect(body.locator("[data-row='answer']")).to_contain_text(re.compile(r"\d\d:\d\d"))
+        expect(body.locator("[data-row='host']")).to_contain_text("Unknown")
+        page.locator("#launcherSheetDone").click()
+        page.unroute(load, outage)
+        current["body"] = {**_reading("normal", 20.0), "launcher": _launcher("ok")}
+        _poll(page)
+        expect(light).to_have_attribute("data-level", "ok")
+
+    refused = lambda route: route.fulfill(  # noqa: E731
+        status=500, content_type="application/json", body=json.dumps({"detail": "broken"}))
+    page.route(load, refused)
+    _poll(page)
+    expect(light).to_have_attribute("data-level", "unknown")
+    page.unroute(load, refused)
+
+    page.route(re.compile(r".*/api/diagnostics/incidents$"), lambda route: route.fulfill(
+        status=200, content_type="application/json",
+        body=json.dumps({"error": "", "incidents": [{
+            "at": "2026-01-15T09:30:00", "cause": "PC busy: CPU at 97%", "outcome": "came-back",
+            "trigger": "restart raised", "health": "wedged", "failed_probes": 5, "error": "", "still": ""}]})))
+    light.click()
+    page.locator("#launcherSheetDiagnostics").click()
+    expect(sheet).to_be_hidden()
+    expect(page.locator("#diagnosticsSheet")).to_be_visible()
+    # Opened from here, not from its Settings row: it still reads its list.
+    expect(page.locator("#diagnosticsIncidents")).to_contain_text("PC busy: CPU at 97%")
+    page.keyboard.press("Escape")
+    expect(page.locator("#diagnosticsSheet")).to_be_hidden()
+    page.locator("#paneSettings .settings-page-close").click()
+    expect(page.locator("#paneSettings")).to_be_hidden()
+
+
 @pytest.mark.iphone
 def test_every_header_shows_the_reading_and_its_four_states(
     authed_page: Page, base_url: str
@@ -143,12 +232,14 @@ def test_every_header_shows_the_reading_and_its_four_states(
               const r = (sel) => head.querySelector(sel).getBoundingClientRect();
               const h = head.getBoundingClientRect();
               return { head: h.height, overflow: head.scrollWidth - head.clientWidth,
+                       lightRight: r('.health-light').right, cpuLeft: r('.cpu-reading').left,
                        cpuRight: r('.cpu-reading').right, toggleLeft: r('.theme-toggle-btn').left,
                        gearRight: r('.settings-open-btn').right, headRight: h.right };
             }""",
         )
         assert boxes["head"] <= 60, f"{pane}: the header wrapped ({boxes['head']}px)"
         assert boxes["overflow"] <= 0, f"{pane}: the header overflows by {boxes['overflow']}px"
+        assert boxes["lightRight"] <= boxes["cpuLeft"], f"{pane}: the health light is not left of the reading"
         assert boxes["cpuRight"] <= boxes["toggleLeft"], f"{pane}: the reading is not left of the toggle"
         assert boxes["gearRight"] <= boxes["headRight"], f"{pane}: the gear is pushed off the card"
 
@@ -182,6 +273,9 @@ def test_every_header_shows_the_reading_and_its_four_states(
     _poll(page)
     expect(reading).to_have_text("12%")
     expect(reading).to_have_attribute("data-level", "normal")
+
+    page.locator("#tabClaude").click()
+    _assert_the_health_light_says_each_state_and_goes_red_when_the_webapp_stops(page, current)
 
 
 @pytest.mark.iphone

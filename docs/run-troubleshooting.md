@@ -24,6 +24,21 @@ Backed by `GET /api/version`, which also returns the current `asset_hash` for qu
 
 `GET /api/version` also reports a `session_host` block (`{"reachable", "git_sha", "started_at", "stale", "stale_relevant", "freshness"}`): the session-host on `:8446` is deliberately excluded from `tray.bat --restart`'s reclaim sweep to protect live PTYs, so it can keep running code that's days old with nothing else surfacing that. `session_host.git_sha` is the SHA that process loaded at *its own* start (not live git state); `stale` is `true` when that differs from `deployed_sha` (the repo's resolved default remote branch tip, e.g. `origin/main`, resolved by the snapshot behind this route: rebuilt every 5 s while it is polled, `age_seconds` says how old it is) — a raw fact, true after *any* merge anywhere in the repo. This is deliberately **not** `head_sha` (also in the same payload, but informational only): comparing against the live checkout's current branch tip reports a false `stale_relevant: false` whenever the primary checkout transiently sits on an unrelated feature branch. `stale_relevant` scopes that to whether a declared session-host path (`app/webapp/session_host/`, `src/session_host.py`, `src/vt_snapshot.py`, `src/agents.py`, `src/audit.py` and the rest of the host's import closure — parsed live from `CLAUDE.md`'s `## session-host` block, which `tests/unit/session_host/test_session_host_paths.py` holds to that closure so the list can't silently drift out of date) was actually touched between the two SHAs. Both read `null` — never a confident false — when either SHA, or the scoped diff itself, can't be resolved. `freshness` folds them into one declared state (`unreachable`, `unknown`, `fresh`, `stale-irrelevant`, `stale-relevant`, `stale-unknown`). See [`docs/restart-and-liveness.md`](restart-and-liveness.md) for what a `stale-relevant` session-host means for shipping, and `CLAUDE.md`'s `## session-host` block for the one supported way to restart it (`scripts/restart-session-host.ps1`).
 
+## Health light
+
+A small mark left of the CPU reading in every tab's header says whether the launcher itself is well. Each state has its own shape as well as its colour:
+
+| Mark | Means |
+|---|---|
+| Green dot | The webapp and the session-host answer, and the last hour had no forced restart and no failed doorbell ring. |
+| Amber triangle | A forced restart, or a chief doorbell ring the session-host refused or never answered, in the last hour. |
+| Red square | The webapp or the session-host is not answering now. |
+| Hollow ring | At least one of those facts could not be read, and none that was read is amber or red. |
+
+The page decides the webapp's own state, because a webapp that is down cannot report it: a CPU poll (every 10 seconds) that is refused, gets no answer in 8 seconds, or gets a proxy's error page turns the mark red. An error the webapp itself sends is an answer, so it reads as unknown. The other facts come with the same poll, from `src/monitoring/launcher_health.py`: they are read in the background only while a page asks, so the light adds no request, and a session-host outage can take about two polls to show. A ring counts as failed only when the session-host did not take it; a ring it took but could not confirm is not a failure.
+
+Tapping the mark opens **Launcher health**: the last answer, the session-host, the last forced restart with its likely cause, the doorbell's last hour, and a row that opens Diagnostics. The sheet opens during an outage too; what it cannot know then says Unknown.
+
 ## If the webapp stops answering
 
 The tray runs a health watchdog: every 60 s it round-trips `GET /healthz` on its own webapp — a wedged webapp still *listens*, so only a real response proves it's alive. After 3 consecutive failed probes it raises a Windows toast and appends a timestamped `WEDGE` line to `webapp/watchdog.log`, naming the probe's health state and the exit code of the webapp process the tray spawned (when it has exited); the first successful probe afterwards logs `RECOVERED`.
