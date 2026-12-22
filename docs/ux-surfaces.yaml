@@ -3044,13 +3044,14 @@ surfaces:
     reach:
       - Settings › This PC › Diagnostics
     holds:
-      - the last five forced restarts of the webapp, newest first, each with its time, its reason and whether the webapp came back
+      - the last four forced restarts of the webapp, newest first, each with its likely cause first, then its time, whether the webapp came back and a short reason that names what is still failing when it did not
       - a Log window choice of Last 15 minutes, Last hour and Last 3 hours
     does:
-      - Save log saves every log's lines in the window as one text file on the device, with tokens and passwords blanked
+      - Save log saves every log's lines in the window, and the evidence behind each forced restart, as one text file on the device, with tokens and passwords blanked
       - the list and the log go through the passkey unlock
     states:
       - No forced restarts recorded, or that the list could not be read and why
+      - a cause the evidence does not settle says Cause unknown and why
       - a restart reads Came back, Did not come back, Restart failed, or Not confirmed while its outcome is open
 
   - id: settings.remote-power-guard

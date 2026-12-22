@@ -25,8 +25,11 @@ def test_both_reads_need_the_passkey():
 def test_the_list_is_newest_first_and_an_unreadable_one_is_not_an_empty_one(client):
     assert client.get("/api/diagnostics/incidents").json() == {"incidents": [], "error": ""}
     for hour in ("01", "02"):
-        heal_incidents.save(heal_incidents.Incident(f"2026-01-01T{hour}:00:00", "why", "down", 3))
+        heal_incidents.save(heal_incidents.Incident(
+            f"2026-01-01T{hour}:00:00", "why", "down", 3, evidence={"before the restart": {"log": ["a line"]}}))
     body = client.get("/api/diagnostics/incidents").json()
+    assert body["incidents"][0]["cause"] == "Cause unknown: not recorded"
+    assert "a line" not in str(body)
     assert [row["at"][11:13] for row in body["incidents"]] == ["02", "01"]
     heal_incidents.STORE.write_text("[1]", encoding="utf-8")
     assert client.get("/api/diagnostics/incidents").json()["error"]

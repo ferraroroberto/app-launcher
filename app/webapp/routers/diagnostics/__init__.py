@@ -11,7 +11,6 @@ never as an empty list.
 from __future__ import annotations
 
 import logging
-from dataclasses import asdict
 from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Request
@@ -31,7 +30,7 @@ async def list_incidents() -> Dict[str, Any]:
     except heal_incidents.UnreadableStore as exc:
         logger.warning(f"⚠️ incidents not read: {exc}")
         return {"incidents": [], "error": str(exc)}
-    return {"incidents": [asdict(row) for row in rows], "error": ""}
+    return {"incidents": [heal_incidents.page_row(row) for row in rows], "error": ""}
 
 
 @router.get("/api/diagnostics/log")

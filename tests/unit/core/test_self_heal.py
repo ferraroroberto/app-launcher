@@ -213,7 +213,8 @@ def _tray(
     budget = RestartBudget(clock=table.clock)
     app.webapp_healer = SelfHealer("webapp", app._restart_webapp_for_heal, budget, lines.append)
     app.escalation = Escalation(
-        app._force_restart_webapp, budget, lines.append, lambda *a: tray._alert(*a), clock=table.clock
+        app._force_restart_webapp, budget, lambda _line: None, lambda *a: tray._alert(*a),
+        lambda *_a: {}, clock=table.clock,
     )
     return app
 
