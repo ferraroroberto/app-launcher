@@ -223,16 +223,12 @@ class TestOnlyTheOwnOrigin:
 
 
 class TestManifest:
-    def test_both_halves_are_declared_at_one_sha(self):
+    def test_the_client_is_vendored_and_the_server_comes_from_the_package(self):
         toml = (_REPO_ROOT / ".fleet.toml").read_text(encoding="utf-8")
-        entries = {
-            key: re.search(rf"^{key} = \{{ src = \"([^\"]+)\", sha = \"([0-9a-f]{{40}})\"", toml, re.M)
-            for key in ("usage-log", "usage_log")
-        }
-        assert all(entries.values()), "usage-log / usage_log missing from [vendored]"
-        assert entries["usage-log"].group(1) == "app/webapp/static/_vendored/usage-log"
-        assert entries["usage_log"].group(1) == "src/usage_log.py"
-        assert entries["usage-log"].group(2) == entries["usage_log"].group(2)
+        assert re.search(r'^usage-log = \{ src = "app/webapp/static/_vendored/usage-log", sha = "[0-9a-f]{40}"', toml, re.M)
+        assert not (_REPO_ROOT / "src" / "usage_log.py").exists(), "a local copy would win over the package"
+        pins = (_REPO_ROOT / "requirements.txt").read_text(encoding="utf-8")
+        assert re.search(r"^fleet-helpers @ https://", pins, re.M)
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is required")

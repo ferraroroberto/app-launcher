@@ -57,21 +57,13 @@ _VENDORED_VERBATIM_EXEMPT = {
         "The scaffold's screenshot baseline, vendored byte-for-byte and declared in "
         ".fleet.toml [vendored]; it spawns git and pytest with a locally derived _NO_WINDOW."
     ),
-    "src/build_info.py": (
-        "The scaffold's build identity, vendored byte-for-byte and declared in "
-        ".fleet.toml [vendored]; its git spawn uses a locally derived _NO_WINDOW."
+    "src/__init__.py": (
+        "The fleet-helpers shim, pasted from the scaffold; its one pip spawn runs before the package "
+        "that holds the shared constant exists, so it derives _NO_WINDOW itself."
     ),
     "src/ports_scan.py": (
         "The scaffold's listener scan, vendored byte-for-byte and declared in "
         ".fleet.toml [vendored]; its netstat/ss/lsof spawn uses a locally derived _NO_WINDOW."
-    ),
-    "src/self_restart.py": (
-        "The scaffold's page-foot restart server half, vendored byte-for-byte and declared in "
-        ".fleet.toml [vendored]; its runner and recipe spawns use a locally derived _NO_WINDOW."
-    ),
-    "src/self_update.py": (
-        "The scaffold's update half (inspect and pull), vendored byte-for-byte and declared in "
-        ".fleet.toml [vendored]; its git spawn uses a locally derived _NO_WINDOW."
     ),
 }
 _VENDORED_NO_WINDOW = "_NO_WINDOW"
@@ -255,7 +247,7 @@ def test_vendored_verbatim_spawns_still_suppress_the_console():
             and isinstance(node.value, ast.IfExp)
             and isinstance(node.value.body, ast.Attribute)
             and node.value.body.attr == "CREATE_NO_WINDOW"
-            for node in tree.body
+            for node in ast.walk(tree)
         )
         assert defines, f"{label} no longer derives {_VENDORED_NO_WINDOW} from subprocess.CREATE_NO_WINDOW"
         spawns = _subprocess_spawns(tree)
