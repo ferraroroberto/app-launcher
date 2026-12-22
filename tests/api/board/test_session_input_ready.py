@@ -33,13 +33,16 @@ class Lane:
         self.drop_submits = 0
         self.host_says_ok = False
         self.last_output_at = time.time()
+        self.title = ""
+        self.spins = False
 
     def get_session(self, port, sid):
         if self.taking:
             self.last_output_at = time.time()
         return {"alive": True, "output_chars": 10, "agent": "claude", "flags": self.flags,
                 "started_at": self.started_at, "composer_dirty": self.composer,
-                "last_output_at": self.last_output_at}
+                "last_output_at": self.last_output_at,
+                "live_title": "◐ task" if self.taking and self.spins else self.title}
 
     def send_input(self, port, sid, data, submit=True):
         self.sent.append(data)
@@ -66,6 +69,8 @@ def lane_env(webapp_client, _bypass_gate, monkeypatch, tmp_path):
         "LAUNCH_CONFIRM_CAP_S": 0.4, "LAUNCH_CONFIRM_POLL_S": 0.02,
     }.items():
         monkeypatch.setattr(board_spawn, name, value)
+    monkeypatch.setattr(session_delivery, "TITLE_WATCH_S", 0.05)
+    monkeypatch.setattr(session_delivery, "TITLE_POLL_S", 0.01)
     card = tmp_path / "lane.transcript"
     monkeypatch.setattr(board_spawn.audit, "transcript_path", lambda sid: card)
 
@@ -120,6 +125,37 @@ def test_a_session_past_its_boot_window_is_not_waited_on(lane_env):
     began = time.monotonic()
     assert lane_env.send().json()["reason"] == "ok"
     assert time.monotonic() - began < 1.0 and lane.sent == ["do the task"]
+
+
+@pytest.mark.parametrize("before, spins, watched", [
+    ("✳ task", True, False),   # idle, then the spinner: the turn start itself
+    ("✳ task", False, True),   # the title never moves: the output watch decides
+    ("◐ task", True, True),    # already spinning: another turn's spinner proves nothing
+])
+def test_a_turn_start_in_the_title_confirms_without_the_output_watch(
+    lane_env, monkeypatch, before, spins, watched,
+):
+    from app.webapp.routers import board_spawn
+
+    lane = lane_env.make(Lane(age_s=3600))
+    lane.title, lane.spins = before, spins
+    real, watches = board_spawn._launch_turn_started, []
+
+    async def watch(*args):
+        watches.append(args)
+        return await real(*args)
+
+    monkeypatch.setattr(board_spawn, "_launch_turn_started", watch)
+    body = lane_env.send().json()
+    assert body["reason"] == "ok" and body["turn_started"] is True
+    assert bool(watches) is watched and lane.sent == ["do the task"]
+
+
+def test_an_idle_title_that_never_spins_still_says_not_started(lane_env):
+    lane = lane_env.make(Lane(age_s=3600))
+    lane.title, lane.spins, lane.drop_submits = "✳ task", True, 2
+    assert lane_env.send().json()["reason"] == "not_started"
+    assert lane.sent == ["do the task", ""] and not lane.taking
 
 
 def test_a_send_the_host_vouches_for_is_not_watched_again(lane_env):
