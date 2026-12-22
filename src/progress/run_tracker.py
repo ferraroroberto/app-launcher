@@ -21,6 +21,14 @@ def _now() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def idle_snapshot() -> Dict[str, Any]:
+    """The shape a screen reads before the first run of this process."""
+    return {
+        "started_at": None, "finished_at": None, "total": 0, "done": 0,
+        "current": None, "error": None, "results": [],
+    }
+
+
 class RunProgress:
     def __init__(self) -> None:
         self._lock = threading.Lock()

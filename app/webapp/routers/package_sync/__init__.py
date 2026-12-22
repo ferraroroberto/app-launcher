@@ -42,7 +42,7 @@ from src.package_sync.repos import find
 from src.package_sync.restart import RestartError, restart
 from src.package_sync.run import Item, run_all
 from src.package_sync.turns import with_turn_status
-from src.progress.run_tracker import RunProgress
+from src.progress.run_tracker import RunProgress, idle_snapshot
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -73,10 +73,7 @@ def _sessions(cfg: WebappConfig) -> Optional[List[Dict[str, Any]]]:
 
 
 def _snapshot() -> Dict[str, Any]:
-    return _RUN.snapshot() or {
-        "started_at": None, "finished_at": None, "total": 0, "done": 0,
-        "current": None, "error": None, "results": [],
-    }
+    return _RUN.snapshot() or idle_snapshot()
 
 
 def _running() -> bool:
