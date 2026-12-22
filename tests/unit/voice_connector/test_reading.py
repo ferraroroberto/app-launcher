@@ -11,14 +11,13 @@ from datetime import datetime, timezone
 import anyio
 import pytest
 
-from src.voice_connector import reading
+from src.voice_connector import config as vc_config
+from src.voice_connector import pacing, reading
 from src.voice_connector.answers import SESSION_ENDED, VoiceToolError
 from src.voice_connector.config import REPLY_TIMEOUT_MAX_S
-from src.voice_connector import config as vc_config
-from src.voice_connector import pacing
 from src.voice_connector.pacing import Pacing
-from src.webapp_config import WebappConfig
 from src.voice_connector.steps import StepLog
+from src.webapp_config import WebappConfig
 from tests._voice_launcher import LANE_SID, FakeLauncher, Transcript, card, row
 
 
