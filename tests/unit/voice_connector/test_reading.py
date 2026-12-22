@@ -14,8 +14,10 @@ import pytest
 from src.voice_connector import reading
 from src.voice_connector.answers import SESSION_ENDED, VoiceToolError
 from src.voice_connector.config import REPLY_TIMEOUT_MAX_S
+from src.voice_connector import config as vc_config
 from src.voice_connector import pacing
 from src.voice_connector.pacing import Pacing
+from src.webapp_config import WebappConfig
 from src.voice_connector.steps import StepLog
 from tests._voice_launcher import LANE_SID, FakeLauncher, Transcript, card, row
 
@@ -354,6 +356,17 @@ def test_a_turn_that_ends_between_two_waits_answers_at_once(launcher):
 def test_pacing_is_bounded_and_read_from_the_block():
     assert pacing.parse({}) == Pacing(3, 20) and pacing.parse(None) == Pacing(3, 20)
     assert pacing.parse({"reply_hold_s": 99, "update_gap_s": 1}) == Pacing(15, 5)
+
+
+def test_a_saved_pacing_is_read_by_the_next_wait_without_a_restart():
+    """The tray restarts the connector when its parsed config changes, so the
+    pacing stays outside it and is read from the block each time."""
+    block = {}
+    cfg = WebappConfig(voice_connector=block)
+    assert pacing.live(lambda: cfg) == Pacing()
+    block.update({"reply_hold_s": 5, "update_gap_s": 60})
+    assert pacing.live(lambda: cfg) == Pacing(5, 60)
+    assert vc_config.parse(block) == vc_config.parse({})
 
 
 def test_a_stale_resume_point_is_not_replayed():
