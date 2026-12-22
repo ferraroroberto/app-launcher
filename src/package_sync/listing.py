@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
+from src.package_sync import journal
 from src.package_sync.pins import Package, SourceError, released_versions, version
 from src.package_sync.repos import PinnedRepo, pinned_repos
 from src.scanner import github_repo_url, scan_project_dirs
@@ -52,6 +53,11 @@ def _versions(package: Package, source: str, cwd: Path, refresh: bool) -> Tuple[
         logger.warning("⚠️ packages: %s releases unreadable (%s)", package.name, exc)
     _versions_cache[key] = (time.monotonic(), found, error)
     return found, error
+
+
+def clear_versions() -> None:
+    """Forget the cached release lists, so the next read asks each source again."""
+    _versions_cache.clear()
 
 
 def state_of(pinned: str, latest: Optional[str]) -> Tuple[str, str]:
@@ -114,6 +120,7 @@ def listing(
     """``{packages: [{name, latest, error}], repos: [...], prs_read_at}``."""
     packages: Dict[Tuple[str, str], Dict[str, Any]] = {}
     repos = []
+    entries = journal.read()
     for row in pinned:
         found, error = _versions(row.package, row.source, cwd, refresh)
         latest = found[-1] if found else None
@@ -124,6 +131,7 @@ def listing(
             "id": row.id, "name": row.name, "package": row.package.name, "pinned": row.pinned,
             "latest": latest, "state": state, "part": part,
             "auto_merge": row.settings.auto_merge, "settings_error": row.settings.error or None,
-            "pr": bump_pr(row, github, owner, pr_limit),
+            "pr": bump_pr(row, github, owner, pr_limit), "source_error": error or None,
+            "revert_to": journal.revert_target(entries, row.id, row.package.name, row.pinned),
         })
     return {"packages": list(packages.values()), "repos": repos, "prs_read_at": github.get("fetched_at")}

@@ -20,6 +20,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e.code._package_sync import check_package_sync
 from tests.e2e._surface import surface
 from tests.e2e.fixtures.waits import wait_until
 
@@ -205,3 +206,4 @@ def test_behind_chips_pull_first_gate_and_sync_all(authed_page: Page, base_url: 
     page.locator("details.projects-card").evaluate("el => { el.open = true; }")
     _check_pull_gate(page, calls)
     _check_sync_all(page, calls, sync)
+    check_package_sync(page)

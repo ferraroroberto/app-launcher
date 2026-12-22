@@ -230,6 +230,15 @@
 }
 .git-sync-body li:last-child { border-bottom: 0; }
 .git-sync-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Package sync sheet: each line wraps its reason under the name, and the
+   totals sit above the repos without a scroll of their own. */
+.git-sync-body.git-sync-summary { max-height: none; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+.package-sync-steps li,
+.git-sync-summary li { flex-wrap: wrap; align-content: center; gap: var(--space-xs) var(--space-sm); padding-block: var(--space-sm); }
+.package-sync-steps .git-sync-name,
+.git-sync-summary .git-sync-name { flex: 1; }
+.git-sync-reasons { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; color: var(--muted); font-size: var(--font-caption); }
+.package-sync-verbs { display: flex; gap: var(--space-xs); }
 .git-sync-why { flex-basis: 100%; padding-bottom: 8px; color: var(--muted); overflow-wrap: anywhere; }
 
 /* The launch toolbar (launch-toolbar.js): the model row (the combo, a

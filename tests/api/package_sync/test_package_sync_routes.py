@@ -1,0 +1,95 @@
+"""/api/package-sync: the list, a background run counted to its end, one run at a time, revert, the gate."""
+
+from __future__ import annotations
+
+import threading
+import time
+
+import pytest
+
+from app.webapp.routers import package_sync as router_mod
+from src.middleware.routes import terminal_guard_level
+from src.package_sync import listing as listing_mod
+from src.package_sync import move as move_mod
+from src.webapp_config import update_webapp_config
+from tests._git_helper import GIT_HEAVY
+from tests._package_sync_repos import isolate_git, make_repo, make_source
+from tests._pc_trust import treat_testclient_as_pc
+
+pytestmark = GIT_HEAVY
+
+
+@pytest.fixture
+def sync_env(webapp_client, tmp_path, monkeypatch):
+    treat_testclient_as_pc(monkeypatch)
+    isolate_git(tmp_path, monkeypatch)
+    monkeypatch.setenv("APP_LAUNCHER_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(move_mod, "_install", lambda row, spec, ctx: "")
+    monkeypatch.setattr(router_mod, "_sessions", lambda cfg: [])
+    monkeypatch.setattr(move_mod.preflight, "process_rows", lambda: [])
+    listing_mod.clear_versions()
+    src = make_source(tmp_path, ("1.0.0", "1.0.1"))
+    make_repo(tmp_path, src, name="pins-it", auto_merge=True)
+    (tmp_path / "projects" / "no-pin" / ".git").mkdir(parents=True)
+    client, app, _ = webapp_client
+    app.state.webapp_config = update_webapp_config(projects_dir=str(tmp_path / "projects"))
+    yield client
+
+
+def _wait(client, started_at):
+    for _ in range(600):
+        snap = client.get("/api/package-sync-progress").json()
+        if snap["started_at"] == started_at and snap["finished_at"]:
+            return snap
+        time.sleep(0.1)
+    raise AssertionError("the run did not end")
+
+
+def test_the_list_names_each_pinning_repo_with_its_pin_and_the_latest(sync_env):
+    body = sync_env.get("/api/package-sync").json()
+    assert [(r["name"], r["pinned"], r["latest"], r["auto_merge"]) for r in body["repos"]] == \
+        [("pins-it", "1.0.0", "1.0.1", True)]
+    assert body["packages"] == [{"name": "fleet-ratchets", "latest": "1.0.1", "error": None}]
+
+
+def test_a_run_goes_on_in_the_background_and_a_second_start_is_refused(sync_env, monkeypatch):
+    release = threading.Event()
+    real = move_mod.move
+
+    def held(*args, **kwargs):
+        release.wait(30)
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr("src.package_sync.run.move", held)
+    started = sync_env.post("/api/package-sync/run", json={})
+    assert started.status_code == 200 and not started.json()["finished_at"]
+    assert sync_env.post("/api/package-sync/run", json={}).status_code == 409
+    release.set()
+    snap = _wait(sync_env, started.json()["started_at"])
+    assert [(r["name"], r["outcome"]) for r in snap["results"]] == [("pins-it", "merged")]
+    row = sync_env.get("/api/package-sync").json()["repos"][0]
+    assert (row["pinned"], row["revert_to"]) == ("1.0.1", "1.0.0")
+    back = sync_env.post("/api/package-sync/revert/pins-it")
+    assert back.status_code == 200
+    assert _wait(sync_env, back.json()["started_at"])["results"][0]["to"] == "1.0.0"
+
+
+def test_starting_a_run_is_passkey_gated_and_the_reads_are_not():
+    assert terminal_guard_level("/api/package-sync/run") == "passkey"
+    assert terminal_guard_level("/api/package-sync/revert/x") == "passkey"
+    assert terminal_guard_level("/api/package-sync/restart/x") == "passkey"
+    assert terminal_guard_level("/api/package-sync") != "passkey"
+    assert terminal_guard_level("/api/package-sync-progress") != "passkey"
+
+
+def test_a_restart_runs_only_where_the_last_run_offered_one(sync_env, monkeypatch):
+    calls = []
+    monkeypatch.setattr(router_mod, "restart", lambda row, target, ctx: calls.append((row.name, target)))
+    url = "/api/package-sync/restart/pins-it?package=fleet-ratchets"
+    assert sync_env.post(url).status_code == 404
+    offered = {"started_at": "s", "finished_at": "f", "results": [
+        {"id": "pins-it", "package": "fleet-ratchets", "to": "1.0.1", "restart": "tray"}]}
+    monkeypatch.setattr(router_mod, "_snapshot", lambda: offered)
+    assert calls == []  # nothing restarts until asked
+    assert sync_env.post(url).status_code == 200
+    assert calls == [("pins-it", "1.0.1")]
