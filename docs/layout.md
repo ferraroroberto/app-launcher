@@ -65,7 +65,6 @@ app-launcher/
 │   ├── audit.py                # terminal audit + per-session logs
 │   ├── session_retention.py    # daily webapp/sessions retention sweep (session_retention_days)
 │   ├── diagnostics.py          # log ring buffer + port-owner introspection
-│   ├── request_timing.py       # vendored: per-request queue/worker time, the timing middleware, in-flight peaks
 │   ├── request_health/         # `__init__.py`: the launcher's request classes and their limits; snapshot.py: the read-only `scripts/launcher.py health` report
 │   ├── monitoring/             # the webapp's own output on disk (webapp_stderr.py) and the event-loop stall dumps (stall_watch.py)
 │   ├── static_versioning.py    # content-hash query strings for asset cache-busting
@@ -73,7 +72,6 @@ app-launcher/
 │   ├── static_bundles/         # js_bundle.py: main.js's module graph bundled at start by a pinned esbuild into /static/js-bundle/
 │   ├── subprocess_flags.py     # NO_WINDOW spawn-flag convention (single source)
 │   ├── env_path.py             # effective-PATH resolution for coding-agent detection
-│   ├── build_info.py           # git-sha / build-time metadata behind `GET /api/version`
 │   ├── boot_autostart.py       # launch-on-login registration
 │   ├── installer.py            # vendored: setup.bat's work (venv, requirements, configs from samples, never overwriting, checklist)
 │   ├── installer_migrate.py    # vendored: setup.bat -MigrateFrom (copy the declared files, install, start, verify)
@@ -93,13 +91,9 @@ app-launcher/
 │   ├── git_utils.py            # shared `git` subprocess runner — every git spawn goes through it
 │   ├── git_upstream/           # ahead/behind against origin, the fetch ledger, Sync all's guarded fast-forward, ref_memo.py (a ref answer kept until the ref files change)
 │   ├── notifications.py        # notify_on_failure dispatch
-│   ├── notify/                 # vendored provider package behind notifications.py (Telegram, …)
 │   ├── voice_connector/        # the voice connector's logic: config block, Access token check, the read tools (sessions.py, reading.py with its live steps collected from the tool calls in steps.py, life_os.py), the write tools (steering.py, starting.py, board_writes.py) with their guards and armed window (guards.py, armed.py), its route-listed launcher client, the app domains (app_capabilities.py discovers them and reads their manifests, domains.py holds the list and run bodies), the proactive updates (notices.py: the watcher and the queue every vendor shares), batch confirm (batching.py: what may be confirmed together and the live switch) and the read-only list of every voice setting (settings_map.py), Settings' switches and setup fields, the tray supervisor's last state for Settings (supervisor_status.py), the call log with its full exchanges
 │   ├── web_push/               # web push: VAPID keys and encryption (crypto.py), devices, switches, quiet hours, delivery (__init__.py)
 │   ├── tunnels/                # the fleet's Cloudflare tunnels: which exist and their live state (catalog.py), the apps' switch file (switch.py), the tunnel log and cloudflared tails (events.py)
-│   ├── usage_log.py            # vendored: local view/tap log router + SQLite store
-│   ├── self_restart.py         # vendored: /api/restart routes, the detached restart runner and its run record
-│   ├── self_update.py          # vendored: the update half (inspect, pull) the restart routes call
 │   ├── auth/                   # credentials beyond the main token: api_tokens.py (job-scoped tokens), the delegate token,
 │   │                           #   webauthn_gate.py (passkey enrollment / assertion + terminal tokens)
 │   ├── middleware/             # the webapp's auth gate: trust.py (loopback/tailnet), credentials, routes (guard table), terminal_gate, bearer, unreadable_config (refusal), security_headers (anti-framing, nosniff, referrer)
@@ -226,6 +220,7 @@ app-launcher/
 
 `fleet_ratchets.structure_ratchet` (the pinned `fleet-ratchets` package, one line in `requirements.txt`) runs in the pre-ship gate. It fails a new file over 1,000 lines, a new function over 100 lines, a directory past 40 modules, a `src` file that imports `app`, and a root folder the declared shape does not list. A finding already in `.ratchets/structure.json` may not grow past its recorded size. Shrinking one means lowering the baseline with `--update-baseline`; raising or adding an entry needs `--allow-additions`, which shows in review.
 
+- **Shared helpers are not in the tree:** the ones every fleet app uses (build identity, sign-in, restart and Pull, usage log and the rest) come from the pinned `fleet-helpers` package, which `src/__init__.py` puts on `src`, so `from src.build_info import ...` works as for a local file. A local file of the same name wins.
 - **Where new code goes:** a view's browser code in `app/webapp/static/`, its API in `app/webapp/routers/`, logic with no UI import in `src/`, tests under `tests/unit/<domain>/` (logic), `tests/api/<router>/` (routers) or `tests/e2e/<tab>/` (browser), never loose in `tests/` or `tests/e2e/`, which hold only shared helpers and the conftests. A new module in a full directory goes in a subpackage (`src/notify/`, `src/jobs_kinds/` and `src/transcript_flavors/` are the pattern), never loose in the directory.
 - **Second HTTP surface:** the session-host is `app/webapp/session_host/`, the shape's home for a separately bound listener: it has its own `server.py` and entry point (`scripts/launcher.py session-host`), and the webapp only reaches it over loopback HTTP through `src/clients/session.py`.
 - **Declared shape:** `webapp-tray`, with `webapp/` as the one extra root. It is the tray's runtime-state folder: only the two `*.sample.*` files in it are tracked, and the rest is gitignored. The preset itself lists `assets/` and `config/`.
