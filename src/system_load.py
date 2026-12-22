@@ -28,7 +28,7 @@ sampler that raised (``error``) all read ``unknown``, never ``0%``.
 the PC reaches the network from, for opening the launcher from another device.
 
 Breadcrumbs go to ``webapp/slow-requests.log`` (the ``launcher.slowreq``
-logger): ``webapp-stderr.log`` keeps only the last two runs.
+logger): the live webapp's own stdout carries no INFO line.
 """
 
 from __future__ import annotations
