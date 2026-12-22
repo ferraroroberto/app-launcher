@@ -54,6 +54,7 @@ from app.webapp.terminal_input import KeystrokeTimer, audit_after_pending, audit
 from src import audit, board, instance_role
 from src.board import answer_jobs, card_summary, lane_steer, owner_checks
 from src.chief import answers as chief_answers
+from src.chief import lane_handover
 from src.clients import session as session_client
 from src.launching import agy_models, launcher
 from src.middleware import ws_terminal_gate
@@ -141,6 +142,10 @@ async def claude_sessions(request: Request) -> Dict[str, Any]:
     does): the same refusal the restart route applies, so the item shows
     only where the route would act.
 
+    ``chief_lane`` is ``true`` on a session the chief manages (the menus offer
+    Release, the row wears the chief chip), ``false`` on one that can be handed
+    to it, and ``None`` where neither applies or the lane list can't be read.
+
     ``last_turn_at`` is the epoch second of the session's newest
     real conversation line, read from its transcript, or ``None`` when that
     can't be read. The Telegram sheet's "Last activity" shows it;
@@ -216,7 +221,11 @@ async def _build_sessions_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[
         # A model switch under way or unconfirmed, so the chip follows it from
         # the row it already reads and a reload shows the same state.
         switches = await steps.run("read_model_switches", answer_jobs.model_switches)
+        marks = await steps.run(
+            "read_chief_marks", lane_handover.read_marks, Path(cfg.chief_managed_file))
+        managed = None if marks is None else set(marks)
         for sess in sessions:
+            sess["chief_lane"] = lane_handover.managed_state(sess, managed)
             sess["model_switch"] = switches.get(str(sess.get("session_id")))
             # A session-host that predates the composer fields sends none: that
             # is unknown, never "nothing typed".

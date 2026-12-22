@@ -106,6 +106,8 @@ the model chip's switch: refuses at once, stores a job, types it in the backgrou
 the #resume/<id> deep link: the conversation's project + the live session on it"]
       R_PERMISSION["session_permission/ — /api/claude-code/sessions/{sid}/permission-prompt, permission-answer
 the Board's permission card: the same screen read, owner's sessions only"]
+      R_CHIEFLANE["session_chief_lane/ — /api/claude-code/sessions/{sid}/chief-lane
+Hand to chief / Release from chief: fleet-config's chief_managed.py + one mailbox event (src/chief/lane_handover.py)"]
       R_DESKTOP["desktop_screen.py — /api/screen/monitors, WS /api/screen/ws\nthe PC desktop, live, passkey-gated (#1520)\n+ click / drag / scroll / type on the same socket (#1521)"]
       R_JOBS["jobs.py + jobs_run_store_routes.py\n+ jobs_webhook_routes.py\n+ jobs_outbox_routes.py (Job-sent files)\n/api/jobs/* (Jobs tab)"]
       R_LIFEOS["life_os.py — /api/life-os/* (Life OS tab) launch\n+ life_os_conversations.py (history index/relaunch)

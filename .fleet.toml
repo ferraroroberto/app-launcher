@@ -848,7 +848,11 @@ time_budget_s         = 1200
 # question, its Undo, the write after the Undo window with the plan stamp, and a stale refusal bringing the question
 # back. It installs the fake clock before the first navigation to jump the six-second Undo window; no answer-sheet
 # test runs on a fake clock, so none could carry it. No WebKit node: it measures nothing visual.
-test_budget = 690
+# 2026-12-22: 690 -> 692, one Chromium and one WebKit node for tests/e2e/code/test_chief_lane_handover.py: one walk per
+# projection hands a session over from the Code row, answers the issue question, releases it from the open session's
+# menu and checks the chief's row offers neither. It needs a sessions list that changes with the chief-lane route's
+# answers, which no existing menu test serves. It measures the menu and the dialog, so it runs on WebKit too.
+test_budget = 692
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

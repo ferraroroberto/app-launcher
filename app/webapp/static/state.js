@@ -344,6 +344,14 @@ export const els = {
   pendingInputEmpty: document.getElementById('pendingInputEmpty'),
   pendingInputDone: document.getElementById('pendingInputDone'),
 
+  // Hand to chief's issue question (chief-lane/chief-lane.js)
+  chiefLaneDialog: document.getElementById('chiefLaneDialog'),
+  chiefLaneForm: document.getElementById('chiefLaneForm'),
+  chiefLaneClose: document.getElementById('chiefLaneClose'),
+  chiefLaneRepo: document.getElementById('chiefLaneRepo'),
+  chiefLaneNumber: document.getElementById('chiefLaneNumber'),
+  chiefLaneSubmit: document.getElementById('chiefLaneSubmit'),
+
   // Background tasks sheet
   bgTasksSheet: document.getElementById('bgTasksSheet'),
   bgTasksClose: document.getElementById('bgTasksClose'),

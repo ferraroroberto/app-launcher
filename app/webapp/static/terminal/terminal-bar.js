@@ -7,7 +7,7 @@
  *
  *   ⋮ menu — Rename · Copy link · Download snapshot · Changed files · Show repo diff · [Background tasks, Claude
  *   sessions only] · Read aloud · [Summarize & read, hub up] · [Hide/Show steps · Hide/Show automatic,
- *   Chat mode only] · [Compact, Claude sessions only] · Stop · Stop and kill. Every
+ *   Chat mode only] · [Compact, Claude sessions only] · [Hand to chief or Release from chief] · Stop · Stop and kill. Every
  *   item carries a constant data-track id, so each tap lands in the usage log. Copy link is the
  *   sessions list's own action (sessions.js::copySessionLink): the
  *   provider-native URL, else this launcher's tailnet-only ?session= link.
@@ -32,6 +32,7 @@ import {
 import { openRepoDiff, openSessionChanges } from '../changes/changes-overlay.js';
 import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
 import { hasLinks, openLinks } from '../links/links-sheet.js';
+import { canHandToChief, canReleaseFromChief, handToChief, releaseFromChief } from '../chief-lane/chief-lane.js';
 import { openSnapshot } from '../snapshot/snapshot-sheet.js';
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
 import { createLatestPill } from '../latest-pill.js';
@@ -174,6 +175,20 @@ const STOP_ITEM = {
   onTap: interruptCurrentSession,
 };
 
+// Who the session reports to: whichever of the two applies, in both modes.
+const HAND_TO_CHIEF_ITEM = {
+  dataset: { item: 'overlay-hand-chief-btn', track: 'terminal.session-menu.hand-to-chief' },
+  glyph: 'crown', label: 'Hand to chief', ariaLabel: 'Hand session to the chief',
+  hidden: function () { return !canHandToChief(currentSession()); },
+  onTap: function () { handToChief(currentSession()); },
+};
+const RELEASE_FROM_CHIEF_ITEM = {
+  dataset: { item: 'overlay-release-chief-btn', track: 'terminal.session-menu.release-from-chief' },
+  glyph: 'crown', label: 'Release from chief', ariaLabel: 'Release session from the chief',
+  hidden: function () { return !canReleaseFromChief(currentSession()); },
+  onTap: function () { releaseFromChief(currentSession()); },
+};
+
 // The shared ↓ Latest pill (latest-pill.js) over the xterm buffer,
 // created by wireTerminalMenu().
 let latestPill = null;
@@ -230,6 +245,8 @@ export function wireTerminalMenu() {
       hidden: function () { return !canCompact(currentSession()); },
       onTap: compactCurrentSession,
     },
+    HAND_TO_CHIEF_ITEM,
+    RELEASE_FROM_CHIEF_ITEM,
     STOP_ITEM,
     {
       dataset: { item: 'action-stop-close', track: 'terminal.session-menu.stop-and-kill' },

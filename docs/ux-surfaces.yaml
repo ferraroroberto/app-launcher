@@ -458,13 +458,17 @@ surfaces:
       - Copy path
       - Rename and Copy link
       - Restart, on a Claude session the server says can resume
+      - Hand to chief, or Release from chief on a session the chief manages
       - Stop, last, behind a divider
     does:
       - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which, with the reason when an Antigravity session has no link
       - Restart asks first, naming the session, then quits it and resumes the same conversation in a new session in the same folder
+      - Hand to chief marks the session as the chief's, with the issue its branch or worktree names, and tells the chief; the row then wears a chief chip
+      - Release from chief gives the session's turn ends back to the owner and tells the chief
       - Stop asks the agent to quit cleanly, then force-terminates as a fallback, with no confirm for an ordinary session
     states:
       - a Telegram session asks to confirm, and while Telegram sessions are hidden it cannot be stopped from here
+      - the chief, a Telegram session, an agent that reports no turn ends and a lane list that cannot be read show neither chief action
       - a detached session, an agent other than Claude, a channel session and a session whose conversation is not known yet show no Restart
     links:
       - to: terminal.overlay
@@ -477,6 +481,21 @@ surfaces:
         via: Rename
       - to: chrome.confirm
         via: Restart
+      - to: code.hand-to-chief-dialog
+        via: Hand to chief, when no issue can be read
+
+  - id: code.hand-to-chief-dialog
+    area: code
+    title: Hand to chief
+    root: data-surface
+    reach:
+      - Hand to chief in either session menu, when the session's branch or worktree names no issue
+    holds:
+      - an issue number field that names the session's repo
+    does:
+      - Hand to chief hands the session over with that issue and closes the dialog
+    states:
+      - a refusal leaves the dialog open with the reason in a toast
 
   - id: code.chief-menu
     area: code
@@ -833,6 +852,7 @@ surfaces:
       - in Chat mode, Hide or Show steps and Hide or Show automatic
       - Compact, for a Claude session
       - Read aloud and Summarize and read
+      - Hand to chief, or Release from chief on a session the chief manages
       - Stop, for a full-control session, right above Stop and kill
       - Stop and kill, last, behind a divider
     does:
@@ -855,6 +875,8 @@ surfaces:
         via: Links
       - to: readback.summary-modal
         via: Summarize and read
+      - to: code.hand-to-chief-dialog
+        via: Hand to chief, when no issue can be read
       - to: chrome.confirm
         via: Stop and kill on the chief or a Telegram session
 

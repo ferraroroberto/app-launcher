@@ -185,6 +185,7 @@ function sessionChips(card, parts, chief, agentId, agentLabel) {
   if (chips.length) parts.status = '';
   if (isChannelSession(card)) chips.push(chip(channelSessionName(card), 'neutral', 'session-channel-tag'));
   if (isRelaySession(card)) chips.push(chip(card.label, 'neutral', 'session-relay-tag'));
+  if (card.steer && card.steer.lane) chips.push(chip('chief', 'neutral', 'session-chief-lane'));
   if (card.status === 'stalled') chips.push(chip('stalled', 'danger', 'board-stalled-chip'));
   if (card.kind === 'remote') chips.push(chip('detached', 'neutral', 'session-detached'));
   chips.push(modelChip(card, agentId, agentLabel));
