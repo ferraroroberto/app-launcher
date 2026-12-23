@@ -351,12 +351,17 @@ def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, f
     async def list_sessions() -> Dict[str, Any]:
         return await _logged_read(call_log, vendor, "list_sessions", _in_thread(sessions.list_sessions, fetch))
 
-    @server.tool(description="A session's newest reply, or with a cursor only what it wrote since; name it by short id, name or chief.",
+    @server.tool(description=("A session's newest reply, or with a cursor only what it wrote since; history gives "
+                              "that many earlier messages from both sides, and before (an answer's older) pages "
+                              "further back; name it by short id, name or chief."),
                  annotations=_READ)
-    async def read_output(session: str, cursor: Optional[str] = None) -> Dict[str, Any]:
+    async def read_output(session: str, cursor: Optional[str] = None, history: Optional[int] = None,
+                          before: Optional[str] = None) -> Dict[str, Any]:
         return await _logged_read(
-            call_log, vendor, "read_output", _in_thread(reading.read_output, fetch, session, cursor),
-            request={"session": session, "cursor": cursor})
+            call_log, vendor, "read_output",
+            _in_thread(reading.read_output, fetch, session, cursor, history, before),
+            request={"session": session, "cursor": cursor,
+                     **({"history": history, "before": before} if history is not None or before else {})})
 
     @server.tool(description=(f"Wait for a session to finish its turn, then give what it wrote; without "
                               f"timeout_s it waits the owner's set time ({int(reply_timeout_s)} s)"
