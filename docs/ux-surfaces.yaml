@@ -1575,7 +1575,7 @@ surfaces:
     states:
       - not checked yet, unavailable and unknown show a dash and say why, never zero
       - a row being removed shows a Removing chip and its buttons are disabled
-      - a tree that changed, is in use or that the helper refuses is not removed; the row keeps the helper's reason in place and a toast repeats it
+      - a tree that changed, is in use or that the helper refuses is not removed; the row keeps the helper's reason in place
       - a removal that went leaves a line saying so under the rows
     links:
       - to: code.changes-overlay

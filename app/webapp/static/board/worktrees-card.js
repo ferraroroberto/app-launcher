@@ -234,8 +234,8 @@ function announce(before, after) {
     if (before.removals[id].outcome !== 'removing') return;
     const now = after.removals && after.removals[id];
     if (now && now.outcome === 'removing') return;
-    if (now) toast(now.message, 'error');
-    else toast(after.last_removal ? after.last_removal.message : 'Worktree removed', 'good', { icon: 'circle-check' });
+    // A refusal already reads in place on its row; only a success needs saying.
+    if (!now) toast(after.last_removal ? after.last_removal.message : 'Worktree removed', 'good', { icon: 'circle-check' });
   });
 }
 
