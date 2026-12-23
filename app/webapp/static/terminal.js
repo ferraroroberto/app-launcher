@@ -78,7 +78,7 @@ import {
   termContrastRatio,
   termScreenTheme,
 } from './terminal/terminal-theme.js';
-import { voiceDictationAvailable } from './voice.js';
+import { recheckDictation } from './shared/voice-gate.js';
 import { isWideLayout } from './layout.js';
 import { ensureTerminalToken } from './webauthn.js';
 // Mode routing. Circular with this module by design (same shape as
@@ -350,10 +350,9 @@ function syncPaneChrome(session, isMirror) {
   // configured. Re-synced per open because /api/status can land after the
   // composer mounted at boot — the mic renders disabled, the OCR option
   // hides inside the image menu (composer.js).
-  terminalComposer.setAvailability({
-    dictate: voiceDictationAvailable(),
-    ocr: !!(state.status && state.status.screenshot_ocr),
-  });
+  terminalComposer.setAvailability({ ocr: !!(state.status && state.status.screenshot_ocr) });
+  terminalComposer.syncMic();
+  recheckDictation();
 
   // Which ⋮ read-aloud rows to offer lives in terminal-readaloud.js — it
   // needs both the cheap status flag and a live hub health probe (see

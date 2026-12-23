@@ -503,7 +503,6 @@ def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     _assert_a_group_with_nothing_left_to_ask_takes_no_tap(authed_page, payload, keys)
 
 
-@pytest.mark.unbundled
 @pytest.mark.iphone
 def test_owner_checks_use_the_chief_answer_form_at_phone_width(
     authed_page: Page, base_url: str
@@ -511,19 +510,22 @@ def test_owner_checks_use_the_chief_answer_form_at_phone_width(
     """A before-start step and a step to validate are answered on the form a
     chief question has: the option rows of their kind, an Other field with its
     mic and paperclip, and Anything else under them. Each choice sends its own
-    answer, a note rides with it, and a Problem found waits for its description."""
+    answer, a note rides with it, and a Problem found waits for its description,
+    here a dictated one. While the page's status read failed every mic is greyed
+    with its reason; a tap says it and brings dictation back."""
     authed_page.set_viewport_size({"width": 390, "height": 844})
     authed_page.add_init_script(_RECORDER_MOCK)
-    _route_voice(authed_page, True)
+    failing = [True]
+    _route_voice(authed_page, True, failing)
+    authed_page.route(re.compile(r".*/api/transcribe/sessions$"),
+                      lambda route: route.fulfill(status=503, body="nope"))
+    authed_page.route(re.compile(r".*/api/transcribe$"), lambda route: route.fulfill(
+        json={"transcript": "it stops after a minute", "language": "en"}))
     _mock_board(authed_page, _payload())
     _mock_ensure(authed_page, {})
     answers: list = []
     chief_posts = _capture_chief_input(authed_page, answers=answers)
     _open_board(authed_page, base_url)
-    # The sheet reads dictation availability when it opens.
-    authed_page.evaluate("async () => { window.__e2eVoice = await import('/static/voice.js'); }")
-    authed_page.wait_for_function(
-        "() => window.__e2eVoice.voiceDictationAvailable()", timeout=15_000)
 
     owner = authed_page.locator("#boardColYours .board-owner")
     dialog = authed_page.locator("#chiefAnswersDialog")
@@ -534,7 +536,14 @@ def test_owner_checks_use_the_chief_answer_form_at_phone_width(
     labels = step.locator(".tr-ask-opt .tr-ask-label")
     expect(labels).to_have_text(["Done", "Pending", "Pause", "Close (won't do)"])
     expect(step.locator(".tr-ask-other .tr-ask-input")).to_have_count(1)
-    expect(step.locator(".tr-ask-other .tr-ask-mic")).to_have_count(1)
+    mic = step.locator(".tr-ask-other .tr-ask-mic")
+    expect(mic).to_be_visible()
+    expect(mic).to_have_attribute("title", re.compile("status has not loaded"))
+    expect(mic).to_be_disabled()
+    failing.clear()
+    mic.dispatch_event("click")
+    expect(dialog.locator('.tr-ask-mic[aria-disabled], .composer-mic[aria-disabled]')).to_have_count(0)
+    expect(mic).to_have_attribute("aria-pressed", "false")
     expect(step.locator(".tr-ask-other .tr-ask-attach")).to_have_count(1)
     expect(dialog.locator("#chiefAnswersAlso")).to_be_visible()
     overflow = stable_eval(dialog, "el => el.scrollWidth - el.clientWidth")
@@ -563,7 +572,11 @@ def test_owner_checks_use_the_chief_answer_form_at_phone_width(
     check.locator('.tr-ask-opt[data-answer="problem"]').click()
     expect(check.locator(".owner-answer-meaning")).to_have_text("Problem found needs a description in Other.")
     expect(done).to_be_disabled()
-    check.locator(".tr-ask-input").fill("it stops after a minute")
+    mic = check.locator(".tr-ask-mic")
+    mic.click()
+    expect(mic).to_have_class(re.compile(r"\brecording\b"))
+    mic.click()  # stop
+    expect(check.locator(".tr-ask-input")).to_have_value("it stops after a minute")
     expect(done).to_be_enabled()
     done.click()
     _expect_received(dialog, 4)

@@ -85,7 +85,8 @@
 /* The Refine… sheet's note field. */
 .plan-refine-body { display: flex; flex-direction: column; gap: 8px; }
 .plan-refine-body p { margin: 0; }
-.plan-refine-text { min-height: 7em; resize: none; font: inherit; }
+/* The box is the composer as a field: 94px holds its two 44px controls. */
+.plan-refine-text { min-height: 94px; }
 
 /* The permission card (board/permission-gate.js) shares the plan card's
    frame, head, actions and status line; these are its own parts: the "Your

@@ -100,6 +100,7 @@ def test_lazy_tab_views_stay_out_of_the_boot_graph() -> None:
 
 # Small board/ helpers the boot modules read without the view: the nav badge's
 # counts (home-head.js), the journal's looked-at mark (chat-send.js) and the
-# answer item a Chat question card shares with the Board's sheets
-# (transcript-decisions.js), which imports nothing under board/.
-_BOOT_BOARD_LEAVES = ("chief-keys.js", "owner-needs.js", "journal-look.js", "answer-item.js")
+# answer item and paperclip a Chat question card shares with the Board's sheets
+# (transcript-decisions.js), which import nothing under board/.
+_BOOT_BOARD_LEAVES = ("chief-keys.js", "owner-needs.js", "journal-look.js", "answer-item.js",
+                     "answer-files.js")

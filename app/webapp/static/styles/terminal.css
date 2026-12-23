@@ -505,6 +505,11 @@ body.terminal-open {
 /* Background work in progress (OCR / transcribe) — keep the ticking timer
    legible despite the disabled dim, and tint it so it reads as "busy". */
 .compose-record.working { color: var(--accent); font-size: var(--font-label); }
+/* Dictation unavailable, on aria-disabled so a tap still lands and says why.
+   Half the glyph's own colour: the hairline colour a disabled icon takes all but
+   vanishes on dark, and an unseen mic reads as a missing one. */
+.icon-button.compose-record[aria-disabled="true"],
+.icon-button.compose-record[aria-disabled="true"]:hover { color: color-mix(in srgb, var(--muted) 55%, transparent); cursor: default; }
 /* Arming: the tap landed and the mic is starting — an
    hourglass in the accent, so a second tap is not needed to find out. */
 .compose-record.arming { color: var(--accent-text); cursor: progress; }

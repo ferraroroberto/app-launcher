@@ -21,6 +21,7 @@ from __future__ import annotations
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e.fixtures.dictation import force_mic_on
 from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS
 
 pytestmark = pytest.mark.smoke
@@ -208,9 +209,7 @@ def test_new_dictation_cancels_speech(
     _open_terminal(authed_page, base_url, launched_pty_session)
     authed_page.evaluate("document.getElementById('terminalComposeBar').hidden = false")
     expect(authed_page.locator("#terminalComposeBar")).to_be_visible()
-    authed_page.evaluate(
-        "document.querySelector('#terminalComposeBar .composer-mic').disabled = false"
-    )
+    force_mic_on(authed_page)
 
     authed_page.evaluate("() => window.__readback.speak('Reading this aloud now.')")
     before = authed_page.evaluate("() => window.speechSynthesis._cancels")

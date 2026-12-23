@@ -329,10 +329,13 @@ def _expect_received(dialog: Locator, count: int) -> None:
     expect(dialog).to_be_hidden()
 
 
-def _route_voice(page: Page, on: bool) -> None:
+def _route_voice(page: Page, on: bool, failing: list | None = None) -> None:
     """Serve /api/status with dictation switched ``on`` or off, whatever this
-    box's voice-transcriber config says."""
+    box's voice-transcriber config says. While ``failing`` holds anything, a read fails."""
     def _status(route):
+        if failing:
+            route.fulfill(status=503, body="busy")
+            return
         resp = route.fetch()
         body = resp.json()
         body["voice_dictation"] = on

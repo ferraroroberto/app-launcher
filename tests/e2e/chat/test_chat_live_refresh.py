@@ -126,8 +126,15 @@ def _check_question_cards_arrive_and_answer(page: Page, tr):
     expect(live).to_have_attribute("data-mode", "live")
     expect(live.locator(".tr-ask-opt:enabled")).to_have_count(2)
     expect(live.locator(".tr-ask-input")).to_be_visible()
-    # Dictation off: no mic on the card, and typing still answers (below).
-    expect(live.locator(".tr-ask-mic")).to_have_count(0)
+    # Dictation off: the mic is greyed, and typing still answers (below). A file
+    # goes into the answer as its path.
+    expect(live.locator(".tr-ask-mic")).to_be_visible()
+    expect(live.locator(".tr-ask-mic")).to_be_disabled()
+    page.route(re.compile(r".*/api/claude-code/sessions/" + _SID + r"/image\?inline=1$"),
+               lambda route: route.fulfill(json={"path": "/tmp/demo/shot.txt"}))
+    live.locator('input[type="file"]').set_input_files(
+        {"name": "shot.txt", "mimeType": "text/plain", "buffer": b"demo"})
+    expect(live.locator(".tr-ask-input")).to_have_value("/tmp/demo/shot.txt")
 
     # One tap answers a single-select question: the pick goes to the /answer
     # route by number, with the call it answers, and the card locks until the
@@ -315,8 +322,10 @@ def _check_plan_panel_sends_feedback(page: Page, tr, picker, panel) -> None:
         boxes = [panel.locator(sel).bounding_box() for sel in (".tr-ask-input", ".tr-ask-send")]
         return None if None in boxes else [b["width"] for b in boxes]
 
+    expect(panel.locator(".tr-ask-other > .tr-ask-mic")).to_be_visible()
+    expect(panel.locator(".tr-ask-other > .tr-ask-attach")).to_be_visible()
     field_w, send_w = stable_read(widths)
-    assert field_w > send_w, (field_w, send_w)
+    assert field_w > send_w and field_w >= 180, (field_w, send_w)
     panel.locator(".tr-ask-input").fill("keep it smaller")
     send_back.click()
     expect(panel.locator(".tr-ask-status")).to_have_text("Sent back: waiting for Claude to revise the plan")

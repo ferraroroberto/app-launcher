@@ -999,7 +999,7 @@ surfaces:
     reach:
       - the agent called AskUserQuestion (Claude Code), ask_question (Antigravity) or ask_user (Copilot CLI)
     holds:
-      - the question with its numbered options and a typed answer field, with a dictation mic on each question's field when dictation is on
+      - the question with its numbered options and a typed answer field, with a dictation mic and a paperclip on each question's field
       - a Recommended tag on the option the agent recommends
       - a Skip button on each Antigravity question
       - a Submit answers button for a multi-choice or several-question call
@@ -1007,7 +1007,8 @@ surfaces:
     does:
       - tapping an option answers a single-choice question at once
       - Skip passes over a question; on a lone single-choice question it sends at once
-      - a mic dictates into its own question's field only, as on the Board answer sheet; sending waits while a take is still transcribing
+      - a mic dictates into its own question's field only, as on the Board answer sheet; sending waits while a take is still transcribing or a file uploading
+      - the paperclip or a pasted image stores the file on the session and adds its path to that question's field
       - the card locks until the agent's answer lands in the transcript, then shows what was picked
     states:
       - an older question is plain history with nothing to tap, as is every card in the Life conversation viewer
@@ -1033,7 +1034,7 @@ surfaces:
       - a full-control session whose terminal shows the plan picker
     holds:
       - the picker's options exactly as the terminal lists them, with the plan itself when the transcript does not show it yet
-      - a field to say what should change and a Send back button
+      - a field to say what should change, with a mic and a paperclip, and a Send back button
     does:
       - a Yes option approves
       - it re-reads the screen before typing and sends nothing if the option number no longer carries the label you tapped
@@ -1483,7 +1484,7 @@ surfaces:
     reach:
       - the Refine… button of a plan card
     holds:
-      - the lane's title and a note field saying what should change
+      - the lane's title and a note field saying what should change, with a mic and a paperclip
       - a Send back button
     does:
       - Send back closes the sheet and sends the note to the lane through the plan picker's feedback option; the card shows how it goes
@@ -1496,9 +1497,9 @@ surfaces:
       - tap a question in Chief's plan or in Your turn
       - the Answer button of the Overnight since 22:00 card
     holds:
-      - each question with its options and an Anything else field
+      - each question with its options and an Other field, and an Anything else field, every field with a mic and a paperclip
       - a Clear all / Pick all recommended toggle, shown while a question has a recommended option
-      - an attach button that puts a file or image into the answer
+      - a mic greyed while dictation is unavailable; a tap on it says why and looks again
       - an owner check's exact step in copyable blocks, with what to expect
       - a Remove question trash icon at the right end of each chief question's Other row
       - a row per sent answer at the top, its state in words, a Retry on a failed one
@@ -1606,7 +1607,7 @@ surfaces:
       - tap an idea in the Ideas card
     holds:
       - the idea's text
-      - an attach button
+      - a mic and an attach button for the prompt, and for the drop note
       - File it, Drop it and Later
     does:
       - File it opens an issue for the chief to triage

@@ -815,7 +815,7 @@ async def status(request: Request) -> Dict[str, Any]:
         "terminal": terminal_reachability(request),
         # Compose-bar voice dictation is available only when a
         # voice-transcriber base URL is configured. The SPA
-        # hides the 🎤 record button otherwise.
+        # greys every mic otherwise.
         "voice_dictation": bool((cfg.voice_transcriber_url or "").strip()),
         # Compose-bar screenshot OCR is available only when a photo-ocr
         # base URL is configured. The SPA hides the 📷 OCR

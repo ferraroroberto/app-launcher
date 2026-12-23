@@ -5,7 +5,8 @@
  * the experiment. An undecided idea adds the decision: the repo to file in
  * (the scan's suggestion first), the long /issue-add prompt to edit, files
  * (the answer sheets' paperclip and image paste, answer-files.js) and
- * dictation into the prompt or the note (voice.js), then File it, Drop it or
+ * dictation into the prompt or the note, which is the answer sheets' Other row
+ * (answer-item.js), then File it, Drop it or
  * Later (which only closes).
  *
  * File and Drop each send the chief one message, the contract in fleet-config's
@@ -23,13 +24,13 @@
 import { apiFailToast, toast } from '../api.js';
 import { state } from '../state.js';
 import { el } from '../dom-utils.js';
-import { icon } from '../_vendored/icons/icons.js';
 import { chip } from '../glance.js';
-import { createDictation, startWorkTimer, voiceDictationAvailable } from '../voice.js';
+import { startWorkTimer } from '../voice.js';
+import { recheckDictation } from '../shared/voice-gate.js';
 import { chiefSessionId, sendToChief } from './board-dispatch.js';
 import { uploadToChief } from './board-answers.js';
 import { disposeAnswerFiles, filesUploading, mountAnswerFiles, syncAnswerFiles } from './answer-files.js';
-import { ANSWER_TEXT_MAX } from './answer-item.js';
+import { ANSWER_TEXT_MAX, dictationMics, otherRow } from './answer-item.js';
 
 const KIND_LABELS = { newsletter: 'Newsletter', youtube: 'YouTube', x: 'X' };
 const FILE_LABEL = 'File it';
@@ -39,7 +40,7 @@ const DROP_LABEL = 'Drop it';
 let sheet = null;
 let sending = false;
 let chiefRun = '';
-let dictations = [];
+const mics = dictationMics();
 // Drafts by idea id, kept across opens until their message is sent.
 const drafts = {};
 
@@ -157,23 +158,22 @@ function outcomeBlock(entry, sentAction) {
   return box;
 }
 
-// A dictation button that types into `field`.
-function micFor(field, label) {
-  const mic = el('button', 'icon-button compose-record tr-ask-mic');
-  mic.type = 'button';
-  mic.title = 'Dictate (voice to text)';
-  mic.setAttribute('aria-label', label);
-  mic.setAttribute('aria-pressed', 'false');
-  mic.dataset.track = 'idea-sheet.dictate';
-  mic.innerHTML = icon('mic');
-  const dictation = createDictation({
-    button: mic,
-    getTextarea: function () { return field; },
-    onRender: function () { field.dispatchEvent(new Event('input')); },
+// The files the sheet holds: the prompt's, plus the drop note's own.
+function allFiles(draft) {
+  return draft.files.concat(draft.drop.files);
+}
+
+// A paperclip whose files land in `holder.files`.
+function ideaFiles(draft, holder, label) {
+  return mountAnswerFiles({
+    template: byId('ideaAttachTemplate'),
+    draft: holder,
+    label: label,
+    chiefOn: function () { return !!chiefSessionId(); },
+    upload: uploadToChief,
+    sheetUsed: function () { return allFiles(draft).length; },
+    onChange: syncActions,
   });
-  mic.addEventListener('click', dictation.toggle);
-  dictations.push(dictation);
-  return mic;
 }
 
 function repoPicker(draft, suggested) {
@@ -208,41 +208,33 @@ function decisionBlock(entry, draft) {
     syncActions();
   });
   nodes.push(prompt);
-  const files = mountAnswerFiles({
-    template: byId('ideaAttachTemplate'),
-    draft: draft,
-    label: 'the idea',
-    chiefOn: function () { return !!chiefSessionId(); },
-    upload: uploadToChief,
-    sheetUsed: function () { return draft.files.length; },
-    onChange: syncActions,
-  });
+  const files = ideaFiles(draft, draft, 'the idea');
   files.wirePaste(prompt);
   const tools = el('div', 'idea-sheet-tools');
   tools.appendChild(el('span', 'muted small', 'Screenshots or a voice note'));
-  if (voiceDictationAvailable()) tools.appendChild(micFor(prompt, 'Dictate into the prompt'));
+  const mic = mics.mic(prompt, function () { prompt.dispatchEvent(new Event('input')); });
+  mic.setAttribute('aria-label', 'Dictate into the prompt');
+  tools.appendChild(mic);
   tools.appendChild(files.button);
   nodes.push(tools, files.extra);
 
   nodes.push(section('Note, if you drop it'));
-  const noteRow = el('div', 'tr-ask-other');
-  const note = el('input', 'tr-ask-input idea-sheet-drop-note');
-  note.type = 'text';
-  note.maxLength = ANSWER_TEXT_MAX;
-  note.placeholder = 'Why not (optional)';
-  note.value = draft.note;
-  note.setAttribute('aria-label', 'Why you drop it (optional)');
-  note.addEventListener('input', function () { draft.note = note.value; });
-  files.wirePaste(note);
-  noteRow.appendChild(note);
-  if (voiceDictationAvailable()) noteRow.appendChild(micFor(note, 'Dictate the note'));
-  nodes.push(noteRow);
+  const note = otherRow({
+    value: draft.note,
+    placeholder: 'Why not (optional)',
+    ariaLabel: 'Why you drop it (optional)',
+    files: ideaFiles(draft, draft.drop, 'the drop note'),
+    mic: mics.mic,
+    onInput: function (field) { draft.note = field.value; },
+  });
+  note.input.classList.add('idea-sheet-drop-note');
+  nodes.push(note.row, note.count, note.files.extra);
   return nodes;
 }
 
 function draftFor(entry) {
   if (!drafts[entry.id]) {
-    drafts[entry.id] = { repo: entry.suggested_repo || '', prompt: entry.prompt || '', note: '', files: [] };
+    drafts[entry.id] = { repo: entry.suggested_repo || '', prompt: entry.prompt || '', note: '', files: [], drop: { files: [] } };
   }
   return drafts[entry.id];
 }
@@ -275,8 +267,7 @@ function syncActions() {
 }
 
 function disposeSheet() {
-  dictations.forEach(function (d) { d.dispose(); });
-  dictations = [];
+  mics.dispose();
   disposeAnswerFiles();
 }
 
@@ -295,6 +286,7 @@ export function openIdeaSheet(entry, opts) {
   const body = byId('ideaSheetBody');
   body.replaceChildren.apply(body, nodes);
   syncActions();
+  if (!decided(entry)) recheckDictation();
   if (!dialog.open) dialog.showModal();
 }
 
@@ -308,7 +300,7 @@ export function syncIdeaSheet(run) {
 
 async function send(action) {
   if (!sheet || sending || decided(sheet.entry)) return;
-  if (dictations.some(function (d) { return d.isBusy(); })) {
+  if (mics.isBusy()) {
     toast('Still transcribing — wait for the transcript, then send', 'error', { icon: 'mic' });
     return;
   }
@@ -323,7 +315,7 @@ async function send(action) {
   const stopTimer = startWorkTimer(button, action === 'file' ? FILE_LABEL : DROP_LABEL);
   try {
     await sendToChief(composeIdeaMessage(entry.id, action, draft.repo,
-      action === 'file' ? draft.prompt : draft.note, draft.files));
+      action === 'file' ? draft.prompt : draft.note, action === 'file' ? draft.files : allFiles(draft)));
     delete drafts[entry.id];
     opts.onSent(entry.id, action);
     byId('ideaSheetDialog').close();

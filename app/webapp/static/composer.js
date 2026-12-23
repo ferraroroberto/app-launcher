@@ -60,10 +60,11 @@
  * attach menu, the composer's own paste and drop and the terminal
  * host's paste and drop all use), `restoreDraft(text)` (hand back a cleared
  * draft whose send went unanswered), `reset()` (leave-surface teardown), `closePopovers()`,
- * `setAvailability({ dictate, ocr })`, `setKeys(keysOpts | null, reason?)`,
+ * `setAvailability({ ocr })`, `syncMic()` (redraws the mic's availability,
+ * shared/voice-gate.js), `setKeys(keysOpts | null, reason?)`,
  * `setPlaceholder(text)`, `setSendable(enabled, reason)`, `isBusy()` (a
  * stopped dictation is still finalizing — a field host's own send waits it
- * out, as ➤ does).
+ * out, as ➤ does), `isUploading()` (a file has not landed in the text yet).
  *
  * `setSendable(false, reason)` gates ➤ Send alone (a detached session
  * whose agent the console-input probe never proved) — the textarea, mic,
@@ -116,7 +117,8 @@
 
 import { apiFailToast, apiRawJson, toast } from './api.js';
 import { readTerminalToken } from './webauthn.js';
-import { createDictation, startWorkTimer, voiceDictationAvailable } from './voice.js';
+import { createDictation, startWorkTimer } from './voice.js';
+import { paintMic, wireMic } from './shared/voice-gate.js';
 import { createRowMenu } from './_vendored/row-menu/row-menu.js';
 import { bindLongPressHint } from './long-press-hint.js';
 import { mountKeysPopover } from './terminal/terminal-keys.js';
@@ -129,9 +131,6 @@ import { trackFeature } from './settings/feature-track.js';
 // screen when the keyboard is up. The CSS min-height floors it at 2 rows.
 const _COMPOSE_MAX_ROWS = 8;
 
-const _TITLE_MIC = 'Dictate (voice to text)';
-const _TITLE_MIC_OFF = 'Dictation unavailable — voice-transcriber not configured';
-const _LABEL_MIC = 'Dictate';
 const _TITLE_KEYS = 'Keyboard keys';
 const _TITLE_KEYS_OFF = 'No terminal keys — this session has no PTY';
 const _TITLE_ATTACH = 'Attach';
@@ -227,12 +226,10 @@ function carriesFiles(dt) {
   return !!dt && Array.prototype.indexOf.call(dt.types || [], 'Files') !== -1;
 }
 
-// `label` pins the accessible name when the tooltip carries state the name
-// must not (the mic stays "Dictate" while unavailable).
-function setButtonState(btn, enabled, titleOn, titleOff, label) {
+function setButtonState(btn, enabled, titleOn, titleOff) {
   btn.disabled = !enabled;
   btn.title = enabled ? titleOn : titleOff;
-  btn.setAttribute('aria-label', label || btn.title);
+  btn.setAttribute('aria-label', btn.title);
 }
 
 // One mount's mutable state, threaded through the module-level helpers below.
@@ -449,7 +446,7 @@ const _IMAGE_NAME = /\.(png|jpe?g|gif|webp|heic|heif|avif|bmp)$/i;
 
 // Which feature an upload counts as. Only its class is read from the file; the
 // name never leaves this function.
-function attachFeature(kind, file) {
+export function attachFeature(kind, file) {
   if (kind === 'large') return 'feat.attach.large';
   const image = file && ((file.type || '').indexOf('image/') === 0 || _IMAGE_NAME.test(file.name || ''));
   return image ? 'feat.attach.image' : 'feat.attach.file';
@@ -696,9 +693,6 @@ function wireSend(c) {
 
 // ---- availability and handle -------------------------------------------
 function setAvailability(c, a) {
-  if (a && 'dictate' in a) {
-    setButtonState(c.el.mic, !!a.dictate, _TITLE_MIC, _TITLE_MIC_OFF, _LABEL_MIC);
-  }
   if (a && 'ocr' in a) c.ocrOffered = !!a.ocr;
 }
 
@@ -768,7 +762,7 @@ export function mountComposer(host, opts) {
     onStart: opts.onDictationStart || function () {},
     onTranscript: function () { c.dictated = true; },
   });
-  el.mic.addEventListener('click', c.dictation.toggle);
+  wireMic(el.mic, c.dictation);
 
   c.keysPopover = mountKeysPopover(el.keys, host, {
     send: function (bytes) { if (c.keysOpts) c.keysOpts.send(bytes); },
@@ -781,7 +775,7 @@ export function mountComposer(host, opts) {
   mountImageMenu(c);
   wireSend(c);
 
-  setAvailability(c, { dictate: voiceDictationAvailable(), ocr: false });
+  setAvailability(c, { ocr: false });
   setKeys(c, c.keysOpts, opts.keysOffReason);
   setSendable(c, true);
 
@@ -793,9 +787,11 @@ export function mountComposer(host, opts) {
     reset: function () { resetComposer(c); },
     closePopovers: function () { closePopovers(c); },
     setAvailability: function (a) { setAvailability(c, a); },
+    syncMic: function () { paintMic(el.mic); },
     setKeys: function (k, reason) { setKeys(c, k, reason); },
     setPlaceholder: function (text) { setPlaceholder(c, text); },
     setSendable: function (enabled, reason) { setSendable(c, enabled, reason); },
     isBusy: function () { return c.dictation.isBusy(); },
+    isUploading: function () { return c.attachQueue.busy(); },
   };
 }

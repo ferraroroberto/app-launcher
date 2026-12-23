@@ -121,7 +121,7 @@ export function watchMicLongPress(button, hooks) {
     hooks.held(false);
     cancel();
     if (ev.pointerType === 'mouse' && ev.button !== 0) return;
-    if (button.disabled || !hooks.canPick()) return;
+    if (button.disabled || button.getAttribute('aria-disabled') === 'true' || !hooks.canPick()) return;
     startX = ev.clientX;
     startY = ev.clientY;
     timer = setTimeout(function () {

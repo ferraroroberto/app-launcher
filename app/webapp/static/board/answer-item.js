@@ -1,7 +1,7 @@
 /* The parts of an answer item that a chief question, an owner check and an
  * agent's question card in Chat share: the option rows and the Other row (a
- * text field with a mic when dictation is available, and the item's paperclip
- * where the form takes files).
+ * text field, a mic and a paperclip, the controls Anything else has). The mic is
+ * greyed with its reason while dictation is unavailable, never left out.
  *
  * Each form decides what a pick or a typed word means; this only draws the
  * controls and reports taps. board-answers.js builds a chief question from them,
@@ -12,7 +12,8 @@
 import { askOption } from '../chat/ask-option.js';
 import { el } from '../dom-utils.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { createDictation, voiceDictationAvailable } from '../voice.js';
+import { createDictation } from '../voice.js';
+import { wireMic } from '../shared/voice-gate.js';
 
 // The option rows. `options`: [{ label, description, recommended?, key? }]; a tap
 // calls `onPick(index)`. `key` is the answer an owner-check row stands for, kept
@@ -50,9 +51,8 @@ export function answerCountText(length, max = ANSWER_TEXT_MAX) {
   return '';
 }
 
-// The mics of one form's Other fields. `hook()` is what otherRow takes as `mic`,
-// or null while dictation is unavailable, so no mic shows and typing still
-// works. A form stops its takes when its question stops taking answers,
+// The mics of one form's Other fields. `mic` is what otherRow takes. A form
+// stops its takes when its question stops taking answers,
 // disposes them when its fields are rebuilt or closed so no mic outlives the
 // field it types into, and waits while one `isBusy` (a stopped take still
 // landing in its field) before it sends.
@@ -61,8 +61,6 @@ export function dictationMics() {
   const mic = function (input, onRender) {
     const button = el('button', 'icon-button compose-record tr-ask-mic');
     button.type = 'button';
-    button.title = 'Dictate (voice to text)';
-    button.setAttribute('aria-label', 'Dictate');
     button.setAttribute('aria-pressed', 'false');
     button.innerHTML = icon('mic');
     const dictation = createDictation({
@@ -70,12 +68,12 @@ export function dictationMics() {
       getTextarea: function () { return input; },
       onRender: onRender,
     });
-    button.addEventListener('click', dictation.toggle);
+    wireMic(button, dictation);
     dictations.push(dictation);
     return button;
   };
   return {
-    hook: function () { return voiceDictationAvailable() ? mic : null; },
+    mic: mic,
     stop: function () { dictations.forEach(function (d) { if (d.isRecording()) d.stop(); }); },
     dispose: function () {
       dictations.forEach(function (d) { d.dispose(); });
@@ -85,9 +83,8 @@ export function dictationMics() {
   };
 }
 
-// The Other row: the text field, its mic when `mic(input)` returns a button, and
-// the paperclip (`files`, from answer-files.js; left out where the form takes no
-// files). `trailing` is an optional control at the row's right end. `onInput(input)`
+// The Other row: the text field, its mic (`mic`, from dictationMics) and the
+// paperclip (`files`, from answer-files.js). `trailing` is an optional control at the row's right end. `onInput(input)`
 // runs on each keystroke or transcript, so it reads the field's text. `count` is
 // the hint to append under the row: it fills in near `maxLength`, so a limit is
 // seen before Send. `recount` refreshes it after the form sets the field's text
@@ -110,12 +107,9 @@ export function otherRow({ value, placeholder, ariaLabel, files, mic, trailing, 
   input.addEventListener('input', changed);
   const row = el('div', 'tr-ask-other');
   row.appendChild(input);
-  const button = mic ? mic(input, changed) : null;
-  if (button) row.appendChild(button);
-  if (files) {
-    files.wirePaste(input);
-    row.appendChild(files.button);
-  }
+  row.appendChild(mic(input, changed));
+  files.wirePaste(input);
+  row.appendChild(files.button);
   if (trailing) row.appendChild(trailing);
   return { input: input, row: row, count: count, files: files, recount: recount };
 }

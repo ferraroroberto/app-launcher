@@ -11,7 +11,8 @@
         </div>
         <div class="plan-refine-body">
           <p class="muted small">To <strong id="planRefineLane"></strong></p>
-          <textarea id="planRefineText" class="input-native plan-refine-text" rows="5" maxlength="500" aria-label="What should change?" placeholder="What should change?"></textarea>
+          <!-- The shared composer as a field, mounted on open (plan-refine-sheet.js). -->
+          <div id="planRefineText" class="plan-refine-text"></div>
         </div>
         <div class="detail-actions">
           <button data-track="plan-refine.send" type="button" id="planRefineSend" class="button-primary detail-save-btn" disabled>Send back</button>
