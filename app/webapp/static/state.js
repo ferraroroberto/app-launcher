@@ -644,6 +644,7 @@ export const els = {
   diagnosticsNote: document.getElementById('diagnosticsNote'),
   diagnosticsWindow: document.getElementById('diagnosticsWindow'),
   diagnosticsSave: document.getElementById('diagnosticsSave'),
+  laneTrail: document.getElementById('laneTrail'),
   processAutoRestartStart: document.getElementById('processAutoRestartStart'),
   processAutoRestartEnd: document.getElementById('processAutoRestartEnd'),
   hideChannelSessionsToggle: document.getElementById('hideChannelSessionsToggle'),

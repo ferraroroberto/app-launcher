@@ -4,13 +4,15 @@
  * (GET /api/diagnostics/incidents), each led by its likely cause and short
  * enough for one phone screenshot. The evidence is only in the saved log. Save log fetches every log's lines in the chosen window
  * (GET /api/diagnostics/log) and saves them on this device as one text file.
- * Both carry the passkey token: the logs name sessions and paths.
+ * Both carry the passkey token: the logs name sessions and paths. The lane wake
+ * trail (lane-trail.js) is read after the incidents, and again when the window changes.
  */
 import { els } from '../state.js';
 import { apiRaw } from '../api.js';
 import { el, saveFile } from '../dom-utils.js';
 import { runBusy } from '../_vendored/button/busy.js';
 import { ensureTerminalToken, terminalJsonApi } from '../webauthn.js';
+import { loadLaneTrail } from './lane-trail.js';
 
 export const OUTCOMES = {
   'came-back': ['Came back', ''],
@@ -46,7 +48,7 @@ function paint(incidents, note) {
   els.diagnosticsNote.hidden = !note;
 }
 
-export async function readIncidents() {
+async function readIncidents() {
   paint([], 'Loading…');
   try {
     const body = await terminalJsonApi('/api/diagnostics/incidents');
@@ -68,7 +70,15 @@ function saveLog() {
   }, { done: 'Log saved.', fail: 'Save log failed' });
 }
 
+// What the sheet shows, read each time it opens.
+export async function readDiagnostics() {
+  els.laneTrail.replaceChildren();
+  await readIncidents();
+  loadLaneTrail({ ask: false });
+}
+
 export function wireDiagnostics() {
-  document.querySelector('[data-sheet="diagnosticsSheet"]').addEventListener('click', readIncidents);
+  document.querySelector('[data-sheet="diagnosticsSheet"]').addEventListener('click', readDiagnostics);
+  els.diagnosticsWindow.addEventListener('change', function () { loadLaneTrail({ ask: true }); });
   els.diagnosticsSave.addEventListener('click', saveLog);
 }

@@ -34,6 +34,7 @@ from tests.e2e.fixtures.ui import (
     open_settings_sheet,
 )
 from tests.e2e.fixtures.waits import wait_until
+from tests.e2e.settings._lane_trail import walk_lane_trail
 
 pytestmark = pytest.mark.smoke
 
@@ -613,6 +614,7 @@ def test_pc_load_passkeys_and_telegram_sheets(
     expect(_value(page, "pc-load")).to_have_text("Night restart 21:00–06:30")
     _assert_local_hub_refuses_an_unreachable_address_and_turns_the_hub_off(page, base_url, auth_token)
     _assert_diagnostics_lists_forced_restarts_and_saves_the_log(page)
+    walk_lane_trail(page)
     _assert_passkeys_list_remove_and_enrol(page, passkeys)
     _assert_telegram_reads_plain_and_only_exceptions_wear_a_chip(page, channels)
 

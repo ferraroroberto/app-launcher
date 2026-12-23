@@ -64,6 +64,18 @@ A fact that could not be read is `unknown` and never counts toward a cause. Afte
 
 **Settings › This PC › Diagnostics** lists those incidents, the likely cause first and what is still failing when the webapp did not come back, never the evidence. **Save log** saves every kept incident with its evidence, then what every `webapp/*.log` holds for the last 15 minutes, hour or 3 hours as one text file in time order, so a saved window that covers an incident shows it beside everything else. Per-session logs are left out; tokens and passwords are blanked.
 
+**The lane wake trail**, under them, answers one question about each lane the Chief started: when it sat idle, was its turn end lost, or did the chief have it and leave the lane waiting? It shows up to 8 lanes of the chosen window, newest first. Changing the window builds it again, and its first line says when it was built, by this PC's clock, and the window it covers. A lane with nothing in the window is left out, so for one idle longer than that pick a longer window.
+
+| Cause | Means |
+|---|---|
+| `A` | A turn end was not published and the lane then stayed quiet for over two minutes. Nothing could wake the chief. |
+| `B` | The newest turn end was published and handled, by the chief or the autopilot. The time is how long the lane was quiet after it. |
+| `unknown` | The evidence does not settle it; the line says what is missing. |
+
+The last line holds the lane's newest 2 turn ends. `published`: the hook stamped it. `debounced`: the hook dropped it, the seconds since the last published one in brackets. `not published`: it came after the last stamp, or no stamp exists. `stamp overwritten`: an earlier one, whose own stamp is gone. The published one also says whether a doorbell ring followed and whether the chief handled it.
+
+`src/chief/wake_trail.py` builds it from what is already on disk and writes nothing: the turn ends in each lane's Claude transcript, the hook's `.turn-end-<sid>` stamps, the event files left in the chief mailbox, `webapp/chief-doorbell.log` and `chief-managed.json`. The hook keeps no log, so three things stay unknown: the turn ends of a lane that is not Claude, a turn that stopped on an API error (Claude runs no turn-end hook then), and why a `not published` one was not. A source that cannot be read is named above the lanes.
+
 **Every restart brings the packages in line first** (`src/launching/requirements_sync.py`). Before the tray starts the webapp (its own start, so `tray.bat --restart` too, the menu's Restart webapp, a self-heal, a forced restart) it compares the `.venv` with `requirements.txt` and installs only the lines that are missing or at the wrong version, for at most 5 minutes. The outcome is a `REQUIREMENTS` line in `watchdog.log`. A failed install is alerted once and the webapp starts on what is installed. A linked worktree borrows the primary's `.venv`, so there it is skipped.
 
 A second watchdog checks that the session-host port (`:8446`) is listening. After 2 missed probes it logs `DOWN` and respawns the session-host detached, inside the same budget. It only ever spawns: a session-host that is listening, however slowly it answers, counts as up and is never killed, since it may be holding live PTYs. Its exit code is not observable from the tray (it is detached); its own output is in `webapp/session-host.log`.

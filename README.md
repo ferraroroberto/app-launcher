@@ -339,7 +339,7 @@ The gate also runs a static ratchet (new duplicate blocks and unused imports fai
 | [docs/start-here.md](docs/start-here.md) | Install and first run as numbered steps, with an agent block |
 | [docs/quick-reference.md](docs/quick-reference.md) | How the launcher works behind the screens: processes, state, restart matrix |
 | [docs/installing-agent-clis.md](docs/installing-agent-clis.md) | Installing each coding agent's CLI |
-| [docs/run-troubleshooting.md](docs/run-troubleshooting.md) | Build identity, the watchdog and its forced restart, Settings › Diagnostics, request logs |
+| [docs/run-troubleshooting.md](docs/run-troubleshooting.md) | Build identity, the watchdog and its forced restart, Settings › Diagnostics and its lane wake trail, request logs |
 | [docs/restart-and-liveness.md](docs/restart-and-liveness.md) | Restarting and proving the new build is live |
 | [docs/config.md](docs/config.md) | Config files and registries |
 | [docs/layout.md](docs/layout.md) | Annotated repo tree |

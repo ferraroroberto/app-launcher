@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from datetime import datetime
+import json
+from datetime import datetime, timezone
 
 import pytest
 
@@ -17,8 +18,8 @@ def client(webapp_client, monkeypatch):
     return webapp_client[0]
 
 
-def test_both_reads_need_the_passkey():
-    for path in ("/api/diagnostics/incidents", "/api/diagnostics/log"):
+def test_every_read_needs_the_passkey():
+    for path in ("/api/diagnostics/incidents", "/api/diagnostics/log", "/api/diagnostics/lane-trail"):
         assert terminal_guard_level(path) == "passkey"
 
 
@@ -41,3 +42,19 @@ def test_the_log_is_served_for_an_offered_window_only(client, tmp_path, monkeypa
     resp = client.get("/api/diagnostics/log", params={"minutes": 15})
     assert resp.status_code == 200 and "[watchdog]" in resp.text and "hello" in resp.text
     assert client.get("/api/diagnostics/log", params={"minutes": 7}).status_code == 400
+
+
+def test_the_lane_trail_reads_the_configured_files_over_the_window_asked_for(client, tmp_path, monkeypatch):
+    monkeypatch.setattr(log_window, "LOG_DIR", tmp_path)
+    inbox, registry = tmp_path / "chief-inbox", tmp_path / "chief-managed.json"
+    inbox.mkdir()
+    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    registry.write_text(json.dumps({"s1": {"repo": "demo", "number": 12, "agent": "pi", "dispatched_at": now}}))
+    cfg = client.app.state.webapp_config
+    monkeypatch.setattr(cfg, "chief_inbox_dir", str(inbox))
+    monkeypatch.setattr(cfg, "chief_managed_file", str(registry))
+    body = client.get("/api/diagnostics/lane-trail", params={"minutes": 15}).json()
+    assert body["minutes"] == 15 and body["built_at"]
+    assert [(lane["lane"], lane["cause"]) for lane in body["lanes"]] == [("demo#12", "unknown")]
+    assert client.get("/api/diagnostics/lane-trail").json()["minutes"] == 60
+    assert client.get("/api/diagnostics/lane-trail", params={"minutes": 7}).status_code == 400
