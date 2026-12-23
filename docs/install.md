@@ -4,7 +4,7 @@ app-launcher installs, updates and migrates the way any app in the toolbox does:
 
 ## Install
 
-You need Windows 10 or 11, `git`, and Python 3.11 or newer (the `py` launcher, or `python` on `PATH`). Optional: [Tailscale](https://tailscale.com/) for the phone-trusted HTTPS certificate; a `fleet-config` checkout, whose shared tray helper `tray.bat --restart` prefers over the copy in `scripts\`; the GitHub CLI (`gh`) for the Board; Node.js, which bundles the page scripts; and the CLI of each coding agent you want ([installing-agent-clis.md](installing-agent-clis.md)).
+You need Windows 10 or 11, `git`, and Python 3.11 or newer (the `py` launcher, or `python` on `PATH`). Optional: [Tailscale](https://tailscale.com/) for the phone-trusted HTTPS certificate; a `fleet-config` checkout, whose shared tray helper `tray.bat --restart` prefers over the copy in `scripts\`; the GitHub CLI (`gh`) for the Board; Node.js, which bundles the page scripts; and the CLI of each coding agent you want ([installing-agent-clis.md](setup/installing-agent-clis.md)).
 
 ```powershell
 git clone https://github.com/ferraroroberto/app-launcher.git
@@ -28,7 +28,7 @@ Setup has succeeded when it ends with `Setup complete` and exits 0; an optional 
 - **Claude Code CLI, GitHub CLI, Node.js:** install the ones you use.
 - **Start at log on:** `.\setup.bat -Startup`, or turn it on in Settings.
 
-`config/apps.json` and `config/jobs.json` start as the sample rows, which point at placeholder paths: replace or delete them. The project folders in `config/webapp_config.json` can stay empty, which means "the folder beside this checkout" ([config.md](config.md)).
+`config/apps.json` and `config/jobs.json` start as the sample rows, which point at placeholder paths: replace or delete them. The project folders in `config/webapp_config.json` can stay empty, which means "the folder beside this checkout" ([config.md](setup/config.md)).
 
 `.\setup.bat -WhatIf` lists every change it would make and makes none.
 
@@ -40,7 +40,7 @@ Nothing here needs a signed script or overrides the PC's PowerShell execution po
 
 1. Turn off **Start at log on** in Settings, or delete `AppLauncher.bat` from your Startup folder (`shell:startup`).
 2. Remove any job schedules you made in the Jobs tab: they are Task Scheduler tasks under the `\AppLauncher\` folder.
-3. If you turned on the remote power guard in Settings, turn it off there first ([remote-power-guard.md](remote-power-guard.md)).
+3. If you turned on the remote power guard in Settings, turn it off there first ([remote-power-guard.md](machine/remote-power-guard.md)).
 4. Quit the tray from its menu (this ends every live terminal), then delete the `app-launcher` folder. Keep a copy of the files listed under [Migrate](#migrate) first if you may want them back.
 5. Optional: delete its runtime data under `C:\sqlite\app-launcher` (or under `FLEET_DATA_ROOT`) and the power guard log under `%LOCALAPPDATA%\AppLauncher`.
 
@@ -146,7 +146,7 @@ Only you can do these steps:
    .\.venv\Scripts\python.exe -c "from src.jobs import sync_schtasks; from src.jobs.config import load_jobs; [sync_schtasks(j) for j in load_jobs().jobs]"
    ```
 
-   Two kinds of job need an elevated PowerShell instead: an `elevated` job ([jobs-tab.md](jobs-tab.md), with the new paths) and a logged-out (`session_less`) job, whose sheet on the Jobs tab shows the script to paste. Then confirm that no task still names the old folder (no output is the good answer):
+   Two kinds of job need an elevated PowerShell instead: an `elevated` job ([jobs-tab.md](jobs/jobs-tab.md), with the new paths) and a logged-out (`session_less`) job, whose sheet on the Jobs tab shows the script to paste. Then confirm that no task still names the old folder (no output is the good answer):
 
    ```powershell
    Get-ScheduledTask -TaskPath '\AppLauncher\' |

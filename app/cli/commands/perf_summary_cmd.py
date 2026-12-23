@@ -4,7 +4,7 @@ Prints median and p95 per leg for page loads and slow API requests, per
 device class, then the slowest API paths and which boot request lands last.
 ``--json`` prints the same report ``GET /api/perf/summary`` serves. Exit 6
 when nothing has been recorded yet. How to read the legs:
-``docs/perf-timings.md``.
+``docs/performance/perf-timings.md``.
 """
 
 from __future__ import annotations

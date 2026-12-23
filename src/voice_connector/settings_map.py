@@ -2,7 +2,7 @@
 read: each one's value now and where in Settings it is set.
 
 Settings › Chief › How the chief works shows it (``app/webapp/chief_explainer.py``),
-and docs/voice-connector.md lists the same settings. A config file that cannot
+and docs/interaction/voice-connector.md lists the same settings. A config file that cannot
 be read makes every value unknown, never a default.
 """
 

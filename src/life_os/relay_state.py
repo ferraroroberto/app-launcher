@@ -17,7 +17,7 @@ A steer is the one state derived from facts rather than picked per branch:
 
 A held message is ``queued`` whatever the submit fields say: reporting it
 ``delivered`` would make the bot pass the previous turn's reply off as the
-answer. ``docs/life-os-relay-state.md`` has the table.
+answer. ``docs/life-os/life-os-relay-state.md`` has the table.
 """
 
 from __future__ import annotations

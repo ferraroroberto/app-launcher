@@ -19,7 +19,7 @@ step, so tool calls and intermediate steps have no way in, and
 No vendor's voice mode is known to speak a message the server sends on its
 own, so delivery is the same on every vendor path: the server hands the
 pending notices to whichever vendor calls next (``get_updates``, or any
-tool's reply), once (docs/voice-connector.md, "Proactive updates").
+tool's reply), once (docs/interaction/voice-connector.md, "Proactive updates").
 """
 
 from __future__ import annotations

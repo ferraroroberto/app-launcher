@@ -8,7 +8,7 @@ killing its process tree — nothing ever finalises the record and it stays
 ``"running"`` forever, even though the child it was tracking is long gone.
 
 This automates what the webapp's kill route already does by hand for that
-exact case (``docs/jobs-tab.md`` "Stuck-run kill": *"If the executor has
+exact case (``docs/jobs/jobs-tab.md`` "Stuck-run kill": *"If the executor has
 already exited (orphan pid), the route still finalises the record — the UI
 is the authoritative 'is this run done?' surface"*) — it does not invent a
 new recovery story, just removes the requirement that a human notice and tap

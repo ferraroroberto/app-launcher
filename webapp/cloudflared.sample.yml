@@ -35,7 +35,7 @@ ingress:
     service: https://localhost:8445
     originRequest:
       noTLSVerify: true
-  # The voice connector (docs/voice-connector.md), if you switch it on: a
+  # The voice connector (docs/interaction/voice-connector.md), if you switch it on: a
   # second hostname routed only to its loopback port, behind a Cloudflare
   # Access application. Plain HTTP: it never leaves this PC.
   # - hostname: voice.<your-domain>

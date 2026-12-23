@@ -13,7 +13,7 @@ machinery:
   coding agent; authenticates in-session via ``/login``).
 - ``pi`` — the Pi coding agent, launched under the ``claude-agent-sdk``
   provider so it runs on the Claude subscription (no API credits); see
-  ``build_pi_flags`` and ``docs/pi-coding-agent.md``.
+  ``build_pi_flags`` and ``docs/sessions/pi-coding-agent.md``.
 - ``grok`` — xAI's Grok Build CLI (the Rust terminal agent; browser
   OAuth or ``XAI_API_KEY``, both out-of-band like every other agent).
 
@@ -182,7 +182,7 @@ AGENTS: Dict[str, Agent] = {
     ),
     # Pi coding agent, driven by the claude-agent-sdk provider —
     # the Claude **subscription** path (no API credits); see the launch flags
-    # in `build_pi_flags` and docs/pi-coding-agent.md. `-r` renders pi's own
+    # in `build_pi_flags` and docs/sessions/pi-coding-agent.md. `-r` renders pi's own
     # session picker. fullscreen=True: pi uses no alternate-screen
     # buffer, but it is still a *differential* TUI — during a response it
     # repaints its bottom chrome (header/status/input box/separator) in place

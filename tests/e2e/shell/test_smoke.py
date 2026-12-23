@@ -96,7 +96,7 @@ def _assert_load_posts_a_row_naming_the_last_boot_request(page: Page) -> None:
     ``static/perf-timing.js`` records the load once boot's fetches have
     settled and sends it when the page hides. The row carries the document
     legs and names the boot request that landed last, which is the leg a slow
-    relaunch is read by (``docs/perf-timings.md``). Last, because it hides
+    relaunch is read by (``docs/performance/perf-timings.md``). Last, because it hides
     the page."""
     # Boot's fan-out has settled once the network is idle; the load row is
     # queued synchronously right after it.

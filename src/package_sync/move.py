@@ -1,6 +1,6 @@
 """Move one repo's pin to a target version, in the repo's own checkout, and let its gate decide.
 
-The steps, in order (docs/package-sync.md has the table of outcomes):
+The steps, in order (docs/jobs/package-sync.md has the table of outcomes):
 
 1. Preflight (:mod:`src.package_sync.preflight`): anything off skips the repo.
 2. Skip when project-scaffolding's update bot already pushed its own branch for the target,

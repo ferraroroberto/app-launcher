@@ -12,7 +12,7 @@ when the other side kept its old name.
   be found; the verdict carries an ``error`` for the phone.
 
 A partial mirror is ``failed``, never ``synced``: one stale name is what the
-owner needs to hear about. ``docs/life-os-title-sync.md`` has the table.
+owner needs to hear about. ``docs/life-os/life-os-title-sync.md`` has the table.
 """
 
 from __future__ import annotations

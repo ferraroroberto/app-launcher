@@ -2,7 +2,7 @@
 
 Bound to ``127.0.0.1`` only; the public path is a Cloudflare tunnel hostname
 routed to this port, behind a Cloudflare Access application
-(docs/voice-connector.md). Every request, whatever its path, first passes
+(docs/interaction/voice-connector.md). Every request, whatever its path, first passes
 :class:`AccessGate`, which checks Access's signed token; only then is the path
 routed. There is no unauthenticated route, not even a health check.
 

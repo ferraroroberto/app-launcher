@@ -187,7 +187,7 @@ class TestCli:
 class TestDocumentedMechanism:
     """The disproof is a decision, so it is written down where it is found."""
 
-    DOC = Path(__file__).resolve().parent.parent.parent.parent / "docs" / "launcher-owned-pty.md"
+    DOC = Path(__file__).resolve().parent.parent.parent.parent / "docs" / "sessions" / "launcher-owned-pty.md"
 
     def test_doc_records_that_most_repaints_are_not_resize_driven(self):
         text = self.DOC.read_text(encoding="utf-8")
