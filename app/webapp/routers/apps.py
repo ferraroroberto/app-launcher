@@ -791,7 +791,6 @@ _HEALTH_TTL_SECONDS = 5.0
 _HEALTH_RETRY_TTLS: Tuple[float, ...] = (_HEALTH_TTL_SECONDS, 30.0, 120.0)
 _health_cache: Dict[str, Tuple[float, str, int]] = {}
 _health_session = requests.Session()
-_health_session.verify = False
 try:  # silence the self-signed-cert warning on sibling probes
     import urllib3
 
@@ -805,7 +804,8 @@ def _probe_health_sync(tunnel_url: str) -> str:
     base = tunnel_url.split("?", 1)[0].rstrip("/")
     try:
         # security-exempt: tunnel_url is the owner's own apps.json entry for a sibling (loopback or tailnet, which safe_outbound would refuse as non-public), never a request value
-        resp = _health_session.get(f"{base}/healthz", timeout=3)
+        # verify=False goes on the call: set on the session, REQUESTS_CA_BUNDLE would override it.
+        resp = _health_session.get(f"{base}/healthz", timeout=3, verify=False)
         return "up" if resp.status_code == 200 else "down"
     except requests.RequestException:
         return "down"

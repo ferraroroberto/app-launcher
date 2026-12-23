@@ -26,7 +26,6 @@ from __future__ import annotations
 import datetime
 import logging
 import shutil
-import signal
 import subprocess
 import sys
 import threading
@@ -37,7 +36,12 @@ from typing import Any, Dict, Optional, Tuple
 
 from app.tray import registered_trays, tailscale
 from app.tray.escalation import Escalation
-from app.tray.self_heal import RestartBudget, SelfHealer, should_heal_webapp
+from app.tray.self_heal import (
+    ReplacementExited,
+    RestartBudget,
+    SelfHealer,
+    should_heal_webapp,
+)
 from app.tray.single_instance import SingleInstance
 from app.tray.voice_connector import VoiceConnectorProcess
 from app.tray.watchdog import (
@@ -51,6 +55,8 @@ from app.tray.watchdog import (
 from app.webapp.manager import (
     HEALTH_ANSWERING,
     HEALTH_BOUND_NOT_ANSWERING,
+    HEALTH_TLS_REJECTED,
+    HEALTH_UNCONFIRMED,
     OWNERSHIP_OURS,
     PROBE_HOST,
     WebappManager,
@@ -59,6 +65,7 @@ from app.webapp.manager import (
 from src import AppConfig, runtime_files
 from src._tunnel_config import read_tunnel_hostname
 from src.launching import ps_script, requirements_sync, tray_helper
+from src.launching.child_stop import stop_child
 from src.launching.process_checkout import FOREIGN, OURS, port_owner
 from src.monitoring import failure_evidence, log_window
 from src.notify import TelegramNotifier
@@ -278,7 +285,7 @@ class TrayApp:
             self._force_restart_webapp, budget, _wd_log, _alert, self._capture_evidence
         )
         self.watchdog = HealthWatchdog(
-            probe=self.manager.is_reachable,
+            probe=self._probe_webapp,
             on_wedge=self._on_webapp_wedge,
             on_recover=self._on_webapp_recover,
             on_failing=self._heal_webapp,
@@ -449,8 +456,20 @@ class TrayApp:
         self.manager.start(wait=False)
         pid = self.manager.child_pid()
         if pid is None:
+            code = self.manager.child_exit_code()
+            if code is not None:
+                raise ReplacementExited(f"the new webapp exited at once with code {code}")
             raise RuntimeError("no webapp child was spawned (a healthy webapp was adopted)")
         return pid
+
+    def _probe_webapp(self) -> bool:
+        """The watchdog's probe: every verdict but a healthy one leaves a line."""
+        verdict = self.manager.probe()
+        if verdict.health == HEALTH_ANSWERING:
+            return True
+        logger.info(f"ℹ️ webapp probe: {verdict.text()}")
+        _wd_log(f"PROBE webapp {verdict.text()}")
+        return False
 
     def _on_webapp_wedge(self, failures: int) -> None:
         if self._preparing:
@@ -465,9 +484,19 @@ class TrayApp:
             )
             self.watchdog.rearm()
             return
+        health = self.manager.probe_health()
+        if health == HEALTH_TLS_REJECTED:
+            msg = (
+                f"webapp on :{self.manager.config.port} is serving, but the tray rejected its TLS "
+                f"({failures} consecutive probes) — not restarted, its health is not confirmed"
+            )
+            logger.warning(f"⚠️ {msg}")
+            _wd_log(f"TLS-REJECTED {msg}")
+            _notify("Launcher webapp not confirmed", msg)
+            return
         msg = (
             f"webapp on :{self.manager.config.port} stopped answering /healthz "
-            f"({failures} consecutive probes, health={self.manager.probe_health()}, "
+            f"({failures} consecutive probes, health={health}, "
             f"{self._webapp_exit_detail()}) — self-heal restarts it if it stays down"
         )
         logger.error(f"❌ {msg}")
@@ -500,6 +529,8 @@ class TrayApp:
         if health == HEALTH_ANSWERING:
             return
         self.escalation.failing(failures)
+        if health == HEALTH_TLS_REJECTED:
+            return
         if self.escalation.on_failing(health, failures):
             return
         if not should_heal_webapp(health, failures, DEFAULT_FAILURES_TO_ALERT):
@@ -517,8 +548,11 @@ class TrayApp:
         """Free the webapp port the way tray.bat --restart does, then start fresh."""
         port = self.manager.config.port
         self.escalation.before_restart()
-        if self.manager.probe_health() == HEALTH_BOUND_NOT_ANSWERING:
-            self.manager.stop()  # terminates a wedge this tray spawned
+        health = self.manager.probe_health()
+        if health in (HEALTH_ANSWERING, HEALTH_TLS_REJECTED):
+            return f"skipped: the webapp is there after all (health={health})"
+        if health == HEALTH_BOUND_NOT_ANSWERING:
+            self._stop_wedged_webapp()
         if self.manager.probe_health() == HEALTH_BOUND_NOT_ANSWERING:
             error = _reclaim_port(port)
             if error is not None:
@@ -531,6 +565,16 @@ class TrayApp:
             return f"refused: webapp pid {self.respawn_guard.pid} is still starting"
         stopped = "" if previous is None else f"stopped webapp pid {previous}, "
         return f"{stopped}spawned webapp pid {self.respawn_guard.pid}"
+
+    def _stop_wedged_webapp(self) -> None:
+        """Stop the wedge this tray spawned. Never raises: the port reclaim and the
+        respawn guard behind it still have to run, and so does the replacement."""
+        _wd_log(f"STOP webapp pid {self.manager.child_pid() or 'none'}")
+        try:
+            self.manager.stop()
+        except Exception as exc:  # noqa: BLE001
+            logger.warning(f"⚠️ webapp stop raised, going on to the restart: {exc}")
+            _wd_log(f"STOP webapp raised {type(exc).__name__}: {exc}; going on to start the replacement")
 
     def _capture_evidence(self, since: datetime.datetime, busy_for_s: float) -> Dict[str, Any]:
         """What the PC and the webapp look like now, for the forced restart's record."""
@@ -638,20 +682,7 @@ class TrayApp:
         self.tunnel_proc = None
         if proc is None:
             return
-        try:
-            logger.info(f"🛑 Stopping cloudflared (pid={proc.pid})")
-            if sys.platform == "win32":
-                try:
-                    proc.send_signal(signal.CTRL_BREAK_EVENT)
-                except Exception:
-                    pass
-            proc.terminate()
-            try:
-                proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                proc.kill()
-        except Exception as exc:  # noqa: BLE001
-            logger.debug(f"cloudflared stop failed: {exc}")
+        stop_child(proc, "cloudflared")
         try:
             if TUNNEL_URL_FILE.exists():
                 TUNNEL_URL_FILE.unlink()
@@ -764,7 +795,7 @@ class TrayApp:
         # The one state that must not read as a quieter kind of "up":
         # a wedged uvicorn still holds the port, so the Status item says so in
         # its own title rather than letting `detail` scroll past as normal.
-        if s.health == HEALTH_BOUND_NOT_ANSWERING:
+        if s.health in HEALTH_UNCONFIRMED:
             _notify("Launcher status — NOT answering", f"{s.detail} · {s.base_url}")
             return
         _notify("Launcher status", f"{s.detail} · {s.base_url}")

@@ -17,6 +17,7 @@ from typing import List
 import pytest
 
 from app.tray import tray
+from app.tray.self_heal import RestartBudget, SelfHealer
 from app.tray.watchdog import RespawnGuard, process_identity
 from app.webapp import manager as manager_mod
 from app.webapp.bind import BIND_STATE_ENV
@@ -265,8 +266,10 @@ HTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
 """
 
 
-def test_a_real_silent_webapp_is_stopped_by_pid_and_its_replacement_answers(monkeypatch, tmp_path):
-    """Real processes on a real port: the first holds it and never answers, the second serves."""
+@pytest.fixture
+def wedged(monkeypatch, tmp_path):
+    """A tray over real processes on a real port: its webapp holds the port and never
+    answers, and the next one it starts serves."""
     with socket.create_server(("127.0.0.1", 0)) as probe:
         port = probe.getsockname()[1]
     monkeypatch.setattr(manager_mod, "check_tailscale_cert", lambda: None)
@@ -278,16 +281,70 @@ def test_a_real_silent_webapp_is_stopped_by_pid_and_its_replacement_answers(monk
         [sys.executable, "-c", code[0], str(port)], {**os.environ, BIND_STATE_ENV: "local"}))
     app = tray.TrayApp.__new__(tray.TrayApp)
     app.manager, app.respawn_guard = manager, RespawnGuard(lambda _line: None)
+    app.escalation = SimpleNamespace(before_restart=lambda: None)
+    app.webapp_healer = SelfHealer("webapp", app._restart_webapp_for_heal, RestartBudget(), lambda _line: None)
+    app._spawn_webapp()
+    first = manager._proc
     try:
-        first = app._spawn_webapp()
-        app.respawn_guard.track(first)
         _wait_for(lambda: manager.probe_health() == HEALTH_BOUND_NOT_ANSWERING)
         code[0] = _ANSWERS
-        stopped, started = app._force_restart_webapp()
-        assert stopped == first and started != first and process_identity(first) is None
-        _wait_for(lambda: manager.probe_health() == HEALTH_ANSWERING)
+        yield app
     finally:
+        first.kill()
         manager.stop()
+
+
+def test_a_real_silent_webapp_is_stopped_by_pid_and_its_replacement_answers(wedged):
+    first = wedged.manager.child_pid()
+    wedged.respawn_guard.track(first)
+    stopped, started = wedged._force_restart_webapp()
+    assert stopped == first and started != first and process_identity(first) is None
+    _wait_for(lambda: wedged.manager.probe_health() == HEALTH_ANSWERING)
+
+
+class _GoneHandle:
+    """A child that ends at the first stop step while every call on its handle raises WinError 6."""
+
+    def __init__(self, child: subprocess.Popen) -> None:
+        self._child = child
+        self.pid = child.pid
+
+    def _end(self, *_a, **_kw):
+        self._child.kill()
+        self._child.wait(10)
+        self._invalid()
+
+    def _invalid(self, *_a, **_kw):
+        raise OSError(9, "The handle is invalid", None, 6)
+
+    send_signal = terminate = kill = _end
+    poll = wait = _invalid
+
+
+def test_a_stop_on_an_invalid_handle_still_starts_the_replacement(wedged):
+    wedged.manager._proc = _GoneHandle(wedged.manager._proc)
+    wedged.webapp_healer.attempt("wedge")
+    assert wedged.webapp_healer.last_error is None
+    _wait_for(lambda: wedged.manager.probe_health() == HEALTH_ANSWERING)
+
+
+def test_a_stop_that_raises_still_starts_the_replacement(wedged, monkeypatch):
+    first = wedged.manager._proc
+
+    def _boom():
+        raise SystemError("returned a result with an exception set")
+
+    def _reclaim(_port):
+        first.kill()
+        first.wait(10)
+
+    with monkeypatch.context() as patched:
+        patched.setattr(wedged.manager, "stop", _boom)
+        patched.setattr(tray, "_reclaim_port", _reclaim)
+        wedged.webapp_healer.attempt("wedge")
+    assert wedged.webapp_healer.last_error is None
+    assert "STOP webapp raised SystemError" in tray.WATCHDOG_LOG.read_text(encoding="utf-8")
+    _wait_for(lambda: wedged.manager.probe_health() == HEALTH_ANSWERING)
 
 
 def _wait_for(ready) -> None:
