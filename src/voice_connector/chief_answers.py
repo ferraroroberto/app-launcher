@@ -20,7 +20,6 @@ import re
 import uuid
 from typing import Any, Dict, List
 
-from src.board import backlog_buckets, owner_checks
 from src.voice_connector.answers import (
     VoiceToolError,
     choose,
@@ -41,19 +40,12 @@ from src.voice_connector.sessions import (
     question_key,
     waiting_owner_checks,
 )
+from src.voice_connector.waiting_items import GROUP_LABELS, OWNER_OPTIONS, owner_group
 
 ANSWERS = "/api/board/answers"
 
-#: Each owner-check kind's options, ``(answer, label)``, as the sheet lists them.
-OWNER_OPTIONS = {
-    owner_checks.VALIDATE_AFTER: (("validated", "Validated"), ("problem", "Problem found")),
-    owner_checks.BEFORE_START: (("done", "Done"), ("pending", "Pending"), ("pause", "Pause"),
-                                ("close", "Close (won't do)")),
-}
 #: An answer the chief has to act on, so it must be running (owner-checks.js ownerNeedsChief).
 _NEEDS_CHIEF = ("problem", "pause", "close")
-_GROUP_LABELS = {backlog_buckets.BEFORE_START_GROUP: "Before start",
-                 backlog_buckets.VALIDATE_TO_CLOSE: "Validate to close", backlog_buckets.TRY_SHIPPED: "Try shipped"}
 _ANSWER_SEP = " \u2192 "
 _REF = re.compile(r"^([A-Za-z0-9_.-]+)\s*(?:#|number |issue )?\s*(\d+)$")
 
@@ -154,11 +146,6 @@ def question_head(index: int, question: Dict[str, Any], answer: str) -> str:
 # ---------------------------------------------------------------- owner check
 
 
-def owner_group(item: Dict[str, Any]) -> str:
-    """An owner check's group: the Board's stamp, else the Board's own rule."""
-    return str(item.get("group") or "") or backlog_buckets.owner_group(item)
-
-
 def owner_line(item: Dict[str, Any], ans: Dict[str, Any]) -> str:
     """The chief's line for one applied answer (owner-checks.js ownerMessageLine, no files)."""
     what = f" {item['title']}" if item.get("title") else ""
@@ -177,7 +164,7 @@ def _owner_answer(item: Dict[str, Any], choice: Any, text: str) -> Dict[str, Any
     options = OWNER_OPTIONS.get(str(item.get("kind") or ""))
     if not options:
         raise VoiceToolError("That owner check can only be answered on the Board. Nothing was sent.")
-    answer = options[choose([label for _a, label in options], choice)][0]
+    answer = options[choose([label for _a, label, _d in options], choice)][0]
     if answer == "problem" and not text:
         raise VoiceToolError("Say what the problem is, so the chief can file a fix. Nothing was sent.")
     ans = {"ref": item["ref"], "kind": item["kind"], "answer": answer}
@@ -205,7 +192,7 @@ def answers_body(held: Dict[str, Any], plan: Dict[str, Any], tell: bool) -> Dict
     owner = [{"key": key, **held["answer"]}]
     if not tell:
         return {"owner": owner, "chief": None}
-    heading = "Owner checks answered on the Board: " + _GROUP_LABELS.get(held["group"], held["group"])
+    heading = "Owner checks answered on the Board: " + GROUP_LABELS.get(held["group"], held["group"])
     return {"owner": owner, "chief": _chief_body(plan, "", heading, [{"key": key, "line": held["line"]}], [])}
 
 
@@ -240,7 +227,7 @@ def chief_hold(fetch: Fetch, item: Any, choice: Any, text: Any) -> Dict[str, Any
     ans = _owner_answer(owner, choice, words)
     if ans["answer"] in _NEEDS_CHIEF:
         _needs_running(run)
-    label = dict(OWNER_OPTIONS[owner["kind"]])[ans["answer"]]
+    label = next(name for a, name, _d in OWNER_OPTIONS[owner["kind"]] if a == ans["answer"])
     args = {"kind": "owner", "ref": owner["ref"], "answer": ans, "group": owner_group(owner),
             "line": owner_line(owner, ans)}
     summary = (f"Answer the owner check {owner['ref']}, {clip(owner.get('title'), 120)}, with {label}"

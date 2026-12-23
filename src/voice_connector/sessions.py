@@ -32,6 +32,15 @@ from src.voice_connector.answers import (
     short_id,
 )
 from src.voice_connector.launcher import Fetch
+from src.voice_connector.waiting_items import (
+    UNKNOWN,
+    capped,
+    chief_question,
+    owner_check,
+    pending_question,
+    queue_row,
+    session_question,
+)
 
 SESSIONS = "/api/claude-code/sessions"
 BOARD = "/api/board"
@@ -56,6 +65,9 @@ STATUS_WORDS = {
 # voice, not a recitation of every session.
 _CANDIDATES_SPOKEN = 10
 _SUMMARY_CAP = 160
+#: Enough turns back to find a question the session is still waiting on: it is
+#: the newest thing the agent wrote.
+QUESTION_TURNS = 10
 # A queue row with one of these is finished work, never read out.
 _DONE_STATUSES = frozenset({QueueStatus.MERGED.value, "closed"})
 _LIVE_TITLE_LEAD = re.compile(r"^[^\w]+", re.UNICODE)
@@ -238,6 +250,19 @@ def _option_labels(options: Any) -> List[str]:
     return labels
 
 
+def _asked(fetch: Fetch, s: Session) -> Any:
+    """The questions a session waits on, in full; unknown when its transcript
+    could not be read or does not show them."""
+    try:
+        body = read(fetch, f"{SESSIONS}/{s.session_id}/transcript", {"limit": QUESTION_TURNS})
+    except VoiceToolError:
+        return UNKNOWN
+    call = pending_question([e for e in body.get("entries") or [] if isinstance(e, dict)])
+    if not body.get("available") or call is None:
+        return UNKNOWN
+    return [session_question(q) for q in call["questions"] if isinstance(q, dict)]
+
+
 def _session_prompt(fetch: Fetch, s: Session, card: Dict[str, Any]) -> Dict[str, Any]:
     status = str(card.get("status") or "")
     decision = card.get("decision")
@@ -248,16 +273,19 @@ def _session_prompt(fetch: Fetch, s: Session, card: Dict[str, Any]) -> Dict[str,
         picker = read(fetch, f"{SESSIONS}/{s.session_id}/plan-picker")
         prompt["kind"] = "plan"
         prompt["text"] = clip(picker.get("plan") or "It is waiting for its plan to be approved.", 300)
-        prompt["options"] = _option_labels(picker.get("options")) if picker.get("showing") else []
+        prompt["detail"] = capped(picker.get("plan")) or UNKNOWN
+        prompt["options"] = _option_labels(picker.get("options")) if picker.get("showing") else UNKNOWN
     elif decision == "permission":
         perm = read(fetch, f"{SESSIONS}/{s.session_id}/permission-prompt")
         prompt["kind"] = "permission"
         text = " ".join(str(perm.get(k) or "") for k in ("title", "question")).strip()
         prompt["text"] = clip(text or "It is waiting on a permission prompt.", 300)
-        prompt["options"] = _option_labels(perm.get("options")) if perm.get("showing") else []
+        prompt["detail"] = capped(perm.get("text")) or UNKNOWN
+        prompt["options"] = _option_labels(perm.get("options")) if perm.get("showing") else UNKNOWN
     elif decision == "question":
         prompt["kind"] = "question"
         prompt["text"] = _summary_line(card, True) or "It asked a question."
+        prompt["questions"] = _asked(fetch, s)
     elif status == card_status.AWAITING_INPUT:
         prompt["kind"] = "reply"
         prompt["text"] = _summary_line(card, False) or "It is waiting for your reply."
@@ -265,10 +293,6 @@ def _session_prompt(fetch: Fetch, s: Session, card: Dict[str, Any]) -> Dict[str,
         prompt["kind"] = "stalled" if status == card_status.STALLED else "decision"
         prompt["text"] = _summary_line(card, True) or STATUS_WORDS.get(status, status)
     return prompt
-
-
-def _chief_questions(fetch: Fetch) -> List[str]:
-    return _open_questions(read(fetch, CHIEF_PLAN))
 
 
 def question_key(item: Dict[str, Any], index: int) -> str:
@@ -289,8 +313,13 @@ def open_chief_questions(plan: Dict[str, Any]) -> List[Tuple[int, Dict[str, Any]
             and (item.get("question") or item.get("text"))]
 
 
-def _open_questions(plan: Dict[str, Any]) -> List[str]:
-    return [clip(item.get("question") or item.get("text"), 200) for _i, item in open_chief_questions(plan)]
+def _chief_questions(plan: Dict[str, Any]) -> Any:
+    """The open questions in full, numbered as ``answer_chief`` counts them;
+    unknown when the plan could not be read, which is not "none"."""
+    if plan.get("state") not in ("ok", "empty"):
+        return UNKNOWN
+    return [chief_question(item, number)
+            for number, (_i, item) in enumerate(open_chief_questions(plan), start=1)]
 
 
 def waiting_owner_checks(board: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -301,18 +330,25 @@ def waiting_owner_checks(board: Dict[str, Any]) -> List[Dict[str, Any]]:
             and (it["counted"] if isinstance(it.get("counted"), bool) else not it.get("mark"))]
 
 
-def _owner_checks(board: Dict[str, Any]) -> List[str]:
-    out = []
-    for item in waiting_owner_checks(board):
-        reason = clip(item.get("reason") or "", 160)
-        out.append(clip(f"{item.get('ref')}: {item.get('title') or ''}", 120) + (f" ({reason})" if reason else ""))
-    return out
+def _owner_checks(board: Dict[str, Any]) -> Tuple[Any, List[str]]:
+    """``(checks, notes)``: the waiting owner checks in full, unknown before a
+    list has landed, and what to say about a list that is not whole."""
+    section = board.get("owner_checks") or {}
+    if not section.get("available"):
+        return UNKNOWN, ["The owner checks have not been read yet, so it is not known whether any wait."]
+    notes = []
+    if section.get("error"):
+        notes.append("The last refresh of the owner checks failed, so they may be out of date.")
+    repos = [str(u.get("repo") or "?") for u in section.get("unknown") or [] if isinstance(u, dict)]
+    if repos:
+        notes.append(f"The owner checks of {clip(', '.join(repos), 160)} could not be read, so there may be more.")
+    return [owner_check(item) for item in waiting_owner_checks(board)], notes
 
 
 def list_pending_prompts(fetch: Fetch, session: Optional[str] = None) -> Dict[str, Any]:
     """What waits on the owner: each session's question, plan or permission
     prompt, and (unless one session is named) the chief's open questions and
-    the owner checks."""
+    the owner checks, each with everything the Board's answer sheet shows."""
     sessions, _stale = live_sessions(fetch)
     only = resolve(sessions, session) if session else None
     board = read(fetch, BOARD)
@@ -325,13 +361,19 @@ def list_pending_prompts(fetch: Fetch, session: Optional[str] = None) -> Dict[st
         if card and card.get("status") in card_status.NEEDS_HUMAN:
             prompts.append(_session_prompt(fetch, s, card))
     answer: Dict[str, Any] = {"prompts": prompts}
+    notes: List[str] = []
     if only is not None:
         answer["session"] = only.short
     if only is None or only.is_chief:
-        answer["chief_questions"] = _chief_questions(fetch)
+        answer["chief_questions"] = _chief_questions(read(fetch, CHIEF_PLAN))
+        if answer["chief_questions"] == UNKNOWN:
+            notes.append("The chief's plan cannot be read right now, so its questions are not known.")
     if only is None:
-        answer["owner_checks"] = _owner_checks(board)
-    if not any(answer.get(k) for k in ("prompts", "chief_questions", "owner_checks")):
+        answer["owner_checks"], check_notes = _owner_checks(board)
+        notes.extend(check_notes)
+    if notes:
+        answer["message"] = " ".join(notes)
+    elif not any(answer.get(k) for k in ("prompts", "chief_questions", "owner_checks")):
         answer["message"] = (
             f"Nothing in {only.name} is waiting on you." if only else "Nothing is waiting on you."
         )
@@ -401,13 +443,14 @@ def _row_line(lead: str, row: Dict[str, Any]) -> str:
 def read_chief_plan(fetch: Fetch, page: Any = 1) -> Dict[str, Any]:
     """The chief's plan as short lines: the queue's counts, its lanes, one
     page of what is queued, what waits on the owner and its questions. A later
-    page holds only the counts and the queued rows."""
+    page holds only the counts and the queued rows. The first page also carries
+    what waits on the owner in full, beside its lines."""
     plan = read(fetch, CHIEF_PLAN)
     state = plan.get("state")
     if state == "empty":
         return {"lines": [], "message": "The chief's plan is empty."}
     if state != "ok":
-        return {"lines": [], "message": "The chief's plan cannot be read right now."}
+        return {"lines": [], "questions": UNKNOWN, "message": "The chief's plan cannot be read right now."}
     places = _backlog_places(fetch)
     groups = _group_queue(plan.get("queue") or [], places)
     counts = {name: len(rows) for name, rows in groups.items()}
@@ -425,8 +468,12 @@ def read_chief_plan(fetch: Fetch, page: Any = 1) -> Dict[str, Any]:
         lines.append(f"And {more} more queued: ask for page {info['page'] + 1}.")
     if first:
         lines.extend(_row_line("Waiting on you", row) for row in groups["waiting"])
-        lines.extend(f"Question for you: {question}" for question in _open_questions(plan))
+        lines.extend(f"Question for you: {clip(item.get('question') or item.get('text'), 200)}"
+                     for _i, item in open_chief_questions(plan))
     answer: Dict[str, Any] = {"lines": lines, "counts": counts, "page": info["page"], "pages": info["pages"]}
+    if first:
+        answer["waiting"] = [queue_row(row) for row in groups["waiting"]]
+        answer["questions"] = _chief_questions(plan)
     if not places:
         answer["message"] = "The Backlog is not loaded, so these are counted by the plan's own status."
     return answer

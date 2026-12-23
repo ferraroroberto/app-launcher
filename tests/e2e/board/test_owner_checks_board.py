@@ -24,6 +24,11 @@ from tests.e2e.board._chief_support import (
     _route_plan_from,
     _route_voice,
 )
+from tests.e2e.board._voice_parity import (
+    assert_chief_sheet_reads_as_voice,
+    assert_owner_sheet_reads_as_voice,
+    waiting_by_voice,
+)
 from tests.e2e.fixtures.waits import stable_eval, stable_read
 
 pytestmark = pytest.mark.smoke
@@ -197,9 +202,12 @@ def test_chief_and_owner_checks_open_separate_sheets(
     open a sheet of owner checks alone, scrolled to the tapped
     item, with Anything else under it. A Problem there still reaches the chief, in
     the owner-checks message only. The group's state line leads its block, where
-    the plan card puts its age line, and each group folds on its own."""
-    _mock_board(authed_page, _payload())
-    _route_plan_from(authed_page, {"plan": _plan_with(tmp_path, _QUESTIONS)})
+    the plan card puts its age line, and each group folds on its own.
+    The voice connector, fed the same plan and list, reads what each sheet shows."""
+    payload, plan = _payload(), _plan_with(tmp_path, _QUESTIONS)
+    heard = waiting_by_voice(plan, payload)
+    _mock_board(authed_page, payload)
+    _route_plan_from(authed_page, {"plan": plan})
     _mock_ensure(authed_page, {})
     chief_posts = _capture_chief_input(authed_page)
     _route_voice(authed_page, False)
@@ -216,6 +224,7 @@ def test_chief_and_owner_checks_open_separate_sheets(
     expect(dialog.locator("#chiefAnswersTitleText")).to_have_text("Answer the chief")
     expect(dialog.locator(".chief-answer")).to_have_count(3)
     expect(dialog.locator(".owner-answer")).to_have_count(0)
+    assert_chief_sheet_reads_as_voice(dialog, heard)
     expect(dialog.locator("#chiefAnswersAlso")).to_be_visible()
     dialog.locator("#chiefAnswersClose").click()
     expect(dialog).to_be_hidden()
@@ -229,6 +238,7 @@ def test_chief_and_owner_checks_open_separate_sheets(
     expect(dialog.locator("#chiefAnswersTitleText")).to_have_text("Owner checks: Before start")
     expect(dialog.locator(".chief-answer")).to_have_count(1)
     expect(dialog.locator('[data-key="owner:demo#7"]')).to_be_visible()
+    assert_owner_sheet_reads_as_voice(dialog, heard, "Before start")
     dialog.locator("#chiefAnswersClose").click()
     expect(dialog).to_be_hidden()
     validate_btn.click()
@@ -237,6 +247,7 @@ def test_chief_and_owner_checks_open_separate_sheets(
     expect(dialog.locator(".chief-answer:not(.owner-answer)")).to_have_count(0)
     expect(dialog.locator("#chiefAnswersAlso")).to_be_visible()
     _assert_ref_link_targets(authed_page, dialog)
+    assert_owner_sheet_reads_as_voice(dialog, heard, "Validate to close")
     dialog.locator("#chiefAnswersClose").click()
     expect(dialog).to_be_hidden()
 

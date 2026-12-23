@@ -258,6 +258,8 @@ def _clean_item(raw: Dict[str, Any]) -> Optional[Dict[str, Any]]:
         "try_generic": generic,
         "try_lines": [],
         "try_from": "",
+        # True until the issue's text has answered whether it offers one.
+        "try_unread": generic,
         "proof": [str(p) for p in proof if str(p).strip()] if isinstance(proof, list) else [],
         "since": str(raw.get("since") or ""),
     }
@@ -295,8 +297,10 @@ def _apply_derived(items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             hit = _derived.get(item["ref"])
             if hit is None or tick - hit[0] > DERIVE_TTL_SECONDS:
                 missing.append(item)
-            elif hit[1]:
-                item["try_from"], item["try_lines"] = hit[1][0], list(hit[1][1])
+            else:
+                item["try_unread"] = False
+                if hit[1]:
+                    item["try_from"], item["try_lines"] = hit[1][0], list(hit[1][1])
     return missing
 
 
@@ -316,8 +320,10 @@ def _derive_missing(missing: List[Dict[str, Any]], github_owner: str) -> None:
         with _lock:
             _derived[item["ref"]] = (time.monotonic(), found)
             for live in _cache["items"]:
-                if live["ref"] == item["ref"] and found:
-                    live["try_from"], live["try_lines"] = found[0], list(found[1])
+                if live["ref"] == item["ref"]:
+                    live["try_unread"] = False
+                    if found:
+                        live["try_from"], live["try_lines"] = found[0], list(found[1])
         logger.info(
             "ℹ️ owner check %s: %s", item["ref"],
             f"Try quoted from '{found[0]}' ({len(found[1])} lines)" if found else "no Try in the issue's text",

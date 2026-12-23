@@ -13,7 +13,8 @@ answer sheet. Beyond v1's ``text`` and ``ref`` it may carry the
 additive fields ``id``, ``repo``, ``question``, ``detail``, ``recommendation``,
 ``options``, ``multi`` and ``asked_at`` (a ``YYYY-MM-DD`` date, blank when
 absent or malformed so no date is invented). A field of the wrong type is
-dropped on its own, never failing the item, and an old text-only item reads as a free-text
+dropped on its own, never failing the item, and named in the item's
+``unreadable`` list (absent when there is none), and an old text-only item reads as a free-text
 question. A ``ref`` shaped ``repo#N`` (or ``#N`` beside a ``repo``) gains a
 ``ref_url`` on the configured GitHub owner; any other ref stays plain text.
 Queue rows gain a ``ref_url`` the same way, and lanes from their ``item``: the card's rows open that issue on a tap.
@@ -79,6 +80,24 @@ def _rows(value: Any, fields: Sequence[str]) -> List[Dict[str, str]]:
     ]
 
 
+def _wrong_type(value: Any) -> bool:
+    """Whether a text field holds something that is there but is not text."""
+    return value is not None and (isinstance(value, bool) or not isinstance(value, (str, int, float)))
+
+
+def _unreadable(entry: Mapping[str, Any], item: Mapping[str, Any]) -> List[str]:
+    """The question's fields the chief wrote and this reader had to drop, for a
+    reader that must tell "not written" from "not read"."""
+    dropped = [name for name in (*_WAITING_FIELDS, "id", "question") if _wrong_type(entry.get(name))]
+    if entry.get("asked_at") not in (None, "") and not item["asked_at"]:
+        dropped.append("asked_at")
+    if entry.get("options") is not None and not isinstance(entry["options"], list):
+        dropped.append("options")
+    if entry.get("multi") is not None and not isinstance(entry["multi"], bool):
+        dropped.append("multi")
+    return dropped
+
+
 def _options(value: Any) -> List[Dict[str, Any]]:
     """An item's choices: the first :data:`MAX_OPTIONS` entries with a label."""
     if not isinstance(value, list):
@@ -88,6 +107,7 @@ def _options(value: Any) -> List[Dict[str, Any]]:
             "label": _text(entry.get("label")),
             "description": _text(entry.get("description")),
             "recommended": entry.get("recommended") is True,
+            **({"unreadable": ["description"]} if _wrong_type(entry.get("description")) else {}),
         }
         for entry in value
         if isinstance(entry, Mapping) and _text(entry.get("label"))
@@ -125,6 +145,9 @@ def _waiting(value: Any, owner: str) -> List[Dict[str, Any]]:
         item["options"] = _options(entry.get("options"))
         item["multi"] = entry.get("multi") is True
         item["ref_url"] = ref_url(item["ref"], item["repo"], owner)
+        dropped = _unreadable(entry, item)
+        if dropped:
+            item["unreadable"] = dropped
         items.append(item)
     return items
 
