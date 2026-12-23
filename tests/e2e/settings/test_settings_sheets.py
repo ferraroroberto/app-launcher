@@ -54,7 +54,7 @@ _SHEETS = [
 _SURFACE_NAMES = {
     "screenTimeSheet": "screen-time", "activityUsageSheet": "usage", "usageShowsSheet": "usage-shows",
     "launchDefaultsSheet": "launch-defaults", "chiefSheet": "chief",
-    "channelsSheet": "channels", "contextFilterSheet": "context-filter", "calendarsSheet": "life-os-calendars",
+    "channelsSheet": "channels", "contextFilterSheet": "context-filter", "calendarsSheet": "life-os-calendars",  # term-app-exempt: the map's surface id
     "fleetScopeSheet": "fleet-scope", "inspirationSheet": "inspiration",
     "tokensSheet": "tokens", "tunnelsSheet": "tunnels", "voiceConnectorSheet": "voice-connector",
     "foldersSheet": "folders",
