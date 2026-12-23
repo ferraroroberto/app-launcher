@@ -77,7 +77,7 @@ to subscribed phones (src/web_push), and held pushes after quiet hours"]
     TUNNELEXPIRY["tunnel_expiry.py
 switches off app tunnels whose auto-off time passed, prunes the tunnel log (src/tunnels)"]
     subgraph routers["routers/"]
-      R_MISC["misc.py — /, /healthz, /api/version, /api/request-stats, /api/system/load, /api/system/health, /api/system/restart
+      R_MISC["misc.py — /, /healthz, /api/version, /api/request-stats, /api/system/load, /api/system/health (+ /clear), /api/system/restart
 request stats: src/request_timing.py (vendored), src/request_health"]
       R_AUTH["auth.py — /api/login, /api/security/password,\n/api/auth/ticket"]
       R_CONFIG["config.py — /api/config, /api/status, /api/ports"]

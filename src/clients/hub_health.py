@@ -27,6 +27,7 @@ import time
 from typing import Any, Dict, Iterable, List, Optional
 
 from src.clients import _loopback_http, llm
+from src.monitoring import pc_alerts
 
 breadcrumbs = logging.getLogger("launcher.slowreq")
 
@@ -199,6 +200,9 @@ def parse(body: Any) -> Dict[str, Any]:
         machine = _machine(body)
         if machine is not None:
             out["machine"] = machine
+        findings = pc_alerts.parse_findings(body)
+        if findings:
+            out["findings"] = findings
         return out
     if verdict == VERDICT_UNKNOWN:
         return _unknown("hub", _text(body.get("reason")))
@@ -246,6 +250,7 @@ def read(base_url: str, now: Optional[float] = None) -> Dict[str, Any]:
         if _cached is not None and now < _cached_until:
             return dict(_cached)
     reading = _fetch(base)
+    pc_alerts.observe(reading)
     ttl = FAILED_CACHE_SECONDS if reading["verdict"] == VERDICT_UNKNOWN else OK_CACHE_SECONDS
     with _lock:
         _note_transition(reading)

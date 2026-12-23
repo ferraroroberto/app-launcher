@@ -86,7 +86,7 @@ What moves is declared in `[install.migrate]` of `.fleet.toml`. All of it is git
 | `webapp\sessions\`, `webapp\terminal_audit.log` | Terminal transcripts and the audit trail |
 | `webapp\outbox\` | Files agents sent to a session's Chat |
 | `webapp\chief-pointer.json`, `webapp\chief-answered.json`, `webapp\chief-journal-look.json`, `webapp\board-digest-read.json` | The Board's chief conversation, answers, journal and morning-digest marks |
-| `webapp\jobs-dismissed.json`, `webapp\ci-dismissed.json`, `webapp\ci-failed-seen.json`, `webapp\machine-critical-open.json`, `webapp\supervisor-open.json` | Which alerts were already seen or dismissed |
+| `webapp\jobs-dismissed.json`, `webapp\ci-dismissed.json`, `webapp\ci-failed-seen.json`, `webapp\machine-critical-open.json`, `webapp\pc-load-cleared.json`, `webapp\supervisor-open.json` | Which alerts were already seen or dismissed |
 | `webapp\owner-check-marks.json`, `webapp\life-os-skill-hashes.json`, `webapp\progress-totals.json` | Owner-check marks, Life OS fingerprints, GitHub totals |
 | `webapp\web-push-state.json` | Web push events already sent and pushes held for quiet hours (its sidecar `web-push-state.json.lock` stays behind) |
 | `webapp\tunnel_log.jsonl` | Settings › Security › Tunnels: every switch on, off and auto-off, kept 90 days (its write-time `tunnel_log.jsonl.tmp` stays behind) |

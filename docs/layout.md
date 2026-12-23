@@ -34,7 +34,7 @@ app-launcher/
 │           ├── links/         # the session ⋮ menus' Links sheet: every artifact and URL a session mentioned, grouped
 │           ├── chief-lane/    # the session ⋮ menus' Hand to chief / Release from chief and the issue question
 │           ├── background-tasks/ # the session ⋮ menus' Background tasks sheet: running and finished tasks, an output tail
-│           ├── health/        # the header's health light (launcher-light.js) and the sheet its tap opens (launcher-sheet.js)
+│           ├── health/        # the header's health light (launcher-light.js), the sheet its tap opens (launcher-sheet.js) and the PC load sheet's alerts with their Clear (pc-alerts.js)
 │           ├── progress/      # the Usage card's ⋮ menu and its History sheet: the reading of /api/progress (no DOM), the SVG charts, the sheet
 │           ├── changes/       # Show changes and Changed files: the overlay, a diff, a file's view and its token colours
 │           ├── chat/          # the session overlay's Chat pane: session-transcript.js, the entry renderer and its parts, the decision and resume cards
@@ -68,7 +68,7 @@ app-launcher/
 │   ├── session_retention.py    # daily webapp/sessions retention sweep (session_retention_days)
 │   ├── diagnostics.py          # log ring buffer + port-owner introspection
 │   ├── request_health/         # `__init__.py`: the launcher's request classes and their limits; snapshot.py: the read-only `scripts/launcher.py health` report
-│   ├── monitoring/             # the webapp's own output on disk (webapp_stderr.py), the event-loop stall dumps (stall_watch.py), the tray's forced restarts (heal_incidents.py), the evidence read around each (failure_evidence.py, network_check.py) and the likely cause it gives (failure_cause.py), the logs' last minutes as one text (log_window.py), and the facts behind the header's health light (launcher_health.py)
+│   ├── monitoring/             # the webapp's own output on disk (webapp_stderr.py), the event-loop stall dumps (stall_watch.py), the tray's forced restarts (heal_incidents.py), the evidence read around each (failure_evidence.py, network_check.py) and the likely cause it gives (failure_cause.py), the logs' last minutes as one text (log_window.py), the PC load alerts the owner cleared (pc_alerts.py), and the facts behind the header's health light (launcher_health.py)
 │   ├── static_versioning.py    # content-hash query strings for asset cache-busting
 │   ├── stylesheet_bundle.py    # the linked stylesheets concatenated into the one /static/bundle.css
 │   ├── static_bundles/         # js_bundle.py: main.js's module graph bundled at start by a pinned esbuild into /static/js-bundle/

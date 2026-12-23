@@ -409,6 +409,63 @@ def test_the_sheet_reads_each_verdict_the_hub_sends(authed_page: Page, base_url:
 
     _assert_the_dot_rides_every_tab_and_the_sheet_lists_the_port_holders(page, state)
     _assert_the_sheet_shows_each_disk_and_an_older_hub_shows_none(page, state)
+    _assert_a_clear_takes_one_alert_out_and_names_what_is_still_over(page, state)
+
+
+def _assert_a_clear_takes_one_alert_out_and_names_what_is_still_over(page: Page, state: dict) -> None:
+    """Each alert has its Clear, whose answer redraws the sheet and the dot at
+    once. A redraw between press and release must not replace the button, a
+    refused clear says so and keeps the alert, and a cleared condition still
+    over its limit reads Cleared, never OK."""
+    port = {"id": "tcpip_4231|1.000", "level": "act", "reason": "TCP ran out of ephemeral ports",
+            "fix": "Find the burst"}
+    commit = {"id": "commit_percent", "level": "watch", "reason": "Memory commit 88%", "fix": None}
+    asked: list = []
+    answers = [
+        (500, {"detail": "the clear could not be saved"}),
+        (200, {**_verdict("watch", commit["reason"]), "alerts": [commit], "still_over": []}),
+        (200, {**_verdict("ok"), "alerts": [], "still_over": [commit["reason"]]}),
+    ]
+
+    def clear_route(route) -> None:
+        asked.append(route.request.post_data_json["id"])
+        status, body = answers[len(asked) - 1]
+        if status == 200:
+            state["body"] = body
+        route.fulfill(status=status, content_type="application/json", body=json.dumps(body))
+
+    page.route(re.compile(r".*/api/system/health/clear$"), clear_route)
+    state.update(status=200, body={**_verdict("act", "TCP ran out of ephemeral ports (+1 more)"),
+                                   "alerts": [port, commit], "still_over": []})
+    _refetch_health(page)
+    reading = page.locator("#paneBoard > .home-head .cpu-reading")
+    reading.click()
+    body = page.locator("#cpuSheetBody")
+    expect(body.locator("[data-row^='alert-']")).to_have_count(2)
+    expect(body.locator("[data-row='alert-1']")).to_contain_text("Watch: Memory commit 88%")
+    expect(body.locator("[data-row='alert-0'] + p")).to_have_text("Suggested: Find the burst")
+    expect(body.locator("[data-row='alert-1'] + p")).to_be_hidden()
+    clear = body.get_by_role("button", name="Clear alert: TCP ran out")
+    clear.click()
+    expect(page.locator("#cpuSheetToast")).to_contain_text("Could not clear the alert")
+    expect(clear).to_be_enabled()
+
+    clear.evaluate("el => { window.__pressed = el; }")
+    with page.expect_response(re.compile(r".*/api/system/health$")):
+        _refetch_health(page)
+    assert clear.evaluate("el => el === window.__pressed"), "a redraw replaced the Clear button"
+    clear.click()
+    expect(body.locator("[data-row^='alert-']")).to_have_count(1)
+    expect(body.locator("[data-row='health']")).to_contain_text("Watch")
+    expect(reading).to_have_attribute("data-pc-health", "attention")
+
+    body.get_by_role("button", name="Clear alert: Memory commit").click()
+    expect(body.locator("[data-row^='alert-']")).to_have_count(0)
+    expect(body.locator("[data-row='health'] strong")).to_have_text("Cleared")
+    expect(body).to_contain_text("still over the limit: Memory commit 88%")
+    expect(reading).to_have_attribute("data-pc-health", "")
+    assert asked == [port["id"], port["id"], commit["id"]]
+    page.locator("#cpuSheetDone").click()
 
 
 def _assert_the_sheet_shows_each_disk_and_an_older_hub_shows_none(page: Page, state: dict) -> None:
