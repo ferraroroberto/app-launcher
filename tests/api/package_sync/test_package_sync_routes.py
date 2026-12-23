@@ -74,6 +74,16 @@ def test_a_run_goes_on_in_the_background_and_a_second_start_is_refused(sync_env,
     assert _wait(sync_env, back.json()["started_at"])["results"][0]["to"] == "1.0.0"
 
 
+def test_only_an_explicit_true_starts_update_all(sync_env, monkeypatch):
+    seen = []
+    monkeypatch.setattr(router_mod, "run_all", lambda items, ctx, progress, cwd: (
+        seen.append((ctx.merge_all, ctx.github_owner)), progress.finish(None)))
+    owner = sync_env.app.state.webapp_config.github_owner
+    for body in ({"merge_all": True}, {}, {"merge_all": "false"}):
+        _wait(sync_env, sync_env.post("/api/package-sync/run", json=body).json()["started_at"])
+    assert seen == [(True, owner), (False, owner), (False, owner)]
+
+
 def test_starting_a_run_is_passkey_gated_and_the_reads_are_not():
     assert terminal_guard_level("/api/package-sync/run") == "passkey"
     assert terminal_guard_level("/api/package-sync/revert/x") == "passkey"
