@@ -4,7 +4,7 @@ Three parts, kept in one stdlib-only package (with :mod:`.ref_memo`, which keeps
 the ref answers between polls) so the lite launcher can take it whole:
 
 * :func:`fetch` -- the one network call. It runs on the Projects refresh, on a
-  slow cadence and inside Sync all, never inside the ~45 s git-status poll;
+  slow cadence and inside Sync all, never inside the ~120 s git-status poll;
   every outcome lands in an in-memory ledger.
 * :func:`upstream_state` -- ahead/behind of the local default branch against
   ``origin/<default>``, read from local refs only (no network), so the poll can

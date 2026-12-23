@@ -296,7 +296,7 @@ def git_status(project_dir: Path) -> GitStatus:
     shells out to ``git`` — ``status --porcelain=v2 --branch`` for the
     current branch and dirty flag in one call, then a default-branch
     resolve. Fanned out across threads by ``/api/claude-code/git-status``
-    on a slow (~45 s) poll — the per-file detail is deliberately
+    on a slow (~120 s) poll — the per-file detail is deliberately
     dropped here so that poll stays cheap; :mod:`src.session_view.git_changes` lists
     it on demand. Non-git folders and any git failure return
     :data:`_NOT_GIT`.

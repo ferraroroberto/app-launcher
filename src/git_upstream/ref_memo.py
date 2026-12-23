@@ -1,6 +1,6 @@
 """A git answer kept until the files it was read from change.
 
-The git-status poll asks each repo the same ref questions every ~45 s (which
+The git-status poll asks each repo the same ref questions every ~120 s (which
 branch is the default, is there an ``origin``, how far is the default branch
 from ``origin/<default>``). Those answers move only when a ref, the packed-ref
 file or the config is written, so :func:`memoized` keeps one and re-spawns git

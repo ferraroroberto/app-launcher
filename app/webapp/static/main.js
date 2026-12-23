@@ -503,11 +503,13 @@ function armPolls(first) {
   }, BOARD_POLL_MS);
 }
 
-// A boot on another tab read no git status: the first open of Coding does,
-// rather than leave its flags blank until the slow poll's next tick.
+// The first open of Coding reads git status when boot did not, and so does a
+// return to it once the answer is a whole poll old, rather than leave the
+// flags blank or old until the slow poll's next tick.
 function wireGitOnOpen() {
   document.addEventListener('launcher:tab', function (ev) {
-    if (ev.detail && ev.detail.tab === 'claude' && !state.gitStatus) {
+    if (ev.detail && ev.detail.tab === 'claude' &&
+        (!state.gitStatus || Date.now() - state.gitStatusAt >= GIT_STATUS_POLL_MS)) {
       refreshGitStatus({ quiet: true });
     }
   });

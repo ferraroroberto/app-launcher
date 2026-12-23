@@ -28,6 +28,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e.fixtures.waits import flush_requests, wait_until
 
 pytestmark = pytest.mark.smoke
 
@@ -74,6 +75,18 @@ def _canned_git_status(authed_page: Page, base_url: str) -> dict:
     }
 
 
+def _assert_return_to_code_rereads(page: Page, calls: list[str]) -> None:
+    """Off Code nothing reads; the return reads at once rather than showing
+    poll-old flags until the next tick (#3309)."""
+    page.locator("#tabApps").click()
+    seen = len(calls)
+    _fake_clock.advance(page, 121_000)
+    flush_requests(page)
+    assert len(calls) == seen, "git status was read while Code was not on screen"
+    page.locator("#tabClaude").click()
+    wait_until(page, lambda: len(calls) > seen, "the return's git-status fetch")
+
+
 def test_git_status_auto_annotates_tiles_without_tap(
     authed_page: Page, base_url: str
 ) -> None:
@@ -84,14 +97,17 @@ def test_git_status_auto_annotates_tiles_without_tap(
     # first answer is an hour old and the footer must say so.
     answers = [{**canned, "age_seconds": 3600.0}]
     _fake_clock.install(authed_page)
-    authed_page.route(
-        "**/api/claude-code/git-status",
-        lambda route: route.fulfill(
+    calls: list[str] = []
+
+    def answer(route):
+        calls.append(route.request.url)
+        route.fulfill(
             status=200,
             content_type="application/json",
             body=json.dumps(answers[0]),
-        ),
-    )
+        )
+
+    authed_page.route("**/api/claude-code/git-status", answer)
     # Boot's panel fetches run concurrently (#1258): one that never answers
     # (the ports probe, held open for the whole test) must not hold back the
     # git flags, which used to wait behind every fetch ahead of them.
@@ -137,11 +153,19 @@ def test_git_status_auto_annotates_tiles_without_tap(
     expect(head).not_to_contain_text("off-main")
     expect(head).not_to_contain_text("uncommitted")
 
-    # The background scan behind that answer lands; the next poll shows it.
+    # The background scan behind that old answer lands; the one re-read
+    # shows it without waiting for the next poll.
     answers[0] = {
         "projects": [{**p, "dirty": False} for p in canned["projects"]],
         "age_seconds": 0.0,
     }
-    _fake_clock.jump_interval(authed_page, 45_000, "refreshGitStatus")
+    _fake_clock.advance(authed_page, 8_000)
     expect(footer).to_have_text("Git checked just now")
     expect(summary).to_be_hidden()
+
+    # The slow poll then keeps reading, every 120 s.
+    answers[0] = {**canned, "age_seconds": 0.0}
+    _fake_clock.jump_interval(authed_page, 120_000, "refreshGitStatus")
+    expect(summary).to_be_visible()
+
+    _assert_return_to_code_rereads(authed_page, calls)

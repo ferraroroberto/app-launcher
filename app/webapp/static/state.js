@@ -39,7 +39,12 @@ export const SYSTEM_LOAD_WARMING_MAX_RETRIES = 3;
 // Git-status refresh (not tap-only): slow on
 // purpose — one git run per project per tick, gated to the tabs that show
 // the flags (Coding tiles, Board backlog) and to a foreground page.
-export const GIT_STATUS_POLL_MS = 45000;
+export const GIT_STATUS_POLL_MS = 120000;
+// The server answers a read older than its 10 s freshness window from memory
+// and rescans behind it, so one re-read picks that scan up instead of leaving
+// it for the next poll. It stays under 10 s so it never starts a second scan.
+export const GIT_STATUS_STALE_S = 10;
+export const GIT_STATUS_REREAD_MS = 8000;
 
 export const state = {
   tab: 'claude',
