@@ -83,7 +83,7 @@ def _events(cfg):
 def armed(monkeypatch):
     """Canonical instance, live chief: the two facts a publish needs."""
     monkeypatch.setattr(instance_role, "canonical_instance", lambda *a, **k: (True, "canonical"))
-    monkeypatch.setattr(cjf, "chief_live", lambda cfg: True)
+    monkeypatch.setattr(cjf, "chief_live", lambda *a: True)
 
 
 class TestEventShape:
@@ -159,7 +159,7 @@ class TestPreconditions:
     def test_no_confirmed_chief_publishes_nothing(self, tmp_path, monkeypatch, live):
         """``None`` is an unreadable session-host: not confirmed, so not a chief."""
         monkeypatch.setattr(instance_role, "canonical_instance", lambda *a, **k: (True, "canonical"))
-        monkeypatch.setattr(cjf, "chief_live", lambda cfg: live)
+        monkeypatch.setattr(cjf, "chief_live", lambda *a: live)
         assert not os.path.exists(_fail(tmp_path).chief_inbox_dir)
 
     @pytest.mark.parametrize("value", [False, "true", 1, None])
@@ -174,13 +174,13 @@ class TestPreconditions:
 
     def test_non_canonical_instance_publishes_nothing(self, tmp_path, monkeypatch):
         monkeypatch.setattr(instance_role, "canonical_instance", lambda *a, **k: (False, "linked-worktree"))
-        monkeypatch.setattr(cjf, "chief_live", lambda cfg: pytest.fail("must not look for a chief"))
+        monkeypatch.setattr(cjf, "chief_live", lambda *a: pytest.fail("must not look for a chief"))
         assert not os.path.exists(_fail(tmp_path).chief_inbox_dir)
 
     def test_disposable_autoboot_instance_is_never_canonical(self, tmp_path, monkeypatch):
         """The real predicate, not the fake: the gate's webapp must not publish."""
         monkeypatch.setenv("LAUNCHER_SESSION_HOST_PORT", "9999")
-        monkeypatch.setattr(cjf, "chief_live", lambda cfg: True)
+        monkeypatch.setattr(cjf, "chief_live", lambda *a: True)
         assert not os.path.exists(_fail(tmp_path).chief_inbox_dir)
 
 

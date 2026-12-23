@@ -45,7 +45,7 @@ def test_the_mailbox_a_reaped_run_publishes_to_refuses_writes(isolated_jobs, mon
     # Everything a primary checkout with a live chief supplies to the reap path,
     # with the config resolving to the real mailbox.
     monkeypatch.setattr(instance_role, "canonical_instance", lambda *a, **k: (True, "canonical"))
-    monkeypatch.setattr(job_failed, "chief_live", lambda cfg: True)
+    monkeypatch.setattr(job_failed, "chief_live", lambda *a: True)
     monkeypatch.setattr(reap, "load_webapp_config", WebappConfig)
     monkeypatch.setattr(reap, "is_pid_alive", lambda *a, **k: False)
     destinations = []
