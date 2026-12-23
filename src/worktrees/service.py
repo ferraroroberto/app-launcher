@@ -56,6 +56,14 @@ class Settings:
     github_owner: str
 
 
+def _kept_text(code: int, reason: str) -> str:
+    """What the owner reads when the safe helper left the tree: its reason, never its exit code."""
+    if not reason:
+        return "Kept: the safe helper left it in place without saying why."
+    # Exit 2 refused before touching anything; anything else started and could not finish.
+    return f"Kept: {reason}" if code == 2 else f"Not fully removed: {reason}"
+
+
 def _key(path: Path) -> str:
     return os.path.normcase(os.path.abspath(str(path)))
 
@@ -75,6 +83,13 @@ class WorktreeSweep:
         self._keeps_file = keeps_file
         self._work = threading.Lock()
         self._keeps_lock = threading.Lock()
+        self._jobs_lock = threading.Lock()
+        # id -> {"outcome": removing | kept | failed, "message": str}: the removals the
+        # owner started. A settled one stays on its row until the next tap or until
+        # the row leaves the list.
+        self._jobs: Dict[str, Dict[str, str]] = {}
+        # The last removal that went, for the line under the rows once its row is gone.
+        self._last_removed: Optional[Dict[str, str]] = None
         self._state = UNREAD
         self._reason = ""
         self._scanned_at: Optional[str] = None
@@ -99,7 +114,13 @@ class WorktreeSweep:
             "scanned_at": self._scanned_at,
             "items": [{k: v for k, v in r.items() if k != "key"} for r in rows if r not in kept],
             "kept": len(kept),
+            "removals": self._removals(),
+            "last_removal": self._last_removed,
         }
+
+    def _removals(self) -> Dict[str, Dict[str, str]]:
+        with self._jobs_lock:
+            return {wid: dict(job) for wid, job in self._jobs.items()}
 
     def path_of(self, wid: str) -> Path:
         entry = self._items.get(wid)
@@ -135,6 +156,8 @@ class WorktreeSweep:
 
     def _finish(self, state: str, reason: str, items: Dict[str, Tuple[Dict[str, Any], Path]]) -> None:
         self._items = items
+        with self._jobs_lock:
+            self._jobs = {w: j for w, j in self._jobs.items() if w in items or j["outcome"] == "removing"}
         self._state, self._reason = state, reason
         self._scanned_at = datetime.now(timezone.utc).isoformat(timespec="seconds")
         self._scanned_tick = time.monotonic()
@@ -227,6 +250,45 @@ class WorktreeSweep:
 
     # ------------------------------------------------------------ remove
 
+    def start_removal(
+        self, wid: str, mark: Optional[str], settings: Settings, cards: Callable[[], Cards],
+        submit: Callable[..., Any],
+    ) -> bool:
+        """Remove ``wid`` in the background through ``submit``; ``False`` when it is already going.
+
+        The check and the mark run under one lock, so a double tap starts one job.
+        """
+        entry = self._items.get(wid)
+        if entry is None:
+            raise NotListed(wid)
+        with self._jobs_lock:
+            if self._jobs.get(wid, {}).get("outcome") == "removing":
+                return False
+            self._jobs[wid] = {"outcome": "removing", "message": "Removing…"}
+        logger.info("ℹ️ worktree sweep: removing %s in the background", entry[0]["name"])
+        submit(self._run_removal, wid, entry[0]["name"], mark, settings, cards)
+        return True
+
+    def _run_removal(
+        self, wid: str, name: str, mark: Optional[str], settings: Settings, cards: Callable[[], Cards],
+    ) -> None:
+        try:
+            self.remove(wid, mark, settings, cards)
+        except NotListed:
+            outcome = {"outcome": "failed", "message": "That worktree is no longer on the list."}
+        except Refused as exc:
+            outcome = {"outcome": "kept", "message": str(exc)}
+        except Exception as exc:  # noqa: BLE001 — a thread's failure must reach the row, not vanish
+            logger.exception("❌ worktree sweep: removing %s failed", name)
+            outcome = {"outcome": "failed", "message": f"Removal failed: {type(exc).__name__}. See the log."}
+        else:
+            with self._jobs_lock:
+                self._jobs.pop(wid, None)
+                self._last_removed = {"name": name, "message": f"Removed {name}."}
+            return
+        with self._jobs_lock:
+            self._jobs[wid] = outcome
+
     def remove(
         self, wid: str, mark: Optional[str], settings: Settings, cards: Callable[[], Cards],
     ) -> None:
@@ -249,10 +311,10 @@ class WorktreeSweep:
             held = contract.holder(path, cards())
             if held:
                 raise Refused(held)
-            code = contract.remove(path)
+            code, reason = contract.remove_reasoned(path)
             if code != 0 or path.exists():
-                logger.warning("⚠️ worktree sweep: %s not removed (exit %s)", row["name"], code)
-                raise Refused(f"Not removed: the safe helper exited {code}. See the log.")
+                logger.warning("⚠️ worktree sweep: %s not removed (exit %s): %s", row["name"], code, reason)
+                raise Refused(_kept_text(code, reason))
             self._items = {k: v for k, v in self._items.items() if k != wid}
             logger.info(
                 "✅ worktree sweep: removed %s on the owner's tap (changed files: %s)",

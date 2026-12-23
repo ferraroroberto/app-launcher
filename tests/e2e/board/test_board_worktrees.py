@@ -47,6 +47,13 @@ def test_leftover_worktrees_are_read_kept_and_removed_only_after_asking(
         served.update(items=[second], kept=1)
         route.fulfill(json=served)
 
+    removals: list = []
+
+    def start_removal(route) -> None:
+        removals.append(route.request.url.rsplit("/", 2)[-2])
+        served["removals"] = {"bbb": {"outcome": "removing", "message": "Removing…"}}
+        route.fulfill(json=served)
+
     _mock_board(page, _board_payload(with_chief=False))
     page.route(re.compile(r".*/api/board/worktrees(?:\?.*)?$"), lambda route: route.fulfill(json=served))
     page.route(re.compile(r".*/api/board/worktrees/aaa/(keep|remove)$"), decide)
@@ -86,7 +93,22 @@ def test_leftover_worktrees_are_read_kept_and_removed_only_after_asking(
     expect(card.locator(".board-worktrees-line")).to_contain_text("1 kept one is hidden")
     assert posts == [("keep", {"mark": "maaa"})]
 
+    # Remove is a background job: the row says so in place, locks its buttons, then shows the helper's reason.
+    served.update(removals={})
+    page.route(re.compile(r".*/api/board/worktrees/bbb/remove$"), start_removal)
+    row = rows.first
+    row.get_by_role("button", name="Remove").click()
+    page.locator("#confirmDialog").get_by_role("button", name="Remove worktree").click()
+    expect(row.locator(".board-worktree-removing")).to_have_text("Removing…")
+    for name in ("See changes", "Removing…"):
+        expect(row.get_by_role("button", name=name)).to_be_disabled()
+    assert removals == ["bbb"]
+    served["removals"] = {"bbb": {"outcome": "kept", "message": "Kept: 1 commit not merged anywhere"}}
+    expect(row.locator(".board-worktree-outcome")).to_have_text("Kept: 1 commit not merged anywhere", timeout=8000)
+    expect(row.get_by_role("button", name="Remove")).to_be_enabled()
+
     served.update(state="unavailable", reason="No sweep here.", items=[], kept=0)
     page.locator("#boardRefresh").click()
     expect(card.locator(".board-worktrees-count")).to_have_text("—")
     expect(card.locator(".board-worktrees-line")).to_have_text("Worktrees unavailable. No sweep here.")
+

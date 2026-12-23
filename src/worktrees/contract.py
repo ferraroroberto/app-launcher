@@ -8,8 +8,11 @@ fleet-config is its own outcome, :class:`SweepUnavailable`, never an empty list.
 
 from __future__ import annotations
 
+import contextlib
+import io
 import logging
 import os
+import re
 from pathlib import Path
 from types import ModuleType
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -30,6 +33,26 @@ _NEEDED = {
     "worktree_claim.py": ("remove_worktree",),
     "chief_managed.py": ("read_marks",),
 }
+
+
+_REFUSING = re.compile(r"^REFUSING:\s*", re.IGNORECASE)
+_MAX_REASON = 240
+
+
+def plain_reason(output: str) -> str:
+    """The safe helper's own words for a refusal, trimmed for a toast; ``""`` when it said none.
+
+    A refusal is a ``REFUSING: <path> -- <why>. Nothing was touched.`` line. Anything else
+    (a survivor's holder note) is read from its last non-comment line.
+    """
+    lines = [ln.strip() for ln in output.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
+    refusals = [ln for ln in lines if _REFUSING.match(ln)]
+    text = _REFUSING.sub("", refusals[0]) if refusals else (lines[-1] if lines else "")
+    if " -- " in text:
+        text = text.split(" -- ", 1)[1]
+    text = re.sub(r"\s*\(fleet-config#\d+\)", "", text)
+    text = re.sub(r"\s*Nothing was touched\.?", "", text).strip()
+    return text if len(text) <= _MAX_REASON else text[: _MAX_REASON - 1].rstrip() + "…"
 
 
 class SweepUnavailable(Exception):
@@ -123,6 +146,18 @@ class SweepContract:
     def remove(self, path: Path) -> int:
         """fleet-config's safe teardown; 0 only when the tree went."""
         return int(self._claim.remove_worktree(Path(path)))
+
+    def remove_reasoned(self, path: Path) -> Tuple[int, str]:
+        """:meth:`remove` plus the helper's own reason, read from what it prints.
+
+        The helper reports a refusal on stdout/stderr and returns only a code, so both
+        are captured while it runs. The swap is process-wide; a removal runs alone on the
+        sweep pool and the helper prints nothing else.
+        """
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            code = int(self._claim.remove_worktree(Path(path)))
+        return code, plain_reason(err.getvalue() + "\n" + out.getvalue())
 
     def removable(self, name: str) -> bool:
         """The safe helper's own name rule, ``<repo>-wt-<anything>``."""

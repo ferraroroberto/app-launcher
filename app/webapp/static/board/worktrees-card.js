@@ -16,8 +16,11 @@ import { openChanges } from '../changes/changes-overlay.js';
 import { chip } from '../glance.js';
 import { el } from '../dom-utils.js';
 import { plural, shortDate } from '../shared/format.js';
+import { startPoll } from '../_vendored/poll/poll.js';
 
 const POLL_MS = 15 * 1000;
+// A removal ends in seconds; this keeps its "Removing…" current while one runs.
+const JOB_POLL_MS = 2000;
 
 // The last list read; null before the first.
 let section = null;
@@ -29,6 +32,16 @@ let wired = false;
 // Rows with a Keep or Remove still on its way.
 const busy = new Set();
 let drawn = '';
+let follow = null;
+
+// The removal job the server runs for a row: `removing`, or how it ended (`kept`, `failed`).
+function job(item) {
+  return (section && section.removals && section.removals[item.id]) || null;
+}
+
+function removing() {
+  return !!section && Object.values(section.removals || {}).some(function (j) { return j.outcome === 'removing'; });
+}
 
 function day(iso) {
   const d = iso ? new Date(iso) : null;
@@ -90,7 +103,9 @@ async function decide(item, action, failure, done) {
     });
     edits += 1;
     section = res;
-    toast(done, 'good', { icon: 'circle-check' });
+    // A Remove only starts a job; its outcome is announced when the list reports it.
+    if (done) toast(done, 'good', { icon: 'circle-check' });
+    else if (follow) follow.kick();
   } catch (exc) {
     apiFailToast(failure, exc);
     readAt = 0;   // the row may have changed: the next read fetches it again
@@ -104,7 +119,7 @@ async function confirmRemove(item) {
   const ok = await confirmDialog({
     title: 'Remove ' + label(item) + '?', message: lossText(item), action: 'Remove worktree', tone: 'danger',
   });
-  if (ok) decide(item, 'remove', 'Couldn’t remove', 'Worktree removed');
+  if (ok) decide(item, 'remove', 'Couldn’t start the removal', null);
 }
 
 function button(cls, text, onTap) {
@@ -120,10 +135,18 @@ function row(item) {
   const head = el('div', 'board-worktree-head');
   head.appendChild(el('span', 'board-worktree-title', label(item)));
   if (item.state === 'unknown') head.appendChild(chip('Unknown', 'attention', 'board-worktree-unknown'));
+  const running = job(item) && job(item).outcome === 'removing';
+  if (running) head.appendChild(chip('Removing…', 'accent', 'board-worktree-removing'));
   li.appendChild(head);
   li.appendChild(el('p', 'board-worktree-holds', holds(item)));
   li.appendChild(el('p', 'board-worktree-why muted small', why(item)));
   if (item.why) li.appendChild(el('p', 'board-worktree-why muted small', item.why));
+  const ended = job(item);
+  if (ended && ended.outcome !== 'removing') {
+    const outcome = el('p', 'board-worktree-outcome small', ended.message);
+    outcome.setAttribute('role', 'status');
+    li.appendChild(outcome);
+  }
 
   const actions = el('div', 'board-worktree-actions');
   if (item.can_view) {
@@ -142,11 +165,11 @@ function row(item) {
     actions.appendChild(keep);
   }
   if (item.can_remove) {
-    const remove = button('button-tint danger', 'Remove', function () { confirmRemove(item); });
+    const remove = button('button-tint danger', running ? 'Removing…' : 'Remove', function () { confirmRemove(item); });
     remove.dataset.track = 'board.worktree-remove';
     actions.appendChild(remove);
   }
-  if (busy.has(item.id)) {
+  if (busy.has(item.id) || running) {
     actions.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
   }
   li.appendChild(actions);
@@ -160,8 +183,9 @@ function footText() {
   if (section.state === 'unread') return 'Not checked yet.';
   const kept = section.kept
     ? plural(section.kept, 'kept one is', 'kept ones are') + ' hidden until it changes.' : '';
-  if (!section.items.length) return ('Nothing left to decide. ' + kept).trim();
-  return kept;
+  const last = section.last_removal ? section.last_removal.message + ' ' : '';
+  if (!section.items.length) return (last + 'Nothing left to decide. ' + kept).trim();
+  return (last + kept).trim();
 }
 
 function paint() {
@@ -169,7 +193,7 @@ function paint() {
   if (!root) return;
   root.hidden = !section || section.state === 'off';
   if (root.hidden) return;
-  const signature = JSON.stringify([section.state, section.reason, section.items, section.kept, Array.from(busy)]);
+  const signature = JSON.stringify([section.state, section.reason, section.items, section.kept, section.removals, section.last_removal, Array.from(busy)]);
   if (signature === drawn) return;
   drawn = signature;
   const ok = section.state === 'ok';
@@ -197,8 +221,22 @@ async function read(refresh) {
     inFlight = false;
   }
   if (issued !== edits) return;
+  announce(section, next);
   section = next;
   paint();
+  if (follow && removing()) follow.kick();
+}
+
+// Say once what a removal that was running has come to.
+function announce(before, after) {
+  if (!before || !before.removals) return;
+  Object.keys(before.removals).forEach(function (id) {
+    if (before.removals[id].outcome !== 'removing') return;
+    const now = after.removals && after.removals[id];
+    if (now && now.outcome === 'removing') return;
+    if (now) toast(now.message, 'error');
+    else toast(after.last_removal ? after.last_removal.message : 'Worktree removed', 'good', { icon: 'circle-check' });
+  });
 }
 
 // Called after each Board read; the first call also hears the Board's ↻.
@@ -207,6 +245,7 @@ export function pollWorktrees() {
     wired = true;
     const refresh = document.getElementById('boardRefresh');
     if (refresh) refresh.addEventListener('click', function () { read(true); });
+    follow = startPoll(function () { return read(false); }, JOB_POLL_MS, { activeWhile: removing });
   }
   if (inFlight || Date.now() - readAt < POLL_MS) return;
   read(false);
