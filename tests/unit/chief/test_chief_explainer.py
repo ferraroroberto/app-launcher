@@ -9,8 +9,8 @@ from pathlib import Path
 import pytest
 
 from app.webapp import chief_doorbell, chief_explainer, chief_fallback
-from app.webapp.routers import board_chief
-from src.board import transcript
+from app.webapp.routers.board import board_chief
+from src.board.live import transcript
 from src.chief import fleet_constants
 from src.chief import pointer as chief_pointer
 from src.webapp_config import WebappConfig

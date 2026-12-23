@@ -29,7 +29,7 @@ def _mounted_routers() -> set[str]:
     two ``jobs_*`` route modules)."""
     server = (REPO_ROOT / "app" / "webapp" / "server.py").read_text(encoding="utf-8")
     mounted = set(re.findall(r"app\.include_router\((\w+)\.router\)", server))
-    for path in sorted(ROUTERS_DIR.glob("*.py")):
+    for path in sorted(ROUTERS_DIR.rglob("*.py")):
         mounted |= set(
             re.findall(
                 r"router\.include_router\((\w+)\.router\)",
@@ -43,7 +43,7 @@ def test_every_mounted_router_is_named_in_the_architecture_diagram():
     diagram = DIAGRAM.read_text(encoding="utf-8")
     missing = sorted(
         name for name in _mounted_routers()
-        if (f"{name}/" if (ROUTERS_DIR / name).is_dir() else f"{name}.py") not in diagram
+        if (f"{name}/" if any(p.is_dir() for p in ROUTERS_DIR.rglob(name)) else f"{name}.py") not in diagram
     )
     assert missing == [], (
         "docs/architecture.mmd has drifted from the mounted routers — add "

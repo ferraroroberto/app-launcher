@@ -29,7 +29,7 @@ def _new(relay, **body):
 @pytest.fixture
 def new_host(stop_host, monkeypatch):  # noqa: F811
     """``stop_host`` whose spawn hands out ``new-1``, ``new-2``, ..."""
-    from app.webapp.routers import life_os_relay, life_os_spawn
+    from app.webapp.routers.life_os import life_os_relay, life_os_spawn
     ids = iter(f"new-{n}" for n in range(1, 9))
 
     def fake_spawn(project_dir, name, flags, port, kind, agent, rows=40, cols=120,
@@ -106,7 +106,7 @@ class TestReadyWait:
     @staticmethod
     def _scripted(monkeypatch, replies):
         """Make ``_turn_facts`` answer ``replies`` in turn (the last one repeats)."""
-        from app.webapp.routers import life_os_relay
+        from app.webapp.routers.life_os import life_os_relay
         calls = []
 
         async def facts(caller):
@@ -117,7 +117,7 @@ class TestReadyWait:
         return calls
 
     def test_returns_only_after_the_session_reports_idle(self, new_host, monkeypatch):
-        from app.webapp.routers import life_os_relay
+        from app.webapp.routers.life_os import life_os_relay
         monkeypatch.setattr(life_os_relay, "NEW_READY_WAIT_SECONDS", 5.0)
         turned = {"new-1": {"status": "idle-finished", "last_turn_at": time.time() + 30}}
         calls = self._scripted(monkeypatch, [{}, {"new-1": {"status": "working", "last_turn_at": None}},

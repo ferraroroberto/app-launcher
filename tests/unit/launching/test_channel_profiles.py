@@ -174,7 +174,7 @@ def channels(_bypass_gate, life_os_client, tmp_path, monkeypatch):
         {"id": "school", "label": "School", "skill": "journal-daily",
          "state_dir": school},
     ])
-    from app.webapp.routers import life_os_channels, life_os_spawn
+    from app.webapp.routers.life_os import life_os_channels, life_os_spawn
     spawned: list = []
 
     def fake_spawn(project_dir, name, flags, port, kind, agent,
@@ -274,7 +274,7 @@ class TestChannelRoutes:
         ]
 
     def test_host_unreachable_is_not_read_as_nothing_running(self, channels):
-        from app.webapp.routers import life_os_channels
+        from app.webapp.routers.life_os import life_os_channels
         err = life_os_channels.session_client.SessionHostError
         life_os_channels.session_client.list_sessions.side_effect = err("down")
         resp = channels.client.post("/api/life-os/channels/health/launch", json={})
@@ -303,7 +303,7 @@ class TestChannelRoutes:
         assert "tg-health" not in json.dumps(body)
 
     def test_list_marks_running_unknown_when_host_is_down(self, channels):
-        from app.webapp.routers import life_os_channels
+        from app.webapp.routers.life_os import life_os_channels
         err = life_os_channels.session_client.SessionHostError
         life_os_channels.session_client.list_sessions.side_effect = err("down")
         rows = channels.client.get("/api/life-os/channels").json()["profiles"]
@@ -318,7 +318,7 @@ class TestChannelRestart:
     def host(self, channels, monkeypatch):
         """The fake host's stop/get on ``channels.live``, one running session
         on ``health``, and every call recorded in order."""
-        from app.webapp.routers import life_os_channels, life_os_spawn
+        from app.webapp.routers.life_os import life_os_channels, life_os_spawn
         client_mod = life_os_channels.session_client
         monkeypatch.setattr(life_os_channels, "_launch_locks", {})
         monkeypatch.setattr(life_os_channels, "RESTART_QUIT_WAIT_SECONDS", 0.2)
@@ -380,7 +380,7 @@ class TestChannelRestart:
         assert kinds.count("spawn") == 1 and kinds[-1] == "spawn"
         (spawn,) = host.channels.spawned
         assert spawn.label == "telegram:health"
-        from app.webapp.routers import life_os_channels
+        from app.webapp.routers.life_os import life_os_channels
         (call,) = [c for c in life_os_channels.audit.audit_event.call_args_list
                    if c.args[:1] == ("channel_restart",)]
         assert call.kwargs["old_session"] == "old-1"
@@ -426,7 +426,7 @@ class TestChannelRestart:
         assert [e[1] for e in host.events if e[0] == "stop"] == ["quit", "kill"]
 
     def test_host_unreachable_at_the_check_is_a_503_and_nothing_stops(self, host):
-        from app.webapp.routers import life_os_channels
+        from app.webapp.routers.life_os import life_os_channels
         err = life_os_channels.session_client.SessionHostError
         life_os_channels.session_client.list_sessions.side_effect = err("down")
         resp = self._restart(host)
@@ -435,7 +435,7 @@ class TestChannelRestart:
         assert host.channels.spawned == []
 
     def test_host_lost_while_polling_is_a_502_and_nothing_starts(self, host):
-        from app.webapp.routers import life_os_channels
+        from app.webapp.routers.life_os import life_os_channels
         host.dies_on = set()
         host.get_error = life_os_channels.session_client.SessionHostError(
             "session-host unreachable", status=503
@@ -485,7 +485,7 @@ class TestChannelRestart:
         import httpx
 
         waited = threading.Event()
-        from app.webapp.routers import life_os_channels
+        from app.webapp.routers.life_os import life_os_channels
         fake_stop = life_os_channels.session_client.stop.side_effect
 
         def slow_stop(port, sid, mode="quit"):
@@ -579,7 +579,7 @@ class TestRestartDue:
         assert due.rows()["health"]["restart_due"] is None
 
     def test_host_down_is_unknown(self, due):
-        from app.webapp.routers import life_os_channels
+        from app.webapp.routers.life_os import life_os_channels
         err = life_os_channels.session_client.SessionHostError
         life_os_channels.session_client.list_sessions.side_effect = err("down")
         assert all(p["restart_due"] is None for p in due.rows().values())
@@ -674,7 +674,7 @@ class TestSetupChecks:
     ):
         treat_testclient_as_pc(monkeypatch)
         client, app, _ = life_os_client
-        from app.webapp.routers import life_os_channels
+        from app.webapp.routers.life_os import life_os_channels
         life_os_channels.session_client.list_sessions.side_effect = lambda port: []
         state = _state_dir(tmp_path, "tg-secret-dir")
         (tmp_path / "tg-secret-dir" / ".env").write_text(
@@ -880,7 +880,7 @@ class TestProfileEdit:
         assert labels == ["A", "B"]
 
     def test_the_audit_line_names_keys_and_never_values(self, edit):
-        from app.webapp.routers import life_os_channels
+        from app.webapp.routers.life_os import life_os_channels
         resp = edit.patch("health", {"label": "Secret-ish Label", "relay": True})
         assert resp.status_code == 200, resp.text
         (call,) = [c for c in life_os_channels.audit.audit_event.call_args_list
@@ -965,7 +965,7 @@ class TestRestartNeeded:
         assert run.row()["restart_needed"] is None
 
     def test_host_down_is_unknown(self, run):
-        from app.webapp.routers import life_os_channels
+        from app.webapp.routers.life_os import life_os_channels
         err = life_os_channels.session_client.SessionHostError
         life_os_channels.session_client.list_sessions.side_effect = err("down")
         assert run.row()["restart_needed"] is None

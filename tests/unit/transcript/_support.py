@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List
 
-from src.session_view import transcript as st
+from src.session_view.reading import transcript as st
 
 # ------------------------------------------------------------ fixtures
 

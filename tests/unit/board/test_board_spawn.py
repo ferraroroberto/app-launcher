@@ -17,7 +17,7 @@ import asyncio
 import pytest
 from fastapi import HTTPException
 
-from app.webapp.routers import board_spawn
+from app.webapp.routers.board import board_spawn
 from tests._pc_trust import treat_testclient_as_pc
 
 

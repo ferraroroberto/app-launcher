@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.session_view import resume_picker
+from src.session_view.screen import resume_picker
 from tests._pc_trust import treat_testclient_as_pc
 
 CONVERSATION = "11111111-2222-3333-4444-555555555555"
@@ -38,7 +38,7 @@ def project(webapp_client, monkeypatch):
 
 @pytest.fixture
 def spawn_args(monkeypatch):
-    from app.webapp.routers import apps as apps_router
+    from app.webapp.routers.machine import apps as apps_router
 
     captured: dict = {}
 
@@ -91,7 +91,7 @@ def test_a_resume_id_no_longer_listed_is_409(project, spawn_args):
     ({"agent": "codex", "resume_id": CONVERSATION}, 400),
 ])
 def test_a_bad_resume_id_is_400(project, spawn_args, monkeypatch, body, status):
-    from app.webapp.routers import apps as apps_router
+    from app.webapp.routers.machine import apps as apps_router
     monkeypatch.setattr(apps_router.agents, "is_installed", lambda _: True)
     client, _ = project
     assert client.post("/api/apps/live-proj/launch", json=body).status_code == status
@@ -99,7 +99,7 @@ def test_a_bad_resume_id_is_400(project, spawn_args, monkeypatch, body, status):
 
 
 def test_open_if_running_answers_with_the_open_session(webapp_client, monkeypatch, _from_this_pc):
-    from app.webapp.routers import life_os_conversations as conv
+    from app.webapp.routers.life_os import life_os_conversations as conv
 
     seen = {}
 

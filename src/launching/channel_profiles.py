@@ -21,7 +21,7 @@ session-host change is involved.
 
 **Relay, opt-in per profile.** A profile with ``"relay": true`` lets its
 bot find, resume and steer the skill's *other* conversations through the
-launcher's relay routes (:mod:`app.webapp.routers.life_os_relay`) and read the
+launcher's relay routes (:mod:`app.webapp.routers.life_os.life_os_relay`) and read the
 reply back, while the bot stays the only Telegram reader. Its settings file then
 also carries a fresh random relay token (the routes map the token to this
 profile: identity never comes from a caller-supplied skill name), the relay's

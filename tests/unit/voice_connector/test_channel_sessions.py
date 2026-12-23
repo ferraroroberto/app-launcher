@@ -7,10 +7,10 @@ from __future__ import annotations
 
 import pytest
 
-from src.voice_connector import prompt_answers, sessions, steering
 from src.voice_connector.answers import VoiceToolError
-from src.voice_connector.guards import tag_line
-from src.voice_connector.switches import VENDOR_LABELS
+from src.voice_connector.guard.guards import tag_line
+from src.voice_connector.standing.switches import VENDOR_LABELS
+from src.voice_connector.tooling import prompt_answers, sessions, steering
 from tests._voice_launcher import CHIEF_SID, LANE_SID, TWIN_SID, FakeLauncher, card, row
 
 PROMPT = {"available": True, "showing": True, "recognised": True, "answerable": True, "reason": None,

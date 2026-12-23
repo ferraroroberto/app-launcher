@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from src.board import active_issue_claims
+from src.board.live import active_issue_claims
 from src.subprocess_flags import NO_WINDOW
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]

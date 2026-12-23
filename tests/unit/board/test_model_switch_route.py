@@ -38,7 +38,7 @@ def switch_client(picker_client, monkeypatch, tmp_path):
     terminal that answers ``/model`` with ``state["picker"]``. A pick there
     shows the "Switch model?" dialog when ``state["history"]`` (a
     conversation the switch must re-read) and applies at once otherwise."""
-    from app.webapp.routers import session_model_switch as router
+    from app.webapp.routers.sessions import session_model_switch as router
 
     client, session, _show, typed = picker_client
     _HELD.clear()
@@ -101,8 +101,8 @@ def _post(client, model: Any = "opus", key: Any = _KEY):
 
 def _switch(client, model: Any = "opus") -> Dict[str, Any]:
     """Post a switch, run the worker it started, and say how its job ended."""
-    from app.webapp.routers import session_model_switch as router
-    from src.board import answer_jobs
+    from app.webapp.routers.sessions import session_model_switch as router
+    from src.board.cards import answer_jobs
 
     r = _post(client, model)
     assert r.status_code == 200, r.text
@@ -315,7 +315,7 @@ def test_nothing_is_typed_while_claude_is_mid_turn(switch_client):
 def test_the_switch_is_accepted_before_anything_is_typed(switch_client):
     """The reply is the stored job, at once: the worker has not typed a key and
     the session still shows the model it had."""
-    from src.board import answer_jobs
+    from src.board.cards import answer_jobs
 
     client, _, _, typed, _ = switch_client
     r = _post(client)
@@ -329,7 +329,7 @@ def test_the_switch_is_accepted_before_anything_is_typed(switch_client):
 
 def test_a_resubmitted_key_types_the_switch_once(switch_client):
     """Both requests may start a worker, but a job is claimed once."""
-    from app.webapp.routers import session_model_switch as router
+    from app.webapp.routers.sessions import session_model_switch as router
 
     client, _, _, typed, _ = switch_client
     assert _post(client).status_code == 200
@@ -349,7 +349,7 @@ def test_a_session_already_switching_refuses_another_switch(switch_client):
 
 @pytest.mark.parametrize("key", [None, "short", "has spaces in it", 7])
 def test_a_switch_without_a_usable_key_is_refused_and_stores_nothing(switch_client, key):
-    from src.board import answer_jobs
+    from src.board.cards import answer_jobs
 
     client, _, _, typed, _ = switch_client
     r = _post(client, key=key)
@@ -359,7 +359,7 @@ def test_a_switch_without_a_usable_key_is_refused_and_stores_nothing(switch_clie
 
 def test_every_refusal_stores_no_job(switch_client):
     """409s and 400s answer before the job is stored, so nothing is waiting."""
-    from src.board import answer_jobs
+    from src.board.cards import answer_jobs
 
     client, session, paint, typed, state = switch_client
     paint(DIALOG)
@@ -376,7 +376,7 @@ def test_every_refusal_stores_no_job(switch_client):
 
 
 def test_a_switch_the_agent_never_reports_ends_unconfirmed_with_its_reason_on_the_row(switch_client):
-    from src.board import answer_jobs
+    from src.board.cards import answer_jobs
 
     client, _, _, _, state = switch_client
     state["applies"] = False
@@ -390,7 +390,7 @@ def test_a_switch_the_agent_never_reports_ends_unconfirmed_with_its_reason_on_th
 
 
 def test_a_landed_switch_leaves_the_row_with_the_new_model(switch_client):
-    from src.board import answer_jobs
+    from src.board.cards import answer_jobs
     from src.session_model import _SWITCHED
 
     client, _, _, _, _ = switch_client
@@ -402,7 +402,7 @@ def test_a_landed_switch_leaves_the_row_with_the_new_model(switch_client):
 
 
 def test_a_switch_that_reached_no_key_fails_and_one_cut_part_way_is_unconfirmed(switch_client, monkeypatch):
-    from app.webapp.routers import session_model_switch as router
+    from app.webapp.routers.sessions import session_model_switch as router
 
     client, _, _, _, _ = switch_client
     for sent, state_name in ((0, "failed"), (1, "unconfirmed")):
@@ -414,7 +414,7 @@ def test_a_switch_that_reached_no_key_fails_and_one_cut_part_way_is_unconfirmed(
         assert _post(client, key=f"switch-key-{sent}00000").status_code == 200
         for args in list(_HELD):
             asyncio.run(router._run_model_switch(*args))
-        from src.board import answer_jobs
+        from src.board.cards import answer_jobs
         job = answer_jobs.get(f"switch-key-{sent}00000")
         assert job["state"] == state_name, job
         assert ("nothing reached" if sent == 0 else "partly sent") in job["reason"]

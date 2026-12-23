@@ -15,7 +15,7 @@ class TestIssueStart:
 
     @pytest.fixture
     def _spawn(self, webapp_client, monkeypatch):
-        from app.webapp.routers import board as board_router
+        from app.webapp.routers.board import board as board_router
         captured: dict = {}
 
         def fake_spawn(project_dir, name, flags, port, kind, agent, rows, cols,
@@ -51,7 +51,8 @@ class TestIssueStart:
         self, webapp_client, _bypass_gate, _spawn, monkeypatch, headers, expected
     ):
         """A chief dispatch (a script, a chief alive) opens a lane; a page's tap is yours."""
-        from app.webapp.routers import _helpers, board_chief
+        from app.webapp.routers import _helpers
+        from app.webapp.routers.board import board_chief
 
         async def chief_alive(*args):
             return True
@@ -128,7 +129,7 @@ class TestIssueStart:
         """#845: an exact Codex model carries shared flags and the same
         server-built ``/issue-*`` positional prompt appended (Codex takes
         ``codex [OPTIONS] [PROMPT]`` like claude)."""
-        from app.webapp.routers import board_spawn
+        from app.webapp.routers.board import board_spawn
         monkeypatch.setattr(
             board_spawn.agents, "is_installed", lambda a: a == "codex"
         )
@@ -148,7 +149,7 @@ class TestIssueStart:
     def test_gpt56_without_codex_installed_400s(
         self, webapp_client, _bypass_gate, _spawn, monkeypatch
     ):
-        from app.webapp.routers import board_spawn
+        from app.webapp.routers.board import board_spawn
         monkeypatch.setattr(
             board_spawn.agents, "is_installed", lambda a: False
         )
@@ -223,7 +224,7 @@ class TestIssueStart:
         self, webapp_client, _bypass_gate, _spawn, monkeypatch
     ):
         """Codex exposes no verified spawn-time session-name interface."""
-        from app.webapp.routers import board_spawn
+        from app.webapp.routers.board import board_spawn
 
         monkeypatch.setattr(
             board_spawn.agents, "is_installed", lambda agent: agent == "codex"
@@ -329,7 +330,7 @@ class TestIssueStartEffort:
     def test_codex_effort_rides_the_reasoning_config(
         self, webapp_client, _bypass_gate, _spawn, monkeypatch
     ):
-        from app.webapp.routers import board_spawn
+        from app.webapp.routers.board import board_spawn
         monkeypatch.setattr(board_spawn.agents, "is_installed", lambda a: True)
         client, _, overrides = webapp_client
         resp = self._start(client, overrides, model="codex:gpt-5.6-sol", effort="ultra")
@@ -345,7 +346,7 @@ class TestIssueStartBrief:
 
     @pytest.fixture(autouse=True)
     def _briefs_dir(self, tmp_path, monkeypatch):
-        from src.chief import dispatch_brief
+        from src.chief.lanes import dispatch_brief
         d = tmp_path / "briefs"
         monkeypatch.setattr(dispatch_brief, "BRIEFS_DIR", d)
         return d
@@ -405,7 +406,7 @@ class TestIssueStartBrief:
     def test_failed_spawn_discards_its_brief(
         self, webapp_client, _bypass_gate, monkeypatch, _briefs_dir
     ):
-        from app.webapp.routers import board as board_router
+        from app.webapp.routers.board import board as board_router
 
         def boom(*a, **k):
             raise OSError("no such executable")
@@ -419,7 +420,7 @@ class TestIssueStartBrief:
     def test_audit_records_size_never_content(
         self, webapp_client, _bypass_gate, _spawn
     ):
-        from app.webapp.routers import board as board_router
+        from app.webapp.routers.board import board as board_router
         client, _, overrides = webapp_client
         brief = "SECRET-SCOPE-MARKER only #42"
         assert self._start(client, overrides, brief=brief).status_code == 200
@@ -441,7 +442,7 @@ class TestChiefManagedMarking:
 
     @pytest.fixture
     def _spawn(self, webapp_client, monkeypatch):
-        from app.webapp.routers import board as board_router
+        from app.webapp.routers.board import board as board_router
         captured: dict = {}
 
         def fake_spawn(project_dir, name, flags, port, kind, agent, rows, cols,
@@ -468,7 +469,7 @@ class TestChiefManagedMarking:
 
     @pytest.fixture
     def _fake_run(self, monkeypatch):
-        from app.webapp.routers import board_chief
+        from app.webapp.routers.board import board_chief
         calls: list = []
 
         def fake_run(cmd, **kwargs):
@@ -544,7 +545,7 @@ class TestChiefManagedMarking:
         """Mirrors `test_rename_failure_does_not_fail_the_launch` -- a
         subprocess error while marking is best-effort, never fatal to the
         dispatch (matches `chief_ops.py cmd_dispatch`'s own try/except)."""
-        from app.webapp.routers import board_chief
+        from app.webapp.routers.board import board_chief
 
         def raising_run(cmd, **kwargs):
             raise OSError("boom")
@@ -631,7 +632,7 @@ class TestGrokAutoSwitch:
     def _grok(self, webapp_client, monkeypatch, tmp_path):
         import time
 
-        from app.webapp.routers import board as board_router
+        from app.webapp.routers.board import board as board_router
         client, _, overrides = webapp_client
         project = overrides["tmp_projects_dir"] / "myrepo"
         project.mkdir()
@@ -709,8 +710,8 @@ class TestAntigravityDispatch:
 
     @pytest.fixture
     def _agy(self, webapp_client, monkeypatch):
-        from app.webapp.routers import board as board_router
-        from app.webapp.routers import board_spawn
+        from app.webapp.routers.board import board as board_router
+        from app.webapp.routers.board import board_spawn
         client, _, overrides = webapp_client
         (overrides["tmp_projects_dir"] / "myrepo").mkdir()
         monkeypatch.setattr(board_spawn.agents, "is_installed", lambda a: True)
@@ -744,7 +745,7 @@ class TestAntigravityDispatch:
         import threading
         import time
 
-        from app.webapp.routers import board_spawn
+        from app.webapp.routers.board import board_spawn
 
         for name, value in {
             "DISPATCH_SETTLE_S": 0.0, "DISPATCH_POLL_S": 0.01, "PTY_QUIESCENT_STABLE_S": 0.05,
@@ -801,7 +802,7 @@ class TestAntigravityDispatch:
     def test_a_line_dropped_twice_fails_the_dispatch_and_stops_the_lane(
         self, _bypass_gate, _spawn, _agy, _pty
     ):
-        from app.webapp.routers import board_spawn
+        from app.webapp.routers.board import board_spawn
 
         _pty.drop_first = 2
         resp = self._start(_agy)

@@ -9,7 +9,7 @@ from tests.api.board.test_drawer_issue_start import TestIssueStart
 
 @pytest.fixture(autouse=True)
 def _briefs_dir(tmp_path, monkeypatch):
-    from src.chief import dispatch_brief
+    from src.chief.lanes import dispatch_brief
     d = tmp_path / "briefs"
     monkeypatch.setattr(dispatch_brief, "BRIEFS_DIR", d)
     return d

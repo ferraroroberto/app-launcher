@@ -178,7 +178,7 @@ class TestTargetedResume:
     """Resume one exact conversation — ``--resume <sid>``, not the picker."""
 
     def _spawn_capture(self, monkeypatch):
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
         captured = {}
 
         def fake_spawn(project_dir, name, flags, port, kind, agent,
@@ -244,7 +244,7 @@ class TestTargetedResume:
         """The id reaches a command line, so it is validated by construction
         rather than sanitised — a near-miss is refused, not repaired."""
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         def boom(*a, **k):  # pragma: no cover - must not run
             raise AssertionError("a malformed sid must never reach the spawn")
@@ -293,7 +293,7 @@ class TestTargetedResume:
         self, life_os_client, monkeypatch
     ):
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         def boom(*a, **k):  # pragma: no cover - must not run
             raise AssertionError("cross-provider resume must not spawn")
@@ -430,7 +430,7 @@ class TestConversationTranscript:
     def test_oversized_capture_reports_truncation(
         self, life_os_client, _loopback, monkeypatch
     ):
-        from app.webapp.routers import life_os_files
+        from app.webapp.routers.life_os import life_os_files
         monkeypatch.setattr(life_os_files, "_MAX_TRANSCRIPT_BYTES", 120)
         client, _, overrides = life_os_client
         life_os = overrides["life_os_dir"]

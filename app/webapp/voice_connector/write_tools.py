@@ -2,16 +2,16 @@
 
 Every write passes the same gate, in this order, before its body runs:
 
-1. the armed window (:mod:`src.voice_connector.armed`): outside it the tool
+1. the armed window (:mod:`src.voice_connector.guard.armed`): outside it the tool
    answers "not armed" and calls no launcher route;
-2. the rate limit (:class:`src.voice_connector.guards.RateLimit`);
+2. the rate limit (:class:`src.voice_connector.guard.guards.RateLimit`);
 3. the tool's own refusals (secret or destructive text), then its one launcher
    write. ``stop_session``, a ``yolo`` dispatch and the four answer tools
    only hold the action; a second call, ``confirm_action``, carries it out.
    An app domain's write (:mod:`.domain_tools`) is held the same way, and
-   so are ``remember`` and ``forget`` (:mod:`src.voice_connector.memory`).
+   so are ``remember`` and ``forget`` (:mod:`src.voice_connector.standing.memory`).
    ``confirm_all`` carries out every held routine owner-check answer at
-   once while batching is on (:mod:`src.voice_connector.batching`).
+   once while batching is on (:mod:`src.voice_connector.guard.batching`).
 
 ``turn_off_batching`` is the one write outside the gate: it only takes power
 away, so the owner can always reach it, armed or not.
@@ -20,7 +20,7 @@ Each call is one line in the call log with its action, verdict, arguments and
 answer. A ``send_message`` answers as soon as its delivery is known and never
 waits for the session's reply: ``wait_for_reply`` brings it. The whole call,
 the launcher's wait for a booting session included, stays inside
-:data:`~src.voice_connector.config.CALL_BUDGET_S`.
+:data:`~src.voice_connector.standing.config.CALL_BUDGET_S`.
 """
 
 from __future__ import annotations
@@ -37,24 +37,23 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
-from src.voice_connector import (
-    armed,
-    batching,
+from src.voice_connector.answers import VoiceToolError
+from src.voice_connector.guard import armed, batching
+from src.voice_connector.guard.call_log import CallLog
+from src.voice_connector.guard.guards import SLOW_DOWN, RateLimit, ReadBack, Refused
+from src.voice_connector.launcher import Fetch, Post
+from src.voice_connector.standing import memory
+from src.voice_connector.standing.config import CALL_BUDGET_S
+from src.voice_connector.tooling import (
     board_writes,
     chief_answers,
     domains,
-    memory,
     prompt_answers,
     reading,
     starting,
     steering,
 )
-from src.voice_connector.answers import VoiceToolError
-from src.voice_connector.app_capabilities import DomainSource
-from src.voice_connector.call_log import CallLog
-from src.voice_connector.config import CALL_BUDGET_S
-from src.voice_connector.guards import SLOW_DOWN, RateLimit, ReadBack, Refused
-from src.voice_connector.launcher import Fetch, Post
+from src.voice_connector.tooling.app_capabilities import DomainSource
 
 logger = logging.getLogger(__name__)
 

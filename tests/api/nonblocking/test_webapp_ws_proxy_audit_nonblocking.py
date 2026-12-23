@@ -2,7 +2,7 @@
 event loop.
 
 The webapp runs a single uvicorn worker (``app/webapp/event_loop.py``), so
-every live terminal's WS proxy (``app.webapp.routers.sessions._proxy_websocket``)
+every live terminal's WS proxy (``app.webapp.routers.sessions.sessions._proxy_websocket``)
 shares one event loop with every OTHER concurrently-open session's proxy.
 ``audit.session_input`` does synchronous file I/O (open/write/close) and was
 called directly, unthreaded, on every single "input" frame relayed from the
@@ -27,7 +27,7 @@ from __future__ import annotations
 import asyncio
 import time
 
-from app.webapp.routers import sessions as sessions_router
+from app.webapp.routers.sessions import sessions as sessions_router
 
 _SLOW_WRITE_S = 0.3
 _TICK_INTERVAL_S = 0.02

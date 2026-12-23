@@ -14,7 +14,7 @@ Each beat (:data:`TICK_SECONDS`) does, cheapest first:
 With no device subscribed to a kind, its part costs one small file read. The
 first beat of a process only records the merged rows and the Your turn cards
 it finds, so a restart never replays them. Job failures and red nightlies are
-sent where they are detected (:mod:`src.notifications`, :mod:`src.chief.ci_failed`).
+sent where they are detected (:mod:`src.notifications`, :mod:`src.chief.events.ci_failed`).
 Armed by the canonical checkout's lifespan alone; :func:`src.web_push.notify`
 checks the instance again before any send.
 """
@@ -29,11 +29,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from app.webapp.route_pools import BOARD_FILES, SESSION_HOST, run_on
-from app.webapp.routers.board_chief import _reconcile_chief_labels
-from app.webapp.routers.board_spawn import read_live_sessions
+from app.webapp.routers.board.board_chief import _reconcile_chief_labels
+from app.webapp.routers.board.board_spawn import read_live_sessions
 from src import board, web_push
-from src.chief import answers as chief_answers
-from src.chief.queue_status import QueueStatus
+from src.chief.planning import answers as chief_answers
+from src.chief.planning.queue_status import QueueStatus
 
 logger = logging.getLogger(__name__)
 

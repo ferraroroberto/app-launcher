@@ -5,9 +5,9 @@ from __future__ import annotations
 
 import pytest
 
-from src.voice_connector import armed
 from src.voice_connector.answers import VoiceToolError
-from src.voice_connector.guards import (
+from src.voice_connector.guard import armed
+from src.voice_connector.guard.guards import (
     CONFIRM_TTL_S,
     DESTRUCTIVE,
     SECRET,

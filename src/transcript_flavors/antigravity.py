@@ -6,7 +6,7 @@ import json
 import re
 from typing import Any, Dict, List, Optional, Set
 
-from src.session_view import agy_question
+from src.session_view.screen import agy_question
 from src.transcript_flavors import _shared
 from src.transcript_flavors._shared import (
     NO_CAP,
@@ -98,7 +98,7 @@ def antigravity_entries(lines: List[Line], *, uncapped: bool = False) -> List[En
     "created_at", "content"?, "thinking"?, "tool_calls"?}`` — so no entry
     ever needs a neighbouring line (:func:`antigravity_line_key`) and a
     line yields at most one turn, which is what
-    :func:`src.session_view.transcript.entry_full_text` resolves against. Measured on
+    :func:`src.session_view.reading.transcript.entry_full_text` resolves against. Measured on
     a session launched through the launcher's own API plus the
     264 conversations already on disk:
 

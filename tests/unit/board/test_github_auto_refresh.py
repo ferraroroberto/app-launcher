@@ -13,7 +13,8 @@ import os
 import subprocess
 from pathlib import Path
 
-from src.board import ci_runs, view_refresh
+from src.board import view_refresh
+from src.board.ci import ci_runs
 from src.clients import github as github_client
 
 TTL = view_refresh.REFRESH_TTL_SECONDS

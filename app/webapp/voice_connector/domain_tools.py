@@ -5,7 +5,7 @@ The domain's ``.fleet.toml`` summary is in both descriptions, so the voice
 model routes on the tool name and its words. A read capability runs at once
 and is logged as a read. A write passes the same gate as every other write
 (armed window, then rate limit), is checked against its schema and held for
-read-back; ``confirm_action`` sends it (:func:`src.voice_connector.domains.send_held`).
+read-back; ``confirm_action`` sends it (:func:`src.voice_connector.tooling.domains.send_held`).
 """
 
 from __future__ import annotations
@@ -17,9 +17,9 @@ from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
 from app.webapp.voice_connector.write_tools import WriteContext, logged_write
-from src.voice_connector import domains
 from src.voice_connector.answers import VoiceToolError
-from src.voice_connector.app_capabilities import Capability, DomainSource
+from src.voice_connector.tooling import domains
+from src.voice_connector.tooling.app_capabilities import Capability, DomainSource
 
 _LIST = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 # A run may be a write, which is held for read-back before anything happens.

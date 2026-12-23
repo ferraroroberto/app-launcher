@@ -156,7 +156,7 @@ class TestSessionInputStaleHost:
     _FEATURE = "1cf17209c86885ff3a488bd2501e26e8a69c4580"
 
     def _post_after_500(self, webapp_client, monkeypatch, *, kind, contains):
-        from app.webapp.routers import sessions as sessions_router
+        from app.webapp.routers.sessions import sessions as sessions_router
 
         client, _, overrides = webapp_client
         sess = overrides["session"]
@@ -233,7 +233,7 @@ class TestSessionInputStaleHost:
         # "could not confirm". CI's depth-1 checkout lacks the object.
         import subprocess
 
-        from app.webapp.routers import sessions as sessions_router
+        from app.webapp.routers.sessions import sessions as sessions_router
 
         repo = Path(__file__).resolve().parents[3]
         pin = sessions_router._DETACHED_INPUT_COMMIT
@@ -256,7 +256,7 @@ class TestSessionInputStaleHost:
     def test_non_500_errors_skip_the_lineage_check(
         self, webapp_client, _bypass_gate, monkeypatch
     ):
-        from app.webapp.routers import sessions as sessions_router
+        from app.webapp.routers.sessions import sessions as sessions_router
 
         client, _, overrides = webapp_client
         sess = overrides["session"]

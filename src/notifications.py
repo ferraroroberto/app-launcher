@@ -7,7 +7,7 @@ on finalisation and pushes when the run failed (or, optionally, when an
 N-failure streak ticks over).
 
 Three independent channels share this one finalisation hook (the third, the
-chief mailbox event, lives in :mod:`src.chief.job_failed`):
+chief mailbox event, lives in :mod:`src.chief.events.job_failed`):
 
 * **Pushover (global)** — every job, gated by the master
   switch. Config keys live in :class:`src.webapp_config.WebappConfig`:
@@ -48,14 +48,14 @@ from typing import Any, List, NamedTuple, Optional, Protocol
 import requests
 
 from src import hub_endpoint, web_push
-from src.chief.job_failed import publish_job_failed
+from src.chief.events.job_failed import publish_job_failed
 from src.clients import llm as llm_client
-from src.jobs import pre_start
-from src.jobs.adapter_job import job_runs_adapter
-from src.jobs.history import read_output_tail, read_run
-from src.jobs.outcome import OUTCOME_DEFERRED, OUTCOME_UNCONFIRMED, run_outcome
-from src.jobs.run_status import RunStatus
-from src.jobs.stats import consecutive_failed_runs
+from src.jobs.history.history import read_output_tail, read_run
+from src.jobs.history.stats import consecutive_failed_runs
+from src.jobs.run import pre_start
+from src.jobs.run.adapter_job import job_runs_adapter
+from src.jobs.run.outcome import OUTCOME_DEFERRED, OUTCOME_UNCONFIRMED, run_outcome
+from src.jobs.run.run_status import RunStatus
 from src.notify import NotifierError as TelegramNotifierError
 from src.notify import TelegramNotifier
 
@@ -272,7 +272,7 @@ def notify_failure(
 
     Shared by the executor's normal finalise
     (:func:`app.cli.commands.run_job_cmd._finalize_run`) and the stranded-run
-    reconciler (:func:`src.jobs.reap._reap_one`) — a run that
+    reconciler (:func:`src.jobs.run.reap._reap_one`) — a run that
     fails because the launcher discovered a dead executor pages the same way
     a run that fails on its own exit code does.
 
@@ -280,7 +280,7 @@ def notify_failure(
 
     * Chief mailbox — one ``job-failed`` event for the fleet chief,
       gated by ``cfg.chief_job_failures``, a live chief and the canonical
-      instance (:func:`src.chief.job_failed.publish_job_failed`).
+      instance (:func:`src.chief.events.job_failed.publish_job_failed`).
     * Web push — each subscribed device's own switch (:func:`_push_to_devices`).
     * Pushover (global) — gated by ``cfg.notify_on_failure``, every job.
     * Telegram (per-job) — gated by ``job.alert_on_failure``,
@@ -306,7 +306,7 @@ def notify_failure(
     Composes with ``reaped`` if a future caller ever has both.
 
     **Not every ``failed`` finalisation is reported as a failure.**
-    Both channels consult :func:`src.jobs.outcome.run_outcome`: an exit
+    Both channels consult :func:`src.jobs.run.outcome.run_outcome`: an exit
     code meaning "delivery was never established" pages as ``❓ … not
     confirmed`` at ``warning`` severity (Pushover priority 0 — no quiet-hour
     bypass) instead of ``❌ … failed`` at ``error``, and both bodies name the
@@ -316,7 +316,7 @@ def notify_failure(
     the job itself declares ``deferred`` sends nothing at all.
 
     A run that failed before it started (its record carries a
-    :mod:`src.jobs.pre_start` reason class) has no exit code of its own: it
+    :mod:`src.jobs.run.pre_start` reason class) has no exit code of its own: it
     renders ``exit=-`` with the class, and alerts once per failure streak.
     """
     try:

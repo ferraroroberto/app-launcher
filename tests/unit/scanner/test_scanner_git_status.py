@@ -112,7 +112,7 @@ def test_route_fan_out_leaves_the_default_thread_pool_free(webapp_client, monkey
 
     import httpx
 
-    from app.webapp.routers import claude_code
+    from app.webapp.routers.sessions import claude_code
     from src.scanner import ProjectDir
 
     _, app, _ = webapp_client
@@ -153,7 +153,7 @@ def test_route_concurrent_callers_share_one_scan(webapp_client, monkeypatch):
 
     import httpx
 
-    from app.webapp.routers import claude_code
+    from app.webapp.routers.sessions import claude_code
     from src.scanner import ProjectDir
 
     _, app, _ = webapp_client
@@ -198,7 +198,7 @@ def test_route_a_caller_never_gets_a_scan_older_than_its_arrival(webapp_client, 
 
     import httpx
 
-    from app.webapp.routers import claude_code
+    from app.webapp.routers.sessions import claude_code
     from src.scanner import ProjectDir
 
     _, app, _ = webapp_client
@@ -247,7 +247,7 @@ def test_route_a_caller_never_gets_a_scan_older_than_its_arrival(webapp_client, 
 
 def _git_status_scan_counter(monkeypatch):
     """Fake one repo and count how many times git is asked about it."""
-    from app.webapp.routers import claude_code
+    from app.webapp.routers.sessions import claude_code
     from src.scanner import ProjectDir
 
     repos = [ProjectDir(id="alpha", name="alpha", project_dir="C:/fake/alpha")]
@@ -269,7 +269,7 @@ def test_route_second_call_is_served_from_memory_without_spawning_git(webapp_cli
     with its age, and runs no git."""
     import httpx
 
-    from app.webapp.routers import claude_code  # noqa: F401  (patched by the helper)
+    from app.webapp.routers.sessions import claude_code  # noqa: F401  (patched by the helper)
 
     _, app, _ = webapp_client
     scanned, _ = _git_status_scan_counter(monkeypatch)
@@ -296,7 +296,7 @@ def test_route_a_stale_cache_answers_at_once_and_refreshes_behind_it(webapp_clie
 
     import httpx
 
-    from app.webapp.routers import claude_code
+    from app.webapp.routers.sessions import claude_code
 
     _, app, _ = webapp_client
     scanned, repo = _git_status_scan_counter(monkeypatch)
@@ -328,7 +328,7 @@ def test_route_an_hours_old_cache_answers_at_once_and_one_scan_refreshes_it(weba
 
     import httpx
 
-    from app.webapp.routers import claude_code
+    from app.webapp.routers.sessions import claude_code
 
     _, app, _ = webapp_client
     scanned, repo = _git_status_scan_counter(monkeypatch)

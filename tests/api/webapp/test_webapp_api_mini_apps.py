@@ -94,7 +94,7 @@ def test_mini_rows_rename_autostart_launch_and_remove(
         "mini-clip-helper": True, "mini-disk-watch": False,
     }
 
-    from app.webapp.routers import apps as apps_router
+    from app.webapp.routers.machine import apps as apps_router
 
     spawns: list[tuple[str, bool]] = []
     monkeypatch.setattr(

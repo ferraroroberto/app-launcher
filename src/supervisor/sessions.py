@@ -19,7 +19,7 @@ The hook state row's ``ended`` stamp is not the test: the launcher's own
 reconcile pass stamps every row whose process is gone, crashed or not, while a
 clean end deletes the row and leaves a tombstone.
 
-Only a session :func:`src.board.lane_steer.session_restart_refusal` accepts is
+Only a session :func:`src.board.cards.lane_steer.session_restart_refusal` accepts is
 remembered, so a flagged session is one the Restart route can resume. The
 memory is in process: a webapp restart forgets what it had seen alive.
 """
@@ -32,8 +32,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Set
 
 from src._json_io import read_json_or
-from src.board import lane_steer
-from src.board.sessions import state_sid_for_session
+from src.board.cards import lane_steer
+from src.board.live.sessions import state_sid_for_session
 from src.chief_session_end import SESSION_END_STAMP, STOPPED_STAMP
 from src.supervisor import DOWN, OK, UNKNOWN, Probe, owner_stops
 

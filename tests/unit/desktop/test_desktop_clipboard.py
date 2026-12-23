@@ -339,9 +339,9 @@ def test_only_the_input_session_reaches_the_clipboard_seam():
 
 def test_the_clipboard_has_no_http_route():
     """A route that names the clipboard would be a second way in."""
-    from app.webapp.routers import desktop_screen
+    from app.webapp.routers.machine import desktop_screen
 
     for route in desktop_screen.router.routes:
         assert "clipboard" not in getattr(route, "path", "")
-    source = (REPO / "app/webapp/routers/desktop_screen.py").read_text(encoding="utf-8")
+    source = (REPO / "app/webapp/routers/machine/desktop_screen.py").read_text(encoding="utf-8")
     assert "desktop import clipboard" not in source and "src.desktop.clipboard" not in source

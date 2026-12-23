@@ -97,7 +97,7 @@ class TestGetConfig:
         self, webapp_client, monkeypatch
     ):
         client, _, _ = webapp_client
-        from app.webapp.routers import config as config_router
+        from app.webapp.routers.settings import config as config_router
 
         monkeypatch.setattr(config_router, "is_installed", lambda _: True)
         body = client.get("/api/config").json()
@@ -112,7 +112,7 @@ class TestGetConfig:
     def test_grok_stays_out_of_the_shared_model_catalog(self, webapp_client, monkeypatch):
         """The Coding tab and Life OS read ``model_catalog``; Grok is Board-only."""
         client, _, _ = webapp_client
-        from app.webapp.routers import config as config_router
+        from app.webapp.routers.settings import config as config_router
 
         monkeypatch.setattr(config_router, "is_installed", lambda _: True)
         catalog = client.get("/api/config").json()["model_catalog"]
@@ -126,7 +126,7 @@ class TestGetConfig:
         """The Coding picker and the preset form offer the families `agy models`
         lists, each with the efforts it offers; none while agy is absent."""
         client, _, _ = webapp_client
-        from app.webapp.routers import config as config_router
+        from app.webapp.routers.settings import config as config_router
 
         monkeypatch.setattr(config_router, "is_installed", lambda _: True)
         rows = client.get("/api/config").json()["model_catalog"]["antigravity"]

@@ -247,7 +247,7 @@ def test_channel_list_is_read_from_the_snapshot(webapp_client, monkeypatch):
 
 
 def test_context_filter_stats_are_not_re_parsed_per_poll(webapp_client, monkeypatch):
-    from app.webapp.routers import context_filter
+    from app.webapp.routers.settings import context_filter
 
     client, _, _ = webapp_client
     parses = {"n": 0}

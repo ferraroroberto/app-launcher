@@ -1,4 +1,4 @@
-"""src/chief/plan_dismiss.py and POST /api/board/chief/questions/{id}/dismiss (#3268).
+"""src/chief/planning/plan_dismiss.py and POST /api/board/chief/questions/{id}/dismiss (#3268).
 
 fleet-config's ``chief_ops.py plan dismiss`` is replaced by a stand-in that
 prints what the real verb prints, so no test reaches a real plan file or a
@@ -11,7 +11,7 @@ import subprocess
 
 import pytest
 
-from src.chief import plan_dismiss
+from src.chief.planning import plan_dismiss
 from tests._pc_trust import treat_testclient_as_pc
 
 _STAMP = "2026-12-20T10:00:00Z"

@@ -10,9 +10,9 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.webapp.voice_connector.server import create_app
-from src.voice_connector.call_log import CallLog
-from src.voice_connector.config import parse
-from src.voice_connector.tools import PING_SENTENCE
+from src.voice_connector.guard.call_log import CallLog
+from src.voice_connector.standing.config import parse
+from src.voice_connector.tooling.tools import PING_SENTENCE
 from tests import _access_tokens as fake
 from tests._voice_launcher import FakeLauncher
 

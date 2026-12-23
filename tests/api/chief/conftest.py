@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.webapp.routers import board_chief as chief_router
-from app.webapp.routers import board_spawn
+from app.webapp.routers.board import board_chief as chief_router
+from app.webapp.routers.board import board_spawn
 from tests._pc_trust import treat_testclient_as_pc
 
 

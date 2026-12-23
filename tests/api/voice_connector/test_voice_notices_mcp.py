@@ -11,10 +11,10 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.webapp.voice_connector.server import create_app
-from src.voice_connector import notices
-from src.voice_connector.call_log import CallLog
-from src.voice_connector.config import VENDORS, parse
-from src.voice_connector.notices import NoticeQueue
+from src.voice_connector.guard.call_log import CallLog
+from src.voice_connector.standing import notices
+from src.voice_connector.standing.config import VENDORS, parse
+from src.voice_connector.standing.notices import NoticeQueue
 from tests import _access_tokens as fake
 from tests._voice_launcher import CHIEF_SID, FakeLauncher, card, row
 from tests.api.voice_connector.test_voice_connector_mcp import (

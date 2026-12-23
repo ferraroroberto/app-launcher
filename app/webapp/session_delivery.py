@@ -3,7 +3,7 @@
 A line typed while an agent is still booting (Remote Control handshake, first
 paint) loses its submitting Enter and sits in the composer. The Board's launch
 path already waits for readiness before it types
-(:func:`app.webapp.routers.board_spawn._await_dispatch_ready` and friends);
+(:func:`app.webapp.routers.board.board_spawn._await_dispatch_ready` and friends);
 :func:`send_when_ready` gives a plain send into a session the same wait, for
 every agent, then checks the turn started: by the window title turning from
 its idle glyph to the spinner, or, when no title says so, by output still
@@ -23,8 +23,8 @@ from typing import Any, Dict
 from fastapi import HTTPException
 
 from app.webapp.route_pools import SESSION_HOST, run_on
-from app.webapp.routers import board_spawn
-from src.board.transcript import live_title_is_busy, live_title_is_idle
+from app.webapp.routers.board import board_spawn
+from src.board.live.transcript import live_title_is_busy, live_title_is_idle
 from src.clients import session as session_client
 
 logger = logging.getLogger(__name__)

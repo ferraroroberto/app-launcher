@@ -25,7 +25,7 @@ from typing import Tuple
 
 from src import runtime_files
 from src.env_path import effective_path
-from src.jobs.argv import ArgvRejected, reject_cmd_unsafe
+from src.jobs.registry.argv import ArgvRejected, reject_cmd_unsafe
 from src.subprocess_flags import NO_WINDOW
 
 logger = logging.getLogger(__name__)

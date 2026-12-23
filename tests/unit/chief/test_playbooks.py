@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.chief import dispatch_brief, playbooks
+from src.chief.lanes import dispatch_brief, playbooks
 
 
 @pytest.fixture

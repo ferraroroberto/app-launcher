@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import pytest
 
-from src.voice_connector import memory
 from src.voice_connector.answers import VoiceToolError
-from src.voice_connector.guards import Refused
+from src.voice_connector.guard.guards import Refused
+from src.voice_connector.standing import memory
 
 
 @pytest.fixture

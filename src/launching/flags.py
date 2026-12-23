@@ -372,7 +372,7 @@ def build_resume_flags(
     ``keep_model`` (Life OS's swipe-Resume) resumes a Claude
     conversation on its own model: no ``--model`` at all, because a bare
     ``--resume <id>`` keeps the conversation's model and ``--model`` would
-    override it (probed, see :mod:`src.session_view.conversation_model`). Codex has no such
+    override it (probed, see :mod:`src.session_view.conversation.conversation_model`). Codex has no such
     memory, so a Codex caller passes the recorded model as ``model_override``
     and ``keep_model`` changes nothing there. An absent model is never read as
     "keep": that means the persisted default, as it always has.

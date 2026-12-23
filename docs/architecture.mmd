@@ -62,7 +62,7 @@ evidence and likely cause of each"]
     MGR["manager.py\nWebappManager (start/stop/status)"]
     SHELLHTML["shell_html.py\nsplices static/views/*.html into index.html"]
     DOORBELL["chief_doorbell.py\nrings an idle chief with pending mail (#1645)"]
-    FALLBACK["chief_fallback.py\nrings the chief once per N minutes when mail or startable queued work waited\n(src/chief/startable.py) and fires due plan reminders (src/chief/reminders.py)"]
+    FALLBACK["chief_fallback.py\nrings the chief once per N minutes when mail or startable queued work waited\n(src/chief/lanes/startable.py) and fires due plan reminders (src/chief/planning/reminders.py)"]
     RELAYIDLE["relay_idle_close.py\ncloses relay-reopened conversations after the bot's idle timeout"]
     CHANNELHEAL["channel_heal.py\nrestarts a bot whose plugin server is gone once, then flags the owner"]
     SUPERVISOR["supervisor.py
@@ -87,7 +87,7 @@ request stats: src/request_timing.py (vendored), src/request_health"]
       R_INSPIRATION["inspiration.py — /api/inspiration\nSettings > Inspiration: the scan's source list + X login window"]
       R_PROGRESS["progress.py — /api/progress\nGitHub daily totals + the hub's token history, cache first,\nrefresh=true recalculates both in the background"]
       R_DATASTRUCT["data_structure/ — /api/schema\nSettings > Data structure: the launcher's own SQLite tables and links, never a row\n(src/data_structure on the vendored src/schema_routes.py)"]
-      R_DIAGNOSTICS["diagnostics/ — /api/diagnostics\nSettings > Diagnostics: forced restarts, the logs' last minutes, the lane wake trail (passkey-gated)\n(src/monitoring/heal_incidents.py, log_window.py, src/chief/wake_trail.py)"]
+      R_DIAGNOSTICS["diagnostics/ — /api/diagnostics\nSettings > Diagnostics: forced restarts, the logs' last minutes, the lane wake trail (passkey-gated)\n(src/monitoring/heal_incidents.py, log_window.py, src/chief/lanes/wake_trail.py)"]
       R_DOCUMENTS["documents.py — /api/documents\nSettings > Documents: allowlisted repo files, read-only (passkey-gated text)"]
       R_TOKENS["tokens.py — /api/tokens\nscoped-token mint/list/revoke (#72)"]
       R_APPS["apps.py — /api/apps (Apps tab)\n+ apps_perf.py — /api/apps/perf (phone-speed results from the perf ledger)"]
@@ -107,7 +107,7 @@ the #resume/<id> deep link: the conversation's project + the live session on it"
       R_PERMISSION["session_permission/ — /api/claude-code/sessions/{sid}/permission-prompt, permission-answer
 the Board's permission card: the same screen read, owner's sessions only"]
       R_CHIEFLANE["session_chief_lane/ — /api/claude-code/sessions/{sid}/chief-lane
-Hand to chief / Release from chief: fleet-config's chief_managed.py + one mailbox event (src/chief/lane_handover.py)"]
+Hand to chief / Release from chief: fleet-config's chief_managed.py + one mailbox event (src/chief/lanes/lane_handover.py)"]
       R_DESKTOP["desktop_screen.py — /api/screen/monitors, WS /api/screen/ws\nthe PC desktop, live, passkey-gated (#1520)\n+ click / drag / scroll / type on the same socket (#1521)"]
       R_JOBS["jobs.py + jobs_run_store_routes.py\n+ jobs_webhook_routes.py\n+ jobs_outbox_routes.py (Job-sent files)\n/api/jobs/* (Jobs tab)"]
       R_LIFEOS["life_os.py — /api/life-os/* (Life OS tab) launch\n+ life_os_conversations.py (history index/relaunch)
@@ -134,7 +134,7 @@ Settings > Notifications: subscribe a device, its switches (src/web_push)"]
       R_TUNNELS["tunnels/ — /api/security/tunnels
 Settings > Security > Tunnels: live state, switch (passkey), logs (src/tunnels)"]
       R_VOICESET["voice_connector_settings/ — /api/voice-connector
-Settings > Security > Voice connector: switches (passkey), URLs, recent calls (src/voice_connector/switches.py)"]
+Settings > Security > Voice connector: switches (passkey), URLs, recent calls (src/voice_connector/standing/switches.py)"]
       R_RESTART["restart_targets.py + src/self_restart.py (vendored) — /api/restart
 the build readout's restart sheet: the app, or the session-host
 (its warning counts the live sessions; POST is passkey or loopback)"]
@@ -366,10 +366,10 @@ one machine-critical chief mailbox event per incident"]
   BOARD -->|reads| SESSSTATE["~/.claude/hooks/state/sessions-state.json\n(fleet-config session_state hook)"]
   BOARD -->|reads| ACTIVEISSUES["~/.claude/hooks/state/active-issues.json\n(fleet-config issue workflows)"]
   R_BOARD -->|"reads + writes\n(which conversation the chief is, #675)"| CHIEFPTR["src/chief/pointer.py →\nwebapp/chief-pointer.json"]
-  R_BOARD -->|"reads + writes\n(answered marks on the chief's plan, #1487)"| CHIEFANSWERED["src/chief/answers.py →\nwebapp/chief-answered.json"]
-  R_JOBS -->|"writes\n(dismissed failed runs, #1669)"| JOBSDISMISSED["src/jobs/dismissed.py →\nwebapp/jobs-dismissed.json"]
+  R_BOARD -->|"reads + writes\n(answered marks on the chief's plan, #1487)"| CHIEFANSWERED["src/chief/planning/answers.py →\nwebapp/chief-answered.json"]
+  R_JOBS -->|"writes\n(dismissed failed runs, #1669)"| JOBSDISMISSED["src/jobs/history/dismissed.py →\nwebapp/jobs-dismissed.json"]
   BOARD -->|reads| JOBSDISMISSED
-  R_BOARD -->|"writes + TTL-prunes\n(issue-start --brief path, #1114)"| BRIEFS["src/chief/dispatch_brief.py →\nwebapp/briefs/*.md"]
+  R_BOARD -->|"writes + TTL-prunes\n(issue-start --brief path, #1114)"| BRIEFS["src/chief/lanes/dispatch_brief.py →\nwebapp/briefs/*.md"]
   R_CONFIG --> WEBAPPCFG
   R_EMAIL --> FECLIENT
   R_EMAIL --> WEBAPPCFG

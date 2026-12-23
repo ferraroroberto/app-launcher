@@ -7,8 +7,8 @@ from pathlib import Path
 import pytest
 
 from src import board, perf_ledger
-from src.chief import plan as chief_plan
 from src.chief.hook_state import NEEDS_FLEET_CONFIG, missing_note
+from src.chief.planning import plan as chief_plan
 from src.supervisor import DOWN, UNKNOWN, parts
 from tests.unit.board._support import NOW
 

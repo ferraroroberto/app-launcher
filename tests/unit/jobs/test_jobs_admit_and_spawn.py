@@ -1,6 +1,6 @@
 """The one mutex-admission implementation (issue #794, finding 2).
 
-``src.jobs.queue.admit_and_spawn`` replaced three parallel copies of the
+``src.jobs.run.queue.admit_and_spawn`` replaced three parallel copies of the
 same admission block — the webapp route's ``admit_and_spawn_http``, the chain
 dispatcher's ``dispatch_chain_run``, and the executor's own
 ``_finalize_mutex_queue``. They had already drifted once (a chain-spawn
@@ -25,9 +25,9 @@ import json
 
 import pytest
 
-from src.jobs import history as jobs_history_mod
-from src.jobs import queue as jobs_queue_mod
-from src.jobs.config import Job
+from src.jobs.history import history as jobs_history_mod
+from src.jobs.registry.config import Job
+from src.jobs.run import queue as jobs_queue_mod
 from tests.api.jobs._support import _seed_one_job
 
 
@@ -37,7 +37,7 @@ def stubbed_schtasks(monkeypatch):
     (the run path itself is stubbed per-test)."""
     from unittest.mock import MagicMock
 
-    from app.webapp.routers import jobs as jobs_router
+    from app.webapp.routers.jobs import jobs as jobs_router
 
     for name in ("sync_schtasks", "delete_schtasks"):
         monkeypatch.setattr(jobs_router.jobs_mod, name, MagicMock(return_value=[]))

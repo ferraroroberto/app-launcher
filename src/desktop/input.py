@@ -1,6 +1,6 @@
 """Screen control: click, drag, scroll and type on the PC from the phone.
 
-The Screen view's socket (:mod:`app.webapp.routers.desktop_screen`) hands
+The Screen view's socket (:mod:`app.webapp.routers.machine.desktop_screen`) hands
 each input message to an :class:`InputSession`, which turns it into Windows
 ``SendInput`` events. Same process as the capture (the tray-owned webapp in
 the user's interactive session), so no admin rights and no extra tool.

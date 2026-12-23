@@ -15,9 +15,9 @@ from typing import Any, Dict, List
 
 import pytest
 
-from src.session_view import file_peek
-from src.session_view import outbox as session_outbox
-from src.session_view.outbox import OutboxRefusal
+from src.session_view.files import file_peek
+from src.session_view.files import outbox as session_outbox
+from src.session_view.files.outbox import OutboxRefusal
 from tests._pc_trust import treat_testclient_as_pc
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32

@@ -115,7 +115,7 @@ def test_templater_names_included_routes_and_prefers_literals():
 
     from fastapi import APIRouter, FastAPI
 
-    from app.webapp.routers import perf_timings as router_mod
+    from app.webapp.routers.machine import perf_timings as router_mod
 
     inner = APIRouter(prefix="/api/runs")
     inner.add_api_route("/{run_id}", lambda run_id: {}, methods=["GET"])

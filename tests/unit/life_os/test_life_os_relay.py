@@ -46,8 +46,8 @@ def _add_skill(root: Path, skill: str, file: str, sid: str) -> None:
 def relay(life_os_client, tmp_path, monkeypatch):
     """A relay-enabled ``health`` profile on journal-daily, its settings file
     written as a launch writes it, and the bot's session running."""
-    from app.webapp.routers import life_os_relay, life_os_spawn
-    from app.webapp.routers import sessions as sessions_router
+    from app.webapp.routers.life_os import life_os_relay, life_os_spawn
+    from app.webapp.routers.sessions import sessions as sessions_router
     from src.clients import session as session_client
 
     client, app, overrides = life_os_client
@@ -129,7 +129,7 @@ class TestWhoMayCall:
         assert resp.json()["detail"]["state"] == "relay_off"
 
     def test_off_pc_callers_are_refused(self, relay, monkeypatch):
-        from app.webapp.routers import life_os_relay
+        from app.webapp.routers.life_os import life_os_relay
         from src import middleware
         monkeypatch.setattr(life_os_relay, "is_pc_itself", lambda host, headers: False)
         resp = relay.client.get(f"{PREFIX}/conversations", headers=relay.headers)
@@ -204,7 +204,7 @@ class TestActions:
         assert ferry["resumable"] is True and ferry["session_id"] == "conv-1"
 
     def test_find_search_is_narrowed_to_the_skill(self, relay, monkeypatch):
-        from app.webapp.routers import life_os_relay
+        from app.webapp.routers.life_os import life_os_relay
         seen = {}
 
         async def fake_search(cfg, query, skill, limit):
@@ -380,7 +380,7 @@ class TestBotChatsNeverOffered:
         assert f"{LATER_SID[:8]} as a bot chat (rule=channel-turn)" in caplog.text
 
     def test_search_leaves_them_out_and_still_fills_its_limit(self, bots, monkeypatch):
-        from app.webapp.routers import life_os_conversations, life_os_relay
+        from app.webapp.routers.life_os import life_os_conversations, life_os_relay
         ranked = [*bots.rows, {"skill": "journal-daily", "file": "2026-08-01-0900-ferry-booking.md"}]
 
         async def fake_search(cfg, query, skill, limit):
@@ -445,7 +445,7 @@ class TestEndedBotChatsNeverOffered:
         assert f"{TITLED_SID[:8]} as a bot chat (rule=bot-title)" in text
 
     def test_search_leaves_them_out_too(self, ended, monkeypatch):
-        from app.webapp.routers import life_os_conversations, life_os_relay
+        from app.webapp.routers.life_os import life_os_conversations, life_os_relay
         ranked = [{"skill": "journal-daily", "file": "2026-11-01-0900-bot-first.md"},
                   {"skill": "journal-daily", "file": "2026-10-31-0900-titled.md",
                    "title": "Telegram bot - journal-daily"},

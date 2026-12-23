@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 
-from src.voice_connector.config import VENDORS, parse
+from src.voice_connector.standing.config import VENDORS, parse
 from src.webapp_config import PROJECT_ROOT, load_webapp_config, save_webapp_config
 
 COMPLETE = {

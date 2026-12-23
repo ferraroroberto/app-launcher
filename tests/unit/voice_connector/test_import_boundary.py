@@ -40,7 +40,7 @@ def test_connector_imports_no_router_or_launcher_client():
     offenders = [
         f"{path.relative_to(ROOT)}: {name}"
         for package in PACKAGES
-        for path in package.glob("*.py")
+        for path in package.rglob("*.py")
         for name in _imports(path)
         if name.startswith(FORBIDDEN_PREFIXES)
     ]
@@ -62,7 +62,7 @@ def test_connector_names_only_listed_routes():
     literals = [
         (path.relative_to(ROOT), literal)
         for package in PACKAGES
-        for path in package.glob("*.py")
+        for path in package.rglob("*.py")
         if path.name not in APP_ROUTE_MODULES
         for literal in _route_literals(path)
     ]

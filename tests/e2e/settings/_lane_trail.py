@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlparse
 
 from playwright.sync_api import Page, Route, expect
 
-from src.chief import wake_trail
+from src.chief.lanes import wake_trail
 from tests.e2e.fixtures.ui import close_settings_sheets, open_settings_sheet
 
 TRAIL = "**/api/diagnostics/lane-trail?*"

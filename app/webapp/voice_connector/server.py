@@ -49,30 +49,21 @@ from app.webapp.voice_connector.write_tools import (
     register_steer_writes,
     step_reporter,
 )
-from src.voice_connector import (
-    armed,
-    batching,
-    life_os,
-    memory,
-    notices,
-    pacing,
-    reading,
-    sessions,
-    starting,
-    tools,
-)
-from src.voice_connector.access import HEADER, AccessVerifier
 from src.voice_connector.answers import VoiceToolError
-from src.voice_connector.app_capabilities import DomainSource, discover_fleet
-from src.voice_connector.call_log import NONE, CallLog
-from src.voice_connector.config import (
+from src.voice_connector.guard import armed, batching
+from src.voice_connector.guard.access import HEADER, AccessVerifier
+from src.voice_connector.guard.call_log import NONE, CallLog
+from src.voice_connector.guard.guards import RateLimit
+from src.voice_connector.launcher import Fetch, LauncherClient, Post
+from src.voice_connector.standing import memory, notices, pacing
+from src.voice_connector.standing.config import (
     REPLY_TIMEOUT_DEFAULT_S,
     VENDORS,
     VoiceConnectorConfig,
 )
-from src.voice_connector.guards import RateLimit
-from src.voice_connector.launcher import Fetch, LauncherClient, Post
-from src.voice_connector.notices import NoticeQueue, Watcher
+from src.voice_connector.standing.notices import NoticeQueue, Watcher
+from src.voice_connector.tooling import life_os, reading, sessions, starting, tools
+from src.voice_connector.tooling.app_capabilities import DomainSource, discover_fleet
 
 logger = logging.getLogger(__name__)
 
@@ -115,7 +106,7 @@ class NoticingServer(MCPServer):
     pending notices, so an update reaches the owner on whatever tool the
     assistant calls next, on every vendor path alike.
 
-    It also carries the owner's standing notes (:mod:`src.voice_connector.memory`)
+    It also carries the owner's standing notes (:mod:`src.voice_connector.standing.memory`)
     three ways, so a vendor that drops one still hears them: in the
     instructions, rebuilt for every new connection; through ``recall``; and on
     the first answered tool call of each connection."""

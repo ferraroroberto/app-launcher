@@ -29,10 +29,8 @@ from typing import List
 import pytest
 
 from src import jobs as jobs_mod
-from src.jobs import config as jc
-from src.jobs import coverage as jobs_coverage
-from src.jobs import schtasks as jobs_schtasks
-from src.jobs.config import (
+from src.jobs.registry import config as jc
+from src.jobs.registry.config import (
     Job,
     JobsConfig,
     Schedule,
@@ -40,6 +38,8 @@ from src.jobs.config import (
     save_jobs,
     update_job,
 )
+from src.jobs.schedule import coverage as jobs_coverage
+from src.jobs.schedule import schtasks as jobs_schtasks
 
 
 def _mk_completed(stdout: str = "", rc: int = 0) -> subprocess.CompletedProcess:

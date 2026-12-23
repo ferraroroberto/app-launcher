@@ -14,9 +14,9 @@ from typing import Any, Dict, List
 import pytest
 from fastapi.testclient import TestClient
 
-from app.webapp.routers.session_outbox_routes import refusal_error
-from src.session_view import file_peek, folder_view
-from src.session_view.outbox import OutboxRefusal
+from app.webapp.routers.sessions.session_outbox_routes import refusal_error
+from src.session_view.files import file_peek, folder_view
+from src.session_view.files.outbox import OutboxRefusal
 from src.webapp_config import SESSION_HOST_PORT_ENV
 from tests._fixture_auth import AUTH
 from tests._pc_trust import treat_testclient_as_pc
@@ -251,7 +251,7 @@ def _bypass_gate(monkeypatch):
 
 @pytest.fixture
 def opened(monkeypatch) -> List[Path]:
-    from app.webapp.routers import session_outbox_routes as routes
+    from app.webapp.routers.sessions import session_outbox_routes as routes
 
     calls: List[Path] = []
     monkeypatch.setattr(routes, "open_folder", lambda p: calls.append(p) or 1)

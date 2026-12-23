@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from types import SimpleNamespace
 
-from src.chief import startable_rows
+from src.chief.lanes import startable_rows
 
 
 def _launcher(stdout: str):
@@ -48,7 +48,7 @@ def test_an_unparseable_batch_falls_back_to_per_issue_reads():
 
 def test_the_probe_is_handed_the_saved_admission_limits():
     """The ring and fleet-config's drain read the same limits from Settings."""
-    from src.chief.startable import admission_settings
+    from src.chief.lanes.startable import admission_settings
 
     cfg = SimpleNamespace(chief_worker_cap=3, chief_worker_cap_scope="chief", admission_heavy_max=2,
                           admission_cpu_max_pct=60, admission_free_mem_min_gb=8)

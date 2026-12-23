@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from app.webapp.routers import life_os_spawn
+from app.webapp.routers.life_os import life_os_spawn
 from tests._pc_trust import treat_testclient_as_pc
 
 API = "/api/skill-sources"
@@ -92,7 +92,7 @@ def test_life_os_launch_still_runs_in_life_os_with_a_bare_command(source_client)
 
 
 def test_settings_saves_the_list_and_refuses_a_missing_folder(source_client, tmp_path, monkeypatch):
-    from app.webapp.routers import config as config_router
+    from app.webapp.routers.settings import config as config_router
     client, app, *_ = source_client
     saved = {}
     monkeypatch.setattr(config_router, "update_webapp_config",

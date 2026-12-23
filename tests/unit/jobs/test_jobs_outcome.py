@@ -7,7 +7,7 @@ weekly jobs showed red for it, and the genuinely failed ones beside them were
 camouflaged as a result.
 
 The last test in this module is the anti-drift guard the issue asked for: the
-table in :mod:`src.jobs.outcome` is a *reader's copy* of constants that live in
+table in :mod:`src.jobs.run.outcome` is a *reader's copy* of constants that live in
 another repo, so it is checked against that repo whenever the sibling checkout
 is present rather than trusted to stay correct on its own.
 """
@@ -21,11 +21,11 @@ from pathlib import Path
 import pytest
 
 from src import jobs as jobs_mod
-from src.jobs import config as jc
-from src.jobs import history as jobs_history
-from src.jobs.adapter_job import adapter_run_for, job_runs_adapter
-from src.jobs.config import Job, JobsConfig, save_jobs
-from src.jobs.outcome import (
+from src.jobs.history import history as jobs_history
+from src.jobs.registry import config as jc
+from src.jobs.registry.config import Job, JobsConfig, save_jobs
+from src.jobs.run.adapter_job import adapter_run_for, job_runs_adapter
+from src.jobs.run.outcome import (
     OUTCOME_FAILED,
     OUTCOME_SUCCESS,
     OUTCOME_UNCONFIRMED,
@@ -176,7 +176,7 @@ def _run_outcome_module() -> Path | None:
 
 
 #: ``RunState.FAILED`` keeps the child's own non-zero exit code, so it names no
-#: reason of its own; src.jobs.outcome leaves such codes to ``status``.
+#: reason of its own; src.jobs.run.outcome leaves such codes to ``status``.
 _CHILD_OWN_CODE_STATES = {"FAILED"}
 
 _GLYPH_OUTCOMES = {
@@ -228,7 +228,7 @@ def _headline_glyphs(tree: ast.Module) -> dict:
 def test_exit_code_table_matches_scheduled_runner():
     """Every exit code the adapter defines is one this repo can explain.
 
-    :mod:`src.jobs.outcome` holds a *copy* of a table that is authored in
+    :mod:`src.jobs.run.outcome` holds a *copy* of a table that is authored in
     another repo, which is exactly the drift the issue warned about: a new
     state added upstream would land here as a silent generic ``failed``, with
     no test going red and nobody noticing until a Board card lied again.
@@ -249,7 +249,7 @@ def test_exit_code_table_matches_scheduled_runner():
         if name not in _CHILD_OWN_CODE_STATES and classify_exit_code(code) is None
     }
     assert not unexplained, (
-        "scheduled/run_outcome.py defines exit code(s) src.jobs.outcome does not "
+        "scheduled/run_outcome.py defines exit code(s) src.jobs.run.outcome does not "
         f"name: {sorted(unexplained)}. Classify each one (failed vs "
         "unconfirmed) rather than letting it render as a generic failure."
     )
@@ -281,7 +281,7 @@ def test_exit_code_outcomes_match_scheduled_runner_verdicts():
         if got != expected:
             mismatched.append(f"{name}={code}: table says {got}, adapter says {expected}")
     assert not mismatched, (
-        "src.jobs.outcome disagrees with the adapter's own verdict: "
+        "src.jobs.run.outcome disagrees with the adapter's own verdict: "
         + "; ".join(mismatched)
     )
 
@@ -387,7 +387,7 @@ class TestJobDetection:
     def test_command_line_counts_beside_a_comment(self, tmp_path, caplog):
         script = tmp_path / "run.bat"
         script.write_text("REM scheduled_runner.py\n" + ADAPTER_BAT, encoding="utf-8")
-        with caplog.at_level("INFO", logger="src.jobs.adapter_job"):
+        with caplog.at_level("INFO", logger="src.jobs.run.adapter_job"):
             assert job_runs_adapter(Job(id="j", name="J", script_path=str(script)))
         assert "run.bat line 4 names claude_progress.py" in caplog.text
 

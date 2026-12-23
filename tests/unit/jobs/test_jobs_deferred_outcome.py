@@ -25,16 +25,16 @@ import pytest
 from src import board
 from src import jobs as jobs_mod
 from src import notifications as notif
-from src.jobs import config as jc
-from src.jobs import history as jobs_history
-from src.jobs.config import Job, JobsConfig, job_from_dict, save_jobs
-from src.jobs.outcome import (
+from src.jobs.history import history as jobs_history
+from src.jobs.history.stats import consecutive_failed_runs, run_stats
+from src.jobs.registry import config as jc
+from src.jobs.registry.config import Job, JobsConfig, job_from_dict, save_jobs
+from src.jobs.run.outcome import (
     OUTCOME_DEFERRED,
     OUTCOME_FAILED,
     OUTCOME_UNCONFIRMED,
     run_outcome,
 )
-from src.jobs.stats import consecutive_failed_runs, run_stats
 
 SWEEP_ID = "email-sweep"
 DECLARED = {3: OUTCOME_DEFERRED}

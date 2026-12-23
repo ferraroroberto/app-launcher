@@ -23,7 +23,7 @@ so it rings once with the doorbell's own line. It rings when either holds:
   rails count them (alive, not external, not the chief, not a Telegram channel
   session, and under the ``chief`` cap scope only the sessions in the
   chief-managed registry). A cap of 0 never has a free slot. Whether a row
-  could start is the chief drain's rule (:mod:`src.chief.startable`): no ring
+  could start is the chief drain's rule (:mod:`src.chief.lanes.startable`): no ring
   when every row is held or an open ``slots-idle`` ask covers the slot, and a
   ring when that cannot be established.
 
@@ -38,7 +38,7 @@ wake left when the doorbell is off. Canonical instance only, like the
 doorbell. Rings and skip reasons go to ``webapp/chief-doorbell.log`` through
 a child of the doorbell's logger.
 
-The same loop fires the chief's due plan reminders (:mod:`src.chief.reminders`)
+The same loop fires the chief's due plan reminders (:mod:`src.chief.planning.reminders`)
 off the pass's one plan read. That step runs even when N = 0, since turning the
 ring off is no reason to drop a follow-up; the event it publishes is rung for
 like any other mail.
@@ -66,12 +66,12 @@ from app.webapp import chief_doorbell
 from app.webapp.chief_doorbell import Observation
 from app.webapp.route_pools import BOARD_FILES, OUTBOUND, run_on
 from src._json_io import read_json_or
-from src.board import card_status
+from src.board.cards import card_status
 from src.chief.autopilot import AutopilotCheck, SlotReading
-from src.chief.plan import read_plan_index
-from src.chief.queue_status import QueueStatus, queue_status
-from src.chief.reminders import ReminderCheck
-from src.chief.startable import StartableCheck, admission_settings
+from src.chief.lanes.startable import StartableCheck, admission_settings
+from src.chief.planning.plan import read_plan_index
+from src.chief.planning.queue_status import QueueStatus, queue_status
+from src.chief.planning.reminders import ReminderCheck
 
 logger = logging.getLogger(f"{chief_doorbell.__name__}.fallback")
 

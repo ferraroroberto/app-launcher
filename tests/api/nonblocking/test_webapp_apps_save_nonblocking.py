@@ -20,7 +20,7 @@ import asyncio
 import time
 from types import SimpleNamespace
 
-from app.webapp.routers import apps as apps_router
+from app.webapp.routers.machine import apps as apps_router
 from src.registry import Registry
 
 _SLOW_WALK_S = 0.3

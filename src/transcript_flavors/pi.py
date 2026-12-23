@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional, Tuple
 
-from src.board.transcript_exchange import SKIP_USER_PREFIXES
+from src.board.live.transcript_exchange import SKIP_USER_PREFIXES
 from src.transcript_flavors import _shared
 from src.transcript_flavors._shared import (
     NO_CAP,
@@ -93,7 +93,7 @@ def pi_entries(lines: List[Line], *, uncapped: bool = False) -> List[Entry]:
       ``assistant`` entry cannot hoist a reply above the tool call that
       produced it — the trap the Grok flavour had to avoid. It also
       keeps exactly one turn entry per offset, which is what
-      :func:`src.session_view.transcript.entry_full_text` resolves against.
+      :func:`src.session_view.reading.transcript.entry_full_text` resolves against.
 
     Timestamps come from the **outer** record's ISO string, not the inner
     ``message.timestamp`` (epoch milliseconds), so a turn renders as itself

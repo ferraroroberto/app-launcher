@@ -11,8 +11,8 @@ from pathlib import Path
 
 import pytest
 
-from src.session_view import transcript_locate
-from src.session_view.directory_names import normalize_dir
+from src.session_view.files.directory_names import normalize_dir
+from src.session_view.reading import transcript_locate
 from tests._pc_trust import treat_testclient_as_pc
 
 CONVERSATION = "11111111-2222-3333-4444-555555555555"
@@ -45,7 +45,7 @@ def setup(webapp_client, monkeypatch, tmp_path):
     os.utime(past, (time.time() - 86400, time.time() - 86400))
 
     spawned: list = []
-    from app.webapp.routers import apps as apps_router
+    from app.webapp.routers.machine import apps as apps_router
 
     def fake_spawn(project_dir, name, flags, port, kind="pty", agent="claude",
                    rows=40, cols=120, history_lines=None):
@@ -132,7 +132,7 @@ def test_a_resume_launch_with_no_live_session_spawns_it(setup):
 
 def test_a_conversation_held_by_an_unpairable_process_is_busy(setup, monkeypatch):
     client, session, project, spawned = setup
-    from src.session_view import conversation_link
+    from src.session_view.conversation import conversation_link
     now = time.time()
     registry = [
         {"sessionId": CONVERSATION, "cwd": str(project), "startedAt": int(now * 1000), "pid": 1},

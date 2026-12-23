@@ -22,10 +22,10 @@ from typing import Any, Callable, Dict, List, Optional
 
 import requests
 
-from src.board.card_status import WORKING
-from src.board.sessions import state_row_for_session
-from src.board.state import parse_iso, read_sessions_state
-from src.board.transcript import (
+from src.board.cards.card_status import WORKING
+from src.board.live.sessions import state_row_for_session
+from src.board.live.state import parse_iso, read_sessions_state
+from src.board.live.transcript import (
     last_activity_at,
     live_title_is_busy,
     live_title_is_idle,

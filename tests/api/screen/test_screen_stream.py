@@ -129,7 +129,7 @@ def test_a_viewer_disconnect_stops_the_capture_loop():
     the handler when the socket closes, uvicorn does not. Under uvicorn an
     idle loop sends nothing, so only the ack reader noticing the disconnect
     stops the grabs."""
-    from app.webapp.routers import desktop_screen
+    from app.webapp.routers.machine import desktop_screen
 
     async def go():
         acked, stopped = asyncio.Event(), asyncio.Event()

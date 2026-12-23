@@ -1,7 +1,7 @@
 """Durable pointer to the fleet chief's own conversation.
 
 The Board's chief **Resume** answers from ``sessions-state.json`` — the
-hook-written rows :mod:`src.board.state` reads — and picks the *right*
+hook-written rows :mod:`src.board.live.state` reads — and picks the *right*
 conversation rather than merely the newest one. That lookup depends on two
 things that can both be absent: a row whose ``name`` is
 ``"chief"``, and a live PTY to prefer. Two perfectly resumable conversations
@@ -11,7 +11,7 @@ are therefore invisible to a row scan:
   fleet-config with ``/chief`` typed into it) whose PTY has since died — it was
   never renamed, so its row carries a project-derived name like
   ``fleet-config-79`` and the name scan cannot see it at all;
-* any chief dead longer than :data:`src.board.state.STATE_STALE_AFTER` (24h) —
+* any chief dead longer than :data:`src.board.live.state.STATE_STALE_AFTER` (24h) —
   the hook writer prunes its row on the same horizon, while the transcript
   stays on disk and ``claude --resume <id>`` still works by hand.
 
@@ -19,15 +19,15 @@ So the launcher **remembers** which conversation the chief is, instead of
 re-deriving it from hook state every time. This module owns that memory and
 nothing else: no chief policy lives here, only the sidecar's shape, its
 expiry, and the degradation contract. Who writes it and how a reader ranks it
-against the live rows is :mod:`app.webapp.routers.board`'s business.
+against the live rows is :mod:`app.webapp.routers.board.board`'s business.
 
 Store: ``webapp/chief-pointer.json``, gitignored, atomically replaced — the
 same machine-written-runtime-state neighbourhood as :mod:`src.audit`'s logs
-and :mod:`src.jobs.history`'s run records, deliberately *not*
+and :mod:`src.jobs.history.history`'s run records, deliberately *not*
 ``config/webapp_config.json`` (hand-edited prefs, and the e2e isolation guard
 asserts that file is byte-identical across a run).
 
-Degradation contract, identical to every :mod:`src.board.state` reader:
+Degradation contract, identical to every :mod:`src.board.live.state` reader:
 missing, corrupt, or expired reads as ``{}`` — never an exception. A Resume
 that can't read the pointer must degrade to the row scan, never fail.
 """
@@ -42,19 +42,19 @@ from typing import Any, Dict, Optional
 
 from src import runtime_files
 from src._json_io import atomic_write_json
-from src.board.state import iso_z, parse_iso, utc_now
+from src.board.live.state import iso_z, parse_iso, utc_now
 
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # Module-level so tests redirect the whole module at a tmp_path instead of
-# touching the real sidecar (the pattern src.jobs.history already uses).
+# touching the real sidecar (the pattern src.jobs.history.history already uses).
 CHIEF_POINTER_FILE = PROJECT_ROOT / "webapp" / "chief-pointer.json"
 
 # Roberto's call: long enough to survive a weekend or a session-host
 # outage, short enough that a chief he moved on from weeks ago can't be
-# resurrected. Deliberately far longer than src.board.state.STATE_STALE_AFTER's
+# resurrected. Deliberately far longer than src.board.live.state.STATE_STALE_AFTER's
 # 24h — outliving that prune horizon is the entire point of persisting this.
 POINTER_STALE_AFTER = timedelta(days=7)
 

@@ -24,7 +24,7 @@ from __future__ import annotations
 
 from typing import Dict
 
-from src.jobs.config import Job
+from src.jobs.registry.config import Job
 from src.jobs_kinds import (
     batch,
     http_check,

@@ -17,9 +17,9 @@ from types import SimpleNamespace
 import pytest
 
 from src import chief_session_end, instance_role
-from src.chief import job_failed
-from src.jobs import reap
-from src.jobs.config import Job
+from src.chief.events import job_failed
+from src.jobs.registry.config import Job
+from src.jobs.run import reap
 from src.subprocess_flags import NO_WINDOW
 from src.webapp_config import WEBAPP_CONFIG_PATH_ENV, WebappConfig
 from tests._credential_hygiene import HOST_STATE_KEYS

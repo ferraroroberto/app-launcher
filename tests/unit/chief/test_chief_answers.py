@@ -16,7 +16,7 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
-from src.chief import answers as chief_answers
+from src.chief.planning import answers as chief_answers
 from tests._pc_trust import treat_testclient_as_pc
 
 

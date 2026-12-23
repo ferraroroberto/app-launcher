@@ -1,11 +1,11 @@
-"""A chief plan queue row's status, declared in ``src/chief/queue_status.py``."""
+"""A chief plan queue row's status, declared in ``src/chief/planning/queue_status.py``."""
 
 from __future__ import annotations
 
 import pytest
 
-from src.board.backlog_buckets import _row_chips
-from src.chief.queue_status import QueueStatus, queue_status
+from src.board.cards.backlog_buckets import _row_chips
+from src.chief.planning.queue_status import QueueStatus, queue_status
 
 
 @pytest.mark.parametrize("value", list(QueueStatus))

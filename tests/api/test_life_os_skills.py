@@ -11,6 +11,21 @@ from src.skill_repo.recap import staleness as _recap_staleness
 from tests._pc_trust import treat_testclient_as_pc
 
 
+def _capture_spawn(monkeypatch) -> dict:
+    """Stand in for the launch's session spawn and record what it was asked for."""
+    from app.webapp.routers.life_os import life_os_spawn
+
+    captured: dict = {}
+
+    def fake_spawn(project_dir, name, flags, port, kind, agent,
+                   rows=40, cols=120, history_lines=None):
+        captured.update(flags=flags, kind=kind, agent=agent)
+        return {"session_id": "s1", "kind": kind}
+
+    monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
+    return captured
+
+
 # --------------------------------------------------------------- path jail
 class TestResolveWithin:
     def test_accepts_simple_relative_path(self, tmp_path: Path):
@@ -90,7 +105,7 @@ class TestLaunchSkill:
         self, life_os_client, monkeypatch
     ):
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         captured = {}
 
@@ -127,7 +142,8 @@ class TestLaunchSkill:
         """POST a Life OS launch, returning (audit_mock, mirror_consulted)."""
         from unittest.mock import MagicMock
 
-        from app.webapp.routers import _helpers, life_os_spawn
+        from app.webapp.routers import _helpers
+        from app.webapp.routers.life_os import life_os_spawn
 
         def fake_spawn(project_dir, name, flags, port, kind, agent,
                        rows=40, cols=120, history_lines=None):
@@ -219,7 +235,7 @@ class TestLaunchSkill:
         contract as the Coding-tab launch route (issue #126).
         """
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         captured = {}
 
@@ -242,7 +258,7 @@ class TestLaunchSkill:
     ):
         """Desktop launches send no size — the legacy 40×120 still applies."""
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         captured = {}
 
@@ -262,7 +278,7 @@ class TestLaunchSkill:
 
     def test_launch_opus_overrides_model(self, life_os_client, monkeypatch):
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         captured = {}
 
@@ -287,7 +303,7 @@ class TestLaunchSkill:
         offered Claude tiers maps to its ``--model`` flag, and the response
         echoes it back."""
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         captured = {}
 
@@ -308,7 +324,7 @@ class TestLaunchSkill:
     def test_launch_codex_astra_reads_project_skill(self, life_os_client, monkeypatch):
         """The Skills selector can launch the same skill through Codex/Astra."""
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         captured = {}
 
@@ -335,7 +351,7 @@ class TestLaunchSkill:
         """When both are sent, the explicit ``model`` takes precedence over the
         legacy ``opus`` bool (#540 back-compat resolution order)."""
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         captured = {}
 
@@ -372,16 +388,7 @@ class TestLaunchSkill:
         normally, then invoke the native picker with positional ``/resume``.
         """
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
-
-        captured = {}
-
-        def fake_spawn(project_dir, name, flags, port, kind, agent,
-                       rows=40, cols=120, history_lines=None):
-            captured.update(flags=flags, kind=kind, agent=agent)
-            return {"session_id": "s1", "kind": kind}
-
-        monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
+        captured = _capture_spawn(monkeypatch)
         resp = client.post(
             "/api/life-os/skills/journal-daily/launch",
             json={"mode": "pty", "resume": True, "opus": True},
@@ -405,16 +412,7 @@ class TestLaunchSkill:
         a detached console (kind=remote), still invoking the positional
         ``/resume`` picker and dropping the /<skill> prompt."""
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
-
-        captured = {}
-
-        def fake_spawn(project_dir, name, flags, port, kind, agent,
-                       rows=40, cols=120, history_lines=None):
-            captured.update(flags=flags, kind=kind, agent=agent)
-            return {"session_id": "s1", "kind": kind}
-
-        monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
+        captured = _capture_spawn(monkeypatch)
         resp = client.post(
             "/api/life-os/skills/journal-daily/launch",
             json={"mode": "remote", "resume": True, "opus": True},

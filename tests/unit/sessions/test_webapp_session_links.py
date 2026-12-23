@@ -221,7 +221,7 @@ async def test_board_cards_carry_the_same_provider_link_as_the_coding_tab(
     """
     from types import SimpleNamespace
 
-    from app.webapp.routers import board as board_router
+    from app.webapp.routers.board import board as board_router
 
     _stub_transcripts(monkeypatch, tmp_path, {"s-board": _WRAPPED_CARD})
     card = {
@@ -319,7 +319,7 @@ def _cfg(override):
 @pytest.fixture
 def copilot_env(monkeypatch, tmp_path):
     """Copilot's session-state dir under tmp_path, signed in to ``host``."""
-    from src.session_view import transcript_locate
+    from src.session_view.reading import transcript_locate
 
     monkeypatch.setattr(transcript_locate, "_COPILOT_STATE_DIR", tmp_path)
     signed_in = {"host": _GHE_HOST}
@@ -421,7 +421,7 @@ def test_the_signed_in_host_is_read_from_copilots_own_config(
     comment lines; only a bare origin may head a URL."""
     import json
 
-    from src.session_view import copilot_host
+    from src.session_view.conversation import copilot_host
 
     config = tmp_path / "config.json"
     config.write_text(

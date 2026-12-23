@@ -90,7 +90,7 @@ class TestLaunchRecap:
 
     def test_launch_invokes_weekly_recap_review(self, life_os_client, monkeypatch):
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         captured = {}
 
@@ -114,7 +114,7 @@ class TestLaunchRecap:
 
     def test_launch_opus_detached(self, life_os_client, monkeypatch):
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         captured = {}
 
@@ -135,7 +135,7 @@ class TestLaunchRecap:
         self, life_os_client, monkeypatch
     ):
         client, _, _ = life_os_client
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         captured = {}
 
@@ -183,7 +183,7 @@ class TestSkillLastUsed:
 
     @pytest.fixture(autouse=True)
     def _fresh_cache(self, monkeypatch):
-        from app.webapp.routers import life_os_conversations
+        from app.webapp.routers.life_os import life_os_conversations
         monkeypatch.setattr(life_os_conversations, "_last_used_cache", {})
 
     def _skill(self, client):
@@ -215,7 +215,7 @@ class TestSkillLastUsed:
         assert skill["last_used"] == "" and skill["has_conversations"] is False
 
     def test_cached_by_index_mtime_and_reads_no_capture(self, life_os_client, monkeypatch):
-        from app.webapp.routers import life_os_conversations
+        from app.webapp.routers.life_os import life_os_conversations
         from src.life_os import history as life_os_history
         client, _, overrides = life_os_client
         reads = []
@@ -492,7 +492,7 @@ class TestResumeModelOverride:
 
 
 class TestRecordedModel:
-    """src.session_view.conversation_model against synthetic files in a temporary home."""
+    """src.session_view.conversation.conversation_model against synthetic files in a temporary home."""
 
     @pytest.fixture(autouse=True)
     def _home(self, tmp_path, monkeypatch):
@@ -501,13 +501,13 @@ class TestRecordedModel:
         self.home = tmp_path
 
     def test_claude_newest_assistant_model(self):
-        from src.session_view.conversation_model import recorded_model
+        from src.session_view.conversation.conversation_model import recorded_model
         _claude_transcript(self.home, RESUMABLE_SID, "claude-haiku-5-5")
         assert recorded_model("claude", RESUMABLE_SID) == "claude-haiku-5-5"
         assert recorded_model("claude", RESUMABLE_SID.upper()) == "claude-haiku-5-5"
 
     def test_codex_newest_turn_model(self):
-        from src.session_view.conversation_model import recorded_model
+        from src.session_view.conversation.conversation_model import recorded_model
         _codex_rollout(self.home, CODEX_SID, "gpt-5.6-terra")
         assert recorded_model("codex", CODEX_SID) == "gpt-5.6-terra"
 
@@ -516,12 +516,12 @@ class TestRecordedModel:
         ("claude", OTHER_SID), ("codex", OTHER_SID),
     ])
     def test_anything_else_is_not_known(self, agent, sid):
-        from src.session_view.conversation_model import recorded_model
+        from src.session_view.conversation.conversation_model import recorded_model
         _claude_transcript(self.home, RESUMABLE_SID, "claude-haiku-5-5")
         assert recorded_model(agent, sid) == ""
 
     def test_two_codex_rollouts_for_one_id_are_not_a_fact(self):
-        from src.session_view.conversation_model import recorded_model
+        from src.session_view.conversation.conversation_model import recorded_model
         _codex_rollout(self.home, CODEX_SID, "gpt-5.6-terra")
         twin = self.home / ".codex" / "sessions" / "2026" / "09" / "04"
         twin.mkdir(parents=True)

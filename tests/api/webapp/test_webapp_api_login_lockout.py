@@ -11,7 +11,7 @@ from typing import List
 
 from fastapi.testclient import TestClient
 
-from app.webapp.routers.auth import APP_NAME, build_login_lockout
+from app.webapp.routers.settings.auth import APP_NAME, build_login_lockout
 
 PASSWORD = "hunter2"
 TOKEN = "secret-token"

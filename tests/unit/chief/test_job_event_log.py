@@ -18,9 +18,9 @@ from app.cli.commands import run_job_cmd as rjc
 from app.webapp import observability
 from src import instance_role
 from src.app_config import AppConfig
-from src.chief import job_failed as cjf
-from src.chief import job_silent as cjs
-from src.jobs.config import Job, JobsConfig, save_jobs
+from src.chief.events import job_failed as cjf
+from src.chief.events import job_silent as cjs
+from src.jobs.registry.config import Job, JobsConfig, save_jobs
 from src.webapp_config import WebappConfig
 
 # Bound at import: the unit conftest swaps the module's own for a no-op.

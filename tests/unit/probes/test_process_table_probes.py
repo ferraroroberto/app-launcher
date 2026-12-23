@@ -8,9 +8,9 @@ from pathlib import Path
 import pytest
 
 from src import app_runtime, process_restart
-from src.chief import machine_critical
+from src.chief.events import machine_critical
 from src.launching import bat_running, channel_health
-from src.session_view import copilot_reopen
+from src.session_view.conversation import copilot_reopen
 
 from ._platforms import LINUX, MACOS, PLATFORM_IDS, PLATFORMS, WINDOWS, Machine, Proc
 

@@ -3,7 +3,7 @@
 Schtasks + the detached executor spawn are mocked at the router-module
 level (via the shared ``mocked_jobs_side_effects`` fixture) so no real
 schtasks or subprocess runs. Signature verification uses real HMAC — no
-mocking of ``src.jobs.webhook`` — so these tests exercise the actual
+mocking of ``src.jobs.run.webhook`` — so these tests exercise the actual
 crypto, not a stub.
 """
 
@@ -62,7 +62,8 @@ def _stripe_sig(secret: str, body: bytes, t: int) -> str:
 def mocked_jobs_side_effects(monkeypatch):
     from unittest.mock import MagicMock
 
-    from app.webapp.routers import jobs as jobs_router
+    from app.webapp.routers.jobs import jobs as jobs_router
+    from tests._coverage_stub import coverage_ok
 
     mocks = {
         "sync_schtasks": MagicMock(return_value=[]),
@@ -78,20 +79,14 @@ def mocked_jobs_side_effects(monkeypatch):
         "is_stuck": MagicMock(return_value=False),
         # Issue #697 — decorate_job's missed-fire coverage reads Task
         # Scheduler; stub it for the same reason query_next_run is stubbed.
-        "coverage_for_job": MagicMock(
-            return_value={
-                "state": "ok", "detail": "", "problems": [],
-                "missing_tasks": [], "disabled_tasks": [],
-                "missed_count": 0, "missed_fires": [],
-            }
-        ),
+        "coverage_for_job": coverage_ok(),
     }
-    # The shared run tail moved into src.jobs.queue (issue #794's
+    # The shared run tail moved into src.jobs.run.queue (issue #794's
     # admit_and_spawn), which binds spawn_run_job_detached in its own
     # namespace at import time — so stubbing only the src.jobs facade would
     # let the route spawn a real detached executor. Mirror every stub onto
     # jobs_queue for the names it actually holds.
-    from src.jobs import queue as jobs_queue_mod
+    from src.jobs.run import queue as jobs_queue_mod
 
     for name, m in mocks.items():
         monkeypatch.setattr(jobs_router.jobs_mod, name, m)

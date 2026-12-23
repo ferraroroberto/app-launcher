@@ -15,7 +15,7 @@ from pathlib import Path
 import pytest
 
 from app.webapp import observability, server
-from app.webapp.routers import life_os_channels
+from app.webapp.routers.life_os import life_os_channels
 
 
 def _file_handlers(target: logging.Logger, path: Path) -> list:

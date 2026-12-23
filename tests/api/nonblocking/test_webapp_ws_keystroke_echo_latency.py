@@ -23,7 +23,7 @@ from typing import List
 
 from starlette.websockets import WebSocketDisconnect
 
-from app.webapp.routers import sessions as sessions_router
+from app.webapp.routers.sessions import sessions as sessions_router
 
 # A slow machine's default executor: 4 cores give min(32, 4 + 4) threads.
 _DEFAULT_WORKERS = 8

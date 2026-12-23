@@ -21,7 +21,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.webapp import server
-from app.webapp.routers import life_os_channels, life_os_spawn
+from app.webapp.routers.life_os import life_os_channels, life_os_spawn
 from src import diagnostics, instance_role
 from src.clients.session import SessionHostError
 from src.webapp_config import SESSION_HOST_PORT_ENV

@@ -24,7 +24,7 @@ class VoiceConnectorCommand(BaseCommand):
 
     def execute(self, args: argparse.Namespace) -> int:
         from app.webapp.voice_connector.server import run_voice_connector
-        from src.voice_connector.config import parse
+        from src.voice_connector.standing.config import parse
         from src.webapp_config import load_webapp_config
 
         cfg = load_webapp_config()

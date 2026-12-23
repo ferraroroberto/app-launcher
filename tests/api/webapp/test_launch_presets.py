@@ -14,7 +14,7 @@ CODEX_PRESET = {"name": "Luna wide", "agent": "codex", "model": "gpt-6-luna",
 @pytest.fixture
 def spawn_args(monkeypatch):
     """Stands in for the Coding launch route's ``spawn_claude_session``."""
-    from app.webapp.routers import apps as apps_router
+    from app.webapp.routers.machine import apps as apps_router
 
     captured: dict = {}
 
@@ -203,7 +203,7 @@ class TestLifeOsLaunchEffort:
         treat_testclient_as_pc(monkeypatch)
 
     def _spawn(self, monkeypatch):
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
 
         captured: dict = {}
 
@@ -275,7 +275,7 @@ class TestAntigravityPresets:
     def _agy_installed(self, monkeypatch):
         # The config route reads the catalog only when agy resolves on PATH; the
         # tests must not depend on this machine having the CLI.
-        from app.webapp.routers import config as config_router
+        from app.webapp.routers.settings import config as config_router
 
         monkeypatch.setattr(config_router, "is_installed", lambda _agent: True)
 

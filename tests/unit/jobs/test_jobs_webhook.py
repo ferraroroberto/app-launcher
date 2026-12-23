@@ -8,8 +8,8 @@ import time
 
 import pytest
 
-from src.jobs.config import job_from_dict
-from src.jobs.webhook import (
+from src.jobs.registry.config import job_from_dict
+from src.jobs.run.webhook import (
     GITHUB_REPLAY_WINDOW_SECONDS,
     WebhookConfig,
     WebhookReplayGuards,

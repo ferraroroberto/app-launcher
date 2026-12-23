@@ -28,10 +28,10 @@ _DEFAULT_WORKERS = 2
 @pytest.mark.parametrize(
     ("target", "url", "pool", "answer"),
     [
-        ("src.session_view.outbox.listing", "/api/claude-code/sessions/s1/outbox",
+        ("src.session_view.files.outbox.listing", "/api/claude-code/sessions/s1/outbox",
          route_pools.SESSION_FILES, {"entries": []}),
-        ("src.jobs.index.search_runs", "/api/jobs/runs/search?q=x", route_pools.JOBS_FILES, []),
-        ("app.webapp.routers.life_os._skills_payload", "/api/life-os/skills",
+        ("src.jobs.history.index.search_runs", "/api/jobs/runs/search?q=x", route_pools.JOBS_FILES, []),
+        ("app.webapp.routers.life_os.life_os._skills_payload", "/api/life-os/skills",
          route_pools.LIFE_OS_FILES, {"available": True, "skills": []}),
         ("src.fleet_scope.list_repos", "/api/fleet/scope",
          route_pools.MISC_FILES, {"available": True, "repos": []}),

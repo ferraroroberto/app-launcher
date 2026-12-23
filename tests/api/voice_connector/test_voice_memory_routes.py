@@ -8,7 +8,7 @@ from __future__ import annotations
 import pytest
 
 from src.middleware.routes import terminal_guard_level
-from src.voice_connector import memory
+from src.voice_connector.standing import memory
 from tests._pc_trust import treat_testclient_as_pc
 
 NOTE = "chief means the fleet's chief session"

@@ -16,7 +16,7 @@ import threading
 from pathlib import Path
 
 from src import webapp_config
-from src.board import ci_runs
+from src.board.ci import ci_runs
 from src.clients import github as github_client
 from tests.e2e.fixtures import autoboot
 

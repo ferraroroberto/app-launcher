@@ -7,8 +7,8 @@ import json
 
 import pytest
 
-from src.board import backlog_buckets as bb
-from src.chief.plan import read_plan_index
+from src.board.cards import backlog_buckets as bb
+from src.chief.planning.plan import read_plan_index
 
 
 def _card(number, labels=(), in_progress=False, repo="app-launcher"):

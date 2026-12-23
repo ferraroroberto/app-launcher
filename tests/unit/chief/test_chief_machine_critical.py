@@ -17,7 +17,7 @@ import pytest
 
 from app.webapp.chief_doorbell import count_pending
 from src import instance_role
-from src.chief import machine_critical as mc
+from src.chief.events import machine_critical as mc
 from src.clients import hub_health
 
 T0 = datetime(2026, 11, 15, 16, 20, 5, tzinfo=timezone.utc)

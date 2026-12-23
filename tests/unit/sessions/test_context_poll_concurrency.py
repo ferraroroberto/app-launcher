@@ -19,7 +19,7 @@ from typing import Dict
 import httpx
 import pytest
 
-from src.session_view import plan_picker
+from src.session_view.screen import plan_picker
 from tests._pc_trust import treat_testclient_as_pc
 
 _SESSIONS = 8

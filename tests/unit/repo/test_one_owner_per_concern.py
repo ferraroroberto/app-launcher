@@ -32,7 +32,7 @@ _HAND_ROLLED_READER_OK = {
     "src/installer_declaration.py",  # vendored verbatim, stdlib only
     "src/google_oauth/token_store.py",  # vendored verbatim; a missing and an unreadable token differ
     "src/self_restart.py",  # vendored verbatim, stdlib only
-    "src/voice_connector/memory.py",  # an unreadable notes file raises; a missing one is no notes
+    "src/voice_connector/standing/memory.py",  # an unreadable notes file raises; a missing one is no notes
 }
 
 _JSON_READ_THEN_MISSING_RE = re.compile(

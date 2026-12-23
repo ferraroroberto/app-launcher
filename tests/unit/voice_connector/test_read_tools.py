@@ -6,13 +6,13 @@ from __future__ import annotations
 
 import pytest
 
-from src.voice_connector import life_os, sessions
 from src.voice_connector.answers import (
     LAUNCHER_DOWN,
     SESSIONS_UNREADABLE,
     VoiceToolError,
 )
 from src.voice_connector.launcher import READ_ROUTES
+from src.voice_connector.tooling import life_os, sessions
 from tests._voice_launcher import CHIEF_SID, LANE_SID, TWIN_SID, FakeLauncher, card, row
 
 

@@ -1,4 +1,4 @@
-"""The declared job-run status machine (src/jobs/run_status.py)."""
+"""The declared job-run status machine (src/jobs/run/run_status.py)."""
 
 from __future__ import annotations
 
@@ -6,9 +6,9 @@ import json
 
 import pytest
 
-from src.jobs import history as jobs_history_mod
-from src.jobs import reap as jobs_reap_mod
-from src.jobs.run_status import RunStatus, finished_status, is_active, run_status
+from src.jobs.history import history as jobs_history_mod
+from src.jobs.run import reap as jobs_reap_mod
+from src.jobs.run.run_status import RunStatus, finished_status, is_active, run_status
 
 
 @pytest.mark.parametrize(

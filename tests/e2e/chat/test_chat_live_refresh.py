@@ -203,7 +203,7 @@ def _check_copilot_form_card(page: Page, tr, answers: list) -> None:
     """Cover a Copilot ask_user form as the same card: its message once, a
     choice field and a text field with only the typed row."""
     # #3092 — the server gives Copilot's form the question shape, one
-    # question per field (src/session_view/copilot_ask.py).
+    # question per field (src/session_view/screen/copilot_ask.py).
     tr.append(dict(
         _question("call_form", 770), name="ask_user", ask_message="Plan lunch",
         questions=[

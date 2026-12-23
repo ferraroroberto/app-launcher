@@ -14,7 +14,7 @@ from types import SimpleNamespace
 import pytest
 
 from src import chief_session_end, instance_role
-from src.chief import lane_handover
+from src.chief.lanes import lane_handover
 from tests._pc_trust import treat_testclient_as_pc
 
 
@@ -74,7 +74,7 @@ def lane(webapp_client, monkeypatch, tmp_path):
     branch = {"name": "fix/58-late-poll"}
     monkeypatch.setattr(lane_handover, "run_git", lambda *_a, **_k: branch["name"])
     monkeypatch.setattr(instance_role, "canonical_instance", lambda *a, **k: (True, "canonical"))
-    from app.webapp.routers import session_chief_lane as router
+    from app.webapp.routers.sessions import session_chief_lane as router
     monkeypatch.setattr(router, "session_client", overrides["session"])
     monkeypatch.setattr(router, "_resolve_repo_entry", lambda _cfg, _repo: SimpleNamespace(project_dir=tmp_path))
 

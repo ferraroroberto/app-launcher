@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from app.webapp.routers import jobs as jobs_router
+from app.webapp.routers.jobs import jobs as jobs_router
 
 _SLOW_DECORATE_S = 0.3
 _TICK_INTERVAL_S = 0.02

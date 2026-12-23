@@ -11,8 +11,8 @@ import subprocess
 
 import pytest
 
-from src.jobs import schtasks
-from src.jobs.config import load_jobs
+from src.jobs.registry.config import load_jobs
+from src.jobs.schedule import schtasks
 
 _TWICE = {"type": "daily_times", "at": ["06:00", "18:00"]}
 _DAILY = {"type": "daily", "at": "07:00"}

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from app.webapp.routers.life_os_conversations import _conversation_path
+from app.webapp.routers.life_os.life_os_conversations import _conversation_path
 from src.life_os.layout import LifeOsLayout
 from tests._pc_trust import treat_testclient_as_pc
 from tests.api._life_os_support import RESUMABLE_SID
@@ -63,7 +63,7 @@ def test_conversations_open_and_rename_in_the_pack(pack_client):
 
 
 def test_a_pack_conversation_resumes(pack_client, monkeypatch):
-    from app.webapp.routers import life_os_spawn
+    from app.webapp.routers.life_os import life_os_spawn
     client, _, engine, _ = pack_client
     captured = {}
     monkeypatch.setattr(life_os_spawn, "spawn_claude_session",

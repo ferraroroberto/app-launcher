@@ -8,7 +8,7 @@ from typing import Any, List
 import pytest
 
 from src.middleware.routes import terminal_guard_level
-from src.voice_connector import switches
+from src.voice_connector.standing import switches
 from tests._pc_trust import treat_testclient_as_pc
 
 

@@ -60,7 +60,7 @@ def _trust_test_client(monkeypatch) -> None:
 
 
 def _coding_tab(client, app, overrides, monkeypatch) -> None:
-    from app.webapp.routers import apps as apps_router
+    from app.webapp.routers.machine import apps as apps_router
 
     (overrides["tmp_projects_dir"] / "live-proj").mkdir()
     monkeypatch.setattr(
@@ -72,7 +72,7 @@ def _coding_tab(client, app, overrides, monkeypatch) -> None:
 
 
 def _board_issue_start(client, app, overrides, monkeypatch) -> None:
-    from app.webapp.routers import board as board_router
+    from app.webapp.routers.board import board as board_router
 
     _trust_test_client(monkeypatch)
     (overrides["tmp_projects_dir"] / "myrepo").mkdir()
@@ -88,7 +88,7 @@ def _board_issue_start(client, app, overrides, monkeypatch) -> None:
 
 
 def _life_os_skill(client, app, overrides, monkeypatch) -> None:
-    from app.webapp.routers import life_os_spawn
+    from app.webapp.routers.life_os import life_os_spawn
 
     _trust_test_client(monkeypatch)
     monkeypatch.setattr(
@@ -161,7 +161,7 @@ def test_explicit_open_in_new_window_ignores_the_toggle(webapp_client, monkeypat
     """The row menu's "Open in new window" posts to /mirror with the toggle off."""
     client, app, _ = webapp_client
     _set(app, window=False)
-    from app.webapp.routers import sessions as sessions_router
+    from app.webapp.routers.sessions import sessions as sessions_router
 
     mock_open = MagicMock(return_value="opened")
     monkeypatch.setattr(sessions_router.launcher, "open_or_focus_mirror_window", mock_open)

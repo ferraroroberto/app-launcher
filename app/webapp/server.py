@@ -53,32 +53,26 @@ from app.webapp.route_pools import (
     SESSION_HOST,
     run_on,
 )
-from app.webapp.routers import (
+from app.webapp.routers import misc
+from app.webapp.routers._helpers import PROJECT_ROOT, STATIC_DIR
+from app.webapp.routers.board import board, board_owner, inspiration
+from app.webapp.routers.jobs import jobs
+from app.webapp.routers.life_os import life_os, life_os_calendar, life_os_channels
+from app.webapp.routers.machine import (
     apps,
     apps_perf,
-    auth,
-    board,
-    board_owner,
-    claude_code,
-    config,
-    context_filter,
-    conversation_link,
-    data_structure,
     desktop_screen,
     diagnostics,
-    documents,
-    email_status,
-    fleet_scope,
-    inspiration,
-    jobs,
-    life_os,
-    life_os_calendar,
-    life_os_channels,
-    misc,
     package_sync,
     perf_timings,
     progress,
     screen_time,
+    tunnels,
+    worktrees,
+)
+from app.webapp.routers.sessions import (
+    claude_code,
+    conversation_link,
     session_chief_lane,
     session_model_switch,
     session_permission,
@@ -86,16 +80,22 @@ from app.webapp.routers import (
     session_screen,
     session_transcript,
     sessions,
+    usage_origin,
+)
+from app.webapp.routers.settings import (
+    auth,
+    config,
+    context_filter,
+    data_structure,
+    documents,
+    email_status,
+    fleet_scope,
     skill_sources,
     tokens,
-    tunnels,
-    usage_origin,
     voice_connector_settings,
     web_push,
     webauthn,
-    worktrees,
 )
-from app.webapp.routers._helpers import PROJECT_ROOT, STATIC_DIR
 from app.webapp.static_trim import trim_js
 from src import (
     app_runtime,
@@ -106,14 +106,14 @@ from src import (
 from src.app_config import load_app_config
 from src.auth.url_tickets import TicketStore
 from src.auth.webauthn_gate import WebAuthnGate
-from src.board import state_reconcile
-from src.chief import machine_critical
+from src.board.live import state_reconcile
 from src.chief.autopilot import AutopilotCheck
+from src.chief.events import machine_critical
 from src.clients import session as session_client
 from src.compression import StreamSafeGZipMiddleware
 from src.desktop import prevent_lock
-from src.jobs import snapshot as jobs_snapshot
-from src.jobs.webhook import WebhookReplayGuards
+from src.jobs.history import snapshot as jobs_snapshot
+from src.jobs.run.webhook import WebhookReplayGuards
 from src.launching import launcher
 from src.middleware import BearerTokenMiddleware
 from src.middleware.security_headers import SecurityHeadersMiddleware
@@ -396,8 +396,8 @@ def _coverage_interval_minutes(cfg: object) -> float:
 
 def _publish_script_missing(cfg: object) -> None:
     """Tell the chief about any job whose script moved (once per job per day)."""
-    from src.chief import script_missing
-    from src.jobs.config import load_jobs
+    from src.chief.events import script_missing
+    from src.jobs.registry.config import load_jobs
 
     script_missing.observe(cfg, load_jobs().jobs)
 
@@ -405,7 +405,7 @@ def _publish_script_missing(cfg: object) -> None:
 async def _coverage_cycle(cfg: object) -> None:
     """One sweep: stranded-run reap then missed-fire coverage.
 
-    Reap runs first — :func:`src.jobs.reap.reap_stranded_runs_all` is
+    Reap runs first — :func:`src.jobs.run.reap.reap_stranded_runs_all` is
     otherwise lazy-on-read (only ``GET /api/jobs`` or the Board trigger it),
     so a stranded record from a checkout nobody polls could sit
     un-finalised, and its failure alert un-sent, indefinitely. Reaping first
@@ -415,8 +415,8 @@ async def _coverage_cycle(cfg: object) -> None:
     Both halves never raise — a wedged Task Scheduler, a bad job's history,
     or an unreachable Telegram must not take the webapp's lifespan down.
     """
-    from src.jobs import coverage as jobs_coverage
-    from src.jobs.reap import reap_stranded_runs_all
+    from src.jobs.run.reap import reap_stranded_runs_all
+    from src.jobs.schedule import coverage as jobs_coverage
 
     reaped = await run_on(JOBS_FILES, reap_stranded_runs_all)
     if reaped:
@@ -568,7 +568,7 @@ async def _channel_autostart(app: FastAPI) -> None:
     only too: a second webapp process that lost the bind would otherwise
     race the owner's pass through the same check-then-spawn.
     """
-    from app.webapp.routers.life_os_channels import autostart_channel_sessions
+    from app.webapp.routers.life_os.life_os_channels import autostart_channel_sessions
 
     cfg = getattr(app.state, "webapp_config", None)
     if cfg is None:

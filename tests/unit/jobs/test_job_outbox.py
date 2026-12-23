@@ -57,7 +57,7 @@ JOB, RUN = "demo", "20261107T120000"
 @pytest.fixture
 def run_dir(webapp_client, monkeypatch, tmp_path: Path) -> Path:
     """A registered job ``demo`` with one running run; the PC is the caller."""
-    from app.webapp.routers import jobs_outbox_routes
+    from app.webapp.routers.jobs import jobs_outbox_routes
     from src import jobs as jobs_mod
 
     treat_testclient_as_pc(monkeypatch)
@@ -90,7 +90,7 @@ def test_a_running_job_sends_a_file_that_the_run_lists_and_serves(webapp_client,
 
 
 def test_every_refusal_names_its_own_reason(webapp_client, run_dir: Path, tmp_path: Path, monkeypatch):
-    from app.webapp.routers import jobs_outbox_routes
+    from app.webapp.routers.jobs import jobs_outbox_routes
     from src import jobs as jobs_mod
 
     client = webapp_client[0]
@@ -150,7 +150,7 @@ def test_a_job_outbox_read_is_passkey_gated_and_unreachable_off_the_tailnet(weba
 
 def test_the_run_detail_carries_only_the_sent_file_count(webapp_client, run_dir: Path, monkeypatch):
     from app.webapp.routers import _helpers
-    from app.webapp.routers import jobs as jobs_router
+    from app.webapp.routers.jobs import jobs as jobs_router
 
     monkeypatch.setattr(jobs_router, "get_by_id", lambda cfg, jid: object() if jid == JOB else None)
     monkeypatch.setattr(_helpers, "get_by_id", lambda cfg, jid: object() if jid == JOB else None)

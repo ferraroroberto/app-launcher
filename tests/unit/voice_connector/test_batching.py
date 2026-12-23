@@ -5,8 +5,8 @@ from __future__ import annotations
 
 import pytest
 
-from src.voice_connector import batching
-from src.voice_connector.guards import CONFIRM_TTL_S, ReadBack
+from src.voice_connector.guard import batching
+from src.voice_connector.guard.guards import CONFIRM_TTL_S, ReadBack
 from src.webapp_config import WebappConfig
 
 

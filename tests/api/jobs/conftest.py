@@ -26,7 +26,8 @@ def mocked_jobs_side_effects(monkeypatch):
     """
     from unittest.mock import MagicMock
 
-    from app.webapp.routers import jobs as jobs_router
+    from app.webapp.routers.jobs import jobs as jobs_router
+    from tests._coverage_stub import coverage_ok
 
     mocks = {
         "sync_schtasks": MagicMock(return_value=[]),
@@ -50,24 +51,14 @@ def mocked_jobs_side_effects(monkeypatch):
         # structural half reads Task Scheduler. Stub it here for the same
         # reason query_next_run above is stubbed: without it every decorated
         # row shells out to the real schtasks on the developer's box.
-        "coverage_for_job": MagicMock(
-            return_value={
-                "state": "ok",
-                "detail": "",
-                "problems": [],
-                "missing_tasks": [],
-                "disabled_tasks": [],
-                "missed_count": 0,
-                "missed_fires": [],
-            }
-        ),
+        "coverage_for_job": coverage_ok(),
     }
-    # The shared run tail moved into src.jobs.queue (issue #794's
+    # The shared run tail moved into src.jobs.run.queue (issue #794's
     # admit_and_spawn), which binds spawn_run_job_detached in its own
     # namespace at import time — so stubbing only the src.jobs facade would
     # let the route spawn a real detached executor. Mirror every stub onto
     # jobs_queue for the names it actually holds.
-    from src.jobs import queue as jobs_queue_mod
+    from src.jobs.run import queue as jobs_queue_mod
 
     for name, m in mocks.items():
         monkeypatch.setattr(jobs_router.jobs_mod, name, m)

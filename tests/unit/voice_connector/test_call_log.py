@@ -6,8 +6,8 @@ from __future__ import annotations
 import datetime
 import json
 
-from src.voice_connector.call_log import CallLog, summary
-from src.voice_connector.tools import PING_SENTENCE, echo_note_reply, ping_reply
+from src.voice_connector.guard.call_log import CallLog, summary
+from src.voice_connector.tooling.tools import PING_SENTENCE, echo_note_reply, ping_reply
 
 
 def test_one_line_per_call_with_the_fields(tmp_path):

@@ -10,7 +10,7 @@ class TestRowsCache:
     either changes, or once the cached rows are a minute old."""
 
     def test_unchanged_files_skip_the_rebuild(self, webapp_client, monkeypatch):
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         client, _, overrides = webapp_client
         (overrides["tmp_projects_dir"] / "proj").mkdir()

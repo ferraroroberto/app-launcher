@@ -30,7 +30,7 @@ HOUSE_FILE = str(Path(".claude/skills/house/conversations/2026-09-02-0900-boiler
 @pytest.fixture
 def general(relay, life_os_client, tmp_path, monkeypatch):  # noqa: F811
     """A running ``general`` bot allow-listed for ``house``, not ``school-notes``."""
-    from app.webapp.routers import life_os_relay, life_os_spawn
+    from app.webapp.routers.life_os import life_os_relay, life_os_spawn
 
     _client, app, overrides = life_os_client
     root = overrides["life_os_dir"]

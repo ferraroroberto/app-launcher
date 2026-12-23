@@ -445,7 +445,7 @@ def test_done_applies_a_large_sheet_of_tapped_and_typed_answers(
     hears only what landed, and Retry resends that one answer alone. The
     group's button counts only what its sheet would ask, and takes no tap
     while that is nothing."""
-    from app.webapp.routers.board_owner import _MAX_ANSWERS
+    from app.webapp.routers.board.board_owner import _MAX_ANSWERS
 
     # One group per sheet: the whole batch is Validate's.
     items = [dict(it, kind="validate-after") for it in _many_owner_items(40)]

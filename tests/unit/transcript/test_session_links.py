@@ -12,8 +12,8 @@ from typing import Any, Dict, List
 
 import pytest
 
-from src.session_view import link_titles as lt
-from src.session_view import links as lk
+from src.session_view.reading import link_titles as lt
+from src.session_view.reading import links as lk
 from tests.unit.transcript import test_background_tasks as bt
 
 

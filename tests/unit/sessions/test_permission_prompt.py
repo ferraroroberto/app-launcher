@@ -18,8 +18,8 @@ from typing import Any, Dict, List, Optional
 import pytest
 
 from src import board
-from src.board import owner_sessions
-from src.session_view import permission_prompt as perm
+from src.board.owner import owner_sessions
+from src.session_view.screen import permission_prompt as perm
 from tests._pc_trust import treat_testclient_as_pc
 from tests.unit.board._support import (
     NOW,
@@ -167,8 +167,8 @@ def prompt_client(webapp_client, monkeypatch, tmp_path):
     """The webapp with the gate bypassed, one live Claude PTY whose capture
     is written by ``show``, an empty chief registry (``managed``), and the
     PTY socket replaced by a recorder."""
-    from app.webapp.routers import session_permission as router
-    from app.webapp.routers import session_screen
+    from app.webapp.routers.sessions import session_permission as router
+    from app.webapp.routers.sessions import session_screen
     from src import audit
 
     treat_testclient_as_pc(monkeypatch)
@@ -281,7 +281,7 @@ def test_a_detached_session_is_refused_with_the_reason(prompt_client):
 def prompt_screen(tmp_path: Path, monkeypatch):
     """Each live session's capture in ``tmp_path``; ``show(sid, lines)``."""
     from src import audit
-    from src.board import sessions as board_sessions
+    from src.board.live import sessions as board_sessions
 
     monkeypatch.setattr(audit, "transcript_path", lambda sid: tmp_path / f"{sid}.transcript")
     monkeypatch.setattr(board_sessions, "_PICKER_SCREEN_CACHE", {})

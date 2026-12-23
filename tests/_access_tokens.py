@@ -11,7 +11,7 @@ from typing import Any, Dict, Optional
 import jwt
 from cryptography.hazmat.primitives.asymmetric import rsa
 
-from src.voice_connector.access import AccessVerifier
+from src.voice_connector.guard.access import AccessVerifier
 
 TEAM_DOMAIN = "example-team.cloudflareaccess.com"
 ISSUER = f"https://{TEAM_DOMAIN}"

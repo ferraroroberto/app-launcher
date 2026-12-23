@@ -135,8 +135,8 @@ def ensure_job_event_log_handler() -> None:
     a line with no file handler vanishes."""
     ensure_file_log_handler(
         _DOORBELL_LOG_PATH,
-        logging.getLogger("src.chief.job_failed"),
-        logging.getLogger("src.chief.job_silent"),
+        logging.getLogger("src.chief.events.job_failed"),
+        logging.getLogger("src.chief.events.job_silent"),
     )
 
 
@@ -152,7 +152,7 @@ def ensure_scheduler_log_handler() -> None:
     ``webapp/jobs-scheduler.log``, from the webapp's saves and the executor's
     one-shot cleanup alike. A lost entry shows only when its Job stops firing,
     so the line has to outlive the process and Windows' own event log."""
-    ensure_file_log_handler(_SCHEDULER_LOG_PATH, logging.getLogger("src.jobs.schtasks"))
+    ensure_file_log_handler(_SCHEDULER_LOG_PATH, logging.getLogger("src.jobs.schedule.schtasks"))
 
 
 def ensure_warning_log_handler() -> None:

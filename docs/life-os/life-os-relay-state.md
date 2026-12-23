@@ -1,6 +1,6 @@
 # Life OS relay reply states
 
-A relay-enabled Telegram bot steers its skill's conversations through the launcher's relay routes (`app/webapp/routers/life_os_relay.py`), called by `scripts/telegram_relay.py`. Every reply, success or refusal, names a `state`, so the bot can say what happened and never folds a failure into "ok". The states are declared once, in `src/life_os/relay_state.py`, as the `life-os-relay-state` state machine in `.fleet.toml`, so the conventions ratchet's state rules report any other module that spells them as raw strings. The idle close (`app/webapp/relay_idle_close.py`) reads the stop outcomes from the same set.
+A relay-enabled Telegram bot steers its skill's conversations through the launcher's relay routes (`app/webapp/routers/life_os/life_os_relay.py`), called by `scripts/telegram_relay.py`. Every reply, success or refusal, names a `state`, so the bot can say what happened and never folds a failure into "ok". The states are declared once, in `src/life_os/relay_state.py`, as the `life-os-relay-state` state machine in `.fleet.toml`, so the conventions ratchet's state rules report any other module that spells them as raw strings. The idle close (`app/webapp/relay_idle_close.py`) reads the stop outcomes from the same set.
 
 ## States
 

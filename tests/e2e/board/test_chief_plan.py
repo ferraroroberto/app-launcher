@@ -8,7 +8,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from src.chief import plan as chief_plan
+from src.chief.planning import plan as chief_plan
 from tests.e2e import _fake_clock
 from tests.e2e.board._chief_support import (
     _QUESTIONS,

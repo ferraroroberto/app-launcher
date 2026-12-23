@@ -12,9 +12,15 @@ from unittest.mock import MagicMock
 
 from src import jobs as jobs_mod
 from src import notifications as notif
-from src.jobs import config as jc
-from src.jobs import history as jobs_history_mod
-from src.jobs.config import Job, JobsConfig, job_from_dict, save_jobs, update_job
+from src.jobs.history import history as jobs_history_mod
+from src.jobs.registry import config as jc
+from src.jobs.registry.config import (
+    Job,
+    JobsConfig,
+    job_from_dict,
+    save_jobs,
+    update_job,
+)
 
 
 class TestAlertOnFailureRoundTrip:

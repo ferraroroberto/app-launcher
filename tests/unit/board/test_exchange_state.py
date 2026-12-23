@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from src.board import exchange
+from src.board.cards import exchange
 from src.subprocess_flags import NO_WINDOW
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]

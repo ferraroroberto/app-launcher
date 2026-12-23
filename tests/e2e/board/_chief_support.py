@@ -10,8 +10,8 @@ from datetime import datetime, timezone
 
 from playwright.sync_api import Locator, Page, expect
 
-from src.chief import answers as chief_answers
-from src.chief import plan as chief_plan
+from src.chief.planning import answers as chief_answers
+from src.chief.planning import plan as chief_plan
 from tests.e2e._audio_mock import RECORDER_BASE_JS
 from tests.e2e._geometry import apply_matrix_leg, effective_rect
 from tests.e2e._layout_lint import lint_layout
@@ -182,7 +182,7 @@ def _mock_ensure(
 # ------------------------------------------- chief's answer sheet (#1295)
 
 # The chief's questions as its plan writer records them (additive plan v1),
-# served as the real reader (src/chief/plan.py) makes of them: one full
+# served as the real reader (src/chief/planning/plan.py) makes of them: one full
 # single-select, one multi-select with no ref whose recommendation marks no
 # option, one old-style text-only item.
 _QUESTIONS = [

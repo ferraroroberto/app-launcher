@@ -11,7 +11,8 @@ from typing import Any, Optional
 import pytest
 
 from app.webapp import observability
-from src.chief import fleet_constants, wake_trail
+from src.chief import fleet_constants
+from src.chief.lanes import wake_trail
 from src.monitoring import log_window
 
 NOW = datetime(2026, 3, 4, 12, 0, 0)

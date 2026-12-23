@@ -22,7 +22,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from src.chief import ring_log
+from src.chief.lanes import ring_log
 from src.monitoring import heal_incidents, log_window
 from src.supervisor import DOWN, OK, Probe
 from src.supervisor.parts import probe_session_host

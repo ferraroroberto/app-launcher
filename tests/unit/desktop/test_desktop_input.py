@@ -574,11 +574,11 @@ def test_only_the_screen_socket_reaches_desktop_input():
         )
         if imported or dynamic:
             importers.append(rel)
-    assert sorted(importers) == ["app/webapp/routers/desktop_screen.py", "src/desktop/prevent_lock.py"]
+    assert sorted(importers) == ["app/webapp/routers/machine/desktop_screen.py", "src/desktop/prevent_lock.py"]
 
 
 def _screen_ws_body() -> List[ast.stmt]:
-    tree = ast.parse((REPO / "app/webapp/routers/desktop_screen.py").read_text(encoding="utf-8"))
+    tree = ast.parse((REPO / "app/webapp/routers/machine/desktop_screen.py").read_text(encoding="utf-8"))
     funcs = {n.name: n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef)}
     return funcs["screen_ws"].body
 
@@ -586,7 +586,7 @@ def _screen_ws_body() -> List[ast.stmt]:
 def test_the_input_session_is_built_once_inside_the_gated_socket():
     """The router builds an InputSession (and asks for the injector) in one
     place: ``screen_ws``, after the gate's refusal has returned."""
-    source = (REPO / "app/webapp/routers/desktop_screen.py").read_text(encoding="utf-8")
+    source = (REPO / "app/webapp/routers/machine/desktop_screen.py").read_text(encoding="utf-8")
     assert source.count("desktop_input.InputSession(") == 1
     assert source.count("desktop_input.get_injector(") == 1
 
@@ -607,7 +607,7 @@ def test_the_input_session_is_built_once_inside_the_gated_socket():
 
 def test_the_screen_router_has_no_other_route():
     """Two routes: the monitor list (no input) and the gated socket."""
-    from app.webapp.routers import desktop_screen
+    from app.webapp.routers.machine import desktop_screen
 
     paths = sorted((getattr(r, "path", ""), type(r).__name__) for r in desktop_screen.router.routes)
     assert paths == [("/api/screen/monitors", "APIRoute"), ("/api/screen/ws", "APIWebSocketRoute")]

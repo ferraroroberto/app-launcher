@@ -143,7 +143,7 @@ Only you can do these steps:
 2. **Job schedules.** Their Task Scheduler tasks still run the old folder's Python. From the new folder:
 
    ```powershell
-   .\.venv\Scripts\python.exe -c "from src.jobs import sync_schtasks; from src.jobs.config import load_jobs; [sync_schtasks(j) for j in load_jobs().jobs]"
+   .\.venv\Scripts\python.exe -c "from src.jobs import sync_schtasks; from src.jobs.registry.config import load_jobs; [sync_schtasks(j) for j in load_jobs().jobs]"
    ```
 
    Two kinds of job need an elevated PowerShell instead: an `elevated` job ([jobs-tab.md](jobs/jobs-tab.md), with the new paths) and a logged-out (`session_less`) job, whose sheet on the Jobs tab shows the script to paste. Then confirm that no task still names the old folder (no output is the good answer):

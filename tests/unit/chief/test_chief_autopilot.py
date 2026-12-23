@@ -25,7 +25,7 @@ from app.webapp.chief_doorbell import (
 from app.webapp.chief_fallback import Facts, Fallback
 from src.chief import autopilot
 from src.chief.autopilot import HOLD_SECONDS, RECHECK_SECONDS, AutopilotCheck
-from src.chief.reminders import ReminderCheck
+from src.chief.planning.reminders import ReminderCheck
 from src.webapp_settings.chief_admission import CHIEF_ADMISSION
 
 LOG = logging.getLogger("test.autopilot")

@@ -115,7 +115,7 @@ class TestTtsSpeak:
                     sample_rate="24000"):
         """Install a fake httpx.AsyncClient whose stream() yields `pcm` and
         carries an X-Sample-Rate header (matching the hub's PCM stream)."""
-        from app.webapp.routers import voice_ocr_tts as voice_ocr_tts_router
+        from app.webapp.routers.machine import voice_ocr_tts as voice_ocr_tts_router
 
         captured = {}
 

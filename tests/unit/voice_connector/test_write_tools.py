@@ -11,10 +11,10 @@ import anyio
 import pytest
 
 from app.webapp.voice_connector import write_tools
-from src.voice_connector import board_writes, reading, starting, steering
 from src.voice_connector.answers import VoiceToolError
-from src.voice_connector.guards import Refused, tag_line
+from src.voice_connector.guard.guards import Refused, tag_line
 from src.voice_connector.launcher import LauncherError, WriteOutcomeUnknown
+from src.voice_connector.tooling import board_writes, reading, starting, steering
 from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, Transcript, row
 
 PROJECT = {"id": "demo", "name": "demo", "kind": "claude-code"}
@@ -297,7 +297,7 @@ def test_resume_conversation_reaches_any_life_os_conversation(launcher):
     launcher.conversations["sleep"] = [
         {"title": f"Night {i}", "path": f"sleep/c{i}.md", "revision": f"r{i}", "agent": "claude",
          "sid": f"{i:08d}-bbbb-cccc-dddd-eeeeeeeeeeee", "resumable": True} for i in range(1, 44)]
-    from src.voice_connector import life_os
+    from src.voice_connector.tooling import life_os
     listed = life_os.list_conversations(launcher.get, "sleep", 3, None)
     assert listed["conversations"][-1] == {**listed["conversations"][-1], "number": 43, "title": "Night 43"}
     starting.resume_conversation(launcher.get, launcher.post, "sleep", "31")

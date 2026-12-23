@@ -6,8 +6,8 @@ from __future__ import annotations
 
 import pytest
 
-from src.voice_connector import supervisor_status, switches
-from src.voice_connector.call_log import CallLog
+from src.voice_connector.guard.call_log import CallLog
+from src.voice_connector.standing import supervisor_status, switches
 
 ON = {
     "enabled": True, "port": 9999, "vendors": {"claude": True},
@@ -144,7 +144,7 @@ def test_public_host_is_the_ingress_routed_to_the_port(tmp_path):
 
 
 def test_a_domain_switch_writes_only_that_domain_and_lists_declared_apps(tmp_path):
-    from src.voice_connector.app_capabilities import Domain
+    from src.voice_connector.tooling.app_capabilities import Domain
     block = {"enabled": True, "domains": {"tasks": True}}
     patched = switches.switched(block, "domain:home", True)
     assert patched["domains"] == {"tasks": True, "home": True} and block["domains"] == {"tasks": True}

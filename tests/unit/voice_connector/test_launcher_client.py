@@ -12,9 +12,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import pytest
 
 from src.middleware.trust import is_pc_itself
-from src.voice_connector import sessions
 from src.voice_connector.answers import LAUNCHER_DOWN, VoiceToolError
 from src.voice_connector.launcher import LauncherClient, LauncherUnreachable
+from src.voice_connector.tooling import sessions
 
 
 @pytest.fixture

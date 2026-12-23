@@ -7,7 +7,7 @@ import time
 
 import pytest
 
-from app.webapp.routers import package_sync as router_mod
+from app.webapp.routers.machine import package_sync as router_mod
 from src.middleware.routes import terminal_guard_level
 from src.package_sync import listing as listing_mod
 from src.package_sync import move as move_mod

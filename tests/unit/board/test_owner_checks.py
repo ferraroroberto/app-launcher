@@ -13,7 +13,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from src.board import owner_checks
+from src.board.owner import owner_checks
 from tests._pc_trust import treat_testclient_as_pc
 
 NOW = datetime(2026, 11, 1, 9, 0, tzinfo=timezone.utc)
@@ -218,7 +218,7 @@ def _landed(client, app, held):
     """Run the jobs the route held back to the end, then the Board poll's jobs."""
     import asyncio
 
-    from app.webapp.routers import board_owner
+    from app.webapp.routers.board import board_owner
     keys, held[:] = list(held), []
     asyncio.run(board_owner._run_jobs(app, keys))
     return {j["key"]: j for j in client.get("/api/board").json()["answer_jobs"]}
@@ -261,7 +261,7 @@ def test_a_retry_runs_only_a_failed_answer(webapp_client, _bypass_gate, cli, mon
     owner_checks.refresh("fleet")
     posted: list = []
     monkeypatch.setattr(
-        "app.webapp.routers.board_owner.github_client.comment_issue",
+        "app.webapp.routers.board.board_owner.github_client.comment_issue",
         lambda owner, repo, number, body: posted.append(body),
     )
     client, app, _ = webapp_client
@@ -283,7 +283,7 @@ def test_a_slow_runner_leaves_no_answer_half_run(
 
     from fastapi.testclient import TestClient
 
-    from app.webapp.routers import board_owner
+    from app.webapp.routers.board import board_owner
 
     entered, release = threading.Event(), threading.Event()
     real_apply = board_owner._apply
@@ -313,7 +313,7 @@ def test_a_slow_runner_leaves_no_answer_half_run(
 
 
 def test_answer_route_refuses_a_malformed_batch_before_anything_is_stored(webapp_client, _bypass_gate, cli):
-    from src.board import answer_jobs
+    from src.board.cards import answer_jobs
     _, calls = cli
     client, _, _ = webapp_client
     for owner in (
@@ -388,7 +388,7 @@ def test_answer_route_logs_each_request_and_each_landing(
 ):
     owner_checks.refresh("fleet")
     client, app, _ = webapp_client
-    with caplog.at_level("INFO", logger="app.webapp.routers.board_owner"):
+    with caplog.at_level("INFO", logger="app.webapp.routers.board.board_owner"):
         resp = client.post("/api/board/answers", json={"owner": [
             {"key": _key(7), "ref": "demo#7", "kind": "before-start", "answer": "pending"},
         ]})
@@ -399,12 +399,12 @@ def test_answer_route_logs_each_request_and_each_landing(
 
 
 def test_answer_route_refuses_and_logs_a_request_over_its_cap(webapp_client, _bypass_gate, cli, caplog):
-    from app.webapp.routers.board_owner import _MAX_ANSWERS
+    from app.webapp.routers.board.board_owner import _MAX_ANSWERS
     _, calls = cli
     client, _, _ = webapp_client
     over = [{"key": _key(n), "ref": f"demo#{n}", "kind": "before-start", "answer": "pending"}
             for n in range(_MAX_ANSWERS + 1)]
-    with caplog.at_level("WARNING", logger="app.webapp.routers.board_owner"):
+    with caplog.at_level("WARNING", logger="app.webapp.routers.board.board_owner"):
         resp = client.post("/api/board/answers", json={"owner": over})
     assert resp.status_code == 400
     assert calls == []
@@ -416,7 +416,7 @@ def test_the_sheet_sends_fewer_answers_per_request_than_the_route_accepts():
     import re
     from pathlib import Path
 
-    from app.webapp.routers.board_owner import _MAX_ANSWERS
+    from app.webapp.routers.board.board_owner import _MAX_ANSWERS
     src = (Path(__file__).resolve().parents[3] / "app/webapp/static/board/board-answers.js").read_text(encoding="utf-8")
     per = int(re.search(r"ANSWERS_PER_REQUEST = (\d+);", src).group(1))
     assert 0 < per <= _MAX_ANSWERS
@@ -456,7 +456,7 @@ def test_the_route_writes_a_fixed_line_even_when_the_body_carries_paths(
     owner_checks.refresh("fleet")
     posted: list = []
     monkeypatch.setattr(
-        "app.webapp.routers.board_owner.github_client.comment_issue",
+        "app.webapp.routers.board.board_owner.github_client.comment_issue",
         lambda owner, repo, number, body: posted.append(body),
     )
     client, app, _ = webapp_client

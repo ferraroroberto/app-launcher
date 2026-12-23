@@ -53,7 +53,7 @@ def fake_psutil(monkeypatch) -> Iterator[FakePsutil]:
 @pytest.fixture
 def spawned(monkeypatch) -> List[tuple]:
     """The relaunch: records ``(bat, stealth)`` and returns a fresh pid."""
-    from app.webapp.routers import apps as apps_router
+    from app.webapp.routers.machine import apps as apps_router
 
     calls: List[tuple] = []
 
@@ -136,7 +136,7 @@ class TestRefresh:
     def test_tray_restarts_through_its_own_bat(
         self, webapp_client, fake_psutil, spawned, monkeypatch
     ):
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         client, _, overrides = webapp_client
         _seed(overrides["tmp_registry_path"],
@@ -160,7 +160,7 @@ class TestRefresh:
     def test_tray_restart_failure_is_its_own_error(
         self, webapp_client, fake_psutil, monkeypatch, outcome, status
     ):
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         client, _, overrides = webapp_client
         _seed(overrides["tmp_registry_path"],
@@ -216,7 +216,7 @@ class TestRefreshRefusals:
         assert client.post("/api/apps/nobat/refresh").status_code == 403
 
     def test_a_refresh_already_running_is_refused(self, webapp_client, fake_psutil, spawned):
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         client, _, overrides = webapp_client
         _seed(overrides["tmp_registry_path"], _app())

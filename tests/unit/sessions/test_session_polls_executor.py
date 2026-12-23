@@ -54,7 +54,7 @@ class _Stall:
 
 
 def _stall_screen(monkeypatch, _tmp_path) -> _Stall:
-    from src.session_view import plan_picker
+    from src.session_view.screen import plan_picker
 
     stall = _Stall(None)
     monkeypatch.setattr(plan_picker, "read_capture_tail", stall)
@@ -62,7 +62,7 @@ def _stall_screen(monkeypatch, _tmp_path) -> _Stall:
 
 
 def _stall_transcript(monkeypatch, tmp_path) -> _Stall:
-    from app.webapp.routers import session_transcript
+    from app.webapp.routers.sessions import session_transcript
 
     native = tmp_path / "native.jsonl"
     native.write_text("", encoding="utf-8")
@@ -73,7 +73,7 @@ def _stall_transcript(monkeypatch, tmp_path) -> _Stall:
 
 
 def _stall_exchange(monkeypatch, _tmp_path) -> _Stall:
-    from app.webapp.routers import board as board_router
+    from app.webapp.routers.board import board as board_router
 
     stall = _Stall({"available": False, "reason": "no_transcript"})
     monkeypatch.setattr(board_router, "resolve_exchange", stall)
@@ -152,7 +152,7 @@ def test_a_stalled_context_poll_answers_stale_and_a_fresh_one_is_unchanged(
 ):
     """The first answer is the route's payload exactly; once the read hangs,
     the next poll gets that answer back within the bound, marked stale."""
-    from src.session_view import plan_picker
+    from src.session_view.screen import plan_picker
 
     calls = {"n": 0}
     stall = _Stall(None)

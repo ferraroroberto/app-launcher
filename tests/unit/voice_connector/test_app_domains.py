@@ -14,9 +14,12 @@ import pytest
 from mcp.server.mcpserver.exceptions import ToolError
 
 from app.webapp.voice_connector.server import build_vendor_server, domain_sources
-from src.voice_connector import armed, domains
 from src.voice_connector.answers import VoiceToolError
-from src.voice_connector.app_capabilities import (
+from src.voice_connector.guard import armed
+from src.voice_connector.guard.call_log import CallLog
+from src.voice_connector.standing.config import parse
+from src.voice_connector.tooling import domains
+from src.voice_connector.tooling.app_capabilities import (
     MAX_CAPABILITIES,
     AppOutcomeUnknown,
     AppUnreachable,
@@ -25,8 +28,6 @@ from src.voice_connector.app_capabilities import (
     discover,
     parse_manifest,
 )
-from src.voice_connector.call_log import CallLog
-from src.voice_connector.config import parse
 from tests._voice_launcher import FakeLauncher
 
 HOME = Domain(name="home", summary="Home devices: a plug and the alarm.", port=9999, repo="home-app")
@@ -238,7 +239,7 @@ def test_a_write_with_no_answer_is_unconfirmed_and_not_resent():
 def test_the_client_calls_loopback_only_says_voice_and_falls_back_to_plain_http(monkeypatch):
     import requests
 
-    from src.voice_connector import app_capabilities
+    from src.voice_connector.tooling import app_capabilities
 
     sent: List[Tuple[str, str, Dict[str, Any]]] = []
 

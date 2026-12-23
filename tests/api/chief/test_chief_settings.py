@@ -367,7 +367,7 @@ class TestChiefCapRaisedEvent:
     def test_a_failed_mailbox_write_does_not_fail_the_save(
         self, webapp_client, inbox, monkeypatch
     ):
-        from src.chief import cap_raised
+        from src.chief.events import cap_raised
 
         def boom(*a, **k):
             raise OSError("disk full")

@@ -8,7 +8,7 @@ import re
 
 from playwright.sync_api import Locator
 
-from src.voice_connector import sessions
+from src.voice_connector.tooling import sessions
 from tests._voice_launcher import FakeLauncher
 
 # A sheet block as plain values: what its nodes show, controls left out.

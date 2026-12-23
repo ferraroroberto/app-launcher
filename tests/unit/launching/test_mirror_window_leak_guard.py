@@ -15,8 +15,8 @@ from __future__ import annotations
 
 import pytest
 
-from app.webapp.routers import apps as apps_router
-from app.webapp.routers import life_os_spawn
+from app.webapp.routers.life_os import life_os_spawn
+from app.webapp.routers.machine import apps as apps_router
 from src.launching import launcher
 
 

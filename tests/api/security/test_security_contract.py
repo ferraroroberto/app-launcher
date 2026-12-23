@@ -19,8 +19,8 @@ from fleet_ratchets.security_contract import (
 )
 
 from src.auth.url_tickets import TicketStore
-from src.jobs.config import job_from_dict
-from src.jobs.config_models import JobsConfig
+from src.jobs.registry.config import job_from_dict
+from src.jobs.registry.config_models import JobsConfig
 from src.jobs_kinds import http_check_probe
 from src.safe_outbound import OutboundRefused, fetch
 
@@ -49,7 +49,7 @@ def test_the_http_check_probe_refuses_a_redirect_to_the_lan(capsys: pytest.Captu
 
 def _hook_client(webapp_client: tuple, monkeypatch: pytest.MonkeyPatch, provider: str) -> tuple[Any, str, list[str]]:
     """The real `/hook` route over a job of `provider`, with the spawn replaced by a recorder."""
-    from app.webapp.routers import jobs_webhook_routes as routes
+    from app.webapp.routers.jobs import jobs_webhook_routes as routes
 
     client, _, _ = webapp_client
     job = job_from_dict({

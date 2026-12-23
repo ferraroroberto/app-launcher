@@ -14,8 +14,8 @@ from types import SimpleNamespace
 import pytest
 
 from src import fleet_scope, instance_role
-from src.board import ci_runs
-from src.chief import ci_failed
+from src.board.ci import ci_runs
+from src.chief.events import ci_failed
 
 OWNER = "example-owner"
 # The suite-wide conftest swaps the client's reader for a stub; the parser test needs the real one.

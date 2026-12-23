@@ -10,7 +10,7 @@ a count cannot disagree with its list.
 
 "Read" is kept here, once per machine, so every device agrees:
 ``webapp/board-digest-read.json``, gitignored, atomically replaced. It is
-separate from the journal card's "last look" (:mod:`src.chief.journal`).
+separate from the journal card's "last look" (:mod:`src.chief.planning.journal`).
 
 Degradation contract: a journal that cannot be read is ``unknown`` with its
 reason, never an empty night, so the card is still offered and says so. No
@@ -28,8 +28,8 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from src import runtime_files
 from src._json_io import atomic_write_json, read_json_or
-from src.board.attention_state import AttentionState
-from src.chief import journal as chief_journal
+from src.board.cards.attention_state import AttentionState
+from src.chief.planning import journal as chief_journal
 
 logger = logging.getLogger(__name__)
 
