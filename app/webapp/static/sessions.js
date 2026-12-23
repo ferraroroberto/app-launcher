@@ -49,6 +49,7 @@ import { icon } from './_vendored/icons/icons.js';
 import { hasTranscriptReader } from './chat/session-transcript.js';
 import { hasBackgroundTasks, openBackgroundTasks } from './background-tasks/background-tasks-sheet.js';
 import { hasLinks, openLinks } from './links/links-sheet.js';
+import { canHandToChief, canReleaseFromChief, handToChief, releaseFromChief } from './chief-lane/chief-lane.js';
 import { syncFailed } from './life-os/title-sync.js';
 // runChiefAction (and the ensureChief it wraps) lives in board-dispatch.js,
 // part of the Board view, which loads on first open (shared/lazy-views.js): a chief
@@ -261,6 +262,8 @@ function sessionRow(s) {
   //     link can be taken without opening the session.
   //   · Restart — Claude rows the server says can resume (`restart` is null):
   //     quit, then the same conversation in a new session in the same folder.
+  //   · Hand to chief / Release from chief — whichever applies (`chief_lane`,
+  //     the server's verdict); the chief's own row has neither.
   //   · Stop-and-kill, both kinds: the session-host quits
   //     gracefully then force-falls-back; the window always closes. Keeps
   //     the `action-stop-close` hook (data-item; danger text, a danger
@@ -316,6 +319,7 @@ function sessionOpenButton(s, isChief, remote) {
   if (attention) chips.push(attention);
   if (isChannelSession(s)) chips.push(chip(channelSessionName(s), 'neutral', 'session-channel-tag'));
   if (remote) chips.push(chip('detached', 'neutral', 'session-detached'));
+  if (s.chief_lane === true) chips.push(chip('chief', 'neutral', 'session-chief-lane'));
   const ago = fmtAgo(s.started_at);
   // The Board's own "status · age", from this poll's Board
   // placement: the same formatter and words as the Board's row. The word
@@ -404,6 +408,18 @@ function sessionMenuItems(s, kebab, isChief, remote) {
       // The server's own verdict: null only where its restart route would act.
       hidden: s.restart !== null,
       onTap: function () { restartFromMenu(s); },
+    },
+    {
+      dataset: { item: 'session-hand-chief-btn', track: 'sessions.hand-to-chief' },
+      glyph: 'crown', label: 'Hand to chief', ariaLabel: 'Hand session to the chief',
+      hidden: !canHandToChief(s),
+      onTap: function () { handToChief(s); },
+    },
+    {
+      dataset: { item: 'session-release-chief-btn', track: 'sessions.release-from-chief' },
+      glyph: 'crown', label: 'Release from chief', ariaLabel: 'Release session from the chief',
+      hidden: !canReleaseFromChief(s),
+      onTap: function () { releaseFromChief(s); },
     },
   ];
   // The chief's own controls sit before Stop, which stays last.

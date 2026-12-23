@@ -253,6 +253,27 @@
       </div>
     </dialog>
 
+    <!-- Hand to chief (either session menu), only when the session's own branch
+         or worktree names no issue: chief-lane/chief-lane.js. -->
+    <dialog id="chiefLaneDialog" class="detail-dialog" data-surface="code.hand-to-chief-dialog" data-track-view="sheet.hand-to-chief" aria-labelledby="chiefLaneTitle">
+      <form id="chiefLaneForm" class="detail-card">
+        <div class="detail-header">
+          <h2 id="chiefLaneTitle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-crown"></use></svg> <span>Hand to chief</span></h2>
+          <button data-track="hand-to-chief.close" type="button" id="chiefLaneClose" class="icon-button detail-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <label class="row">
+          <span>Issue number</span>
+          <input id="chiefLaneNumber" type="number" class="input-native" inputmode="numeric" min="1" step="1" required autofocus aria-describedby="chiefLaneHelp">
+        </label>
+        <p id="chiefLaneHelp" class="field-help">This session's branch names no issue. Which <span id="chiefLaneRepo"></span> issue is it working on?</p>
+        <div class="detail-actions">
+          <button data-track="hand-to-chief.submit" type="submit" id="chiefLaneSubmit" class="button-primary detail-save-btn">Hand to chief</button>
+        </div>
+      </form>
+    </dialog>
+
     <dialog id="sessionRenameDialog" class="detail-dialog" data-surface="terminal.rename-dialog" data-track-view="sheet.session-rename">
       <form id="sessionRenameForm" class="detail-card">
         <div class="detail-header">

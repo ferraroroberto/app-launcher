@@ -46,9 +46,22 @@ The bar carries *‹* back, the title, an icon-only **Terminal ⇄ Chat** toggle
 - **Background tasks** — for a Claude session, in either mode and in the Coding tab's row menu. See [Background tasks](#background-tasks).
 
 - **Links** — for any agent with a transcript reader, in either mode and in the Coding tab's row menu. See [Links](#links).
+- **Hand to chief** or **Release from chief** — whichever applies, in either mode and in the Coding tab's row menu. See [Hand to chief](#hand-to-chief).
 - **Read aloud** and **Summarize & read** — in either mode, above **Stop and kill**. Read aloud turns into **Stop reading** while speech plays, and the ⋮ button pulses green so a read in progress shows with the menu closed. Summarize & read appears once the hub answers its health probe. See [Read aloud](interactive-terminal.md).
 
 The phone's floating tab bar hides while the session view is open.
+
+## Hand to chief
+
+A session you started can become one of the Chief's lanes, and a lane can come back to you, from either ⋮ menu.
+
+- **Hand to chief** marks the session in fleet-config's `chief-managed.json` with its repo and issue, then posts one `lane-handed` event to the chief's mailbox, so the chief adds the lane to its plan. The session's turn ends go to the chief from then on, it counts against the worker cap, and its own questions go to the chief instead of a card. The issue is read off the session: its active-issue marker, else its `<repo>-wt-<N>` folder, else its branch (`fix/58-...`), unless another session has claimed that branch's issue. When nothing names one, a small dialog asks for the number.
+- **Release from chief** removes the mark, so turn ends notify you again, and posts one `lane-released` event so the chief drops the lane. The session keeps running.
+- **The chief chip.** A session the chief manages wears a neutral `chief` chip on its row in the Code list and on its Board card.
+- **Where neither shows.** The chief's own session, a Telegram session, a session that has ended, and one that is not Claude, Codex or Pi (no other agent reports its turn ends to the mailbox). An unreadable `chief-managed.json` shows neither too: unknown is never read as "not managed".
+- The toast says so when the mark was made but the mailbox could not be written, or when no chief is running to read it (an event waits 24 hours).
+
+The route is `POST /api/claude-code/sessions/{sid}/chief-lane` (Tailscale + passkey). The rules are `src/chief/lane_handover.py`; the mark is written only by fleet-config's `chief_managed.py`, and the event's shape is fleet-config's `docs/chief-mailbox.md`.
 
 ## Download snapshot
 
