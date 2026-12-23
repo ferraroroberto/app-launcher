@@ -158,7 +158,7 @@ def send_input(port: int, session_id: str, data: str, submit: bool = True) -> Di
     ``delivered``, ``deferred``, ``queued`` —
     ``delivered`` is
     never true for a requested submit that was not sent — see
-    ``docs/board.md``); a payload the terminal never echoed raises
+    ``docs/jobs/board.md``); a payload the terminal never echoed raises
     ``SessionHostError`` with a 502 rather than returning a success body.
     ``reason: "deferred"`` (the host answers 202) means the payload is in the
     composer and its submit is with a background watcher — the final verdict

@@ -6,7 +6,7 @@ stranded-run reaper, the mutex-queue drain) and read by every Jobs surface, so
 the closed set of values and the groupings readers need live here. A reader
 asks :func:`run_status` or :func:`is_active`; it never compares the raw string.
 
-The lifecycle (``docs/job-run-state.md`` has the full table):
+The lifecycle (``docs/jobs/job-run-state.md`` has the full table):
 
 * ``queued`` -> ``pending`` (the mutex drain spawns the head) or ``failed``
 * ``pending`` -> ``running`` (the executor started the child) or ``failed``

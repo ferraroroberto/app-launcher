@@ -729,7 +729,7 @@ def _outcome_page(*, tool_errors: str, failed: bool) -> dict:
         {"kind": "user", "timestamp": "2026-09-14T10:01:00Z",
          "text": "read both files", "truncated": False, "sidechain": False},
         {"kind": "tool_call", "timestamp": "2026-09-14T10:01:02Z", "name": "Read",
-         "summary": "docs/board.md", "result": "# Board",
+         "summary": "docs/jobs/board.md", "result": "# Board",
          "result_truncated": False, "sidechain": False},
     ]
     if failed:
@@ -923,7 +923,7 @@ def _assert_unreported_outcome_says_so(page: Page, pages: dict) -> None:
     group = page.locator("#transcriptList .tr-step")
     # …and the closed header is unchanged from a `reported` flavour: the
     # one step in plain words (#1532).
-    expect(group.locator(".tr-step-label")).to_have_text("Read docs/board.md")
+    expect(group.locator(".tr-step-label")).to_have_text("Read docs/jobs/board.md")
     # Nothing claimed, nothing decorated, nothing counted.
     expect(group.locator(".tr-fail-count")).to_have_count(0)
     expect(group.locator(".tr-item-failed")).to_have_count(0)

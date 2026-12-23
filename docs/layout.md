@@ -25,7 +25,7 @@ app-launcher/
 │       ├── session_host/      # loopback PTY host on :8446 — owns every claude ConPTY; a second HTTP
 │       │                      #   surface with its own server.py, so the webapp mounts nothing from it
 │       ├── voice_connector/   # the voice connector's MCP listener, loopback only, off by default; every request
-│       │                      #   passes the Cloudflare Access token check first (docs/voice-connector.md)
+│       │                      #   passes the Cloudflare Access token check first (docs/interaction/voice-connector.md)
 │       ├── routers/           # split API routers (config, sessions, life_os, board, …)
 │       └── static/            # SPA shell + PWA manifest + icons + vendored xterm.js
 │           ├── views/         # each view's markup (panes, dialogs, overlays), spliced into index.html when served
@@ -128,7 +128,7 @@ app-launcher/
 │   ├── package_sync/           # Code tab Packages card: pins.py, repos.py, listing.py (state and the bot's open PR); run.py, move.py, preflight.py, restart.py, journal.py (Sync packages)
 │   ├── worktrees/              # leftover lane worktrees: contract.py (fleet-config's sweep + safe remover), facts.py, service.py (passes, Keep, Remove)
 │   ├── life_os/                # Life OS: capture, history, title, the delete routine, the index, a search hit's match fields (search_match.py), zombie sweep + backup, the relay registry, the calendar grant Settings reads (google_calendar.py), the skill sources beside Life OS and their launch arguments (skill_sources.py)
-│   ├── skill_repo/             # the skill-repo library shared byte for byte with the other launchers (docs/skill-repo.md): roots + path jail, recap status, file listing + rename rules, the stat-keyed directory listing cache, the history-source registry
+│   ├── skill_repo/             # the skill-repo library shared byte for byte with the other launchers (docs/jobs/skill-repo.md): roots + path jail, recap status, file listing + rename rules, the stat-keyed directory listing cache, the history-source registry
 │   ├── progress/               # fleet progress: totals.py caches daily GitHub totals per repo (lines, PRs merged, issues opened/closed)
 │   │                           #   in webapp/progress-totals.json; snapshot() reads it with no GitHub call, refresh() is explicit;
 │   │                           #   run_tracker.py is the in-memory progress of a watched run (Sync all and the refresh);
@@ -151,9 +151,9 @@ app-launcher/
 │   ├── webapp_port.py          # prints the configured webapp / session-host port for the .bat and .ps1 launchers
 │   ├── gen_token.py            # bearer token rotate / clear
 │   ├── session_retention.py    # dry-run: what the webapp/sessions retention sweep would remove
-│   ├── bench_requests.py       # p50/p95 benchmark of the slow-feeling requests + max in-flight, GETs only (docs/request-timing.md)
+│   ├── bench_requests.py       # p50/p95 benchmark of the slow-feeling requests + max in-flight, GETs only (docs/performance/request-timing.md)
 │   ├── probe_repaints.py       # counts an agent's full-viewport repaints in a session transcript
-│   │                           #   (#930's measurement — see docs/launcher-owned-pty.md)
+│   │                           #   (#930's measurement — see docs/sessions/launcher-owned-pty.md)
 │   ├── run_named_tunnel.py     # uvicorn + cloudflared (headless)
 │   ├── telegram_relay.py       # the relay CLI a relay-enabled Telegram bot runs (#1639)
 │   ├── classify_e2e.py         # diff-proportionate e2e-tier routing against `main`

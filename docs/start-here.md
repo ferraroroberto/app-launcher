@@ -55,7 +55,7 @@ It prompts twice for a password the person chooses; an agent never picks one. Un
 
 ## 6. Review the registries (human)
 
-`config/apps.json` and `config/jobs.json` start as sample rows that point at placeholder paths. Ask the person which rows to keep, then replace or delete the rest; the Apps and Jobs tabs also edit them. The projects folder in `config/webapp_config.json` can stay empty, which means the folder beside this checkout ([config](config.md)).
+`config/apps.json` and `config/jobs.json` start as sample rows that point at placeholder paths. Ask the person which rows to keep, then replace or delete the rest; the Apps and Jobs tabs also edit them. The projects folder in `config/webapp_config.json` can stay empty, which means the folder beside this checkout ([config](setup/config.md)).
 
 - **Check:** no row names a path the person does not recognise.
 - **If it fails:** a row the person cannot place is theirs to keep or delete; leave it and say so in the report rather than guessing.
@@ -77,7 +77,7 @@ It prompts twice for a password the person chooses; an agent never picks one. Un
 Use the tray icon's menu: **Open launcher** opens the local address in the default browser.
 
 - **Check:** the five tabs (Coding, Apps, Jobs, Life OS, Board) draw, and the Settings gear opens Settings.
-- **If it fails:** the page stays blank or the tab does not open: read [run troubleshooting](run-troubleshooting.md), and confirm step 7's check still holds.
+- **If it fails:** the page stays blank or the tab does not open: read [run troubleshooting](jobs/run-troubleshooting.md), and confirm step 7's check still holds.
 
 ## 9. Optional: reach it from a phone (human)
 
@@ -93,7 +93,7 @@ Each of these needs the person, an account or a device of theirs:
 
 ## 10. Optional: install the coding agents (human for their sign-in)
 
-The Coding tab greys out an agent whose CLI is missing. Install the ones the person uses with [installing the agent CLIs](installing-agent-clis.md); each one's first sign-in is theirs to do.
+The Coding tab greys out an agent whose CLI is missing. Install the ones the person uses with [installing the agent CLIs](setup/installing-agent-clis.md); each one's first sign-in is theirs to do.
 
 - **Check:** the agent is no longer greyed out in the Coding tab.
 - **If it fails:** the agent's CLI is not on `PATH` for the account that runs the launcher; the agent page names how to verify it.
@@ -103,7 +103,7 @@ The Coding tab greys out an agent whose CLI is missing. Install the ones the per
 - How the launcher works behind the screens: [quick-reference.md](quick-reference.md).
 - Update later with `git pull --ff-only`, then `.\tray.bat --restart`: see [install, update and migrate](install.md#update).
 - Moving to another PC or reinstalling in place: [migrate](install.md#migrate).
-- Something misbehaves: [run troubleshooting](run-troubleshooting.md).
+- Something misbehaves: [run troubleshooting](jobs/run-troubleshooting.md).
 
 ## For an agent
 

@@ -124,7 +124,7 @@ def step_reporter(mcp_ctx: Context, vendor: str, tool: str) -> Optional[reading.
 
     The one signal a vendor's voice app gives that it can show progress is a
     progress token on the call, so each call logs whether it carried one: that
-    is the probe (docs/voice-connector.md, "Intermediate steps"). The steps
+    is the probe (docs/interaction/voice-connector.md, "Intermediate steps"). The steps
     stay in the answer either way, so a caller that ignores the pushes loses
     nothing."""
     try:

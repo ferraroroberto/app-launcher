@@ -83,7 +83,7 @@ pytest-xdist>=3.6
 ruff>=0.15.21
 
 # The gate's ratchets (stdlib only, Python 3.11+); an update edits the version in this one line.
-fleet-ratchets @ https://github.com/ferraroroberto/project-scaffolding/releases/download/ratchets-v1.1.0/fleet_ratchets-1.1.0-py3-none-any.whl
+fleet-ratchets @ https://github.com/ferraroroberto/project-scaffolding/releases/download/ratchets-v2.0.0/fleet_ratchets-2.0.0-py3-none-any.whl
 # The shared src/ helpers (project-scaffolding docs/helpers-package.md); src/__init__.py puts them on `src`.
 fleet-helpers @ https://github.com/ferraroroberto/project-scaffolding/releases/download/helpers-v1.0.1/fleet_helpers-1.0.1-py3-none-any.whl
 
@@ -96,9 +96,9 @@ pytest-playwright>=0.5
 # when a test closes its context and cannot be killed until reboot (#1671).
 playwright>=1.61
 
-# Voice connector (docs/voice-connector.md): the official MCP SDK serves its
+# Voice connector (docs/interaction/voice-connector.md): the official MCP SDK serves its
 # streamable HTTP endpoints; PyJWT checks Cloudflare Access's signed token.
 mcp>=2.3.0
 PyJWT[crypto]>=2.8
-# App domains' argument schemas are checked before any call (docs/voice-connector.md).
+# App domains' argument schemas are checked before any call (docs/interaction/voice-connector.md).
 jsonschema>=4.20

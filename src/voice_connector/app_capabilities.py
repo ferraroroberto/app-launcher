@@ -2,7 +2,7 @@
 reading that manifest, and calling one of its capabilities.
 
 The contract is project-scaffolding's ADR "Apps publish a capability manifest
-and the voice connector only routes" (docs/voice-connector.md, "App domains").
+and the voice connector only routes" (docs/interaction/voice-connector.md, "App domains").
 An app opts in with a ``[capabilities]`` table in its ``.fleet.toml``
 (``domain``, ``summary``) and answers ``GET /api/capabilities`` on the card's
 ``port`` with ``{"contract": 1, "domain": ..., "capabilities": [...]}``.

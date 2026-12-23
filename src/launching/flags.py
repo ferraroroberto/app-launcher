@@ -286,7 +286,7 @@ def build_pi_flags(cfg: WebappConfig) -> str:
       a tool-permission gate: pi has no tool sandbox or per-action prompt.
 
     In-session switching stays available via ``/model`` / ``Ctrl+L`` /
-    ``Shift+Tab``. See docs/pi-coding-agent.md.
+    ``Shift+Tab``. See docs/sessions/pi-coding-agent.md.
     """
     model = cfg.pi_model if cfg.pi_model in VALID_PI_MODELS else DEFAULT_PI_MODEL
     spec = PI_MODEL_SPECS[model]

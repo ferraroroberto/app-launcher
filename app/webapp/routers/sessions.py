@@ -597,7 +597,7 @@ async def session_input(sid: str, request: Request, response: Response) -> Dict[
     field: ``confirmed`` / ``unconfirmed`` (sent, nothing verified it) /
     ``pending`` (with the watcher) / ``not_submitted`` / ``not_requested``.
     ``ok: true`` only means a live session accepted the request. Full table:
-    ``docs/board.md``.
+    ``docs/jobs/board.md``.
     """
     cfg: WebappConfig = request.app.state.webapp_config
     payload = await maybe_json(request)

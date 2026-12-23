@@ -30,7 +30,7 @@ def live_title_names_chief(sess: Dict[str, Any]) -> bool:
 
     This is the fastest of the three self-heal signals: it needs no hook and
     no transcript read, just Claude Code's own title escape sequence, which
-    docs/board.md already documents as updating "sub-second inside an open
+    docs/jobs/board.md already documents as updating "sub-second inside an open
     terminal, ahead of the next state-file poll". Verified live against the
     real resumed chief session (7174c1d2…, the one this issue's own
     "Constraints worth knowing" section cites): at a moment when

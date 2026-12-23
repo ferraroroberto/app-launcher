@@ -62,7 +62,7 @@ print("live_version=" + state)
 `ok`: same commit. `stale`: different (a squash-merge can change the sha while the content is identical, so diff the content before concluding the wrong code is live). `unknown`: unreachable or no version endpoint. A stale or unknown live app does not block the disposable run; report it.
 <!-- gen:end doctor -->
 
-**Live tray (optional, not part of the disposable run).** To see a change against the running instance rather than a disposable one, `tray.bat --restart` (recipe: `docs/restart-and-liveness.md`) then open `https://127.0.0.1:8445` directly; loopback bypasses the bearer gate. Terminal-grade surfaces (Board drawer reply/dispatch, live PTY) also need a WebAuthn passkey unless `webauthn_rp_id` is unset in `config/webapp_config.json`, so the Drive path below (which route-mocks past all of that) is usually less friction for a UI-only check.
+**Live tray (optional, not part of the disposable run).** To see a change against the running instance rather than a disposable one, `tray.bat --restart` (recipe: `docs/sessions/restart-and-liveness.md`) then open `https://127.0.0.1:8445` directly; loopback bypasses the bearer gate. Terminal-grade surfaces (Board drawer reply/dispatch, live PTY) also need a WebAuthn passkey unless `webauthn_rp_id` is unset in `config/webapp_config.json`, so the Drive path below (which route-mocks past all of that) is usually less friction for a UI-only check.
 
 <!-- gen:begin drive -->
 ## Drive

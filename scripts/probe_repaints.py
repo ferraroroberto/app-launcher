@@ -26,7 +26,7 @@ Two things this tool is for:
 
 This is a read-only diagnostic. Nothing in the serving path imports it: the
 repaint is legitimate output from the agent and the terminal renders it
-faithfully on purpose (see ``docs/launcher-owned-pty.md``).
+faithfully on purpose (see ``docs/sessions/launcher-owned-pty.md``).
 
 Usage::
 

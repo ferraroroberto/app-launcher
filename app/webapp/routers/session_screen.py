@@ -77,7 +77,7 @@ _ANSWER_KEY_GAP_S = 0.35
 
 # The key that ends an agent's current action, and its name for the toast.
 # Esc for every agent but Grok Build, which only shows a hint on Esc and
-# cancels a turn on Ctrl+C (docs/interactive-terminal.md, Keys).
+# cancels a turn on Ctrl+C (docs/sessions/interactive-terminal.md, Keys).
 _INTERRUPT_KEY = ("\x1b", "Esc")
 _INTERRUPT_KEYS = {"grok": ("\x03", "Ctrl+C")}
 
