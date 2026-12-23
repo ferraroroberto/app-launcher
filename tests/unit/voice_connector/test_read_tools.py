@@ -168,12 +168,52 @@ def test_chief_plan_lines(launcher):
         "waiting_on_roberto": [{"question": "Merge now?"}], "answered": [],  # term-name-exempt: the plan format's own field name
     }
     assert sessions.read_chief_plan(launcher.get)["lines"] == [
+        "Chief's queue: 1 queued, 0 in progress, 0 waiting on you, 0 parked.",
         "Lane: site #12, building", "Queued: site#13 Footer, next", "Question for you: Merge now?",
     ]
     launcher.chief_plan = {"state": "empty"}
     assert sessions.read_chief_plan(launcher.get) == {"lines": [], "message": "The chief's plan is empty."}
     launcher.chief_plan = {"state": "unreadable"}
     assert "cannot be read" in sessions.read_chief_plan(launcher.get)["message"]
+
+
+def _queue_row(number: int, status: str = "queued") -> dict:
+    return {"repo": "site", "ref": f"#{number}", "title": f"Item {number}", "status": status}
+
+
+def test_chief_plan_counts_the_whole_queue_and_pages_it(launcher):
+    queue = [_queue_row(n, "merged") for n in range(100, 108)]
+    queue += [_queue_row(200, "parked"), _queue_row(201, "waiting-roberto")]  # term-name-exempt: the plan format's own status name
+    queue += [_queue_row(n) for n in range(1, 30)]
+    launcher.chief_plan = {"state": "ok", "lanes": [], "queue": queue}
+
+    first = sessions.read_chief_plan(launcher.get)
+    second = sessions.read_chief_plan(launcher.get, 2)
+
+    assert first["counts"] == {"queued": 29, "in_progress": 0, "waiting": 1, "parked": 1}
+    queued = [line for answer in (first, second) for line in answer["lines"] if line.startswith("Queued: ")]
+    assert queued == [f"Queued: site#{n} Item {n}" for n in range(1, 30)]
+    assert "And 14 more queued: ask for page 2." in first["lines"]
+    assert "Waiting on you: site#201 Item 201" in first["lines"]
+    assert not any(line.startswith(("Waiting on you", "And ")) for line in second["lines"])
+    assert "Backlog is not loaded" in first["message"]
+
+
+def test_chief_plan_groups_rows_as_the_board_buckets_them(launcher):
+    """The Board's stamp outranks a row's own status, so the spoken counts
+    match the plan card; a finished row stays out whatever its bucket."""
+    buckets = {1: "queued", 2: "waiting", 3: "in_progress", 4: "umbrella", 5: "queued", 6: "queued"}
+    launcher.backlog = [{"repo": "site", "number": n, "bucket": b} for n, b in buckets.items()]
+    launcher.chief_plan = {"state": "ok", "lanes": [], "queue": [
+        _queue_row(1), _queue_row(2), _queue_row(3), _queue_row(4, "parked"),
+        _queue_row(5, "merged"), _queue_row(6, "waiting-roberto"), _queue_row(1),  # term-name-exempt: the plan format's own status name
+    ]}
+
+    answer = sessions.read_chief_plan(launcher.get)
+
+    assert answer["counts"] == {"queued": 1, "in_progress": 1, "waiting": 2, "parked": 1}
+    assert [line for line in answer["lines"] if line.startswith("Queued: ")] == ["Queued: site#1 Item 1"]
+    assert "message" not in answer
 
 
 @pytest.fixture
