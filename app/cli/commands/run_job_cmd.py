@@ -53,15 +53,16 @@ from src.jobs import (
     admit_and_spawn,
     cooldown_check,
     delete_schtasks,
-    dispatch_chain_run,
-    drain_mutex_queue,
+    fire_chain,
     invalidate_stats_cache,
     new_run_dir,
     new_run_id,
     prune_runs,
     read_run,
+    release_group,
     runs_dir,
     seed_run_meta,
+    settle_failed_start,
     write_run_json,
 )
 from src.jobs.argv import compose_argv
@@ -177,7 +178,7 @@ def _finalize_cooldown_skip(job: Job, args: argparse.Namespace) -> Optional[int]
 
     Unlike :func:`_finalize_mutex_queue`, this used to have no "already
     drained" scoping — a fire that was itself mutex-queued and later
-    released by :func:`_drain_mutex_queue_for` re-enters here with
+    released by :func:`~src.jobs.queue.release_group` re-enters here with
     ``trigger="scheduled"`` and ``--run-id`` set, and can still land
     inside its own cooldown window (e.g. a manual fire of the same job
     landed while it sat queued). Finalising that as skipped without
@@ -230,7 +231,7 @@ def _finalize_cooldown_skip(job: Job, args: argparse.Namespace) -> Optional[int]
     # Only a replay of an already-popped queue entry (run_id set) is safe
     # to drain here — see the scoping note in the docstring above.
     if job.mutex_group and args.run_id:
-        _drain_mutex_queue_for(job)
+        release_group(job)
     return 0
 
 
@@ -247,7 +248,7 @@ def _finalize_mutex_queue(
     schtasks-fired run never passes through it — and that is exactly
     where cross-job serialisation matters most (the weekly fleet chain).
     This is the executor-side half of that gate; the drain half already
-    lived here (:func:`_drain_mutex_queue_for`). The queueing itself is
+    lived here (:func:`~src.jobs.queue.release_group`). The queueing itself is
     :func:`~src.jobs.queue.admit_and_spawn` in its ``spawn_when_free=False``
     mode, shared with the route and the chain dispatcher —
     only the scoping below is executor-specific.
@@ -299,7 +300,7 @@ def _record_failed_run(
     reason: PreStart,
 ) -> None:
     """Finalise ``run_dir`` as a visible ``failed`` record, prune, invalidate
-    the stats cache, and alert.
+    the stats cache, alert, fire the ``on_failure`` chain and release the group.
 
     The shared bookkeeping of every pre-spawn failure path: the run
     directory already exists, so leaving it empty would silently strand a
@@ -325,6 +326,7 @@ def _record_failed_run(
     prune_runs(job.id, keep=MAX_RUNS_PER_JOB)
     invalidate_stats_cache(job.id)
     _alert_failure(job, run_dir, status=RunStatus.FAILED, exit_code=-1)
+    settle_failed_start(job)
 
 
 def _run_dir_for(job: Job, args: argparse.Namespace) -> Path:
@@ -587,40 +589,6 @@ def _alert_failure(
     )
 
 
-def _dispatch_chain(job: Job, status: str) -> None:
-    """Fire configured downstream jobs (``on_success`` / ``on_failure``).
-
-    Runs BEFORE mutex drain so a chained downstream that shares the same
-    mutex group as a queued sibling lands in the same queue, in fire
-    order. Re-loads the registry so a user edit between spawn and
-    finalisation takes effect on the next chain hop without a webapp
-    restart.
-    """
-    downstream_ids: List[str] = []
-    if status == RunStatus.SUCCESS:
-        downstream_ids = list(job.on_success or [])
-    elif status == RunStatus.FAILED:
-        downstream_ids = list(job.on_failure or [])
-    if not downstream_ids:
-        return
-    try:
-        chain_cfg = load_jobs()
-        for did in downstream_ids:
-            downstream = get_by_id(chain_cfg, did)
-            if downstream is None:
-                logger.warning(
-                    f"⚠️  chain: unknown downstream {did!r} from "
-                    f"{job.id} (skipping)"
-                )
-                continue
-            try:
-                dispatch_chain_run(chain_cfg.jobs, downstream, job.id)
-            except Exception as exc:  # noqa: BLE001
-                logger.warning(f"⚠️  chain: dispatch {did!r} failed: {exc}")
-    except Exception as exc:  # noqa: BLE001 — chain must not block finalise
-        logger.warning(f"⚠️  chain: outer dispatch raised: {exc}")
-
-
 def _cleanup_once_schedule(job: Job, args: argparse.Namespace) -> None:
     """One-shot schedules clean themselves up.
 
@@ -664,20 +632,6 @@ def _cleanup_once_schedule(job: Job, args: argparse.Namespace) -> None:
                 save_jobs(fresh_cfg)
     except Exception as exc:  # noqa: BLE001 — never block finalise
         logger.warning(f"⚠️  once cleanup for {job.id} raised: {exc}")
-
-
-def _drain_mutex_queue_for(job: Job) -> None:
-    """Drain any queued sibling fire in this job's mutex group.
-
-    Runs after the head's status has finalised on disk so a parallel
-    route call doing ``mutex_collision`` sees this job as done.
-    """
-    if not job.mutex_group:
-        return
-    try:
-        drain_mutex_queue(job.mutex_group)
-    except Exception as exc:  # noqa: BLE001 — never block finalisation
-        logger.warning(f"⚠️  mutex drain {job.mutex_group!r} raised: {exc}")
 
 
 def _trigger_arg(value: str) -> str:
@@ -817,9 +771,9 @@ class RunJobCommand(BaseCommand):
             sampler=sampler,
             watchdog=watchdog,
         )
-        _dispatch_chain(job, status)
+        fire_chain(job, status)
         _cleanup_once_schedule(job, args)
-        _drain_mutex_queue_for(job)
+        release_group(job)
 
         watchdog_note = (
             f", {watchdog.note}" if watchdog is not None and watchdog.fired else ""

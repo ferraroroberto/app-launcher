@@ -8,7 +8,7 @@ asks :func:`run_status` or :func:`is_active`; it never compares the raw string.
 
 The lifecycle (``docs/jobs/job-run-state.md`` has the full table):
 
-* ``queued`` -> ``pending`` (the mutex drain spawns the head) or ``failed``
+* ``queued`` -> ``pending`` or ``running`` (the mutex drain started the head) or ``failed``
 * ``pending`` -> ``running`` (the executor started the child) or ``failed``
 * ``running`` -> ``success`` or ``failed``
 * ``success`` and ``failed`` are terminal: no writer moves a run out of them.

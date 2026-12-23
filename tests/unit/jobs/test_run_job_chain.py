@@ -45,6 +45,7 @@ def _patch_registry(monkeypatch, jobs):
     cfg = JobsConfig(jobs=jobs)
     monkeypatch.setattr("src.jobs.config.load_jobs", lambda: cfg)
     monkeypatch.setattr(rjc, "load_jobs", lambda: cfg)
+    monkeypatch.setattr(jobs_queue_mod, "load_jobs", lambda: cfg)
 
 
 class TestExecutorChain:

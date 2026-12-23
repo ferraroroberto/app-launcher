@@ -127,6 +127,7 @@ async def _dry_run_execute(job: Job, raw_params: Dict[str, Any]) -> Dict[str, An
             **{pre_start.FIELD: pre_start.classify(job, exc)},
         )
         await run_on(JOB_SPAWNS, pre_start.alert, job, run_dir)
+        await run_on(JOB_SPAWNS, jobs_mod.settle_failed_start, job)
         # A refused argv is a rejected request, not a server
         # fault — only a genuine spawn failure (OSError) is a 500.
         if refused:

@@ -72,10 +72,13 @@ from src.jobs.queue import (
     dispatch_chain_run,
     drain_mutex_queue,
     enqueue_mutex,
+    fire_chain,
     mutex_collision,
     peek_mutex_queue,
     pop_mutex_entry,
+    release_group,
     seed_run_meta,
+    settle_failed_start,
 )
 from src.jobs.reap import reap_stranded_runs
 from src.jobs.schtasks import (
@@ -146,6 +149,9 @@ __all__ = [
     "admit_and_spawn",
     "dispatch_chain_run",
     "drain_mutex_queue",
+    "fire_chain",
+    "release_group",
+    "settle_failed_start",
     "run_stats",
     "invalidate_stats_cache",
     "is_stuck",

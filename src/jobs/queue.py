@@ -303,7 +303,9 @@ def _spawn_admitted(
         else:
             spawn_run_job_detached(job.id, run_dir.name, trigger, params or None)
     except (OSError, ValueError) as exc:
-        return _record_spawn_failure(job, run_dir, meta, trigger, exc, spawn_error_key)
+        failed = _record_spawn_failure(job, run_dir, meta, trigger, exc, spawn_error_key)
+        release_group(job)
+        return failed
 
     logger.info(f"🚀 fired {job.id}/{run_dir.name} (trigger={trigger!r})")
     return meta
@@ -312,7 +314,8 @@ def _spawn_admitted(
 def _record_spawn_failure(
     job: Job, run_dir: Path, meta: Dict[str, Any], trigger: str, exc: Exception, spawn_error_key: str,
 ) -> Dict[str, Any]:
-    """Record a spawn that produced no child as ``failed``, on disk and in ``meta``, and alert."""
+    """Record a spawn that produced no child as ``failed``, on disk and in ``meta``,
+    alert, and fire the Job's ``on_failure`` chain. Releasing the group is the caller's."""
     # Reflect the failure in the *returned* meta too, not just on disk
     # — a caller reading the return value used to see a
     # stale status="pending" even though run.json already said "failed".
@@ -327,6 +330,7 @@ def _record_spawn_failure(
     meta.update(failure)
     write_run_json(run_dir, **failure)
     alert(job, run_dir)
+    fire_chain(job, RunStatus.FAILED)
     logger.warning(
         f"⚠️  spawn failed {job.id}/{run_dir.name} "
         f"(trigger={trigger!r}): {exc}"
@@ -397,6 +401,56 @@ def dispatch_chain_run(
     return meta
 
 
+def fire_chain(job: Job, status: str) -> None:
+    """Fire the Jobs chained to ``job``'s outcome (``on_success`` / ``on_failure``).
+
+    Called once per failed run, started or not: the once-per-streak rule of
+    :mod:`src.jobs.pre_start` is for alerts only. Runs before the group is
+    released, so a downstream in the same group goes ahead of its queue. Reads
+    the registry afresh so an edit made during the run applies. Never raises.
+    """
+    downstream_ids: List[str] = []
+    if status == RunStatus.SUCCESS:
+        downstream_ids = list(job.on_success or [])
+    elif status == RunStatus.FAILED:
+        downstream_ids = list(job.on_failure or [])
+    if not downstream_ids:
+        return
+    try:
+        cfg = load_jobs()
+        for did in downstream_ids:
+            downstream = get_by_id(cfg, did)
+            if downstream is None:
+                logger.warning(f"⚠️  chain: unknown downstream {did!r} from {job.id} (skipping)")
+                continue
+            try:
+                dispatch_chain_run(cfg.jobs, downstream, job.id)
+            except Exception as exc:  # noqa: BLE001 — the other downstreams still fire
+                logger.warning(f"⚠️  chain: dispatch {did!r} failed: {exc}")
+    except Exception as exc:  # noqa: BLE001 — chain must not block finalise
+        logger.warning(f"⚠️  chain: outer dispatch raised: {exc}")
+
+
+def release_group(job: Job) -> None:
+    """Start the next run waiting in ``job``'s mutex group. Never raises.
+
+    Called once the run's terminal status is on disk, so a concurrent
+    :func:`mutex_collision` sees this job as done.
+    """
+    if not job.mutex_group:
+        return
+    try:
+        drain_mutex_queue(job.mutex_group)
+    except Exception as exc:  # noqa: BLE001 — never block finalisation
+        logger.warning(f"⚠️  mutex drain {job.mutex_group!r} raised: {exc}")
+
+
+def settle_failed_start(job: Job) -> None:
+    """What follows a pre-start failure already on disk, as after any failed run."""
+    fire_chain(job, RunStatus.FAILED)
+    release_group(job)
+
+
 def drain_mutex_queue(
     group: str,
     *,
@@ -404,29 +458,50 @@ def drain_mutex_queue(
         Callable[[str, str, str, Optional[Dict[str, Any]]], int]
     ] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Pop one queued entry for ``group`` and start it in its own Job's session
+    """Start the next queued run of ``group`` in its own Job's session
     (:mod:`src.jobs.release`).
 
-    Designed to be called by the finalising executor (and the kill
-    endpoint) so a mutex group never wedges with a still-queued entry
-    after the head run completes. Returns the entry that was spawned, or
-    ``None`` when the queue was empty.
+    Called wherever a run of the group ends (the finalising executor, the kill
+    endpoint, the reaper, a failed start), so the group never wedges with an
+    entry still queued. Returns the entry that was started, or ``None``.
 
-    Defensive double-spawn guard: the picked entry's run-dir must still
-    have ``status == "queued"``. If it's already running/success/failed
-    a concurrent finaliser raced us — we skip the spawn but log and
-    leave the queue otherwise untouched (the head was already popped).
+    Nothing starts while another run holds the group: that run's own end
+    drains it. An entry that cannot be started is failed, fires its Job's
+    ``on_failure`` chain, and the next one is tried.
     """
-    entry = pop_mutex_entry(group)
-    if entry is None:
-        return None
+    # Local import: same src.jobs.queue <-> src.jobs.reap cycle as mutex_collision.
+    from src.jobs.reap import group_holder
+
+    while peek_mutex_queue(group):
+        holder = group_holder(load_jobs().jobs, group)
+        if holder is not None:
+            logger.info(f"🪢 mutex queue {group!r}: still held by {holder}, nothing released")
+            return None
+        entry = pop_mutex_entry(group)
+        if entry is None:
+            return None
+        started = _start_queued(group, entry, spawn or spawn_run_job_detached)
+        if started is not None:
+            return entry if started else None
+    return None
+
+
+def _start_queued(
+    group: str, entry: Dict[str, Any], spawn: Callable[[str, str, str, Optional[Dict[str, Any]]], int],
+) -> Optional[bool]:
+    """Start one popped entry: ``True`` started, ``False`` not startable as a
+    queued run (malformed, or no longer ``queued``), ``None`` its start failed.
+
+    The ``queued`` check is the double-spawn guard: a run in any other state
+    was already taken by a concurrent finaliser.
+    """
     job_id = entry.get("job_id")
     run_id = entry.get("run_id")
     if not isinstance(job_id, str) or not isinstance(run_id, str):
         logger.warning(
             f"⚠️  mutex queue {group!r}: dropping malformed entry {entry!r}"
         )
-        return None
+        return False
     run_dir = runs_dir(job_id) / run_id
     record = read_run(run_dir)
     if run_status(record) is not RunStatus.QUEUED:
@@ -434,21 +509,18 @@ def drain_mutex_queue(
             f"⚠️  mutex queue {group!r}: head {job_id}/{run_id} status "
             f"{record.get('status')!r} (expected 'queued'); skipping spawn"
         )
-        return None
+        return False
     trigger = str(entry.get("trigger") or "manual")
     params = entry.get("params") if isinstance(entry.get("params"), dict) else None
-    fn = spawn or spawn_run_job_detached
+    write_run_json(run_dir, released_at=datetime.now().isoformat(timespec="seconds"))
     try:
-        release_run(job_id, run_id, trigger, params, fn)
+        release_run(job_id, run_id, trigger, params, spawn)
     except (OSError, ValueError) as exc:
         # ValueError as well as OSError, for the same reason `admit_and_spawn`
         # catches both: a refused argv (src.jobs.argv.reject_cmd_unsafe) is
-        # "this fire produced no child", not a bug to unwind through. It
-        # reaches this path only when the fire was *queued* behind a mutex
-        # holder, because the queued branch enqueues without ever attempting
-        # a spawn — so the refusal lands here at drain time instead. Letting
-        # it escape would surface it wherever the drain is called from: the
-        # kill route and the reaper, neither of which is the fire's caller.
+        # "this fire produced no child", not a bug to unwind through. The
+        # queued branch enqueues without attempting a spawn, so the refusal
+        # lands here, where no caller is the fire's own.
         logger.error(
             f"❌ mutex queue {group!r}: spawn failed for {job_id}/{run_id}: {exc}"
         )
@@ -467,4 +539,4 @@ def drain_mutex_queue(
         f"🪢 mutex queue {group!r}: spawned next run {job_id}/{run_id} "
         f"(trigger={trigger})"
     )
-    return entry
+    return True

@@ -15,7 +15,7 @@ A job run's state is the `status` field of its `run.json`. Several processes wri
 | `dry_run_success` | A dry-run check resolved the invocation; nothing was spawned | dry-run route |
 | `dry_run_failed` | A dry-run check could not resolve the invocation; the reason is in `note` | dry-run route |
 
-Transitions: `queued` to `pending` (the drain spawns the head) or `failed`; `pending` to `running` or `failed`; `running` to `success` or `failed`. `success` and `failed` are terminal. The three no-spawn states are written once, already terminal.
+Transitions: `queued` to `pending` (the drain hands the head to its scheduled task), `running` (the drain spawns it here; it reads `queued`, stamped `released_at`, until its executor starts) or `failed`; `pending` to `running` or `failed`; `running` to `success` or `failed`. `success` and `failed` are terminal. The three no-spawn states are written once, already terminal.
 
 The finer outcome of a finished run (`unconfirmed`, `deferred`) is derived from the exit code at read time by `src/jobs/outcome.py`; it is not a stored state.
 

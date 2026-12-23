@@ -12,6 +12,10 @@ the owner and the chief were already told rides on each record of the streak
 rather than only on its first, because history is pruned to a few runs and the
 first is soon gone. The two are tracked apart: a chief that was not running at
 the first failure still hears of the streak once it is.
+
+Only the alerts follow the streak. Every such run fires the Job's
+``on_failure`` chain and releases its mutex group, as a finished failed run
+does (:func:`src.jobs.queue.settle_failed_start`).
 """
 
 from __future__ import annotations
@@ -28,6 +32,8 @@ from src.jobs.script_missing import script_absent
 logger = logging.getLogger(__name__)
 
 FIELD = "pre_start_failure"
+#: Set by the reaper on a run whose ``on_failure`` chain has yet to fire.
+CHAIN_DUE = "pre_start_chain_due"
 _OWNER_TOLD = "pre_start_owner_told"
 _CHIEF_TOLD = "pre_start_chief_told"
 
