@@ -139,7 +139,7 @@ def test_header_exceptions_and_a_stopped_chief_row_fit_at_390px(
             name: loc.evaluate(look)["size"] for name, loc in (
                 ("picker", trigger),
                 ("switch", authed_page.locator("#codingLaunchToolbar .launch-switch-label").first),
-                ("refresh", refresh), ("sync", sync))
+                ("refresh", refresh))
         }
         assert len(set(sizes.values())) == 1, f"{theme}: the toolbar mixes sizes {sizes}"
         r, s = refresh.evaluate(look), sync.evaluate(look)
@@ -151,4 +151,6 @@ def test_header_exceptions_and_a_stopped_chief_row_fit_at_390px(
     state = trigger.evaluate("""el => ({ overflow: getComputedStyle(el).textOverflow,
       clipped: el.scrollWidth > el.clientWidth })""")
     assert state == {"overflow": "ellipsis", "clipped": True}, state
-    assert sync.evaluate(look)["y"] == trigger.evaluate(look)["y"], "the buttons wrapped off the model row"
+    # Centres, not tops: the 44px icon button stands taller than the surfaces beside it.
+    mid = [m["y"] + m["h"] / 2 for m in (sync.evaluate(look), trigger.evaluate(look))]
+    assert abs(mid[0] - mid[1]) <= 0.5, "the buttons wrapped off the model row"
