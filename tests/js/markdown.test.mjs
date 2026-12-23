@@ -4,8 +4,8 @@
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { renderMarkdown } from '../../app/webapp/static/markdown.js';
-import { escapeHtml } from '../../app/webapp/static/dom-utils.js';
+import { renderMarkdown } from '../../app/webapp/static/widgets/markdown.js';
+import { escapeHtml } from '../../app/webapp/static/widgets/dom-utils.js';
 
 const md = (lines) => renderMarkdown(lines.join('\n'));
 

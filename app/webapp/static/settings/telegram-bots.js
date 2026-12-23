@@ -24,8 +24,8 @@
 
 import { els, state } from '../state.js';
 import { apiFailToast, toast } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
-import { confirmDialog } from '../confirm-dialog.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { setSwitch } from '../_vendored/switch/switch.js';
 import { runBusy } from '../_vendored/button/busy.js';
 import { patchConfig } from './claude-options.js';

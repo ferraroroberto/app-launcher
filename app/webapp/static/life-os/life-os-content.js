@@ -13,9 +13,9 @@
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
 import { nameLabel } from '../shared/format.js';
-import { renderMarkdown } from '../markdown.js';
-import { confirmDialog, promptDialog } from '../confirm-dialog.js';
-import { refreshAfterLogChange, wireSheet } from '../life-os.js';
+import { renderMarkdown } from '../widgets/markdown.js';
+import { confirmDialog, promptDialog } from '../widgets/confirm-dialog.js';
+import { refreshAfterLogChange, wireSheet } from './life-os.js';
 import { closeConvoLayersForPath } from './life-os-convos.js';
 
 // The file the document sheet shows, which its Rename log and Delete log

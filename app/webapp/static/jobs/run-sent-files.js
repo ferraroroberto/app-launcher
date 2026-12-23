@@ -6,7 +6,7 @@
  */
 
 import { renderRunFile, resetRunBlobs } from '../chat/transcript-media.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 
 function outboxPath(jobId, runId) {
   return '/api/jobs/' + encodeURIComponent(jobId) + '/runs/' + encodeURIComponent(runId) + '/outbox';

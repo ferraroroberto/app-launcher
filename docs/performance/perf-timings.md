@@ -4,7 +4,7 @@
 
 ## What is recorded
 
-`app/webapp/static/perf-timing.js` writes two kinds of row and posts them to `POST /api/perf/timings` at most once every 10 seconds, and when the page hides. A poll that stays fast sends nothing.
+`app/webapp/static/shell/perf-timing.js` writes two kinds of row and posts them to `POST /api/perf/timings` at most once every 10 seconds, and when the page hides. A poll that stays fast sends nothing.
 
 - **`load`**, one per page load: the build the server was running and the client's asset hash (a stale cached copy shows a different hash), device and OS class, PWA or browser tab, the navigation type (`navigate` is a cold launch; `reload` and `back_forward` are warm), whether the document came from cache, and `navigator.connection.effectiveType` where the browser has it (iOS does not). Then the legs, in milliseconds:
   - `dns`, `connect`, `tls`: setting up the connection for the document (0 when a connection was reused).

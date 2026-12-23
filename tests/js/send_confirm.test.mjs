@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 import './_browser_stubs.mjs';
 
-const { sendOutcome, NOT_PICKED_UP } = await import('../../app/webapp/static/sessions.js');
+const { sendOutcome, NOT_PICKED_UP } = await import('../../app/webapp/static/sessions/sessions.js');
 const {
   CONFIRM_WINDOW_MS, alreadyPending, countMatchingTurns, judgeWatch, pendingNotTaken, startWatch,
 } = await import('../../app/webapp/static/chat/send-confirm.js');

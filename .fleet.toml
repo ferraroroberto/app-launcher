@@ -500,7 +500,7 @@ enabled  = true
 enabled  = true
 rules    = ["untracked-control", "untracked-sheet", "dynamic-id", "usage-log-wired", "health-routes-wired"]
 builders = [
-  "app/webapp/static/apps.js:runningVerb",
+  "app/webapp/static/apps/apps.js:runningVerb",
   "app/webapp/static/board/answer-item.js:optionList",
   "app/webapp/static/board/backlog-buckets.js:bucketGroup",
   "app/webapp/static/board/backlog-buckets.js:foldedBucket",
@@ -1140,7 +1140,7 @@ label      = "repo-meta"
 [[e2e.surface]]
 name     = "board"
 paths    = [
-    "app/webapp/static/board.js",
+    "app/webapp/static/board/board.js",
     "app/webapp/static/board/board-dispatch.js",
     "app/webapp/static/board/board-answers.js",
     "app/webapp/static/board/drawer.js",
@@ -1191,7 +1191,7 @@ pytest_targets = [
 [[e2e.surface]]
 name     = "lifeos"
 paths    = [
-    "app/webapp/static/life-os.js",
+    "app/webapp/static/life-os/life-os.js",
     "app/webapp/static/life-os/life-os-content.js",
     "app/webapp/static/life-os/life-os-convos.js",
     "app/webapp/static/life-os/life-os-convo-model.js",

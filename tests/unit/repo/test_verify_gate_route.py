@@ -35,7 +35,7 @@ _CASES: dict[str, dict] = {
         "E2E_TIER=surface",
         "E2E_BROWSERS=",
         "E2E_PYTEST_TARGET=tests/e2e/board/test_board_tab.py tests/e2e/shell/test_smoke.py",
-        "E2E_REASON=surface board: app/webapp/static/board.js",
+        "E2E_REASON=surface board: app/webapp/static/board/board.js",
         "E2E_SURFACE=board",
     ]},
     "full": {"lines": ["E2E_TIER=full", "E2E_BROWSERS=", "E2E_PYTEST_TARGET=tests/e2e", "E2E_REASON=webapp: x"]},
@@ -135,7 +135,7 @@ def routes() -> dict[str, dict]:
     """Every case's route, from one PowerShell run. Includes "real": the real
     classifier's verdict on a Board-only diff."""
     classify = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "scripts" / "classify_e2e.py"), "app/webapp/static/board.js"],
+        [sys.executable, str(REPO_ROOT / "scripts" / "classify_e2e.py"), "app/webapp/static/board/board.js"],
         capture_output=True, text=True, encoding="utf-8", errors="replace", cwd=REPO_ROOT,
         stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW, timeout=60, check=True,
     )

@@ -28,7 +28,7 @@ _MODULES = sorted(
 
 
 def test_the_module_list_is_real() -> None:
-    assert "life-os.js" in _MODULES and "board/drawer.js" in _MODULES, _MODULES
+    assert "life-os/life-os.js" in _MODULES and "board/drawer.js" in _MODULES, _MODULES
 
 
 @pytest.mark.parametrize("module", _MODULES)

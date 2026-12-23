@@ -23,7 +23,7 @@ const VIEWS = {
   board: {
     pane: 'paneBoard',
     load: function () {
-      return Promise.all([import('../board.js'), import('../board/board-dispatch.js')])
+      return Promise.all([import('../board/board.js'), import('../board/board-dispatch.js')])
         .then(function (mods) {
           const view = { board: mods[0], dispatch: mods[1] };
           view.board.wireBoard();
@@ -37,7 +37,7 @@ const VIEWS = {
   jobs: {
     pane: 'paneJobs',
     load: function () {
-      return import('../jobs.js').then(function (jobs) {
+      return import('../jobs/jobs.js').then(function (jobs) {
         jobs.wireJobs();
         return { jobs: jobs };
       });

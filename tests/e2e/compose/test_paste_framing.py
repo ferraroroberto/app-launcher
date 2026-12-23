@@ -39,7 +39,7 @@ pytestmark = pytest.mark.smoke
 # whose WS sends are captured into an ordered frame list by a stub `ws`.
 _EVAL = r"""
 async () => {
-  const m = await import('/static/terminal.js');
+  const m = await import('/static/terminal/terminal.js');
   const on = { term: { modes: { bracketedPasteMode: true } } };
   const off = { term: { modes: { bracketedPasteMode: false } } };
   const bare = { };  // no term yet (WS open before agent boots)

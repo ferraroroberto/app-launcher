@@ -15,7 +15,7 @@
  * from the config's catalog (modelChoices), never from a list here.
  */
 
-import { el } from '../dom-utils.js';
+import { el } from '../widgets/dom-utils.js';
 import { wireModelCombo } from './model-combo.js';
 import { modelChoices } from './model-choices.js';
 

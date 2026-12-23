@@ -7,7 +7,7 @@
  * "No summary", never an older line.
  */
 
-import { chip } from '../glance.js';
+import { chip } from '../widgets/glance.js';
 
 // The lane's issue leads the title unless the session's name already starts
 // with it (a chief dispatch is named "<repo>#<N> <title>").

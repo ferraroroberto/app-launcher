@@ -10,7 +10,7 @@
  */
 
 import { apiFailToast, jsonApi } from '../api.js';
-import { el } from '../dom-utils.js';
+import { el } from '../widgets/dom-utils.js';
 
 let block = null;
 

@@ -17,7 +17,7 @@
  * pins it under plain Node.
  */
 
-import { escapeHtml } from '../dom-utils.js';
+import { escapeHtml } from '../widgets/dom-utils.js';
 
 const LINE_BREAK = /\r\n|\r|\n/;
 // Anything up to the end of the input: a block that never closes runs to the

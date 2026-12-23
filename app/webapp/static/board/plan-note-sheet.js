@@ -5,8 +5,8 @@
  * Open on GitHub when the row links to an issue. The note is text, never HTML.
  */
 
-import { el } from '../dom-utils.js';
-import { chip } from '../glance.js';
+import { el } from '../widgets/dom-utils.js';
+import { chip } from '../widgets/glance.js';
 
 let wired = false;
 let url = '';

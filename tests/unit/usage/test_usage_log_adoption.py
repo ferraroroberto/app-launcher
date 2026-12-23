@@ -208,7 +208,7 @@ class TestOnlyTheOwnOrigin:
     @pytest.mark.parametrize(
         "path",
         [
-            _STATIC / "usage.js",
+            _STATIC / "shell" / "usage.js",
             _STATIC / "_vendored" / "usage-log" / "usage-log.js",
         ],
         ids=["usage.js", "usage-log.js"],
@@ -218,7 +218,7 @@ class TestOnlyTheOwnOrigin:
         assert not re.search(r"https?://|(?<![:\w])//[A-Za-z0-9.-]+\.[a-z]{2,}", code)
 
     def test_the_endpoint_is_a_same_origin_path(self):
-        text = (_STATIC / "usage.js").read_text(encoding="utf-8")
+        text = (_STATIC / "shell" / "usage.js").read_text(encoding="utf-8")
         assert "export const USAGE_ENDPOINT = '/api/usage/events';" in text
 
 

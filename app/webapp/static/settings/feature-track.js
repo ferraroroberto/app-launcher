@@ -9,7 +9,7 @@
  * src/usage/feature_counts.py holds the same list and a test pins them equal.
  */
 
-import { usage } from '../usage.js';
+import { usage } from '../shell/usage.js';
 
 export const FEATURE_IDS = [
   'feat.send.typed',

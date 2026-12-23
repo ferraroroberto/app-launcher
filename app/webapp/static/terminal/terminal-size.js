@@ -7,11 +7,11 @@
 
 import { els, state } from '../state.js';
 import { isDesktopClient } from '../api.js';
-import { fetchSessions } from '../sessions.js';
+import { fetchSessions } from '../sessions/sessions.js';
 import { startPoll } from '../_vendored/poll/poll.js';
 import { beginRepaintBatch } from './terminal-connection.js';
 // Circular with this module, like terminal.js: nothing here runs at import time.
-import { inChatMode, kickViewRefresh } from '../session-overlay.js';
+import { inChatMode, kickViewRefresh } from '../sessions/session-overlay.js';
 
 // Given the layout-viewport height and the current visual-viewport
 // height, return the pixel height to pin the terminal overlay to so its

@@ -16,8 +16,8 @@
 
 import { els, state } from '../state.js';
 import { AuthRequiredError, jsonApi, toast } from '../api.js';
-import { actionRow } from '../action-rows.js';
-import { openJobSheet } from '../jobs.js';
+import { actionRow } from '../widgets/action-rows.js';
+import { openJobSheet } from './jobs.js';
 import { cadenceText } from './jobs-row.js';
 import { openJobDialog } from './jobs-dialog.js';
 import { icon } from '../_vendored/icons/icons.js';

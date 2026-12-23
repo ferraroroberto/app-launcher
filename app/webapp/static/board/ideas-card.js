@@ -14,9 +14,9 @@
  */
 
 import { jsonApi } from '../api.js';
-import { actionRow } from '../action-rows.js';
-import { chip } from '../glance.js';
-import { el } from '../dom-utils.js';
+import { actionRow } from '../widgets/action-rows.js';
+import { chip } from '../widgets/glance.js';
+import { el } from '../widgets/dom-utils.js';
 import { chevron, chiefRunState } from './chief-plan.js';
 import { ideaDate, openIdeaSheet, scoreText, sourceText, syncIdeaSheet, wireIdeaSheet } from './idea-sheet.js';
 

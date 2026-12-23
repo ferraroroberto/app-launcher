@@ -1,6 +1,6 @@
 """Unit pin for the swipe gesture's maths (issue #1503).
 
-Life's skill rows swipe (``app/webapp/static/swipe-row.js``): the thresholds,
+Life's skill rows swipe (``app/webapp/static/widgets/swipe-row.js``): the thresholds,
 the angle lock, the edge zone and the commit/cancel decision are pure
 functions, because Playwright's touch emulation only taps and cannot judge a
 swipe. Like ``test_attach_batch``, this shells out to plain Node to import the

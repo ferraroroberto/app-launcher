@@ -49,12 +49,12 @@ def test_real_fleet_toml_declares_usable_e2e_table(cfg: E2EConfig) -> None:
     [
         # static assets under the webapp static dir
         ("app/webapp/static/_vendored/icons/icons-sprite.html", Category.STATIC),
-        ("app/webapp/static/icon-512.png", Category.STATIC),
-        ("app/webapp/static/favicon.ico", Category.STATIC),
+        ("app/webapp/static/icons/icon-512.png", Category.STATIC),
+        ("app/webapp/static/icons/favicon.ico", Category.STATIC),
         ("app/webapp/static/manifest.webmanifest", Category.STATIC),
         ("app/webapp/static/icons/foo.svg", Category.STATIC),
         # real browser surface -> FULL
-        ("app/webapp/static/apps.js", Category.FULL),
+        ("app/webapp/static/apps/apps.js", Category.FULL),
         ("app/webapp/static/styles/base.css", Category.FULL),
         ("app/webapp/static/index.html", Category.FULL),          # real page, not vendored
         ("app/webapp/static/_vendored/nav/nav.css", Category.FULL),  # vendored CSS is layout
@@ -114,7 +114,7 @@ def test_static_only_routes_to_chromium_smoke(cfg: E2EConfig) -> None:
 
 
 def test_js_change_routes_to_full(cfg: E2EConfig) -> None:
-    r = classify(["app/webapp/static/apps.js"], cfg)
+    r = classify(["app/webapp/static/apps/apps.js"], cfg)
     assert r.tier == "full"
     assert r.browsers == []          # suite default = both projections
     assert r.pytest_target == "tests/e2e"
@@ -129,7 +129,7 @@ def test_mixed_static_and_js_routes_to_full(cfg: E2EConfig) -> None:
     """Fail-safe: a static asset AND a .js file -> full suite, not narrow."""
     r = classify([
         "app/webapp/static/_vendored/icons/icons-sprite.html",
-        "app/webapp/static/apps.js",
+        "app/webapp/static/apps/apps.js",
     ], cfg)
     assert r.tier == "full"
 
@@ -234,17 +234,17 @@ def test_real_session_host_files_route_full(cfg: E2EConfig) -> None:
 
 def test_real_static_asset_routes_static(cfg: E2EConfig) -> None:
     """Sanity: a real image under app/webapp/static/ still classifies STATIC."""
-    real_png = REPO_ROOT / "app/webapp/static/icon-512.png"
+    real_png = REPO_ROOT / "app/webapp/static/icons/icon-512.png"
     assert real_png.is_file(), "fixture file moved/renamed; update this test"
-    cat, _label = _classify_one("app/webapp/static/icon-512.png", cfg.rules)
+    cat, _label = _classify_one("app/webapp/static/icons/icon-512.png", cfg.rules)
     assert cat is Category.STATIC
 
 
 def test_real_webapp_js_routes_full(cfg: E2EConfig) -> None:
     """Sanity: a real app/webapp/static/*.js file still classifies FULL."""
-    real_js = REPO_ROOT / "app/webapp/static/apps.js"
+    real_js = REPO_ROOT / "app/webapp/static/apps/apps.js"
     assert real_js.is_file(), "fixture file moved/renamed; update this test"
-    cat, _label = _classify_one("app/webapp/static/apps.js", cfg.rules)
+    cat, _label = _classify_one("app/webapp/static/apps/apps.js", cfg.rules)
     assert cat is Category.FULL
 
 
@@ -316,11 +316,11 @@ def test_real_surfaces_are_usable(cfg: E2EConfig) -> None:
 @pytest.mark.parametrize(
     "path,surface,targets",
     [
-        ("app/webapp/static/board.js", "board", _BOARD_TARGETS),
+        ("app/webapp/static/board/board.js", "board", _BOARD_TARGETS),
         ("app/webapp/static/board/board-dispatch.js", "board", _BOARD_TARGETS),
         ("app/webapp/routers/board/board_chief.py", "board", _BOARD_TARGETS),
         ("tests/e2e/board/test_board_tab.py", "board", _BOARD_TARGETS),
-        ("app/webapp/static/life-os.js", "lifeos", _LIFEOS_TARGETS),
+        ("app/webapp/static/life-os/life-os.js", "lifeos", _LIFEOS_TARGETS),
         ("app/webapp/routers/life_os/life_os_files.py", "lifeos", _LIFEOS_TARGETS),
         ("tests/e2e/life_os/test_life_os_skills.py", "lifeos", _LIFEOS_TARGETS),
         ("tests/e2e/board/test_board_drawer.py", "board", _BOARD_TARGETS),
@@ -334,7 +334,7 @@ def test_surface_path_narrows_to_its_surface(cfg: E2EConfig, path: str, surface:
 
 def test_surface_diff_with_backend_python_still_narrows(cfg: E2EConfig) -> None:
     """`none` paths (backend src/, unit tests, docs) ride along without widening."""
-    assert _route(cfg, "app/webapp/static/board.js", "src/board/__init__.py",
+    assert _route(cfg, "app/webapp/static/board/board.js", "src/board/__init__.py",
                   "tests/test_board.py", "README.md") == ("surface", _BOARD_TARGETS)
 
 
@@ -353,14 +353,14 @@ def test_surface_diff_with_backend_python_still_narrows(cfg: E2EConfig) -> None:
         "app/webapp/session_host/server.py",
         "tests/e2e/conftest.py",
         "tests/conftest.py",
-        "app/webapp/static/icon-512.png",   # static, owned by no surface
+        "app/webapp/static/icons/icon-512.png",   # static, owned by no surface
     ],
 )
 def test_shared_path_keeps_the_whole_suite(cfg: E2EConfig, shared: str) -> None:
     """Shared CSS/JS, the session host and the conftests belong to no surface:
     alone or riding along with a surface change, they run everything."""
     assert classify([shared], cfg).tier != "surface"
-    assert _route(cfg, "app/webapp/static/board.js", shared) == ("full", "tests/e2e")
+    assert _route(cfg, "app/webapp/static/board/board.js", shared) == ("full", "tests/e2e")
 
 
 def test_session_host_declared_paths_are_in_no_surface(cfg: E2EConfig) -> None:
@@ -372,12 +372,12 @@ def test_session_host_declared_paths_are_in_no_surface(cfg: E2EConfig) -> None:
 
 
 def test_multi_surface_diff_keeps_the_whole_suite(cfg: E2EConfig) -> None:
-    assert _route(cfg, "app/webapp/static/board.js",
-                  "app/webapp/static/life-os.js") == ("full", "tests/e2e")
+    assert _route(cfg, "app/webapp/static/board/board.js",
+                  "app/webapp/static/life-os/life-os.js") == ("full", "tests/e2e")
 
 
 def test_unclassified_path_keeps_the_whole_suite(cfg: E2EConfig) -> None:
-    assert _route(cfg, "app/webapp/static/board.js", "random/thing.xyz") == ("full", "tests/e2e")
+    assert _route(cfg, "app/webapp/static/board/board.js", "random/thing.xyz") == ("full", "tests/e2e")
 
 
 def test_every_test_exercising_a_surface_is_in_its_targets(cfg: E2EConfig) -> None:

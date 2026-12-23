@@ -9,7 +9,7 @@
  */
 import { els } from '../state.js';
 import { setSwitch } from '../_vendored/switch/switch.js';
-import { confirmDialog } from '../confirm-dialog.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
 
 const WARNING = {
   terminal_allow_private_lan: {

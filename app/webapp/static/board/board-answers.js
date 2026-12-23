@@ -57,10 +57,10 @@
 
 import { els, state } from '../state.js';
 import { apiFailToast, toast } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
-import { el } from '../dom-utils.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { el } from '../widgets/dom-utils.js';
 import { recheckDictation } from '../shared/voice-gate.js';
-import { growTextarea, mountComposer } from '../composer.js';
+import { growTextarea, mountComposer } from '../composer/composer.js';
 import { uploadSessionFile } from '../terminal/terminal-compose.js';
 import { linkify } from '../chat/transcript-text.js';
 import { chiefSessionId, sendToChief } from './board-dispatch.js';
@@ -70,7 +70,7 @@ import { dictationMics, optionList, otherRow, paintOptions } from './answer-item
 import {
   attachedLines, disposeAnswerFiles, emptyFiles, filesUploading, mountAnswerFiles, syncAnswerFiles,
 } from './answer-files.js';
-import { renderBoard } from '../board.js';
+import { renderBoard } from './board.js';
 import { itemKey, markSent } from './chief-keys.js';
 import {
   emptyOwnerDraft, groupLabel, ownerAnswerOf, ownerMessageLine, ownerNeedsChief, ownerSheetBlock,

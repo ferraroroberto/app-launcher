@@ -53,7 +53,7 @@ def test_module_graph_is_walked() -> None:
     graph = _module_graph()
     # A walker that silently found nothing would pass every budget below.
     assert len(graph) > 50
-    assert STATIC_DIR / "sessions.js" in graph
+    assert STATIC_DIR / "sessions" / "sessions.js" in graph
     assert STATIC_DIR / "shared" / "boot-snapshot.js" in graph
 
 
@@ -94,7 +94,7 @@ def test_lazy_tab_views_stay_out_of_the_boot_graph() -> None:
     )
     assert not leaked, f"lazy tab-view modules in the boot graph: {leaked}"
     lazy = (STATIC_DIR / "shared" / "lazy-views.js").read_text(encoding="utf-8")
-    for spec in ("../board.js", "../board/board-dispatch.js", "../jobs.js"):
+    for spec in ("../board/board.js", "../board/board-dispatch.js", "../jobs/jobs.js"):
         assert f"import('{spec}')" in lazy
 
 

@@ -16,10 +16,10 @@
 
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, toast, logPollFailure, writeClipboard } from '../api.js';
-import { ACTION_ROW_MENU, actionRow } from '../action-rows.js';
+import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
-import { confirmDialog } from '../confirm-dialog.js';
-import { setAsyncState, staleMessage } from '../async-state.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { setAsyncState, staleMessage } from '../widgets/async-state.js';
 
 const listenerMenu = createRowMenu({ className: 'project-menu', placement: ACTION_ROW_MENU });
 

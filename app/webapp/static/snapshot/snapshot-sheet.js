@@ -8,11 +8,11 @@
 
 import { els, state } from '../state.js';
 import { AuthRequiredError, jsonApi, toast } from '../api.js';
-import { setAsyncState } from '../async-state.js';
-import { saveFile } from '../dom-utils.js';
+import { setAsyncState } from '../widgets/async-state.js';
+import { saveFile } from '../widgets/dom-utils.js';
 import { formatBytes } from '../shared/format.js';
 import { isChiefSession } from '../shared/session-kinds.js';
-import { projectFolder, providerLinkNote, providerWebUrl, sessionTitle } from '../sessions.js';
+import { projectFolder, providerLinkNote, providerWebUrl, sessionTitle } from '../sessions/sessions.js';
 import { automaticDefault } from '../chat/automatic-fold.js';
 import { snapshotFileName } from './snapshot-model.js';
 import { buildSnapshotHtml } from './snapshot-page.js';

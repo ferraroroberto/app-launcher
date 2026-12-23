@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 
 const { SWIPE, lockAxis, startsInEdge, clampOffset, isArmed, release } =
-  await import('../../app/webapp/static/swipe-row.js');
+  await import('../../app/webapp/static/widgets/swipe-row.js');
 
 const W = 390;  // a phone row
 

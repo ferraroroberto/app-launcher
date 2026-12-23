@@ -43,62 +43,62 @@
  * session row in Claude's turn.
  */
 
-import { els, state } from './state.js';
-import { apiFailToast, escapeHtml, jsonApi, opensInPcWindow, toast, writeClipboard } from './api.js';
-import { setTab } from './tabs.js';
-import { sessionTitle } from './sessions.js';
-import { applyLaunchSizePayload } from './shared/launch-size.js';
-import { SensitiveOutcome, runSensitiveAction } from './shared/sensitive-action.js';
-import { openTerminal } from './terminal.js';
-import { emptyStateEl } from './_vendored/empty-state/empty-state.js';
-import { runBusy } from './_vendored/button/busy.js';
-import { icon } from './_vendored/icons/icons.js';
-import { terminalJsonApi } from './webauthn.js';
-import { isOffBoard } from './channel-sessions.js';
-import { brandIconEl } from './dom-utils.js';
-import { channelSessionName, isChannelSession, isRelaySession } from './shared/session-kinds.js';
-import { agoText, fmtCardStamp, fmtDuration, plural } from './shared/format.js';
-import { avatar, chip, sessionStatusMeta, sessionStatusParts } from './glance.js';
-import { ACTION_ROW_MENU, actionRow } from './action-rows.js';
-import { failedFetchState, setAsyncState } from './async-state.js';
-import { readSnapshot, saveSnapshot } from './shared/boot-snapshot.js';
-import { renderBoardBadge, renderFittedHeadStatus } from './home-head.js';
-import { createRowMenu } from './_vendored/row-menu/row-menu.js';
+import { els, state } from '../state.js';
+import { apiFailToast, escapeHtml, jsonApi, opensInPcWindow, toast, writeClipboard } from '../api.js';
+import { setTab } from '../tabs.js';
+import { sessionTitle } from '../sessions/sessions.js';
+import { applyLaunchSizePayload } from '../shared/launch-size.js';
+import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
+import { openTerminal } from '../terminal/terminal.js';
+import { emptyStateEl } from '../_vendored/empty-state/empty-state.js';
+import { runBusy } from '../_vendored/button/busy.js';
+import { icon } from '../_vendored/icons/icons.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { isOffBoard } from '../sessions/channel-sessions.js';
+import { brandIconEl } from '../widgets/dom-utils.js';
+import { channelSessionName, isChannelSession, isRelaySession } from '../shared/session-kinds.js';
+import { agoText, fmtCardStamp, fmtDuration, plural } from '../shared/format.js';
+import { avatar, chip, sessionStatusMeta, sessionStatusParts } from '../widgets/glance.js';
+import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
+import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
+import { readSnapshot, saveSnapshot } from '../shared/boot-snapshot.js';
+import { renderBoardBadge, renderFittedHeadStatus } from '../shell/home-head.js';
+import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
 import {
   boardRepoFilter, getBoardDispatchModel, isChiefCard, matchesRepoFilter, syncDispatchBar,
   wireDispatch,
-} from './board/board-dispatch.js';
-import { wireChiefAnswers } from './board/board-answers.js';
-import { openQuestionCount } from './board/chief-keys.js';
+} from './board-dispatch.js';
+import { wireChiefAnswers } from './board-answers.js';
+import { openQuestionCount } from './chief-keys.js';
 import {
   buildDrawer, drawerId, drawerShape, endDrawerRender, openDrawerItem, refreshSteerRow,
   steerChip, syncDrawerLifecycle,
-} from './board/drawer.js';
-import { openOwnerAnswersAt, renderChiefPlan } from './board/chief-plan.js';
-import { ownerNeedsCount, renderOwnerChecks } from './board/owner-checks.js';
-import { placePlanGate, planGateEl, prunePlanGates } from './board/plan-gate.js';
-import { permissionGateEl, prunePermissionGates } from './board/permission-gate.js';
-import { doneEarlierLoaded, renderDoneEarlier } from './board/done-earlier.js';
-import { doneActions, proofGapChips } from './board/proof-chip.js';
-import { appendSummary, laneTitle, modelChip, neonCount, prButton, stateChip } from './board/session-summary.js';
-import { withVerdict } from './board/proof-verdict.js';
-import { renderCiCard } from './board/ci-card.js';
-import { renderPartCard } from './board/parts/part-card.js';
-import { isDismissible, isFailing } from './board/attention-state.js';
-import { ClaimState, claimState } from './board/claim-state.js';
-import { pollIdeas, renderIdeas, wireIdeas } from './board/ideas-card.js';
-import { openPlaybookStart, playbookCount, pollPlaybooks, wirePlaybooks } from './board/playbooks/playbooks.js';
-import { pollJournal, wireJournal } from './board/chief-journal.js';
-import { renderDigest, wireDigest } from './board/morning-digest.js';
-import { countShown } from './board/parts/shown-events.js';
-import { syncFoldAll, wireFoldAll } from './board/fold-all.js';
-import { pollWorktrees } from './board/worktrees-card.js';
-import { singleFlight } from './_vendored/poll/poll.js';
-import { budgetedJsonApi } from './board/board-read.js';
+} from './drawer.js';
+import { openOwnerAnswersAt, renderChiefPlan } from './chief-plan.js';
+import { ownerNeedsCount, renderOwnerChecks } from './owner-checks.js';
+import { placePlanGate, planGateEl, prunePlanGates } from './plan-gate.js';
+import { permissionGateEl, prunePermissionGates } from './permission-gate.js';
+import { doneEarlierLoaded, renderDoneEarlier } from './done-earlier.js';
+import { doneActions, proofGapChips } from './proof-chip.js';
+import { appendSummary, laneTitle, modelChip, neonCount, prButton, stateChip } from './session-summary.js';
+import { withVerdict } from './proof-verdict.js';
+import { renderCiCard } from './ci-card.js';
+import { renderPartCard } from './parts/part-card.js';
+import { isDismissible, isFailing } from './attention-state.js';
+import { ClaimState, claimState } from './claim-state.js';
+import { pollIdeas, renderIdeas, wireIdeas } from './ideas-card.js';
+import { openPlaybookStart, playbookCount, pollPlaybooks, wirePlaybooks } from './playbooks/playbooks.js';
+import { pollJournal, wireJournal } from './chief-journal.js';
+import { renderDigest, wireDigest } from './morning-digest.js';
+import { countShown } from './parts/shown-events.js';
+import { syncFoldAll, wireFoldAll } from './fold-all.js';
+import { pollWorktrees } from './worktrees-card.js';
+import { singleFlight } from '../_vendored/poll/poll.js';
+import { budgetedJsonApi } from './board-read.js';
 import {
   bucketChipEls, bucketNodes, hasBuckets, notPlannedCount,
-} from './board/backlog-buckets.js';
-import { sizeLaneGrid, watchLaneGrid } from './board/lane-grid.js';
+} from './backlog-buckets.js';
+import { sizeLaneGrid, watchLaneGrid } from './lane-grid.js';
 
 // `gh` marks where a column's cards come from: 'all' columns are GitHub-only,
 // so before the cache is loaded their count is unknown, never zero; 'part'
@@ -928,7 +928,7 @@ export function paintLastKnownBoard() {
 }
 
 // main.js reaches the deep link through this view module.
-export { openBoardCard } from './board/deep-link.js';
+export { openBoardCard } from './deep-link.js';
 
 // Every control that starts the GitHub refresh (the header Refresh and the
 // empty Backlog/Done lanes' Refresh) shows the one in-flight state together:

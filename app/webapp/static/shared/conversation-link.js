@@ -17,10 +17,10 @@
 
 import { apiFailToast, toast } from '../api.js';
 import { state } from '../state.js';
-import { openSessionOverlay } from '../session-overlay.js';
-import { fetchSessions } from '../sessions.js';
-import { usage } from '../usage.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { openSessionOverlay } from '../sessions/session-overlay.js';
+import { fetchSessions } from '../sessions/sessions.js';
+import { usage } from '../shell/usage.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 import { estimateTermSize } from './launch-size.js';
 
 const ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

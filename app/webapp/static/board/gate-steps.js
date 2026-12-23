@@ -9,7 +9,7 @@
  */
 
 import { AuthRequiredError } from '../api.js';
-import { renderBoard } from '../board.js';
+import { renderBoard } from './board.js';
 import { PlanGateState } from './plan-gate-state.js';
 
 // After a send, how often the screen is read for the answered thing leaving

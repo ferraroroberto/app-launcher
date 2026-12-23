@@ -9,9 +9,9 @@
 
 import { state } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
-import { chip } from '../glance.js';
-import { confirmDialog } from '../confirm-dialog.js';
-import { setAsyncState } from '../async-state.js';
+import { chip } from '../widgets/glance.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { setAsyncState } from '../widgets/async-state.js';
 import { plural } from '../shared/format.js';
 import { isRunning, sortResults, syncProgress, syncSummary } from './git-sync-model.js';
 

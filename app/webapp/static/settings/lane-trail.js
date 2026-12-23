@@ -7,9 +7,9 @@
  */
 import { els } from '../state.js';
 import { AuthRequiredError } from '../api.js';
-import { el } from '../dom-utils.js';
+import { el } from '../widgets/dom-utils.js';
 import { fmtDuration } from '../shared/format.js';
-import { terminalJsonApi, terminalTokenAtHand } from '../webauthn.js';
+import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';
 
 const RING = { rang: 'rang', none: 'no ring', failed: 'ring failed', unknown: 'ring unknown' };
 const CHIEF = {

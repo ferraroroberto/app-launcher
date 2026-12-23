@@ -19,18 +19,18 @@
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
 import { applyLaunchSizePayload } from '../shared/launch-size.js';
-import { handleLaunchResponse } from '../terminal.js';
+import { handleLaunchResponse } from '../terminal/terminal.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { calendarDaysFromToday, fitTitle, nameLabel } from '../shared/format.js';
-import { actionRow } from '../action-rows.js';
-import { confirmDialog } from '../confirm-dialog.js';
-import { setAsyncState } from '../async-state.js';
+import { actionRow } from '../widgets/action-rows.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { setAsyncState } from '../widgets/async-state.js';
 import { closeConvoViewer, openConvoViewer, wireConvoViewer } from './life-os-viewer.js';
 import {
   compareSkills, launchDetached, launchSkill, lifeOsModel,
   modelTag, resumedModelTag, refreshAfterLogChange, skillAvatar, skillsFilter, wireSheet,
-} from '../life-os.js';
+} from './life-os.js';
 import { resetConvoModel, resumeModelFields, showConvoModel, wireConvoModel } from './life-os-convo-model.js';
 import { tieredItems } from './convo-match-tier.js';
 import { askName, closeDoc, loadFile, RENAME_TITLE_SHEET } from './life-os-content.js';

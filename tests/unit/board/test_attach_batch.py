@@ -1,7 +1,7 @@
 """Unit pin for the composer's attach queue (issue #1354).
 
 The queue, the size check and the summary wording are pure logic in
-``app/webapp/static/attach-batch.js``, kept DOM-free so it can be pinned
+``app/webapp/static/composer/attach-batch.js``, kept DOM-free so it can be pinned
 without a browser. Like ``test_terminal_keys_bytes``, this shells out to plain
 Node to import the real ES module and assert against it, in
 ``tests/js/attach_batch.test.mjs``; machines without Node skip cleanly.
@@ -26,7 +26,7 @@ from src.subprocess_flags import NO_WINDOW
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 _TEST_SCRIPT = _REPO_ROOT / "tests" / "js" / "attach_batch.test.mjs"
-_MODULE = _REPO_ROOT / "app" / "webapp" / "static" / "attach-batch.js"
+_MODULE = _REPO_ROOT / "app" / "webapp" / "static" / "composer" / "attach-batch.js"
 
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is required")

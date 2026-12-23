@@ -22,8 +22,8 @@
 
 import { els, state } from '../state.js';
 import { apiFailToast, readToken, showLogin, toast } from '../api.js';
-import { readTerminalToken } from '../webauthn.js';
-import { inChatMode } from '../session-overlay.js';
+import { readTerminalToken } from '../shell/webauthn.js';
+import { inChatMode } from '../sessions/session-overlay.js';
 import { lastAssistantEntryFullText } from '../chat/chat-outbox.js';
 import {
   cancelHub,

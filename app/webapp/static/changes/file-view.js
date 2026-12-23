@@ -13,7 +13,7 @@
  * plain Node.
  */
 
-import { escapeHtml } from '../dom-utils.js';
+import { escapeHtml } from '../widgets/dom-utils.js';
 import { tintLanguage, tintLines, tintable } from './syntax-tint.js';
 
 const MARKDOWN = new Set(['md', 'markdown', 'mdx']);

@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import {
   DANGER_PCT, USAGE_PROVIDERS_DEFAULT, grokText, meterReading, paceSummary, usageProviders, windowTone,
-} from '../../app/webapp/static/usage-meter.js';
+} from '../../app/webapp/static/widgets/usage-meter.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = Date.parse('2026-09-10T12:00:00Z');

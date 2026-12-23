@@ -37,5 +37,5 @@ def test_the_selector_is_an_id_in_the_default_tab_outside_any_collapsed_section(
 def test_the_selector_element_is_filled_by_the_sessions_render() -> None:
     match = re.fullmatch(r"#(\w+)", _selector())
     assert match
-    head = (STATIC / "home-head.js").read_text(encoding="utf-8")
+    head = (STATIC / "shell" / "home-head.js").read_text(encoding="utf-8")
     assert f"els.{match.group(1)}" in head

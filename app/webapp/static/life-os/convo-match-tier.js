@@ -4,7 +4,7 @@
  * carries its tier as a chip. Index rows have no `match_tier` and get neither.
  */
 
-import { chip } from '../glance.js';
+import { chip } from '../widgets/glance.js';
 
 const WEAKER_TIERS = new Map([
   ['partial', { divider: 'Some of your words', mark: 'Partial' }],

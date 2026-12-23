@@ -3,7 +3,7 @@
  * chief doorbell. launcher-light.js owns the state and redraws the open sheet
  * on every poll. A fact that could not be read says Unknown. */
 
-import { el, sheetRow } from '../dom-utils.js';
+import { el, sheetRow } from '../widgets/dom-utils.js';
 import { OUTCOMES, readDiagnostics } from '../settings/diagnostics.js';
 import { openSettingsAt } from '../tabs.js';
 import { stamp } from './launcher-light.js';

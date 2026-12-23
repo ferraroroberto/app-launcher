@@ -14,7 +14,7 @@
 import { els } from '../state.js';
 import { timeEl } from '../shared/time-stamp.js';
 import { apiFailToast, sessionRoute, toast } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 import { pendingNotTaken } from './send-confirm.js';
 import { scheduleLive, view } from './session-transcript.js';
 import { PendingState, isUnconfirmed, pendingState } from './pending-state.js';

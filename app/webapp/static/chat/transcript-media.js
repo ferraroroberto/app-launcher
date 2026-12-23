@@ -5,8 +5,8 @@
  */
 
 import { api, authHeaders, sessionRoute } from '../api.js';
-import { fillHtmlCard, fillMarkdownCard, openImageLightbox } from '../lightbox.js';
-import { ensureTerminalToken } from '../webauthn.js';
+import { fillHtmlCard, fillMarkdownCard, openImageLightbox } from '../widgets/lightbox.js';
+import { ensureTerminalToken } from '../shell/webauthn.js';
 import { formatBytes } from '../shared/format.js';
 
 // --- image thumbnails ---------------------------------------------

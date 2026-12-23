@@ -9,12 +9,12 @@
 
 import { state } from '../state.js';
 import { jsonApi, logPollFailure } from '../api.js';
-import { actionRow } from '../action-rows.js';
+import { actionRow } from '../widgets/action-rows.js';
 import { applyLaunchSizePayload } from '../shared/launch-size.js';
-import { handleLaunchResponse } from '../terminal.js';
+import { handleLaunchResponse } from '../terminal/terminal.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
-import { terminalJsonApi } from '../webauthn.js';
-import { launchDetached, lifeOsModel, modelTag, presetLaunch, skillAvatar, wireSheet } from '../life-os.js'; // term-app-exempt: the module's own path
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { launchDetached, lifeOsModel, modelTag, presetLaunch, skillAvatar, wireSheet } from './life-os.js'; // term-app-exempt: the module's own path
 
 function byId(id) {
   return document.getElementById(id);

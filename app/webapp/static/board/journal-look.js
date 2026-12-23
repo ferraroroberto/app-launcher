@@ -8,7 +8,7 @@
  * the entries painted for the rest of the visit).
  */
 
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 
 let afterLook = function () {};
 

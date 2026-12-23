@@ -115,16 +115,16 @@
  * cancelled". A paste or drop mid-run still queues behind it.
  */
 
-import { apiFailToast, apiRawJson, toast } from './api.js';
-import { readTerminalToken } from './webauthn.js';
-import { createDictation, startWorkTimer } from './voice.js';
-import { paintMic, wireMic } from './shared/voice-gate.js';
-import { createRowMenu } from './_vendored/row-menu/row-menu.js';
-import { bindLongPressHint } from './long-press-hint.js';
-import { mountKeysPopover } from './terminal/terminal-keys.js';
-import { icon } from './_vendored/icons/icons.js';
+import { apiFailToast, apiRawJson, toast } from '../api.js';
+import { readTerminalToken } from '../shell/webauthn.js';
+import { createDictation, startWorkTimer } from '../voice/voice.js';
+import { paintMic, wireMic } from '../shared/voice-gate.js';
+import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { bindLongPressHint } from '../widgets/long-press-hint.js';
+import { mountKeysPopover } from '../terminal/terminal-keys.js';
+import { icon } from '../_vendored/icons/icons.js';
 import { cancelledSummary, createAttachQueue, summarize } from './attach-batch.js';
-import { trackFeature } from './settings/feature-track.js';
+import { trackFeature } from '../settings/feature-track.js';
 
 // Max visible rows before the textarea scrolls internally. Roomy enough
 // for a long dictated voice note without the bar eating the whole

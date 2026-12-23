@@ -29,7 +29,7 @@ _EBML = b"\x1a\x45\xdf\xa3"  # the start of a WebM container
 # The button is tapped with a real click, which is the user gesture Web Audio needs.
 _MOUNT = """async () => {
   const hit = performance.getEntriesByType('resource').find(e => /\\/voice\\.js/.test(e.name));
-  const mod = await import(hit ? hit.name : '/static/voice.js');
+  const mod = await import(hit ? hit.name : '/static/voice/voice.js');
   const button = document.createElement('button');
   button.id = 'e2eDictationMic';
   button.textContent = 'mic';

@@ -17,9 +17,9 @@
 
 import { els } from '../state.js';
 import { apiFailToast, sessionRoute, toast } from '../api.js';
-import { renderMarkdown } from '../markdown.js';
-import { detachedSendRefused } from '../sessions.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { renderMarkdown } from '../widgets/markdown.js';
+import { detachedSendRefused } from '../sessions/sessions.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { askOption } from './ask-option.js';
 import { dictationMics, otherRow } from '../board/answer-item.js';

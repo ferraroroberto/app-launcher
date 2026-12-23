@@ -3,7 +3,7 @@
 import { els, state } from '../state.js';
 import { toast } from '../api.js';
 import { setTab } from '../tabs.js';
-import { fetchBoard, renderBoard } from '../board.js';
+import { fetchBoard, renderBoard } from './board.js';
 
 // ?board=<sid> deep-link: land on the Board with that card's drawer
 // open, its section unfolded and scrolled into view. Called from main.js at boot. `sid` may

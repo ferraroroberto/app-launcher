@@ -24,7 +24,7 @@
 
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
-import { revealInCard } from '../dom-utils.js';
+import { revealInCard } from '../widgets/dom-utils.js';
 import { wireModelCombo } from '../shared/model-combo.js';
 import { fetchConfig, patchConfig, USAGE_PROVIDER_LABELS, wireConfigSwitch } from './claude-options.js';
 import { refreshChiefExplainer } from './chief-explainer.js';
@@ -32,14 +32,14 @@ import { wireDictationAutoStop } from './dictation-autostop.js';
 import { wirePhotoCompression } from './photo-compression.js';
 import { wireHubUrl } from './hub-url.js';
 import { wireMirrorBrowser } from './mirror-browser.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 import { setSwitch } from '../_vendored/switch/switch.js';
-import { fetchApps } from '../apps.js';
-import { fetchSkills } from '../life-os.js';
+import { fetchApps } from '../apps/apps.js';
+import { fetchSkills } from '../life-os/life-os.js';
 import { profileNeedsSetup } from './telegram-setup.js';
 import { formatMinutes } from '../screen/screen-time.js';
 import { plural } from '../shared/format.js';
-import { ACTION_ROW_MENU } from '../action-rows.js';
+import { ACTION_ROW_MENU } from '../widgets/action-rows.js';
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { renderSkillSources, wireSkillSources } from './skill-sources-settings.js';

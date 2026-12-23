@@ -4,8 +4,8 @@
  * server (board_lane/__init__.py) does the stopping and the resume. */
 
 import { apiFailToast, toast } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
-import { confirmDialog } from '../confirm-dialog.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { applyLaunchSizePayload } from './launch-size.js';
 
 function restartConfirm(name) {

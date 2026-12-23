@@ -22,33 +22,33 @@
  * context/memory/examples/conversations + shared identity.
  */
 
-import { els, state } from './state.js';
-import { renderHomeHead, renderSettingsHead } from './home-head.js';
-import { apiFailToast, jsonApi, toast, logPollFailure } from './api.js';
-import { applyLaunchSizePayload } from './shared/launch-size.js';
-import { handleLaunchResponse } from './terminal.js';
-import { SensitiveOutcome, runSensitiveAction } from './shared/sensitive-action.js';
-import { icon } from './_vendored/icons/icons.js';
-import { wireModelCombo } from './shared/model-combo.js';
-import { calendarDaysFromToday } from './shared/format.js';
-import { ACTION_ROW_MENU, actionRow } from './action-rows.js';
-import { avatar, chip } from './glance.js';
-import { confirmDialog } from './confirm-dialog.js';
-import { failedFetchState, setAsyncState } from './async-state.js';
-import { mountLaunchToolbar } from './launch-toolbar.js';
-import { presetContextFor, presetEffortFor, presetNameFor } from './shared/launch-presets.js';
-import { listFilter } from './list-filter.js';
-import { openSettingsAt } from './tabs.js';
-import { renderChannelSetup } from './settings/telegram-setup.js';
-import { renderBots } from './settings/telegram-bots.js';
-import { renderSettingsValues } from './settings/settings-sheets.js';
-import { createRowMenu } from './_vendored/row-menu/row-menu.js';
-import { terminalJsonApi } from './webauthn.js';
-import { openBrowser, refreshFileListIfOpen, wireContentBrowser } from './life-os/life-os-content.js';
+import { els, state } from '../state.js';
+import { renderHomeHead, renderSettingsHead } from '../shell/home-head.js';
+import { apiFailToast, jsonApi, toast, logPollFailure } from '../api.js';
+import { applyLaunchSizePayload } from '../shared/launch-size.js';
+import { handleLaunchResponse } from '../terminal/terminal.js';
+import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
+import { icon } from '../_vendored/icons/icons.js';
+import { wireModelCombo } from '../shared/model-combo.js';
+import { calendarDaysFromToday } from '../shared/format.js';
+import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
+import { avatar, chip } from '../widgets/glance.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
+import { mountLaunchToolbar } from '../sessions/launch-toolbar.js';
+import { presetContextFor, presetEffortFor, presetNameFor } from '../shared/launch-presets.js';
+import { listFilter } from '../widgets/list-filter.js';
+import { openSettingsAt } from '../tabs.js';
+import { renderChannelSetup } from '../settings/telegram-setup.js';
+import { renderBots } from '../settings/telegram-bots.js';
+import { renderSettingsValues } from '../settings/settings-sheets.js';
+import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { openBrowser, refreshFileListIfOpen, wireContentBrowser } from './life-os-content.js';
 import {
   openConvoByLink, openConvos, refreshConvosIfShowing, syncSkillsHead, wireConvoSearch,
-} from './life-os/life-os-convos.js';
-import { fetchSkillSources, wireSourceLaunch } from './life-os/skill-sources.js'; // term-app-exempt: the module's own path
+} from './life-os-convos.js';
+import { fetchSkillSources, wireSourceLaunch } from './skill-sources.js'; // term-app-exempt: the module's own path
 
 // main.js's boot (?convo= links) imports this from here; life-os-convos.js
 // owns the implementation.
