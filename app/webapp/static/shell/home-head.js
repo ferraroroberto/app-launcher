@@ -14,15 +14,15 @@
  * severity: "stalled" (danger) shows before "needs you" (attention).
  */
 
-import { BOARD_POLL_MS, els, state } from './state.js';
-import { renderHeadStatus } from './_vendored/home-head/home-head.js';
-import { isHiddenChannel, isOffBoard } from './channel-sessions.js';
-import { openQuestionCount } from './board/chief-keys.js';
-import { ownerNeedsCount } from './board/owner-needs.js';
-import { sessionAttention } from './glance.js';
-import { setTabBadge } from './tabs.js';
-import { profileNeedsSetup } from './settings/telegram-setup.js';
-import { plural } from './shared/format.js';
+import { BOARD_POLL_MS, els, state } from '../state.js';
+import { renderHeadStatus } from '../_vendored/home-head/home-head.js';
+import { isHiddenChannel, isOffBoard } from '../sessions/channel-sessions.js';
+import { openQuestionCount } from '../board/chief-keys.js';
+import { ownerNeedsCount } from '../board/owner-needs.js';
+import { sessionAttention } from '../widgets/glance.js';
+import { setTabBadge } from '../tabs.js';
+import { profileNeedsSetup } from '../settings/telegram-setup.js';
+import { plural } from '../shared/format.js';
 
 // The CPU reading never hides, so a line that no longer fits beside it gets
 // shorter instead: each part may carry a `short` form that still reads whole

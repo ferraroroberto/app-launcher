@@ -21,14 +21,14 @@
  */
 
 import { els } from '../state.js';
-import { chip } from '../glance.js';
-import { actionRow } from '../action-rows.js';
-import { el } from '../dom-utils.js';
+import { chip } from '../widgets/glance.js';
+import { actionRow } from '../widgets/action-rows.js';
+import { el } from '../widgets/dom-utils.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { boardRepoFilter, matchesRepoFilter } from './board-dispatch.js';
 import { foldGroup } from './chief-plan.js';
 import { agoText, calendarDaysFromToday, newestDateFirst, plural, shortDate } from '../shared/format.js';
-import { renderBoard } from '../board.js';
+import { renderBoard } from './board.js';
 import {
   BEFORE_START_GROUP, TRY_SHIPPED, VALIDATE_TO_CLOSE, ownerGroup, ownerItemWaiting, ownerNeedsCount,
   ownerSection,

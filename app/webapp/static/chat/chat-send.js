@@ -5,11 +5,11 @@
 
 import { els, state } from '../state.js';
 import { apiFailToast, toast } from '../api.js';
-import { NOT_PICKED_UP, sendOutcome, sendSessionMessage } from '../sessions.js';
+import { NOT_PICKED_UP, sendOutcome, sendSessionMessage } from '../sessions/sessions.js';
 import { CONFIRM_WINDOW_MS, alreadyPending, judgeWatch, startWatch } from './send-confirm.js';
 import { visiblePending } from './chat-pending.js';
-import { confirmDialog } from '../confirm-dialog.js';
-import { keyboardOverlayHeight } from '../terminal.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { keyboardOverlayHeight } from '../terminal/terminal.js';
 import { uploadSessionFile } from '../terminal/terminal-compose.js';
 import { openResumeCard } from './chat-resume.js';
 import { isChiefSession } from '../shared/session-kinds.js';

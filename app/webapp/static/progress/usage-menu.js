@@ -3,7 +3,7 @@
  * row-menu, mounted on <body> while it is open. */
 
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
-import { openUsageSheet } from '../usage-meter.js';
+import { openUsageSheet } from '../widgets/usage-meter.js';
 import { openProgressSheet } from './progress-sheet.js';
 
 export function wireUsageMenu() {

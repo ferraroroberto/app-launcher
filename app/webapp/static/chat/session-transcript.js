@@ -87,11 +87,11 @@
 
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, sessionRoute, toast } from '../api.js';
-import { detachedSendRefused } from '../sessions.js';
-import { mountComposer } from '../composer.js';
+import { detachedSendRefused } from '../sessions/sessions.js';
+import { mountComposer } from '../composer/composer.js';
 import { stopReading } from '../terminal/terminal-readaloud.js';
 import { recheckDictation } from '../shared/voice-gate.js';
-import { mountScrollerPill, scrollerIsAway } from '../latest-pill.js';
+import { mountScrollerPill, scrollerIsAway } from '../composer/latest-pill.js';
 import { closeResumeCard, wireResumeCard } from './chat-resume.js';
 import { wirePullGestures } from './chat-pull.js';
 import { CHAT_ANSWERING, disposeQuestionInputs, syncDecisionCards } from './transcript-decisions.js';

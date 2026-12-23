@@ -5,7 +5,7 @@
  */
 
 import { state } from '../../state.js';
-import { usage } from '../../usage.js';
+import { usage } from '../../shell/usage.js';
 
 const STORE_KEY = 'app-launcher.board-shown';
 // Far more than the rows a Board holds; the oldest are forgotten first.

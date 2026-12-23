@@ -9,7 +9,7 @@
  * PC's fleet root, and says when it could not.
  */
 
-import { el } from '../dom-utils.js';
+import { el } from '../widgets/dom-utils.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { copyText } from '../apps/apps-listeners.js';
 import { state } from '../state.js';

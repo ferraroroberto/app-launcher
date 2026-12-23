@@ -11,7 +11,7 @@
  * stubbed test body) keeps the flat list.
  */
 
-import { chip } from '../glance.js';
+import { chip } from '../widgets/glance.js';
 import { foldGroup } from './chief-plan.js';
 import { BUCKETS, bucketCounts } from './plan-buckets.js';
 

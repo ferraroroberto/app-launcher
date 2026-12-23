@@ -25,7 +25,7 @@
  * stays as the Terminal-mode entry every launch tail and deep link uses.
  */
 
-import { els, state } from './state.js';
+import { els, state } from '../state.js';
 import {
   keyboardOverlayHeight,
   PTY_MIN_COLS,
@@ -37,33 +37,33 @@ import {
   watchHostSize,
   wireSizeTracking,
   applyTerminalSize,
-} from './terminal/terminal-size.js';
-import { apiFailToast, jsonApi, opensInPcWindow } from './api.js';
-import { fetchSessions, sessionTitle } from './sessions.js';
-import { enableNativeTouchScroll } from './terminal/terminal-touch.js';
-import { loadXterm } from './terminal/xterm-loader.js';
+} from './terminal-size.js';
+import { apiFailToast, jsonApi, opensInPcWindow } from '../api.js';
+import { fetchSessions, sessionTitle } from '../sessions/sessions.js';
+import { enableNativeTouchScroll } from './terminal-touch.js';
+import { loadXterm } from './xterm-loader.js';
 import {
   announceMirrorWindow,
   dropEarlyMirrorMarker,
   isMirrorWindowSession,
   mirrorDocTitle,
   setTerminalTitleText,
-} from './terminal/terminal-mirror.js';
+} from './terminal-mirror.js';
 import {
   framePaste,
   mountTerminalComposer,
   resetComposeBar,
   sendSubmit,
   terminalComposer,
-} from './terminal/terminal-compose.js';
-import { wireTerminalImage } from './terminal/terminal-image.js';
+} from './terminal-compose.js';
+import { wireTerminalImage } from './terminal-image.js';
 import {
   closeTerminalMenu,
   updateLatestPill,
   watchLatestPill,
   wireTerminalMenu,
-} from './terminal/terminal-bar.js';
-import { refreshReadAloudAvailability, stopReading, wireReadAloud } from './terminal/terminal-readaloud.js';
+} from './terminal-bar.js';
+import { refreshReadAloudAvailability, stopReading, wireReadAloud } from './terminal-readaloud.js';
 import {
   clearTerminalReconnect,
   connectTerminalWs,
@@ -71,26 +71,26 @@ import {
   markKeystroke,
   routeFrame,
   setTerminalStatus,
-} from './terminal/terminal-connection.js';
+} from './terminal-connection.js';
 import {
   applyTermTheme,
   setUserTermThemes,
   termContrastRatio,
   termScreenTheme,
-} from './terminal/terminal-theme.js';
-import { recheckDictation } from './shared/voice-gate.js';
-import { isWideLayout } from './layout.js';
-import { ensureTerminalToken } from './webauthn.js';
+} from './terminal-theme.js';
+import { recheckDictation } from '../shared/voice-gate.js';
+import { isWideLayout } from '../shell/layout.js';
+import { ensureTerminalToken } from '../shell/webauthn.js';
 // Mode routing. Circular with this module by design (same shape as
 // sessions.js ↔ terminal.js): nothing here runs at import time.
 import {
   closeSessionOverlay,
   openSessionOverlay,
   wireSessionModeToggle,
-} from './session-overlay.js';
+} from '../sessions/session-overlay.js';
 
 // Test seam: several pure helpers below are
-// imported directly by the e2e suite via `import('/static/terminal.js')`
+// imported directly by the e2e suite via `import('/static/terminal/terminal.js')`
 // (terminalPanY, keyboardOverlayHeight, sendSubmit, framePaste, routeFrame,
 // mirrorDocTitle). Re-export the ones that moved to a split module so those
 // imports keep working unchanged.

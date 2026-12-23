@@ -772,7 +772,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(tunnels.router)
     app.include_router(voice_connector_settings.router)
     # Local-only view/tap log. Behind the bearer-token middleware like
-    # every /api route; static/usage.js hands the vendored client the bearer
+    # every /api route; static/shell/usage.js hands the vendored client the bearer
     # header through its `headers` option. The launcher's own routes come
     # first, so they answer the vendored router's paths with an origin on
     # every event and read.
@@ -782,7 +782,7 @@ def _mount_routers(app: FastAPI) -> None:
     # The Screen time sheet's Send to task-os: drives the same
     # src/usage/export.py the usage-export CLI and the nightly Job run.
     app.include_router(screen_time.router)
-    # Real-phone load and slow-API timings (static/perf-timing.js).
+    # Real-phone load and slow-API timings (static/shell/perf-timing.js).
     app.include_router(perf_timings.router)
     # The build readout's restart sheet: the app, and the session-host.
     app.include_router(build_restart_router(app))

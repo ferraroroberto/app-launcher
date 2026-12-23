@@ -4,7 +4,7 @@
  */
 
 import { sessionRoute } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 import { isTurn } from './transcript-render.js';
 import { view } from './session-transcript.js';
 

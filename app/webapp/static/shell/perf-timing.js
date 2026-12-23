@@ -12,7 +12,7 @@
  * leaves the page. Every failure is swallowed: timings never break the app.
  */
 
-import { deviceClass, osClass } from './_vendored/usage-log/usage-log.js';
+import { deviceClass, osClass } from '../_vendored/usage-log/usage-log.js';
 
 export const ENDPOINT = '/api/perf/timings';
 // Mirrors src/usage/perf_timings.py SLOW_API_MS and MAX_ROWS_PER_BATCH.

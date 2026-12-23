@@ -581,8 +581,8 @@ def _assert_every_life_sheet_backs_out_the_same_way(page: Page) -> None:
 # without them must stay byte-identical. (`titleIcon`, #1439, is gone again
 # since #1503: its one caller, the Life row, now shows the bot in its meta.)
 _ROWS = """async () => {
-  const { actionRow } = await import('/static/action-rows.js');
-  const { chip } = await import('/static/glance.js');
+  const { actionRow } = await import('/static/widgets/action-rows.js');
+  const { chip } = await import('/static/widgets/glance.js');
   const rows = [
     actionRow({
       id: 'demo-project', className: 'coding-item', title: 'demo-project',

@@ -12,7 +12,7 @@
  */
 
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
-import { usage } from '../usage.js';
+import { usage } from '../shell/usage.js';
 import { labelsHidden, microphoneChoices } from './mic-choices.js';
 
 const HOLD_MS = 500;

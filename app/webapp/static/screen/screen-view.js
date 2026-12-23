@@ -33,8 +33,8 @@
  */
 
 import { isDesktopClient, urlTicket, AuthRequiredError } from '../api.js';
-import { clearTerminalToken, ensureTerminalToken, terminalJsonApi } from '../webauthn.js';
-import { setAsyncState, staleMessage } from '../async-state.js';
+import { clearTerminalToken, ensureTerminalToken, terminalJsonApi } from '../shell/webauthn.js';
+import { setAsyncState, staleMessage } from '../widgets/async-state.js';
 import { controlStyle, wheelFromWheelEvent } from './screen-gestures.js';
 import {
   MONITOR_KEY, chooseMonitor, monitorChoice, parseMonitorChoice, reconnectDelay,

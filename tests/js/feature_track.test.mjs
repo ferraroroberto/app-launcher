@@ -39,7 +39,7 @@ globalThis.fetch = function (url, init) {
 const { FEATURE_IDS, trackFeature } = await import(
   '../../app/webapp/static/settings/feature-track.js'
 );
-const { usage, wireUsageLog } = await import('../../app/webapp/static/usage.js');
+const { usage, wireUsageLog } = await import('../../app/webapp/static/shell/usage.js');
 
 assert.equal(FEATURE_IDS.length, 9);
 assert.ok(FEATURE_IDS.every((id) => /^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(id)));
@@ -69,7 +69,7 @@ assert.deepEqual(taps, [...FEATURE_IDS, 'mic.no-click'], 'only the listed ids an
 assert.deepEqual(created, [], 'a feature use built an element');
 
 // A logger that throws must not take the app down.
-const { usage: again } = await import('../../app/webapp/static/usage.js?again');
+const { usage: again } = await import('../../app/webapp/static/shell/usage.js?again');
 assert.doesNotThrow(() => again.track('feat.ocr'));
 
 console.log('OK feature-track');

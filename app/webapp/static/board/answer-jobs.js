@@ -18,9 +18,9 @@
 
 import { state } from '../state.js';
 import { apiFailToast } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { el } from '../dom-utils.js';
+import { el } from '../widgets/dom-utils.js';
 
 // Long enough to see a row tick over on the next poll or two.
 export const DONE_SHOWN_MS = 2 * 60 * 1000;

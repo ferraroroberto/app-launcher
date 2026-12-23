@@ -18,11 +18,11 @@
 
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi } from '../api.js';
-import { el } from '../dom-utils.js';
-import { actionRow } from '../action-rows.js';
-import { isOffBoard } from '../channel-sessions.js';
+import { el } from '../widgets/dom-utils.js';
+import { actionRow } from '../widgets/action-rows.js';
+import { isOffBoard } from '../sessions/channel-sessions.js';
 import { fmtCardStamp, newestDateFirst, plural } from '../shared/format.js';
-import { isFinishedCard, renderBoard } from '../board.js';
+import { isFinishedCard, renderBoard } from './board.js';
 import { AttentionState } from './attention-state.js';
 import { allJobs, answeringRefs } from './answer-jobs.js';
 import { openChiefAnswers } from './board-answers.js';

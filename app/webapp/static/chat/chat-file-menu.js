@@ -5,8 +5,8 @@
  */
 
 import { sessionRoute, toast, writeClipboard } from '../api.js';
-import { openImageLightbox, openTextPreview } from '../lightbox.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { openImageLightbox, openTextPreview } from '../widgets/lightbox.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
 import { fetchFileBlob } from './transcript-media.js';
 import { view } from './session-transcript.js';

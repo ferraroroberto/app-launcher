@@ -15,7 +15,7 @@
 
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
-import { setUsageFilterStats } from '../usage-meter.js';
+import { setUsageFilterStats } from '../widgets/usage-meter.js';
 
 const MODES = ['off', 'shadow', 'rewrite'];
 // Plain words for the hook's modes: `shadow` measures what it

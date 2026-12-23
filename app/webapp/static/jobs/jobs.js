@@ -17,8 +17,8 @@
  * up card and the agenda sheet in jobs-agenda.js.
  */
 
-import { els, state } from './state.js';
-import { renderHomeHead } from './home-head.js';
+import { els, state } from '../state.js';
+import { renderHomeHead } from '../shell/home-head.js';
 import {
   apiFailToast,
   AuthRequiredError,
@@ -28,11 +28,11 @@ import {
   toast,
   urlTicket,
   writeClipboard,
-} from './api.js';
-import { confirmDialog } from './confirm-dialog.js';
-import { isWideLayout } from './layout.js';
-import { openJobDialog, openRunDialog, removeJob, wireJobDialogs } from './jobs/jobs-dialog.js';
-import { fetchAgenda, wireJobsAgenda } from './jobs/jobs-agenda.js';
+} from '../api.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { isWideLayout } from '../shell/layout.js';
+import { openJobDialog, openRunDialog, removeJob, wireJobDialogs } from './jobs-dialog.js';
+import { fetchAgenda, wireJobsAgenda } from './jobs-agenda.js';
 import {
   endJobRowRender,
   formatDuration,
@@ -41,12 +41,12 @@ import {
   runBlockedReason,
   runOutcome,
   statusIcon,
-} from './jobs/jobs-row.js';
-import { renderRunRow } from './jobs/run-row.js';
-import { formatBytes } from './shared/format.js';
-import { RunStatus, isActive } from './jobs/run-status.js';
-import { renderRunSentFiles } from './jobs/run-sent-files.js';
-import { icon } from './_vendored/icons/icons.js';
+} from './jobs-row.js';
+import { renderRunRow } from './run-row.js';
+import { formatBytes } from '../shared/format.js';
+import { RunStatus, isActive } from './run-status.js';
+import { renderRunSentFiles } from './run-sent-files.js';
+import { icon } from '../_vendored/icons/icons.js';
 
 let searchTimer = null;
 let liveSocket = null;

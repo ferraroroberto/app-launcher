@@ -18,8 +18,8 @@ self.addEventListener('push', function (event) {
   event.waitUntil(self.registration.showNotification(data.title || 'Board', {
     body: data.body || '',
     tag: data.tag || undefined,
-    icon: '/static/icon-192.png',
-    badge: '/static/icon-192.png',
+    icon: '/static/icons/icon-192.png',
+    badge: '/static/icons/icon-192.png',
     data: { url: data.url || '/', kind: data.kind || '' },
   }));
 });

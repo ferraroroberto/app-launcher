@@ -8,9 +8,9 @@
 
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
-import { fetchJobs, runJobNow } from '../jobs.js';
+import { fetchJobs, runJobNow } from './jobs.js';
 import { fetchAgenda } from './jobs-agenda.js';
-import { confirmDialog } from '../confirm-dialog.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { setSwitch, switchEl } from '../_vendored/switch/switch.js';
 

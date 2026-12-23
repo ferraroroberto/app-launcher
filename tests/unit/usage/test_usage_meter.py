@@ -1,6 +1,6 @@
 """Unit pin for the usage meter's reading and pace colour (issue #1433).
 
-``app/webapp/static/usage-meter.js``'s ``meterReading`` / ``windowTone`` decide
+``app/webapp/static/widgets/usage-meter.js``'s ``meterReading`` / ``windowTone`` decide
 what both tabs' meters show: accent under pace, attention ahead of pace,
 danger at 90% or more, a stale reading dimmed with a chip, and unknown or
 unsupported kept as text. Pinned without a browser: this module shells out to

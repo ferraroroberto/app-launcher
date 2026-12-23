@@ -15,7 +15,7 @@
  * terminal-keys-bytes.js so they are unit-testable without a browser.
  */
 
-import { bindOutsideClickToClose } from '../dom-utils.js';
+import { bindOutsideClickToClose } from '../widgets/dom-utils.js';
 import { KEY_BYTES, SHIFT_KEY_BYTES, CTRL_KEY_BYTES } from './terminal-keys-bytes.js';
 
 const _KEYS_MARKUP =

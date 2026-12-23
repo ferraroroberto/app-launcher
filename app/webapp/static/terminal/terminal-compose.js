@@ -15,9 +15,9 @@
 
 import { els, state } from '../state.js';
 import { apiRawJson, sessionRoute } from '../api.js';
-import { readTerminalToken } from '../webauthn.js';
-import { mountComposer } from '../composer.js';
-import { largeFileLine, oversizeReason } from '../attach-batch.js';
+import { readTerminalToken } from '../shell/webauthn.js';
+import { mountComposer } from '../composer/composer.js';
+import { largeFileLine, oversizeReason } from '../composer/attach-batch.js';
 import { shrinkImage, shrinkLevel } from './image-shrink.js';
 import { stopReading } from './terminal-readaloud.js';
 

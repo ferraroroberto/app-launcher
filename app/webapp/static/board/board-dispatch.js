@@ -30,13 +30,13 @@
 import { els, state } from '../state.js';
 import { applyLaunchSizePayload } from '../shared/launch-size.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
-import { startWorkTimer } from '../voice.js';
-import { terminalJsonApi } from '../webauthn.js';
-import { sendSessionMessage } from '../sessions.js';
+import { startWorkTimer } from '../voice/voice.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { sendSessionMessage } from '../sessions/sessions.js';
 import { wireModelCombo } from '../shared/model-combo.js';
 import { isChiefSession } from '../shared/session-kinds.js';
-import { confirmDialog } from '../confirm-dialog.js';
-import { renderBoard } from '../board.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { renderBoard } from './board.js';
 import { saveBoardDispatchModel } from '../settings/claude-options.js';
 
 // ---------------------------------------------------- fleet chief

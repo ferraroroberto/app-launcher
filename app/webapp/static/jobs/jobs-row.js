@@ -9,10 +9,10 @@
  * copy from an earlier poll.
  */
 
-import { fmtAgo } from '../sessions.js';
+import { fmtAgo } from '../sessions/sessions.js';
 import { daysAndHours } from '../shared/format.js';
-import { ACTION_ROW_MENU, actionRow } from '../action-rows.js';
-import { avatar, chip } from '../glance.js';
+import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
+import { avatar, chip } from '../widgets/glance.js';
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { isActive } from './run-status.js';

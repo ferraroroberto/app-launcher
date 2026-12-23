@@ -11,9 +11,9 @@
  */
 import { apiFailToast, jsonApi, toast } from '../api.js';
 import { setSwitch } from '../_vendored/switch/switch.js';
-import { usage } from '../usage.js';
+import { usage } from '../shell/usage.js';
 import { activeRegistration } from './push-worker.js';
-import { terminalJsonApi, terminalTokenAtHand } from '../webauthn.js';
+import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';
 
 const SW_URL = '/push-sw.js';
 

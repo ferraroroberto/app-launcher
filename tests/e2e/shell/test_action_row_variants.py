@@ -14,8 +14,8 @@ from playwright.sync_api import Page
 pytestmark = pytest.mark.smoke
 
 _ROWS = """async () => {
-  const { actionRow } = await import('/static/action-rows.js');
-  const { chip } = await import('/static/glance.js');
+  const { actionRow } = await import('/static/widgets/action-rows.js');
+  const { chip } = await import('/static/widgets/glance.js');
   const chevron = document.createElement('span');
   chevron.className = 'demo-chevron';
   chevron.textContent = '>';
@@ -62,7 +62,7 @@ def test_variant_markup_and_whole_tail_figures(
 
 
 _TAIL = """async () => {
-  const { actionRow } = await import('/static/action-rows.js');
+  const { actionRow } = await import('/static/widgets/action-rows.js');
   const ul = document.createElement('ul');
   ul.className = 'action-rows';
   ul.style.width = '358px';

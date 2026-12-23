@@ -205,7 +205,7 @@ def _probe_keyboard_overlay_height(page: Page) -> None:
 
 _FULLSCREEN_PAN_PROBE = r"""
 async () => {
-  const pan = (await import('/static/terminal.js')).terminalPanY;
+  const pan = (await import('/static/terminal/terminal.js')).terminalPanY;
 
   // CSS pan contract: a taller canvas inside an overflow:hidden host,
   // translated up by terminalPanY(content, box), must land its bottom edge
@@ -279,7 +279,7 @@ def _probe_fullscreen_keyboard_pan(page: Page) -> None:
 # a null return — pin that where a webgl2 context exists.
 _WEBGL_RENDERER_PROBE = r"""
 async () => {
-  const { loadWebgl } = await import('/static/terminal.js');
+  const { loadWebgl } = await import('/static/terminal/terminal.js');
   await (await import('/static/terminal/xterm-loader.js')).loadXterm();
   const hasGl2 = !!document.createElement('canvas').getContext('webgl2');
 

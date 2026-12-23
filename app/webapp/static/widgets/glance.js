@@ -18,10 +18,10 @@
  * (which builds on this) stays importable under plain Node for its tests.
  */
 
-import { icon } from './_vendored/icons/icons.js';
+import { icon } from '../_vendored/icons/icons.js';
 import { appendTitleText } from './action-rows.js';
 import { brandIconEl } from './dom-utils.js';
-import { fmtDuration } from './shared/format.js';
+import { fmtDuration } from '../shared/format.js';
 
 export const CHIP_TONES = ['neutral', 'accent', 'attention', 'danger'];
 

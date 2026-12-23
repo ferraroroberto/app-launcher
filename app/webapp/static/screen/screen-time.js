@@ -33,7 +33,7 @@
 
 import { apiFailToast, jsonApi, logPollFailure, toast } from '../api.js';
 import { state } from '../state.js';
-import { setAsyncState } from '../async-state.js';
+import { setAsyncState } from '../widgets/async-state.js';
 import { renderSettingsValues } from '../settings/settings-sheets.js';
 import { calendarDaysFromToday } from '../shared/format.js';
 

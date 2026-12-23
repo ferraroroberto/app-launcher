@@ -243,7 +243,7 @@ def _assert_a_single_harness_keeps_its_chip(page: Page, shown: str) -> None:
     """#1510: with one harness shown the heading row is gone, but a chip on
     that reading (stale) is still visible, ahead of the windows."""
     page.evaluate("""async (shown) => {
-      const m = await import('/static/usage-meter.js');
+      const m = await import('/static/widgets/usage-meter.js');
       const nowS = Date.now() / 1000;
       const win = (pct) => ({used_percentage: pct, resets_at: nowS + 3600, duration_minutes: 300});
       m.setUsageShows([shown]);
@@ -278,7 +278,7 @@ def test_usage_meter_dims_stale_keeps_unknown_text_and_one_harness_keeps_its_chi
     expect(authed_page.locator("#codingUsage")).to_be_attached()
 
     read = authed_page.evaluate("""async () => {
-      const m = await import('/static/usage-meter.js');
+      const m = await import('/static/widgets/usage-meter.js');
       const nowS = Date.now() / 1000;
       const win = (pct) => ({used_percentage: pct, resets_at: nowS + 3600, duration_minutes: 300});
       const snap = () => {
@@ -325,7 +325,7 @@ def test_usage_meter_dims_stale_keeps_unknown_text_and_one_harness_keeps_its_chi
     # Never measured on this page: the state word stays as text. A second
     # module URL is a fresh instance, with no last reading to fall back to.
     never = authed_page.evaluate("""async () => {
-      const m = await import('/static/usage-meter.js?fresh=1');
+      const m = await import('/static/widgets/usage-meter.js?fresh=1');
       m.renderUsage([
         {harness: 'claude', label: 'Claude Code', state: 'unknown', weekly: null},
         {harness: 'codex', label: 'Codex', state: 'error', five_hour: null, weekly: null},

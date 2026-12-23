@@ -1,6 +1,6 @@
 """Unit pin for the shared markdown renderer's GFM tables (issue #1141).
 
-``app/webapp/static/markdown.js`` had no table rule, so an agent's table fell
+``app/webapp/static/widgets/markdown.js`` had no table rule, so an agent's table fell
 through to a paragraph and rendered as one run-on line of pipes in the Chat
 pane and Life OS. The parser is pinned without a browser: this module shells
 out to plain Node to import the real ES module, in

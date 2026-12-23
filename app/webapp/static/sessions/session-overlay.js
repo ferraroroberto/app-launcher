@@ -27,14 +27,14 @@
  * repaints the bar from it (startViewRefresh below).
  */
 
-import { els, state, SESSIONS_POLL_MS } from './state.js';
-import { jsonApi, opensInChatFirst, toast } from './api.js';
+import { els, state, SESSIONS_POLL_MS } from '../state.js';
+import { jsonApi, opensInChatFirst, toast } from '../api.js';
 import {
   attachTerminalPane,
   hideTerminal,
   showSessionShell,
   stashActiveTerminal,
-} from './terminal.js';
+} from '../terminal/terminal.js';
 import {
   chatPaneSession,
   closeChatComposerPopovers,
@@ -42,22 +42,22 @@ import {
   hasTranscriptReader,
   openChatPane,
   syncLiveRefresh,
-} from './chat/session-transcript.js';
-import { pinChatToKeyboard } from './chat/chat-send.js';
-import { applyTermTheme } from './terminal/terminal-theme.js';
-import { closeTerminalMenu, updateLatestPill } from './terminal/terminal-bar.js';
+} from '../chat/session-transcript.js';
+import { pinChatToKeyboard } from '../chat/chat-send.js';
+import { applyTermTheme } from '../terminal/terminal-theme.js';
+import { closeTerminalMenu, updateLatestPill } from '../terminal/terminal-bar.js';
 import { syncContextRing, wireContextRing } from './context-ring.js';
-import { wireModelChip } from './terminal/model-chip.js';
-import { refreshTerminalTitle, setTerminalTitleText } from './terminal/terminal-mirror.js';
-import { setModelSwitchRefresh } from './terminal/model-chip.js';
+import { wireModelChip } from '../terminal/model-chip.js';
+import { refreshTerminalTitle, setTerminalTitleText } from '../terminal/terminal-mirror.js';
+import { setModelSwitchRefresh } from '../terminal/model-chip.js';
 // Circular with this module, like terminal.js: nothing here runs at import time.
-import { reclaimPtySize } from './terminal/terminal-size.js';
-import { startPoll } from './_vendored/poll/poll.js';
-import { refreshReadAloudAvailability } from './terminal/terminal-readaloud.js';
-import { terminalComposer } from './terminal/terminal-compose.js';
-import { isWideLayout } from './layout.js';
-import { setTab } from './tabs.js';
-import { bindLongPressHint } from './long-press-hint.js';
+import { reclaimPtySize } from '../terminal/terminal-size.js';
+import { startPoll } from '../_vendored/poll/poll.js';
+import { refreshReadAloudAvailability } from '../terminal/terminal-readaloud.js';
+import { terminalComposer } from '../terminal/terminal-compose.js';
+import { isWideLayout } from '../shell/layout.js';
+import { setTab } from '../tabs.js';
+import { bindLongPressHint } from '../widgets/long-press-hint.js';
 
 // Last-viewed mode per session id — one JSON map under one key rather than
 // a key per session, capped so ended sessions don't accumulate forever.

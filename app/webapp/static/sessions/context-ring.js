@@ -19,11 +19,11 @@
  * CONTEXT_POLL_MS while the overlay is open and the page is visible.
  */
 
-import { els, state } from './state.js';
-import { jsonApi, sessionRoute, toast } from './api.js';
-import { usageTier } from './shared/format.js';
-import { bindLongPressHint } from './long-press-hint.js';
-import { startPoll } from './_vendored/poll/poll.js';
+import { els, state } from '../state.js';
+import { jsonApi, sessionRoute, toast } from '../api.js';
+import { usageTier } from '../shared/format.js';
+import { bindLongPressHint } from '../widgets/long-press-hint.js';
+import { startPoll } from '../_vendored/poll/poll.js';
 
 const CONTEXT_POLL_MS = 10000;
 // Matches the <circle r="9"> in index.html. The dash length is computed

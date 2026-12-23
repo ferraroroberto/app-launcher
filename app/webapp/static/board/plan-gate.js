@@ -18,12 +18,12 @@
  */
 
 import { sessionRoute } from '../api.js';
-import { el } from '../dom-utils.js';
+import { el } from '../widgets/dom-utils.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { openTextPreview } from '../lightbox.js';
+import { openTextPreview } from '../widgets/lightbox.js';
 import { agoFromSeconds, plural } from '../shared/format.js';
-import { terminalJsonApi, terminalTokenAtHand } from '../webauthn.js';
-import { renderBoard } from '../board.js';
+import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';
+import { renderBoard } from './board.js';
 import { PlanGateState, answerOptions, readState } from './plan-gate-state.js';
 import { gateStore, readGate, sendGate } from './gate-steps.js';
 import { planSteps } from './plan-steps.js';

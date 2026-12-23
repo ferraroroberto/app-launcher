@@ -6,19 +6,19 @@
 
 import { els, state } from '../state.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { chip } from '../glance.js';
-import { actionRow } from '../action-rows.js';
+import { chip } from '../widgets/glance.js';
+import { actionRow } from '../widgets/action-rows.js';
 import { openChiefAnswers, openOwnerAnswers, syncChiefAnswers } from './board-answers.js';
 import { agoText, newestDateFirst, plural, shortDate } from '../shared/format.js';
 import { answeredKeys, isRemoving, itemKey, removingIds } from './chief-keys.js';
 import { canRemove, removeQuestion } from './questions/question-dismiss.js';
 import { boardRepoFilter, isChiefCard, matchesRepoFilter } from './board-dispatch.js';
-import { DESKTOP_BOARD, renderBoard, setLaneException } from '../board.js';
+import { DESKTOP_BOARD, renderBoard, setLaneException } from './board.js';
 import { clearMergedButton, mergedCount } from './plan-prune.js';
 import { allJobs, jobRows, shownJobs } from './answer-jobs.js';
 import { CLOSED, NOT_LOADED, bucketIndex, bucketName, groupPlanRows } from './plan-buckets.js';
 import { openPlanNoteSheet } from './plan-note-sheet.js';
-import { usage } from '../usage.js';
+import { usage } from '../shell/usage.js';
 
 // The fleet chief records its lanes, its queue and what waits on Roberto in a
 // plan file (format v1, fleet-config's `chief_ops.py plan`); the server reads

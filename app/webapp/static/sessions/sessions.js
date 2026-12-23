@@ -22,41 +22,41 @@
  * chief — see stopSession()'s isChiefSession() guard.
  */
 
-import { els, state } from './state.js';
+import { els, state } from '../state.js';
 import {
   apiFailToast, isDesktopClient, jsonApi, logPollFailure, opensInPcWindow, sessionRoute, toast, writeClipboard,
-} from './api.js';
-import { terminalJsonApi } from './webauthn.js';
-import { renderHomeHead } from './home-head.js';
-import { readSnapshot, saveSnapshot } from './shared/boot-snapshot.js';
+} from '../api.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { renderHomeHead } from '../shell/home-head.js';
+import { readSnapshot, saveSnapshot } from '../shared/boot-snapshot.js';
 import { isHiddenChannel, isOffBoard, renderChannelSummaries } from './channel-sessions.js';
 // The session overlay's two modes. Circular with this module by
 // design (session-overlay.js → terminal.js / session-transcript.js → here
 // for sessionTitle and the send helpers); nothing runs at import time.
 import { closeSessionOverlay, openSessionOverlay, resolveSessionMode } from './session-overlay.js';
-import { revealInCard } from './dom-utils.js';
-import { CHIEF_KILL_CONFIRM, CHIEF_RESTART_CONFIRM, channelKillConfirm, channelSessionName, isChannelSession, isChiefSession } from './shared/session-kinds.js';
-import { fmtDuration } from './shared/format.js';
-import { projectFolder, sessionTitle } from './shared/session-title.js';
-import { SubmitState, submitState } from './chat/submit-state.js';
-import { SensitiveOutcome, runSensitiveAction } from './shared/sensitive-action.js';
-import { confirmDialog } from './confirm-dialog.js';
-import { attentionChip, chip, sessionRowBody, sessionStatusParts } from './glance.js';
-import { renderUsage } from './usage-meter.js';
-import { confirmAndRestart } from './shared/session-restart.js';
-import { createRowMenu } from './_vendored/row-menu/row-menu.js';
-import { icon } from './_vendored/icons/icons.js';
-import { hasTranscriptReader } from './chat/session-transcript.js';
-import { hasBackgroundTasks, openBackgroundTasks } from './background-tasks/background-tasks-sheet.js';
-import { hasLinks, openLinks } from './links/links-sheet.js';
-import { canHandToChief, canReleaseFromChief, handToChief, releaseFromChief } from './chief-lane/chief-lane.js';
-import { syncFailed } from './life-os/title-sync.js';
+import { revealInCard } from '../widgets/dom-utils.js';
+import { CHIEF_KILL_CONFIRM, CHIEF_RESTART_CONFIRM, channelKillConfirm, channelSessionName, isChannelSession, isChiefSession } from '../shared/session-kinds.js';
+import { fmtDuration } from '../shared/format.js';
+import { projectFolder, sessionTitle } from '../shared/session-title.js';
+import { SubmitState, submitState } from '../chat/submit-state.js';
+import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { attentionChip, chip, sessionRowBody, sessionStatusParts } from '../widgets/glance.js';
+import { renderUsage } from '../widgets/usage-meter.js';
+import { confirmAndRestart } from '../shared/session-restart.js';
+import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { icon } from '../_vendored/icons/icons.js';
+import { hasTranscriptReader } from '../chat/session-transcript.js';
+import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
+import { hasLinks, openLinks } from '../links/links-sheet.js';
+import { canHandToChief, canReleaseFromChief, handToChief, releaseFromChief } from '../chief-lane/chief-lane.js';
+import { syncFailed } from '../life-os/title-sync.js';
 // runChiefAction (and the ensureChief it wraps) lives in board-dispatch.js,
 // part of the Board view, which loads on first open (shared/lazy-views.js): a chief
 // verb here loads it first rather than pulling the Board into the boot graph.
-import { loadView } from './shared/lazy-views.js';
-import { openSettingsAt } from './tabs.js';
-import { singleFlight } from './_vendored/poll/poll.js';
+import { loadView } from '../shared/lazy-views.js';
+import { openSettingsAt } from '../tabs.js';
+import { singleFlight } from '../_vendored/poll/poll.js';
 
 // Kept as a named re-export (apps.js, jobs.js, jobs-row.js, and this
 // module's own row render all import it) over the shared formatter in

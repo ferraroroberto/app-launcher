@@ -8,9 +8,9 @@
  */
 
 import { api, apiFailToast, authHeaders } from '../api.js';
-import { ensureTerminalToken } from '../webauthn.js';
-import { openTextPreview } from '../lightbox.js';
-import { chip } from '../glance.js';
+import { ensureTerminalToken } from '../shell/webauthn.js';
+import { openTextPreview } from '../widgets/lightbox.js';
+import { chip } from '../widgets/glance.js';
 import { canSaveAsPlaybook, saveAsPlaybook } from './playbooks/playbooks.js';
 
 // The row's meta-line chips: "no proof" when a UI PR shipped without a report,

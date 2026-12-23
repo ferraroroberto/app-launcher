@@ -17,25 +17,25 @@ import {
   sendOutcome,
   sendSessionMessage,
   stopSession,
-} from '../sessions.js';
-import { openTerminal } from '../terminal.js';
-import { chatAvailable, modeReason, openSessionOverlay, terminalAvailable } from '../session-overlay.js';
-import { mountComposer } from '../composer.js';
+} from '../sessions/sessions.js';
+import { openTerminal } from '../terminal/terminal.js';
+import { chatAvailable, modeReason, openSessionOverlay, terminalAvailable } from '../sessions/session-overlay.js';
+import { mountComposer } from '../composer/composer.js';
 import { uploadSessionFile } from '../terminal/terminal-compose.js';
 import { recheckDictation } from '../shared/voice-gate.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 import { CHIEF_KILL_CONFIRM, channelKillConfirm, isChannelSession } from '../shared/session-kinds.js';
-import { renderMarkdown } from '../markdown.js';
-import { confirmDialog } from '../confirm-dialog.js';
+import { renderMarkdown } from '../widgets/markdown.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
 import { exchangeState } from './exchange-state.js';
 import { isChiefCard } from './board-dispatch.js';
 import { markLooked } from './journal-look.js';
-import { fetchBoard, noteBoardEdit, renderBoard, sessionLabel } from '../board.js';
+import { fetchBoard, noteBoardEdit, renderBoard, sessionLabel } from './board.js';
 import { startPoll } from '../_vendored/poll/poll.js';
 import { confirmAndRestart } from '../shared/session-restart.js';
-import { chip } from '../glance.js';
+import { chip } from '../widgets/glance.js';
 
 // Chief-only exchange refresh: loadExchange is one-shot, fine for a
 // worker drawer you glance at — but a chat conversation needs the chief's
