@@ -17,7 +17,9 @@
  * local-llm-hub's verdict on the machine, drawn only for "watch" or "act"
  * and read on the same poll. A verdict that could not be read is "Not
  * confirmed" in the sheet, never "OK"; the hub does the alerting. The same
- * verdict feeds the port and commit rows in this sheet (machine-health.js).
+ * verdict feeds the port and commit rows in this sheet (machine-health.js) and
+ * the alerts, each with its Clear (health/pc-alerts.js); a cleared one is out
+ * of the verdict until it happens again.
  *
  * The sheet also shows the PC's private IP with a Copy action, from the
  * /api/status payload the page already holds and re-read each time the sheet
@@ -33,6 +35,7 @@ import { readStatus } from './shared/voice-gate.js';
 import { appendMachineRows } from './machine-health.js';
 import { copyText } from './apps/apps-listeners.js';
 import { launcherAnswered, launcherFailed, wireLauncherLight } from './health/launcher-light.js';
+import { alertsBlock } from './health/pc-alerts.js';
 
 // A webapp that hangs never fails a read by itself, and the poll waits for each
 // one to settle. Under the poll's 10 s, so a hang shows within one interval.
@@ -44,6 +47,7 @@ let reading = { level: 'unknown', reason: 'warming' };
 // The hub's verdict: undefined before the first answer, null when the launcher
 // could not be asked.
 let health;
+let clearsAnswered = 0;
 let retryTimer = null;
 let warmingRetries = 0;
 
@@ -119,14 +123,27 @@ function renderHealthMark() {
   });
 }
 
-// The hub's verdict first: the dot on the header's reading points here.
-function appendHealthRows(body, h) {
-  const row = sheetRow('Health', h.verdict === 'pending' ? 'Reading…' : HEALTH_WORDS[h.verdict], 'health');
+// The hub's verdict first: the dot on the header's reading points here. A cleared
+// condition still over its limit is said in words, so it never reads "OK".
+function healthWord(h) {
+  if (h.verdict === 'pending') return 'Reading…';
+  return h.verdict === 'ok' && (h.still_over || []).length ? 'Cleared' : HEALTH_WORDS[h.verdict];
+}
+
+function appendVerdictRows(body, h) {
+  const row = sheetRow('Health', healthWord(h), 'health');
   if (HEALTH_TONES[h.verdict]) row.lastChild.dataset.tone = HEALTH_TONES[h.verdict];
   body.appendChild(row);
   if (h.owner && h.verdict !== 'unknown') body.appendChild(sheetRow('Owner', h.owner, 'owner'));
+}
+
+// Under the verdict and its alerts. The hub's one line stands in for the alerts
+// when the answer lists none.
+function appendHealthNotes(body, h, alerts) {
   const notes = h.verdict === 'unknown' ? [unknownHealthText(h)]
-    : [h.reason, h.fix ? 'Suggested: ' + h.fix : null];
+    : alerts ? [] : [h.reason, h.fix ? 'Suggested: ' + h.fix : null];
+  const over = h.still_over || [];
+  if (over.length) notes.push('Cleared, still over the limit: ' + over.join('; '));
   notes.filter(Boolean).forEach(function (text) {
     body.appendChild(el('p', 'cpu-sheet-note', text));
   });
@@ -226,19 +243,25 @@ function renderSheet() {
   if (!body) return;
   // The address row sits above the port and holder rows: it is read at a
   // glance, and those lists push everything under them past the phone's fold.
-  // Everything else is rebuilt around the one IP node.
-  const ip = ipRowUpdated();
-  Array.from(body.children).forEach(function (child) {
-    if (child !== ip) child.remove();
-  });
+  // Everything else is rebuilt around the IP node and the alerts, whose
+  // buttons must stay attached.
   const h = healthView();
+  const ip = ipRowUpdated();
+  const alerts = alertsBlock(h, takeHealth);
+  Array.from(body.children).forEach(function (child) {
+    if (child !== ip && child !== alerts) child.remove();
+  });
   const head = document.createDocumentFragment();
-  appendHealthRows(head, h);
+  appendVerdictRows(head, h);
+  const notes = document.createDocumentFragment();
+  appendHealthNotes(notes, h, alerts);
   const rest = document.createDocumentFragment();
   if (h.verdict !== 'unknown') appendMachineRows(rest, h);
   appendReadingRows(rest);
   if (ip.parentNode !== body) body.appendChild(ip);
-  body.insertBefore(head, ip);
+  if (alerts && alerts.parentNode !== body) body.insertBefore(alerts, ip);
+  body.insertBefore(head, alerts || ip);
+  body.insertBefore(notes, ip);
   body.appendChild(rest);
 }
 
@@ -293,12 +316,23 @@ function render() {
 }
 
 async function fetchHealth() {
+  const clearsBefore = clearsAnswered;
+  let answer = null;
   try {
-    health = await jsonApi('/api/system/health');
+    answer = await jsonApi('/api/system/health');
   } catch (exc) {
-    health = null;
     logPollFailure('pc health poll failed', exc);
   }
+  // A clear answered meanwhile: this verdict was read before it.
+  if (clearsAnswered !== clearsBefore) return;
+  health = answer;
+  render();
+}
+
+// The answer to a Clear is the verdict that is left.
+function takeHealth(answer) {
+  clearsAnswered += 1;
+  health = answer;
   render();
 }
 

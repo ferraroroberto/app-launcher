@@ -41,7 +41,7 @@ from src.hub_endpoint import SOURCE_UNKNOWN
 from src.launching.vscode_workspace import is_vscode_installed
 from src.middleware import is_pc_itself
 from src.middleware.trust import is_browser_on_this_pc
-from src.monitoring import launcher_health
+from src.monitoring import launcher_health, pc_alerts
 from src.ports.app_links import (
     app_url,
     forget_gone_listeners,
@@ -414,22 +414,43 @@ async def request_stats(
 async def system_health_verdict(request: Request) -> Dict[str, Any]:
     """The hub's PC health verdict beside the CPU reading: ``ok`` / ``watch``
     / ``act`` / ``unknown``, read from local-llm-hub and cached briefly. A hub
-    that is off, down or unreadable is ``unknown``, never ``ok``."""
-    cfg: WebappConfig = request.app.state.webapp_config
-    this_pc = _is_this_pc(request)
+    that is off, down or unreadable is ``unknown``, never ``ok``. An alert the
+    owner cleared no longer counts (:mod:`src.monitoring.pc_alerts`)."""
+    return await run_on(OUTBOUND, _health_payload, request.app.state.webapp_config, _is_this_pc(request))
 
-    def _read() -> Dict[str, Any]:
-        hub = hub_url.endpoint(cfg)
-        reading = (hub_health.address_unknown(hub.reason) if hub.source == SOURCE_UNKNOWN
-                   else hub_health.read(hub.url))
-        out = process_restart.annotate(reading)
-        # The sheet's "Restarted automatically at 02:14" line (the night restart).
-        out["auto_restarted"] = process_auto_restart.last_auto_restart()
-        # The hub's own page is loopback: only a browser on this PC can open it.
-        out["hub_url"] = f"{hub.url}/admin/" if hub.url and this_pc else None
-        return out
 
-    return await run_on(OUTBOUND, _read)
+@router.post("/api/system/health/clear")
+async def clear_system_health_alert(request: Request) -> Dict[str, Any]:
+    """Clear one alert (``{"id": ...}``, from the verdict's ``alerts``) and return
+    the verdict without it. Token-only like the read: it changes only what the
+    PC load window shows, never the hub."""
+    body = await maybe_json(request)
+    alert_id = body.get("id") if isinstance(body, dict) else None
+    if not isinstance(alert_id, str) or not alert_id:
+        raise HTTPException(status_code=400, detail="id is required")
+    try:
+        return await run_on(OUTBOUND, _health_payload, request.app.state.webapp_config,
+                            _is_this_pc(request), alert_id)
+    except pc_alerts.AlertGone:
+        raise HTTPException(status_code=409, detail="that alert is not in the current reading") from None
+    except OSError as exc:
+        _log.warning("⚠️ PC load alert clear not saved: %s", exc.__class__.__name__)
+        raise HTTPException(status_code=500, detail="the clear could not be saved") from exc
+
+
+def _health_payload(cfg: WebappConfig, this_pc: bool, clear_id: Optional[str] = None) -> Dict[str, Any]:
+    """The verdict as the PC load window shows it, after clearing ``clear_id``. Blocking."""
+    hub = hub_url.endpoint(cfg)
+    reading = (hub_health.address_unknown(hub.reason) if hub.source == SOURCE_UNKNOWN
+               else hub_health.read(hub.url))
+    if clear_id is not None:
+        pc_alerts.clear(reading, clear_id)
+    out = process_restart.annotate(pc_alerts.view(reading))
+    # The sheet's "Restarted automatically at 02:14" line (the night restart).
+    out["auto_restarted"] = process_auto_restart.last_auto_restart()
+    # The hub's own page is loopback: only a browser on this PC can open it.
+    out["hub_url"] = f"{hub.url}/admin/" if hub.url and this_pc else None
+    return out
 
 
 @router.post("/api/system/restart/{restart_id}")
