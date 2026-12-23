@@ -6,8 +6,10 @@
     GET  /api/board/worktrees/{wid}/changes/diff  → one file's diff (token-gated)
     POST /api/board/worktrees/{wid}/keep      → hide it until it changes
                                                 (Tailscale + passkey)
-    POST /api/board/worktrees/{wid}/remove    → remove it through fleet-config's safe
-                                                helper (Tailscale + passkey)
+    POST /api/board/worktrees/{wid}/remove    → start removing it through fleet-config's safe
+                                                helper as a background job, answered with the
+                                                list, whose `removals` say how it goes; a second
+                                                tap while it runs starts none (Tailscale + passkey)
 
 ``wid`` is the list's own id, so a folder never comes from the browser. When
 the sweep runs is :mod:`app.webapp.worktree_sweep`'s.
@@ -94,9 +96,11 @@ async def _decide(request: Request, wid: str, action: str) -> Dict[str, Any]:
         if action == "keep":
             await run_on(OUTBOUND, runner.sweep.keep, wid, mark)
         else:
+            # Starting is cheap; the removal itself runs on the sweep pool and the card
+            # follows it in the list's `removals`. A second tap while one runs starts none.
             await run_on(
-                SWEEP, runner.sweep.remove, wid, mark, worktree_sweep.settings_from(cfg),
-                lambda: worktree_sweep.live_cards(cfg.session_host_port),
+                OUTBOUND, runner.sweep.start_removal, wid, mark, worktree_sweep.settings_from(cfg),
+                lambda: worktree_sweep.live_cards(cfg.session_host_port), SWEEP.submit,
             )
     except NotListed:
         raise HTTPException(status_code=404, detail=_GONE)

@@ -10,6 +10,7 @@
 .board-worktree-holds,
 .board-worktree-why { margin: 2px 0 0; overflow-wrap: anywhere; }
 .board-worktree-holds { font-size: var(--font-body-sm); }
+.board-worktree-outcome { margin: 6px 0 0; color: var(--danger-text); overflow-wrap: anywhere; }
 .board-worktree-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .board-worktree-actions > button { flex: 1 1 0; width: auto; min-width: max-content; min-height: var(--hit-min); }
 .board-worktrees-line { margin: 8px 0 0; }

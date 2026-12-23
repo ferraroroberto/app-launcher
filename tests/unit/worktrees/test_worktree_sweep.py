@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import re
 import subprocess
+import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -50,11 +51,18 @@ class _Contract:
     def holder(self, path, cards):
         return self.held
 
+    refusal = ""
+
     def remove(self, path):
+        return self.remove_reasoned(path)[0]
+
+    def remove_reasoned(self, path):
+        if self.refusal:
+            return 2, self.refusal
         self.removed.append(path.name)
         (path / ".git").unlink()
         path.rmdir()
-        return 0
+        return 0, ""
 
     def removable(self, name):
         return "-wt-" in name
@@ -169,6 +177,58 @@ def test_remove_refuses_a_changed_or_held_tree_then_uses_the_helper(rig):
     rig.sweep.remove(wid, "m1", SETTINGS, lambda: [])
     assert rig.contract.removed == ["demo-wt-2"]
     assert "demo-wt-2" not in [r["name"] for r in rig.sweep.section()["items"]]
+
+
+def test_a_refusal_shows_the_helpers_reason_not_its_exit_code(rig):
+    rig.sweep.run_pass(SETTINGS, lambda: [], apply=False)
+    wid = _row(rig.sweep, "demo-wt-2")["id"]
+    rig.contract.refusal = "it holds 1 ignored path(s) nothing regenerates: out.csv"
+    with pytest.raises(Refused) as caught:
+        rig.sweep.remove(wid, "m1", SETTINGS, lambda: [])
+    assert str(caught.value) == "Kept: it holds 1 ignored path(s) nothing regenerates: out.csv"
+    assert "exit" not in str(caught.value)
+
+
+def test_the_real_helper_refusal_is_read_from_what_it_prints(tmp_path):
+    claim = SimpleNamespace(remove_worktree=lambda path: (
+        print(f"REFUSING: {path} -- it holds 2 ignored path(s) nothing regenerates: a, b. "
+              "Save them first. Nothing was touched.", file=sys.stderr) or 2))
+    contract = SweepContract(None, claim, None)
+    assert contract.remove_reasoned(tmp_path) == (
+        2, "it holds 2 ignored path(s) nothing regenerates: a, b. Save them first.")
+    silent = SweepContract(None, SimpleNamespace(remove_worktree=lambda path: 2), None)
+    assert silent.remove_reasoned(tmp_path) == (2, "")
+
+
+def test_remove_runs_as_a_background_job_and_a_double_tap_starts_one(rig):
+    rig.sweep.run_pass(SETTINGS, lambda: [], apply=False)
+    wid = _row(rig.sweep, "demo-wt-2")["id"]
+    queued = []
+    submit = lambda fn, *args: queued.append((fn, args))  # noqa: E731 — held, not run, until the test says
+    assert rig.sweep.start_removal(wid, "m1", SETTINGS, lambda: [], submit) is True
+    assert rig.sweep.start_removal(wid, "m1", SETTINGS, lambda: [], submit) is False
+    assert len(queued) == 1 and rig.contract.removed == []
+    assert rig.sweep.section()["removals"][wid]["outcome"] == "removing"
+
+    fn, args = queued[0]
+    fn(*args)
+    section = rig.sweep.section()
+    assert rig.contract.removed == ["demo-wt-2"]
+    assert section["removals"] == {} and section["last_removal"]["message"] == "Removed demo-wt-2."
+
+
+def test_a_refused_job_keeps_its_reason_on_the_row_and_can_be_tried_again(rig):
+    rig.sweep.run_pass(SETTINGS, lambda: [], apply=False)
+    wid = _row(rig.sweep, "demo-wt-2")["id"]
+    rig.contract.refusal = "1 commit not merged anywhere"
+    queued = []
+    submit = lambda fn, *args: queued.append((fn, args))  # noqa: E731
+    rig.sweep.start_removal(wid, "m1", SETTINGS, lambda: [], submit)
+    queued[0][0](*queued[0][1])
+    assert rig.sweep.section()["removals"][wid] == {
+        "outcome": "kept", "message": "Kept: 1 commit not merged anywhere"}
+    assert _row(rig.sweep, "demo-wt-2")  # still listed
+    assert rig.sweep.start_removal(wid, "m1", SETTINGS, lambda: [], submit) is True
 
 
 def test_holder_never_clears_what_it_cannot_establish(monkeypatch):

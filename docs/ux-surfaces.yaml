@@ -1571,10 +1571,12 @@ surfaces:
     does:
       - See changes opens its changed files, read-only
       - Keep hides the row until the worktree changes
-      - Remove asks again, naming what is lost, then removes it through fleet-config's safe helper
+      - Remove asks again, naming what is lost, then removes it through fleet-config's safe helper as a background job; a second tap while it runs starts none
     states:
       - not checked yet, unavailable and unknown show a dash and say why, never zero
-      - a tree that changed or is in use is not removed, and a toast says why
+      - a row being removed shows a Removing chip and its buttons are disabled
+      - a tree that changed, is in use or that the helper refuses is not removed; the row keeps the helper's reason in place
+      - a removal that went leaves a line saying so under the rows
     links:
       - to: code.changes-overlay
         via: See changes
