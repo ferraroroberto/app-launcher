@@ -359,7 +359,7 @@ def _queue_group(row: Dict[str, Any], bucket: Optional[str]) -> str:
     status = queue_status(row)
     if bucket == backlog_buckets.IN_PROGRESS:
         return "in_progress"
-    if bucket == backlog_buckets.WAITING or status is QueueStatus.WAITING_ROBERTO:
+    if bucket == backlog_buckets.WAITING or status is QueueStatus.WAITING_ROBERTO:  # term-name-exempt: the plan format's own status name
         return "waiting"
     if bucket in (backlog_buckets.BLOCKED, backlog_buckets.UMBRELLA) or status is QueueStatus.PARKED:
         return "parked"
@@ -393,7 +393,7 @@ def _row_line(lead: str, row: Dict[str, Any]) -> str:
     line = f"{lead}: {ref} {row.get('title') or row.get('note') or ''}"
     status = row.get("status") or ""
     # The lead already says the two plain statuses.
-    if status and queue_status(row) not in (QueueStatus.QUEUED, QueueStatus.WAITING_ROBERTO):
+    if status and queue_status(row) not in (QueueStatus.QUEUED, QueueStatus.WAITING_ROBERTO):  # term-name-exempt: the plan format's own status name
         line += f", {status}"
     return clip(line, 160)
 
