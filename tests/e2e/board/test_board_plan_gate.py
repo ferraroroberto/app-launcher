@@ -14,6 +14,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e._surface import surface
 from tests.e2e.board._support import _board_payload, _mock_board, _open_board
 from tests.e2e.fixtures.waits import wait_until
 
@@ -108,6 +109,7 @@ def test_plan_card_answers_a_lane_and_waits_for_the_pickup(
     expect(card).to_have_attribute("data-delivery", "ready")
     expect(card).to_contain_text("Plan ready")
     expect(card).to_contain_text("sonnet")
+    surface(page, "board.plan-gate")
     expect(card.locator(".board-plan-gate-steps li")).to_have_text([
         "Build the digest from the journal", "Show it once after 05:00", "Tests and proof at 390 px",
     ])

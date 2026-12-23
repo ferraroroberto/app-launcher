@@ -10,6 +10,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e._surface import surface
 from tests.e2e.board._repo_typeahead import check_repo_typeahead
 from tests.e2e.board._support import (
     _FAKE_BOARD,
@@ -85,6 +86,7 @@ def test_backlog_start_button_posts_issue_start(
     neon = authed_page.locator("#boardDispatchModelMenu [data-value='agy:gemini-4-neon']")
     expect(neon).to_be_attached()
     authed_page.locator("#boardDispatchModel .model-combo-trigger").click()
+    surface(authed_page, "board.model-menu")
     neon.click()
     expect(
         authed_page.locator("#boardColBacklog .board-lane-toolbar #boardDispatchModel")
@@ -281,6 +283,7 @@ def test_backlog_issue_in_progress_shows_a_chip_and_blocks_both_starts(
     authed_page.keyboard.press("Escape")
     normal.locator(".board-issue-kebab").click()
     expect(open_row_menu(authed_page).locator("[data-item=board-issue-yolo]")).to_be_enabled()
+    surface(authed_page, "board.issue-menu")
     authed_page.keyboard.press("Escape")
 
     # No row tint: the chip carries the state (re-resolving, #680).

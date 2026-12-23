@@ -2968,7 +2968,7 @@ surfaces:
       - Settings › Security › Voice connector
     holds:
       - the master switch with an On, Off or Unknown chip, why it cannot start when its setup is incomplete, and, when it is switched on but not listening, why from the tray's last word on it (starting, waiting for its port to free, exited on its own, failed to launch)
-      - the Actions row with an Armed or Not armed chip, the time left in the armed window, and an Arm for 12 hours or Disarm button
+      - the Actions row with an Armed or Not armed chip, the time left in the armed window, and under it an Arm for 12 hours or Disarm button
       - one row per assistant (Claude, Grok, ChatGPT, Gemini) with its switch, its connector address and a Copy button
       - "the Apps group: one row per app that publishes voice actions (its domain, one-line summary and repo) with its switch, off by default"
       - "the Updates group: one switch per kind of update a voice assistant tells the owner before being asked (a session finished, a question or owner check for the owner, a lane waiting for a yes), each off by default"

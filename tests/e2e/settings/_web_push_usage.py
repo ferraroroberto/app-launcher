@@ -14,6 +14,7 @@ import re
 
 from playwright.sync_api import Page, Route, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import open_settings
 from tests.e2e.fixtures.usage_events import capture_taps
 from tests.e2e.fixtures.waits import wait_until
@@ -101,6 +102,7 @@ def walk_push_usage(page: Page, base_url: str) -> None:
 
     device = page.locator("#webPushDeviceToggle")
     expect(device).to_have_attribute("aria-checked", "true")
+    surface(page, "settings.notifications")
     device.click()
     expect(device).to_have_attribute("aria-checked", "false")
     assert sent("push.") == ["push.unsubscribed"]

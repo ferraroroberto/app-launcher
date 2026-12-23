@@ -509,6 +509,7 @@ def test_life_os_bot_chat_is_listed_under_system_apart_from_the_list(
     expect(system_rows.first).to_be_hidden()        # collapsed until asked for
     authed_page.locator(".lifeos-system-summary").click()
     expect(system_rows).to_have_count(1)
+    surface(authed_page, "lifeos.system")
     title = system_rows.first.locator(".action-row-title")
     expect(title).to_have_text(_BOT_TITLE)
     assert stable_eval(title, "el => el.scrollWidth <= el.clientWidth + 1") is True

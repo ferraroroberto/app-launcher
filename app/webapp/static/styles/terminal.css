@@ -253,13 +253,15 @@ body.terminal-open {
 .key-btn {
   min-height: 52px;
   font-size: var(--icon-title);
-  background: var(--card);
+  /* No paint at rest: a key is its glyph or word on the keypad's own
+     surface; only a press or a held modifier draws. */
+  background: transparent;
   color: var(--fg);
-  border: 1px solid var(--line);
+  border: 0;
   border-radius: var(--radius-sm);
   cursor: pointer;
 }
-.key-btn:active { background: var(--card-2); }
+.key-btn:active { color: var(--accent-text); }
 /* Space bar: spans the whole 4-col grid so the thumb has an easy target for
    toggling an option in a multi-select question. */
 .key-space { grid-column: 1 / -1; }
@@ -269,11 +271,9 @@ body.terminal-open {
 .key-btn.active {
   background: var(--accent-soft);
   color: var(--accent-text);
-  border-color: var(--accent);
 }
 /* C/U/X: disabled whenever Ctrl isn't held, so a stray tap
-   can't type a letter into the prompt — the fleet's one shared disabled
-   recipe (design.md button-disabled), never opacity on a solid fill. */
+   can't type a letter into the prompt — the shared disabled control fill. */
 .key-btn:disabled {
   color: var(--muted);
   background: var(--input-bg);

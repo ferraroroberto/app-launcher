@@ -19,6 +19,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import open_row_menu, open_settings_sheet, set_page_hidden
 from tests.e2e.fixtures.waits import flush_requests
 
@@ -170,6 +171,8 @@ def test_inspiration_lists_edits_refuses_removes_and_logs_into_x(authed_page: Pa
 
     # Remove sits in the kebab, behind the confirm sheet; its ✕ is a "no".
     news.locator(".action-row", has_text="Letter Two").locator(".action-row-kebab").click()
+    open_row_menu(page)
+    surface(page, "settings.inspiration-menu")
     open_row_menu(page).get_by_role("menuitem", name="Remove").click()
     confirm = page.locator("#confirmDialog")
     expect(confirm).to_be_visible()

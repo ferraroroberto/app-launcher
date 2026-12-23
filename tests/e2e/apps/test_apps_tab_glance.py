@@ -131,6 +131,11 @@ def test_running_card_badges_header_and_other_ports(authed_page: Page, base_url:
     # Below the wide query a running app's actions stay in its kebab, Other
     # ports is the drill row, and nothing overflows sideways.
     expect(page.locator("#runningAppsList li.action-row .running-app-actions")).to_be_hidden()
+    page.locator("#runningAppsList li.action-row .action-row-kebab").click()
+    menu = open_row_menu(page)
+    surface(page, "apps.running-menu")
+    page.keyboard.press("Escape")
+    expect(menu).to_be_hidden()
     expect(page.locator("#otherPortsRow")).to_be_visible()
     overflow = stable_eval(page.locator("#paneApps"), """() => {
       const de = document.documentElement;
@@ -152,6 +157,7 @@ def test_running_card_badges_header_and_other_ports(authed_page: Page, base_url:
     row.locator(".action-row-kebab").click()
     menu = open_row_menu(page)
     expect(menu.locator(":scope > *").last).to_have_attribute("data-item", "listener-kill")
+    surface(page, "apps.listener-menu")
     # Escape closes the menu only, not the sheet under it.
     page.keyboard.press("Escape")
     expect(menu).to_be_hidden()
@@ -304,6 +310,7 @@ def test_header_counts_apps_without_trays_when_nothing_is_down(
     _json(page, r".*/api/apps/scan$", {"new": [dict(_MINI_ROWS[0], autostart=False)]})
     expect(page.locator("#miniAppsCard")).to_be_visible()
     expect(page.locator("#miniAppsEmpty")).to_be_visible()
+    surface(page, "apps.mini-apps")
     expect(page.locator("#miniAppsSummaryMeta")).to_be_hidden()
     page.locator("#miniAppsEmptyAction").click()
     dialog = page.locator("#scanDialog")
@@ -339,6 +346,7 @@ def test_drill_rows_and_menu_header_fit_the_phone(authed_page: Page, base_url: s
     menu = open_row_menu(page)
     expect(menu.locator(".row-menu-head")).to_have_text("Streamlit app")
     expect(menu.locator("[data-item=app-copy-path-btn]")).to_be_visible()
+    surface(page, "apps.app-menu")
     assert long_path not in (menu.inner_text() or ""), "the path is on screen in the menu"
     box = stable_eval(menu, "el => { const r = el.getBoundingClientRect();"
                             " return { left: r.left, right: r.right }; }")

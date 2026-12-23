@@ -35,6 +35,7 @@ from urllib.parse import parse_qs, urlparse
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.waits import stable_eval
 from tests.e2e.jobs.test_jobs_log_copy import _CLIPBOARD_MOCK
 from tests.e2e.session.test_session_changed_files import (
@@ -178,6 +179,7 @@ def _open_kebab(page: Page, row):
     row.locator(".chg-kebab").click()
     menu = page.locator(".row-menu.changes-menu")
     expect(menu).to_be_visible()
+    surface(page, "code.changes-file-menu")
     return menu
 
 

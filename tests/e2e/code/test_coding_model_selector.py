@@ -23,6 +23,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from src.launching.model_catalog import DEFAULT_HIDDEN_MODELS
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import (
     close_settings_sheets,
     load_tab_view,
@@ -302,6 +303,7 @@ def test_coding_model_combo_syncs_with_settings_control(
 
     # Header → settings: pick Fable; the settings picker follows and persists.
     trigger.click()
+    surface(authed_page, "code.model-menu")
     authed_page.locator("#codingModelMenu button[data-value='claude:fable']").click()
     expect(authed_page.locator("#claudeModel")).to_have_attribute(
         "data-value", "fable", timeout=5_000

@@ -10,6 +10,8 @@ from __future__ import annotations
 
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
+
 _INPUT = "#boardDispatchRepoInput"
 _LIST = "#boardDispatchRepoList"
 _CLEAR = "#boardDispatchRepoClear"
@@ -31,6 +33,7 @@ def _narrow_commit_and_clear(page: Page) -> None:
 
     field.click()
     expect(_options(page)).to_have_count(5)  # "All projects" + 4
+    surface(page, "board.repo-list")
     page.keyboard.type("PHO")
     # Case-insensitive substring; "All projects" stays first.
     expect(_options(page)).to_have_text(["All projects", "photo-ocr"])

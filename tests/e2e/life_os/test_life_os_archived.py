@@ -8,6 +8,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.life_os._support import (
     _ARCHIVED_URL,
     _FAKE_CONVERSATIONS,
@@ -74,6 +75,7 @@ def _search_and_open_archived(page: Page, base_url: str) -> None:
     page.locator(".lifeos-archived-summary").click()
     expect(rows).to_have_count(1)
     expect(rows.first.locator(".action-row-title")).to_have_text("ferry plans")
+    surface(page, "lifeos.archived")
     expect(rows.first.locator(".action-row-meta")).to_contain_text("journal-daily")
     rows.first.locator(".action-row-main").click()
     viewer = page.locator("#lifeOsConvoViewer")

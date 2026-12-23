@@ -14,6 +14,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.board._chief_support import (
     _board_payload,
     _mock_board,
@@ -73,6 +74,7 @@ def test_leftover_worktrees_are_read_kept_and_removed_only_after_asking(
     expect(rows.nth(1)).to_contain_text("Unknown")
     expect(rows.nth(1)).to_contain_text("Contents unknown")
     expect(rows.nth(1)).to_contain_text("PR state not established")
+    surface(page, "board.worktrees")
 
     rows.first.get_by_role("button", name="See changes").click()
     overlay = page.locator("#changesOverlay")

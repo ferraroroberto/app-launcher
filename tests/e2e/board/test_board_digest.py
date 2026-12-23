@@ -11,6 +11,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.board._chief_support import (
     _QUESTIONS,
     _board_payload,
@@ -77,6 +78,7 @@ def test_digest_counts_open_their_lists_and_a_read_card_stays_gone(
     expect(page.locator("#boardColClaude .board-count")).to_have_text("2")
     expect(card.locator(".board-digest-head")).to_have_text("For you (3)")
     expect(card.locator(".board-digest-line").first).to_have_text("fleet-config: Approve the plans")
+    surface(page, "board.digest")
 
     counts.first.click()
     merged = page.locator('#boardColDone [data-kind="merged"]')
