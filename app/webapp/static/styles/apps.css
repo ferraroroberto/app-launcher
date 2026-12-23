@@ -202,7 +202,7 @@
 /* The Projects toolbar is the launch toolbar alone; the git refresh rides
    its model row as the trailing control. */
 .projects-toolbar .launch-toolbar-slot { flex: 1; min-width: 0; }
-.git-toolbar-actions { display: inline-flex; gap: 8px; }
+.git-toolbar-actions { display: inline-flex; align-items: center; gap: 8px; }
 /* Sync all is a glyph on nothing beside Refresh's surface, its box the
    44px floor itself. */
 .git-sync-btn { --icon-btn-box: var(--hit-min); }
