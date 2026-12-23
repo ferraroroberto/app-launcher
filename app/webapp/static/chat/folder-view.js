@@ -7,15 +7,15 @@
  * walks up the folders entered here, never above the chip's own folder.
  */
 
-import { actionRow } from '../action-rows.js';
+import { actionRow } from '../widgets/action-rows.js';
 import { sessionRoute, toast } from '../api.js';
-import { setAsyncState } from '../async-state.js';
-import { avatar } from '../glance.js';
+import { setAsyncState } from '../widgets/async-state.js';
+import { avatar } from '../widgets/glance.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { openImageViewer } from '../lightbox.js';
+import { openImageViewer } from '../widgets/lightbox.js';
 import { fmtCardStamp, formatBytes, plural } from '../shared/format.js';
 import { els } from '../state.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 import { copyPath as copyPathTo, presentFile } from './chat-file-menu.js';
 import { fetchFileBlob } from './transcript-media.js';
 import { baseName } from './transcript-text.js';

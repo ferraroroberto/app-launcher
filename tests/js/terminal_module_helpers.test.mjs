@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 globalThis.location = { protocol: 'http:', host: 'test.invalid' };
 
 const { keyboardOverlayHeight, terminalPanY, routeFrame } =
-  await import('../../app/webapp/static/terminal.js');
+  await import('../../app/webapp/static/terminal/terminal.js');
 const { beginRepaintBatch, connectTerminalWs } =
   await import('../../app/webapp/static/terminal/terminal-connection.js');
 

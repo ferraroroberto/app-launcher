@@ -9,12 +9,12 @@
  * process looks the same whether the owner typed /exit or it crashed.
  */
 
-import { actionRow } from '../../action-rows.js';
-import { chip } from '../../glance.js';
+import { actionRow } from '../../widgets/action-rows.js';
+import { chip } from '../../widgets/glance.js';
 import { icon } from '../../_vendored/icons/icons.js';
 import { copyText } from '../../apps/apps-listeners.js';
 import { confirmAndRestart } from '../../shared/session-restart.js';
-import { fetchBoard } from '../../board.js';
+import { fetchBoard } from '../board.js';
 
 const PART_CHIPS = {
   flagged: ['needs you', 'danger'],

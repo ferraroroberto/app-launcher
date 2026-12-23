@@ -8,7 +8,7 @@
 
 import { state } from '../state.js';
 import { escapeHtml } from '../api.js';
-import { fmtAgo } from '../sessions.js';
+import { fmtAgo } from '../sessions/sessions.js';
 import { formatDuration, runOutcome, statusIcon, toEpoch } from './jobs-row.js';
 import { icon } from '../_vendored/icons/icons.js';
 

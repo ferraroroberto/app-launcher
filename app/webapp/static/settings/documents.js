@@ -26,8 +26,8 @@
 
 import { els } from '../state.js';
 import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
-import { renderMarkdown } from '../markdown.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { renderMarkdown } from '../widgets/markdown.js';
 import { renderMermaidIn } from '../shared/mermaid-render.js';
 import { agoText } from '../shared/format.js';
 import { setInnerBack, showPath } from './settings-sheets.js';

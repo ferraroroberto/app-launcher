@@ -13,7 +13,7 @@
 
 import { state } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 import { switchEl } from '../_vendored/switch/switch.js';
 import { renderSettingsValues, showPath } from './settings-sheets.js';
 

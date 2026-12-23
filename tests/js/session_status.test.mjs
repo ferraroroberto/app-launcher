@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import './_browser_stubs.mjs';
 
-const { sessionStatusBits, sessionStatusMeta } = await import('../../app/webapp/static/glance.js');
+const { sessionStatusBits, sessionStatusMeta } = await import('../../app/webapp/static/widgets/glance.js');
 
 const MIN = 60;
 const H = 3600;

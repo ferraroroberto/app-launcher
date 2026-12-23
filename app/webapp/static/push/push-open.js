@@ -2,7 +2,7 @@
  * (KIND_* in src/web_push). Loaded only when the address carried the marker.
  */
 
-import { usage } from '../usage.js';
+import { usage } from '../shell/usage.js';
 
 export function trackPushOpen(kind) {
   switch (kind) {

@@ -8,7 +8,7 @@
  * the Apps and Trays lists are all built here.
  */
 
-import { icon } from './_vendored/icons/icons.js';
+import { icon } from '../_vendored/icons/icons.js';
 import { attachSwipe } from './swipe-row.js';
 
 // A snake_case token in a row title (an issue named after a module, a test)

@@ -251,7 +251,7 @@ def _life_launch_options_live_in_the_model_menu(authed_page: Page) -> None:
 # `switchesInMenu` existed, captured on main (cc222f5) by running
 # _CODE_TOOLBAR there. Code does not pass the option, so it must not change.
 _CODE_TOOLBAR = """async () => {
-  const { mountLaunchToolbar } = await import('/static/launch-toolbar.js');
+  const { mountLaunchToolbar } = await import('/static/sessions/launch-toolbar.js');
   const host = document.createElement('div');
   mountLaunchToolbar(host, {
     ids: { combo: 'gc', trigger: 'gt', menu: 'gm', detached: 'gd', resume: 'gr' },

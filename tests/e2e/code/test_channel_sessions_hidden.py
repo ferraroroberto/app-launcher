@@ -186,7 +186,7 @@ def test_coding_list_swaps_channel_rows_for_a_summary_line_the_board_drops_them_
 
     authed_page.evaluate(
         """async () => {
-          const { stopSession } = await import('/static/sessions.js');
+          const { stopSession } = await import('/static/sessions/sessions.js');
           await stopSession({ session_id: 's-tg-health', name: 'life-os' });
         }"""
     )

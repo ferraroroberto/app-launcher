@@ -11,7 +11,7 @@
  */
 
 import { apiFailToast, toast } from '../api.js';
-import { terminalJsonApi, terminalTokenAtHand } from '../webauthn.js';
+import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';
 
 function byId(id) { return document.getElementById(id); }
 

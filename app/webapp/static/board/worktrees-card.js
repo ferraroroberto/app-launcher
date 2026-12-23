@@ -10,11 +10,11 @@
  */
 
 import { apiFailToast, jsonApi, toast } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
-import { confirmDialog } from '../confirm-dialog.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { openChanges } from '../changes/changes-overlay.js';
-import { chip } from '../glance.js';
-import { el } from '../dom-utils.js';
+import { chip } from '../widgets/glance.js';
+import { el } from '../widgets/dom-utils.js';
 import { plural, shortDate } from '../shared/format.js';
 import { startPoll } from '../_vendored/poll/poll.js';
 

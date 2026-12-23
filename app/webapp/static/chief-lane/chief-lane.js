@@ -10,8 +10,8 @@
 
 import { els } from '../state.js';
 import { apiFailToast, sessionRoute, toast } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
-import { fetchSessions } from '../sessions.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { fetchSessions } from '../sessions/sessions.js';
 
 export function canHandToChief(s) {
   return !!s && s.chief_lane === false;

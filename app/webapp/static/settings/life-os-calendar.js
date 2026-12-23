@@ -12,8 +12,8 @@
 
 import { els, state } from '../state.js';
 import { jsonApi } from '../api.js';
-import { terminalJsonApi } from '../webauthn.js';
-import { actionRow } from '../action-rows.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
+import { actionRow } from '../widgets/action-rows.js';
 import { setSwitch, switchEl } from '../_vendored/switch/switch.js';
 import { initGoogleConnection } from '../_vendored/google-connection/google-connection.js';
 import { patchConfig, wireConfigSwitch } from './claude-options.js';

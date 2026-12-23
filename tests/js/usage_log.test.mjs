@@ -1,6 +1,6 @@
 // Privacy and origin pin for the usage log's browser half (#1524). Runs under
 // plain Node against the real vendored client and the real wiring module
-// (static/usage.js), with just enough of a browser faked around them.
+// (static/shell/usage.js), with just enough of a browser faked around them.
 // Invoked by tests/unit/usage/test_usage_log_adoption.py.
 //
 // Every value below is invented. The sentinels stand in for the things the
@@ -64,7 +64,7 @@ globalThis.fetch = function (url, init) {
 
 const { TOKEN_KEY } = await import('../../app/webapp/static/state.js');
 store.set(TOKEN_KEY, 'invented-bearer');
-const { wireUsageLog, USAGE_ENDPOINT } = await import('../../app/webapp/static/usage.js');
+const { wireUsageLog, USAGE_ENDPOINT } = await import('../../app/webapp/static/shell/usage.js');
 const { initUsageLog } = await import('../../app/webapp/static/_vendored/usage-log/usage-log.js');
 
 function control(track, text) {

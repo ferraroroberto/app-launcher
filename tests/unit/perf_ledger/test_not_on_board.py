@@ -14,7 +14,7 @@ _PERF_MARKERS = ("perf_ledger", "apps-perf", "app-perf", "/api/apps/perf")
 
 def _board_sources() -> list[Path]:
     files = [
-        _STATIC / "board.js",
+        _STATIC / "board" / "board.js",
         _STATIC / "views" / "board-pane.html",
         _STATIC / "views" / "board-answers-dialog.html",
         _STATIC / "styles" / "board.css",

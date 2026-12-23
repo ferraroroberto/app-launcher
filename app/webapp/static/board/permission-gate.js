@@ -20,12 +20,12 @@
  */
 
 import { sessionRoute } from '../api.js';
-import { el } from '../dom-utils.js';
+import { el } from '../widgets/dom-utils.js';
 import { state } from '../state.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { agoFromSeconds } from '../shared/format.js';
-import { terminalJsonApi, terminalTokenAtHand } from '../webauthn.js';
-import { renderBoard } from '../board.js';
+import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';
+import { renderBoard } from './board.js';
 import { isChannelSession } from '../shared/session-kinds.js';
 import { PlanGateState, readPermissionState } from './plan-gate-state.js';
 import { gateStore, readGate, sendGate } from './gate-steps.js';

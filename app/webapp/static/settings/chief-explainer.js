@@ -8,7 +8,7 @@
  */
 
 import { jsonApi } from '../api.js';
-import { revealInCard } from '../dom-utils.js';
+import { revealInCard } from '../widgets/dom-utils.js';
 
 let generation = 0;
 let openStep = '';

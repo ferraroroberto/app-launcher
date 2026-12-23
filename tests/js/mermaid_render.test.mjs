@@ -5,7 +5,7 @@
 // Invoked by tests/unit/static_ui/test_mermaid_render.py.
 
 import assert from 'node:assert/strict';
-import { renderMarkdown } from '../../app/webapp/static/markdown.js';
+import { renderMarkdown } from '../../app/webapp/static/widgets/markdown.js';
 import {
   diagramMinWidth, findMermaidBlocks, themeVariables,
 } from '../../app/webapp/static/shared/mermaid-render.js';

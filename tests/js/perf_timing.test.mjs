@@ -6,7 +6,7 @@ import './_browser_stubs.mjs';
 import assert from 'node:assert/strict';
 
 const { apiPath, apiRow, lastBootRequest, loadRow, serverMs, span, SLOW_API_MS } =
-  await import('../../app/webapp/static/perf-timing.js');
+  await import('../../app/webapp/static/shell/perf-timing.js');
 
 const ORIGIN = 'https://launcher.example';
 

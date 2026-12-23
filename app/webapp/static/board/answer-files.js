@@ -15,12 +15,12 @@
  * reads the paths from the one message the sheet sends its terminal.
  */
 
-import { el } from '../dom-utils.js';
+import { el } from '../widgets/dom-utils.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { toast } from '../api.js';
-import { cancelledSummary, createAttachQueue, summarize } from '../attach-batch.js';
+import { cancelledSummary, createAttachQueue, summarize } from '../composer/attach-batch.js';
 import { trackFeature } from '../settings/feature-track.js';
-import { attachFeature, pastedFiles } from '../composer.js';
+import { attachFeature, pastedFiles } from '../composer/composer.js';
 
 export const MAX_ITEM_FILES = 5;
 export const MAX_SHEET_FILES = 30;

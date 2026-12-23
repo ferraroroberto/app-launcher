@@ -8,7 +8,7 @@
 import { els, state, TOKEN_KEY } from './state.js';
 import { requestSignIn } from './_vendored/sign-in/sign-in.js';
 import { showToast as toast } from './_vendored/toast/toast.js';
-import { escapeHtml } from './dom-utils.js';
+import { escapeHtml } from './widgets/dom-utils.js';
 
 // --------------------------------------------------------------- tokens
 // Read a `?<name>=<value>` deep-link param once, strip it from the visible

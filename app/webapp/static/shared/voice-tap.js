@@ -4,7 +4,7 @@
  * arming and finalizing fields.
  */
 
-import { usage } from '../usage.js';
+import { usage } from '../shell/usage.js';
 
 // What a tap on the mic would do right now, as the usage log's `data-track`
 // control id. The log's click listener reads the attribute when the tap lands,

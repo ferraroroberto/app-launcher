@@ -7,7 +7,7 @@
 import { els } from '../state.js';
 import { apiFailToast, jsonApi } from '../api.js';
 import { boardRepoFilter, matchesRepoFilter } from './board-dispatch.js';
-import { renderBoard, renderDoneCard } from '../board.js';
+import { renderBoard, renderDoneCard } from './board.js';
 
 // The server's cap (app/webapp/routers/board.py::_DONE_DAYS_BACK_MAX).
 const MAX_DAYS_BACK = 7;

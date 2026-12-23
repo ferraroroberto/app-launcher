@@ -15,10 +15,10 @@
 
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
-import { confirmDialog } from '../confirm-dialog.js';
-import { revealInCard } from '../dom-utils.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { revealInCard } from '../widgets/dom-utils.js';
 import { renderSettingsValues } from './settings-sheets.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 
 let loaded = false;
 let delegateOn = false;

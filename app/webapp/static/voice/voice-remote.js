@@ -9,8 +9,8 @@
  * keep the generic one, so a wrong guess is never shown.
  */
 
-import { jsonApi, logPollFailure } from './api.js';
-import { els } from './state.js';
+import { jsonApi, logPollFailure } from '../api.js';
+import { els } from '../state.js';
 
 export const REMOTE_MIC_HINT =
   "No microphone in this remote-desktop session. Turn on 'Record from this computer' " +

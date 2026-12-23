@@ -23,9 +23,9 @@
 
 import { apiFailToast, toast } from '../api.js';
 import { state } from '../state.js';
-import { el } from '../dom-utils.js';
-import { chip } from '../glance.js';
-import { startWorkTimer } from '../voice.js';
+import { el } from '../widgets/dom-utils.js';
+import { chip } from '../widgets/glance.js';
+import { startWorkTimer } from '../voice/voice.js';
 import { recheckDictation } from '../shared/voice-gate.js';
 import { chiefSessionId, sendToChief } from './board-dispatch.js';
 import { uploadToChief } from './board-answers.js';

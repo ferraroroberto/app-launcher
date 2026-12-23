@@ -93,7 +93,7 @@ def _assert_tabs_switch(page: Page) -> None:
 def _assert_load_posts_a_row_naming_the_last_boot_request(page: Page) -> None:
     """Formerly ``test_perf_timing.py::test_load_posts_a_row_naming_the_last_boot_request``.
 
-    ``static/perf-timing.js`` records the load once boot's fetches have
+    ``static/shell/perf-timing.js`` records the load once boot's fetches have
     settled and sends it when the page hides. The row carries the document
     legs and names the boot request that landed last, which is the leg a slow
     relaunch is read by (``docs/performance/perf-timings.md``). Last, because it hides

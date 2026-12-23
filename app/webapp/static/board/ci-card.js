@@ -4,8 +4,8 @@
  * sweep (src/board/ci_runs.py); a later green run drops the row.
  */
 
-import { actionRow } from '../action-rows.js';
-import { chip } from '../glance.js';
+import { actionRow } from '../widgets/action-rows.js';
+import { chip } from '../widgets/glance.js';
 import { fmtDuration } from '../shared/format.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { AttentionState, isDismissible } from './attention-state.js';

@@ -10,8 +10,8 @@
  */
 
 import { toast } from '../api.js';
-import { mountComposer } from '../composer.js';
-import { el } from '../dom-utils.js';
+import { mountComposer } from '../composer/composer.js';
+import { el } from '../widgets/dom-utils.js';
 import { recheckDictation } from '../shared/voice-gate.js';
 import { uploadSessionFile } from '../terminal/terminal-compose.js';
 

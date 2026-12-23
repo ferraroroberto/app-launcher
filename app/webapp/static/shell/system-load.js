@@ -26,16 +26,16 @@
  * opens; an address that could not be read is "Unknown" and Copy is disabled.
  */
 
-import { SYSTEM_LOAD_WARMING_MAX_RETRIES, SYSTEM_LOAD_WARMING_RETRY_MS, state } from './state.js';
-import { jsonApi, logPollFailure, toast, apiFailToast } from './api.js';
-import { confirmDialog } from './confirm-dialog.js';
-import { el, sheetRow } from './dom-utils.js';
-import { pctText } from './shared/format.js';
-import { readStatus } from './shared/voice-gate.js';
+import { SYSTEM_LOAD_WARMING_MAX_RETRIES, SYSTEM_LOAD_WARMING_RETRY_MS, state } from '../state.js';
+import { jsonApi, logPollFailure, toast, apiFailToast } from '../api.js';
+import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { el, sheetRow } from '../widgets/dom-utils.js';
+import { pctText } from '../shared/format.js';
+import { readStatus } from '../shared/voice-gate.js';
 import { appendMachineRows } from './machine-health.js';
-import { copyText } from './apps/apps-listeners.js';
-import { launcherAnswered, launcherFailed, wireLauncherLight } from './health/launcher-light.js';
-import { alertsBlock } from './health/pc-alerts.js';
+import { copyText } from '../apps/apps-listeners.js';
+import { launcherAnswered, launcherFailed, wireLauncherLight } from '../health/launcher-light.js';
+import { alertsBlock } from '../health/pc-alerts.js';
 
 // A webapp that hangs never fails a read by itself, and the poll waits for each
 // one to settle. Under the poll's 10 s, so a hang shows within one interval.

@@ -3,7 +3,7 @@
  */
 
 import { els } from '../state.js';
-import { sessionTitle } from '../sessions.js';
+import { sessionTitle } from '../sessions/sessions.js';
 import { foldEdits, renderEditedCard } from './edited-card.js';
 import { openSessionChanges } from '../changes/changes-overlay.js';
 import { markSilent } from './transcript-render.js';

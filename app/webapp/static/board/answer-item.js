@@ -10,9 +10,9 @@
  */
 
 import { askOption } from '../chat/ask-option.js';
-import { el } from '../dom-utils.js';
+import { el } from '../widgets/dom-utils.js';
 import { icon } from '../_vendored/icons/icons.js';
-import { createDictation } from '../voice.js';
+import { createDictation } from '../voice/voice.js';
 import { wireMic } from '../shared/voice-gate.js';
 
 // The option rows. `options`: [{ label, description, recommended?, key? }]; a tap

@@ -14,8 +14,8 @@
  */
 
 import { jsonApi, logPollFailure } from '../api.js';
-import { chip } from '../glance.js';
-import { setAsyncState } from '../async-state.js';
+import { chip } from '../widgets/glance.js';
+import { setAsyncState } from '../widgets/async-state.js';
 import { els } from '../state.js';
 import { shortDate } from '../shared/format.js';
 import { LEDGER_UNREADABLE, PerfCardState, perfCardState } from './perf-card-state.js';

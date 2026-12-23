@@ -28,21 +28,21 @@ import { apiFailToast, toast } from '../api.js';
 import {
   canCompact, canInterrupt, copySessionLink, interruptSession, openSessionRename,
   sendOutcome, sendSessionMessage, sessionTitle, stopSession,
-} from '../sessions.js';
+} from '../sessions/sessions.js';
 import { openRepoDiff, openSessionChanges } from '../changes/changes-overlay.js';
 import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
 import { hasLinks, openLinks } from '../links/links-sheet.js';
 import { canHandToChief, canReleaseFromChief, handToChief, releaseFromChief } from '../chief-lane/chief-lane.js';
 import { openSnapshot } from '../snapshot/snapshot-sheet.js';
 import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
-import { createLatestPill } from '../latest-pill.js';
+import { createLatestPill } from '../composer/latest-pill.js';
 import { refreshTerminalTitle, setTerminalTitleText } from './terminal-mirror.js';
 import {
   agentIsKnownIdle, automaticIsHidden, groupsAreHidden, hasTranscriptReader,
   toggleAutomatic, toggleGroups,
 } from '../chat/session-transcript.js';
-import { inChatMode } from '../session-overlay.js';
-import { isHiddenChannel } from '../channel-sessions.js';
+import { inChatMode } from '../sessions/session-overlay.js';
+import { isHiddenChannel } from '../sessions/channel-sessions.js';
 import { READ_ALOUD_ITEM, SUMMARIZE_READ_ITEM } from './terminal-readaloud.js';
 
 // Drops below the overlay bar, right edges 8px in. The offset is measured

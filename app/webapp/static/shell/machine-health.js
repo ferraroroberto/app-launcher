@@ -9,8 +9,8 @@
  * (appendMachineRows). The hub does the judging and alerting.
  */
 
-import { el, sheetRow } from './dom-utils.js';
-import { agoFromSeconds, formatBytes, pctText, plural } from './shared/format.js';
+import { el, sheetRow } from '../widgets/dom-utils.js';
+import { agoFromSeconds, formatBytes, pctText, plural } from '../shared/format.js';
 
 function isNum(v) {
   return typeof v === 'number' && !isNaN(v);

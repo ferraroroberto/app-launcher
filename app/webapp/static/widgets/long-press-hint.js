@@ -6,7 +6,7 @@
 // touch screen has no hover, so holding one for HOLD_MS toasts that same
 // text instead. The hold never triggers the control: the click that ends it
 // is swallowed, and a finger that moves is a scroll, not a hold.
-import { toast } from './api.js';
+import { toast } from '../api.js';
 
 const HOLD_MS = 500;
 const MOVE_SLOP_PX = 10;

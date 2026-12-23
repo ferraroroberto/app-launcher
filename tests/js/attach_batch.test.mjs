@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {
   MAX_UPLOAD_BYTES, cancelledSummary, createAttachQueue, formatMB, largeFileLine, oversizeReason,
   summarize,
-} from '../../app/webapp/static/attach-batch.js';
+} from '../../app/webapp/static/composer/attach-batch.js';
 
 const MB = 1024 * 1024;
 const file = (name, size = 1000) => ({ name, size });

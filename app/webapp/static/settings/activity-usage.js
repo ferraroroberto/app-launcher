@@ -9,7 +9,7 @@
  */
 
 import { jsonApi, logPollFailure } from '../api.js';
-import { setAsyncState } from '../async-state.js';
+import { setAsyncState } from '../widgets/async-state.js';
 import { plural } from '../shared/format.js';
 
 const DAYS = 30;

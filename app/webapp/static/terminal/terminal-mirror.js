@@ -15,7 +15,7 @@
  */
 
 import { els, state } from '../state.js';
-import { sessionTitle } from '../sessions.js';
+import { sessionTitle } from '../sessions/sessions.js';
 import { isChiefSession } from '../shared/session-kinds.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { renderModelChip } from './model-chip.js';

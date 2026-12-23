@@ -19,7 +19,7 @@ import { bindAutoUpdate } from '../_vendored/auto-update/auto-update.js';
 import { initRestartSheet } from '../_vendored/page-foot/restart-sheet.js';
 import { initStartupUpdate } from '../_vendored/page-foot/startup-update.js';
 import { AuthRequiredError, apiRaw, jsonApi } from '../api.js';
-import { ensureTerminalToken } from '../webauthn.js';
+import { ensureTerminalToken } from '../shell/webauthn.js';
 
 async function postRestart(url, body) {
   let terminalToken;

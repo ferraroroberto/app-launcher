@@ -8,8 +8,8 @@ import assert from 'node:assert/strict';
 
 globalThis.location = { protocol: 'http:', host: 'test.invalid' };
 
-const { sessionTitle } = await import('../../app/webapp/static/sessions.js');
-const { mirrorDocTitle } = await import('../../app/webapp/static/terminal.js');
+const { sessionTitle } = await import('../../app/webapp/static/sessions/sessions.js');
+const { mirrorDocTitle } = await import('../../app/webapp/static/terminal/terminal.js');
 
 // sessionTitle: a manual rename wins outright, then a genuine shared title,
 // then a real live summary; a folder-echo live title (Codex "<folder> |

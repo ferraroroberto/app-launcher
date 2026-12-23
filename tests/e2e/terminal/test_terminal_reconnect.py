@@ -123,7 +123,7 @@ def _hide_overlay_and_assert_stashed(authed_page: Page) -> None:
     authed_page.evaluate(
         "async () => (await import(("
         + _LIVE_MODULE
-        + ")('terminal.js'))).hideTerminal()"
+        + ")('terminal/terminal.js'))).hideTerminal()"
     )
     expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
     kept = authed_page.evaluate(
@@ -192,7 +192,7 @@ def _leg_warm_reopen_reuses_terminal_and_ws(
     authed_page.evaluate(
         """async (sid) => {
           const live = """ + _LIVE_MODULE + """;
-          const term = await import(live('terminal.js'));
+          const term = await import(live('terminal/terminal.js'));
           const { state } = await import(live('state.js'));
           const s = (state.sessions || []).find(
             (x) => x.session_id === sid

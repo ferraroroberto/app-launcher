@@ -149,7 +149,7 @@ def test_keyboard_sweep_settles_to_one_floored_resize(
     page.wait_for_function("window.__lateQueued >= 1")
     _fake_clock.advance(page, _AFTER_SETTLE_MS)
     floored = _frames(page)
-    min_rows = page.evaluate("import('/static/terminal.js').then(m => m.PTY_MIN_ROWS)")
+    min_rows = page.evaluate("import('/static/terminal/terminal.js').then(m => m.PTY_MIN_ROWS)")
     assert len(floored) == 1, f"expected one floored frame, got {floored!r}"
     assert min_rows and floored[0]["rows"] == min_rows, (
         f"a 10px host sent rows={floored[0]['rows']} (floor {min_rows!r}) — a "

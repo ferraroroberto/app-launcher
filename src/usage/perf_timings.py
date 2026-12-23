@@ -1,7 +1,7 @@
 """Real-phone load and slow-API timings: store, validation and summary.
 
 The phone is sometimes slow and nothing said whether the time went to the
-connection, the server or the page. ``app/webapp/static/perf-timing.js``
+connection, the server or the page. ``app/webapp/static/shell/perf-timing.js``
 records two kinds of row from the real device and posts them here:
 
 * ``load`` — one per page load: the document's Navigation Timing legs, when

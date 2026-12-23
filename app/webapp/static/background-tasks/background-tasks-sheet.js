@@ -12,10 +12,10 @@
  */
 
 import { els } from '../state.js';
-import { terminalJsonApi } from '../webauthn.js';
+import { terminalJsonApi } from '../shell/webauthn.js';
 import { AuthRequiredError, sessionRoute } from '../api.js';
-import { setAsyncState } from '../async-state.js';
-import { chip } from '../glance.js';
+import { setAsyncState } from '../widgets/async-state.js';
+import { chip } from '../widgets/glance.js';
 import { fmtDuration } from '../shared/format.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { statusChip } from './task-state.js';

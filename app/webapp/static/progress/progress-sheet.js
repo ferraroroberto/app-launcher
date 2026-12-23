@@ -16,11 +16,11 @@
  */
 
 import { AuthRequiredError, jsonApi, logPollFailure, toast } from '../api.js';
-import { staleMessage, setAsyncState } from '../async-state.js';
-import { brandIconEl, el } from '../dom-utils.js';
+import { staleMessage, setAsyncState } from '../widgets/async-state.js';
+import { brandIconEl, el } from '../widgets/dom-utils.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { startPoll } from '../_vendored/poll/poll.js';
-import { chip } from '../glance.js';
+import { chip } from '../widgets/glance.js';
 import { drawChart } from './progress-charts.js';
 import {
   DEFAULT_RANGE, agentShares, fmtN, githubSeries, githubTotal, halfStatus, progressUrl,

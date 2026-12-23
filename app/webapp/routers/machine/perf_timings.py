@@ -1,4 +1,4 @@
-"""Real-phone timing routes — the server half of ``static/perf-timing.js``.
+"""Real-phone timing routes — the server half of ``static/shell/perf-timing.js``.
 
     POST /api/perf/timings          a batch of load / slow-API rows
     GET  /api/perf/summary?days=N   median and p95 per leg, slowest paths

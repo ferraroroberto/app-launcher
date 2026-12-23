@@ -8,7 +8,7 @@
  */
 
 import { apiRaw, sessionRoute } from '../api.js';
-import { ensureTerminalToken, terminalJsonApi } from '../webauthn.js';
+import { ensureTerminalToken, terminalJsonApi } from '../shell/webauthn.js';
 import { mergeFiles } from '../chat/chat-outbox.js';
 import { isPlan, isQuestion } from '../chat/transcript-decisions.js';
 import { isSentFile } from '../chat/transcript-media.js';
