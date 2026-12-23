@@ -273,9 +273,10 @@ body.terminal-open {
   color: var(--accent-text);
 }
 /* C/U/X: disabled whenever Ctrl isn't held, so a stray tap
-   can't type a letter into the prompt. */
+   can't type a letter into the prompt — the shared disabled control fill. */
 .key-btn:disabled {
   color: var(--muted);
+  background: var(--input-bg);
   cursor: default;
 }
 .terminal-host {

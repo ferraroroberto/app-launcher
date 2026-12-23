@@ -83,7 +83,10 @@
   box-shadow: 0 1px 2px rgb(from var(--fg) r g b / 0.12);
 }
 .session-mode-btn[aria-disabled="true"] {
-  color: var(--line);
+  background: var(--input-bg);
+  border-color: var(--line);
+  color: var(--muted);
+  box-shadow: none;
   cursor: default;
 }
 /* Model chip: the session's model, left of the context ring, and the

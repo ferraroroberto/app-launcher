@@ -35,6 +35,7 @@ from tests.e2e.fixtures.ui import (
 )
 from tests.e2e.fixtures.waits import wait_until
 from tests.e2e.settings._lane_trail import walk_lane_trail
+from tests.e2e.settings._rare_surfaces import check_rare_surfaces
 
 pytestmark = pytest.mark.smoke
 
@@ -777,4 +778,5 @@ def test_chat_file_folders_add_remove_and_refuse(
         rows.first.locator(".icon-button").click()
         expect(open_row_menu(page).locator("[data-item='outbox-remove-item']")).to_have_attribute(
             "aria-disabled", "true")
+    check_rare_surfaces(page, base_url)
 
