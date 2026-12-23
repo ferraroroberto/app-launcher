@@ -25,7 +25,7 @@ from typing import Any, Callable, Dict, Iterator, List, Optional
 from src import runtime_files
 from src._json_io import atomic_write_json, file_lock
 from src.jobs.argv import ArgvRejected
-from src.jobs.config import Job
+from src.jobs.config import Job, get_by_id, load_jobs
 from src.jobs.history import (
     JOBS_RUNS_DIR,
     latest_run,
@@ -35,6 +35,8 @@ from src.jobs.history import (
     runs_dir,
     write_run_json,
 )
+from src.jobs.pre_start import FIELD as PRE_START_FIELD
+from src.jobs.pre_start import alert, classify
 from src.jobs.release import release_run
 from src.jobs.run_status import RunStatus, is_active, run_status
 from src.jobs.spawn import spawn_run_job_detached
@@ -310,7 +312,7 @@ def _spawn_admitted(
 def _record_spawn_failure(
     job: Job, run_dir: Path, meta: Dict[str, Any], trigger: str, exc: Exception, spawn_error_key: str,
 ) -> Dict[str, Any]:
-    """Record a spawn that produced no child as ``failed``, on disk and in ``meta``."""
+    """Record a spawn that produced no child as ``failed``, on disk and in ``meta``, and alert."""
     # Reflect the failure in the *returned* meta too, not just on disk
     # — a caller reading the return value used to see a
     # stale status="pending" even though run.json already said "failed".
@@ -320,9 +322,11 @@ def _record_spawn_failure(
         "status": RunStatus.FAILED,
         spawn_error_key: str(exc),
         "refused": isinstance(exc, ArgvRejected),
+        PRE_START_FIELD: classify(job, exc),
     }
     meta.update(failure)
     write_run_json(run_dir, **failure)
+    alert(job, run_dir)
     logger.warning(
         f"⚠️  spawn failed {job.id}/{run_dir.name} "
         f"(trigger={trigger!r}): {exc}"
@@ -448,9 +452,16 @@ def drain_mutex_queue(
         logger.error(
             f"❌ mutex queue {group!r}: spawn failed for {job_id}/{run_id}: {exc}"
         )
-        # Don't re-enqueue — the run dir already exists with status=queued
-        # and the operator can re-fire manually. Refusing to retry blindly
-        # keeps a misconfigured job from spinning forever.
+        # Don't re-enqueue: the operator can re-fire manually, and refusing to
+        # retry blindly keeps a misconfigured job from spinning forever. The
+        # record is failed here because nothing else ever moves a popped
+        # ``queued`` run on.
+        job = get_by_id(load_jobs(), job_id)
+        if job is None:
+            logger.warning(f"⚠️  mutex queue {group!r}: {job_id} is no longer registered, no alert")
+            write_run_json(run_dir, status=RunStatus.FAILED, exit_code=-1, spawn_error=str(exc))
+        else:
+            _record_spawn_failure(job, run_dir, {}, trigger, exc, "spawn_error")
         return None
     logger.info(
         f"🪢 mutex queue {group!r}: spawned next run {job_id}/{run_id} "

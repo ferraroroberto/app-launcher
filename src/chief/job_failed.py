@@ -17,6 +17,10 @@ An event is published only when all four hold, checked cheapest first:
 * the run's outcome is a failure or an unconfirmed delivery (the caller has
   already dropped a deferred exit code).
 
+A run that failed before it started (:mod:`src.jobs.pre_start`) publishes its
+reason class as the ``outcome`` with a null ``exit_code``, once per failure
+streak.
+
 Best-effort like the other channels: every failure is logged and swallowed.
 
 Published or skipped, each decision is one line in ``webapp/chief-doorbell.log``
@@ -166,10 +170,15 @@ def publish_job_failed(
     *,
     exit_code: Optional[int],
     outcome: str,
+    already_told: bool = False,
 ) -> Optional[Path]:
-    """Publish one job-failed event if every precondition holds, else ``None``."""
+    """Publish one job-failed event if every precondition holds, else ``None``.
+
+    ``already_told`` is a repeat within a pre-start failure streak: logged as a
+    skip, never published.
+    """
     try:
-        reason = skip_reason(cfg, KIND)
+        reason = f"{outcome}, already told in this streak" if already_told else skip_reason(cfg, KIND)
         if reason:
             logger.info(f"ℹ️ job-failed event for {job.id} run {run_dir.name} skipped: {reason}")
             return None

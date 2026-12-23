@@ -29,6 +29,7 @@ from fastapi import HTTPException
 
 from app.webapp.route_pools import JOB_SPAWNS, JOBS_FILES, run_on
 from src import jobs as jobs_mod
+from src.jobs import pre_start
 from src.jobs.argv import ArgvRejected
 from src.jobs.config import Job, JobsConfig
 from src.jobs.run_status import RunStatus
@@ -123,7 +124,9 @@ async def _dry_run_execute(job: Job, raw_params: Dict[str, Any]) -> Dict[str, An
             exit_code=-1,
             status=RunStatus.FAILED,
             refused=refused,
+            **{pre_start.FIELD: pre_start.classify(job, exc)},
         )
+        await run_on(JOB_SPAWNS, pre_start.alert, job, run_dir)
         # A refused argv is a rejected request, not a server
         # fault — only a genuine spawn failure (OSError) is a 500.
         if refused:

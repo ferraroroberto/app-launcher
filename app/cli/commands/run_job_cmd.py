@@ -66,6 +66,8 @@ from src.jobs import (
 )
 from src.jobs.argv import compose_argv
 from src.jobs.config import Job, get_by_id, load_jobs
+from src.jobs.pre_start import FIELD as PRE_START_FIELD
+from src.jobs.pre_start import PreStart, classify
 from src.jobs.release import adopt_handed_off_run, session_fields
 from src.jobs.run_status import RunStatus, finished_status
 from src.jobs.secrets import resolve_env_overlay
@@ -75,6 +77,7 @@ from src.subprocess_flags import NO_WINDOW
 from src.webapp_config import load_webapp_config
 
 from .base import BaseCommand
+from .run_job_child_env import child_env
 from .run_job_supervision import (
     ResourceSampler,
     RunWatchdog,
@@ -83,15 +86,6 @@ from .run_job_supervision import (
 )
 
 logger = logging.getLogger(__name__)
-
-# What a launcher-hosted session's process is stamped with
-# (src.session_hosting.child_env.agent_child_env). Only that spawn path may
-# set them; a Job child never carries them.
-_SESSION_IDENTITY_VARS = ("APP_LAUNCHER_SESSION_ID", "APP_LAUNCHER_AGENT")
-# The run a Job child belongs to, so it can address that run's outbox
-# (POST /api/jobs/{job_id}/runs/{run_id}/outbox).
-JOB_ID_ENV = "APP_LAUNCHER_JOB_ID"
-JOB_RUN_ID_ENV = "APP_LAUNCHER_JOB_RUN_ID"
 
 
 def build_invocation(
@@ -302,14 +296,15 @@ def _record_failed_run(
     args: argparse.Namespace,
     run_dir: Path,
     note: str,
+    reason: PreStart,
 ) -> None:
-    """Finalise ``run_dir`` as a visible ``failed`` record, then prune and
-    invalidate the stats cache.
+    """Finalise ``run_dir`` as a visible ``failed`` record, prune, invalidate
+    the stats cache, and alert.
 
     The shared bookkeeping of every pre-spawn failure path: the run
     directory already exists, so leaving it empty would silently strand a
-    directory on each fire of a misconfigured job. ``note`` is the only
-    thing that differs between callers.
+    directory on each fire of a misconfigured job. ``note`` is the detail for
+    the run history, ``reason`` the class the alert carries.
     """
     stamped = datetime.now().isoformat(timespec="seconds")
     write_run_json(
@@ -323,11 +318,22 @@ def _record_failed_run(
             status=RunStatus.FAILED,
             exit_code=-1,
             note=note,
+            **{PRE_START_FIELD: reason},
             **session_fields(job, args.trigger, run_dir.name),
         ),
     )
     prune_runs(job.id, keep=MAX_RUNS_PER_JOB)
     invalidate_stats_cache(job.id)
+    _alert_failure(job, run_dir, status=RunStatus.FAILED, exit_code=-1)
+
+
+def _run_dir_for(job: Job, args: argparse.Namespace) -> Path:
+    """The pre-created run dir this fire was given, or a fresh one."""
+    if not args.run_id:
+        return new_run_dir(job.id, new_run_id())
+    run_dir = runs_dir(job.id) / args.run_id
+    runtime_files.make_dirs(run_dir)
+    return run_dir
 
 
 def _build_invocation_or_record_failure(
@@ -348,7 +354,7 @@ def _build_invocation_or_record_failure(
         return build_invocation(job, values, run_dir)
     except (OSError, ValueError) as exc:
         logger.error(f"❌ cannot run job {job.id}: {exc}")
-        _record_failed_run(job, args, run_dir, f"invocation error: {exc}")
+        _record_failed_run(job, args, run_dir, f"invocation error: {exc}", classify(job, exc))
         return None
 
 
@@ -372,7 +378,7 @@ def _resolve_job_env_or_record_failure(
         return resolve_env_overlay(job.env, cfg.secrets)
     except ValueError as exc:
         logger.error(f"❌ cannot run job {job.id}: {exc}")
-        _record_failed_run(job, args, run_dir, str(exc))
+        _record_failed_run(job, args, run_dir, str(exc), PreStart.ENV_MISSING)
         return None
 
 
@@ -405,6 +411,19 @@ def _tell_chief_run_is_silent(job: Job, run_dir: Path, quiet_seconds: int, bound
     )
 
 
+def _record_spawn_error(
+    job: Job, run_dir: Path, output_log: Path, exc: Exception, *, started: bool,
+) -> None:
+    """Leave the error in the run's log, and its reason class when no child started."""
+    if not started:
+        write_run_json(run_dir, **{PRE_START_FIELD: classify(job, exc)})
+    try:
+        with runtime_files.open_for_write(output_log, "ab") as fh:
+            fh.write(f"[run-job spawn error] {exc}\n".encode("utf-8"))
+    except OSError:
+        pass
+
+
 def _spawn_and_wait(
     job: Job,
     argv: List[str],
@@ -428,6 +447,7 @@ def _spawn_and_wait(
     # Resolved here, on the main thread: the watchdog thread must never
     # read run history or config itself.
     max_runtime_seconds, no_output_seconds = resolve_watchdog_limits(job)
+    proc: Optional[subprocess.Popen] = None
     try:
         with runtime_files.open_for_write(output_log, "wb") as fh:
             # A ``visible`` job streams the child's combined output to
@@ -485,15 +505,12 @@ def _spawn_and_wait(
                 tee_pipe_to_file_and_console(proc.stdout, fh)
             exit_code = proc.wait()
         status = finished_status(exit_code)
-    except OSError as exc:
+    except (OSError, ValueError) as exc:
+        # Popen raises ValueError for an argv or env value it cannot pass on.
         logger.error(f"❌ run-job {job.id} spawn failed: {exc}")
         exit_code = -1
         status = RunStatus.FAILED
-        try:
-            with runtime_files.open_for_write(output_log, "ab") as fh:
-                fh.write(f"[run-job spawn error] {exc}\n".encode("utf-8"))
-        except OSError:
-            pass
+        _record_spawn_error(job, run_dir, output_log, exc, started=proc is not None)
     finally:
         if sampler is not None:
             sampler.stop()
@@ -550,20 +567,24 @@ def _finalize_run(
     write_run_json(run_dir, **fields)
     prune_runs(job.id, keep=MAX_RUNS_PER_JOB)
     invalidate_stats_cache(job.id)
+    watchdog_note = watchdog.note if watchdog is not None and watchdog.fired else None
+    _alert_failure(job, run_dir, status=status, exit_code=exit_code, watchdog_note=watchdog_note)
 
-    # Failure notification — load the live webapp config so a user
-    # change between spawn and finalisation takes effect on the next
-    # run without needing a webapp restart.
+
+def _alert_failure(
+    job: Job, run_dir: Path, *, status: str, exit_code: int, watchdog_note: Optional[str] = None,
+) -> None:
+    """Fire the failure alerts, on the live webapp config so a change made
+    while the run was going applies without a restart."""
     try:
         cfg = load_webapp_config()
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"⚠️  notify: could not load webapp config: {exc}")
-    else:
-        watchdog_note = watchdog.note if watchdog is not None and watchdog.fired else None
-        notify_failure(
-            cfg, job, run_dir,
-            status=status, exit_code=exit_code, watchdog_note=watchdog_note,
-        )
+        return
+    notify_failure(
+        cfg, job, run_dir,
+        status=status, exit_code=exit_code, watchdog_note=watchdog_note,
+    )
 
 
 def _dispatch_chain(job: Job, status: str) -> None:
@@ -743,6 +764,9 @@ class RunJobCommand(BaseCommand):
         # every caller to fake the new field.
         values, params_error = _parse_run_params(job, getattr(args, "params", None))
         if params_error is not None:
+            _record_failed_run(
+                job, args, _run_dir_for(job, args), "invalid --params payload", PreStart.BAD_COMMAND
+            )
             return params_error
 
         skip_exit_code = _finalize_cooldown_skip(job, args)
@@ -762,11 +786,7 @@ class RunJobCommand(BaseCommand):
         # happen before build_invocation: the inline-shell kind
         # writes its temp script into run_dir so it's preserved alongside
         # run.json / output.log.
-        if args.run_id:
-            run_dir = runs_dir(job.id) / args.run_id
-            runtime_files.make_dirs(run_dir)
-        else:
-            run_dir = new_run_dir(job.id, new_run_id())
+        run_dir = _run_dir_for(job, args)
 
         invocation = _build_invocation_or_record_failure(job, args, values, run_dir)
         if invocation is None:
@@ -782,7 +802,7 @@ class RunJobCommand(BaseCommand):
 
         dry_run = bool(getattr(args, "dry_run", False))
         _write_running_record(job, args, run_dir, values, dry_run)
-        env = _child_env(job.id, job_env, extra_env, run_dir, dry_run)
+        env = child_env(job.id, job_env, extra_env, run_dir, dry_run)
         spawn_started = time.monotonic()
         exit_code, status, sampler, watchdog = _spawn_and_wait(
             job, argv, cwd, env, run_dir
@@ -851,28 +871,3 @@ def _write_running_record(
             f"Exclusive group {admitted.get('mutex_group')!r} was busy with "
             f"{admitted['mutex_blocked_by']}"
         )
-
-
-def _child_env(
-    job_id: str, job_env: Dict[str, str], extra_env: Dict[str, str], run_dir: Path, dry_run: bool,
-) -> Dict[str, str]:
-    """The child's environment: ours, the job overlay, then the invocation's,
-    with a hosted session's identity removed and the run's own stamped."""
-    env = os.environ.copy()
-    # Job env overlay first, then the invocation's own extra_env (typed
-    # params + kind env) so a per-run param can override a static value.
-    env.update(job_env)
-    env.update(extra_env)
-    # The webapp may itself have been started from inside a hosted session;
-    # a Job addressing that session's outbox would drop its files into an
-    # unrelated chat. A Job sends through its own run's outbox instead.
-    for key in _SESSION_IDENTITY_VARS:
-        env.pop(key, None)
-    env[JOB_ID_ENV] = job_id
-    env[JOB_RUN_ID_ENV] = run_dir.name
-    artifact_dir = run_dir / "artifacts"
-    runtime_files.make_dirs(artifact_dir)
-    env["JOB_ARTIFACT_DIR"] = str(artifact_dir.resolve())
-    if dry_run:
-        env["JOB_DRY_RUN"] = "1"
-    return env
