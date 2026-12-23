@@ -18,6 +18,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock as fake_clock
 from tests.e2e._audio_mock import RECORDER_BASE_JS
+from tests.e2e.fixtures.dictation import force_mic_on
 from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, flush_requests, wait_until
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
@@ -57,9 +58,7 @@ def _open_composer(page: Page, base_url: str, sid: str, hold_gum: bool = False) 
         timeout=OVERLAY_OPEN_MS,
     )
     page.evaluate("document.getElementById('terminalComposeBar').hidden = false")
-    page.evaluate(
-        "document.querySelector('#terminalComposeBar .composer-mic').disabled = false"
-    )
+    force_mic_on(page)
     expect(page.locator("#terminalComposeBar")).to_be_visible()
 
 

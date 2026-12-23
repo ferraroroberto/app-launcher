@@ -172,6 +172,7 @@ export const state = {
   // while Chat is showing. Owned by session-overlay.js.
   sessionView: null,
   status: null,     // /api/status payload (incl. terminal reachability)
+  statusAt: 0,      // when `status` was last read (ms), 0 before the first read
   // True only when this page was opened as the launcher-spawned PC mirror
   // window — i.e. via the ?terminal=<sid> deep-link (set at boot). A human's own desktop
   // browser over loopback is NOT a mirror, so

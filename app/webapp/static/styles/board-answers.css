@@ -45,6 +45,7 @@ a.chief-answer-ref::before {
 .chief-answers-also > span { font-weight: 600; }
 /* The composer mount sits on the sheet's own surface, as the Board drawer's
    does: no docked bar padding, hairline or card fill. */
+.plan-refine-text .compose-bar,
 .chief-answers-also .compose-bar {
   padding: 0;
   border-top: 0;

@@ -29,6 +29,7 @@ import { jsonApi, logPollFailure, toast, apiFailToast } from './api.js';
 import { confirmDialog } from './confirm-dialog.js';
 import { el, sheetRow } from './dom-utils.js';
 import { pctText } from './shared/format.js';
+import { readStatus } from './shared/voice-gate.js';
 import { appendMachineRows } from './machine-health.js';
 import { copyText } from './apps/apps-listeners.js';
 import { launcherAnswered, launcherFailed, wireLauncherLight } from './health/launcher-light.js';
@@ -211,7 +212,7 @@ function ipRowUpdated() {
 // reload; a failed read keeps the last value.
 async function refreshIp() {
   try {
-    state.status = await jsonApi('/api/status');
+    await readStatus();
   } catch (exc) {
     logPollFailure('private ip refresh failed', exc);
     return;

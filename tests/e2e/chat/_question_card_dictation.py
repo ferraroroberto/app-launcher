@@ -49,10 +49,6 @@ def check_each_question_dictates_into_its_own_field(page: Page, base_url: str) -
     )
     tr = _boot(page, base_url)
     _open_chat(page)
-    # The card reads dictation availability when it renders: wait for the
-    # status that turns it on (a sync predicate, as the Board test explains).
-    page.evaluate("async () => { window.__e2eVoice = await import('/static/voice.js'); }")
-    page.wait_for_function("() => window.__e2eVoice.voiceDictationAvailable()", timeout=15_000)
 
     tr.append(dict(_question("toolu_two", 300), questions=_TWO))
     _tick(page, tr)

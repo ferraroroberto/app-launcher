@@ -35,6 +35,7 @@ import { REMOTE_MIC_HINT, inRemoteDesktopSession } from './voice-remote.js';
 import { watchForPause } from './voice-autostop.js';
 import { abandonPcm, closeQuietly, openPcmContext, startPcmCapture } from './shared/voice-pcm.js';
 import { uploadForm } from './shared/voice-upload.js';
+import { MIC_TITLE, paintMic, refuseTake } from './shared/voice-gate.js';
 import { createRecorder } from './_vendored/recorder/recorder.js';
 
 // A chunk upload that fails (network error or non-2xx) is retried this many
@@ -42,15 +43,6 @@ import { createRecorder } from './_vendored/recorder/recorder.js';
 // as lost. Chunks stay in order: the drain waits on each one.
 const _CHUNK_ATTEMPTS = 3;
 const _CHUNK_RETRY_MS = 500;
-
-// The mic-button availability gate shared by every dictation mount point
-// (compose bar, Board dispatch bar, Board drawer reply): the
-// voice-transcriber must be configured server-side and the browser must
-// support MediaRecorder.
-export function voiceDictationAvailable() {
-  return !!(state.status && state.status.voice_dictation) &&
-    !!window.MediaRecorder;
-}
 
 // Only one mic can own the microphone at a time — starting a second
 // instance while another records is refused, not silently hijacked.
@@ -217,7 +209,9 @@ function setRecordingUI(d, on) {
   button.classList.toggle('recording', on);
   button.setAttribute('aria-pressed', on ? 'true' : 'false');
   button.innerHTML = on ? icon('square') : icon('mic');
-  button.title = on ? 'Stop recording' : 'Dictate (voice to text)';
+  button.title = on ? 'Stop recording' : MIC_TITLE;
+  // Dictation may have gone off since the button was last drawn.
+  if ('micGate' in button.dataset) paintMic(button);
 }
 
 // A take put text in the textarea: one feature use, and the owner's hook.
@@ -776,6 +770,8 @@ function toggleDictation(d) {
     stopRecording(d);
   } else if (d.stopping) {
     console.info('[dictation] tap ignored: the take is still stopping');
+  } else if (refuseTake(d.button)) {
+    console.info('[dictation] tap refused: dictation is unavailable');
   } else {
     console.info('[dictation] tap: start recording');
     startRecording(d);

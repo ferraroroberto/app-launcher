@@ -174,7 +174,7 @@ function build(card, g, now) {
   actions.appendChild(gateButton('button-tint board-plan-gate-refine', 'Refine…', {
     track: 'board.plan-gate-refine', enabled: ready && !!opts.feedback,
     onClick: function () {
-      openPlanRefineSheet(titles.get(card.session_id) || 'this lane', function (text) {
+      openPlanRefineSheet(titles.get(card.session_id) || 'this lane', card.session_id, function (text) {
         send(card, opts.feedback, text, 'refine');
       });
     },

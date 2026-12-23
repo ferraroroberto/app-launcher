@@ -33,6 +33,7 @@ from tests.e2e.compose.test_compose_bar import (
     _show_composer,
 )
 from tests.e2e.compose.test_voice_dictation import _MEDIA_MOCK
+from tests.e2e.fixtures.dictation import force_mic_on
 from tests.e2e.fixtures.ui import HeldUploads, open_settings_sheet
 from tests.e2e.fixtures.waits import stable_eval, wait_until
 from tests.e2e.settings.test_screen_time import (
@@ -210,7 +211,7 @@ def test_the_composer_records_each_success_once_and_only_its_id(
         body=json.dumps({"transcript": "e2e-stub dictated words", "language": "en"})))
     _open_terminal(page, base_url, launched_pty_session)
     _show_composer(page)
-    page.evaluate(f"document.querySelector('{COMPOSER} .composer-mic').disabled = false")
+    force_mic_on(page, COMPOSER)
 
     # A picked file that is refused before upload, or still in flight, is no use.
     page.locator(ATTACH_INPUT).set_input_files(files=[

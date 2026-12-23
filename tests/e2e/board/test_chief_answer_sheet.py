@@ -86,8 +86,16 @@ def _assert_answer_sheet_questions(dialog, blocks):
         "href", "https://github.com/octo/app-launcher/issues/1131")
 
     expect(dialog.locator(".tr-ask-input")).to_have_count(3)  # Other on every item
-    # Dictation is off here (voice-transcriber unconfigured): no Other mic (#1450).
-    expect(dialog.locator(".tr-ask-mic")).to_have_count(0)
+    # Text, mic, paperclip on every field, as Anything else has. Dictation is off here
+    # (voice-transcriber unconfigured): each mic is greyed with the one reason, never left out.
+    for i in range(3):
+        kinds = blocks.nth(i).locator(".tr-ask-other > *").evaluate_all(
+            "els => els.slice(0, 3).map(e => ['tr-ask-input', 'tr-ask-mic', 'tr-ask-attach'].find(c => e.classList.contains(c)))")
+        assert kinds == ["tr-ask-input", "tr-ask-mic", "tr-ask-attach"], kinds
+    mics = dialog.locator(".tr-ask-mic, .composer-mic")
+    expect(mics).to_have_count(4)
+    reasons = set(mics.evaluate_all("els => els.map(e => e.getAttribute('aria-disabled') + ' ' + e.title)"))
+    assert len(reasons) == 1 and reasons.pop().startswith(("true Dictation unavailable", "true This browser")), "every mic says why it is off"
     expect(third.locator(".tr-ask-input")).to_have_attribute("placeholder", "Your answer")
     # Anything else is the shared composer Chat and Terminal mount: its mic
     # and image controls, but not its Send (Done is the one send) or keys.
@@ -416,7 +424,6 @@ def test_answer_sheet_busy_image_tap_cancels_the_upload(
     expect(also.locator(".composer-input")).to_have_value(_CHIEF_UPLOAD)
 
 
-@pytest.mark.unbundled
 @pytest.mark.iphone
 def test_answer_sheet_other_fields_dictate_into_the_draft(
     authed_page: Page, base_url: str, tmp_path
@@ -428,7 +435,8 @@ def test_answer_sheet_other_fields_dictate_into_the_draft(
     "Other: ..." exactly like typed text. Tapping an option still clears Other."""
     authed_page.add_init_script(_RECORDER_MOCK)
 
-    _route_voice(authed_page, True)
+    failing = [True]
+    _route_voice(authed_page, True, failing)
     authed_page.route(
         re.compile(r".*/api/transcribe/sessions$"),
         lambda route: route.fulfill(status=503, body="nope"),
@@ -444,14 +452,11 @@ def test_answer_sheet_other_fields_dictate_into_the_draft(
     _route_plan_from(authed_page, {"plan": _plan_with(tmp_path, _QUESTIONS)})
     _mock_ensure(authed_page, {})
     posts = _capture_chief_input(authed_page)
-    _open_board(authed_page, base_url)
-    # The sheet reads dictation availability when it opens: wait for the
-    # status that turns it on to have landed. The predicate must be sync:
-    # wait_for_function passes on an async one's Promise at once, which let
-    # the sheet open before the status under load (0 mics).
-    authed_page.evaluate("async () => { window.__e2eVoice = await import('/static/voice.js'); }")
-    authed_page.wait_for_function(
-        "() => window.__e2eVoice.voiceDictationAvailable()", timeout=15_000)
+    with authed_page.expect_response(re.compile(r".*/api/status$")):
+        _open_board(authed_page, base_url)
+    # The page's one boot read of the status failed: opening the sheet reads it
+    # again, so its mics come back without a reload.
+    failing.clear()
 
     authed_page.locator("#boardChiefPlan .board-plan-answer").click()
     dialog = authed_page.locator("#chiefAnswersDialog")
@@ -460,6 +465,7 @@ def test_answer_sheet_other_fields_dictate_into_the_draft(
     expect(blocks).to_have_count(3)
     mics = dialog.locator(".tr-ask-mic")
     expect(mics).to_have_count(3)  # one beside every Other field
+    expect(mics.nth(0)).to_be_enabled()
 
     for i in range(3):
         box = stable_read(mics.nth(i).bounding_box)

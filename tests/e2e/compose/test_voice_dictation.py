@@ -28,6 +28,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e._audio_mock import RECORDER_BASE_JS
+from tests.e2e.fixtures.dictation import force_mic_on
 from tests.e2e.fixtures.ui import open_session_row
 from tests.e2e.fixtures.waits import BUILD_READOUT_MS, OVERLAY_OPEN_MS
 
@@ -206,9 +207,7 @@ def _open_compose_with_record(page: Page) -> None:
     """Un-hide the composer (mirror trick), then enable the mic button."""
     page.evaluate("document.getElementById('terminalComposeBar').hidden = false")
     expect(page.locator("#terminalComposeBar")).to_be_visible()
-    page.evaluate(
-        "document.querySelector('#terminalComposeBar .composer-mic').disabled = false"
-    )
+    force_mic_on(page)
 
 
 def test_streamed_partials_then_final(
@@ -582,9 +581,7 @@ def test_leaving_terminal_mid_recording_releases_mic(
     # and the button would never gain the recording class.
     authed_page.evaluate("document.getElementById('terminalOverlay').hidden = false")
     authed_page.evaluate("document.getElementById('terminalComposeBar').hidden = false")
-    authed_page.evaluate(
-        "document.querySelector('#terminalComposeBar .composer-mic').disabled = false"
-    )
+    force_mic_on(authed_page)
     record.click()
     expect(record).to_have_class(re.compile(r"\brecording\b"), timeout=5_000)
 

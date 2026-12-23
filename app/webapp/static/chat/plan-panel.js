@@ -18,7 +18,8 @@ import {
   scheduleLive,
   view,
 } from './session-transcript.js';
-import { currentDecisionId, isPlan, syncDecisionCards } from './transcript-decisions.js';
+import { chatFieldFiles, currentDecisionId, isPlan, syncDecisionCards } from './transcript-decisions.js';
+import { dictationMics, otherRow } from '../board/answer-item.js';
 import { truncControl } from './transcript-render.js';
 import { linkify, meta, pre } from './transcript-text.js';
 
@@ -40,6 +41,20 @@ import { linkify, meta, pre } from './transcript-text.js';
 // shows the same picker. Past it the keys evidently didn't take, and the
 // panel offers the options again (the server re-checks every tap anyway).
 const PICKER_SENT_HOLD_MS = 10000;
+
+// The longest feedback the route takes (src/ask_user_question.py FREE_TEXT_MAX).
+const FEEDBACK_MAX = 500;
+
+// The feedback field's mic and paperclip. They end when the panel is rebuilt,
+// locked by a send or cleared, so no take or upload outlives the field.
+const feedbackMics = dictationMics();
+let feedbackFiles = null;
+
+function endFeedbackInputs() {
+  feedbackMics.dispose();
+  if (feedbackFiles) feedbackFiles.cancel();
+  feedbackFiles = null;
+}
 
 export function pickerAllowed(s) {
   return !!s && String(s.agent || 'claude').toLowerCase() === 'claude' && s.kind !== 'remote';
@@ -87,6 +102,7 @@ function applyPicker(p) {
   view.pickerSig = sig;
   view.pickerSent = null;
   const stick = atBottom();
+  endFeedbackInputs();
   box.innerHTML = '';
   box.hidden = !p;
   if (p) box.appendChild(renderPicker(p));
@@ -95,6 +111,7 @@ function applyPicker(p) {
 }
 
 export function clearPicker() {
+  endFeedbackInputs();
   const box = els.transcriptPlanLive;
   if (box) {
     box.innerHTML = '';
@@ -170,26 +187,42 @@ function renderPickerFeedback(p, o) {
   row.appendChild(num);
   row.appendChild(label);
   sec.appendChild(row);
-  const other = document.createElement('div');
-  other.className = 'tr-ask-other';
-  const input = document.createElement('input');
-  input.type = 'text';
-  input.className = 'tr-ask-input';
-  input.placeholder = 'What should change?';
-  input.setAttribute('aria-label', o.label);
-  input.maxLength = 500;
-  input.disabled = !p.answerable;
   const send = document.createElement('button');
   send.dataset.track = 'chat.plan-send-back';
   send.type = 'button';
   send.className = 'button-tint tr-ask-send';
   send.textContent = 'Send back';
   send.disabled = true;
-  const go = function () {
-    const t = input.value.trim();
-    if (t && p.answerable) sendPlanAnswer(o, t);
+  // The Board answer sheet's Other row: text, mic, paperclip, then Send back.
+  const files = chatFieldFiles('the plan feedback');
+  feedbackFiles = files;
+  const sendable = function (text) {
+    return p.answerable && !!text.trim() && text.trim().length <= FEEDBACK_MAX;
   };
-  input.addEventListener('input', function () { send.disabled = !input.value.trim() || !p.answerable; });
+  const other = otherRow({
+    value: '',
+    placeholder: 'What should change?',
+    ariaLabel: o.label,
+    mic: feedbackMics.mic,
+    files: files,
+    trailing: send,
+    maxLength: FEEDBACK_MAX,
+    onInput: function (field) { send.disabled = !sendable(field.value); },
+  });
+  const input = other.input;
+  if (!p.answerable) other.row.querySelectorAll('button, input').forEach(function (n) { n.disabled = true; });
+  const go = function () {
+    if (!sendable(input.value)) return;
+    if (feedbackMics.isBusy()) {
+      toast('Still transcribing — wait for the transcript, then send', 'error', { icon: 'mic' });
+      return;
+    }
+    if (files.busy()) {
+      toast('Still uploading — wait for the files, then send', 'error', { icon: 'paperclip' });
+      return;
+    }
+    sendPlanAnswer(o, input.value.trim());
+  };
   input.addEventListener('keydown', function (ev) {
     if (ev.key === 'Enter' && input.value.trim()) {
       ev.preventDefault();
@@ -197,15 +230,16 @@ function renderPickerFeedback(p, o) {
     }
   });
   send.addEventListener('click', go);
-  other.appendChild(input);
-  other.appendChild(send);
-  sec.appendChild(other);
+  sec.appendChild(other.row);
+  sec.appendChild(other.count);
+  sec.appendChild(files.extra);
   return sec;
 }
 
 function lockPicker(text) {
   const box = els.transcriptPlanLive;
   if (!box) return;
+  endFeedbackInputs();
   box.querySelectorAll('button, input').forEach(function (el) { el.disabled = true; });
   const status = box.querySelector('.tr-ask-status');
   if (status) status.textContent = text;

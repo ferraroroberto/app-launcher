@@ -32,6 +32,7 @@ from tests.e2e.compose.test_compose_bar import (
     _show_composer,
 )
 from tests.e2e.compose.test_voice_dictation import _MEDIA_MOCK
+from tests.e2e.fixtures.dictation import force_mic_on
 from tests.e2e.fixtures.ui import HeldUploads
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
@@ -204,7 +205,7 @@ def test_a_tap_on_the_busy_button_cancels_and_a_fresh_pick_works(
     # A fresh pick, same page: it uploads and its path lands.
     _reset_message(authed_page)
     mic = authed_page.locator(f"{COMPOSER} .composer-mic")
-    mic.evaluate("b => { b.disabled = false; }")
+    force_mic_on(authed_page, COMPOSER)
     authed_page.locator(ATTACH_INPUT).set_input_files(files=[_png("e2e-stub-c.png")])
     held.wait_for(2)
     held.ok(1, _path("e2e-stub-c.png"))

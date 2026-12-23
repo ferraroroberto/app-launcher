@@ -90,11 +90,11 @@ import { apiFailToast, jsonApi, sessionRoute, toast } from '../api.js';
 import { detachedSendRefused } from '../sessions.js';
 import { mountComposer } from '../composer.js';
 import { stopReading } from '../terminal/terminal-readaloud.js';
-import { voiceDictationAvailable } from '../voice.js';
+import { recheckDictation } from '../shared/voice-gate.js';
 import { mountScrollerPill, scrollerIsAway } from '../latest-pill.js';
 import { closeResumeCard, wireResumeCard } from './chat-resume.js';
 import { wirePullGestures } from './chat-pull.js';
-import { CHAT_ANSWERING, disposeQuestionMics, syncDecisionCards } from './transcript-decisions.js';
+import { CHAT_ANSWERING, disposeQuestionInputs, syncDecisionCards } from './transcript-decisions.js';
 import { clearPicker, pollPicker } from './plan-panel.js';
 import {
   TRANSCRIPT_AGENTS, appendEntries, isAgentTurn, isTurn, openLinksOnThePc, syncTurnHead,
@@ -852,10 +852,9 @@ function bindComposer(s) {
   } else {
     chatComposer.setSendable(true);
   }
-  chatComposer.setAvailability({
-    dictate: voiceDictationAvailable(),
-    ocr: !!(state.status && state.status.screenshot_ocr),
-  });
+  chatComposer.setAvailability({ ocr: !!(state.status && state.status.screenshot_ocr) });
+  chatComposer.syncMic();
+  recheckDictation();
 }
 
 export function closeChatComposerPopovers() {
@@ -923,7 +922,7 @@ export function closeChatPane() {
   renderStripLine();
   if (!els.chatPane) return;
   els.transcriptList.innerHTML = '';
-  disposeQuestionMics();
+  disposeQuestionInputs();
   clearPicker();
   closeResumeCard();
   els.chatNote.hidden = true;

@@ -22,7 +22,7 @@ import { openTerminal } from '../terminal.js';
 import { chatAvailable, modeReason, openSessionOverlay, terminalAvailable } from '../session-overlay.js';
 import { mountComposer } from '../composer.js';
 import { uploadSessionFile } from '../terminal/terminal-compose.js';
-import { voiceDictationAvailable } from '../voice.js';
+import { recheckDictation } from '../shared/voice-gate.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { terminalJsonApi } from '../webauthn.js';
 import { CHIEF_KILL_CONFIRM, channelKillConfirm, isChannelSession } from '../shared/session-kinds.js';
@@ -86,10 +86,7 @@ function overlaySession(card) {
 }
 
 function composerAvailability() {
-  return {
-    dictate: voiceDictationAvailable(),
-    ocr: !!(state.status && state.status.screenshot_ocr),
-  };
+  return { ocr: !!(state.status && state.status.screenshot_ocr) };
 }
 
 function buildDrawerComposer(card) {
@@ -111,6 +108,7 @@ function buildDrawerComposer(card) {
     drawerComposer.setSendable(false, 'No console input for this agent: sending is off');
   }
   drawerComposer.setAvailability(composerAvailability());
+  recheckDictation();
   return host;
 }
 
@@ -486,6 +484,7 @@ export function syncDrawerLifecycle(openItem) {
     // A kept drawer's composer outlives the render that built it, so its
     // mic / OCR availability follows an /api/status that lands after it.
     drawerComposer.setAvailability(composerAvailability());
+    drawerComposer.syncMic();
   }
 }
 

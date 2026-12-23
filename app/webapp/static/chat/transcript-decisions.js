@@ -23,6 +23,8 @@ import { terminalJsonApi } from '../webauthn.js';
 import { icon } from '../_vendored/icons/icons.js';
 import { askOption } from './ask-option.js';
 import { dictationMics, otherRow } from '../board/answer-item.js';
+import { mountFieldFiles } from '../board/answer-files.js';
+import { uploadSessionFile } from '../terminal/terminal-compose.js';
 import { SENT_REFRESH_MS, scheduleLive, view } from './session-transcript.js';
 import { truncControl } from './transcript-render.js';
 import { tagKey, toolOutcomeNote } from './transcript-steps.js';
@@ -49,24 +51,44 @@ const ASK_NOT_WAITING = 'This question is no longer waiting for an answer';
 // src/session_view/copilot_ask.py FREE_TEXT_MAX, pinned equal).
 const FREE_TEXT_MAX = 500;
 
-// Each card's mics (board/answer-item.js dictationMics), by card: the Board
-// answer sheet's mic, one per question. A live-refresh rebuild or a closed
-// pane drops the card, and its mics go with it, so no recording outlives the
-// field it types into.
-const mics = new Map();
+// Each card's mics (board/answer-item.js dictationMics) and paperclips, by
+// card: the Board answer sheet's, one of each per question. A live-refresh
+// rebuild or a closed pane drops the card, and they go with it, so no
+// recording or upload outlives the field it types into.
+const inputs = new Map();
 
-function cardMics(li) {
-  if (!mics.has(li)) mics.set(li, dictationMics());
-  return mics.get(li);
+function cardInputs(li) {
+  if (!inputs.has(li)) inputs.set(li, { mics: dictationMics(), files: [] });
+  return inputs.get(li);
 }
 
-// Dispose the mics of every card no longer on the page: all of them once the
-// pane has closed.
-export function disposeQuestionMics() {
-  mics.forEach(function (set, li) {
+function cancelUploads(set) {
+  set.files.forEach(function (f) { f.cancel(); });
+}
+
+// End the mics and uploads of every card no longer on the page: all of them
+// once the pane has closed.
+export function disposeQuestionInputs() {
+  inputs.forEach(function (set, li) {
     if (li.isConnected) return;
-    set.dispose();
-    mics.delete(li);
+    set.mics.dispose();
+    cancelUploads(set);
+    inputs.delete(li);
+  });
+}
+
+// A chat answer field's paperclip. The agent's own picker takes only text, so
+// a file goes in as its path, stored on the open session.
+export function chatFieldFiles(label) {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'icon-button tr-ask-attach';
+  button.dataset.track = 'chat.ask-attach';
+  const sid = view && view.session.session_id;
+  return mountFieldFiles({
+    button: button,
+    label: label,
+    upload: function (file, signal) { return uploadSessionFile(sid, file, signal); },
   });
 }
 
@@ -203,6 +225,42 @@ export function renderQuestion(e, toolErrors, answering) {
   return li;
 }
 
+// The answer row's own buttons, after its paperclip: Send on a lone
+// single-choice question, Skip where the picker has one.
+function addRowButtons(li, qi, row, simple, canSkip) {
+  const other = row.row;
+  const input = row.input;
+  if (simple) {
+    const send = document.createElement('button');
+    send.dataset.track = 'chat.ask-send';
+    send.type = 'button';
+    send.className = 'button-tint tr-ask-send';
+    send.textContent = 'Send';
+    send.disabled = true;
+    send.addEventListener('click', function () {
+      const t = input.value.trim();
+      if (t && fits(t)) submitAnswer(li, [{ text: t }]);
+    });
+    input.addEventListener('keydown', function (ev) {
+      const t = input.value.trim();
+      if (ev.key === 'Enter' && t) {
+        ev.preventDefault();
+        if (fits(t)) submitAnswer(li, [{ text: t }]);
+      }
+    });
+    other.appendChild(send);
+  }
+  if (canSkip) {
+    const skip = document.createElement('button');
+    skip.dataset.track = 'chat.ask-skip';
+    skip.type = 'button';
+    skip.className = 'button-tint tr-ask-skip';
+    skip.textContent = 'Skip';
+    skip.addEventListener('click', function () { onSkipTap(li, qi); });
+    other.appendChild(skip);
+  }
+}
+
 // One question's section of the card: its header chip, text, options and
 // the typed-answer row.
 function questionSection(li, q, qi, simple, canSkip) {
@@ -241,13 +299,17 @@ function questionSection(li, q, qi, simple, canSkip) {
   });
   sec.appendChild(list);
   // "Type something": on a multi-select it joins the ticked options
-  // (keystrokes in src/ask_user_question.py). The row and its mic are the
-  // Board answer sheet's, one mic per question, each typing into its own field.
+  // (keystrokes in src/ask_user_question.py). The row is the Board answer
+  // sheet's, one mic and paperclip per question, each writing its own field.
+  const set = cardInputs(li);
+  const files = chatFieldFiles(q.question || 'the question');
+  set.files.push(files);
   const row = otherRow({
     value: '',
     placeholder: 'Or type an answer',
     ariaLabel: 'Type an answer to: ' + (q.question || 'the question'),
-    mic: cardMics(li).hook(),
+    mic: set.mics.mic,
+    files: files,
     maxLength: FREE_TEXT_MAX,
     onInput: function (field) { onTextInput(li, qi, field.value); },
   });
@@ -255,37 +317,11 @@ function questionSection(li, q, qi, simple, canSkip) {
   const input = row.input;
   input._trRecount = row.recount;
   other.hidden = true;
-  if (simple) {
-    const send = document.createElement('button');
-    send.dataset.track = 'chat.ask-send';
-    send.type = 'button';
-    send.className = 'button-tint tr-ask-send';
-    send.textContent = 'Send';
-    send.disabled = true;
-    send.addEventListener('click', function () {
-      const t = input.value.trim();
-      if (t && fits(t)) submitAnswer(li, [{ text: t }]);
-    });
-    input.addEventListener('keydown', function (ev) {
-      const t = input.value.trim();
-      if (ev.key === 'Enter' && t) {
-        ev.preventDefault();
-        if (fits(t)) submitAnswer(li, [{ text: t }]);
-      }
-    });
-    other.appendChild(send);
-  }
-  if (canSkip) {
-    const skip = document.createElement('button');
-    skip.dataset.track = 'chat.ask-skip';
-    skip.type = 'button';
-    skip.className = 'button-tint tr-ask-skip';
-    skip.textContent = 'Skip';
-    skip.addEventListener('click', function () { onSkipTap(li, qi); });
-    other.appendChild(skip);
-  }
+  addRowButtons(li, qi, row, simple, canSkip);
   sec.appendChild(other);
   sec.appendChild(row.count);
+  files.extra.hidden = true;
+  sec.appendChild(files.extra);
   const typed = document.createElement('p');
   typed.className = 'tr-ask-typed';
   typed.hidden = true;
@@ -436,6 +472,8 @@ function paintQuestion(li, mode, out, statusText) {
     });
     const other = sec.querySelector('.tr-ask-other');
     if (other) other.hidden = !live;
+    const extra = sec.querySelector('.tr-ask-files-wrap');
+    if (extra) extra.hidden = !live;
     const count = sec.querySelector('.tr-ask-count');
     if (count) count.hidden = !live || !count.textContent;
     const typed = sec.querySelector('.tr-ask-typed');
@@ -453,9 +491,12 @@ function paintQuestion(li, mode, out, statusText) {
   if (mode === 'answered') text = 'Answered';
   if (live) text = simple ? 'Tap an answer to send it to the agent' : 'Pick an answer for each question, then submit';
   status.textContent = text || '';
-  // A question no longer taking answers stops its recording; its mics stay
-  // for a refused send that puts the card back to live.
-  if (!live && mics.has(li)) mics.get(li).stop();
+  // A question no longer taking answers stops its recording and uploads; its
+  // controls stay for a refused send that puts the card back to live.
+  if (!live && inputs.has(li)) {
+    inputs.get(li).mics.stop();
+    cancelUploads(inputs.get(li));
+  }
   if (live) paintDraft(li);
 }
 
@@ -479,7 +520,7 @@ export function currentDecisionId() {
 // Re-derive every card's mode from what is loaded — after a page load, a
 // live tick, a Load older, and a send.
 export function syncDecisionCards() {
-  disposeQuestionMics();
+  disposeQuestionInputs();
   if (!view) return;
   const liveId = currentDecisionId();
   const s = view.session;
@@ -520,8 +561,13 @@ async function submitAnswer(li, answers) {
   if (!view || li.dataset.mode !== 'live') return;
   // A stopped dictation is still settling into its field: wait for it, as
   // the Board's Send does.
-  if (mics.has(li) && mics.get(li).isBusy()) {
+  const set = cardInputs(li);
+  if (set.mics.isBusy()) {
     toast('Still transcribing — wait for the transcript, then send', 'error', { icon: 'mic' });
+    return;
+  }
+  if (set.files.some(function (f) { return f.busy(); })) {
+    toast('Still uploading — wait for the files, then send', 'error', { icon: 'paperclip' });
     return;
   }
   const target = view;

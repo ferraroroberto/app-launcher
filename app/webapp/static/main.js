@@ -57,6 +57,7 @@ import { wireLinks } from './links/links-sheet.js';
 import { wireChiefLane } from './chief-lane/chief-lane.js';
 import { wireSnapshot } from './snapshot/snapshot-sheet.js';
 import { markMirrorWindowEarly } from './terminal/terminal-mirror.js';
+import { readStatus } from './shared/voice-gate.js';
 import { loadXtermScripts } from './terminal/xterm-loader.js';
 import { warmTimeFormat } from './shared/time-stamp.js';
 import { openResumeLink, pendingResumeLink, wireResumeLink } from './shared/conversation-link.js';
@@ -154,8 +155,7 @@ function wireTheme() {
 // locally-sourced.
 async function fetchStatus() {
   try {
-    const body = await jsonApi('/api/status');
-    state.status = body;
+    const body = await readStatus();
     // Said twice: the Settings page is modal and covers the page's banner.
     [els.configError, els.settingsConfigError].forEach(function (banner) {
       banner.textContent = body.config_error || '';

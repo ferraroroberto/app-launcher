@@ -1,4 +1,7 @@
-/* Files on an answer-sheet item (the chief's questions and the owner checks).
+/* The paperclip of an answer field.
+ *
+ * mountAnswerFiles is the answer sheets' (the chief's questions and the owner
+ * checks); mountFieldFiles, at the end, is for a form that sends only text.
  *
  * Each item gets the Chat composer's paperclip, image paste into its text
  * field, and a row of removable chips. The upload is Chat's own: the shared
@@ -17,7 +20,7 @@ import { icon } from '../_vendored/icons/icons.js';
 import { toast } from '../api.js';
 import { cancelledSummary, createAttachQueue, summarize } from '../attach-batch.js';
 import { trackFeature } from '../settings/feature-track.js';
-import { pastedFiles } from '../composer.js';
+import { attachFeature, pastedFiles } from '../composer.js';
 
 export const MAX_ITEM_FILES = 5;
 export const MAX_SHEET_FILES = 30;
@@ -114,11 +117,10 @@ function settleToast(r) {
   toast(s.text, s.tone, { icon: 'paperclip' });
 }
 
-// The item's nodes: the cloned paperclip, the hidden picker (no accept filter,
-// so iOS offers Photos and Files), the progress line, the no-chief note and
-// the chip list, the last four gathered in `extra`.
-function buildFilesDom(template, label) {
-  const button = template.content.firstElementChild.cloneNode(true);
+// A paperclip's nodes: its glyph in `button`, the hidden picker (no accept
+// filter, so iOS offers Photos and Files) and the progress line, the last two
+// gathered in `extra`.
+function buildFilesDom(button) {
   button.insertAdjacentHTML('afterbegin', icon('paperclip'));
   const picker = el('input');
   picker.type = 'file';
@@ -127,12 +129,16 @@ function buildFilesDom(template, label) {
   const status = el('p', 'tr-ask-hint tr-ask-upload', '');
   status.setAttribute('role', 'status');
   status.hidden = true;
-  const note = el('p', 'tr-ask-hint tr-ask-files-note', NEEDS_CHIEF_NOTE);
-  const chips = el('ul', 'tr-ask-files');
-  chips.setAttribute('aria-label', 'Attached files for ' + label);
   const extra = el('div', 'tr-ask-files-wrap');
-  [picker, status, note, chips].forEach(function (n) { extra.appendChild(n); });
-  return { button: button, picker: picker, status: status, note: note, chips: chips, extra: extra };
+  extra.appendChild(picker);
+  extra.appendChild(status);
+  return { picker: picker, status: status, extra: extra };
+}
+
+function labelPaperclip(button, uploading, what) {
+  const text = uploading ? 'Cancel the upload' : 'Attach files to ' + what;
+  button.title = text;
+  button.setAttribute('aria-label', text);
 }
 
 // A tap on the paperclip opens the picker, or cancels a batch in flight.
@@ -159,7 +165,7 @@ function wirePasteInto(input, add) {
 }
 
 function logUpload(e) {
-  console.info('[board-answers] upload', e.bytes + ' B', e.ms + ' ms', e.ok ? 'ok' : 'failed: ' + e.reason);
+  console.info('[answer-files] upload', e.bytes + ' B', e.ms + ' ms', e.ok ? 'ok' : 'failed: ' + e.reason);
 }
 
 // opts:
@@ -174,7 +180,13 @@ function logUpload(e) {
 // field row, `extra` (progress line, note, chips) under it.
 export function mountAnswerFiles(opts) {
   const draft = opts.draft;
-  const { button, picker, status, note, chips, extra } = buildFilesDom(opts.template, opts.label);
+  const button = opts.template.content.firstElementChild.cloneNode(true);
+  const { picker, status, extra } = buildFilesDom(button);
+  const note = el('p', 'tr-ask-hint tr-ask-files-note', NEEDS_CHIEF_NOTE);
+  const chips = el('ul', 'tr-ask-files');
+  chips.setAttribute('aria-label', 'Attached files for ' + opts.label);
+  extra.appendChild(note);
+  extra.appendChild(chips);
 
   // Since the queue last went idle: files handed to it, and how many landed.
   let queued = 0;
@@ -191,7 +203,7 @@ export function mountAnswerFiles(opts) {
     },
     onProgress: function (p) {
       paintUploadProgress(button, status, p);
-      label(!!p);
+      labelPaperclip(button, !!p, opts.label);
     },
     onSettle: function (r) {
       queued = 0;
@@ -200,12 +212,6 @@ export function mountAnswerFiles(opts) {
     },
     log: logUpload,
   });
-
-  function label(uploading) {
-    const text = uploading ? 'Cancel the upload' : 'Attach files to ' + opts.label;
-    button.title = text;
-    button.setAttribute('aria-label', text);
-  }
 
   function used() { return draft.files.length + (queued - landed); }
 
@@ -237,12 +243,49 @@ export function mountAnswerFiles(opts) {
 
   wireFilePicker(button, picker, queue, add);
 
-  label(false);
+  labelPaperclip(button, false, opts.label);
   paintChips();
   control.sync();
   return {
     button: button,
     extra: extra,
     wirePaste: function (input) { wirePasteInto(input, add); },
+  };
+}
+
+// The paperclip of a form that sends only text, as Anything else has: each
+// stored file's path goes into the field, at the end, where the owner sees it.
+// opts: `button` (the paperclip, empty), `label`, `upload(file, signal)`.
+// Returns what otherRow takes as `files`, plus busy() and cancel().
+export function mountFieldFiles(opts) {
+  const { button, label, upload } = opts;
+  const { picker, status, extra } = buildFilesDom(button);
+  let field = null;
+  const queue = createAttachQueue({
+    upload: upload,
+    onAppend: function (path, kind, file) {
+      field.value = field.value.trim() ? field.value.trimEnd() + ' ' + path : path;
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      trackFeature(attachFeature(kind, file));
+    },
+    onProgress: function (p) {
+      paintUploadProgress(button, status, p);
+      labelPaperclip(button, !!p, label);
+    },
+    onSettle: settleToast,
+    log: logUpload,
+  });
+  const add = function (files) { if (files.length) queue.enqueue(files); };
+  wireFilePicker(button, picker, queue, add);
+  labelPaperclip(button, false, label);
+  return {
+    button: button,
+    extra: extra,
+    wirePaste: function (input) {
+      field = input;
+      wirePasteInto(input, add);
+    },
+    busy: function () { return queue.busy(); },
+    cancel: function () { queue.cancel(); },
   };
 }

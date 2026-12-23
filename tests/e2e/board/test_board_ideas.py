@@ -85,7 +85,10 @@ def test_ideas_card_files_an_edited_idea_once_and_shows_unknown(authed_page: Pag
     expect(sheet.locator(".idea-sheet-repo")).to_have_value("demo-repo")
     expect(sheet.locator(".idea-sheet-tools .tr-ask-mic")).to_be_visible()
     sheet.locator(".idea-sheet-prompt").fill("Lint: cap file length at 800\n\n## Source\n- Link: x")
-    sheet.locator('input[type="file"]').set_input_files(
+    note = sheet.locator(".tr-ask-other")
+    for part in (".tr-ask-input", ".tr-ask-mic", ".tr-ask-attach"):
+        expect(note.locator(part)).to_be_visible()
+    sheet.locator('input[type="file"]').first.set_input_files(
         files=[{"name": "e2e-stub-shot.png", "mimeType": "image/png", "buffer": _PNG_1x1}])
     expect(sheet.locator(".tr-ask-file")).to_have_count(1)
     sheet.locator("#ideaSheetFile").click()

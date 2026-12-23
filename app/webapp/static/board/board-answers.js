@@ -5,8 +5,8 @@
  * transcript's AskUserQuestion card (the same `.tr-ask-*` rows) with
  * one block per waiting item, in file order: the repo and ref, the question,
  * the detail, the options (single- or multi-select, the recommended one
- * labelled "(Recommended)" and already picked), an Other field on every item (with a mic when
- * dictation is available), and an "Anything else"
+ * labelled "(Recommended)" and already picked), an Other field on every item (text, mic and
+ * paperclip), and an "Anything else"
  * box under them all. The chief's recommendation shows as its own
  * quiet line only when it marks no option — the label already says it.
  * One toggle above the questions clears every pick, or picks all the
@@ -59,7 +59,7 @@ import { els, state } from '../state.js';
 import { apiFailToast, toast } from '../api.js';
 import { terminalJsonApi } from '../webauthn.js';
 import { el } from '../dom-utils.js';
-import { voiceDictationAvailable } from '../voice.js';
+import { recheckDictation } from '../shared/voice-gate.js';
 import { growTextarea, mountComposer } from '../composer.js';
 import { uploadSessionFile } from '../terminal/terminal-compose.js';
 import { linkify } from '../chat/transcript-text.js';
@@ -316,7 +316,7 @@ function renderItem(item, index) {
     placeholder: options.length ? 'Other' : 'Your answer',
     ariaLabel: (options.length ? 'Other answer to: ' : 'Answer to: ') + (question || 'the question'),
     files: itemFiles(draft, 'question ' + (index + 1)),
-    mic: otherMics.hook(),
+    mic: otherMics.mic,
     trailing: canRemove(item) ? removeButton(item, index) : null,
     onInput: function (field) {
       draft.other = field.value;
@@ -566,16 +566,15 @@ function openSheet(mode, plan, run, indices, owner, startKey, ownerKind) {
   const chief = mode === 'chief';
   also.textarea.value = sheet.also;
   growTextarea(also.textarea);
-  also.setAvailability({
-    dictate: voiceDictationAvailable(),
-    ocr: !!(state.status && state.status.screenshot_ocr),
-  });
+  also.setAvailability({ ocr: !!(state.status && state.status.screenshot_ocr) });
+  also.syncMic();
+  recheckDictation();
   otherMics.dispose();
   disposeAnswerFiles();
   const blocks = indices.map(function (i) { return renderItem(items[i], i); });
   owner.forEach(function (item) {
     const draft = ownerDraft(item);
-    blocks.push(ownerSheetBlock(item, draft, syncDone, otherMics.hook(),
+    blocks.push(ownerSheetBlock(item, draft, syncDone, otherMics.mic,
       itemFiles(draft, item.ref)));
   });
   els.chiefAnswersList.replaceChildren.apply(els.chiefAnswersList, blocks);
@@ -665,7 +664,7 @@ async function submitAnswers() {
     toast('Still transcribing — wait for the transcript, then tap Send', 'error', { icon: 'mic' });
     return;
   }
-  if (filesUploading()) {
+  if (filesUploading() || also.isUploading()) {
     toast('Still uploading — wait for the files, then tap Send', 'error', { icon: 'paperclip' });
     return;
   }
