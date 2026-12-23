@@ -75,6 +75,18 @@ def _canned_git_status(authed_page: Page, base_url: str) -> dict:
     }
 
 
+def _assert_return_to_code_rereads(page: Page, calls: list[str]) -> None:
+    """Off Code nothing reads; the return reads at once rather than showing
+    poll-old flags until the next tick (#3309)."""
+    page.locator("#tabApps").click()
+    seen = len(calls)
+    _fake_clock.advance(page, 121_000)
+    flush_requests(page)
+    assert len(calls) == seen, "git status was read while Code was not on screen"
+    page.locator("#tabClaude").click()
+    wait_until(page, lambda: len(calls) > seen, "the return's git-status fetch")
+
+
 def test_git_status_auto_annotates_tiles_without_tap(
     authed_page: Page, base_url: str
 ) -> None:
@@ -156,12 +168,4 @@ def test_git_status_auto_annotates_tiles_without_tap(
     _fake_clock.jump_interval(authed_page, 120_000, "refreshGitStatus")
     expect(summary).to_be_visible()
 
-    # Off Code nothing reads; the return reads at once rather than showing
-    # poll-old flags until the next tick (#3309).
-    authed_page.locator("#tabApps").click()
-    seen = len(calls)
-    _fake_clock.advance(authed_page, 121_000)
-    flush_requests(authed_page)
-    assert len(calls) == seen, "git status was read while Code was not on screen"
-    authed_page.locator("#tabClaude").click()
-    wait_until(authed_page, lambda: len(calls) > seen, "the return's git-status fetch")
+    _assert_return_to_code_rereads(authed_page, calls)
