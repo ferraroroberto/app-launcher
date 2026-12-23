@@ -889,7 +889,7 @@ The notifier path is wrapped in a single `try`/`except` — credentials misconfi
 
 ### Chief mailbox event
 
-A third channel in the same hook, independent of both pushes: a failed run (exit code, watchdog kill or reap) also leaves one `job-failed` event in the fleet chief's mailbox, which the doorbell then rings for. It is gated by `chief_job_failures` (default on, Settings > Chief > Job failures), the canonical instance and a live chief; a `not confirmed` run is published as `outcome: "not-confirmed"` and a designed deferral is not published. Fields and the file contract: [`docs/config.md`](config.md) and fleet-config `docs/chief-mailbox.md`. The same switch and gates also cover the early `job-silent` warning for a run that is still going (see "Early warning" under the executor watchdog).
+A third channel in the same hook, independent of both pushes: a failed run (exit code, watchdog kill or reap) also leaves one `job-failed` event in the fleet chief's mailbox, which the doorbell then rings for. It is gated by `chief_job_failures` (default on, Settings > Chief > Job failures), the canonical instance and a live chief; a `not confirmed` run is published as `outcome: "not-confirmed"` and a designed deferral is not published. Each publish, and each skip with its reason, is one line in `webapp/chief-doorbell.log` ([run troubleshooting](run-troubleshooting.md)). Fields and the file contract: [`docs/config.md`](config.md) and fleet-config `docs/chief-mailbox.md`. The same switch and gates also cover the early `job-silent` warning for a run that is still going (see "Early warning" under the executor watchdog).
 
 ### Per-job Telegram alerts
 

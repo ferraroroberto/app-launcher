@@ -27,6 +27,20 @@ def scan_reason(caplog: pytest.LogCaptureFixture) -> Callable[[], str]:
 
 
 @pytest.fixture(autouse=True)
+def _no_job_event_lines_in_the_real_log(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A test's failing throwaway Job must not write into this checkout's ``chief-doorbell.log``.
+
+    The executor attaches the file handler itself, and one attached by an earlier test's
+    ``create_app()`` would still sit on these module loggers, so both are taken away here.
+    """
+    from app.webapp import observability  # noqa: PLC0415 - only the unit suite needs the swap
+
+    monkeypatch.setattr(observability, "ensure_job_event_log_handler", lambda: None)
+    for name in ("src.chief.job_failed", "src.chief.job_silent"):
+        monkeypatch.setattr(logging.getLogger(name), "handlers", [])
+
+
+@pytest.fixture(autouse=True)
 def _no_stored_password_for_the_bind(monkeypatch: pytest.MonkeyPatch) -> None:
     """The bind rule reads the stored password and access token; a unit test must not read this PC's.
 

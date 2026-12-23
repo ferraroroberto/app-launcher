@@ -732,6 +732,10 @@ class RunJobCommand(BaseCommand):
             logger.error(f"❌ unknown job id: {args.job_id!r}")
             return 2
 
+        # The executor runs under pythonw, so the chief-event lines need a file.
+        from app.webapp import observability
+
+        observability.ensure_job_event_log_handler()
         _adopt_handed_off_run(job, args)
 
         # Older test scaffolding builds the args namespace by hand and may

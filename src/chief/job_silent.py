@@ -22,7 +22,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from src import instance_role
 from src.chief import job_failed
 from src.chief_session_end import publish as publish_event
 
@@ -64,13 +63,9 @@ def publish_job_silent(
 ) -> Optional[Path]:
     """Publish one job-silent event if every precondition holds, else ``None``."""
     try:
-        if getattr(cfg, "chief_job_failures", False) is not True:
-            return None
-        canonical, reason = instance_role.canonical_instance()
-        if not canonical:
-            logger.info(f"ℹ️ job-silent event skipped: non-canonical instance ({reason})")
-            return None
-        if job_failed.chief_live(cfg, KIND) is not True:
+        reason = job_failed.skip_reason(cfg, KIND)
+        if reason:
+            logger.info(f"ℹ️ job-silent event for {job.id} run {run_dir.name} skipped: {reason}")
             return None
         path = publish_event(
             Path(cfg.chief_inbox_dir),

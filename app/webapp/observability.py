@@ -128,6 +128,18 @@ def ensure_doorbell_log_handler(target: logging.Logger) -> None:
     ensure_file_log_handler(_DOORBELL_LOG_PATH, target)
 
 
+def ensure_job_event_log_handler() -> None:
+    """Persist every Job event published to the chief, or skipped with its
+    reason, to ``webapp/chief-doorbell.log``, from the webapp's reaper and the
+    executor alike. Task Scheduler starts the executor under ``pythonw``, where
+    a line with no file handler vanishes."""
+    ensure_file_log_handler(
+        _DOORBELL_LOG_PATH,
+        logging.getLogger("src.chief.job_failed"),
+        logging.getLogger("src.chief.job_silent"),
+    )
+
+
 def ensure_worktree_sweep_log_handler(*targets: logging.Logger) -> None:
     """Persist every worktree the sweep removes or keeps to
     ``webapp/worktree-sweep.log``: a removed folder leaves no other trace, and
