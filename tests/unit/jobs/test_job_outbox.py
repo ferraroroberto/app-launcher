@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from app.cli.commands import run_job_cmd
+from app.cli.commands import run_job_child_env
 from tests._pc_trust import treat_testclient_as_pc
 
 # ---------------------------------------------------------------- child env
@@ -23,7 +23,7 @@ def test_a_job_child_never_inherits_a_hosted_sessions_identity(tmp_path: Path, m
     monkeypatch.setenv("APP_LAUNCHER_AGENT", "claude")
     run_dir = tmp_path / "jobs" / "demo" / "20261107T120000"
     run_dir.mkdir(parents=True)
-    env = run_job_cmd._child_env("demo", {}, {}, run_dir, False)
+    env = run_job_child_env.child_env("demo", {}, {}, run_dir, False)
     assert "APP_LAUNCHER_SESSION_ID" not in env
     assert "APP_LAUNCHER_AGENT" not in env
 
@@ -32,7 +32,7 @@ def test_a_job_child_is_stamped_with_its_own_run_identity(tmp_path: Path, monkey
     monkeypatch.setenv("APP_LAUNCHER_JOB_RUN_ID", "inherited-run")
     run_dir = tmp_path / "jobs" / "demo" / "20261107T120000"
     run_dir.mkdir(parents=True)
-    env = run_job_cmd._child_env("demo", {}, {}, run_dir, False)
+    env = run_job_child_env.child_env("demo", {}, {}, run_dir, False)
     assert env["APP_LAUNCHER_JOB_ID"] == "demo"
     assert env["APP_LAUNCHER_JOB_RUN_ID"] == "20261107T120000"
     assert env["JOB_ARTIFACT_DIR"] == str((run_dir / "artifacts").resolve())
@@ -41,7 +41,7 @@ def test_a_job_child_is_stamped_with_its_own_run_identity(tmp_path: Path, monkey
 def test_a_job_overlay_cannot_forge_a_session_identity(tmp_path: Path):
     run_dir = tmp_path / "jobs" / "demo" / "r1"
     run_dir.mkdir(parents=True)
-    env = run_job_cmd._child_env(
+    env = run_job_child_env.child_env(
         "demo", {"APP_LAUNCHER_SESSION_ID": "forged"}, {"APP_LAUNCHER_JOB_ID": "other"}, run_dir, False
     )
     assert "APP_LAUNCHER_SESSION_ID" not in env

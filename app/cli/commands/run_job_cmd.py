@@ -77,6 +77,7 @@ from src.subprocess_flags import NO_WINDOW
 from src.webapp_config import load_webapp_config
 
 from .base import BaseCommand
+from .run_job_child_env import child_env
 from .run_job_supervision import (
     ResourceSampler,
     RunWatchdog,
@@ -85,15 +86,6 @@ from .run_job_supervision import (
 )
 
 logger = logging.getLogger(__name__)
-
-# What a launcher-hosted session's process is stamped with
-# (src.session_hosting.child_env.agent_child_env). Only that spawn path may
-# set them; a Job child never carries them.
-_SESSION_IDENTITY_VARS = ("APP_LAUNCHER_SESSION_ID", "APP_LAUNCHER_AGENT")
-# The run a Job child belongs to, so it can address that run's outbox
-# (POST /api/jobs/{job_id}/runs/{run_id}/outbox).
-JOB_ID_ENV = "APP_LAUNCHER_JOB_ID"
-JOB_RUN_ID_ENV = "APP_LAUNCHER_JOB_RUN_ID"
 
 
 def build_invocation(
@@ -419,6 +411,19 @@ def _tell_chief_run_is_silent(job: Job, run_dir: Path, quiet_seconds: int, bound
     )
 
 
+def _record_spawn_error(
+    job: Job, run_dir: Path, output_log: Path, exc: Exception, *, started: bool,
+) -> None:
+    """Leave the error in the run's log, and its reason class when no child started."""
+    if not started:
+        write_run_json(run_dir, **{PRE_START_FIELD: classify(job, exc)})
+    try:
+        with runtime_files.open_for_write(output_log, "ab") as fh:
+            fh.write(f"[run-job spawn error] {exc}\n".encode("utf-8"))
+    except OSError:
+        pass
+
+
 def _spawn_and_wait(
     job: Job,
     argv: List[str],
@@ -505,13 +510,7 @@ def _spawn_and_wait(
         logger.error(f"❌ run-job {job.id} spawn failed: {exc}")
         exit_code = -1
         status = RunStatus.FAILED
-        if proc is None:
-            write_run_json(run_dir, **{PRE_START_FIELD: classify(job, exc)})
-        try:
-            with runtime_files.open_for_write(output_log, "ab") as fh:
-                fh.write(f"[run-job spawn error] {exc}\n".encode("utf-8"))
-        except OSError:
-            pass
+        _record_spawn_error(job, run_dir, output_log, exc, started=proc is not None)
     finally:
         if sampler is not None:
             sampler.stop()
@@ -803,7 +802,7 @@ class RunJobCommand(BaseCommand):
 
         dry_run = bool(getattr(args, "dry_run", False))
         _write_running_record(job, args, run_dir, values, dry_run)
-        env = _child_env(job.id, job_env, extra_env, run_dir, dry_run)
+        env = child_env(job.id, job_env, extra_env, run_dir, dry_run)
         spawn_started = time.monotonic()
         exit_code, status, sampler, watchdog = _spawn_and_wait(
             job, argv, cwd, env, run_dir
@@ -872,28 +871,3 @@ def _write_running_record(
             f"Exclusive group {admitted.get('mutex_group')!r} was busy with "
             f"{admitted['mutex_blocked_by']}"
         )
-
-
-def _child_env(
-    job_id: str, job_env: Dict[str, str], extra_env: Dict[str, str], run_dir: Path, dry_run: bool,
-) -> Dict[str, str]:
-    """The child's environment: ours, the job overlay, then the invocation's,
-    with a hosted session's identity removed and the run's own stamped."""
-    env = os.environ.copy()
-    # Job env overlay first, then the invocation's own extra_env (typed
-    # params + kind env) so a per-run param can override a static value.
-    env.update(job_env)
-    env.update(extra_env)
-    # The webapp may itself have been started from inside a hosted session;
-    # a Job addressing that session's outbox would drop its files into an
-    # unrelated chat. A Job sends through its own run's outbox instead.
-    for key in _SESSION_IDENTITY_VARS:
-        env.pop(key, None)
-    env[JOB_ID_ENV] = job_id
-    env[JOB_RUN_ID_ENV] = run_dir.name
-    artifact_dir = run_dir / "artifacts"
-    runtime_files.make_dirs(artifact_dir)
-    env["JOB_ARTIFACT_DIR"] = str(artifact_dir.resolve())
-    if dry_run:
-        env["JOB_DRY_RUN"] = "1"
-    return env
