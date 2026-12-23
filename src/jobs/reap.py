@@ -60,7 +60,13 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.diagnostics import is_pid_alive
 from src.jobs.config import Job, load_jobs
-from src.jobs.history import list_runs, parse_stamp, read_run, runs_dir, write_run_json_if
+from src.jobs.history import (
+    list_runs,
+    parse_stamp,
+    read_run,
+    runs_dir,
+    write_run_json_if,
+)
 from src.jobs.pre_start import CHAIN_DUE, PreStart
 from src.jobs.pre_start import FIELD as PRE_START_FIELD
 from src.jobs.run_status import RunStatus, is_active, run_status
