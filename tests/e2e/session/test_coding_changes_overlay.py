@@ -118,6 +118,7 @@ def _open_projects(page: Page) -> None:
 
 def _open_via_menu(page: Page, app_id: str = "alpha") -> None:
     page.locator(f'.coding-item[data-id="{app_id}"] .project-menu-anchor').click()
+    surface(page, "code.project-menu")
     open_row_menu(page).locator("[data-item=project-changes-btn]").click()
 
 

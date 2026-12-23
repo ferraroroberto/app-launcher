@@ -11,6 +11,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.board._support import _board_payload, _mock_board, _open_board, _unfold
 from tests.e2e.fixtures.ui import open_row_menu
 from tests.e2e.fixtures.waits import wait_until
@@ -87,6 +88,7 @@ def test_a_lane_brief_is_saved_listed_renamed_started_from_and_deleted(
     expect(page.locator("#boardPlaybooks .board-playbook .action-row-title")).to_have_text("Docs sweep", timeout=15_000)
     assert sent[0] == ("SAVE", {"repo": "demo-project", "number": 21, "name": "Docs sweep"})
     expect(page.locator("#boardPlaybooks .board-playbook")).to_contain_text("from demo-project#21 · never used")
+    surface(page, "board.playbooks")
     # The row's lane is now a playbook, so its chip is gone.
     expect(page.locator("#boardColDone .board-playbook-chip")).to_have_count(0)
 
@@ -107,6 +109,7 @@ def test_a_lane_brief_is_saved_listed_renamed_started_from_and_deleted(
 
     # Rename and delete from the row's menu.
     page.locator("#boardPlaybooks .board-playbook-kebab").click()
+    surface(page, "board.playbook-menu")
     open_row_menu(page).locator("[data-item=board-playbook-rename]").click()
     page.locator("#confirmDialogInput").fill("Docs pass")
     page.locator("#confirmDialogOk").click()

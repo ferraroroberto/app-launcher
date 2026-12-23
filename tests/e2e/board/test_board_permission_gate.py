@@ -15,6 +15,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e._surface import surface
 from tests.e2e.board._support import _board_payload, _mock_board, _open_board
 from tests.e2e.fixtures.waits import wait_until
 
@@ -91,6 +92,7 @@ def test_permission_card_allows_once_and_waits_for_the_prompt_to_go(
     expect(card).to_contain_text("Your session")
     expect(card.locator(".board-permission-gate-text")).to_have_text(_TEXT)
     expect(card).to_contain_text("Do you want to proceed?")
+    surface(page, "board.permission-gate")
 
     # Every action keeps its label on one line: at the projection's own width,
     # then in the narrow lanes of a desktop grid.

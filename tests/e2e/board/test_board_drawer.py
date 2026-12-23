@@ -9,6 +9,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e._surface import surface
 from tests.e2e.board._support import (
     _board_payload,
     _mock_board,
@@ -287,6 +288,7 @@ def test_board_drawer_survives_a_board_poll_mid_interaction(
     drawer.locator(".board-drawer-kebab").click()
     menu = open_row_menu(authed_page)
     expect(menu.locator("[data-item=board-rename-btn]")).to_be_visible()
+    surface(authed_page, "board.drawer-menu")
 
     # One poll: the Board and the chief's plan are fetched together, and the
     # render follows both answers; two frames later it has run.

@@ -203,15 +203,9 @@
    its model row as the trailing control. */
 .projects-toolbar .launch-toolbar-slot { flex: 1; min-width: 0; }
 .git-toolbar-actions { display: inline-flex; gap: 8px; }
-/* Sync all is Refresh's button surface with the glyph alone, at the 44px
-   floor across so the two sit as one pair. */
-.git-sync-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--hit-min);
-  padding: 0;
-}
+/* Sync all is a glyph on nothing beside Refresh's surface, its box the
+   44px floor itself. */
+.git-sync-btn { --icon-btn-box: var(--hit-min); }
 
 /* Sync all's report: a summary line, then one line per repo, its outcome as a
    chip; a failure's error wraps onto its own line below the name. */

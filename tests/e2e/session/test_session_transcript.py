@@ -37,6 +37,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e._contrast import contrast_ratio
 from tests.e2e._readaloud_menu import stub_hub_health, wait_for_hub_probe
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import open_session_row, stub_session_mirror
 from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, stable_eval, stable_read
 
@@ -339,6 +340,7 @@ def _assert_turns_thumbnail_and_link(authed_page: Page, image_calls: list) -> tu
     lightbox = authed_page.locator("#imageLightbox")
     expect(lightbox).to_be_visible()
     expect(lightbox.locator("img")).to_have_attribute("src", re.compile(r"^blob:"))
+    surface(authed_page, "chat.lightbox")
     authed_page.locator("#imageLightboxClose").click()
     expect(lightbox).to_be_hidden()
     expect(turns_agent).to_have_count(1)

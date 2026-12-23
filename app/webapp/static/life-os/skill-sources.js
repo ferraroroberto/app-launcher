@@ -41,6 +41,7 @@ function sourceCard(source) {
   const card = document.createElement('section');
   card.className = 'card action-list lifeos-source-card';
   card.dataset.source = source.id;
+  card.dataset.surface = 'lifeos.sources';
   card.setAttribute('aria-label', source.label);
   const bar = document.createElement('div');
   bar.className = 'lifeos-group-bar';

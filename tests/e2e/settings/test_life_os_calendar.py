@@ -17,6 +17,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import open_settings
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
@@ -78,6 +79,7 @@ def test_google_calendar_block(authed_page: Page, base_url: str) -> None:
     row.click()
     sheet = page.locator(".google-connection-sheet")
     expect(sheet.locator(".google-connection-command")).to_have_text(_COMMAND)
+    surface(page, "settings.google-detail")
     sheet.locator(".google-connection-done").click()
     expect(sheet).to_be_hidden()
 

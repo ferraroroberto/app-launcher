@@ -16,6 +16,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.waits import boot_retrying_static_failure, flush_requests
 
 pytestmark = pytest.mark.smoke
@@ -79,6 +80,7 @@ def test_a_newer_build_raises_a_reload_and_unknown_never_does(
     _become_visible(page)
     expect(prompt).to_be_visible()
     expect(prompt).to_contain_text("New version available")
+    surface(page, "app.update-banner")
     prompt.get_by_role("button", name="Dismiss").click()
     expect(prompt).to_be_hidden()
     _become_visible(page)

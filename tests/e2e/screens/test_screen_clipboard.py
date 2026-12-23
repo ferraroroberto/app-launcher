@@ -21,6 +21,7 @@ from typing import Dict, List
 import pytest
 from playwright.sync_api import Page, WebSocketRoute, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.waits import wait_until
 from tests.e2e.screens.test_screen_view import (
     _frame,
@@ -71,6 +72,7 @@ def _open_bar(authed_page: Page, base_url: str):
     _set_mode(page, "control")
     page.locator("#screenKeyboard").click()
     expect(page.locator("#screenKeys")).to_be_visible()
+    surface(page, "screen.keys")
     return seen, sockets, page
 
 

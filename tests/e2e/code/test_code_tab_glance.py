@@ -119,8 +119,8 @@ def test_header_exceptions_and_a_stopped_chief_row_fit_at_390px(
     assert cut == [], f"the stopped chief row cuts {cut} at 390px"
 
     # The Projects launch toolbar on the same page: one font size across the
-    # picker, the switch labels and both buttons; Sync all on Refresh's
-    # surface at the 44px floor; a long name ends in an ellipsis in the combo
+    # picker, the switch labels and both buttons; Sync all a bare
+    # glyph at the 44px floor; a long name ends in an ellipsis in the combo
     # instead of pushing the buttons onto a row of their own.
     authed_page.locator("details.projects-card").evaluate("el => { el.open = true; }")
     trigger = authed_page.locator("#codingLaunchToolbar .model-combo-trigger")
@@ -143,10 +143,9 @@ def test_header_exceptions_and_a_stopped_chief_row_fit_at_390px(
         }
         assert len(set(sizes.values())) == 1, f"{theme}: the toolbar mixes sizes {sizes}"
         r, s = refresh.evaluate(look), sync.evaluate(look)
-        for key in ("bg", "border", "radius", "h"):
-            assert s[key] == r[key], f"{theme}: Sync all's {key} differs from Refresh: {s} vs {r}"
-        # 44px across; the surface's ::before adds the other 8px vertically.
-        assert s["w"] >= 44 and s["h"] + 8 >= 44, f"{theme}: Sync all's target is {s}"
+        # Sync all is an icon button: no fill at rest, at its real 44px box.
+        assert s["bg"] == "rgba(0, 0, 0, 0)" and r["bg"] != s["bg"], f"{theme}: Sync all is painted: {s}"
+        assert s["w"] >= 44 and s["h"] >= 44, f"{theme}: Sync all's target is {s}"
 
     trigger.evaluate("el => { el.textContent = 'An exceedingly long preset name that cannot fit one phone row'; }")
     state = trigger.evaluate("""el => ({ overflow: getComputedStyle(el).textOverflow,

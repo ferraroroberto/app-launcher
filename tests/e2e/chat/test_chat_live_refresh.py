@@ -10,6 +10,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e._surface import surface
 from tests.e2e.board._chief_support import _route_voice
 from tests.e2e.chat._support import (
     _BACKOFF_MAX_MS,
@@ -175,6 +176,7 @@ def _check_multi_select_takes_typed_text(page: Page, tr, answers: list) -> None:
     expect(card).to_have_attribute("data-mode", "live", timeout=OVERLAY_OPEN_MS)
     submit = card.locator(".tr-ask-submit")
     expect(submit).to_be_disabled()
+    surface(page, "chat.question-card")
     field = card.locator(".tr-ask-input")
     field.fill("Teal blue")
     expect(submit).to_be_enabled()        # typed text alone is an answer
@@ -256,6 +258,7 @@ def _check_plan_cards_arrive(page: Page, tr, live):
     back, ok, wait = plans.nth(0), plans.nth(1), plans.nth(2)
     expect(back.locator(".tr-plan-body h2")).to_have_text("Add the await")
     expect(back.locator(".tr-plan-body li")).to_have_count(2)
+    surface(page, "chat.plan-card")
     expect(back).to_have_attribute("data-mode", "sent_back")
     expect(back.locator(".tr-plan-feedback")).to_have_text("Your feedback: “keep the retry as well”")
     # A sent-back plan is the user's answer, not a failed call.
@@ -323,6 +326,7 @@ def _check_plan_panel_sends_feedback(page: Page, tr, picker, panel) -> None:
         return None if None in boxes else [b["width"] for b in boxes]
 
     expect(panel.locator(".tr-ask-other > .tr-ask-mic")).to_be_visible()
+    surface(page, "chat.plan-panel")
     expect(panel.locator(".tr-ask-other > .tr-ask-attach")).to_be_visible()
     field_w, send_w = stable_read(widths)
     assert field_w > send_w and field_w >= 180, (field_w, send_w)

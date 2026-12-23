@@ -18,6 +18,7 @@ import json
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import close_settings_sheets, open_settings_sheet
 from tests.e2e.fixtures.waits import wait_until
 
@@ -96,6 +97,8 @@ def _launch(page: Page, agent: str = "claude") -> dict:
 def _pick(page: Page, combo: str, value: str) -> None:
     """Open the ``combo`` dropdown ('codingPreset' or 'codingModel') and tap an option."""
     page.locator(f"#{combo}Btn").click()
+    if combo == "codingPreset":
+        surface(page, "code.preset-menu")
     page.locator(f'#{combo}Menu [role="option"][data-value="{value}"]').click()
 
 
@@ -149,6 +152,7 @@ def test_presets_are_managed_in_settings_and_launch_with_their_effort(
     name.press("Tab")
     wait_until(authed_page, lambda: save["route"] is not None, "the rename's save request")
     rows.nth(1).locator(".action-row-kebab").click()
+    surface(authed_page, "settings.preset-menu")
     authed_page.locator('[data-item="launch-preset-remove-item"]').click()
     save["route"].fulfill(**_SAVED)
     expect(rows).to_have_count(1)

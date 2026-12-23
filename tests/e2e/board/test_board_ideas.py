@@ -16,6 +16,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.board._chief_support import (
     _CHIEF_UPLOAD,
     _board_payload,
@@ -71,6 +72,7 @@ def test_ideas_card_files_an_edited_idea_once_and_shows_unknown(authed_page: Pag
         ["Cap file length with a lint rule", "Second made-up idea"])
     expect(card.locator(".board-idea").first).to_contain_text("9/10 · X · @demo_author · 8 Nov")
     expect(card.locator(".board-ideas-line")).to_contain_text("YouTube 0/1 read")
+    surface(page, "board.ideas")
     card.locator('.segmented-item[data-value="applied"]').click()
     expect(card.locator(".board-idea .board-idea-issue")).to_have_text("demo-repo#7")
     card.locator('.segmented-item[data-value="filtered"]').click()

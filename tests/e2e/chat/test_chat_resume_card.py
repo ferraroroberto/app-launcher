@@ -8,6 +8,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.chat._support import (
     _RESUMABLE,
     _SID,
@@ -157,6 +158,7 @@ def test_the_resume_card_shows_with_no_transcript_lists_searches_and_resumes(
     expect(rows).to_have_count(3)
     expect(rows.locator(".tr-ask-label")).to_have_text(
         ["Fix the login redirect", "Add a dark theme", "Tidy the flaky test"])
+    surface(page, "chat.resume-card")
     card.locator(".tr-resume-search").fill("THEME dark")
     shown = card.locator(".tr-resume-opt:not([hidden])")
     expect(shown).to_have_count(1)

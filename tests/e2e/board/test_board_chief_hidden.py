@@ -16,6 +16,7 @@ import time
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.board._chief_support import (
     _WORKER_CARD,
     _board_payload,
@@ -165,6 +166,7 @@ def test_chief_and_job_runs_leave_the_lanes_and_the_setting_brings_the_chief_bac
     expect(finished.first).not_to_be_visible()
     group.locator("summary").click()
     expect(finished.filter(has_text="done-repo")).to_be_visible()
+    surface(authed_page, "board.finished-group")
 
     # With the setting off the chief is back on the Board.
     _mock(authed_page, hidden=False)

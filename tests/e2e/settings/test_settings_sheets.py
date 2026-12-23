@@ -54,7 +54,7 @@ _SHEETS = [
 _SURFACE_NAMES = {
     "screenTimeSheet": "screen-time", "activityUsageSheet": "usage", "usageShowsSheet": "usage-shows",
     "launchDefaultsSheet": "launch-defaults", "chiefSheet": "chief",
-    "channelsSheet": "channels", "contextFilterSheet": "context-filter", "calendarsSheet": "calendars",
+    "channelsSheet": "channels", "contextFilterSheet": "context-filter", "calendarsSheet": "life-os-calendars",
     "fleetScopeSheet": "fleet-scope", "inspirationSheet": "inspiration",
     "tokensSheet": "tokens", "tunnelsSheet": "tunnels", "voiceConnectorSheet": "voice-connector",
     "foldersSheet": "folders",
@@ -267,6 +267,7 @@ def _assert_password_is_set_from_the_security_group(page: Page, posted: list) ->
     restart = sheet.locator(".security-password-restart")
     for restart_needed in (False, True):
         group.locator("#securityPasswordRow").click()
+        surface(page, "shared.set-password")
         sheet.locator(".security-password-new").fill("4821 test")
         sheet.locator(".security-password-confirm").fill("4821 test")
         sheet.locator(".security-password-save").click()
@@ -381,6 +382,7 @@ def test_every_sheet_opens_and_closes(authed_page: Page, base_url: str, auth_tok
         expect(sheet.locator(".detail-actions .button-primary.detail-save-btn")).to_have_text(
             _PRIMARY.get(sheet_id, "Done"))
         open_settings_sheet(authed_page, sheet_id)
+        expect(sheet).to_have_attribute("data-surface", f"settings.{_SURFACE_NAMES[sheet_id]}")
         surface(authed_page, f"settings.{_SURFACE_NAMES[sheet_id]}")
         sheet.locator("[data-sheet-back]").click()
         expect(sheet).to_be_hidden()
@@ -397,7 +399,8 @@ def test_every_sheet_opens_and_closes(authed_page: Page, base_url: str, auth_tok
         expect(authed_page.locator("#agentSheet [data-agent-group]:visible")).to_have_count(1)
         expect(authed_page.locator("#launchDefaultsSheet")).to_be_hidden()
         _assert_flags_preview_keeps_each_flag_whole(authed_page, agent_id)
-        surface(authed_page, f"settings.agent-{agent_id}")
+        # One sheet, one map id: the hook keeps the first agent's capture.
+        surface(authed_page, "settings.agent")
         authed_page.locator("#agentSheet [data-sheet-back]").click()
         expect(authed_page.locator("#launchDefaultsSheet")).to_be_visible()
         close_settings_sheets(authed_page)
@@ -755,6 +758,8 @@ def test_chat_file_folders_add_remove_and_refuse(
     expect(rows).to_have_count(len(before) + 1)
 
     kebab.click()
+    open_row_menu(page)
+    surface(page, "settings.outbox-menu")
     open_row_menu(page).locator("[data-item='outbox-remove-item']").click()
     expect(rows).to_have_count(len(before))
     assert _config(base_url, auth_token)["outbox_scratch_roots"] == before

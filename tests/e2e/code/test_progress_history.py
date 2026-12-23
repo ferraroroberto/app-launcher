@@ -24,6 +24,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import open_row_menu, set_page_hidden
 from tests.e2e.fixtures.waits import flush_requests, wait_until
 
@@ -147,6 +148,7 @@ def test_kebab_menu_keeps_usage_details_and_history_rereads_the_cache_by_bucket_
     page.locator("#codingUsageKebab").click()
     menu = open_row_menu(page)
     expect(menu.get_by_role("menuitem")).to_have_text(["Usage details", "History"])
+    surface(page, "code.usage-menu")
     expect(page.locator("#usageSheet")).not_to_be_visible()
 
     # Usage details is the sheet a tap on the card has always opened.

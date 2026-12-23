@@ -41,6 +41,7 @@ from playwright.sync_api import Page, expect
 from src.session_view.files.outbox import ANYWHERE_HINT, OUTSIDE_MESSAGE
 from src.transcript_flavors.antigravity import antigravity_entries
 from tests.e2e import _fake_clock
+from tests.e2e._surface import surface
 from tests.e2e.chat import _folder_view
 from tests.e2e.chat.test_chat_edited_card import (
     _POLL_MS,
@@ -168,6 +169,7 @@ def test_a_reply_links_named_files_and_each_chip_menu_offers_what_it_can(
     chips.nth(1).click()
     menu = page.locator('[data-surface="chat.file-menu"]')
     expect(menu.get_by_role("menuitem")).to_have_text(["Show changes", "Copy path"])
+    surface(page, "chat.file-menu")
     menu.get_by_role("menuitem", name="Show changes").click()
     expect(page.locator("#changesOverlay")).to_be_visible()
     scope = page.locator("#changesList .chg-scope-btn")
