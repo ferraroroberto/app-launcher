@@ -28,10 +28,10 @@ from types import SimpleNamespace
 import pytest
 
 from src import board
-from src.jobs import history as jobs_history
-from src.jobs import reap as jobs_reap
-from src.jobs import snapshot as jobs_snapshot
-from src.jobs import stats as jobs_stats
+from src.jobs.history import history as jobs_history
+from src.jobs.history import snapshot as jobs_snapshot
+from src.jobs.history import stats as jobs_stats
+from src.jobs.run import reap as jobs_reap
 from tests.unit.board._support import _seed_job
 
 

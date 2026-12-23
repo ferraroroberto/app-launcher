@@ -11,11 +11,11 @@ from __future__ import annotations
 from typing import Any, Callable, Dict, List, Optional
 
 from app.webapp import chief_doorbell, chief_fallback
-from app.webapp.routers import board_chief
-from src.board import transcript
+from app.webapp.routers.board import board_chief
+from src.board.live import transcript
 from src.chief import fleet_constants
 from src.chief import pointer as chief_pointer
-from src.voice_connector.settings_map import voice_settings
+from src.voice_connector.standing.settings_map import voice_settings
 from src.webapp_config import MAX_CHIEF_WORKER_CAP, MIN_CHIEF_WORKER_CAP, WebappConfig
 
 #: The loop, left to right: ``(id, label, one sentence)``.

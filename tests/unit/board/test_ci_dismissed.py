@@ -1,6 +1,6 @@
 """Dismissing a red CI card on the Board.
 
-The store (``src.board.ci_dismissed``), its effect on ``ci_runs.board_cards``
+The store (``src.board.ci.ci_dismissed``), its effect on ``ci_runs.board_cards``
 and the ``POST /api/board/ci/dismiss`` route. Snapshots are built by hand: the
 sweep itself is covered by test_ci_runs.py.
 """
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 
-from src.board import ci_dismissed, ci_runs
+from src.board.ci import ci_dismissed, ci_runs
 
 
 def _snap(*red: tuple[str, str, int]) -> dict:

@@ -15,15 +15,15 @@ import pytest
 
 from app.cli.commands import run_job_cmd as rjc
 from src.app_config import AppConfig
-from src.jobs import history as jobs_history_mod
-from src.jobs import queue as jobs_queue_mod
-from src.jobs.config import Job, JobsConfig
+from src.jobs.history import history as jobs_history_mod
+from src.jobs.registry.config import Job, JobsConfig
+from src.jobs.run import queue as jobs_queue_mod
 
 
 @pytest.fixture
 def isolated_jobs(tmp_path, monkeypatch):
-    # JOBS_RUNS_DIR / JOBS_QUEUE_PATH are owned by src.jobs.history /
-    # src.jobs.queue respectively (issue #315 split) — patch them there,
+    # JOBS_RUNS_DIR / JOBS_QUEUE_PATH are owned by src.jobs.history.history /
+    # src.jobs.run.queue respectively (issue #315 split) — patch them there,
     # not on the src.jobs facade (see src/jobs/__init__.py's module docstring).
     monkeypatch.setattr(jobs_history_mod, "JOBS_RUNS_DIR", tmp_path)
     monkeypatch.setattr(jobs_queue_mod, "JOBS_QUEUE_PATH", tmp_path / "_queue.json")
@@ -43,7 +43,7 @@ def _silence_notifier(monkeypatch):
 
 def _patch_registry(monkeypatch, jobs):
     cfg = JobsConfig(jobs=jobs)
-    monkeypatch.setattr("src.jobs.config.load_jobs", lambda: cfg)
+    monkeypatch.setattr("src.jobs.registry.config.load_jobs", lambda: cfg)
     monkeypatch.setattr(rjc, "load_jobs", lambda: cfg)
     monkeypatch.setattr(jobs_queue_mod, "load_jobs", lambda: cfg)
 

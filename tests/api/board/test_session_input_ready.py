@@ -61,7 +61,7 @@ class Lane:
 @pytest.fixture
 def lane_env(webapp_client, _bypass_gate, monkeypatch, tmp_path):
     from app.webapp import session_delivery
-    from app.webapp.routers import board_spawn
+    from app.webapp.routers.board import board_spawn
 
     for name, value in {
         "DISPATCH_SETTLE_S": 0.0, "DISPATCH_POLL_S": 0.01, "PTY_QUIESCENT_STABLE_S": 0.05,
@@ -135,7 +135,7 @@ def test_a_session_past_its_boot_window_is_not_waited_on(lane_env):
 def test_a_turn_start_in_the_title_confirms_without_the_output_watch(
     lane_env, monkeypatch, before, spins, watched,
 ):
-    from app.webapp.routers import board_spawn
+    from app.webapp.routers.board import board_spawn
 
     lane = lane_env.make(Lane(age_s=3600))
     lane.title, lane.spins = before, spins

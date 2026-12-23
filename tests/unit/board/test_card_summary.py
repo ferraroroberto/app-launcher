@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from src.board import card_summary
-from src.board.transcript import _ExchangeTail
+from src.board.cards import card_summary
+from src.board.live.transcript import _ExchangeTail
 
 
 def _prompt(text: str) -> dict:

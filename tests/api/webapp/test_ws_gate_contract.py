@@ -3,9 +3,9 @@
 Three surfaces re-apply the same gate against the same config:
 
 * ``src.middleware.BearerTokenMiddleware`` — the HTTP choke point.
-* ``app.webapp.routers.sessions.proxy_session_ws`` — re-applied inline,
+* ``app.webapp.routers.sessions.sessions.proxy_session_ws`` — re-applied inline,
   because Starlette middleware never sees a WebSocket handshake.
-* ``app.webapp.routers.jobs_run_store_routes.stream_job_run`` — the other
+* ``app.webapp.routers.jobs.jobs_run_store_routes.stream_job_run`` — the other
   WebSocket route, inline for the same reason.
 
 Any divergence between them is invisible from the HTTP side, so these tests
@@ -79,7 +79,7 @@ def test_ws_requires_a_credential_when_only_minted_tokens_exist(
     """With ``auth_token`` empty but minted tokens configured, an
     uncredentialed socket must be refused — the HTTP half already refuses it."""
     client, _, _, _ = minted_only_config
-    from app.webapp.routers import sessions as sessions_router
+    from app.webapp.routers.sessions import sessions as sessions_router
 
     _force_remote_tailnet(monkeypatch)
     monkeypatch.setattr(sessions_router, "ws_connect", _AllowingConnect)
@@ -96,7 +96,7 @@ def test_ws_accepts_a_valid_minted_token(minted_only_config, monkeypatch):
     """A minted full-scope token works on every HTTP route; it must not be
     rejected here (the gate reaches the upstream connect, then our stub)."""
     client, app, _, raw = minted_only_config
-    from app.webapp.routers import sessions as sessions_router
+    from app.webapp.routers.sessions import sessions as sessions_router
 
     _force_remote_tailnet(monkeypatch)
 
@@ -124,7 +124,7 @@ def test_ws_refuses_a_job_scoped_token(webapp_client, monkeypatch):
     """A job-scoped token may only fire its own job's run endpoint. Honouring
     minted tokens here must not hand one the terminal as a side effect."""
     client, app, _ = webapp_client
-    from app.webapp.routers import sessions as sessions_router
+    from app.webapp.routers.sessions import sessions as sessions_router
 
     record, raw = api_tokens.mint_token("deck-button", {"jobs": ["nightly"]})
     app.state.webapp_config.auth_token = ""
@@ -141,7 +141,7 @@ def test_ws_refuses_a_job_scoped_token(webapp_client, monkeypatch):
 def test_ws_still_refuses_a_wrong_legacy_token(webapp_client, monkeypatch):
     """Regression guard: the legacy ``auth_token`` path keeps refusing."""
     client, app, _ = webapp_client
-    from app.webapp.routers import sessions as sessions_router
+    from app.webapp.routers.sessions import sessions as sessions_router
 
     app.state.webapp_config.auth_token = "the-real-token"
     app.state.webapp_config.api_tokens = []

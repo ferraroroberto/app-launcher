@@ -26,8 +26,10 @@ import time
 from datetime import datetime, timezone
 from typing import Any, Callable, Dict, Optional
 
-from src.board import ci_runs, owner_checks, proof_judge
-from src.chief import ci_failed
+from src.board.ci import ci_runs
+from src.board.owner import owner_checks
+from src.board.proof import proof_judge
+from src.chief.events import ci_failed
 from src.clients import github as github_client
 
 logger = logging.getLogger(__name__)

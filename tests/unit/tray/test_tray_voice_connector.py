@@ -8,8 +8,8 @@ import subprocess
 import pytest
 
 from app.tray import voice_connector as tray_vc
-from src.voice_connector import supervisor_status
-from src.voice_connector.config import parse
+from src.voice_connector.standing import supervisor_status
+from src.voice_connector.standing.config import parse
 
 ON = {
     "enabled": True,

@@ -95,7 +95,7 @@ class TestTranscriptEndpoint:
         Before the filesystem fallback that answered `no_transcript` over a
         conversation sitting readable on disk, while Terminal mode showed
         it. The row stays first when there is one."""
-        from src.session_view import transcript_locate
+        from src.session_view.reading import transcript_locate
 
         client, _, overrides = webapp_client
         session = _live(project_dir=r"E:\work\project", started_at=1_000_000.0)
@@ -126,7 +126,7 @@ class TestTranscriptEndpoint:
         names, and each sibling reads its own, not this one's. The link comes
         from the session's PTY capture (#1399), not the session-host's row."""
         from src import audit
-        from src.session_view import transcript_locate
+        from src.session_view.reading import transcript_locate
 
         client, _, overrides = webapp_client
         # The session-host's rows carry no link: the router reads it off each
@@ -173,7 +173,7 @@ class TestTranscriptEndpoint:
         and sharing its folder with another live session, reads its
         conversation; a fresh neighbour still answers no_transcript, and the
         log line names the guard that refused."""
-        from src.session_view import transcript_locate
+        from src.session_view.reading import transcript_locate
 
         client, _, overrides = webapp_client
         resumed = _live(
@@ -199,7 +199,7 @@ class TestTranscriptEndpoint:
         assert "no_transcript (refused: folder_shared)" in caplog.text
 
     def test_detached_codex_row_reads_its_rollout(self, webapp_client, _bypass_gate, monkeypatch, tmp_path):
-        from app.webapp.routers import session_transcript as router_mod
+        from app.webapp.routers.sessions import session_transcript as router_mod
         client, _, overrides = webapp_client
         overrides["session"].list_sessions.return_value = [_live(kind="remote", agent="codex")]
         path = _write_jsonl(tmp_path / "rollout.jsonl", [
@@ -285,7 +285,7 @@ class TestTranscriptEndpoint:
         in the interactive TUI — so the route correlates its event log from
         the filesystem and reports its own source name rather than falling
         through to Codex's."""
-        from app.webapp.routers import session_transcript as router_mod
+        from app.webapp.routers.sessions import session_transcript as router_mod
         client, _, overrides = webapp_client
         overrides["session"].list_sessions.return_value = [_live(agent="copilot")]
         monkeypatch.setattr(
@@ -321,7 +321,7 @@ class TestTranscriptEndpoint:
         """An Antigravity session with no state row yet (its first prompt has
         not fired the hook) resolves its log from the filesystem and reports
         its own source name."""
-        from app.webapp.routers import session_transcript as router_mod
+        from app.webapp.routers.sessions import session_transcript as router_mod
         client, _, overrides = webapp_client
         overrides["session"].list_sessions.return_value = [_live(agent="antigravity")]
         monkeypatch.setattr(
@@ -384,7 +384,7 @@ class TestTranscriptEndpoint:
     def test_read_failure_is_distinct_from_missing(
         self, webapp_client, _bypass_gate, monkeypatch, tmp_path, failing_fn, url
     ):
-        from app.webapp.routers import session_transcript as router_mod
+        from app.webapp.routers.sessions import session_transcript as router_mod
         client, _, overrides = webapp_client
         overrides["session"].list_sessions.return_value = [_live()]
         path = _write_jsonl(tmp_path / "t.jsonl", [_user("hi")])
@@ -420,7 +420,7 @@ class TestTranscriptEndpoint:
         assert "transcript s1" in joined  # the breadcrumb itself is there
 
     def test_codex_source(self, webapp_client, _bypass_gate, monkeypatch, tmp_path):
-        from app.webapp.routers import session_transcript as router_mod
+        from app.webapp.routers.sessions import session_transcript as router_mod
         client, _, overrides = webapp_client
         overrides["session"].list_sessions.return_value = [_live(agent="codex")]
         path = _write_jsonl(tmp_path / "rollout.jsonl", [

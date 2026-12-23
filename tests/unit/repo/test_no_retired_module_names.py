@@ -1,6 +1,6 @@
 """Static gate: a comment or docstring never names a flat module a package split retired.
 
-``src/`` is grouped into domain packages, so ``src/board/exchange.py`` was once
+``src/`` is grouped into domain packages, so ``src/board/cards/exchange.py`` was once
 ``board_exchange.py``. Code moves in the split; the prose pointing at it does
 not, and a reader following ``board_exchange._read_tail`` lands on nothing. The
 retired name is always ``<package>_<module>``, so the set is derived from the

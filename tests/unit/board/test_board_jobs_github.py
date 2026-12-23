@@ -105,7 +105,7 @@ def test_jobs_attention_unreadable_history_surfaces_not_skipped(
     card instead of dropping out of the check, and says so above debug —
     once per job, not once per 5 s poll. A readable quiet job beside it
     still raises nothing, and a recovery clears the card."""
-    from src.jobs import history as jobs_history
+    from src.jobs.history import history as jobs_history
 
     _client, _app, overrides = webapp_client
     local_now = datetime.now().replace(hour=12, minute=0, second=0, microsecond=0)

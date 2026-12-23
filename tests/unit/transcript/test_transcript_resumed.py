@@ -10,7 +10,7 @@ from typing import Any, Dict, Optional
 
 import pytest
 
-from src.session_view import transcript_locate
+from src.session_view.reading import transcript_locate
 
 _STARTED = 1_789_682_250.0
 _CWD = r"E:\work\project"

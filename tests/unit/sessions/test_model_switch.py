@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import pytest
 
-from src.session_view import model_switch as ms
+from src.session_view.conversation import model_switch as ms
 
 # Claude Code's dialog after `/model opus` in a conversation with history.
 DIALOG = [

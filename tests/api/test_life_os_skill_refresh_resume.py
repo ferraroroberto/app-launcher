@@ -75,7 +75,7 @@ class TestResumeRefresh:
         assert "--model sonnet" in flags and flags.endswith(f'"{refresh.refresh_prompt("journal-daily")}"')
 
     def test_codex_carries_the_prompt_after_its_flags(self, monkeypatch):
-        from app.webapp.routers import life_os_conversations
+        from app.webapp.routers.life_os import life_os_conversations
         async def kept(cfg, agent, sid):
             return "gpt-6-luna", True
         monkeypatch.setattr(life_os_conversations, "_kept_model", kept)

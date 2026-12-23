@@ -17,10 +17,10 @@ import pytest
 
 from app.webapp import chief_fallback as fb
 from app.webapp.chief_doorbell import SkipLog
-from src.chief import reminders
-from src.chief.plan import read_plan_index
-from src.jobs import config as jobs_config
-from src.jobs import history
+from src.chief.planning import reminders
+from src.chief.planning.plan import read_plan_index
+from src.jobs.history import history
+from src.jobs.registry import config as jobs_config
 
 NOW = datetime(2026, 12, 3, 12, 0, 0, tzinfo=timezone.utc)
 SET_AT = "2026-12-03T09:00:00Z"

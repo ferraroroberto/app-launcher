@@ -9,8 +9,8 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.webapp.voice_connector.server import create_app
-from src.voice_connector import armed, batching
-from src.voice_connector.config import VENDORS, parse
+from src.voice_connector.guard import armed, batching
+from src.voice_connector.standing.config import VENDORS, parse
 from tests import _access_tokens as fake
 from tests.api.voice_connector.test_voice_connector_mcp import _log_lines
 from tests.api.voice_connector.test_voice_write_tools_mcp import (  # noqa: F401 - fixtures

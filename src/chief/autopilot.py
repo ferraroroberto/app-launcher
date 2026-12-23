@@ -47,7 +47,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, FrozenSet, Iterable, List, Optional, Tuple
 
-from src.chief.reminders import run_chief_ops
+from src.chief.planning.reminders import run_chief_ops
 from src.webapp_settings.values import (
     DEFAULT_CHIEF_AUTOPILOT,
     VALID_CHIEF_AUTOPILOT_MODES,

@@ -1,4 +1,4 @@
-"""The /resume picker reader and session list (#1300, src/session_view/resume_picker.py).
+"""The /resume picker reader and session list (#1300, src/session_view/screen/resume_picker.py).
 
 Screens are the picker as probed on Claude Code 2.1.283 (the probe is on
 #1300): after ``/resume`` at 140 and 52 columns, and as a ``claude --resume``
@@ -15,7 +15,9 @@ from pathlib import Path
 
 import pytest
 
-from src.session_view import directory_names, resume_picker, transcript_locate
+from src.session_view.files import directory_names
+from src.session_view.reading import transcript_locate
+from src.session_view.screen import resume_picker
 
 _RULE_140 = "\u2500" * 140
 _PICKER_140 = [
@@ -350,7 +352,7 @@ def resume_client(picker_client, monkeypatch, tmp_path):
     order, which is not the card's. With no picker up, ``/resume <id>``
     paints ``after``. ``_live()`` is a 60-column PTY and the reader renders
     at the PTY's size, so these tests paint the 52-column picker."""
-    from app.webapp.routers import session_screen as router
+    from app.webapp.routers.sessions import session_screen as router
 
     client, session, show, typed = picker_client
     root = tmp_path / "claude-projects"

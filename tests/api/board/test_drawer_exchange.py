@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from src.board import exchange as board_exchange
+from src.board.cards import exchange as board_exchange
 from tests.api.board._support import (
     NOW,
     _assistant_line,
@@ -71,7 +71,7 @@ class TestExchangeEndpoint:
     ):
         """#457 repro: both a missing Claude hook transcript and a Codex
         session with no hook row still have an exact-id launcher capture."""
-        from app.webapp.routers import board as board_router
+        from app.webapp.routers.board import board as board_router
 
         client, app, overrides = webapp_client
         capture = tmp_path / "sess1.transcript"

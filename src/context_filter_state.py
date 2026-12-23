@@ -16,13 +16,13 @@ window. It is controlled machine-wide by two files under
   of these fields — every reader here is tolerant of a missing ``ts`` or
   ``agent`` rather than dropping the row outright.
 
-Mirrors :mod:`src.board.state`'s degradation contract: a missing, unreadable,
+Mirrors :mod:`src.board.live.state`'s degradation contract: a missing, unreadable,
 corrupt, or wrong-shaped file must never raise — callers get an
 ``available: False`` shape (or, for the mode file specifically, an absent
 file resolves to the true "off" default — see :func:`read_mode`) instead of
 an exception, so a Settings-tab render never breaks on a cold or torn state
 file. Deliberately self-contained (one module, no imports from
-``src.board.state`` or any other feature) — this ships once and is ported to
+``src.board.live.state`` or any other feature) — this ships once and is ported to
 app-launcher-lite verbatim later.
 """
 
@@ -47,13 +47,13 @@ DEFAULT_UPDATED_BY = "app-launcher"
 
 # A shadow.jsonl with no row newer than this is treated as gone-cold — the
 # hook has stopped writing (filter off for a long stretch, or unwired).
-# Mirrors src/board/state.py's STATE_STALE_AFTER (24h) for the same "a day with
+# Mirrors src/board/live/state.py's STATE_STALE_AFTER (24h) for the same "a day with
 # no update is worth flagging" horizon.
 STATS_STALE_AFTER = timedelta(hours=24)
 
 # Process-local cache of the parsed log keyed by (path, (st_mtime_ns, st_size))
 # — re-parsed only when the log file itself changes, never on a wall-clock TTL
-# (unlike src/jobs/stats.py's 30s TTL precedent: here the mtime/size key already
+# (unlike src/jobs/history/stats.py's 30s TTL precedent: here the mtime/size key already
 # guarantees "unchanged file never re-parses", so no TTL is needed on top).
 # Only the clock-independent aggregate is memoized; ``today`` / ``last_7_days``
 # / ``stale`` are derived on every read, since an idle file keeps its key while
@@ -187,7 +187,7 @@ def read_mode(path: Path) -> Dict[str, Any]:
         }
     try:
         # utf-8-sig: tolerate a BOM from a non-Python writer, same reasoning
-        # as src.board.state.read_rate_limits.
+        # as src.board.live.state.read_rate_limits.
         data = json.loads(path.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
         return unavailable

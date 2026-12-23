@@ -8,7 +8,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from src.board import lane_steer
+from src.board.cards import lane_steer
 from src.clients.session import SessionHostError
 from tests._pc_trust import treat_testclient_as_pc
 
@@ -192,7 +192,7 @@ def test_steer_refuses_the_chief_and_an_unknown_action(lane_client):
 @pytest.fixture
 def restart_env(lane_client, monkeypatch):
     """Restart with the conversation id known, the spawn and the fleet helpers recorded."""
-    from app.webapp.routers import board_lane
+    from app.webapp.routers.board import board_lane
 
     client, session, cfg = lane_client
     monkeypatch.setattr(board_lane.board, "state_sid_for_session", lambda live, rows, sid: "conv-1")
@@ -259,7 +259,7 @@ def test_restart_refuses_a_session_it_cannot_resume_and_stops_nothing(restart_en
 
 
 def test_restart_refuses_a_session_whose_conversation_is_unknown(restart_env, monkeypatch):
-    from app.webapp.routers import board_lane
+    from app.webapp.routers.board import board_lane
 
     client, session, spawned, _carried = restart_env
     monkeypatch.setattr(board_lane.board, "state_sid_for_session", lambda live, rows, sid: None)
@@ -278,7 +278,7 @@ def test_the_drawer_restart_stays_on_a_lane_while_the_menu_takes_any_session():
 
 
 def test_a_failed_start_says_the_old_session_was_stopped(restart_env, monkeypatch):
-    from app.webapp.routers import board_lane
+    from app.webapp.routers.board import board_lane
 
     client, session, _spawned, _carried = restart_env
 
@@ -292,7 +292,7 @@ def test_a_failed_start_says_the_old_session_was_stopped(restart_env, monkeypatc
 
 
 def test_a_lane_that_will_not_stop_starts_nothing(restart_env, monkeypatch):
-    from app.webapp.routers import board_lane
+    from app.webapp.routers.board import board_lane
 
     client, session, spawned, _carried = restart_env
     monkeypatch.setattr(board_lane, "STOP_WAIT_S", 0)

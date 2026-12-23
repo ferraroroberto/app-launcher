@@ -367,7 +367,7 @@ def test_gate_real_agent_launch_gets_through_a_behind_checkout(
     """The gate's real-agent fixture launches in the primary checkout, whose
     ``main`` lags as soon as another lane merges. That is not this lane's tree,
     so the launch must not be refused for it."""
-    from app.webapp.routers import apps as apps_router
+    from app.webapp.routers.machine import apps as apps_router
     from tests.e2e.fixtures import sessions
 
     client, app, _ = webapp_client

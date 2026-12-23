@@ -14,7 +14,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.webapp.routers import board_owner, session_transcript
+from app.webapp.routers.board import board_owner
+from app.webapp.routers.sessions import session_transcript
 from tests._pc_trust import treat_testclient_as_pc
 
 CHIEF = {"session_id": "chief-1", "alive": True, "kind": "pty", "label": "chief"}
@@ -105,14 +106,15 @@ def test_a_chief_that_moved_to_a_new_transcript_is_read_there(sent_unverified, m
     newer = tmp_path / "chief-after-clear.jsonl"
     newer.write_text(_turn(HEAD), encoding="utf-8")
     monkeypatch.setattr(session_transcript, "_resolve_path", lambda *_a: (newer, "row"))
-    from app.webapp.routers import board as board_router
+    from app.webapp.routers.board import board as board_router
     monkeypatch.setattr(board_router, "read_live_sessions", lambda _port: ([CHIEF], None))
     _row(s.client)  # reads the old file to its end, then turns to the new one
     assert _row(s.client)["state"] == "done"
 
 
 def test_one_turn_never_vouches_for_an_earlier_identical_send(tmp_path):
-    from src.board import answer_jobs, chief_receipt
+    from src.board import chief_receipt
+    from src.board.cards import answer_jobs
     chat = tmp_path / "chief.jsonl"
     chat.write_text("", encoding="utf-8")
     now = datetime.now(timezone.utc).timestamp()
@@ -126,7 +128,8 @@ def test_one_turn_never_vouches_for_an_earlier_identical_send(tmp_path):
 
 
 def test_a_send_with_no_record_of_what_was_typed_says_so_and_can_be_dismissed():
-    from src.board import answer_jobs, chief_receipt
+    from src.board import chief_receipt
+    from src.board.cards import answer_jobs
     answer_jobs.accept([{"key": "old-send-0001", "kind": answer_jobs.CHIEF_SEND, "label": "chief", "payload": {}}])
     sent_at = datetime.now(timezone.utc).timestamp() - chief_receipt.CHECK_WINDOW_S
     answer_jobs.update("old-send-0001", answer_jobs.UNCONFIRMED, now=sent_at)

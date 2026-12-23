@@ -28,7 +28,7 @@ from types import SimpleNamespace
 
 from fastapi import Response
 
-from app.webapp.routers import sessions as sessions_router
+from app.webapp.routers.sessions import sessions as sessions_router
 
 _SLOW_WRITE_S = 0.3
 _TICK_INTERVAL_S = 0.02
@@ -117,7 +117,7 @@ async def test_no_router_writes_audit_on_the_event_loop():
     import re
     from pathlib import Path
 
-    routers_dir = Path(sessions_router.__file__).parent
+    routers_dir = Path(sessions_router.__file__).parents[1]
     # ``audit_mod.`` is matched too (issue #721): ``_helpers.py``'s shared
     # PTY-spawn tail takes the caller's own audit module as a parameter named
     # ``audit_mod`` so per-router monkeypatches still apply, and that alias
@@ -125,7 +125,7 @@ async def test_no_router_writes_audit_on_the_event_loop():
     # call site of the #660/#661/#674 sweep.
     call = re.compile(r"(?<!_)\baudit(?:_mod)?\.(\w+)\s*\(")
     offenders: list[str] = []
-    for path in sorted(routers_dir.glob("*.py")):
+    for path in sorted(routers_dir.rglob("*.py")):
         for lineno, line in enumerate(
             path.read_text(encoding="utf-8").splitlines(), start=1
         ):

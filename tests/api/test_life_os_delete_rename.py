@@ -271,7 +271,7 @@ def _stub_title_cli(tmp_path, monkeypatch, calls: list) -> None:
     the conversations router runs into ``calls``."""
     import sys
 
-    from app.webapp.routers import life_os_conversations as router
+    from app.webapp.routers.life_os import life_os_conversations as router
 
     treat_testclient_as_pc(monkeypatch)
     script = tmp_path / "conversation_title_stub.py"
@@ -294,7 +294,7 @@ class TestRenameConversation:
 
     @pytest.fixture(autouse=True)
     def _isolated(self, life_os_client, tmp_path, monkeypatch):
-        from app.webapp.routers import life_os_conversations as router
+        from app.webapp.routers.life_os import life_os_conversations as router
         from src.clients import session as session_client
 
         self.calls: list = []
@@ -455,7 +455,7 @@ class TestRenameConversation:
     def test_renamed_archived_capture_is_found_by_search(self):
         from types import SimpleNamespace
 
-        from app.webapp.routers import life_os_search
+        from app.webapp.routers.life_os import life_os_search
         from tests.api._life_os_support import _completed
 
         archive = self.conversations / "archive"
@@ -490,7 +490,7 @@ class TestRenameConversation:
         assert self.client.get("/api/life-os/conversations/search?q=zzz").json()["results"] == []
 
     def test_search_rows_carry_the_title(self):
-        from app.webapp.routers.life_os_conversations import _conversation_rows
+        from app.webapp.routers.life_os.life_os_conversations import _conversation_rows
 
         cfg = self.client.app.state.webapp_config
         rows = _conversation_rows(cfg, [{
@@ -515,8 +515,8 @@ class TestConversationNameSync:
 
     @pytest.fixture(autouse=True)
     def _isolated(self, life_os_client, tmp_path, monkeypatch):
-        from app.webapp.routers import life_os_conversations as router
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_conversations as router
+        from app.webapp.routers.life_os import life_os_spawn
         from src.clients import session as session_client
 
         self.calls: list = []
@@ -545,7 +545,7 @@ class TestConversationNameSync:
         monkeypatch.setattr(session_client, "list_sessions", list_sessions)
         monkeypatch.setattr(session_client, "rename", rename)
         # The sessions router holds the conftest's MagicMock of the same module.
-        from app.webapp.routers import sessions as sessions_router
+        from app.webapp.routers.sessions import sessions as sessions_router
         monkeypatch.setattr(sessions_router.session_client, "rename", rename)
         monkeypatch.setattr(sessions_router.session_client, "list_sessions", list_sessions)
         self.spawned: dict = {}

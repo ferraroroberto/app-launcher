@@ -1,6 +1,6 @@
 """The Board job/CI attention card state, server and browser copy.
 
-``src/board/attention_state.py`` declares the set; ``static/board/attention-state.js``
+``src/board/cards/attention_state.py`` declares the set; ``static/board/attention-state.js``
 is the browser's copy. The UI test shells out to plain Node to import the real
 ES module (``tests/js/board_attention_state.test.mjs``) and checks its values
 and groupings are exactly the server's. Machines without Node skip that test.
@@ -15,13 +15,13 @@ from pathlib import Path
 
 import pytest
 
-from src.board.attention_state import (
+from src.board.cards.attention_state import (
     DISMISSIBLE,
     FAILING,
     AttentionState,
     finished_run_state,
 )
-from src.jobs.outcome import OUTCOME_DEFERRED, OUTCOME_UNCONFIRMED
+from src.jobs.run.outcome import OUTCOME_DEFERRED, OUTCOME_UNCONFIRMED
 from src.subprocess_flags import NO_WINDOW
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent

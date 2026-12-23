@@ -13,8 +13,8 @@ from typing import Any, Dict, List
 import pytest
 
 from src import board
-from src.board import state_reconcile
-from src.board.state import STATUS_ENDED
+from src.board.live import state_reconcile
+from src.board.live.state import STATUS_ENDED
 from src.clients import session as session_client
 from tests.unit.board._support import NOW, _live, _state_row
 

@@ -1,7 +1,7 @@
 """The Jobs tab's run-status module against the server's declared machine.
 
 ``static/jobs/run-status.js`` is the browser's copy of ``RunStatus``
-(``src/jobs/run_status.py``). This shells out to plain Node to import the real
+(``src/jobs/run/run_status.py``). This shells out to plain Node to import the real
 ES module (``tests/js/job_run_status.test.mjs``), then checks its values are
 exactly the server's. Machines without Node skip cleanly.
 """
@@ -15,7 +15,7 @@ from pathlib import Path
 
 import pytest
 
-from src.jobs.run_status import RunStatus
+from src.jobs.run.run_status import RunStatus
 from src.subprocess_flags import NO_WINDOW
 
 pytestmark = pytest.mark.skipif(shutil.which("node") is None, reason="Node.js is required")

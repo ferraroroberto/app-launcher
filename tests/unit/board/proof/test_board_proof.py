@@ -10,7 +10,8 @@ from pathlib import Path
 
 import pytest
 
-from src.board import proof_judge, proof_reports, proof_verdicts, view_refresh
+from src.board import view_refresh
+from src.board.proof import proof_judge, proof_reports, proof_verdicts
 from src.clients import github as github_client
 from src.clients import llm
 from tests._pc_trust import treat_testclient_as_pc

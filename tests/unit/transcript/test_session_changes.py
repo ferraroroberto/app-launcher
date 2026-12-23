@@ -15,9 +15,9 @@ from typing import Any, Dict, List
 import pytest
 
 from src import board
-from src.session_view import changes as session_changes
-from src.session_view.changes import changed_files, file_steps
-from src.session_view.transcript import transcript_page
+from src.session_view.reading import changes as session_changes
+from src.session_view.reading.changes import changed_files, file_steps
+from src.session_view.reading.transcript import transcript_page
 from tests._pc_trust import treat_testclient_as_pc
 
 
@@ -456,7 +456,7 @@ class TestChangedFileContent:
 
     def test_an_unreadable_file_is_read_failed(self, webapp_client, _bypass_gate, monkeypatch, tmp_path, caplog):
         client, project = self._setup(webapp_client, monkeypatch, tmp_path)
-        from app.webapp.routers import session_transcript as routes
+        from app.webapp.routers.sessions import session_transcript as routes
 
         def _denied(target, *a, **kw):
             raise PermissionError("denied")
@@ -476,7 +476,7 @@ class TestChangedFileOpen:
 
     @pytest.fixture
     def launches(self, monkeypatch):
-        from app.webapp.routers import session_transcript as routes
+        from app.webapp.routers.sessions import session_transcript as routes
         from src.webapp_config import SESSION_HOST_PORT_ENV
         calls: List[tuple] = []
         monkeypatch.setattr(routes, "is_vscode_installed", lambda: True)
@@ -498,7 +498,7 @@ class TestChangedFileOpen:
         assert launches == [("vscode", str(project / "b.md"))]
 
     def test_without_vscode_explorer_shows_it(self, webapp_client, _bypass_gate, monkeypatch, tmp_path, launches):
-        from app.webapp.routers import session_transcript as routes
+        from app.webapp.routers.sessions import session_transcript as routes
         monkeypatch.setattr(routes, "is_vscode_installed", lambda: False)
         client, project = self._setup(webapp_client, monkeypatch, tmp_path)
         body = client.post(_OPEN, json={"path": str(project / "b.md")}).json()
@@ -506,7 +506,7 @@ class TestChangedFileOpen:
         assert launches == [("explorer", str(project / "b.md"))]
 
     def test_only_the_pc_itself_may_ask(self, webapp_client, _bypass_gate, monkeypatch, tmp_path, launches):
-        from app.webapp.routers import session_transcript as routes
+        from app.webapp.routers.sessions import session_transcript as routes
         monkeypatch.setattr(routes, "is_pc_itself", lambda host, headers: False)
         client, project = self._setup(webapp_client, monkeypatch, tmp_path)
         assert client.post(_OPEN, json={"path": str(project / "b.md")}).status_code == 403

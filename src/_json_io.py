@@ -3,7 +3,7 @@
 The single place that owns the tempfile-then-``os.replace`` atomic-write
 dance, so a call site under ``src/`` never hand-rolls its own suffix and
 cleanup. It also owns the msvcrt-based file-lock-with-retry pattern that
-both ``src.jobs.queue`` and ``src.jobs.history`` need for their own
+both ``src.jobs.run.queue`` and ``src.jobs.history.history`` need for their own
 read-modify-write critical sections.
 """
 
@@ -92,8 +92,8 @@ def atomic_write_json(target: Path, payload: Any, *, indent: int = 2) -> None:
 def file_lock(lock_path: Path, *, label: str) -> Iterator[None]:
     """Hold an exclusive interprocess lock for a read-modify-write section.
 
-    Shared by :mod:`src.jobs.queue` (``_queue_file_lock``) and
-    :mod:`src.jobs.history` (``_run_json_lock``) — both need to serialize a
+    Shared by :mod:`src.jobs.run.queue` (``_queue_file_lock``) and
+    :mod:`src.jobs.history.history` (``_run_json_lock``) — both need to serialize a
     read-modify-``os.replace`` across genuinely separate OS processes (the
     webapp process and a spawned executor process). Uses a Windows
     ``msvcrt.locking`` byte-range lock on a dedicated ``lock_path`` sidecar

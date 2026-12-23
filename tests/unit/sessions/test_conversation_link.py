@@ -13,8 +13,10 @@ import pytest
 
 from src.registry import AppEntry
 from src.scanner import KIND_CLAUDE_CODE
-from src.session_view import conversation_link, resume_picker, transcript_locate
-from src.session_view.directory_names import normalize_dir
+from src.session_view.conversation import conversation_link
+from src.session_view.files.directory_names import normalize_dir
+from src.session_view.reading import transcript_locate
+from src.session_view.screen import resume_picker
 
 CID = "11111111-2222-3333-4444-555555555555"
 

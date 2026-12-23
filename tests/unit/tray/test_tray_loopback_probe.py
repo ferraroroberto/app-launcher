@@ -23,7 +23,7 @@ from app.webapp.manager import (
     WebappManager,
     WebappManagerConfig,
 )
-from app.webapp.routers import apps
+from app.webapp.routers.machine import apps
 from src import remote_bind
 from src.clients._loopback_http import pooled_request
 

@@ -12,14 +12,14 @@ from xml.etree import ElementTree
 import pytest
 
 from src import jobs as jobs_mod
-from src.jobs import schtasks as jobs_schtasks_mod
-from src.jobs import spawn as jobs_spawn_mod
-from src.jobs.config import (
+from src.jobs.registry.config import (
     Job,
     JobsConfig,
     Schedule,
     save_jobs,
 )
+from src.jobs.run import spawn as jobs_spawn_mod
+from src.jobs.schedule import schtasks as jobs_schtasks_mod
 
 
 def _mk_completed(stdout: str = "", rc: int = 0) -> subprocess.CompletedProcess:
@@ -423,7 +423,7 @@ class TestDeleteSchtasks:
 
 
 class TestBulkParser:
-    """``src.jobs.schtasks._parse_bulk_records`` — the bulk Next Run Time parse."""
+    """``src.jobs.schedule.schtasks._parse_bulk_records`` — the bulk Next Run Time parse."""
 
     def test_filters_by_prefix(self):
         stdout = (

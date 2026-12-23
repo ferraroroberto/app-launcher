@@ -3,7 +3,7 @@
 Derived on the webapp side from fields the session-host already reports --
 the spawn ``flags`` (Antigravity's catalog is read from its CLI) and, for Codex, its OSC ``live_title`` -- plus, for Claude,
 the ``transcript_model`` the webapp reads from the session's transcript
-(:func:`src.board.sessions.attach_transcript_model`). Never from a new
+(:func:`src.board.live.sessions.attach_transcript_model`). Never from a new
 session-host field: a change to the session-host's import closure is not live
 until ``:8446`` restarts, and that restart kills every live session.
 A Claude switch the webapp has confirmed also counts until the transcript

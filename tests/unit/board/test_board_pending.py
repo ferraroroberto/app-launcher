@@ -11,8 +11,8 @@ from pathlib import Path
 import pytest
 
 from src import board
-from src.board import card_summary
-from src.board import transcript as board_transcript
+from src.board.cards import card_summary
+from src.board.live import transcript as board_transcript
 from tests.unit.board._support import (
     NOW,
     _bash_tool_use_line,
@@ -95,7 +95,7 @@ def test_overlay_pending_dispatch_survives_large_intervening_tool_result(tmp_pat
 def _turn_duration_line(ts: datetime, pending_agent_count: int) -> str:
     """Claude Code's own end-of-turn accounting line, emitted the moment a
     turn ends — the harness-native signal
-    :func:`src.board.transcript._pending_background_dispatch_launched_at`
+    :func:`src.board.live.transcript._pending_background_dispatch_launched_at`
     falls back to when its id-keyed scan comes up empty (#627)."""
     return json.dumps({
         "type": "system",
@@ -285,7 +285,7 @@ def test_overlay_foreground_bash_tool_use_is_not_flagged_pending(tmp_path: Path)
 def _tool_use_line(ts: datetime, tool_use_id: str, name: str) -> str:
     """One assistant line dispatching an arbitrary foreground tool call —
     the generic counterpart to :func:`_bash_tool_use_line`, for exercising
-    :func:`src.board.transcript._refine_waiting_status`'s own tail scan
+    :func:`src.board.live.transcript._refine_waiting_status`'s own tail scan
     rather than the background-dispatch-specific one."""
     return json.dumps({
         "type": "assistant",
@@ -406,8 +406,8 @@ def picker_screen(tmp_path: Path, monkeypatch):
     writes a capture (text mode); ``show(sid, picker=False)`` writes an
     ordinary prompt instead."""
     from src import audit
-    from src.board import sessions as board_sessions
-    from src.session_view import plan_picker
+    from src.board.live import sessions as board_sessions
+    from src.session_view.screen import plan_picker
     from tests.unit.board.test_plan_picker import PLAN_MODE, _screen
 
     monkeypatch.setattr(audit, "transcript_path", lambda sid: tmp_path / f"{sid}.transcript")
@@ -631,7 +631,7 @@ def test_long_dispatch_with_fresh_pty_output_stays_waiting_on_task(tmp_path: Pat
     session is still painting output: the 30 minutes run from the last sign of
     life, not from the launch."""
     fresh = (NOW - timedelta(seconds=17)).timestamp()
-    with caplog.at_level(logging.INFO, logger="src.board.transcript"):
+    with caplog.at_level(logging.INFO, logger="src.board.live.transcript"):
         status = _long_dispatch_status(tmp_path, last_output_at=fresh)
     assert status == "waiting-on-task"
     assert any("not stalled" in r.getMessage() and "PTY output" in r.getMessage() for r in caplog.records)

@@ -19,8 +19,8 @@ from typing import Any, Dict, List
 
 import pytest
 
-from src.session_view import plan_picker as pp
-from src.session_view.statusline_context import (
+from src.session_view.screen import plan_picker as pp
+from src.session_view.screen.statusline_context import (
     last_agy_percent,
     last_painted_percent,
     read_footer,
@@ -245,7 +245,7 @@ def picker_client(webapp_client, monkeypatch, tmp_path):
     """The webapp with the gate bypassed, one live Claude PTY whose capture
     is ``capture``, a plans folder, and the PTY socket replaced by a
     recorder — nothing here opens a real socket."""
-    from app.webapp.routers import session_screen as router
+    from app.webapp.routers.sessions import session_screen as router
     from src import audit
 
     treat_testclient_as_pc(monkeypatch)
@@ -366,7 +366,7 @@ def test_a_tap_for_a_label_the_screen_no_longer_shows_types_nothing(picker_clien
 
 
 def test_a_bad_tap_is_a_400_and_a_failed_write_says_how_far_it_got(picker_client, monkeypatch):
-    from app.webapp.routers import session_screen as router
+    from app.webapp.routers.sessions import session_screen as router
 
     client, _, show, typed = picker_client
     show()
@@ -387,7 +387,7 @@ def test_stop_presses_esc_in_a_full_control_pty_only(picker_client, monkeypatch)
     """The session menu's Stop: one raw Esc (Ctrl+C for Grok), passkey-gated; a
     detached, gone or unreachable session types nothing, and a failed write
     says nothing landed."""
-    from app.webapp.routers import session_screen as router
+    from app.webapp.routers.sessions import session_screen as router
     from src.clients.session import SessionHostError
     from src.middleware import _terminal_guard_level
 
@@ -571,7 +571,7 @@ def test_the_context_route_logs_a_change_not_a_tick(picker_client, tmp_path, cap
     client, _, _, _ = picker_client
     capture = tmp_path / "s1.transcript"
     _write_capture(capture, _footer_screen(FOOTER))
-    with caplog.at_level("INFO", logger="app.webapp.routers.session_screen"):
+    with caplog.at_level("INFO", logger="app.webapp.routers.sessions.session_screen"):
         for _ in range(3):
             _get_context(client)
         _write_capture(capture, _footer_screen(FOOTER_AFTER_COMPACT))

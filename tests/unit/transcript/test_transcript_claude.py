@@ -7,7 +7,7 @@ from typing import Any, Dict, List
 
 import pytest
 
-from src.session_view import transcript as st
+from src.session_view.reading import transcript as st
 from src.transcript_flavors import _shared as tf_shared
 from tests.unit.transcript._support import (
     _assistant,
@@ -192,7 +192,7 @@ def test_every_flavour_declares_its_tool_error_fidelity():
         assert len(row) == 3, name
         assert row[2] in allowed, (name, row[2])
     # Every agent the endpoint offers Chat mode for is covered.
-    from app.webapp.routers.session_transcript import _FLAVOR_BY_AGENT
+    from app.webapp.routers.sessions.session_transcript import _FLAVOR_BY_AGENT
     assert set(_FLAVOR_BY_AGENT.values()) == set(st.FLAVORS)
 
 

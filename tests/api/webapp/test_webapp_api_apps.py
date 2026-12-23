@@ -22,7 +22,7 @@ def _seed_registry(tmp_registry_path, apps):
 def spawn_args(monkeypatch):
     """Stands in for the launch route's ``spawn_claude_session``; the returned
     dict holds the arguments of its last call."""
-    from app.webapp.routers import apps as apps_router
+    from app.webapp.routers.machine import apps as apps_router
 
     captured: dict = {}
 
@@ -172,7 +172,7 @@ class TestClaudeCodeDiscovery:
         """The Antigravity button posts agent=antigravity — it must be
         threaded to spawn_claude_session with empty (non-Claude) flags."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         # Pretend the `agy` CLI is installed so the launch isn't rejected.
@@ -195,7 +195,7 @@ class TestClaudeCodeDiscovery:
         """Antigravity launch flags come from the persisted Coding-options
         toggles — enabling sandbox surfaces --sandbox on the spawn."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         monkeypatch.setattr(
@@ -214,7 +214,7 @@ class TestClaudeCodeDiscovery:
         """The GitHub Copilot button posts agent=copilot — threaded to
         spawn_claude_session, and its --allow-all toggle composes in."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         # Pretend the `copilot` CLI is installed so the launch isn't rejected.
@@ -244,7 +244,7 @@ class TestClaudeCodeDiscovery:
         spawn_claude_session with the composed permission + reasoning
         flags (#626 launched it bare; #667 gave it knobs)."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         # Pretend the `grok` CLI is installed so the launch isn't rejected.
@@ -277,7 +277,7 @@ class TestClaudeCodeDiscovery:
         spawn_claude_session with the composed reasoning + permission
         flags, and the skip toggle swaps in the all-bypass switch."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         # Pretend the `codex` CLI is installed so the launch isn't rejected.
@@ -347,7 +347,7 @@ class TestClaudeCodeDiscovery:
         """`codex resume` rejects --ask-for-approval/--sandbox, so a Codex
         resume carries the subcommand, exact model, and reasoning override."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         monkeypatch.setattr(
@@ -369,7 +369,7 @@ class TestClaudeCodeDiscovery:
     def test_launch_codex_honours_explicit_matching_model(
         self, webapp_client, monkeypatch, spawn_args):
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         monkeypatch.setattr(apps_router.agents, "is_installed", lambda _: True)
@@ -401,7 +401,7 @@ class TestClaudeCodeDiscovery:
         the extraction is meant to change nothing.
         """
         client, app, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         monkeypatch.setattr(apps_router.agents, "is_installed", lambda _: True)
@@ -444,7 +444,7 @@ class TestClaudeCodeDiscovery:
         (#505) launch routes already 400 here.
         """
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         monkeypatch.setattr(apps_router.agents, "is_installed", lambda _: True)
@@ -491,7 +491,7 @@ class TestClaudeCodeDiscovery:
         without anyone remembering to extend a list here.
         """
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
         from src import agents as agents_mod
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
@@ -543,7 +543,7 @@ class TestClaudeCodeDiscovery:
         """agy has no picker flag, so its Resume maps to --continue
         (reopen the most recent conversation)."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         monkeypatch.setattr(
@@ -563,7 +563,7 @@ class TestClaudeCodeDiscovery:
         """When `codex` isn't on PATH the launch is refused —
         defence-in-depth behind the disabled UI button."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         monkeypatch.setattr(
@@ -581,7 +581,7 @@ class TestClaudeCodeDiscovery:
         """When `copilot` isn't on PATH the launch is refused —
         defence-in-depth behind the disabled UI button."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         monkeypatch.setattr(
@@ -607,7 +607,7 @@ class TestClaudeCodeDiscovery:
         """When `agy` isn't on PATH the Antigravity launch is refused —
         defence-in-depth behind the disabled UI button."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
         monkeypatch.setattr(
@@ -634,7 +634,7 @@ class TestLaunchSpawnErrorMapping:
         self, webapp_client, monkeypatch
     ):
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
         from src.clients.session import SessionHostError
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
@@ -649,7 +649,7 @@ class TestLaunchSpawnErrorMapping:
 
     def test_os_error_maps_to_400(self, webapp_client, monkeypatch):
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         (overrides["tmp_projects_dir"] / "live-proj").mkdir()
 
@@ -669,7 +669,7 @@ class TestScanApps:
     def test_returns_new_key_with_list(self, webapp_client, monkeypatch):
         client, _, _ = webapp_client
         # discover_new is imported at module level into routers/apps.py
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
         monkeypatch.setattr(apps_router, "discover_new", lambda **_: [])
         resp = client.post("/api/apps/scan")
         assert resp.status_code == 200
@@ -684,7 +684,7 @@ class TestSaveApps:
 
     def test_persists_selected_ids(self, webapp_client, monkeypatch):
         client, _, _ = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
         candidate = AppEntry(
             id="freshapp",
             name="Fresh App",
@@ -812,7 +812,7 @@ class TestLaunchAppTracksSpawn:
 
     def test_launch_bat_records_spawn(self, webapp_client, monkeypatch):
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         _seed_registry(
             overrides["tmp_registry_path"],
@@ -847,7 +847,7 @@ class TestLaunchAppTracksSpawn:
         resolve and a Stop button that can't reach the real process.
         Port listeners already resolves it correctly once it's up."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         _seed_registry(
             overrides["tmp_registry_path"],
@@ -879,7 +879,7 @@ class TestLaunchAppTracksSpawn:
         """The bat launched but its detached cmd could not be identified:
         the launch still succeeds, with nothing tracked against a wrong pid."""
         client, _, overrides = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         _seed_registry(
             overrides["tmp_registry_path"],
@@ -905,7 +905,7 @@ class TestLaunchBatStealthMode:
     """
 
     def _seed_and_capture(self, overrides, monkeypatch):
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         _seed_registry(
             overrides["tmp_registry_path"],

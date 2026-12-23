@@ -26,7 +26,7 @@ from src.life_os.index import read_index_entry, reconcile_delete_sync
 from src.life_os.title import clear_title_after_delete
 from src.life_os.transcript import claude_projects_dir, remove_claude_transcript
 from src.life_os.zombie_backup import Stash, build_manifest
-from src.session_view.transcript_locate import claude_resume_id
+from src.session_view.reading.transcript_locate import claude_resume_id
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)

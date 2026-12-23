@@ -15,8 +15,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from app.webapp.routers import life_os_relay
-from src.board import card_status
+from app.webapp.routers.life_os import life_os_relay
+from src.board.cards import card_status
 from tests.unit.life_os.test_life_os_relay import (  # noqa: F401
     PREFIX,
     _conversation_session,

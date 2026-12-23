@@ -65,8 +65,8 @@ from src.usage import voice_time
 from src.usage.origin import SCOPES, UNKNOWN
 from src.usage.origin_log import open_origins
 from src.usage_log import foreground_time
-from src.voice_connector import config as voice_config
-from src.voice_connector.call_log import DEFAULT_LOG_PATH as VOICE_LOG_PATH
+from src.voice_connector.guard.call_log import DEFAULT_LOG_PATH as VOICE_LOG_PATH
+from src.voice_connector.standing import config as voice_config
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)

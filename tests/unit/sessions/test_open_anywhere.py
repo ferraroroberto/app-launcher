@@ -2,7 +2,7 @@
 
 Off, nothing changes but that a refusal names the setting. On, every reader of
 the roots takes any local file, and the fixed list of
-:mod:`src.session_view.protected_paths` stays closed. Fixtures only: no real
+:mod:`src.session_view.files.protected_paths` stays closed. Fixtures only: no real
 secret is ever read.
 """
 
@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-from src.session_view import file_peek, folder_view, protected_paths
-from src.session_view import outbox as session_outbox
-from src.session_view.outbox import OutboxRefusal
+from src.session_view.files import file_peek, folder_view, protected_paths
+from src.session_view.files import outbox as session_outbox
+from src.session_view.files.outbox import OutboxRefusal
 from tests.unit.sessions.test_file_peek import _bypass_gate, _junction, _live  # noqa: F401
 
 PDF = "%PDF-1.4 fixture"

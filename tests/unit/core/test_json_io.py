@@ -103,7 +103,7 @@ def test_no_module_re_derives_the_private_temp_name():
 
 def test_a_locked_write_creates_its_folder_without_msvcrt(tmp_path, monkeypatch):
     """The non-Windows path still gets the run folder the atomic write needs."""
-    from src.jobs.history import write_run_json
+    from src.jobs.history.history import write_run_json
 
     monkeypatch.setattr(_json_io, "msvcrt", None)
     run_dir = tmp_path / "runs" / "backup" / "20260101T000010"

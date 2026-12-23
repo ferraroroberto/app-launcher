@@ -15,10 +15,10 @@ from typing import Any, Dict, List
 
 import pytest
 
-from src.board.transcript import _ExchangeTail, pending_decision_in
-from src.session_view import copilot_ask as ask
-from src.session_view import copilot_ask_screen as ask_form
-from src.session_view import transcript as st
+from src.board.live.transcript import _ExchangeTail, pending_decision_in
+from src.session_view.reading import transcript as st
+from src.session_view.screen import copilot_ask as ask
+from src.session_view.screen import copilot_ask_screen as ask_form
 from tests._pc_trust import treat_testclient_as_pc
 
 CAPTURE = Path(__file__).resolve().parents[2] / "fixtures" / "copilot_ask_user.jsonl"
@@ -315,8 +315,8 @@ class _Terminal:
 def answer(webapp_client, monkeypatch, tmp_path):
     """``answer(message, answers)`` posts to the route with that captured
     question waiting; ``.terminal`` is the fake it types into."""
-    from app.webapp.routers import session_answer_copilot as copilot
-    from app.webapp.routers import session_screen as router
+    from app.webapp.routers.sessions import session_answer_copilot as copilot
+    from app.webapp.routers.sessions import session_screen as router
     from src.clients import session as session_client
 
     treat_testclient_as_pc(monkeypatch)
@@ -453,7 +453,7 @@ def test_an_enter_the_form_ignores_is_pressed_once_more(answer, dropped, status)
 
 
 def test_two_answers_at_once_are_refused(answer):
-    from app.webapp.routers import session_answer_copilot as copilot
+    from app.webapp.routers.sessions import session_answer_copilot as copilot
 
     copilot._answering.add("s1")
     try:
@@ -465,7 +465,7 @@ def test_two_answers_at_once_are_refused(answer):
 
 
 def test_a_socket_that_fails_first_says_nothing_was_sent(answer, monkeypatch):
-    from app.webapp.routers import session_screen as router
+    from app.webapp.routers.sessions import session_screen as router
 
     async def broken(port, sid, keys):
         raise router._PartialAnswer(0, 1, "terminal socket failed")

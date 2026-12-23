@@ -31,7 +31,7 @@ class TestConversationSearch:
     def stub_cli(self, monkeypatch):
         """Pretend fleet-config's CLI is installed (its own resolution is
         covered by TestSearchCliResolution)."""
-        from app.webapp.routers import life_os_search
+        from app.webapp.routers.life_os import life_os_search
         monkeypatch.setattr(
             life_os_search, "search_cli", lambda cfg: ["py", "search.py"]
         )
@@ -271,7 +271,7 @@ class TestSearchCliResolution:
         was never router-shaped work, and one router importing it from
         another was the shape that made a second copy tempting. The pin is
         unchanged in intent: one definition, and it lives in the leaf."""
-        from app.webapp.routers import (
+        from app.webapp.routers.life_os import (
             life_os_conversations,
             life_os_files,
             life_os_search,
@@ -289,7 +289,7 @@ class TestSearchCliResolution:
 
 class TestSourceHistoryRegression:
     def test_unknown_uuid_cannot_resume(self, life_os_client, monkeypatch):
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
         treat_testclient_as_pc(monkeypatch)
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", lambda *a, **k: {"session_id": "synthetic"})
         client, _, _ = life_os_client
@@ -299,7 +299,7 @@ class TestSourceHistoryRegression:
         assert response.status_code == 409, response.text
 
     def test_targeted_resume_requires_private_gate(self, life_os_client, monkeypatch):
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", lambda *a, **k: {"session_id": "synthetic"})
         client, _, _ = life_os_client
         response = client.post("/api/life-os/skills/journal-daily/launch",
@@ -310,7 +310,7 @@ class TestSourceHistoryRegression:
 class TestSourceHistory:
     @pytest.fixture(autouse=True)
     def _private_access(self, monkeypatch, tmp_path):
-        from app.webapp.routers import life_os_conversations
+        from app.webapp.routers.life_os import life_os_conversations
         from src.life_os import history as life_os_history
         treat_testclient_as_pc(monkeypatch)
         monkeypatch.setattr(life_os_conversations, "is_installed", lambda agent: True)
@@ -401,7 +401,7 @@ class TestSourceHistory:
         assert self._launch(client, row).status_code == 409
 
     def test_unavailable_cli_model_and_reader(self, life_os_client, monkeypatch):
-        from app.webapp.routers import life_os_conversations
+        from app.webapp.routers.life_os import life_os_conversations
         client, app, _ = life_os_client
         path, row = self._capture(life_os_client)
         captured = _TargetedResume()._spawn_capture(monkeypatch)
@@ -495,7 +495,7 @@ class TestSourceHistory:
     def test_handoff_requires_confirmation_and_cleans_failed_spawn(self, life_os_client, monkeypatch, tmp_path):
         from fastapi import HTTPException
 
-        from app.webapp.routers import life_os_conversations
+        from app.webapp.routers.life_os import life_os_conversations
         client, _, _ = life_os_client
         _, row = self._capture(life_os_client)
         assert self._launch(client, row, action="handoff", model="codex:gpt-6-astra").status_code == 400

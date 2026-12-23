@@ -18,8 +18,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
-from src.board import answer_jobs
-from src.session_view.transcript import FLAVORS
+from src.board.cards import answer_jobs
+from src.session_view.reading.transcript import FLAVORS
 
 logger = logging.getLogger(__name__)
 

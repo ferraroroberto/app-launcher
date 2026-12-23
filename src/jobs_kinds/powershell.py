@@ -12,7 +12,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Dict, List, Tuple
 
-from src.jobs.config import Job
+from src.jobs.registry.config import Job
 from src.jobs_kinds.base import Problem, require_script
 from src.launching import ps_script
 

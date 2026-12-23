@@ -63,7 +63,7 @@ if str(REPO_ROOT) not in sys.path:
 from app.webapp.event_loop import LOOP_FACTORY  # noqa: E402
 from scripts import synthetic_gh  # noqa: E402
 from src import runtime_files
-from src.chief.queue_status import QueueStatus  # noqa: E402
+from src.chief.planning.queue_status import QueueStatus  # noqa: E402
 from src.clients.github import GH_CMD_ENV  # noqa: E402
 from src.git_utils import run_git  # noqa: E402
 from src.safe_outbound import OutboundRefused, fetch  # noqa: E402

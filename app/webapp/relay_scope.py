@@ -3,8 +3,8 @@
 Every profile reaches its own skill. Only a ``general`` profile can carry a
 ``cross_skill`` allow-list (:mod:`src.launching.channel_profiles`), and only such
 a profile records threads. Used by the relay routes
-(:mod:`app.webapp.routers.life_os_relay`) and the cross-skill route
-(:mod:`app.webapp.routers.life_os_relay_route`).
+(:mod:`app.webapp.routers.life_os.life_os_relay`) and the cross-skill route
+(:mod:`app.webapp.routers.life_os.life_os_relay_route`).
 """
 
 from __future__ import annotations

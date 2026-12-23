@@ -23,7 +23,7 @@ from src.subprocess_flags import NO_WINDOW
 # ============================================================== Import order
 
 
-@pytest.mark.parametrize("module", ["src.notifications", "src.chief.job_failed"])
+@pytest.mark.parametrize("module", ["src.notifications", "src.chief.events.job_failed"])
 def test_module_imports_first_in_a_fresh_interpreter(module):
     """Either end of the notifier -> chief -> board -> jobs.reap loop loads first.
 

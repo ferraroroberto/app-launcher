@@ -13,7 +13,7 @@ import json
 import pytest
 
 from src import instance_role
-from src.board import proof_verdicts
+from src.board.proof import proof_verdicts
 from src.clients import github as github_client
 
 ISSUE_URL = "https://github.com/someone/demo-app/issues/77"

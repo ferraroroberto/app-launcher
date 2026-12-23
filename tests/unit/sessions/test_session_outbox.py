@@ -21,8 +21,8 @@ from typing import Any, Dict, List
 import pytest
 
 from src import board
-from src.session_view import outbox as session_outbox
-from src.session_view.outbox import OutboxRefusal
+from src.session_view.files import outbox as session_outbox
+from src.session_view.files.outbox import OutboxRefusal
 from src.webapp_config import WebappConfig
 from tests._pc_trust import treat_testclient_as_pc
 
@@ -433,7 +433,7 @@ def _prompt(text: str = "show me the chart") -> Dict[str, Any]:
 
 
 def test_send_user_file_becomes_refs_without_the_path(tmp_path: Path):
-    from src.session_view import transcript as st
+    from src.session_view.reading import transcript as st
 
     path = _jsonl(tmp_path / "t.jsonl", [
         _prompt(),
@@ -454,7 +454,7 @@ def test_send_user_file_becomes_refs_without_the_path(tmp_path: Path):
 
 
 def test_a_sent_file_name_loses_its_bidi_override(tmp_path: Path):
-    from src.session_view import transcript as st
+    from src.session_view.reading import transcript as st
 
     path = _jsonl(tmp_path / "t.jsonl", [_prompt(), _send_call(["C:/invented/report\u202egnp.txt"])])
     call = next(e for e in st.transcript_page(path, flavor="claude")["entries"] if e["kind"] == "tool_call")
@@ -496,7 +496,7 @@ def test_a_post_that_is_not_from_the_pc_is_refused_by_the_handler(
 ):
     # Past the middleware (as a passkey holder on the tailnet would be), the
     # handler still takes files from this PC only.
-    from app.webapp.routers import session_outbox_routes as outbox_routes
+    from app.webapp.routers.sessions import session_outbox_routes as outbox_routes
 
     client, _, overrides = webapp_client
     overrides["session"].list_sessions.return_value = [_live(proj)]
@@ -648,7 +648,7 @@ def test_transcript_responses_carry_the_outbox_until_the_client_has_its_rev(
 ):
     client, _, overrides = webapp_client
     overrides["session"].list_sessions.return_value = [_live(proj, agent="codex")]
-    from app.webapp.routers import session_transcript as router_mod
+    from app.webapp.routers.sessions import session_transcript as router_mod
 
     rollout = _jsonl(tmp_path / "rollout.jsonl", [{
         "timestamp": "2026-10-12T10:00:00Z", "type": "response_item",

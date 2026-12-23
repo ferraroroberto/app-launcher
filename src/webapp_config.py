@@ -309,7 +309,7 @@ class WebappConfig:
     # setting, as Copilot resolves `--model` against the account and silently
     # substitutes (`build_copilot_flags`). `copilot_web_url_prefix` only
     # overrides the Copy link base derived from the CLI's signed-in
-    # enterprise host (`src/session_view/copilot_host.py`).
+    # enterprise host (`src/session_view/conversation/copilot_host.py`).
     copilot_skip_permissions: bool = False
     copilot_web_url_prefix: str = ""
     # Grok Build launch settings. `grok_effort` is the
@@ -372,7 +372,7 @@ class WebappConfig:
     # One global switch for the chief asking the owner what to run when a worker
     # lane sits free. Off by default: an idle lane is not a reason to interrupt.
     chief_ask_when_lane_free: bool = False
-    chief_voice_batch_confirm: bool = True  # outside voice_connector: see src.voice_connector.batching
+    chief_voice_batch_confirm: bool = True  # outside voice_connector: see src.voice_connector.guard.batching
     # The chief tick's close-out pass (src.chief.autopilot): off, dry-run or on.
     # Checked on save only, so a hand-edited value reads as off instead of
     # failing the load.
@@ -413,7 +413,7 @@ class WebappConfig:
     # load stays lenient about a folder that has since gone.
     outbox_scratch_roots: list = field(default_factory=lambda: ["%TEMP%/claude"])
     # Settings > Folders > Open files anywhere: any local-drive file joins the
-    # roots above, but for src.session_view.protected_paths. Off by default.
+    # roots above, but for src.session_view.files.protected_paths. Off by default.
     outbox_allow_any_local_path: bool = False
     # Settings > Documents: the allowlist of files the reading sheet may show,
     # each {id, title, repo, path} with `repo` a folder under `projects_dir`.
@@ -563,7 +563,7 @@ class WebappConfig:
     session_retention_days: int = 365
     # --- Job secrets ----------------------------------
     # One gitignored place for secret values, referenced from jobs.json by
-    # opaque "$secret:<key>" strings resolved at fire time (src.jobs.secrets):
+    # opaque "$secret:<key>" strings resolved at fire time (src.jobs.registry.secrets):
     # a job's webhook.secret and every Job.env value draw from this dict, so a
     # rotated credential lives here and never in jobs.json. Loaded from
     # "secrets", or the legacy "webhook_secrets" key. Empty by default.
@@ -576,7 +576,7 @@ class WebappConfig:
     # {} = off; it may only read the Board and file issues.
     api_tokens: list = field(default_factory=list)
     delegate_token: dict = field(default_factory=dict)
-    # Raw block for src.voice_connector.config.parse; a field so a save keeps it.
+    # Raw block for src.voice_connector.standing.config.parse; a field so a save keeps it.
     voice_connector: dict = field(default_factory=dict)
 
 

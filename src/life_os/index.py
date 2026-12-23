@@ -1,6 +1,6 @@
 """Reconciling the artefacts a Life OS conversation mutation leaves behind.
 
-Split out of ``app/webapp/routers/life_os_files.py``, where best-effort maintenance of two artefacts the module explicitly disclaims
+Split out of ``app/webapp/routers/life_os/life_os_files.py``, where best-effort maintenance of two artefacts the module explicitly disclaims
 owning would dwarf the three routes they support.
 
 **This repo does not own any of these formats.** ``index.json`` and

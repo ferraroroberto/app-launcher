@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
-from src.board import card_status
+from src.board.cards import card_status
 from src.scanner import git_status
 
 try:

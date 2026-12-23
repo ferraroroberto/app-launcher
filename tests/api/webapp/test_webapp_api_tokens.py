@@ -39,12 +39,12 @@ def jobs_mocks(monkeypatch):
         "query_next_run": MagicMock(return_value=None),
         "spawn_run_job_detached": MagicMock(return_value=1234),
     }
-    # The shared run tail moved into src.jobs.queue (issue #794's
+    # The shared run tail moved into src.jobs.run.queue (issue #794's
     # admit_and_spawn), which binds spawn_run_job_detached in its own
     # namespace at import time — so stubbing only the src.jobs facade would
     # let the route spawn a real detached executor. Mirror every stub onto
     # jobs_queue for the names it actually holds.
-    from src.jobs import queue as jobs_queue_mod
+    from src.jobs.run import queue as jobs_queue_mod
 
     for name, m in mocks.items():
         monkeypatch.setattr(jobs_mod, name, m)

@@ -12,7 +12,7 @@ unsent text (``composer_dirty`` true or unknown) is never closed.
 Only the registry is read, so a Life OS session launched from the app, a bot,
 the chief and a conversation the relay merely found open are never candidates.
 A due entry closes through the relay's own
-:func:`~app.webapp.routers.life_os_relay.stop_conversation`: the same
+:func:`~app.webapp.routers.life_os.life_os_relay.stop_conversation`: the same
 ownership, busy and capture checks, and a graceful quit, never a kill.
 ``busy``, ``capture_unconfirmed`` and ``composer_not_empty`` wait for the
 next tick, logged once per change; after
@@ -42,8 +42,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from fastapi import HTTPException
 
 from app.webapp.route_pools import AUDIT, LIFE_OS_FILES, SESSION_HOST, run_on
-from app.webapp.routers import life_os_relay
-from app.webapp.routers.life_os_spawn import resolve_skill
+from app.webapp.routers.life_os import life_os_relay
+from app.webapp.routers.life_os.life_os_spawn import resolve_skill
 from src import audit
 from src.clients import session as session_client
 from src.launching.channel_profiles import (

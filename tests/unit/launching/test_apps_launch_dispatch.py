@@ -14,7 +14,7 @@ model-carrying agent added to the table is a silently ignored `--model`.
 
 from __future__ import annotations
 
-from app.webapp.routers.apps import (
+from app.webapp.routers.machine.apps import (
     _LAUNCH_MODEL_CATALOG,
     _NO_MODEL_FLAG_BUILDERS,
 )

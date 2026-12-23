@@ -47,7 +47,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from src import jobs_kinds, runtime_files
-from src.chief.job_silent import publish_job_silent
+from src.chief.events.job_silent import publish_job_silent
 from src.jobs import (
     MAX_RUNS_PER_JOB,
     admit_and_spawn,
@@ -65,14 +65,14 @@ from src.jobs import (
     settle_failed_start,
     write_run_json,
 )
-from src.jobs.argv import compose_argv
-from src.jobs.config import Job, get_by_id, load_jobs
-from src.jobs.pre_start import FIELD as PRE_START_FIELD
-from src.jobs.pre_start import PreStart, classify
-from src.jobs.release import adopt_handed_off_run, session_fields
-from src.jobs.run_status import RunStatus, finished_status
-from src.jobs.secrets import resolve_env_overlay
-from src.jobs.trigger import TRIGGER_SYNTAX, is_valid_trigger
+from src.jobs.registry.argv import compose_argv
+from src.jobs.registry.config import Job, get_by_id, load_jobs
+from src.jobs.registry.secrets import resolve_env_overlay
+from src.jobs.run.pre_start import FIELD as PRE_START_FIELD
+from src.jobs.run.pre_start import PreStart, classify
+from src.jobs.run.release import adopt_handed_off_run, session_fields
+from src.jobs.run.run_status import RunStatus, finished_status
+from src.jobs.run.trigger import TRIGGER_SYNTAX, is_valid_trigger
 from src.notifications import notify_failure
 from src.subprocess_flags import NO_WINDOW
 from src.webapp_config import load_webapp_config
@@ -178,7 +178,7 @@ def _finalize_cooldown_skip(job: Job, args: argparse.Namespace) -> Optional[int]
 
     Unlike :func:`_finalize_mutex_queue`, this used to have no "already
     drained" scoping — a fire that was itself mutex-queued and later
-    released by :func:`~src.jobs.queue.release_group` re-enters here with
+    released by :func:`~src.jobs.run.queue.release_group` re-enters here with
     ``trigger="scheduled"`` and ``--run-id`` set, and can still land
     inside its own cooldown window (e.g. a manual fire of the same job
     landed while it sat queued). Finalising that as skipped without
@@ -248,8 +248,8 @@ def _finalize_mutex_queue(
     schtasks-fired run never passes through it — and that is exactly
     where cross-job serialisation matters most (the weekly fleet chain).
     This is the executor-side half of that gate; the drain half already
-    lived here (:func:`~src.jobs.queue.release_group`). The queueing itself is
-    :func:`~src.jobs.queue.admit_and_spawn` in its ``spawn_when_free=False``
+    lived here (:func:`~src.jobs.run.queue.release_group`). The queueing itself is
+    :func:`~src.jobs.run.queue.admit_and_spawn` in its ``spawn_when_free=False``
     mode, shared with the route and the chain dispatcher —
     only the scoping below is executor-specific.
 
@@ -259,14 +259,14 @@ def _finalize_mutex_queue(
     Scoped to fires that have not already been through an admission gate:
 
     * ``trigger != "scheduled"`` — manual / webhook / API fires are admitted
-      at the route, chain fires at :func:`~src.jobs.queue.dispatch_chain_run`.
+      at the route, chain fires at :func:`~src.jobs.run.queue.dispatch_chain_run`.
       A second gate here would re-queue a fire the caller was already told
       would run. (Same shape as the ``scheduled``-only cooldown gate in
       :func:`_finalize_cooldown_skip`.)
     * ``args.run_id`` set — the run dir was pre-created by whoever admitted
       it. Task Scheduler is the only caller that arrives without one
-      (``src.jobs.schtasks.task_run_command``); every admitted path
-      (route + :func:`~src.jobs.queue.drain_mutex_queue`) passes
+      (``src.jobs.schedule.schtasks.task_run_command``); every admitted path
+      (route + :func:`~src.jobs.run.queue.drain_mutex_queue`) passes
       ``--run-id``. This is what stops a *drained* queue entry — which
       replays its original ``trigger="scheduled"`` — from being pushed
       back onto the tail of the very queue it was just released from.
@@ -471,7 +471,7 @@ def _spawn_and_wait(
             # even if the executor itself crashes before wait() returns.
             # pid_create_time (captured immediately, mirroring
             # src.app_runtime.record_spawn) lets a later reap check
-            # (src.jobs.reap) tell "still this process" apart from "a
+            # (src.jobs.run.reap) tell "still this process" apart from "a
             # since-recycled pid" — Windows reuses pids, so a bare
             # pid_exists() isn't enough.
             # The child's pid dies the moment it exits, before this executor
@@ -619,7 +619,7 @@ def _cleanup_once_schedule(job: Job, args: argparse.Namespace) -> None:
         # load-mutate-save can't race the webapp's own PUT/POST
         # /api/jobs/* mutators (which take the same lock) and silently
         # clobber one writer's change with a stale os.replace.
-        from src.jobs.config import (  # local import to avoid cycles
+        from src.jobs.registry.config import (  # local import to avoid cycles
             Schedule,
             jobs_file_lock,
             save_jobs,
@@ -642,7 +642,7 @@ def _trigger_arg(value: str) -> str:
     silently rejected the two values the code itself constructs —
     ``chain:<id>`` and ``webhook`` — killing every chained and every
     webhook fire in argparse before the executor ran. The
-    vocabulary lives in :mod:`src.jobs.trigger`; this only adapts it to
+    vocabulary lives in :mod:`src.jobs.run.trigger`; this only adapts it to
     argparse's error protocol, so an unknown value still fails loudly
     rather than being accepted as free text.
     """
@@ -687,7 +687,7 @@ class RunJobCommand(BaseCommand):
             help=(
                 "JSON-encoded {name: value} payload from the run-now "
                 "dialog (issue #67). Composed into argv/env via "
-                "src.jobs.argv.compose_argv. Omit for parameter-less runs."
+                "src.jobs.registry.argv.compose_argv. Omit for parameter-less runs."
             ),
         )
         p.add_argument(

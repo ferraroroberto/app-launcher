@@ -12,7 +12,7 @@ import subprocess
 import threading
 import time
 
-from app.webapp.routers import claude_code
+from app.webapp.routers.sessions import claude_code
 from src import git_utils
 
 

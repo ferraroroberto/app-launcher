@@ -13,7 +13,7 @@ from typing import Any, Dict, List, Optional
 
 import pytest
 
-from src.session_view import background_tasks as bt
+from src.session_view.reading import background_tasks as bt
 from tests._pc_trust import treat_testclient_as_pc
 
 SID = "11111111-2222-3333-4444-555555555555"

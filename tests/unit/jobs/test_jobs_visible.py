@@ -19,8 +19,8 @@ from app.cli.commands.run_job_supervision import (
     tee_pipe_to_file_and_console,
 )
 from src import jobs as jobs_mod
-from src.jobs import config as jc
-from src.jobs.config import (
+from src.jobs.registry import config as jc
+from src.jobs.registry.config import (
     Job,
     JobsConfig,
     Schedule,

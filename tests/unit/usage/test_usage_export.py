@@ -36,7 +36,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from app.cli.commands.usage_export_cmd import UsageExportCommand
-from app.webapp.routers import screen_time
+from app.webapp.routers.machine import screen_time
 from src.usage import export as usage_export
 from src.usage.origin_log import OriginUsageLog
 from src.usage_log import UsageLog, format_ts

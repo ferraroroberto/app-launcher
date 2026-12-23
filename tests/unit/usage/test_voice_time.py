@@ -16,7 +16,7 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from app.webapp.routers import screen_time
+from app.webapp.routers.machine import screen_time
 from src.usage import export as usage_export
 from src.usage import voice_time
 

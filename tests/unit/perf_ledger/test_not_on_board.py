@@ -21,7 +21,7 @@ def _board_sources() -> list[Path]:
         _STATIC / "styles" / "board-answers.css",
     ]
     files += sorted((_STATIC / "board").rglob("*.js"))
-    files += sorted((PROJECT_ROOT / "app" / "webapp" / "routers").glob("board*.py"))
+    files += sorted((PROJECT_ROOT / "app" / "webapp" / "routers").rglob("board*.py"))
     files += sorted((PROJECT_ROOT / "src" / "board").rglob("*.py"))
     return files
 

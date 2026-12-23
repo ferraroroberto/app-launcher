@@ -75,7 +75,7 @@ async def _get_twice(app, path: str, release: threading.Event, returned: threadi
 def test_sessions_poll_answers_stale_within_bound_while_a_step_hangs(
     webapp_client, monkeypatch, caplog
 ):
-    from app.webapp.routers import sessions as sessions_router
+    from app.webapp.routers.sessions import sessions as sessions_router
 
     _, app, overrides = webapp_client
     overrides["session"].list_sessions.return_value = _LIVE
@@ -100,7 +100,7 @@ def test_sessions_poll_answers_stale_within_bound_while_a_step_hangs(
 def test_board_poll_answers_stale_within_bound_while_a_step_hangs(
     webapp_client, monkeypatch, caplog
 ):
-    from app.webapp.routers import board as board_router
+    from app.webapp.routers.board import board as board_router
 
     _, app, overrides = webapp_client
     overrides["session"].list_sessions.return_value = _LIVE

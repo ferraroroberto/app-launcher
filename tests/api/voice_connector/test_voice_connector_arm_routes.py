@@ -11,7 +11,7 @@ import pytest
 
 from src.middleware import terminal_gate
 from src.middleware.routes import terminal_guard_level
-from src.voice_connector import armed
+from src.voice_connector.guard import armed
 from tests._pc_trust import treat_testclient_as_pc, treat_testclient_as_remote
 
 
@@ -78,7 +78,7 @@ def test_the_connector_cannot_arm_itself(webapp_client, _from_this_pc):
 
 
 def test_arm_and_disarm_from_this_pc_show_on_the_sheet(webapp_client, _from_this_pc, monkeypatch):
-    from src.voice_connector import switches
+    from src.voice_connector.standing import switches
     monkeypatch.setattr(switches, "listening", lambda port: None)
     monkeypatch.setattr(switches, "public_host", lambda port: None)
     client, _, _ = webapp_client

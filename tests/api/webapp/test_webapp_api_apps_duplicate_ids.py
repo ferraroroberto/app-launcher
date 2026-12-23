@@ -44,7 +44,7 @@ def test_a_duplicate_registry_is_migrated_and_each_row_is_addressable(webapp_cli
 )
 def test_ambiguous_id_is_refused_with_its_reason(webapp_client, monkeypatch, call):
     client, _, _ = webapp_client
-    from app.webapp.routers import apps as apps_router
+    from app.webapp.routers.machine import apps as apps_router
     from src.registry import AppEntry, Registry
 
     ambiguous = Registry(

@@ -37,8 +37,8 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional, Tuple
 
 from app.webapp.route_pools import AUDIT, run_on
 from src import audit
-from src.board.attention_state import AttentionState
-from src.board.state import read_sessions_state
+from src.board.cards.attention_state import AttentionState
+from src.board.live.state import read_sessions_state
 from src.clients import session as session_client
 from src.request_timing import TimedExecutor
 from src.supervisor import DOWN, OK, UNKNOWN, PartStatus, incidents, parts

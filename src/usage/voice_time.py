@@ -33,7 +33,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from src.voice_connector.call_log import NONE
+from src.voice_connector.guard.call_log import NONE
 
 logger = logging.getLogger(__name__)
 

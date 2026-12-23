@@ -14,8 +14,8 @@ from types import SimpleNamespace
 import pytest
 
 from src import instance_role
-from src.chief import job_failed as cjf
-from src.chief import job_silent as cjs
+from src.chief.events import job_failed as cjf
+from src.chief.events import job_silent as cjs
 
 
 def _cfg(tmp_path, **over):

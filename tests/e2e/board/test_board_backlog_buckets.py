@@ -1,6 +1,6 @@
 """Board e2e: the Backlog's one per-issue partition, and the plan card reading it.
 
-The payload is the server classifier's own output (src/board/backlog_buckets.py),
+The payload is the server classifier's own output (src/board/cards/backlog_buckets.py),
 so the lane is proven against what the server sends, not a hand-written copy.
 """
 
@@ -12,8 +12,8 @@ import json
 import pytest
 from playwright.sync_api import Page, expect
 
-from src.board import backlog_buckets
-from src.chief import plan as chief_plan
+from src.board.cards import backlog_buckets
+from src.chief.planning import plan as chief_plan
 from tests.e2e.board._support import (
     _board_payload,
     _mock_board,

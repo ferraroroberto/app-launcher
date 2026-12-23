@@ -6,11 +6,14 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.ask_user_question import TOOL_NAME as ASK_TOOL_NAME
 from src.ask_user_question import answers_from_result, questions_from_input
-from src.board.transcript_exchange import typed_user_kind
+from src.board.live.transcript_exchange import typed_user_kind
 from src.plan_review import TOOL_NAME as PLAN_TOOL_NAME
 from src.plan_review import plan_from_input, plan_outcome
-from src.session_view.automatic_turns import ORIGIN_COMPACT_SUMMARY, ORIGIN_HOOK_HOLD
-from src.session_view.outbox import clean_name, kind_of
+from src.session_view.files.outbox import clean_name, kind_of
+from src.session_view.reading.automatic_turns import (
+    ORIGIN_COMPACT_SUMMARY,
+    ORIGIN_HOOK_HOLD,
+)
 from src.transcript_flavors import _shared
 from src.transcript_flavors._shared import (
     DIFF_FULL_BYTES,
@@ -113,9 +116,9 @@ def claude_entries(lines: List[Line], *, uncapped: bool = False) -> List[Entry]:
 
     One transcript line is one content block; assistant ``text`` blocks of
     the same ``message.id`` merge into one ``assistant`` entry (the same rule
-    :func:`src.board.transcript_exchange.last_exchange` applies). A ``user`` line is a
+    :func:`src.board.live.transcript_exchange.last_exchange` applies). A ``user`` line is a
     typed prompt when it is a plain string outside
-    :data:`src.board.transcript_exchange.SKIP_USER_PREFIXES` and not ``isMeta`` — or a
+    :data:`src.board.live.transcript_exchange.SKIP_USER_PREFIXES` and not ``isMeta`` — or a
     list of ``text``/``image`` blocks (an image-paste prompt) with no tool
     result. A Stop hook's hold is the one ``isMeta`` line that is also a
     ``user`` entry, marked ``auto``. Tool results pair with their call by
@@ -127,7 +130,7 @@ def claude_entries(lines: List[Line], *, uncapped: bool = False) -> List[Entry]:
     ``attachment`` of type ``queued_command`` (a mid-turn message).
 
     ``uncapped`` drops the ``assistant``/``user`` display caps for
-    :func:`src.session_view.transcript.entry_full_text` — the folded kinds keep their
+    :func:`src.session_view.reading.transcript.entry_full_text` — the folded kinds keep their
     normal caps either way, since only a turn's own text is ever read back
     from an uncapped call.
     """
@@ -259,7 +262,7 @@ def _user_line(
     stripped = text.strip()
     if not stripped and not refs:
         return
-    # `typed_user_kind` (src/board/transcript_exchange.py) is the one
+    # `typed_user_kind` (src/board/live/transcript_exchange.py) is the one
     # classification shared with `last_exchange`/`has_typed_user_prompt`
     # so the Board drawer's "typed prompt" reading never drifts from
     # this reader's own.

@@ -8,8 +8,8 @@ import json
 
 import pytest
 
-from src.chief import plan as chief_plan
-from src.voice_connector import sessions, waiting_items
+from src.chief.planning import plan as chief_plan
+from src.voice_connector.tooling import sessions, waiting_items
 from tests._voice_launcher import LANE_SID, FakeLauncher, Transcript, card, row
 
 WAITING = "waiting_on_roberto"  # term-name-exempt: the plan format's own field name

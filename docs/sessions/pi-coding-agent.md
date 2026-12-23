@@ -49,7 +49,7 @@ registry row + flag builder + options block + icon.
    --thinking <effort> <--approve|--no-approve>`, all explicit for the
    routing reason above. The provider switches on the chosen model (point 3),
    so a launch can never land on the billing `anthropic` provider. Wired into
-   the launch dispatch + resume path in `app/webapp/routers/apps.py`. Pi *is*
+   the launch dispatch + resume path in `app/webapp/routers/machine/apps.py`. Pi *is*
    launched with a `--model`, but that model comes from the persisted
    `pi_model` setting and no caller can vary it per launch — which is why its
    registry row carries `per_launch_model=False`, and why `POST

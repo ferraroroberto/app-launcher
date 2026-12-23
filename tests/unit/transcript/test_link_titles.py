@@ -14,7 +14,7 @@ import pytest
 from fleet_ratchets.security_contract import redirecting_server
 
 from src.safe_outbound import Response
-from src.session_view import link_titles as lt
+from src.session_view.reading import link_titles as lt
 
 
 @pytest.fixture(autouse=True)

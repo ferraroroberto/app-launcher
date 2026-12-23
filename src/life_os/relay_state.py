@@ -1,7 +1,7 @@
 """The state every Life OS relay reply names, declared once.
 
 A relay-enabled Telegram bot calls the launcher's relay routes
-(``app/webapp/routers/life_os_relay.py``) through ``scripts/telegram_relay.py``,
+(``app/webapp/routers/life_os/life_os_relay.py``) through ``scripts/telegram_relay.py``,
 and every reply, success or refusal, names a ``state`` so the bot never folds a
 failure into "ok". This module is the closed set the routes answer with;
 the CLI keeps a stdlib copy (it imports nothing from the repo) that a test

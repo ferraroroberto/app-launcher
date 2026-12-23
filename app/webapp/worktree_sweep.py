@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Set, Tuple
 
 from app.webapp.route_pools import BOARD_FILES, SESSION_HOST, SWEEP, run_on
-from app.webapp.routers.board_spawn import read_live_sessions
+from app.webapp.routers.board.board_spawn import read_live_sessions
 from src.clients import github as github_client
 from src.worktrees.contract import Cards
 from src.worktrees.service import Settings, WorktreeSweep

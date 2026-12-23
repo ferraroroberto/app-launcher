@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import Dict, List, Tuple
 
 from src import runtime_files
-from src.jobs.config import Job
+from src.jobs.registry.config import Job
 from src.jobs_kinds.base import Problem
 
 # Dotted-path submodule imports (not ``from src.jobs_kinds import batch``) —

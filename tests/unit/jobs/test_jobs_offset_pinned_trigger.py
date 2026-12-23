@@ -17,10 +17,10 @@ from typing import List
 import pytest
 
 from src import jobs as jobs_mod
-from src.jobs import coverage as jobs_coverage
-from src.jobs import schtasks as jobs_schtasks
-from src.jobs import schtasks_xml, session_less_registration
-from src.jobs.config import Job, Schedule
+from src.jobs.registry.config import Job, Schedule
+from src.jobs.schedule import coverage as jobs_coverage
+from src.jobs.schedule import schtasks as jobs_schtasks
+from src.jobs.schedule import schtasks_xml, session_less_registration
 
 _TASK = "\\AppLauncher\\backup"
 

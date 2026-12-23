@@ -18,8 +18,8 @@ import httpx
 import pytest
 from fastapi.testclient import TestClient
 
-from app.webapp.routers import apps as apps_router
 from app.webapp.routers import misc
+from app.webapp.routers.machine import apps as apps_router
 from src import diagnostics, system_load
 from src.diagnostics import PortOwner
 from src.ports import app_links

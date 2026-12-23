@@ -1,4 +1,4 @@
-"""src/chief/plan_prune.py and POST /api/board/chief-plan/prune.
+"""src/chief/planning/plan_prune.py and POST /api/board/chief-plan/prune.
 
 The launcher loads fleet-config's ``skills/_lib/chief_plan.py`` by path. These
 tests give it a scratch checkout whose writer is a small stand-in over a plan
@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from src.chief import plan_prune as chief_plan_prune
+from src.chief.planning import plan_prune as chief_plan_prune
 from tests._pc_trust import treat_testclient_as_pc
 
 _WRITER = '''

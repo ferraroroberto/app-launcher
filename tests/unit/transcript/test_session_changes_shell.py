@@ -12,8 +12,8 @@ from typing import Any, Dict, List
 
 import pytest
 
-from src.session_view.changes import changed_files, file_steps
-from src.session_view.shell_changes import file_ops
+from src.session_view.reading.changes import changed_files, file_steps
+from src.session_view.reading.shell_changes import file_ops
 
 
 def _jsonl(path: Path, lines: List[Dict[str, Any]]) -> Path:

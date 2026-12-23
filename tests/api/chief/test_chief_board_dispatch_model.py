@@ -6,7 +6,7 @@ import json
 
 import pytest
 
-from app.webapp.routers import board_spawn
+from app.webapp.routers.board import board_spawn
 from src.webapp_config import WebappConfig, load_webapp_config
 from src.webapp_settings.values import VALID_BOARD_DISPATCH_MODELS
 

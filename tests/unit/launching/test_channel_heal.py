@@ -12,7 +12,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.webapp import channel_heal
-from app.webapp.routers import life_os_channels
+from app.webapp.routers.life_os import life_os_channels
 from src.launching import channel_health
 from src.launching.channel_health import ProcRow
 from src.launching.channel_profiles import load_channel_profiles

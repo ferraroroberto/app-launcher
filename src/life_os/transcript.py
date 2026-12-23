@@ -7,7 +7,7 @@ Claude Code keeps the conversation itself at
 reattaches to. Deleting a conversation completely means removing both.
 
 The match is by **exact session id** and nothing else. This is the opposite of
-the "newest ``*.jsonl`` in the folder" heuristic ``src/session_view/transcript_locate.py``
+the "newest ``*.jsonl`` in the folder" heuristic ``src/session_view/reading/transcript_locate.py``
 uses to *read* a live session: a wrong guess there shows the wrong card, a wrong
 guess here destroys someone else's conversation. So the id must be a canonical
 UUID (the same by-construction check the resume path applies), the file name is

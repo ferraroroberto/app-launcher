@@ -16,10 +16,10 @@ from types import SimpleNamespace
 import pytest
 
 from src import instance_role
-from src.jobs import coverage as cov
-from src.jobs import history as jobs_history
-from src.jobs import schtasks as jobs_schtasks
-from src.jobs.config import Job, Schedule
+from src.jobs.history import history as jobs_history
+from src.jobs.registry.config import Job, Schedule
+from src.jobs.schedule import coverage as cov
+from src.jobs.schedule import schtasks as jobs_schtasks
 
 NOW = datetime(2026, 8, 1, 12, 0, 0)
 

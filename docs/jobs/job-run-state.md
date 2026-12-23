@@ -1,12 +1,12 @@
 # Job run state
 
-A job run's state is the `status` field of its `run.json`. Several processes write it (the webapp's admission and Kill routes, the detached executor, the stranded-run reaper, the mutex-queue drain) and every Jobs surface reads it, so the closed set of values and the groupings readers need are declared once, in `src/jobs/run_status.py`. It is declared in `.fleet.toml` as the `job-run-status` state machine, so the conventions ratchet's state rules report any other module that spells these states as raw strings.
+A job run's state is the `status` field of its `run.json`. Several processes write it (the webapp's admission and Kill routes, the detached executor, the stranded-run reaper, the mutex-queue drain) and every Jobs surface reads it, so the closed set of values and the groupings readers need are declared once, in `src/jobs/run/run_status.py`. It is declared in `.fleet.toml` as the `job-run-status` state machine, so the conventions ratchet's state rules report any other module that spells these states as raw strings.
 
 ## States
 
 | State | Meaning | Written by |
 | --- | --- | --- |
-| `queued` | Waiting in its mutex group's FIFO behind a running holder | admission (`src/jobs/queue.py`) |
+| `queued` | Waiting in its mutex group's FIFO behind a running holder | admission (`src/jobs/run/queue.py`) |
 | `pending` | Admitted and spawned; the executor has not started the child yet | admission, the dry-run route's seed |
 | `running` | The executor's child is running | executor |
 | `success` | Finished with a zero exit code | executor |
@@ -17,7 +17,7 @@ A job run's state is the `status` field of its `run.json`. Several processes wri
 
 Transitions: `queued` to `pending` (the drain hands the head to its scheduled task), `running` (the drain spawns it here; it reads `queued`, stamped `released_at`, until its executor starts) or `failed`; `pending` to `running` or `failed`; `running` to `success` or `failed`. `success` and `failed` are terminal. The three no-spawn states are written once, already terminal.
 
-The finer outcome of a finished run (`unconfirmed`, `deferred`) is derived from the exit code at read time by `src/jobs/outcome.py`; it is not a stored state.
+The finer outcome of a finished run (`unconfirmed`, `deferred`) is derived from the exit code at read time by `src/jobs/run/outcome.py`; it is not a stored state.
 
 ## Groupings
 

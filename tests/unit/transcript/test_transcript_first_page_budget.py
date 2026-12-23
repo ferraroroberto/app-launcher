@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pytest
 
-from src.session_view import transcript as st
+from src.session_view.reading import transcript as st
 from src.transcript_flavors import _shared
 from tests.unit.transcript._support import _parse_whole, _tail_of, _walk
 

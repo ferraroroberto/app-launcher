@@ -222,7 +222,7 @@ def test_only_a_small_readout_message_is_the_switch(text, expected):
 
 
 async def _run_stats(readout_on: bool, run_for: float, monkeypatch) -> List[Dict[str, Any]]:
-    from app.webapp.routers import desktop_screen
+    from app.webapp.routers.machine import desktop_screen
 
     monkeypatch.setattr(desktop_capture, "STATS_INTERVAL_S", 0.03)
     stats = StageStats()

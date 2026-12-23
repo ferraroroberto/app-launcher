@@ -24,9 +24,9 @@ from src.ask_user_question import (
     answers_from_result,
     questions_from_input,
 )
-from src.board import transcript as board_transcript
-from src.session_view import agy_question
-from src.session_view import transcript as st
+from src.board.live import transcript as board_transcript
+from src.session_view.reading import transcript as st
+from src.session_view.screen import agy_question
 from tests._pc_trust import treat_testclient_as_pc
 
 
@@ -226,7 +226,7 @@ def answer_client(webapp_client, monkeypatch, tmp_path):
     """The webapp with the gate bypassed, one live Claude session whose
     transcript is ``path``, no key gap, and the PTY socket replaced by a
     recorder — nothing here opens a real socket."""
-    from app.webapp.routers import session_screen as router
+    from app.webapp.routers.sessions import session_screen as router
 
     treat_testclient_as_pc(monkeypatch)
     client, _, overrides = webapp_client
@@ -412,8 +412,8 @@ def test_agy_open_question_reads_awaiting_decision_on_the_board(tmp_path: Path):
     """agy stamps `working` for the whole turn, so the log lifts it."""
     from datetime import datetime, timezone
 
-    from src.board import card_status as cs
-    from src.board.sessions import derive_card_status
+    from src.board.cards import card_status as cs
+    from src.board.live.sessions import derive_card_status
 
     path = _jsonl(tmp_path / "t.jsonl", [_agy_ask()])
     row = {"status": "working", "agent": "antigravity", "transcript_path": str(path),
@@ -443,7 +443,7 @@ def test_the_chat_card_field_limit_is_the_answer_routes_limit() -> None:
     import re
 
     from src import ask_user_question
-    from src.session_view import copilot_ask
+    from src.session_view.screen import copilot_ask
 
     js = Path(__file__).resolve().parents[3] / "app" / "webapp" / "static" / "chat" / "transcript-decisions.js"
     found = re.search(r"const FREE_TEXT_MAX = (\d+);", js.read_text(encoding="utf-8"))

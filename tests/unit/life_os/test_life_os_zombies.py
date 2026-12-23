@@ -565,7 +565,7 @@ def test_summary_counts_only():
 
 
 def test_the_sample_job_is_declared_daily_in_backup_mode():
-    from src.jobs.config import load_jobs
+    from src.jobs.registry.config import load_jobs
     sample = Path(__file__).resolve().parent.parent.parent.parent / "config" / "jobs.sample.json"
     job = next(j for j in load_jobs(sample).jobs if j.id == "life-os-zombie-cleanup")
     assert job.args == "life-os-zombie-cleanup --mode backup"

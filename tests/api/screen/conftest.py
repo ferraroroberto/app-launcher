@@ -69,7 +69,7 @@ def direct_screen_ws(monkeypatch, fake_cursor):
     ``script(send_frame, send_status)`` stands in for the capture loop and
     ``on_close`` is awaited when the close line is written; ``audited`` is the
     list of ``(event, fields)`` that finished writing."""
-    from app.webapp.routers import desktop_screen
+    from app.webapp.routers.machine import desktop_screen
 
     audited: List = []
 

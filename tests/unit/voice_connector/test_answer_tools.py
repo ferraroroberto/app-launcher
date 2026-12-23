@@ -6,9 +6,9 @@ from __future__ import annotations
 
 import pytest
 
-from src.voice_connector import chief_answers, prompt_answers
 from src.voice_connector.answers import VoiceToolError, choose, cut_middle
 from src.voice_connector.launcher import LauncherError
+from src.voice_connector.tooling import chief_answers, prompt_answers
 from tests._voice_launcher import (
     CHIEF_SID,
     LANE_SID,

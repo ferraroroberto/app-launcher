@@ -4,7 +4,7 @@ Every :data:`TICK_SECONDS` the canonical webapp checks each running channel
 profile with :mod:`src.launching.channel_health`. A profile that stays
 ``degraded`` (alive, but no plugin server beneath its Claude process) for
 :data:`HEAL_AFTER_SECONDS` is restarted once, through the restart route's own
-:func:`~app.webapp.routers.life_os_channels.restart_channel_session`. If it is
+:func:`~app.webapp.routers.life_os.life_os_channels.restart_channel_session`. If it is
 degraded again for that long after the restart, the watcher stops acting and
 flags the owner: the channel list reports ``needs_owner`` with the reason, and
 a warning line and an audit event record it. It never loops.
@@ -32,7 +32,7 @@ from typing import Any, Awaitable, Callable, Dict, List, Optional
 from fastapi import HTTPException
 
 from app.webapp.route_pools import AUDIT, LIFE_OS_FILES, run_on
-from app.webapp.routers import life_os_channels
+from app.webapp.routers.life_os import life_os_channels
 from src import audit
 from src.clients import session as session_client
 from src.launching import channel_health

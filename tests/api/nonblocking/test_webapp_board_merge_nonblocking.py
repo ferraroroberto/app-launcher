@@ -21,7 +21,7 @@ import asyncio
 import time
 from types import SimpleNamespace
 
-from app.webapp.routers import board as board_router
+from app.webapp.routers.board import board as board_router
 
 _SLOW_MERGE_S = 0.3
 _TICK_INTERVAL_S = 0.02

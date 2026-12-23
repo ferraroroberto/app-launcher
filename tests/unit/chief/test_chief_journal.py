@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from src.chief import journal as chief_journal
+from src.chief.planning import journal as chief_journal
 from tests._pc_trust import treat_testclient_as_pc
 
 

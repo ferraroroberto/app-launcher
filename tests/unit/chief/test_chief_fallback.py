@@ -20,7 +20,7 @@ import pytest
 from app.webapp import chief_fallback as fb
 from app.webapp.chief_doorbell import CLAIM_STALE_MS, Observation, SkipLog
 from app.webapp.chief_fallback import Facts, Fallback
-from src.chief import startable
+from src.chief.lanes import startable
 from src.webapp_settings.chief_admission import CHIEF_ADMISSION
 
 NOW_MS = 1_800_000_000_000

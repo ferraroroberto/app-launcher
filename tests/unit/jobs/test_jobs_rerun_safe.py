@@ -11,8 +11,8 @@ import json
 
 import pytest
 
-from src.jobs import config as jc
-from src.jobs.config import (
+from src.jobs.registry import config as jc
+from src.jobs.registry.config import (
     Job,
     JobsConfig,
     job_from_dict,

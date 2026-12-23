@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Tuple
 import pytest
 
 from src import board
-from src.session_view import transcript as st
+from src.session_view.reading import transcript as st
 from tests.unit.transcript._support import (
     _assistant,
     _conversation,
@@ -334,7 +334,7 @@ class TestTranscriptTailEndpoint:
     def test_read_failure_is_reported_not_swallowed(
         self, webapp_client, _bypass_gate, monkeypatch, tmp_path
     ):
-        from app.webapp.routers import session_transcript as router_mod
+        from app.webapp.routers.sessions import session_transcript as router_mod
 
         client, _, overrides = webapp_client
         self._served(overrides, monkeypatch, tmp_path, _conversation(2))
@@ -357,7 +357,7 @@ class TestTranscriptTailEndpoint:
         client, _, overrides = webapp_client
         self._served(overrides, monkeypatch, tmp_path, _conversation(2))
         page = client.get("/api/claude-code/sessions/s1/transcript").json()
-        with caplog.at_level(logging.INFO, logger="app.webapp.routers.session_transcript"):
+        with caplog.at_level(logging.INFO, logger="app.webapp.routers.sessions.session_transcript"):
             for _ in range(5):
                 client.get(
                     f"/api/claude-code/sessions/s1/transcript"

@@ -36,7 +36,7 @@ starts a turn. The host never confirms a line as short as this one: it answers
 ``unconfirmed`` / ``unverified`` whether or not the line landed, so the ring
 watches the chief for up to :data:`LANDING_SECONDS` (:func:`_await_turn`).
 Anything else is logged as not delivered with a plain reason
-(:mod:`src.chief.ring_log`), never as rung, and the back-off re-ring covers it.
+(:mod:`src.chief.lanes.ring_log`), never as rung, and the back-off re-ring covers it.
 
 Off unless ``WebappConfig.chief_doorbell`` is on (default off; the owner turns
 it on from Settings > Chief > Doorbell). The config is re-read every
@@ -71,14 +71,15 @@ from app.webapp.route_pools import (
     SESSION_HOST,
     run_on,
 )
-from app.webapp.routers import board_chief, misc
-from app.webapp.routers.board_spawn import read_live_sessions
+from app.webapp.routers import misc
+from app.webapp.routers.board import board_chief
+from app.webapp.routers.board.board_spawn import read_live_sessions
 from src import board
-from src.board import card_status
-from src.chief import ring_log
+from src.board.cards import card_status
 from src.chief.autopilot import AutopilotCheck
+from src.chief.lanes import ring_log
 from src.clients import session as session_client
-from src.session_view.automatic_turns import (
+from src.session_view.reading.automatic_turns import (
     DOORBELL_LINE,
     ORIGIN_DOORBELL,
     record_injected,

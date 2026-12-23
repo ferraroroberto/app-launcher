@@ -15,10 +15,10 @@ from types import SimpleNamespace
 import pytest
 
 from src import instance_role
-from src.chief import job_failed
-from src.chief import script_missing as chief_script_missing
-from src.jobs.config import Job
-from src.jobs.script_missing import script_missing
+from src.chief.events import job_failed
+from src.chief.events import script_missing as chief_script_missing
+from src.jobs.registry.config import Job
+from src.jobs.run.script_missing import script_missing
 
 
 def _job(script: Path, **over) -> Job:
@@ -73,7 +73,7 @@ class TestCheck:
         def denied(_path):
             raise PermissionError("denied")
 
-        monkeypatch.setattr("src.jobs.script_missing.os.stat", denied)
+        monkeypatch.setattr("src.jobs.run.script_missing.os.stat", denied)
         assert script_missing(_job(script)) is None
 
 

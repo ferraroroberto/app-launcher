@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from src.board import card_status
+from src.board.cards import card_status
 from src.life_os import relay_registry
 from tests.api._life_os_support import RESUMABLE_SID
 from tests.unit.life_os.test_life_os_relay import (  # noqa: F401
@@ -31,7 +31,7 @@ SECOND_SID = "9a1d3c55-2e7b-4f08-b6c4-0d5e8f7a1b23"
 def stop_host(relay, monkeypatch):
     """Record every session-host stop; a quit makes the session vanish
     unless the test says it should stay alive."""
-    from app.webapp.routers import life_os_channels, life_os_relay
+    from app.webapp.routers.life_os import life_os_channels, life_os_relay
     from src.clients import session as session_client
 
     # The shared quit helper reaches the host through the restart module's
@@ -133,7 +133,7 @@ class TestStop:
         assert relay_registry.find("health", body["session_id"]) is not None
 
     def test_no_code_path_in_stop_issues_a_kill(self):
-        from app.webapp.routers import life_os_relay
+        from app.webapp.routers.life_os import life_os_relay
         source = inspect.getsource(life_os_relay.stop_conversation)
         assert '"kill"' not in source and "'kill'" not in source
         assert "_quit_and_confirm_gone" not in inspect.getsource(life_os_relay)
@@ -238,7 +238,7 @@ class TestTurnFinished:
         from datetime import timedelta
         from types import SimpleNamespace
 
-        from app.webapp.routers import life_os_relay
+        from app.webapp.routers.life_os import life_os_relay
         from src import board
         from tests.unit.board._support import (
             NOW,
@@ -273,7 +273,7 @@ class TestTurnFinished:
 
 class TestChats:
     def test_two_chats_each_keep_their_own_conversation(self, stop_host, monkeypatch):
-        from app.webapp.routers import life_os_spawn
+        from app.webapp.routers.life_os import life_os_spawn
         ids = iter(["new-a", "new-b"])
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session",
                             lambda *a, **k: {"session_id": next(ids), "kind": "pty"})
@@ -336,7 +336,7 @@ class TestChats:
 
 
 def test_find_passes_the_search_tier_through_only_when_sent(relay, monkeypatch):  # noqa: F811
-    from app.webapp.routers import life_os_relay
+    from app.webapp.routers.life_os import life_os_relay
 
     async def fake_search(cfg, query, skill, limit):
         return {"available": True, "results": [

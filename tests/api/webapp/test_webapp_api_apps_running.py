@@ -165,7 +165,7 @@ class TestGetRunningApps:
         self, webapp_client, fake_psutil, monkeypatch
     ):
         client, app, _ = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         # An HTTPS sibling — the scheme probe sees a TLS handshake.
         monkeypatch.setattr(apps_router, "detect_local_scheme", lambda _p: "https")
@@ -185,7 +185,7 @@ class TestGetRunningApps:
         self, webapp_client, fake_psutil, monkeypatch
     ):
         client, app, _ = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         # A plain-HTTP Streamlit app — the TLS handshake fails.
         monkeypatch.setattr(apps_router, "detect_local_scheme", lambda _p: "http")
@@ -242,7 +242,7 @@ class TestGetRunningApps:
 class TestStopAppInstance:
     def test_stop_tracked_instance(self, webapp_client, fake_psutil, monkeypatch):
         client, _, _ = webapp_client
-        from app.webapp.routers import apps as apps_router
+        from app.webapp.routers.machine import apps as apps_router
 
         called: list[int] = []
         monkeypatch.setattr(

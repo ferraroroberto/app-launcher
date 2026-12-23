@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.webapp.routers import board_owner, board_spawn
+from app.webapp.routers.board import board_owner, board_spawn
 from src import board
 from src.clients import github as github_client
 

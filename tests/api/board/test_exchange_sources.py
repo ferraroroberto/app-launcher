@@ -7,8 +7,8 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from src import board
-from src.board import exchange as board_exchange
-from src.session_view import transcript_locate
+from src.board.cards import exchange as board_exchange
+from src.session_view.reading import transcript_locate
 from tests.api.board._support import (
     NOW,
     _assistant_line,

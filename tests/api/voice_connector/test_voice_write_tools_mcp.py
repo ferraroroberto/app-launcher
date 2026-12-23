@@ -10,11 +10,11 @@ import pytest
 from starlette.testclient import TestClient
 
 from app.webapp.voice_connector.server import build_vendor_server, create_app
-from src.voice_connector import armed
-from src.voice_connector.call_log import CallLog
-from src.voice_connector.config import parse
-from src.voice_connector.guards import WRITES_PER_MINUTE
-from src.voice_connector.notices import NoticeQueue
+from src.voice_connector.guard import armed
+from src.voice_connector.guard.call_log import CallLog
+from src.voice_connector.guard.guards import WRITES_PER_MINUTE
+from src.voice_connector.standing.config import parse
+from src.voice_connector.standing.notices import NoticeQueue
 from tests import _access_tokens as fake
 from tests._voice_launcher import CHIEF_SID, LANE_SID, FakeLauncher, Transcript, row
 from tests.api.voice_connector.test_voice_connector_mcp import (

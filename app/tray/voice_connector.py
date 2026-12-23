@@ -24,15 +24,15 @@ from typing import Callable, Optional
 from app.tray import registered_trays
 from src import runtime_files
 from src.subprocess_flags import NO_WINDOW
-from src.voice_connector import supervisor_status
-from src.voice_connector.config import VoiceConnectorConfig, parse
+from src.voice_connector.standing import supervisor_status
+from src.voice_connector.standing.config import VoiceConnectorConfig, parse
 from src.webapp_config import load_webapp_config
 
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 # The connector's own stdout/stderr: the tray is windowless, so its logging
-# has nowhere else to go. The call log is a separate file (src/voice_connector/call_log.py).
+# has nowhere else to go. The call log is a separate file (src/voice_connector/guard/call_log.py).
 PROCESS_LOG = PROJECT_ROOT / "webapp" / "voice-connector-process.log"
 # How long a stopped connector gets to exit before it is killed: uvicorn
 # answers a terminate within a second or two.

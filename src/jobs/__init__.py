@@ -5,16 +5,16 @@ existing callers
 (``from src.jobs import X`` / ``from src import jobs as jobs_mod;
 jobs_mod.X(...)``) keep working unchanged:
 
-* :mod:`src.jobs.schtasks` — Windows Task Scheduler sync + spawn helpers,
+* :mod:`src.jobs.schedule.schtasks` — Windows Task Scheduler sync + spawn helpers,
   and the deterministic next-fire arithmetic.
-* :mod:`src.jobs.history` — run-history file storage (``run.json`` /
+* :mod:`src.jobs.history.history` — run-history file storage (``run.json`` /
   ``output.log`` under ``webapp/jobs/<job_id>/<run_id>/``).
-* :mod:`src.jobs.queue` — the cross-job mutex queue + chain dispatch.
-* :mod:`src.jobs.stats` — run-duration percentiles, health, stuck-run
+* :mod:`src.jobs.run.queue` — the cross-job mutex queue + chain dispatch.
+* :mod:`src.jobs.history.stats` — run-duration percentiles, health, stuck-run
   detection.
-* :mod:`src.jobs.reap` — reconciles a run record stranded ``running`` by an
+* :mod:`src.jobs.run.reap` — reconciles a run record stranded ``running`` by an
   executor that died before finalising it.
-* :mod:`src.jobs.coverage` — missed-fire coverage: a scheduled job whose
+* :mod:`src.jobs.schedule.coverage` — missed-fire coverage: a scheduled job whose
   Task Scheduler entry vanished, or whose slot passed with no run record.
 
 New code should generally import directly from the module that actually
@@ -25,7 +25,7 @@ above (e.g. the webapp's jobs router).
 Tests that need to patch module-internal state (e.g. ``JOBS_RUNS_DIR``,
 ``_run_schtasks``, ``spawn_run_job_detached`` as the mutex queue's default
 spawn callable) must monkeypatch the module that actually *owns* that
-state — ``src.jobs.history``, ``src.jobs.schtasks``, or ``src.jobs.queue``
+state — ``src.jobs.history.history``, ``src.jobs.schedule.schtasks``, or ``src.jobs.run.queue``
 respectively — not this facade. Patching a name re-exported here only
 rebinds the facade's copy of the reference; it has no effect on the
 owning module's own globals, which is what the real code reads.
@@ -39,12 +39,7 @@ returns the new ``run_id`` immediately.
 
 from __future__ import annotations
 
-from src.jobs.coverage import (
-    coverage_for_job,
-    invalidate_coverage_cache,
-    scan_coverage,
-)
-from src.jobs.history import (
+from src.jobs.history.history import (
     JOBS_RUNS_DIR,
     MAX_RUNS_PER_JOB,
     is_running,
@@ -61,12 +56,16 @@ from src.jobs.history import (
     write_run_json,
     write_webhook_payload,
 )
-from src.jobs.next_fire import (
-    FREQUENT_SCHEDULE_TYPES,
-    next_fire,
-    upcoming_fires,
+from src.jobs.history.stats import (
+    consecutive_failed_runs,
+    cooldown_check,
+    derived_runtime_ceiling_seconds,
+    invalidate_stats_cache,
+    is_stuck,
+    run_stats,
+    stuck_threshold_seconds,
 )
-from src.jobs.queue import (
+from src.jobs.run.queue import (
     JOBS_QUEUE_PATH,
     admit_and_spawn,
     dispatch_chain_run,
@@ -80,8 +79,19 @@ from src.jobs.queue import (
     seed_run_meta,
     settle_failed_start,
 )
-from src.jobs.reap import reap_stranded_runs
-from src.jobs.schtasks import (
+from src.jobs.run.reap import reap_stranded_runs
+from src.jobs.run.spawn import resolve_venv_python, spawn_run_job_detached
+from src.jobs.schedule.coverage import (
+    coverage_for_job,
+    invalidate_coverage_cache,
+    scan_coverage,
+)
+from src.jobs.schedule.next_fire import (
+    FREQUENT_SCHEDULE_TYPES,
+    next_fire,
+    upcoming_fires,
+)
+from src.jobs.schedule.schtasks import (
     TASK_FOLDER_PREFIX,
     TASK_NAMESPACE,
     _run_schtasks,  # noqa: F401 -- re-exported for tests that monkeypatch it here
@@ -95,17 +105,7 @@ from src.jobs.schtasks import (
     task_names_for,
     task_run_command,
 )
-from src.jobs.session_less_registration import registration_script
-from src.jobs.spawn import resolve_venv_python, spawn_run_job_detached
-from src.jobs.stats import (
-    consecutive_failed_runs,
-    cooldown_check,
-    derived_runtime_ceiling_seconds,
-    invalidate_stats_cache,
-    is_stuck,
-    run_stats,
-    stuck_threshold_seconds,
-)
+from src.jobs.schedule.session_less_registration import registration_script
 
 __all__ = [
     "JOBS_RUNS_DIR",

@@ -16,11 +16,12 @@ import pytest
 from app.cli.commands import run_job_cmd as rjc
 from src.app_config import AppConfig
 from src.desktop import session_kind
-from src.jobs import history, queue, reap, release
-from src.jobs.config import Job, JobsConfig, Schedule
-from src.jobs.history import read_run, runs_dir, write_run_json
-from src.jobs.run_status import RunStatus
-from src.jobs.schtasks import SCHTASKS_TIMEOUT_RC, start_task
+from src.jobs.history import history
+from src.jobs.history.history import read_run, runs_dir, write_run_json
+from src.jobs.registry.config import Job, JobsConfig, Schedule
+from src.jobs.run import queue, reap, release
+from src.jobs.run.run_status import RunStatus
+from src.jobs.schedule.schtasks import SCHTASKS_TIMEOUT_RC, start_task
 
 RUN_ID = "20260101T000010"
 DAILY = Schedule(type="daily", at="03:00")

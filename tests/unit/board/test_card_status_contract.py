@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from src.board import card_status, sessions
+from src.board.cards import card_status
+from src.board.live import sessions
 from tests.unit.board._support import NOW
 
 _GLANCE = Path(__file__).resolve().parents[3] / "app" / "webapp" / "static" / "glance.js"

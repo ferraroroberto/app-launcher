@@ -16,13 +16,14 @@ import pytest
 from fastapi import HTTPException
 
 from app.cli.commands import run_job_cmd as rjc
-from app.webapp.routers import jobs_run
+from app.webapp.routers.jobs import jobs_run
 from src import instance_role, notifications, webapp_config
 from src import jobs as jobs_mod
 from src.app_config import AppConfig
-from src.chief import job_failed
-from src.jobs import history, queue, reap
-from src.jobs.config import Job, JobsConfig, save_jobs
+from src.chief.events import job_failed
+from src.jobs.history import history
+from src.jobs.registry.config import Job, JobsConfig, save_jobs
+from src.jobs.run import queue, reap
 from src.webapp_config import WebappConfig
 
 

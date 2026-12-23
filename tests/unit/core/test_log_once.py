@@ -10,9 +10,9 @@ import pytest
 from src import board
 from src._fleet_contract import load_fleet_contract
 from src._log_once import log_once
-from src.board import active_issue_claims
-from src.board import sessions as board_sessions
-from src.board import transcript as board_transcript
+from src.board.live import active_issue_claims
+from src.board.live import sessions as board_sessions
+from src.board.live import transcript as board_transcript
 
 logger = logging.getLogger("tests.log_once")
 
@@ -126,7 +126,7 @@ def test_both_callers_share_one_loader():
     ``spec_from_file_location`` copy again (#1003)."""
     import inspect
 
-    from src.board import active_issue_claims
+    from src.board.live import active_issue_claims
     from src.usage import quota as quota_usage
 
     for mod in (active_issue_claims, quota_usage):

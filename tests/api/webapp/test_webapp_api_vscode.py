@@ -16,7 +16,7 @@ from pathlib import Path
 
 import pytest
 
-from app.webapp.routers import claude_code as cc_router
+from app.webapp.routers.sessions import claude_code as cc_router
 from src.launching import vscode_workspace
 
 

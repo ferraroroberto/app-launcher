@@ -9,8 +9,8 @@ import sys
 from pathlib import Path
 from typing import Dict, List, Tuple
 
-from src.jobs.config import Job
-from src.jobs.spawn import resolve_venv_python
+from src.jobs.registry.config import Job
+from src.jobs.run.spawn import resolve_venv_python
 from src.jobs_kinds.base import Problem, require_script
 
 

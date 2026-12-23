@@ -1,6 +1,6 @@
 """A session background task's state, server and browser copy.
 
-``src/session_view/task_state.py`` declares the phases and the one
+``src/session_view/reading/task_state.py`` declares the phases and the one
 transition rule; ``static/background-tasks/task-state.js`` is the browser's
 copy. The UI test shells out to plain Node to import the real ES module
 (``tests/js/session/bg_task_state.test.mjs``) and checks its values are the
@@ -16,7 +16,12 @@ from pathlib import Path
 
 import pytest
 
-from src.session_view.task_state import COMPLETED, TaskPhase, next_status, task_phase
+from src.session_view.reading.task_state import (
+    COMPLETED,
+    TaskPhase,
+    next_status,
+    task_phase,
+)
 from src.subprocess_flags import NO_WINDOW
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]

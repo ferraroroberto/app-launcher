@@ -130,7 +130,7 @@ class TestWaits:
             relay_registry.find("health", sid)["conversation"]
         reaper.facts[sid]["last_turn_at"] = capture.stat().st_mtime + 1
         attempts = []
-        from app.webapp.routers import life_os_relay
+        from app.webapp.routers.life_os import life_os_relay
         real_stop = life_os_relay.stop_conversation
 
         async def counting_stop(caller, target, reason):

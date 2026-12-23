@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from src.jobs.config import Job
+from src.jobs.registry.config import Job
 from src.jobs_kinds import FILE_KINDS, KINDS, resolve_kind
 from src.jobs_kinds import batch as batch_module
 from src.jobs_kinds.batch import BatchKind
