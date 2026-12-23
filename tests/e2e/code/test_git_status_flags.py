@@ -28,6 +28,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
+from tests.e2e.fixtures.waits import wait_until
 
 pytestmark = pytest.mark.smoke
 
@@ -137,11 +138,41 @@ def test_git_status_auto_annotates_tiles_without_tap(
     expect(head).not_to_contain_text("off-main")
     expect(head).not_to_contain_text("uncommitted")
 
-    # The background scan behind that answer lands; the next poll shows it.
+    # The background scan behind that old answer lands; the one re-read
+    # shows it without waiting for the next poll.
     answers[0] = {
         "projects": [{**p, "dirty": False} for p in canned["projects"]],
         "age_seconds": 0.0,
     }
-    _fake_clock.jump_interval(authed_page, 45_000, "refreshGitStatus")
+    _fake_clock.advance(authed_page, 8_000)
     expect(footer).to_have_text("Git checked just now")
     expect(summary).to_be_hidden()
+
+    # The slow poll then keeps reading, every 120 s.
+    answers[0] = {**canned, "age_seconds": 0.0}
+    _fake_clock.jump_interval(authed_page, 120_000, "refreshGitStatus")
+    expect(summary).to_be_visible()
+
+
+def test_return_to_code_rereads_a_poll_old_answer(
+    authed_page: Page, base_url: str
+) -> None:
+    """A tab return reads at once rather than showing old flags until the
+    slow poll's next tick (#3309)."""
+    calls: list[str] = []
+
+    def answer(route):
+        calls.append(route.request.url)
+        route.fulfill(json={"projects": [], "age_seconds": 0.0})
+
+    _fake_clock.install(authed_page)
+    authed_page.route("**/api/claude-code/git-status", answer)
+    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    wait_until(authed_page, lambda: len(calls) == 1, "the boot git-status fetch")
+
+    authed_page.locator("#tabBoard").click()
+    _fake_clock.advance(authed_page, 121_000)
+    assert len(calls) == 1, "git status was read while Code was not on screen"
+
+    authed_page.locator("#tabClaude").click()
+    wait_until(authed_page, lambda: len(calls) == 2, "the return's git-status fetch")

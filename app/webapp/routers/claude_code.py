@@ -120,7 +120,7 @@ async def open_project_in_vscode(project_id: str, request: Request) -> Dict[str,
 async def project_changes(project_id: str, request: Request) -> Dict[str, Any]:
     """The working-tree file list behind the row menu's *Show changes*.
 
-    Read-only and on demand — never folded into the 45 s ``git-status``
+    Read-only and on demand — never folded into the 120 s ``git-status``
     poll, whose payload stays a cheap ``dirty`` bool per project. A folder
     that isn't a git repository answers 409 so the SPA can say so inline
     instead of showing an empty list.
@@ -223,7 +223,7 @@ _GIT_STATUS_RUNNING: Dict[Tuple[str, Tuple[str, ...]], "asyncio.Future[Dict[str,
 _GIT_STATUS_NEXT: Dict[Tuple[str, Tuple[str, ...]], "asyncio.Future[Dict[str, Any]]"] = {}
 
 
-# Served from memory as is while younger than this; the SPA's ~45 s poll and
+# Served from memory as is while younger than this; the SPA's ~120 s poll and
 # every page-load boot read it without spawning git. An older answer is still
 # served at once (its age labelled in the SPA) while one scan refreshes it, so
 # a phone that opens the app after idle never waits on git.
@@ -318,8 +318,8 @@ async def claude_git_status(request: Request, fresh: bool = False) -> Dict[str, 
     it is served at once while one scan refreshes it behind the response.
     Only a process with no scan yet makes the call wait. Every answer carries
     ``age_seconds``, so the SPA states how old the git state it shows is. A commit or branch switch therefore shows by
-    the next poll after the refresh it triggered, about one ~45 s poll
-    interval; ``?fresh=true`` (the Projects toolbar's refresh) always waits
+    the SPA's one re-read a few seconds after an old answer, or by its
+    next ~120 s poll; ``?fresh=true`` (the Projects toolbar's refresh) always waits
     for a scan that starts after the call. A call that waits and overlaps a
     running scan waits for the next one, shared with every call from that
     window; ``shield`` keeps one caller's disconnect from cancelling
@@ -390,7 +390,7 @@ def _sync_one(project: ProjectDir) -> Dict[str, Any]:
 async def fetch_all_projects(request: Request) -> Dict[str, Any]:
     """Fetch every project's ``origin`` (the Projects refresh), then drop the status cache.
 
-    The ~45 s poll never fetches; this and the slow cadence below are the only
+    The ~120 s poll never fetches; this and the slow cadence below are the only
     network calls, so a fetch failure reads ``unknown`` on the next scan.
     """
     if _SYNC_LOCK.locked():

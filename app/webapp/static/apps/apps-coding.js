@@ -9,7 +9,7 @@
  * launchApp, fetchApps) that both tab surfaces drive.
  */
 
-import { els, state } from '../state.js';
+import { els, state, GIT_STATUS_REREAD_MS, GIT_STATUS_STALE_S } from '../state.js';
 import { apiFailToast, jsonApi, logPollFailure, toast } from '../api.js';
 import { agoFromMinutes } from '../shared/format.js';
 import { chip } from '../glance.js';
@@ -540,10 +540,13 @@ function checkedAgo(ms) {
 // across threads; caches the result in state and re-renders every surface
 // that reads it (Coding rows, the Projects summary and footer; the Board's
 // Backlog stopped drawing git state). Called at boot or on the Coding tab's
-// first open, and on the GIT_STATUS_POLL_MS interval in main.js (quiet — poll failures log, never
+// first open, on a return to that tab once the answer is a poll old, and on the
+// GIT_STATUS_POLL_MS interval in main.js (quiet — poll failures log, never
 // toast), and by the Projects toolbar's refresh button below (loud). The server
 // answers from memory with the answer's age; only the button asks for a scan
-// that starts now (`fresh`).
+// that starts now (`fresh`). An answer old enough that the server is
+// rescanning behind it is read once more (`reread`).
+let gitRereadTimer = null;
 export async function refreshGitStatus(options) {
   const quiet = !!(options && options.quiet);
   const fresh = !!(options && options.fresh);
@@ -554,6 +557,12 @@ export async function refreshGitStatus(options) {
     state.gitStatus = map;
     state.gitStatusAt = Date.now() - (Number(body.age_seconds) || 0) * 1000;
     renderApps();
+    window.clearTimeout(gitRereadTimer);
+    if (!(options && options.reread) && Number(body.age_seconds) >= GIT_STATUS_STALE_S) {
+      gitRereadTimer = window.setTimeout(function () {
+        if (!document.hidden) refreshGitStatus({ quiet: true, reread: true });
+      }, GIT_STATUS_REREAD_MS);
+    }
   } catch (exc) {
     if (!quiet) throw exc;
     logPollFailure('git status refresh failed', exc);
