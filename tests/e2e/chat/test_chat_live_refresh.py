@@ -325,7 +325,7 @@ def _check_plan_panel_sends_feedback(page: Page, tr, picker, panel) -> None:
     expect(panel.locator(".tr-ask-other > .tr-ask-mic")).to_be_visible()
     expect(panel.locator(".tr-ask-other > .tr-ask-attach")).to_be_visible()
     field_w, send_w = stable_read(widths)
-    assert field_w > send_w, (field_w, send_w)
+    assert field_w > send_w and field_w >= 180, (field_w, send_w)
     panel.locator(".tr-ask-input").fill("keep it smaller")
     send_back.click()
     expect(panel.locator(".tr-ask-status")).to_have_text("Sent back: waiting for Claude to revise the plan")

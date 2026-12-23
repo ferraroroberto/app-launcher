@@ -371,6 +371,12 @@
    which squeezed the text field beside it to a sliver. */
 .tr-ask-send,
 .tr-ask-skip { flex: none; width: auto; min-height: 44px; padding: 0 16px; }
+/* In Chat the row also carries a text button. On a phone it drops under the
+   field, at the right, rather than squeeze the field past reading. */
+.tr-ask-q .tr-ask-other,
+.tr-plan-feedback-row .tr-ask-other { flex-wrap: wrap; justify-content: flex-end; }
+.tr-ask-q .tr-ask-input,
+.tr-plan-feedback-row .tr-ask-input { flex: 1 1 180px; }
 /* A skipped question in a live multi-part draft: the picked number's fill,
    since the resting tint button already wears the soft accent. */
 .tr-ask-skip[aria-pressed="true"] { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-fg); }
