@@ -1,5 +1,5 @@
     <!-- Diagnostics: diagnostics.js lists the tray's forced restarts and saves
-         the recent logs on this device. -->
+         the recent logs on this device; lane-trail.js reads the lane wake trail. -->
     <dialog id="diagnosticsSheet" class="detail-dialog settings-sheet" data-surface="settings.diagnostics" data-track-view="sheet.diagnostics" aria-labelledby="diagnosticsSheetTitle">
       <div class="detail-card">
         <div class="detail-header settings-sheet-head">
@@ -14,14 +14,16 @@
           <p id="diagnosticsNote" class="field-help" role="status"></p>
           <ul id="diagnosticsIncidents" class="settings-group settings-group--nested diagnostics-incidents" aria-labelledby="diagnosticsIncidentsTitle" hidden></ul>
           <div class="opt-row">
-            <span class="opt-name">Log window</span>
-            <select data-track="diagnostics.window" id="diagnosticsWindow" class="select-native" aria-label="How far back the saved log goes" aria-describedby="diagnosticsHelp">
+            <span class="opt-name">Window</span>
+            <select data-track="diagnostics.window" id="diagnosticsWindow" class="select-native" aria-label="How far back to look" aria-describedby="diagnosticsHelp">
               <option value="15">Last 15 minutes</option>
               <option value="60" selected>Last hour</option>
               <option value="180">Last 3 hours</option>
             </select>
           </div>
-          <p id="diagnosticsHelp" class="field-help">Save log puts what every part of the app logged in that window into one text file on this device, in time order. Tokens and passwords are blanked.</p>
+          <p id="diagnosticsHelp" class="field-help">Save log puts what every part of the app logged in that window into one text file on this device, in time order. Tokens and passwords are blanked. The lane wake trail covers the same window.</p>
+          <h3 id="laneTrailTitle" class="settings-group-label">Lane wake trail</h3>
+          <ul id="laneTrail" class="lane-trail" aria-labelledby="laneTrailTitle" aria-live="polite"></ul>
         </div>
         <div class="detail-actions">
           <button data-track="diagnostics.save" id="diagnosticsSave" type="button" class="button-primary detail-save-btn">Save log</button>

@@ -44,7 +44,7 @@ app-launcher/
 │           ├── screen/        # the Screen view: the socket and lifecycle (screen-view.js), control, keys, quality, and their pure helpers
 │           ├── shared/        # modules several views import: the model picker, session-kind predicates, number/date formatting, the launch-size contract, the Mermaid diagram renderer (mermaid-render.js), the build readout's restart wiring (build-restart.js)
 │           ├── push/          # the push service worker (push-sw.js), served at /push-sw.js by routers/web_push/
-│           ├── settings/      # Settings sheets and cards: launch defaults, API tokens, Telegram, the context filter, fleet scope, inspiration sources, the Documents group and its reading sheet, the Skill sources list (skill-sources-settings.js), Security's Tunnels sheets (tunnels.js) and Voice connector sheet (voice-connector.js) with its Memory group (voice-memory.js)
+│           ├── settings/      # Settings sheets and cards: launch defaults, API tokens, Telegram, Diagnostics with its lane wake trail (lane-trail.js), the context filter, fleet scope, inspiration sources, the Documents group and its reading sheet, the Skill sources list (skill-sources-settings.js), Security's Tunnels sheets (tunnels.js) and Voice connector sheet (voice-connector.js) with its Memory group (voice-memory.js)
 │           ├── terminal/      # the Terminal pane's modules beside terminal.js: bar, composer bytes, socket, sizing, keys, mirror, read-aloud, theme, touch
 │           └── styles/        # the app's own CSS: base.css (tokens, tabs, shell) + one file per view, linked in cascade order
 │
@@ -119,6 +119,7 @@ app-launcher/
 │   │                           #   answered questions, dispatch briefs and the named playbooks kept from them, the job-failed, job-silent, ci-failed, machine-critical and cap-raised events,
 │   │                           #   lane_handover.py (hand a session to the chief or release it),
 │   │                           #   reminders.py (the tick's call that fires the plan's due follow-ups), ring_log.py (a doorbell ring's log words and why one was lost),
+│   │                           #   wake_trail.py (Diagnostics' lane wake trail: did each lane's turn end reach the chief),
 │   │                           #   fleet_constants.py (the numbers fleet-config's chief enforces, parsed from its source)
 │   ├── session_view/           # a live Coding session's views: typed transcript pages, Changed files, the Chat outbox,
 │   │                           #   background tasks, the plan and `/resume` pickers, Antigravity's ask_question, Copilot's ask_user form, transcript-file location, the working-tree diff

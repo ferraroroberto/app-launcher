@@ -182,6 +182,7 @@ def _assert_the_health_light_says_each_state_and_goes_red_when_the_webapp_stops(
     expect(page.locator("#diagnosticsSheet")).to_be_visible()
     # Opened from here, not from its Settings row: it still reads its list.
     expect(page.locator("#diagnosticsIncidents")).to_contain_text("PC busy: CPU at 97%")
+    expect(page.locator("#laneTrail")).to_contain_text("covering the last hour")
     page.keyboard.press("Escape")
     expect(page.locator("#diagnosticsSheet")).to_be_hidden()
     page.locator("#paneSettings .settings-page-close").click()

@@ -15,6 +15,7 @@ from typing import Optional
 logger = logging.getLogger(__name__)
 
 _CHIEF_LIB = Path("skills") / "_lib" / "chief"
+_HOOKS = Path("hooks")
 
 
 def _whole_number(node: ast.expr) -> Optional[int]:
@@ -27,11 +28,11 @@ def _whole_number(node: ast.expr) -> Optional[int]:
     return None
 
 
-def _read_constant(fleet_config_dir: str, module: str, name: str) -> Optional[int]:
+def _read_constant(fleet_config_dir: str, module: Path, name: str) -> Optional[int]:
     if not str(fleet_config_dir or "").strip():
         logger.warning("⚠️ %s unknown: no fleet-config folder is set", name)
         return None
-    path = Path(fleet_config_dir) / _CHIEF_LIB / module
+    path = Path(fleet_config_dir) / module
     try:
         tree = ast.parse(path.read_text(encoding="utf-8"))
     except (OSError, ValueError, SyntaxError) as exc:
@@ -51,9 +52,14 @@ def _read_constant(fleet_config_dir: str, module: str, name: str) -> Optional[in
 
 def compact_fresh_seconds(fleet_config_dir: str) -> Optional[int]:
     """How recent the handover log and plan must be for a self-compaction."""
-    return _read_constant(fleet_config_dir, "compact.py", "COMPACT_FRESH_SECONDS")
+    return _read_constant(fleet_config_dir, _CHIEF_LIB / "compact.py", "COMPACT_FRESH_SECONDS")
 
 
 def mail_ttl_seconds(fleet_config_dir: str) -> Optional[int]:
     """The age at which a mailbox event is dropped."""
-    return _read_constant(fleet_config_dir, "mailbox.py", "INBOX_EVENT_TTL_SECONDS")
+    return _read_constant(fleet_config_dir, _CHIEF_LIB / "mailbox.py", "INBOX_EVENT_TTL_SECONDS")
+
+
+def turn_end_debounce_seconds(fleet_config_dir: str) -> Optional[int]:
+    """How soon after a published turn end the hook drops the next one."""
+    return _read_constant(fleet_config_dir, _HOOKS / "chief_inbox.py", "TURN_END_DEBOUNCE_SECONDS")

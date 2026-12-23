@@ -4,7 +4,7 @@
  * on every poll. A fact that could not be read says Unknown. */
 
 import { el, sheetRow } from '../dom-utils.js';
-import { OUTCOMES, readIncidents } from '../settings/diagnostics.js';
+import { OUTCOMES, readDiagnostics } from '../settings/diagnostics.js';
 import { openSettingsAt } from '../tabs.js';
 import { stamp } from './launcher-light.js';
 
@@ -77,5 +77,5 @@ document.getElementById('launcherSheetDone').addEventListener('click', close);
 document.getElementById('launcherSheetDiagnostics').addEventListener('click', function () {
   close();
   openSettingsAt('diagnosticsSheet');
-  readIncidents();
+  readDiagnostics();
 });
