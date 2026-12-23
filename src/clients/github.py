@@ -13,7 +13,8 @@ Shared ownership note: this module is the single fetch layer —
 the future Issues tab builds its rich inbox on these same functions
 instead of growing a second ``gh`` wrapper.
 
-The one write is :func:`create_issue`, behind the Board's issue-filing route.
+The writes are :func:`create_issue` and :func:`comment_issue`, behind the Board's routes, and
+:func:`close_pr` with :func:`delete_branch`, which package sync uses on a superseded bot PR.
 
 Errors degrade, never break the board: a failed refresh keeps the previous
 snapshot's data and surfaces ``error`` so the UI can badge it.
@@ -734,6 +735,44 @@ def pr_facts(owner: str, repo: str, number: int) -> Dict[str, Any]:
         "deletions": data.get("deletions") if isinstance(data.get("deletions"), int) else None,
         "body": str(data.get("body") or ""),
     }
+
+
+def open_prs(owner: str, repo: str) -> List[Dict[str, Any]]:
+    """Every open PR of one repo, read live: number, head and base branch, and whether a fork sent it."""
+    out = _run_gh(["pr", "list", "--repo", f"{owner}/{repo}", "--state", "open", "--limit", "100",
+                   "--json", "number,headRefName,baseRefName,isCrossRepository"])
+    try:
+        data = json.loads(out)
+    except ValueError as exc:
+        raise GhError(f"gh returned unparseable JSON: {exc}") from exc
+    if not isinstance(data, list) or not all(isinstance(pr, dict) for pr in data):
+        raise GhError("gh pr list printed no list")
+    return data
+
+
+def file_text(owner: str, repo: str, path: str, ref: str) -> str:
+    """One file's text on ``ref`` as GitHub holds it now."""
+    where = f"repos/{owner}/{repo}/contents/{urllib.parse.quote(path)}?ref={urllib.parse.quote(ref, safe='')}"
+    return _run_gh(["api", "-H", "Accept: application/vnd.github.raw+json", where])
+
+
+def close_pr(owner: str, repo: str, number: int, comment: str) -> None:
+    """Close a PR with a comment; :func:`pr_state` is what confirms it."""
+    _run_gh(["pr", "close", str(number), "--repo", f"{owner}/{repo}", "--comment", comment])
+
+
+def pr_state(owner: str, repo: str, number: int) -> str:
+    """``open``, ``closed`` or ``merged``; :class:`GhError` when unread."""
+    out = _run_gh(["pr", "view", str(number), "--repo", f"{owner}/{repo}", "--json", "state"])
+    try:
+        return str(json.loads(out)["state"]).lower()
+    except (ValueError, KeyError, TypeError) as exc:
+        raise GhError(f"gh pr view printed no state: {exc}") from exc
+
+
+def delete_branch(owner: str, repo: str, branch: str) -> None:
+    """Delete one branch on GitHub by its exact name."""
+    _run_gh(["api", "-X", "DELETE", f"repos/{owner}/{repo}/git/refs/heads/{urllib.parse.quote(branch)}"])
 
 
 def issue_title(owner: str, repo: str, number: int, *, timeout: float = 4.0) -> str:

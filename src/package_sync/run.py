@@ -3,7 +3,9 @@
 Before each repo the package source's tags are read again. A source that does not answer (the
 network dropped, or this computer cannot reach it) is not asked again in the run: that repo and
 every later one that reads the same source are reported unknown, not run. Repos on another source
-go on. When nothing ran after it, the run stopped early and its ``error`` says why, so a partial
+go on. A repo that pins a version newer than every release is reported unknown, never moved back.
+After each repo of a sync (not a revert) the update bot's pull requests it has moved past are closed
+(:mod:`src.package_sync.superseded`). When nothing ran after it, the run stopped early and its ``error`` says why, so a partial
 run reads as partial, never as done.
 """
 
@@ -15,8 +17,9 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 from src.package_sync import journal
 from src.package_sync.move import FAILED, UNKNOWN, Context, Result, move
-from src.package_sync.pins import SourceError, released_versions
+from src.package_sync.pins import SourceError, released_versions, version
 from src.package_sync.repos import PinnedRepo
+from src.package_sync.superseded import close_superseded
 from src.progress.run_tracker import RunProgress
 
 logger = logging.getLogger(__name__)
@@ -35,6 +38,30 @@ def _record(progress: RunProgress, res: Result, ctx: Context) -> Dict[str, objec
 
 def _not_run(row: PinnedRepo, target: Optional[str], why: str) -> Result:
     return Result(row.id, row.name, row.package.name, row.pinned, target or "", UNKNOWN, f"not run: {why}")
+
+
+def _move_to(row: PinnedRepo, target: Optional[str], versions: List[str], ctx: Context) -> Result:
+    """Move ``row`` to ``target``, or to the latest release when it is None."""
+    goal = target or versions[-1]
+    if target is None and version(row.pinned) > version(goal):
+        return Result(row.id, row.name, row.package.name, row.pinned, goal, UNKNOWN,
+                      "not moved: its pin is newer than every release")
+    try:
+        return move(row, goal, versions, ctx)
+    except Exception as exc:  # noqa: BLE001 -- one repo must not lose the report of the others
+        logger.exception("❌ package sync: %s stopped", row.name)
+        return Result(row.id, row.name, row.package.name, row.pinned, goal, FAILED, f"{type(exc).__name__}: {exc}")
+
+
+def _close_superseded(row: PinnedRepo, res: Result, ctx: Context) -> None:
+    """Close the bot PRs the repo has moved past and say so on its result, whatever the move's own outcome."""
+    try:
+        res.prs = close_superseded(row, ctx.github_owner)
+    except Exception as exc:  # noqa: BLE001 -- the move's own result must survive this
+        logger.exception("❌ package sync: %s: closing superseded PRs stopped", row.name)
+        res.prs = [{"number": None, "state": UNKNOWN,
+                    "note": f"whether the update bot has a superseded PR is unknown ({type(exc).__name__}: {exc})"}]
+    res.reason = "; ".join([res.reason, *(pr["note"] for pr in res.prs)])
 
 
 def run_all(items: Sequence[Item], ctx: Context, progress: RunProgress, cwd: Path) -> List[Dict[str, object]]:
@@ -62,12 +89,9 @@ def run_all(items: Sequence[Item], ctx: Context, progress: RunProgress, cwd: Pat
                              "the package source lists no release")
                 results.append(_record(progress, res, ctx))
                 continue
-            try:
-                res = move(row, target or versions[-1], versions, ctx)
-            except Exception as exc:  # noqa: BLE001 -- one repo must not lose the report of the others
-                logger.exception("❌ package sync: %s stopped", row.name)
-                res = Result(row.id, row.name, row.package.name, row.pinned, target or versions[-1], FAILED,
-                             f"{type(exc).__name__}: {exc}")
+            res = _move_to(row, target, versions, ctx)
+            if target is None:
+                _close_superseded(row, res, ctx)
             results.append(_record(progress, res, ctx))
     except BaseException as exc:  # the progress must end, or a poller waits on it for ever
         progress.finish(f"{type(exc).__name__}: {exc}")

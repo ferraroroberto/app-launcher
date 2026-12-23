@@ -572,18 +572,19 @@ surfaces:
       - the card after Projects on the Code tab, closed by default
     holds:
       - the heading's count of repos behind, or how far a sync run is
-      - a Sync packages button with the behind count, and Refresh
+      - a Sync packages button with the behind count, Update all (off when nothing is behind), and Refresh
       - one line per package source with its latest release, or why it could not be read
-      - one row per project and package it pins - pinned and latest version, whether a pass merges itself or waits for you (or auto-merge unknown), a chip (patch, minor or major behind, up to date, or version unknown), an auto-merge chip where on, and the update bot's PR (waiting with a link, none, or unknown with why)
+      - one row per project and package it pins - pinned and latest version, a chip (patch, minor or major behind, up to date, or version unknown); a row that is behind also says whether a pass merges itself or needs your OK (or auto-merge unknown), with an auto-merge chip where it merges itself, and the update bot's PR (waiting with a link, none, or unknown with why)
       - a footer with when GitHub was last read for pull requests
     does:
       - reads on open and on Refresh, which reads the package sources again
       - Sync packages opens the run sheet
+      - Update all opens the same sheet for a run that merges every pass, majors included
       - a row's link button opens the bump pull request
       - a row's revert button asks once, then moves that repo back
     links:
       - to: code.package-sync-run
-        via: Sync packages
+        via: Sync packages or Update all
       - to: chrome.confirm
         via: Revert
     states:
@@ -595,10 +596,10 @@ surfaces:
     title: Sync packages sheet
     root: data-surface
     reach:
-      - Sync packages on the Packages card, or Report on the run's closing toast
+      - Sync packages or Update all on the Packages card, or Report on the run's closing toast
     holds:
       - the plan, one line per repo with what a run will do
-      - during a run, how far it is and each finished repo with its result and reason
+      - during a run, how far it is and each finished repo with its result and reason, naming the update bot's superseded PRs it closed or could not confirm closed
       - after it, the totals per result and one line per repo
     does:
       - one confirm starts the run; closing the sheet leaves it going

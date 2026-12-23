@@ -5,12 +5,14 @@ The steps, in order (docs/jobs/package-sync.md has the table of outcomes):
 1. Preflight (:mod:`src.package_sync.preflight`): anything off skips the repo.
 2. Skip when project-scaffolding's update bot already pushed its own branch for the target,
    or when ``package-sync/<package>-v<version>`` is already there: that move waits for the owner.
+   Update all (``Context.merge_all``) is the owner's answer to both, so it moves the repo anyway;
+   it cuts the waiting branch again only when that holds nothing but an earlier run's pin commit.
 3. Cut that branch off the base, move the one pin line and commit it.
 4. Install the pin into the repo's own ``.venv``.
 5. Run the repo's gate: exit 0 passes, exit 3 or a timeout is unknown, anything else fails,
    naming the stage that printed the failure.
 6. On a pass, merge into the base only where the repo switched auto-merge on and the move is
-   a patch or a minor; a major never merges itself. A merge pushes the base to the repo's
+   a patch or a minor; under Update all every passing move merges, a major too. A merge pushes the base to the repo's
    ``origin`` when it has one. No deploy. A merged move of a runtime package whose app is
    running says how it can be restarted (:mod:`src.package_sync.restart`); nothing restarts here.
    A checkout someone else moved while the gate ran is never merged.
@@ -70,6 +72,8 @@ class Context:
     processes: Callable[[], Optional[List[preflight.ProcessRow]]] = field(default_factory=lambda: preflight.process_rows)
     run: str = ""
     journal_file: Optional[Path] = None
+    merge_all: bool = False  # Update all: the owner confirmed merging every passing move, majors included
+    github_owner: str = ""  # whose repos get their superseded bot PRs closed; empty closes none
     own_root: Optional[Path] = None  # this app's own checkout, restarted through its own sheet
     log_dir: Optional[Path] = None
     extra_env: Dict[str, str] = field(default_factory=dict)
@@ -88,12 +92,14 @@ class Result:
     stage: str = ""
     branch: str = ""
     restart: str = ""  # "self", "tray" or "manual" when a running app still holds the old version
+    prs: List[Dict[str, Any]] = field(default_factory=list)  # the bot's superseded PRs: closed or unknown
 
     def to_dict(self) -> Dict[str, Any]:
         return {
             "id": self.repo, "name": self.name, "package": self.package, "from": self.pinned,
             "to": self.target, "outcome": self.outcome, "reason": self.reason, "kind": self.kind,
             "stage": self.stage, "branch": self.branch, "restart": self.restart,
+            "prs": self.prs,
         }
 
 
@@ -184,12 +190,18 @@ def failing_stage(output: str) -> str:
     return ""
 
 
-def decide(kind: str, auto_merge: Optional[bool]) -> Tuple[bool, str]:
-    """Whether a passing move may merge itself, and why (or why not)."""
-    if kind == "major":
+def decide(kind: str, auto_merge: Optional[bool], merge_all: bool = False) -> Tuple[bool, str]:
+    """Whether a passing move may merge, and why (or why not).
+
+    ``merge_all`` is the owner's one confirm for every repo. It does not cover a repo whose
+    settings are unreadable: its gate and base branch are guesses there.
+    """
+    if kind == "major" and not merge_all:
         return False, "a major move is always merged by hand"
     if auto_merge is None:
         return False, "its .fleet.toml could not be read, so auto-merge is unknown"
+    if merge_all:
+        return True, "Update all was confirmed"
     if not auto_merge:
         return False, "auto-merge is off for this repo"
     return True, f"auto-merge is on and it is a {kind}"
@@ -249,6 +261,21 @@ def _bot_move(row: PinnedRepo, target: str) -> str:
     if not proc.stdout.strip():
         return ""
     return f"the update bot already moves it: branch {branch} is on its origin, so merge its pull request"
+
+
+def _only_our_pin(row: PinnedRepo, base: str, branch: str, target: str) -> bool:
+    """Whether ``branch`` holds one commit and it is just the pin line moved to ``target``, so it can be cut again."""
+    req = row.settings.requirements
+    try:
+        if _git(row.path, ["rev-list", "--count", f"{base}..{branch}"], "count its commits") != "1":
+            return False
+        if _git(row.path, ["diff", "--name-only", f"{branch}^", branch], "list its files") != req:
+            return False
+        before = _git(row.path, ["show", f"{branch}^:{req}"], "read its base")
+        after = _git(row.path, ["show", f"{branch}:{req}"], "read its pin")
+        return repin(row.package, before, target) == after
+    except (_StepError, ValueError):
+        return False
 
 
 def _restore(row: PinnedRepo, ctx: Context) -> str:
@@ -321,7 +348,7 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
     if verdict.skip:
         res.outcome, res.reason = SKIPPED, verdict.skip
         return res
-    waiting = _bot_move(row, target)
+    waiting = "" if ctx.merge_all else _bot_move(row, target)
     if waiting:
         res.outcome, res.reason = SKIPPED, waiting
         return res
@@ -337,12 +364,15 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
     if exists is None:
         res.outcome, res.reason = SKIPPED, "its branches could not be read"
         return res
-    if exists.returncode == 0:
+    recut = exists.returncode == 0
+    if recut and not (ctx.merge_all and _only_our_pin(row, base, branch, target)):
         res.outcome, res.reason = SKIPPED, f"branch {branch} is already there: an earlier move waits for the owner"
+        if ctx.merge_all:
+            res.reason += ", and it holds more than the pin"
         return res
     cut = committed = installed = False
     try:
-        _git(row.path, ["checkout", "-b", branch], "cut the branch")
+        _git(row.path, ["checkout", "-B" if recut else "-b", branch], "cut the branch")
         cut = True
         req = row.path / row.settings.requirements
         text = req.read_text(encoding="utf-8")
@@ -366,7 +396,7 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
             res.outcome = UNKNOWN
             res.reason = f"the checkout changed while {gate_name} ran, so nothing was merged; branch {branch} is kept"
             return res
-        allowed, why = decide(res.kind, row.settings.auto_merge)
+        allowed, why = decide(res.kind, row.settings.auto_merge, ctx.merge_all)
         mid_turn = preflight.busy(row.path, ctx.sessions()) if allowed else None
         if mid_turn:
             allowed, why = False, mid_turn

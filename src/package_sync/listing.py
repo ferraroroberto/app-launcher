@@ -94,7 +94,10 @@ def _cache_gap(github: Dict[str, Any], pr_limit: int) -> str:
 
 
 def bump_pr(row: PinnedRepo, github: Dict[str, Any], owner: str, pr_limit: int) -> Dict[str, Any]:
-    """The update bot's open PR for ``row``: ``open``, ``none`` or ``unknown`` with ``why``."""
+    """The update bot's open PR for ``row``: ``open``, ``none`` or ``unknown`` with ``why``.
+
+    A PR to a version the repo already pins, or is past, is superseded and does not count.
+    """
     url = github_repo_url(row.path)
     if not url:
         return {"state": "unknown", "why": "no GitHub remote"}
@@ -105,7 +108,7 @@ def bump_pr(row: PinnedRepo, github: Dict[str, Any], owner: str, pr_limit: int) 
     found = []
     for pr in github.get("prs") or []:
         match = title.fullmatch(str(pr.get("title") or ""))
-        if match and str(pr.get("repo") or "").lower() == repo.lower():
+        if match and str(pr.get("repo") or "").lower() == repo.lower() and version(match[1]) > version(row.pinned):
             found.append((version(match[1]), match[1], pr))
     if found:
         _, to, pr = max(found, key=lambda f: f[0])

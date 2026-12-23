@@ -69,6 +69,14 @@ def test_rows_state_each_pin_and_its_bump_pr(tmp_path, monkeypatch):
     assert body["packages"] == [{"name": "fleet-ratchets", "latest": "1.1.0", "error": None}]
 
 
+def test_a_bump_pr_at_or_below_the_pin_is_superseded_and_not_shown(tmp_path, monkeypatch):
+    monkeypatch.setattr(listing_mod, "released_versions", lambda *a: ["1.0.0", "1.1.0", "2.0.0"])
+    for name, pin in (("past", "2.0.0"), ("level", "1.1.0"), ("below", "1.0.0")):
+        _repo(tmp_path, name, pin)
+    body = _listing(tmp_path, _github(prs=[_pr("past"), _pr("level"), _pr("below")]))
+    assert {r["name"]: r["pr"]["state"] for r in body["repos"]} == {"past": "none", "level": "none", "below": "open"}
+
+
 def test_an_unreadable_source_says_why_and_leaves_no_row_current(tmp_path, monkeypatch):
     def refuse(*_args):
         raise SourceError("the package source did not answer in time")

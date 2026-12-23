@@ -25,12 +25,13 @@ const LIST_PATH = '/api/package-sync';
 const POLL_MS = 1000;
 const SEP = '\u00a0· ';
 const OUTCOME = {
-  merged: ['merged', 'accent'], open: ['waits for you', 'attention'], failed: ['failed', 'danger'],
+  merged: ['merged', 'accent'], open: ['needs your OK', 'attention'], failed: ['failed', 'danger'],
   skipped: ['skipped', 'attention'], unknown: ['unknown', 'attention'], current: ['current', 'neutral'],
   waiting: ['waiting', 'neutral'], running: ['running', 'accent'],
 };
 
-const view = { repos: [], packages: [], prsReadAt: null, run: null, listed: false, planned: false };
+const view = { repos: [], packages: [], prsReadAt: null, run: null, listed: false, planned: false,
+  all: false }; // all: the plan or run on screen is Update all, not Sync
 let card = null;
 let sheet = null;
 let follow = null;
@@ -44,14 +45,24 @@ function kindOf(row) {
   return row.state === 'behind' ? row.part : '';
 }
 
+// Whether a passing Sync move merges with no tap: auto-merge is on and it is a patch or a minor.
+function mergesItself(row) {
+  return !!kindOf(row) && kindOf(row) !== 'major' && row.auto_merge === true;
+}
+
+function runName() {
+  return view.all ? 'Update all' : 'Sync packages';
+}
+
 // What a run will do with the row, in the plan's words.
 function planWords(row) {
   const kind = kindOf(row);
   if (row.state === 'unknown') return 'version unknown: ' + (row.source_error || 'the pin is newer than every release');
   if (!kind) return 'already current';
-  if (row.pr.state === 'open') return 'the update bot\'s PR is open: merge that one';
-  if (kind === 'major') return 'a major: its gate runs, then it waits for you';
-  return 'a ' + kind + ': its gate runs, then it ' + (row.auto_merge ? 'merges itself on a pass' : 'waits for you');
+  const gate = 'a ' + kind + ': its gate runs, then it ';
+  if (view.all) return gate + (row.auto_merge === null ? 'needs your OK: its settings could not be read' : 'merges on a pass');
+  if (row.pr.state === 'open' && row.pr.to === row.latest) return 'the update bot\'s PR is open: merge that one';
+  return gate + (mergesItself(row) ? 'merges itself on a pass' : 'needs your OK');
 }
 
 function running() {
@@ -77,10 +88,11 @@ function stateChip(row) {
   return chip('version unknown', 'attention');
 }
 
-// Whether a passing patch or minor merges itself here.
+// Who merges the row's move; said only where there is a move to make.
 function autoMergeWords(row) {
+  if (!kindOf(row)) return '';
   if (row.auto_merge === null) return 'auto-merge unknown';
-  return row.auto_merge ? 'merges itself on a pass' : 'waits for you';
+  return mergesItself(row) ? 'merges itself' : 'needs your OK';
 }
 
 function prWords(pr) {
@@ -116,14 +128,15 @@ function verbs(row) {
 
 function rowItem(row) {
   const chips = [stateChip(row)];
-  if (row.auto_merge) chips.push(chip('auto-merge', 'neutral'));
+  if (mergesItself(row)) chips.push(chip('auto-merge', 'neutral'));
   if (row.pr.state === 'open') chips.push(chip('PR #' + row.pr.number, 'accent'));
   return actionRow({
     id: row.id + ':' + row.package,
     title: row.name,
     userTitle: true,
     // A no-break space before each dot, so a wrapped line never starts with one.
-    meta: [row.pinned + SEP + 'latest ' + (row.latest || 'unknown'), row.package, autoMergeWords(row), prWords(row.pr),
+    meta: [row.pinned + SEP + 'latest ' + (row.latest || 'unknown'), row.package, autoMergeWords(row),
+      row.state === 'current' ? '' : prWords(row.pr),
       row.settings_error].filter(Boolean).join(SEP),
     chips: chips,
     inert: true,
@@ -143,6 +156,7 @@ function sourceLine(pkg) {
 function renderMeta() {
   const meta = el('packageSyncMeta');
   const go = el('packageSyncGo');
+  const all = el('packageSyncAll');
   const behind = view.repos.filter(function (r) { return kindOf(r); }).length;
   const r = view.run;
   meta.textContent = running() ? 'Syncing ' + Math.min(r.done + 1, r.total || 0) + ' of ' + (r.total || '…') : behind ? String(behind) : '';
@@ -150,6 +164,7 @@ function renderMeta() {
   if (go) {
     go.disabled = !view.listed;
     go.textContent = running() ? 'Syncing…' : behind ? 'Sync packages (' + behind + ')' : 'Sync packages';
+    all.disabled = !behind || running();
   }
 }
 
@@ -190,7 +205,7 @@ async function load(refresh) {
 // ------------------------------------------------------------------ sheet
 
 const SHEET = '<div class="detail-card"><div class="detail-header">' +
-  '<h2 id="packageSyncTitle" tabindex="-1" autofocus>' + icon('package') + ' Sync packages</h2>' +
+  '<h2 id="packageSyncTitle" tabindex="-1" autofocus>' + icon('package') + ' <span id="packageSyncName"></span></h2>' +
   '<button data-track="package-sync.close" type="button" class="icon-button detail-close" aria-label="Close">' + icon('x') + '</button></div>' +
   '<p id="packageSyncIntro" class="dialog-section-hint" role="status" aria-live="polite"></p>' +
   '<ul id="packageSyncSummary" class="git-sync-body git-sync-summary" hidden></ul>' +
@@ -289,9 +304,12 @@ function renderSheet() {
   const btn = el('packageSyncConfirm');
   const r = view.run;
   let lines;
+  el('packageSyncName').textContent = runName();
   if (view.planned) {
     intro.textContent = 'One repo at a time, in its own checkout: a branch, the new pin, an install into its .venv, ' +
-      'then its gate. A repo with uncommitted changes or a session mid-turn is skipped. Nothing restarts unless you ask.';
+      'then its gate. A repo with uncommitted changes or a session mid-turn is skipped. ' +
+      (view.all ? 'Every pass merges, majors included; a failing move stays on its branch. ' : '') +
+      'The update bot\'s pull requests a repo is already past are closed. Nothing restarts unless you ask.';
     lines = view.repos.map(function (row) { return stepLine(row.name, row.latest && !kindOf(row) ? 'current' : 'waiting', planWords(row)); });
     el('packageSyncSummary').hidden = true;
   } else {
@@ -310,7 +328,7 @@ function renderSheet() {
   el('packageSyncSteps').replaceChildren(...lines);
   if (view.planned) btn.dataset.track = 'package-sync.confirm';
   else btn.dataset.track = 'package-sync.done';
-  btn.textContent = view.planned ? 'Sync packages' : running() ? 'Syncing…' : 'Close';
+  btn.textContent = view.planned ? runName() : running() ? 'Syncing…' : 'Close';
   btn.disabled = running() && !view.planned;
 }
 
@@ -325,8 +343,9 @@ function finished() {
   if (sheet && sheet.open) return;
   const by = {};
   results.forEach(function (r) { by[r.outcome] = (by[r.outcome] || 0) + 1; });
-  const bad = results.some(function (r) { return r.outcome !== 'merged' && r.outcome !== 'current'; });
-  toast('Sync packages: ' + Object.keys(by).sort().map(function (k) { return (OUTCOME[k] || [k])[0] + ' ' + by[k]; }).join(' · '),
+  const bad = results.some(function (r) { return (r.outcome !== 'merged' && r.outcome !== 'current') ||
+    (r.prs || []).some(function (pr) { return pr.state === 'unknown'; }); });
+  toast(runName() + ': ' + Object.keys(by).sort().map(function (k) { return (OUTCOME[k] || [k])[0] + ' ' + by[k]; }).join(' · '),
     bad ? 'warn' : 'ok', { action: { label: 'Report', onClick: openSheet } });
 }
 
@@ -349,11 +368,11 @@ function followRun() {
   renderSheet();
 }
 
-async function begin(path) {
+async function begin(path, body) {
   try {
-    view.run = await terminalJsonApi(path, { method: 'POST', body: {} });
+    view.run = await terminalJsonApi(path, { method: 'POST', body: body || {} });
   } catch (exc) {
-    apiFailToast('Sync packages did not start', exc);
+    apiFailToast(runName() + ' did not start', exc);
     return;
   }
   view.planned = false;
@@ -363,7 +382,7 @@ async function begin(path) {
 }
 
 function start() {
-  begin('/api/package-sync/run');
+  begin('/api/package-sync/run', view.all ? { merge_all: true } : {});
 }
 
 async function revert(row) {
@@ -375,12 +394,13 @@ async function revert(row) {
     tone: 'primary',
   });
   if (!ok) return;
+  view.all = false;
   await begin('/api/package-sync/revert/' + encodeURIComponent(row.id) + '?package=' + encodeURIComponent(row.package));
   openSheet();
 }
 
-// The card's button: the running sheet, the plan, or one line on why there is nothing to run.
-function onTap() {
+// The card's two buttons: the running sheet, the plan, or one line on why there is nothing to run.
+function onTap(all) {
   if (running()) {
     openSheet();
     return;
@@ -389,6 +409,7 @@ function onTap() {
     toast('No repo in the projects folder pins a package', '');
     return;
   }
+  view.all = all;
   view.planned = true;
   openSheet();
 }
@@ -397,13 +418,15 @@ export function wirePackageSync(host) {
   card = host;
   el('packageSyncBody').innerHTML = '<div class="card-toolbar">' +
     '<button id="packageSyncGo" data-track="package-sync.sync" type="button" class="button-surface" disabled>Sync packages</button>' +
+    '<button id="packageSyncAll" data-track="package-sync.update-all" type="button" class="button-surface" disabled>Update all</button>' +
     '<button id="packageSyncRefresh" data-track="package-sync.refresh" type="button" class="button-surface git-refresh-btn" ' +
     'aria-label="Read the package versions again">' + icon('refresh-cw') + ' Refresh</button></div>' +
     '<div id="packageSyncState" class="empty-state" role="status" aria-live="polite" hidden></div>' +
     '<div id="packageSyncSources"></div>' +
     '<ul id="packageSyncList" class="card-list action-rows" aria-label="Repos that pin a package"></ul>' +
     '<p id="packageSyncFooter" class="group-footer" hidden></p>';
-  el('packageSyncGo').addEventListener('click', onTap);
+  el('packageSyncGo').addEventListener('click', function () { onTap(false); });
+  el('packageSyncAll').addEventListener('click', function () { onTap(true); });
   el('packageSyncRefresh').addEventListener('click', function () { load(true); });
   card.addEventListener('toggle', function () { if (card.open) load(false); });
   if (card.open) load(false);
