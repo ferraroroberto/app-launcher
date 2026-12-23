@@ -11,7 +11,9 @@ a restart from turning into a crash loop. Two rules:
   restarted at the alert.
 * **Never faster than the budget.** Each attempt doubles the wait before the
   next one, and an hourly cap stops a webapp that exits immediately from
-  being respawned forever.
+  being respawned forever. A restart that started nothing is not counted: it
+  cannot crash-loop, and a wait would only stretch the outage, so the next
+  failed probe tries again.
 
 Every decision leaves a ``SELF-HEAL`` line in ``webapp/watchdog.log`` through
 the injected ``log`` callable, so the next wedge is diagnosable from disk.
@@ -25,7 +27,7 @@ import traceback
 from collections import deque
 from typing import Callable, Deque, Optional
 
-from app.webapp.manager import HEALTH_ANSWERING, HEALTH_DOWN
+from app.webapp.manager import HEALTH_ANSWERING, HEALTH_DOWN, HEALTH_TLS_REJECTED
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +41,10 @@ DEFAULT_MAX_BACKOFF_S = 1800.0
 _HOUR_S = 3600.0
 # A chained traceback of a failed restart is 20 to 40 lines; past that the middle goes.
 MAX_TRACEBACK_LINES = 40
+
+
+class ReplacementExited(RuntimeError):
+    """The replacement was started and ended at once: a crash, so it counts against the budget."""
 
 
 def failure_detail(exc: BaseException) -> str:
@@ -72,9 +78,9 @@ def should_heal_webapp(health: str, failures: int, failures_to_alert: int) -> bo
 
     ``down`` (nothing listening) is due at once; ``bound_not_answering`` only
     after :data:`WEDGE_GRACE_PROBES` more failures, since it may clear on its
-    own; ``answering`` never.
+    own; ``answering`` and ``tls_rejected`` never: in both a process is there and talking.
     """
-    if health == HEALTH_ANSWERING:
+    if health in (HEALTH_ANSWERING, HEALTH_TLS_REJECTED):
         return False
     if health == HEALTH_DOWN:
         return True
@@ -135,6 +141,11 @@ class RestartBudget:
         self._attempts.append(self._clock())
         self._streak += 1
 
+    def uncount_last(self) -> None:
+        """The attempt just recorded started nothing: the next may run at once."""
+        self._attempts.pop()
+        self._streak -= 1
+
     def reset(self) -> None:
         self._streak = 0
 
@@ -142,9 +153,9 @@ class RestartBudget:
 class SelfHealer:
     """Run one service's restart action inside its :class:`RestartBudget`.
 
-    ``action`` returns a short outcome string for the log, or raises; either
-    way the attempt counts against the budget, so a restart that fails
-    outright is retried no faster than one that "succeeds" into a crash.
+    ``action`` returns a short outcome string for the log, or raises. A raise
+    other than :class:`ReplacementExited` means nothing was started, so the
+    attempt is not counted and the next failed probe retries.
     """
 
     def __init__(
@@ -161,6 +172,7 @@ class SelfHealer:
         self._deferral_logged = False
         # What the last attempt raised; the forced restart keys on it.
         self.last_error: Optional[BaseException] = None
+        self._last_failure = ""
 
     def attempt(self, trigger: str) -> bool:
         """Restart if the budget allows. Returns True when the action ran."""
@@ -179,11 +191,19 @@ class SelfHealer:
             outcome = self._action()
         except Exception as exc:  # noqa: BLE001 — a failed restart is logged, never raised into the watchdog thread
             self.last_error = exc
-            self._log(f"SELF-HEAL {self._name} restart failed: {failure_detail(exc)}")
+            if not isinstance(exc, ReplacementExited):
+                self._budget.uncount_last()
+            # A retry a minute later that fails the same way needs no second traceback.
+            failure = f"{type(exc).__name__}: {exc}"
+            detail = f"{failure} (as before)" if failure == self._last_failure else failure_detail(exc)
+            self._last_failure = failure
+            self._log(f"SELF-HEAL {self._name} restart failed: {detail}")
             return True
+        self._last_failure = ""
         self._log(f"SELF-HEAL {self._name} {outcome}")
         return True
 
     def recovered(self) -> None:
         self._budget.reset()
         self._deferral_logged = False
+        self._last_failure = ""

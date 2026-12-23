@@ -19,7 +19,7 @@ import time
 from datetime import datetime, timedelta
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from app.tray.self_heal import RestartBudget
+from app.tray.self_heal import ReplacementExited, RestartBudget
 from app.tray.watchdog import DEFAULT_INTERVAL_S
 from src.monitoring import failure_cause, heal_incidents
 from src.monitoring.failure_cause import Cause, duration
@@ -183,6 +183,8 @@ class Escalation:
         try:
             incident.pid_stopped, incident.pid_started = self._force()
         except Exception as exc:  # noqa: BLE001 -- recorded and alerted, never raised into the watchdog thread
+            if not isinstance(exc, ReplacementExited):
+                self._budget.uncount_last()
             incident.error = _error_text(exc)
             self._settle(RESTART_FAILED)
             return
