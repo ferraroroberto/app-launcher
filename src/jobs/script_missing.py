@@ -23,12 +23,17 @@ _ABSENT = (FileNotFoundError, NotADirectoryError)
 
 
 def script_missing(job: Any) -> Optional[bool]:
+    """:func:`script_absent` for a job that is due to run; ``None`` when paused."""
+    return None if job.is_paused else script_absent(job)
+
+
+def script_absent(job: Any) -> Optional[bool]:
     """``True`` when the script is established missing, ``False`` when present.
 
-    ``None`` when there is nothing to check (a paused job, a kind with no
-    script on disk) or the filesystem could not answer.
+    ``None`` when there is nothing to check (a kind with no script on disk) or
+    the filesystem could not answer.
     """
-    if job.is_paused or resolve_kind(job) not in FILE_KINDS:
+    if resolve_kind(job) not in FILE_KINDS:
         return None
     try:
         info = os.stat(job.script_path)

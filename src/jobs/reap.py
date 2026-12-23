@@ -61,6 +61,8 @@ from typing import Any, Dict, List, Optional, Tuple
 from src.diagnostics import is_pid_alive
 from src.jobs.config import Job, load_jobs
 from src.jobs.history import list_runs, read_run, runs_dir, write_run_json_if
+from src.jobs.pre_start import FIELD as PRE_START_FIELD
+from src.jobs.pre_start import PreStart
 from src.jobs.run_status import RunStatus, is_active, run_status
 from src.jobs.stats import invalidate_stats_cache
 from src.webapp_config import load_webapp_config
@@ -210,6 +212,7 @@ def _reap_pidless_pending(
         reaped=True,
         never_started=True,
         end_time_unknown=True,
+        **{PRE_START_FIELD: PreStart.SPAWN_ERROR},
     ):
         _log_reap_skipped(job, run_id)
         return None
