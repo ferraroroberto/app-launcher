@@ -1,4 +1,5 @@
-"""A Job that fails before its child process exists alerts, once per failure streak.
+"""A Job that fails before its child process exists alerts, once per failure streak,
+and is followed up like any failed run: its ``on_failure`` chain and its mutex group.
 
 No Job runs here: the child spawn is a stand-in, the mailbox, run history and
 registry live in ``tmp_path``, and the owner's channels are recorded lists.
@@ -37,7 +38,8 @@ def world(isolated_jobs, tmp_path, monkeypatch):
     for module in (rjc, reap, webapp_config):
         monkeypatch.setattr(module, "load_webapp_config", lambda: cfg)
     monkeypatch.setattr(instance_role, "canonical_instance", lambda *a, **k: (True, "canonical"))
-    state = SimpleNamespace(cfg=cfg, tmp=tmp_path, chief=True, pushes=[], pushover=[], clock=0)
+    state = SimpleNamespace(cfg=cfg, tmp=tmp_path, chief=True, pushes=[], pushover=[], clock=0,
+                            extra={}, others=[], spawned=[], unspawnable=set())
     monkeypatch.setattr(job_failed, "chief_live", lambda *a: state.chief)
     monkeypatch.setattr(notifications.web_push, "notify", lambda *a, **k: state.pushes.append(a))
     monkeypatch.setattr(notifications, "build_notifier_from_config", lambda _cfg: SimpleNamespace(
@@ -47,6 +49,13 @@ def world(isolated_jobs, tmp_path, monkeypatch):
         raise AssertionError("a test must not start a process")
 
     monkeypatch.setattr(rjc.subprocess, "Popen", no_child)
+
+    def spawn(job_id, *a, **k):
+        if job_id in state.unspawnable:
+            raise OSError("CreateProcess failed")
+        state.spawned.append(job_id)
+
+    monkeypatch.setattr(queue, "spawn_run_job_detached", spawn)
 
     def tick() -> str:
         state.clock += 1
@@ -60,8 +69,8 @@ def world(isolated_jobs, tmp_path, monkeypatch):
 def _job(world, **over) -> Job:
     script = world.tmp / "present.py"
     script.write_text("raise SystemExit('never run')\n", encoding="utf-8")
-    job = Job(**{"id": "broken", "name": "Broken", "script_path": str(script), **over})
-    save_jobs(JobsConfig(jobs=[job]))
+    job = Job(**{"id": "broken", "name": "Broken", "script_path": str(script), **{**world.extra, **over}})
+    save_jobs(JobsConfig(jobs=[job, *world.others]))
     return job
 
 
@@ -110,7 +119,7 @@ def _spawn_error(world, monkeypatch):
 
 def _launcher_spawn_error(world, monkeypatch):
     job = _job(world)
-    monkeypatch.setattr(queue, "spawn_run_job_detached", _raises(OSError("CreateProcess failed")))
+    world.unspawnable.add("broken")
     assert queue.admit_and_spawn([job], job, "webhook")["status"] == "failed"
 
 
@@ -121,12 +130,20 @@ def _dry_run_spawn_error(world, monkeypatch):
         asyncio.run(jobs_run._dry_run_execute(job, {}))
 
 
-def _queued_then_unspawnable(world, monkeypatch):
-    _job(world, mutex_group="g")
-    run_dir = history.new_run_dir("broken", queue.new_run_id())
+def _enqueue(job_id):
+    run_dir = history.new_run_dir(job_id, queue.new_run_id())
     history.write_run_json(run_dir, run_id=run_dir.name, status="queued", trigger="scheduled")
-    queue.enqueue_mutex("g", {"job_id": "broken", "run_id": run_dir.name, "trigger": "scheduled"})
-    assert queue.drain_mutex_queue("g", spawn=_raises(OSError("CreateProcess failed"))) is None
+    queue.enqueue_mutex("g", {"job_id": job_id, "run_id": run_dir.name, "trigger": "scheduled"})
+
+
+def _queued_then_unspawnable(world, monkeypatch):
+    _job(world, **{"mutex_group": "g", **world.extra})
+    world.unspawnable.add("broken")
+    behind = queue.pop_mutex_entry("g")
+    _enqueue("broken")
+    if behind:
+        queue.enqueue_mutex("g", behind)
+    queue.drain_mutex_queue("g")
 
 
 def _never_picked_up(world, monkeypatch):
@@ -135,7 +152,7 @@ def _never_picked_up(world, monkeypatch):
     started = datetime.now() - timedelta(seconds=reap._PENDING_NO_PID_GRACE_SECONDS + 5)
     history.write_run_json(run_dir, run_id=run_dir.name, status="pending",
                            started_at=started.isoformat(timespec="seconds"))
-    assert len(reap.finalize_dead_runs(job)) == 1
+    assert len(reap.reap_stranded_runs(job)) == 1
 
 
 CASES = [
@@ -218,3 +235,78 @@ def test_a_queued_run_of_a_removed_job_does_not_stay_queued(world, monkeypatch):
     queue.drain_mutex_queue("g", spawn=_raises(OSError("CreateProcess failed")))
     assert history.read_run(run_dir)["status"] == "failed"
     assert _events(world) == []
+
+
+def _other(world, job_id, **over) -> Job:
+    job = Job(id=job_id, name=job_id, script_path=str(world.tmp / "present.py"), **over)
+    world.others.append(job)
+    return job
+
+
+@pytest.mark.parametrize("fail,reason", CASES)
+def test_each_pre_start_failure_fires_the_on_failure_chain(world, monkeypatch, fail, reason):
+    _other(world, "rescue")
+    world.extra = {"on_failure": ["rescue"]}
+    for count in (1, 2):  # once per failure, not once per streak
+        fail(world, monkeypatch)
+        rescues = history.list_runs("rescue")
+        assert [r["chained_from"] for r in rescues] == ["broken"] * count
+        assert world.spawned == ["rescue"] * count
+
+
+@pytest.mark.parametrize("fail,reason", CASES)
+def test_each_pre_start_failure_releases_its_group(world, monkeypatch, fail, reason):
+    _other(world, "sibling", mutex_group="g")
+    world.extra = {"mutex_group": "g"}
+    _enqueue("sibling")
+    fail(world, monkeypatch)
+    assert world.spawned == ["sibling"]
+    assert queue.peek_mutex_queue("g") == []
+
+
+def test_a_failed_start_releases_only_one_run(world, monkeypatch):
+    """The released run reads ``queued`` until its executor starts, and still holds the group."""
+    for job_id in ("first", "second"):
+        _other(world, job_id, mutex_group="g")
+        _enqueue(job_id)
+    world.extra = {"mutex_group": "g"}
+    _missing_script(world, monkeypatch)
+    _missing_script(world, monkeypatch)
+    assert world.spawned == ["first"]
+    assert [e["job_id"] for e in queue.peek_mutex_queue("g")] == ["second"]
+
+
+def test_a_chained_job_in_the_same_group_goes_before_the_queue(world, monkeypatch):
+    for job_id in ("rescue", "sibling"):
+        _other(world, job_id, mutex_group="g")
+    _enqueue("sibling")
+    world.extra = {"mutex_group": "g", "on_failure": ["rescue"]}
+    _missing_script(world, monkeypatch)
+    assert world.spawned == ["rescue"]
+    assert [e["job_id"] for e in queue.peek_mutex_queue("g")] == ["sibling"]
+
+
+def test_a_failed_start_waits_for_the_same_jobs_live_run(world, monkeypatch):
+    """A second fire can fail to start while the job's older run still holds the group."""
+    _other(world, "sibling", mutex_group="g")
+    _enqueue("sibling")
+    live = history.new_run_dir("broken", queue.new_run_id())
+    history.write_run_json(live, run_id=live.name, status="running", pid=4242)
+    monkeypatch.setattr(reap, "is_pid_alive", lambda *a: True)
+    world.extra = {"mutex_group": "g"}
+    _missing_script(world, monkeypatch)
+    assert world.spawned == [] and len(queue.peek_mutex_queue("g")) == 1
+
+
+def test_a_run_reaped_during_an_admission_fires_its_chain_at_the_next_sweep(world):
+    _other(world, "rescue")
+    job = _job(world, on_failure=["rescue"])
+    run_dir = history.new_run_dir("broken", queue.new_run_id())
+    started = datetime.now() - timedelta(seconds=reap._PENDING_NO_PID_GRACE_SECONDS + 5)
+    history.write_run_json(run_dir, run_id=run_dir.name, status="pending",
+                           started_at=started.isoformat(timespec="seconds"))
+    assert len(reap.finalize_dead_runs(job)) == 1
+    assert world.spawned == []
+    for _ in range(2):
+        reap.reap_stranded_runs(job)
+    assert world.spawned == ["rescue"]

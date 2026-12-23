@@ -60,9 +60,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.diagnostics import is_pid_alive
 from src.jobs.config import Job, load_jobs
-from src.jobs.history import list_runs, read_run, runs_dir, write_run_json_if
+from src.jobs.history import list_runs, parse_stamp, read_run, runs_dir, write_run_json_if
+from src.jobs.pre_start import CHAIN_DUE, PreStart
 from src.jobs.pre_start import FIELD as PRE_START_FIELD
-from src.jobs.pre_start import PreStart
 from src.jobs.run_status import RunStatus, is_active, run_status
 from src.jobs.stats import invalidate_stats_cache
 from src.webapp_config import load_webapp_config
@@ -212,7 +212,7 @@ def _reap_pidless_pending(
         reaped=True,
         never_started=True,
         end_time_unknown=True,
-        **{PRE_START_FIELD: PreStart.SPAWN_ERROR},
+        **{PRE_START_FIELD: PreStart.SPAWN_ERROR, CHAIN_DUE: True},
     ):
         _log_reap_skipped(job, run_id)
         return None
@@ -323,14 +323,68 @@ def finalize_dead_runs(
     return reaped
 
 
+def _holds_group(record: Dict[str, Any], *, is_latest: bool) -> bool:
+    """True while ``record`` occupies its mutex group.
+
+    A released run reads ``queued`` until its executor starts, so it counts for
+    the never-started grace from its release. An older ``running`` record with
+    no pid is one the reaper can never verify, so it must not hold the group
+    for good.
+    """
+    status = run_status(record)
+    if status is RunStatus.QUEUED:
+        released = parse_stamp(record.get("released_at"))
+        return (
+            released is not None
+            and (datetime.now() - released).total_seconds() < _PENDING_NO_PID_GRACE_SECONDS
+        )
+    if status is RunStatus.RUNNING:
+        return is_latest or isinstance(record.get("pid"), int)
+    return is_active(record)
+
+
+def group_holder(jobs: List[Job], group: str) -> Optional[str]:
+    """The id of a job with a live run in ``group``, or ``None`` when it is free.
+
+    Every run counts, not only the latest: a failed start can be newer than
+    the same job's run that is still going.
+    """
+    for job in jobs:
+        if job.mutex_group != group:
+            continue
+        finalize_dead_runs(job)
+        for index, record in enumerate(list_runs(job.id)):
+            if _holds_group(record, is_latest=index == 0):
+                return job.id
+    return None
+
+
+def _fire_due_chains(job: Job, records: List[Dict[str, Any]]) -> None:
+    """Fire ``on_failure`` once for each reaped run that never started.
+
+    The mark is claimed under the run lock, so two sweeps cannot both fire it,
+    and a run reaped in the middle of an admission (which must spawn nothing)
+    is picked up by the next sweep.
+    """
+    from src.jobs.queue import fire_chain  # local: same cycle as below
+
+    for record in records:
+        if record.get(CHAIN_DUE) is not True or not record.get("run_id"):
+            continue
+        run_dir = runs_dir(job.id) / str(record["run_id"])
+        if write_run_json_if(run_dir, lambda r: r.get(CHAIN_DUE) is True, **{CHAIN_DUE: False}):
+            fire_chain(job, RunStatus.FAILED)
+
+
 def reap_stranded_runs(
     job: Job, runs: Optional[List[Dict[str, Any]]] = None
 ) -> List[Dict[str, Any]]:
-    """:func:`finalize_dead_runs`, then drain ``job``'s mutex queue once if
-    anything was reaped.
+    """:func:`finalize_dead_runs`, then fire the ``on_failure`` chain of
+    every reaped run that never started, then drain ``job``'s mutex queue once
+    if anything was reaped.
 
     A reconciled record that was holding a mutex group must drain it too —
-    the dead executor will never reach its own ``_drain_mutex_queue_for``,
+    the dead executor will never drain it (``release_group``),
     so a queued sibling would otherwise stay wedged behind a finalisation
     that's never coming. One drain call is enough regardless of how many
     stranded records were found: it pops exactly one queued entry, same as
@@ -340,7 +394,9 @@ def reap_stranded_runs(
     module docstring) — ``mutex_collision`` uses the drain-less
     :func:`finalize_dead_runs` instead.
     """
+    runs = list_runs(job.id) if runs is None else runs
     reaped = finalize_dead_runs(job, runs)
+    _fire_due_chains(job, [*reaped, *runs])
     if reaped and job.mutex_group:
         # Local import avoids a src.jobs.queue <-> src.jobs.reap import cycle
         # (src.jobs.queue.mutex_collision imports finalize_dead_runs from here)
