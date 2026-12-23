@@ -20,12 +20,14 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
-from src.board import card_status, owner_sessions
+from src.board import backlog_buckets, card_status, owner_sessions
+from src.chief.queue_status import QueueStatus, queue_status
 from src.voice_connector.answers import (
     SESSIONS_UNREADABLE,
     VoiceToolError,
     age_words,
     clip,
+    paged,
     read,
     short_id,
 )
@@ -54,8 +56,8 @@ STATUS_WORDS = {
 # voice, not a recitation of every session.
 _CANDIDATES_SPOKEN = 10
 _SUMMARY_CAP = 160
-# The head of the chief's queue: what it does next, not its whole backlog.
-_QUEUE_SPOKEN = 10
+# A queue row with one of these is finished work, never read out.
+_DONE_STATUSES = frozenset({QueueStatus.MERGED.value, "closed"})
 _LIVE_TITLE_LEAD = re.compile(r"^[^\w]+", re.UNICODE)
 
 
@@ -336,24 +338,95 @@ def list_pending_prompts(fetch: Fetch, session: Optional[str] = None) -> Dict[st
     return answer
 
 
-def read_chief_plan(fetch: Fetch) -> Dict[str, Any]:
-    """The chief's plan as short lines: its lanes, its queue, its questions."""
+def _backlog_places(fetch: Fetch) -> Dict[backlog_buckets.Key, str]:
+    """Each open issue's Backlog bucket, as the Board stamped it. Empty when
+    the Board cannot be read or its Backlog has no buckets yet."""
+    try:
+        columns = read(fetch, BOARD).get("columns") or {}
+    except VoiceToolError:
+        return {}
+    places: Dict[backlog_buckets.Key, str] = {}
+    for card in columns.get("backlog") or []:
+        key = backlog_buckets.issue_key(f"#{card.get('number')}", card.get("repo"))
+        if key and card.get("bucket"):
+            places[key] = card["bucket"]
+    return places
+
+
+def _queue_group(row: Dict[str, Any], bucket: Optional[str]) -> str:
+    """Which count an unfinished queue row belongs to. The Board's bucket wins
+    where it says more than the row; a row the chief set aside is never queued."""
+    status = queue_status(row)
+    if bucket == backlog_buckets.IN_PROGRESS:
+        return "in_progress"
+    if bucket == backlog_buckets.WAITING or status is QueueStatus.WAITING_ROBERTO:
+        return "waiting"
+    if bucket in (backlog_buckets.BLOCKED, backlog_buckets.UMBRELLA) or status is QueueStatus.PARKED:
+        return "parked"
+    if status in (QueueStatus.BUILDING, QueueStatus.GATE):
+        return "in_progress"
+    return "queued"
+
+
+def _group_queue(
+    rows: Iterable[Dict[str, Any]], places: Dict[backlog_buckets.Key, str],
+) -> Dict[str, List[Dict[str, Any]]]:
+    """The plan's unfinished rows in plan order, one per issue, by group."""
+    groups: Dict[str, List[Dict[str, Any]]] = {"queued": [], "in_progress": [], "waiting": [], "parked": []}
+    seen = set()
+    for row in rows:
+        key = backlog_buckets.issue_key(row.get("ref"), row.get("repo"))
+        if key is not None:
+            if key in seen:
+                continue
+            seen.add(key)
+        if str(row.get("status") or "").lower() in _DONE_STATUSES:
+            continue
+        groups[_queue_group(row, places.get(key) if key else None)].append(row)
+    return groups
+
+
+def _row_line(lead: str, row: Dict[str, Any]) -> str:
+    ref = str(row.get("ref") or "")
+    if ref.startswith("#"):
+        ref = f"{row.get('repo') or ''}{ref}"
+    line = f"{lead}: {ref} {row.get('title') or row.get('note') or ''}"
+    status = row.get("status") or ""
+    # The lead already says the two plain statuses.
+    if status and queue_status(row) not in (QueueStatus.QUEUED, QueueStatus.WAITING_ROBERTO):
+        line += f", {status}"
+    return clip(line, 160)
+
+
+def read_chief_plan(fetch: Fetch, page: Any = 1) -> Dict[str, Any]:
+    """The chief's plan as short lines: the queue's counts, its lanes, one
+    page of what is queued, what waits on the owner and its questions. A later
+    page holds only the counts and the queued rows."""
     plan = read(fetch, CHIEF_PLAN)
     state = plan.get("state")
     if state == "empty":
         return {"lines": [], "message": "The chief's plan is empty."}
     if state != "ok":
         return {"lines": [], "message": "The chief's plan cannot be read right now."}
-    lines: List[str] = []
-    for lane in plan.get("lanes") or []:
-        lines.append(clip(f"Lane: {lane.get('repo') or ''} {lane.get('item') or ''}, {lane.get('status') or 'no status'}", 160))
-    for row in (plan.get("queue") or [])[:_QUEUE_SPOKEN]:
-        ref = str(row.get("ref") or "")
-        if ref.startswith("#"):
-            ref = f"{row.get('repo') or ''}{ref}"
-        title = row.get("title") or row.get("note") or ""
-        status = row.get("status") or ""
-        lines.append(clip(f"Queued: {ref} {title}" + (f", {status}" if status else ""), 160))
-    for question in _open_questions(plan):
-        lines.append(f"Question for you: {question}")
-    return {"lines": lines}
+    places = _backlog_places(fetch)
+    groups = _group_queue(plan.get("queue") or [], places)
+    counts = {name: len(rows) for name, rows in groups.items()}
+    shown, info = paged(groups["queued"], page, None, None, "queued items")
+    first = info["page"] == 1
+    lines = [f"Chief's queue: {counts['queued']} queued, {counts['in_progress']} in progress, "
+             f"{counts['waiting']} waiting on you, {counts['parked']} parked."]
+    if first:
+        for lane in plan.get("lanes") or []:
+            lines.append(clip(
+                f"Lane: {lane.get('repo') or ''} {lane.get('item') or ''}, {lane.get('status') or 'no status'}", 160))
+    lines.extend(_row_line("Queued", row) for _number, row in shown)
+    more = counts["queued"] - (shown[-1][0] if shown else 0)
+    if more:
+        lines.append(f"And {more} more queued: ask for page {info['page'] + 1}.")
+    if first:
+        lines.extend(_row_line("Waiting on you", row) for row in groups["waiting"])
+        lines.extend(f"Question for you: {question}" for question in _open_questions(plan))
+    answer: Dict[str, Any] = {"lines": lines, "counts": counts, "page": info["page"], "pages": info["pages"]}
+    if not places:
+        answer["message"] = "The Backlog is not loaded, so these are counted by the plan's own status."
+    return answer

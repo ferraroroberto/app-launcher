@@ -379,10 +379,13 @@ def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, f
             call_log, vendor, "list_pending_prompts", _in_thread(sessions.list_pending_prompts, fetch, session),
             request={"session": session})
 
-    @server.tool(description="The chief's plan as short lines: its lanes, its queue and its questions.",
+    @server.tool(description=("The chief's plan as short lines: the queue's counts, its lanes, what is queued, "
+                              "what waits on the owner and its questions; page reads more of the queue."),
                  annotations=_READ)
-    async def read_chief_plan() -> Dict[str, Any]:
-        return await _logged_read(call_log, vendor, "read_chief_plan", _in_thread(sessions.read_chief_plan, fetch))
+    async def read_chief_plan(page: int = 1) -> Dict[str, Any]:
+        return await _logged_read(
+            call_log, vendor, "read_chief_plan", _in_thread(sessions.read_chief_plan, fetch, page),
+            request={"page": page})
 
 
 def _register_updates(server: MCPServer, call_log: CallLog, vendor: str, queue: NoticeQueue) -> None:

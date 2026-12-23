@@ -91,6 +91,7 @@ class FakeLauncher:
         self.host_available = True
         self.cards: List[Dict[str, Any]] = []
         self.owner_items: List[Dict[str, Any]] = []
+        self.backlog: List[Dict[str, Any]] = []
         self.chief_plan: Dict[str, Any] = {"state": "empty"}
         self.transcripts: Dict[str, Transcript] = {}
         self.unreadable: Dict[str, str] = {}
@@ -143,7 +144,8 @@ class FakeLauncher:
             return body
         if path == "/api/board":
             return {
-                "columns": {"claude_turn": [c for c in self.cards if c["status"] not in
+                "columns": {"backlog": [dict(c) for c in self.backlog],
+                            "claude_turn": [c for c in self.cards if c["status"] not in
                                             ("stalled", "awaiting-decision", "awaiting-input")],
                             "your_turn": [c for c in self.cards if c["status"] in
                                           ("stalled", "awaiting-decision", "awaiting-input")]},

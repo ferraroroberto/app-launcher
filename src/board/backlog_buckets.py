@@ -76,7 +76,7 @@ _AFTER_ISSUE = re.compile(r"^[A-Za-z0-9._-]+#\d+$")
 Key = Tuple[str, int]
 
 
-def _key(ref: Any, repo: Any = "") -> Optional[Key]:
+def issue_key(ref: Any, repo: Any = "") -> Optional[Key]:
     """``(repo, N)`` from a ``repo#N`` ref or a ``#N`` beside ``repo``."""
     match = _REF.match(str(ref or "").strip())
     if not match:
@@ -141,16 +141,16 @@ def _index(plan: Mapping[str, Any]) -> Tuple[Dict[Key, str], Dict[Key, Mapping[s
     """Lane status, queue row and question refs, each keyed by ``(repo, N)``."""
     lanes: Dict[Key, str] = {}
     for lane in plan.get("lanes") or []:
-        key = _key(lane.get("item"), lane.get("repo"))
+        key = issue_key(lane.get("item"), lane.get("repo"))
         if key is not None:
             lanes[key] = lane.get("status") or ""
     queue: Dict[Key, Mapping[str, str]] = {}
     for row in plan.get("queue") or []:
-        key = _key(row.get("ref"), row.get("repo"))
+        key = issue_key(row.get("ref"), row.get("repo"))
         if key is not None and key not in queue:
             queue[key] = row
     asked = {
-        key for key in (_key(w.get("ref"), w.get("repo")) for w in plan.get("waiting") or [])
+        key for key in (issue_key(w.get("ref"), w.get("repo")) for w in plan.get("waiting") or [])
         if key is not None
     }
     return lanes, queue, asked
@@ -255,10 +255,10 @@ def _unblocks(plan: Optional[Mapping[str, Any]]) -> Dict[Key, List[str]]:
         repo = str(row.get("repo") or "")
         ref = str(row.get("ref") or "")
         label = repo + ref if ref.startswith("#") else ref
-        if _key(ref, repo) is None:
+        if issue_key(ref, repo) is None:
             continue
         for token in re.split(r"[\s,]+", str(row.get("blocked_by") or "")):
-            blocker = _key(token, repo)
+            blocker = issue_key(token, repo)
             if blocker is not None and label not in held.setdefault(blocker, []):
                 held[blocker].append(label)
     return held
