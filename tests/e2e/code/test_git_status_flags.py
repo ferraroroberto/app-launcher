@@ -28,7 +28,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
-from tests.e2e.fixtures.waits import wait_until
+from tests.e2e.fixtures.waits import flush_requests, wait_until
 
 pytestmark = pytest.mark.smoke
 
@@ -85,14 +85,17 @@ def test_git_status_auto_annotates_tiles_without_tap(
     # first answer is an hour old and the footer must say so.
     answers = [{**canned, "age_seconds": 3600.0}]
     _fake_clock.install(authed_page)
-    authed_page.route(
-        "**/api/claude-code/git-status",
-        lambda route: route.fulfill(
+    calls: list[str] = []
+
+    def answer(route):
+        calls.append(route.request.url)
+        route.fulfill(
             status=200,
             content_type="application/json",
             body=json.dumps(answers[0]),
-        ),
-    )
+        )
+
+    authed_page.route("**/api/claude-code/git-status", answer)
     # Boot's panel fetches run concurrently (#1258): one that never answers
     # (the ports probe, held open for the whole test) must not hold back the
     # git flags, which used to wait behind every fetch ahead of them.
@@ -153,26 +156,12 @@ def test_git_status_auto_annotates_tiles_without_tap(
     _fake_clock.jump_interval(authed_page, 120_000, "refreshGitStatus")
     expect(summary).to_be_visible()
 
-
-def test_return_to_code_rereads_a_poll_old_answer(
-    authed_page: Page, base_url: str
-) -> None:
-    """A tab return reads at once rather than showing old flags until the
-    slow poll's next tick (#3309)."""
-    calls: list[str] = []
-
-    def answer(route):
-        calls.append(route.request.url)
-        route.fulfill(json={"projects": [], "age_seconds": 0.0})
-
-    _fake_clock.install(authed_page)
-    authed_page.route("**/api/claude-code/git-status", answer)
-    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
-    wait_until(authed_page, lambda: len(calls) == 1, "the boot git-status fetch")
-
-    authed_page.locator("#tabBoard").click()
+    # Off Code nothing reads; the return reads at once rather than showing
+    # poll-old flags until the next tick (#3309).
+    authed_page.locator("#tabApps").click()
+    seen = len(calls)
     _fake_clock.advance(authed_page, 121_000)
-    assert len(calls) == 1, "git status was read while Code was not on screen"
-
+    flush_requests(authed_page)
+    assert len(calls) == seen, "git status was read while Code was not on screen"
     authed_page.locator("#tabClaude").click()
-    wait_until(authed_page, lambda: len(calls) == 2, "the return's git-status fetch")
+    wait_until(authed_page, lambda: len(calls) > seen, "the return's git-status fetch")
