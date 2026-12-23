@@ -551,12 +551,13 @@ class TrayApp:
         process makes the start raise. Returns the pids stopped and started."""
         guard = self.respawn_guard
         previous = guard.pid
-        if guard.is_starting():
+        if previous is not None and self.manager.child_pid() == previous:
             # The guard spares a child inside its startup window; this one has had its time.
             stop_process_tree(previous)
             deadline = time.monotonic() + STOPPED_WAIT_S
+            # child_pid() polls the child: on POSIX an exited one reads as alive to the guard until then.
             # request-budget-exempt: a bounded wait (at most STOPPED_WAIT_S) inside one forced restart, never a background loop.
-            while guard.is_starting() and time.monotonic() < deadline:
+            while self.manager.child_pid() == previous and time.monotonic() < deadline:
                 time.sleep(0.1)
         self._sync_requirements()
         if guard.respawn(self._spawn_webapp) is RespawnOutcome.STARTING:
