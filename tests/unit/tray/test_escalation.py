@@ -66,10 +66,11 @@ class _Rig:
 
         def start(wait: bool = True):
             status = real_start(wait)
-            self.table.alive.add(self.manager.child_pid())
+            self.table.alive.add(self.manager.pids[-1])
             return status
 
         self.manager.start = start
+        self.manager.child_pid = lambda: next((p for p in self.manager.pids[-1:] if p in self.table.alive), None)
 
     def probe_until(self, minutes: float) -> None:
         while self.table.now < minutes * PROBE_S:
@@ -227,6 +228,30 @@ def test_the_forced_restart_stops_a_child_still_in_its_startup_window(monkeypatc
     with pytest.raises(RuntimeError, match="pid 102 survived its stop"):
         rig.app._force_restart_webapp()
     assert len(rig.manager.pids) == 2
+
+
+@pytest.mark.parametrize("age_s", [0.0, 600.0], ids=["inside the startup window", "past it"])
+def test_the_forced_restart_waits_for_a_delayed_exit_and_reaps_it(monkeypatch, tmp_path, age_s):
+    """POSIX: a signalled child exits later, and reads as alive until its parent polls it."""
+    rig = _Rig(monkeypatch, tmp_path, HEALTH_DOWN)
+    rig.app._spawn_webapp()
+    rig.app.respawn_guard.track(101)
+    rig.table.now = age_s
+    polls: List[int] = []
+    poll_child = rig.manager.child_pid
+
+    def child_pid():
+        if rig.table.stopped and 101 in rig.table.alive:
+            polls.append(1)
+            if len(polls) > 3:
+                rig.table.alive.discard(101)
+        return poll_child()
+
+    rig.manager.child_pid = child_pid
+    monkeypatch.setattr(tray, "stop_process_tree", rig.table.stopped.append)  # signalled, not yet gone
+    rig.app.respawn_guard._stop_tree = rig.table.stopped.append
+    assert rig.app._force_restart_webapp() == (101, 102)
+    assert rig.table.stopped == [101]
 
 
 _SILENT = "import socket, sys, time; s = socket.create_server(('127.0.0.1', int(sys.argv[1]))); time.sleep(60)"
