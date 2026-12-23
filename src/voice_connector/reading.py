@@ -7,6 +7,11 @@ since been replaced (another ``log_id``, or the route's own ``reset``) answers
 ``reset: true`` with the newest reply. Only assistant text is returned: tool
 calls, thinking and the owner's own prompts are left out.
 
+Asked for ``history``, :func:`read_output` answers the conversation as the Chat
+view shows it instead: the owner's prompts, the automatic ones and the
+session's replies, oldest first, never tool calls, thinking or sub-agents.
+Older messages are paged with a ``before`` cursor.
+
 For an agent whose history the transcript route cannot read, the text comes
 from the Board's exchange route instead, marked ``incomplete``.
 """
@@ -48,6 +53,15 @@ POLL_S = 1.0
 #: Turns on the newest page: the last reply is in the last few.
 _NEWEST_TURNS = 10
 _CURSOR_PREFIX = "v1"
+#: The ``before`` cursor's prefix: it points back, so it is not a ``v1`` one.
+_OLDER_PREFIX = "h1"
+#: Messages one history answer asks for when only ``before`` is given, and the
+#: most it ever gives.
+HISTORY_DEFAULT = 10
+HISTORY_MAX = 50
+#: A page the route cut short on a long run of tool output is followed by the
+#: next older one, at most this many times in one call.
+_HISTORY_PAGES = 5
 #: How long a wait that answered while the session still worked is picked up
 #: by the next one: the assistant calls again within seconds, and an older
 #: point would replay a turn the owner already heard.
@@ -62,15 +76,15 @@ _WORKING = "_working"
 INCOMPLETE = "This session's history cannot be read directly, so this text may be incomplete."
 
 
-def make_cursor(log_id: Any, offset: Any) -> Optional[str]:
+def make_cursor(log_id: Any, offset: Any, prefix: str = _CURSOR_PREFIX) -> Optional[str]:
     if not log_id or isinstance(offset, bool) or not isinstance(offset, int):
         return None
-    return f"{_CURSOR_PREFIX}.{log_id}.{offset}"
+    return f"{prefix}.{log_id}.{offset}"
 
 
-def parse_cursor(cursor: str) -> Tuple[str, int]:
+def parse_cursor(cursor: str, prefix: str = _CURSOR_PREFIX) -> Tuple[str, int]:
     parts = str(cursor or "").strip().split(".")
-    if len(parts) != 3 or parts[0] != _CURSOR_PREFIX or not parts[1] or not parts[2].isdigit():
+    if len(parts) != 3 or parts[0] != prefix or not parts[1] or not parts[2].isdigit():
         raise VoiceToolError("That cursor is not one this connector gave; read again without one.")
     return parts[1], int(parts[2])
 
@@ -171,9 +185,89 @@ def _since(fetch: Fetch, s: Session, cursor: str) -> Dict[str, Any]:
     return _answer(s, text, next_cursor or cursor, truncated)
 
 
-def read_output(fetch: Fetch, session: str, cursor: Optional[str] = None) -> Dict[str, Any]:
-    """Assistant text newer than ``cursor``; with no cursor, the last reply."""
+def _message(entry: Any) -> Optional[Dict[str, Any]]:
+    """One transcript entry as a history message, or ``None`` for one the Chat
+    view does not show as a message (a tool call, thinking, a sub-agent...)."""
+    if not isinstance(entry, dict) or entry.get("sidechain") or entry.get("kind") not in ("user", "assistant"):
+        return None
+    text = str(entry.get("text") or "").strip() or ("(image)" if entry.get("images") else "")
+    if not text:
+        return None
+    if entry["kind"] == "assistant":
+        message: Dict[str, Any] = {"from": "session", "text": text}
+    elif entry.get("auto"):
+        message = {"from": "automatic", "origin": str(entry["auto"]), "text": text}
+    else:
+        message = {"from": "owner", "text": text}
+    if entry.get("truncated") or len(text) > TEXT_CAP:
+        message.update(text=text[:TEXT_CAP], truncated=True)
+    return message
+
+
+def _history(fetch: Fetch, s: Session, wanted: int, before: Optional[str]) -> Dict[str, Any]:
+    """Up to ``wanted`` messages ending at ``before`` (the newest ones without
+    it), together no longer than :data:`TEXT_CAP`."""
+    log_id, offset = parse_cursor(before, _OLDER_PREFIX) if before else (None, None)
+    taken: List[Dict[str, Any]] = []  # newest first
+    used, oldest, cursor, older = 0, None, None, None
+    for _ in range(_HISTORY_PAGES):
+        params: Dict[str, Any] = {"limit": wanted - len(taken)}
+        if offset is not None:
+            params["before"] = offset
+        page = _transcript(fetch, s, params)
+        if page is None:
+            answer = _fallback(fetch, s)
+            answer["message"] = "Earlier messages cannot be read for this session; this is only its newest reply."
+            return answer
+        if log_id and page.get("log_id") != log_id:
+            answer = _history(fetch, s, wanted, None)
+            answer["reset"] = True
+            return answer
+        log_id = page.get("log_id")
+        if offset is None:
+            cursor = make_cursor(log_id, page.get("size"))
+        full = False
+        for entry in reversed(list(page.get("entries") or [])):
+            message = _message(entry)
+            if message is None:
+                continue
+            if len(taken) >= wanted or (taken and used + len(message["text"]) > TEXT_CAP):
+                full = True
+                break
+            taken.append(message)
+            used += len(message["text"])
+            oldest = entry.get("offset")
+        older = oldest if full else page.get("next_cursor")
+        if full or older is None or len(taken) >= wanted:
+            break
+        offset = older
+    answer = {
+        "session": s.short, "name": s.name, "messages": taken[::-1],
+        "truncated": any(m.get("truncated") for m in taken),
+        "cursor": cursor, "older": make_cursor(log_id, older, _OLDER_PREFIX),
+    }
+    if not taken:
+        answer["message"] = ("No messages here; read older ones with before."
+                             if answer["older"] else "There are no messages to read.")
+    return answer
+
+
+def read_output(
+    fetch: Fetch,
+    session: str,
+    cursor: Optional[str] = None,
+    history: Optional[int] = None,
+    before: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Assistant text newer than ``cursor``; with no cursor, the last reply.
+    With ``history`` or ``before``, the conversation's messages instead."""
+    paging = history is not None or bool(before)
+    if paging and cursor:
+        raise VoiceToolError("Give a cursor for what is new, or history for earlier messages, not both.")
     s = find(fetch, session)
+    if paging:
+        wanted = HISTORY_DEFAULT if history is None else max(1, min(int(history), HISTORY_MAX))
+        return _history(fetch, s, wanted, before)
     return _since(fetch, s, cursor) if cursor else _newest(fetch, s)
 
 

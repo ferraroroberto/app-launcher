@@ -114,6 +114,108 @@ def test_an_unreadable_history_falls_back_to_the_exchange(launcher):
     assert answer["message"] == reading.INCOMPLETE and answer["cursor"] is None
 
 
+def _mixed(launcher):
+    """A transcript with every kind of entry the history must sort out."""
+    t = launcher.transcripts[LANE_SID] = Transcript()
+    t.add("user", "Build it")
+    t.add("thinking", "hmm")
+    t.add("tool_call", "Bash ls")
+    t.add("tool_result", "a.py")
+    t.add("assistant", "Built")
+    t.add("system", "<task-notification>", label="task-notification")
+    t.add("user", "chief-inbox: pending", auto="doorbell")
+    t.add("assistant", "sub-agent note", sidechain=True)
+    t.add("user", "sub-agent prompt", sidechain=True)
+    t.add("assistant", "Read the inbox")
+    return t
+
+
+def test_history_gives_both_sides_in_order_without_tools(launcher):
+    t = _mixed(launcher)
+    answer = reading.read_output(launcher.get, "Lane", history=20)
+    assert answer["messages"] == [
+        {"from": "owner", "text": "Build it"},
+        {"from": "session", "text": "Built"},
+        {"from": "automatic", "origin": "doorbell", "text": "chief-inbox: pending"},
+        {"from": "session", "text": "Read the inbox"},
+    ]
+    assert answer["older"] is None and answer["truncated"] is False
+    assert answer["cursor"] == f"v1.{t.log_id}.{t.size}"
+
+
+def test_without_history_the_answer_and_its_read_are_unchanged(launcher):
+    t = _mixed(launcher)
+    answer = reading.read_output(launcher.get, "Lane")
+    assert answer == {"session": LANE_SID[:8], "name": "Lane", "text": "Read the inbox", "truncated": False,
+                      "cursor": f"v1.{t.log_id}.{t.size}"}
+    assert launcher.calls[-1][1] == {"limit": 10}
+
+
+def test_older_messages_are_paged_to_the_start(launcher):
+    _mixed(launcher)
+    first = reading.read_output(launcher.get, "Lane", history=3)
+    assert [m["text"] for m in first["messages"]] == ["Built", "chief-inbox: pending", "Read the inbox"]
+    rest = reading.read_output(launcher.get, "Lane", before=first["older"])
+    assert [m["text"] for m in rest["messages"]] == ["Build it"]
+    assert rest["older"] is None and rest["cursor"] is None
+
+
+def test_history_stays_under_the_text_cap_and_resumes(launcher):
+    t = launcher.transcripts[LANE_SID] = Transcript()
+    for letter in "abc":
+        t.add("assistant", letter * 1800)
+    t.add("user", "d" * 9000)
+    seen, before = [], None
+    while True:
+        answer = reading.read_output(launcher.get, "Lane", history=50, before=before)
+        assert sum(len(m["text"]) for m in answer["messages"]) <= reading.TEXT_CAP
+        seen = [m["text"][0] for m in answer["messages"]] + seen
+        before = answer["older"]
+        if before is None:
+            break
+    assert seen == ["a", "b", "c", "d"]
+
+
+def test_history_follows_a_page_the_route_cut_short(launcher):
+    t = _mixed(launcher)
+
+    def short(path, params=None):
+        body = launcher.get(path, params)
+        if path.endswith("/transcript"):
+            end = int((params or {}).get("before", t.size))
+            one = [e for e in t.entries if e["offset"] < end][-1]
+            body.update(entries=[dict(one)], next_cursor=one["offset"] or None)
+        return body
+
+    answer = reading.read_output(short, "Lane", history=2)
+    assert [m["text"] for m in answer["messages"]] == ["chief-inbox: pending", "Read the inbox"]
+    assert answer["older"] is not None
+
+
+def test_history_of_a_replaced_transcript_answers_reset(launcher):
+    older = reading.read_output(launcher.get, "Lane", history=1)["older"]
+    fresh = launcher.transcripts[LANE_SID] = Transcript(log_id="log0000000000002")
+    fresh.add("assistant", "A new conversation")
+    answer = reading.read_output(launcher.get, "Lane", before=older)
+    assert answer["reset"] is True and [m["text"] for m in answer["messages"]] == ["A new conversation"]
+
+
+def test_history_refuses_a_cursor_too(launcher):
+    cursor = reading.read_output(launcher.get, "Lane")["cursor"]
+    with pytest.raises(VoiceToolError, match="not both"):
+        reading.read_output(launcher.get, "Lane", cursor, history=5)
+    with pytest.raises(VoiceToolError, match="cursor"):
+        reading.read_output(launcher.get, "Lane", before=cursor)
+
+
+def test_history_of_an_unreadable_session_says_so(launcher):
+    launcher.unreadable[LANE_SID] = "unsupported_agent"
+    launcher.exchanges[LANE_SID] = {"available": True, "assistant": {"text": "From the screen"}}
+    answer = reading.read_output(launcher.get, "Lane", history=5)
+    assert answer["text"] == "From the screen" and answer["incomplete"] is True
+    assert "Earlier messages cannot be read" in answer["message"]
+
+
 class _Clock:
     """A fake clock that a fake sleep moves forward."""
 

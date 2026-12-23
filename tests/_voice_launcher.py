@@ -68,10 +68,15 @@ class Transcript:
         self.size += len(text.encode("utf-8")) + 100
         return offset
 
-    def page(self, limit: int) -> Dict[str, Any]:
+    def page(self, limit: int, before: Optional[int] = None) -> Dict[str, Any]:
+        """The route's backwards page: the last ``limit`` conversation turns
+        before ``before``, and the offset the next older page reads before."""
+        kept = [dict(e) for e in self.entries if before is None or e["offset"] < before]
+        turns = [i for i, e in enumerate(kept) if e["kind"] in ("user", "assistant") and not e.get("sidechain")]
+        start = turns[-limit] if len(turns) > limit else 0
         return {"available": True, "source": "native", "reason": None, "log_id": self.log_id,
-                "entries": [dict(e) for e in self.entries], "next_cursor": None, "tail": self.size,
-                "size": self.size, "activity": self.activity}
+                "entries": kept[start:], "next_cursor": kept[start]["offset"] if start else None,
+                "tail": self.size, "size": self.size, "activity": self.activity}
 
     def tail(self, after: int) -> Dict[str, Any]:
         if after > self.size:
@@ -166,7 +171,8 @@ class FakeLauncher:
                 t = self.transcripts.setdefault(sid, Transcript())
                 if "after" in params:
                     return t.tail(int(params["after"]))
-                return t.page(int(params.get("limit", 40)))
+                before = params.get("before")
+                return t.page(int(params.get("limit", 40)), None if before is None else int(before))
             if what == "exchange":
                 return self.exchanges.get(sid, {"available": False, "reason": "no_transcript"})
             if what == "plan-picker":
