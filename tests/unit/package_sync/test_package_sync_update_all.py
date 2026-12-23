@@ -21,7 +21,15 @@ from src.package_sync.run import run_all
 from src.package_sync.superseded import close_superseded
 from src.progress.run_tracker import RunProgress
 from tests._git_helper import GIT_HEAVY, git
-from tests._package_sync_repos import PIN, PKG, gate_line, isolate_git, make_repo, make_source, row_of
+from tests._package_sync_repos import (
+    PIN,
+    PKG,
+    gate_line,
+    isolate_git,
+    make_repo,
+    make_source,
+    row_of,
+)
 
 pytestmark = GIT_HEAVY
 VERSIONS = ["1.0.0", "1.0.1", "1.1.0", "2.0.0"]
