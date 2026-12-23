@@ -178,6 +178,7 @@ def test_chief_plan_questions_read_the_additive_fields_field_by_field(tmp_path: 
     assert second == {
         "text": "Which days?", "ref": "", "repo": "", "detail": "", "recommendation": "",
         "id": "", "question": "7", "options": [], "multi": False, "ref_url": "", "asked_at": "",
+        "unreadable": ["id", "options", "multi"],
     }
     assert third["id"] == "" and third["multi"] is True
     assert third["ref_url"] == "https://github.com/octo/life-os/issues/12"

@@ -136,11 +136,12 @@ def test_pending_prompts_read_each_kind(launcher):
     answer = sessions.list_pending_prompts(launcher.get)
     assert answer["prompts"] == [
         {"session": LANE_SID[:8], "name": "Build the login page", "kind": "plan",
-         "text": "Add a login form", "options": ["Yes, auto-accept", "No, keep planning"]},
-        {"session": TWIN_SID[:8], "name": "Payments", "kind": "question", "text": "An answer: Which bank?"},
+         "text": "Add a login form", "detail": "Add a login form", "options": ["Yes, auto-accept", "No, keep planning"]},
+        {"session": TWIN_SID[:8], "name": "Payments", "kind": "question", "text": "An answer: Which bank?",
+         "questions": "unknown"},
     ]
-    assert answer["chief_questions"] == ["Ship it tonight?"]
-    assert answer["owner_checks"] == ["site#4: Try the form (needs your phone)"]
+    assert [q["summary"] for q in answer["chief_questions"]] == ["Ship it tonight?"]
+    assert [c["summary"] for c in answer["owner_checks"]] == ["site#4: Try the form (needs your phone)"]
 
 
 def test_pending_prompts_for_one_session_and_empty(launcher):
@@ -174,7 +175,8 @@ def test_chief_plan_lines(launcher):
     launcher.chief_plan = {"state": "empty"}
     assert sessions.read_chief_plan(launcher.get) == {"lines": [], "message": "The chief's plan is empty."}
     launcher.chief_plan = {"state": "unreadable"}
-    assert "cannot be read" in sessions.read_chief_plan(launcher.get)["message"]
+    unread = sessions.read_chief_plan(launcher.get)
+    assert "cannot be read" in unread["message"] and unread["questions"] == "unknown"
 
 
 def _queue_row(number: int, status: str = "queued") -> dict:

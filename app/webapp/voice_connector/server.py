@@ -377,7 +377,10 @@ def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, f
         return await _logged_read(call_log, vendor, "wait_for_reply", body,
                                   request={"session": session, "timeout_s": timeout_s})
 
-    @server.tool(description="What is waiting on the owner: session questions, plan and permission prompts, chief questions, owner checks.",
+    @server.tool(description=("What is waiting on the owner, in full: session questions, plan and permission prompts, "
+                              "chief questions and owner checks with their detail, options and recommendation: speak "
+                              "each item's summary first; null means that field was not written, unknown that it "
+                              "could not be read."),
                  annotations=_READ)
     async def list_pending_prompts(session: Optional[str] = None) -> Dict[str, Any]:
         return await _logged_read(

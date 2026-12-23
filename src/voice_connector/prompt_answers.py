@@ -33,15 +33,11 @@ from src.voice_connector.answers import (
 )
 from src.voice_connector.guards import refusal
 from src.voice_connector.launcher import Fetch, LauncherError, Post
-from src.voice_connector.sessions import Session
+from src.voice_connector.sessions import QUESTION_TURNS, Session
+from src.voice_connector.waiting_items import pending_question, question_answered
 
 SESSIONS = "/api/claude-code/sessions"
 
-#: The question tools whose calls the answer route takes (Claude, Antigravity, Copilot).
-QUESTION_TOOLS = ("AskUserQuestion", "ask_question", "ask_user")
-# Enough turns back to find a question the session is still waiting on: it is
-# the newest thing the agent wrote.
-_TRANSCRIPT_TURNS = 10
 #: How much of a permission prompt's command is spoken; the screen has all of it.
 PERMISSION_TEXT_CAP = 240
 
@@ -102,19 +98,10 @@ def _label(option: Any) -> str:
     return str((option.get("label") if isinstance(option, dict) else option) or "")
 
 
-def _outcome(entries: List[Dict[str, Any]], call: Dict[str, Any]) -> bool:
-    """Whether the call has had its answer: a paired result, or a separate
-    ``tool_result`` naming it (the Chat pane's rule)."""
-    if call.get("result") is not None:
-        return True
-    return any(e.get("kind") == "tool_result" and e.get("tool_use_id") == call.get("call_id") for e in entries)
-
-
 def _questions(fetch: Fetch, target: Session) -> tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
     """``(entries, pending)``: the transcript's newest entries and the
-    question call waiting for its answer, or ``None``. Pending means the
-    newest thing the agent wrote is that call, with no result yet."""
-    body = read(fetch, f"{SESSIONS}/{target.session_id}/transcript", {"limit": _TRANSCRIPT_TURNS})
+    question call waiting for its answer, or ``None``."""
+    body = read(fetch, f"{SESSIONS}/{target.session_id}/transcript", {"limit": QUESTION_TURNS})
     if not body.get("available"):
         reason = body.get("reason")
         if reason == "session_not_found":
@@ -123,13 +110,7 @@ def _questions(fetch: Fetch, target: Session) -> tuple[List[Dict[str, Any]], Opt
             raise VoiceToolError(SESSIONS_UNREADABLE)
         raise VoiceToolError(f"The launcher cannot read {target.name}'s questions, so nothing was sent.")
     entries = [e for e in body.get("entries") or [] if isinstance(e, dict)]
-    for e in reversed(entries):
-        if e.get("sidechain") or e.get("kind") in ("system", "tool_result"):
-            continue
-        is_question = (e.get("kind") == "tool_call" and e.get("name") in QUESTION_TOOLS
-                       and isinstance(e.get("questions"), list) and e["questions"] and e.get("call_id"))
-        return entries, (e if is_question and not _outcome(entries, e) else None)
-    return entries, None
+    return entries, pending_question(entries)
 
 
 def _question_answer(question: Dict[str, Any], choice: Any, text: str) -> tuple[Dict[str, Any], str]:
@@ -176,7 +157,7 @@ def question_send(fetch: Fetch, post: Post, args: Dict[str, Any]) -> Dict[str, A
     entries, call = _questions(fetch, target)
     if call is None or call.get("call_id") != args["tool_use_id"]:
         asked = next((e for e in entries if e.get("call_id") == args["tool_use_id"]), None)
-        raise _answered(target.name) if asked is not None and _outcome(entries, asked) else _changed(target.name)
+        raise _answered(target.name) if asked is not None and question_answered(entries, asked) else _changed(target.name)
     try:
         write(post, f"{SESSIONS}/{target.session_id}/answer",
               {"tool_use_id": args["tool_use_id"], "answers": args["answers"]})
