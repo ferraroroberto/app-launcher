@@ -10,6 +10,7 @@ reaches GitHub or a PTY. The owner-check route itself is pinned in
 from __future__ import annotations
 
 import asyncio
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -60,6 +61,43 @@ def test_finished_jobs_leave_the_file_after_a_day_and_unfinished_ones_stay():
 def test_a_corrupt_file_reads_as_no_jobs():
     answer_jobs.ANSWER_JOBS_FILE.write_text("{not json", encoding="utf-8")
     assert answer_jobs.snapshot() == []
+
+
+def test_a_write_waits_for_a_read_that_has_the_file_open(monkeypatch):
+    """Windows refuses to replace an open file, so a read and a write never overlap (#3391)."""
+    answer_jobs.accept([_job("key-ffff-1")])
+    real_read = answer_jobs.read_json_or
+    reading, release, written = threading.Event(), threading.Event(), threading.Event()
+    failed: list = []
+
+    def held_open(path, *args, **kwargs):
+        if threading.current_thread() is not reader:
+            return real_read(path, *args, **kwargs)
+        with path.open("rb"):
+            reading.set()
+            release.wait(10)
+            return real_read(path, *args, **kwargs)
+
+    def write():
+        try:
+            answer_jobs.update("key-ffff-1", answer_jobs.DONE)
+        except OSError as exc:
+            failed.append(exc)
+        written.set()
+
+    monkeypatch.setattr(answer_jobs, "read_json_or", held_open)
+    reader = threading.Thread(target=answer_jobs.snapshot)
+    writer = threading.Thread(target=write)
+    reader.start()
+    assert reading.wait(10)
+    writer.start()
+    # An unguarded write ends (refused) while the read still holds the file.
+    written.wait(0.5)
+    release.set()
+    reader.join(10)
+    writer.join(10)
+    assert failed == []
+    assert answer_jobs.get("key-ffff-1")["state"] == "done"
 
 
 @pytest.fixture
