@@ -17,7 +17,7 @@
 import { els, state } from '../state.js';
 import { sessionTitle } from '../sessions/sessions.js';
 import { isChiefSession } from '../shared/session-kinds.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { renderModelChip } from './model-chip.js';
 
 // The PC mirror window's OS title: the human session title first (so it shows

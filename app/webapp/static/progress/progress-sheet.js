@@ -18,8 +18,8 @@
 import { AuthRequiredError, jsonApi, logPollFailure, toast } from '../api.js';
 import { staleMessage, setAsyncState } from '../widgets/async-state.js';
 import { brandIconEl, el } from '../widgets/dom-utils.js';
-import { icon } from '../_vendored/icons/icons.js';
-import { startPoll } from '../_vendored/poll/poll.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
+import { startPoll } from '../_vendored/data/poll/poll.js';
 import { chip } from '../widgets/glance.js';
 import { drawChart } from './progress-charts.js';
 import {

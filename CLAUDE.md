@@ -26,7 +26,7 @@ Phone-first launcher hub for the rest of the home stack. Five tabs: **Coding**, 
   - `[usage_track_ratchet]`: `docs/ratchets/web/usage-track-ratchet.md`. A feature counted on success calls `usage.track('<id>')` from `static/shell/usage.js`.
   - `[ux_surface_ratchet]`: `docs/ratchets/web/ux-surface-ratchet.md`. A row menu's call site stamps `.dataset.surface` on what `attach(...)` returns.
   - `[design_lint_ratchet]`: `docs/ratchets/web/design-lint-ratchet.md`.
-  - `[request_budget_ratchet]`: `docs/ratchets/web/request-budget-ratchet.md`. Local: page polls run on `app/webapp/static/_vendored/poll/`.
+  - `[request_budget_ratchet]`: `docs/ratchets/web/request-budget-ratchet.md`. Local: page polls run on `app/webapp/static/_vendored/data/poll/`.
   - `[windows_only_ratchet]`: `docs/ratchets/testing/windows-only-ratchet.md`.
   - `[probe_fake_ratchet]`: `docs/ratchets/testing/probe-fake-ratchet.md`. A new probe module joins `probes` with its fakes in `tests/unit/probes/`; a `MAC_NIGHTLY: unverified` gate line is reported as such.
   - `[port_host_ratchet]`: `docs/ratchets/machine/port-host-ratchet.md`. A hub client asks `src.clients.hub_url.endpoint(cfg)`, which honours the Settings switch.

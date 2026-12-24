@@ -11,8 +11,8 @@ import { apiFailToast, jsonApi, toast } from '../api.js';
 import { fetchJobs, runJobNow } from './jobs.js';
 import { fetchAgenda } from './jobs-agenda.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
-import { icon } from '../_vendored/icons/icons.js';
-import { setSwitch, switchEl } from '../_vendored/switch/switch.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
+import { setSwitch, switchEl } from '../_vendored/controls/switch/switch.js';
 
 // --------------------------------------------------- chain checklist (dialog)
 //

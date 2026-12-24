@@ -10,7 +10,7 @@
 import { els } from '../state.js';
 import { apiRaw } from '../api.js';
 import { el, saveFile } from '../widgets/dom-utils.js';
-import { runBusy } from '../_vendored/button/busy.js';
+import { runBusy } from '../_vendored/controls/button/busy.js';
 import { ensureTerminalToken, terminalJsonApi } from '../shell/webauthn.js';
 import { loadLaneTrail } from './lane-trail.js';
 

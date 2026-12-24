@@ -9,7 +9,7 @@
  */
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
-import { setSwitch } from '../_vendored/switch/switch.js';
+import { setSwitch } from '../_vendored/controls/switch/switch.js';
 
 function lidOf(body) {
   return (body && body.lid_keep_awake) || null;

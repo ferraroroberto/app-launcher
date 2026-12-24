@@ -65,7 +65,7 @@ globalThis.fetch = function (url, init) {
 const { TOKEN_KEY } = await import('../../app/webapp/static/state.js');
 store.set(TOKEN_KEY, 'invented-bearer');
 const { wireUsageLog, USAGE_ENDPOINT } = await import('../../app/webapp/static/shell/usage.js');
-const { initUsageLog } = await import('../../app/webapp/static/_vendored/usage-log/usage-log.js');
+const { initUsageLog } = await import('../../app/webapp/static/_vendored/data/usage-log/usage-log.js');
 
 function control(track, text) {
   const el = {

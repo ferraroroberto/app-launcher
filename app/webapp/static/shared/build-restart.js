@@ -15,9 +15,9 @@
  * the session-host).
  */
 
-import { bindAutoUpdate } from '../_vendored/auto-update/auto-update.js';
-import { initRestartSheet } from '../_vendored/page-foot/restart-sheet.js';
-import { initStartupUpdate } from '../_vendored/page-foot/startup-update.js';
+import { bindAutoUpdate } from '../_vendored/shell/auto-update/auto-update.js';
+import { initRestartSheet } from '../_vendored/shell/page-foot/restart-sheet.js';
+import { initStartupUpdate } from '../_vendored/shell/page-foot/startup-update.js';
 import { AuthRequiredError, apiRaw, jsonApi } from '../api.js';
 import { ensureTerminalToken } from '../shell/webauthn.js';
 

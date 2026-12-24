@@ -17,8 +17,8 @@ import { apiFailToast, toast } from '../api.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { sessionTitle } from '../sessions/sessions.js';
-import { icon } from '../_vendored/icons/icons.js';
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { plural } from '../shared/format.js';
 
 // A file row's ⋮: its menu opens below the button, lifted over the panel

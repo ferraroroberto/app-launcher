@@ -15,9 +15,9 @@ import { actionRow } from '../widgets/action-rows.js';
 import { chip } from '../widgets/glance.js';
 import { setAsyncState } from '../widgets/async-state.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
-import { icon } from '../_vendored/icons/icons.js';
-import { startPoll } from '../_vendored/poll/poll.js';
-import { openRestartSheet } from '../_vendored/page-foot/restart-sheet.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
+import { startPoll } from '../_vendored/data/poll/poll.js';
+import { openRestartSheet } from '../_vendored/shell/page-foot/restart-sheet.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 
 const LIST_PATH = '/api/package-sync';

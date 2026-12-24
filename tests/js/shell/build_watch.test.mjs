@@ -6,7 +6,7 @@ import '../_browser_stubs.mjs';
 import assert from 'node:assert/strict';
 
 const { verdict, shouldCheck, CHECK_THROTTLE_MS, CHECK_INTERVAL_MS } =
-  await import('../../../app/webapp/static/_vendored/build-watch/build-watch.js');
+  await import('../../../app/webapp/static/_vendored/shell/build-watch/build-watch.js');
 
 assert.equal(CHECK_THROTTLE_MS, 60000);
 assert.equal(CHECK_INTERVAL_MS, 300000);

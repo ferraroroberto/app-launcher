@@ -26,7 +26,7 @@ import { els } from '../state.js';
 import { apiFailToast, jsonApi, sessionRoute, toast } from '../api.js';
 import { agoText } from '../shared/format.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { askOption } from './ask-option.js';
 import { el } from '../widgets/dom-utils.js';
 

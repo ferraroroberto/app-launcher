@@ -106,7 +106,7 @@ def test_page_polls_are_not_hand_rolled_on_set_timeout() -> None:
     offenders = [
         rel for rel, code in _static_js(False) if rel not in _TIMER_POLL_OK and _TIMER_POLL_RE.search(code)
     ]
-    assert not offenders, f"a hand-rolled poll loop; use _vendored/poll startPoll: {offenders}"
+    assert not offenders, f"a hand-rolled poll loop; use _vendored/data/poll startPoll: {offenders}"
 
 
 def test_watched_run_progress_has_one_tracker() -> None:

@@ -11,7 +11,7 @@
 
 import { actionRow } from '../../widgets/action-rows.js';
 import { chip } from '../../widgets/glance.js';
-import { icon } from '../../_vendored/icons/icons.js';
+import { icon } from '../../_vendored/shell/icons/icons.js';
 import { copyText } from '../../apps/apps-listeners.js';
 import { confirmAndRestart } from '../../shared/session-restart.js';
 import { fetchBoard } from '../board.js';

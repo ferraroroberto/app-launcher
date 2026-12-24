@@ -18,7 +18,7 @@ import { apiFailToast, sessionRoute, toast } from '../api.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { bindLongPressHint } from '../widgets/long-press-hint.js';
 import { modelChoices, modelPickRow, modelValueForLabel } from '../shared/model-choices.js';
-import { startPoll } from '../_vendored/poll/poll.js';
+import { startPoll } from '../_vendored/data/poll/poll.js';
 
 // Agents with an in-session /model the server can drive, and what the switch
 // does there, shown on the sheet (each agent's own wording, probed live).

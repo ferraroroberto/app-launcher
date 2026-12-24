@@ -22,7 +22,7 @@ _PAD = "padding-top: calc(env(safe-area-inset-top, 0px) + var(--standalone-head-
 
 def _nav_offset_px() -> str:
     """The pixels the nav puts between the safe area and the tabs' first card."""
-    nav = (STATIC / "_vendored" / "nav" / "nav-tabs.css").read_text(encoding="utf-8")
+    nav = (STATIC / "_vendored" / "shell" / "nav" / "nav-tabs.css").read_text(encoding="utf-8")
     found = re.findall(
         r"\.tabs ~ \.app \{ padding-top: calc\(env\(safe-area-inset-top, 0px\) \+ (\d+)px\); \}", nav
     )
@@ -68,7 +68,7 @@ def test_app_container_has_no_competing_standalone_offset() -> None:
 
 def test_the_nav_loads_before_the_app_styles() -> None:
     index = (STATIC / "index.html").read_text(encoding="utf-8")
-    assert index.index("_vendored/nav/nav-tabs.css") < index.index("styles/base.css")
+    assert index.index("_vendored/shell/nav/nav-tabs.css") < index.index("styles/base.css")
 
 
 def test_every_tab_lives_inside_the_one_app_container() -> None:

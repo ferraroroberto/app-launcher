@@ -14,7 +14,7 @@
 
 import { els } from '../state.js';
 import { apiFailToast, toast, writeClipboard, writeClipboardRich } from '../api.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { renderMarkdown } from './markdown.js';
 import { renderMermaidIn } from '../shared/mermaid-render.js';
 

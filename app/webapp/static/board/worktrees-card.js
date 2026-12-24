@@ -16,7 +16,7 @@ import { openChanges } from '../changes/changes-overlay.js';
 import { chip } from '../widgets/glance.js';
 import { el } from '../widgets/dom-utils.js';
 import { plural, shortDate } from '../shared/format.js';
-import { startPoll } from '../_vendored/poll/poll.js';
+import { startPoll } from '../_vendored/data/poll/poll.js';
 
 const POLL_MS = 15 * 1000;
 // A removal ends in seconds; this keeps its "Removing…" current while one runs.

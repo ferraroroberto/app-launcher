@@ -34,7 +34,7 @@ import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/bac
 import { hasLinks, openLinks } from '../links/links-sheet.js';
 import { canHandToChief, canReleaseFromChief, handToChief, releaseFromChief } from '../chief-lane/chief-lane.js';
 import { openSnapshot } from '../snapshot/snapshot-sheet.js';
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { createLatestPill } from '../composer/latest-pill.js';
 import { refreshTerminalTitle, setTerminalTitleText } from './terminal-mirror.js';
 import {

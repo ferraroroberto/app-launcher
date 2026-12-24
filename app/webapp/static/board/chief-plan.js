@@ -5,7 +5,7 @@
  */
 
 import { els, state } from '../state.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { chip } from '../widgets/glance.js';
 import { actionRow } from '../widgets/action-rows.js';
 import { openChiefAnswers, openOwnerAnswers, syncChiefAnswers } from './board-answers.js';

@@ -20,7 +20,7 @@
  * opens.
  */
 
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 // Long names for the one-letter status badges (VS Code's vocabulary).
 export const STATUS_NAME = {

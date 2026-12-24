@@ -44,8 +44,8 @@ import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { attentionChip, chip, sessionRowBody, sessionStatusParts } from '../widgets/glance.js';
 import { renderUsage } from '../widgets/usage-meter.js';
 import { confirmAndRestart } from '../shared/session-restart.js';
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { hasTranscriptReader } from '../chat/session-transcript.js';
 import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
 import { hasLinks, openLinks } from '../links/links-sheet.js';
@@ -56,7 +56,7 @@ import { syncFailed } from '../life-os/title-sync.js';
 // verb here loads it first rather than pulling the Board into the boot graph.
 import { loadView } from '../shared/lazy-views.js';
 import { openSettingsAt } from '../tabs.js';
-import { singleFlight } from '../_vendored/poll/poll.js';
+import { singleFlight } from '../_vendored/data/poll/poll.js';
 
 // Kept as a named re-export (apps.js, jobs.js, jobs-row.js, and this
 // module's own row render all import it) over the shared formatter in

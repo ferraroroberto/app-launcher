@@ -18,7 +18,7 @@ storage-bound and runs under plain Node, which is how
 */
 
 import { escapeHtml } from './dom-utils.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 // Escape-first, then apply a small, safe subset (headings, bold, italic,
 // inline code, fenced code, links, bulleted and numbered lists, GFM tables,

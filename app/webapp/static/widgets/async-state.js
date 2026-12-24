@@ -18,7 +18,7 @@
  * (setNextUpState) predates it and moves onto it with its own step.
  */
 
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 const GLYPH = { loading: 'hourglass', empty: 'inbox', error: 'triangle-alert' };
 

@@ -46,7 +46,7 @@ import { renderRunRow } from './run-row.js';
 import { formatBytes } from '../shared/format.js';
 import { RunStatus, isActive } from './run-status.js';
 import { renderRunSentFiles } from './run-sent-files.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 let searchTimer = null;
 let liveSocket = null;

@@ -17,7 +17,7 @@ import { actionRow, ACTION_ROW_MENU } from '../../widgets/action-rows.js';
 import { confirmDialog, promptDialog } from '../../widgets/confirm-dialog.js';
 import { el } from '../../widgets/dom-utils.js';
 import { openTextPreview } from '../../widgets/lightbox.js';
-import { createRowMenu } from '../../_vendored/row-menu/row-menu.js';
+import { createRowMenu } from '../../_vendored/controls/row-menu/row-menu.js';
 import { terminalJsonApi } from '../../shell/webauthn.js';
 import { agoFromSeconds } from '../../shared/format.js';
 

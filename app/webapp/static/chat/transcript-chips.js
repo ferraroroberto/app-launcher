@@ -1,6 +1,6 @@
 /* File chips in a transcript reply. */
 
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { fileKey } from './edited-card.js';
 import { baseName } from './transcript-text.js';
 

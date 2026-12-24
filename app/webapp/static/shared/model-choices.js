@@ -4,7 +4,7 @@
  * cannot drift apart.
  */
 
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 // The legacy Haiku has no catalog row (Settings never offers it), but a resume
 // and an in-session switch both run on it.
