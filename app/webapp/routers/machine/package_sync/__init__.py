@@ -191,7 +191,7 @@ async def package_sync_restart(project_id: str, request: Request, package: str =
 
 
 def _file_fix(cfg: WebappConfig, result: Dict[str, Any]) -> Dict[str, Any]:
-    repo, title = str(result["name"]), failure.issue_title(result)
+    repo, title = str(result["name"]), failure.fix_title(result)
     url = github_client.open_issue_titled(cfg.github_owner, repo, title)
     existed = url is not None
     if url is None:

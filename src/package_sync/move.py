@@ -330,7 +330,7 @@ def _run_gate(row: PinnedRepo, gate: Tuple[List[str], Dict[str, str], str], bran
         return False
     if code != 0:
         res.stage = failing_stage(out)
-        res.checks = failure.failing_checks(out, row.path) or ([failure.clean(res.stage, row.path)] if res.stage else [])
+        res.checks = failure.failing_checks(out, row.path) or ([failure.redact(res.stage, row.path)] if res.stage else [])
         res.outcome = FAILED
         res.reason = f"{gate_name} failed" + (f" at: {res.stage}" if res.stage else f" (exit {code})") + \
             f"; branch {branch} is kept"
@@ -394,7 +394,7 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
         error = _install(row, spec, ctx)
         if error:
             res.outcome, res.reason = FAILED, f"the install failed: {error}; branch {branch} is kept"
-            res.checks = [failure.clean(f"install failed: {error}", row.path)]
+            res.checks = [failure.redact(f"install failed: {error}", row.path)]
             return res
         if not _run_gate(row, (argv, gate_env, gate_name), branch, res, ctx):
             return res

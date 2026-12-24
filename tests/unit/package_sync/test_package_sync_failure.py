@@ -54,7 +54,7 @@ def test_output_with_nothing_readable_yields_nothing_and_a_long_one_is_counted()
     assert failure.failing_checks("Traceback (most recent call last):\n  boom\n") == []
     many = "".join(f"FAILED tests/t.py::t{i}\n" for i in range(failure.MAX_CHECKS + 5))
     assert failure.failing_checks(many)[-1] == "and 5 more"
-    assert failure.clean("lint FAIL in C:\\Users\\someone\\x.py") == "lint FAIL in <path>"
+    assert failure.redact("lint FAIL in C:\\Users\\someone\\x.py") == "lint FAIL in <path>"
 
 
 def test_the_prompt_stands_alone_and_says_when_the_detail_is_unknown():
@@ -64,4 +64,4 @@ def test_the_prompt_stands_alone_and_says_when_the_detail_is_unknown():
     for words in ("sample-app", "fleet-helpers 1.0.1 to 1.1.0", result["branch"], "failure detail unknown",
                   "Never pass it by growing"):
         assert words in prompt
-    assert failure.issue_title(result) == "fix: gate fails moving fleet-helpers 1.0.1 to 1.1.0"
+    assert failure.fix_title(result) == "fix: gate fails moving fleet-helpers 1.0.1 to 1.1.0"

@@ -32,7 +32,7 @@ _MEMBER = re.compile(r"^ {6}- \S.*")
 _ABSOLUTE = re.compile(r"(?:\b[A-Za-z]:[\\/]|/(?:Users|home)/)[^\s'\"`:;,)\]]*")
 
 
-def clean(line: str, root: Optional[Path] = None) -> str:
+def redact(line: str, root: Optional[Path] = None) -> str:
     """``line`` with the repo's own folder made relative, any other local path removed, and bounded."""
     if root is not None:
         for form in (str(root), str(root).replace("\\", "/")):
@@ -82,13 +82,13 @@ def failing_checks(output: str, root: Optional[Path] = None) -> List[str]:
         if re.search(r"(?m)^\[PASS\] ", block):
             continue
         found.extend(_block_checks(block, root))
-    lines = list(dict.fromkeys(c for c in (clean(f, root) for f in found) if c))
+    lines = list(dict.fromkeys(c for c in (redact(f, root) for f in found) if c))
     if len(lines) > MAX_CHECKS:
         lines = lines[:MAX_CHECKS] + [f"and {len(lines) - MAX_CHECKS} more"]
     return lines
 
 
-def issue_title(result: Mapping[str, Any]) -> str:
+def fix_title(result: Mapping[str, Any]) -> str:
     """One title per repo's bump, which is what a second filing is matched on."""
     return f"fix: gate fails moving {result['package']} {result['from']} to {result['to']}"
 
