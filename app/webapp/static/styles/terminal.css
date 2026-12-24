@@ -202,7 +202,7 @@ body.terminal-open {
   align-items: center;
   justify-content: center;
   padding: 24px;
-  background: rgba(0, 0, 0, 0.55);
+  background: var(--dialog-scrim);
 }
 .summary-card {
   width: min(560px, 100%);

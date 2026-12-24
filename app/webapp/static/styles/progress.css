@@ -165,7 +165,7 @@
   touch-action: pan-y;
 }
 .progress-chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.pg-axis text { fill: var(--muted); font-size: 11px; font-family: inherit; }
+.pg-axis text { fill: var(--muted); font-size: var(--font-caption); font-family: inherit; }
 .pg-grid line { stroke: var(--line-muted); stroke-width: 1; }
 .pg-grid line.pg-zero { stroke: var(--line); }
 .pg-guide { stroke: var(--muted); stroke-width: 1; }

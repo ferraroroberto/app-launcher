@@ -75,6 +75,10 @@
   /* A sent HTML document's canvas: white in both themes, as a browser shows
      a page that sets no background of its own. */
   --doc-canvas: #ffffff;
+  /* Over any page, in both themes: the image viewer and the dimmed layer behind a dialog. */
+  --lightbox-bg: rgba(0, 0, 0, 0.92);
+  --lightbox-fg: #ffffff;
+  --dialog-scrim: rgba(0, 0, 0, 0.55);
   /* elevation — cards lean on surface + hairline; popovers/toasts share one
      shadow token, the floating bottom bar its own (--tabbar-shadow, the only
      real shadow). */
