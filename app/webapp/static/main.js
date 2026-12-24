@@ -7,7 +7,7 @@
 
 import { els, state, BOARD_POLL_MS, GIT_STATUS_POLL_MS, JOBS_POLL_MS, LISTENERS_POLL_MS, RUNNING_APPS_POLL_MS, SESSIONS_POLL_MS, SYSTEM_LOAD_POLL_MS, TUNNEL_POLL_MS, WEBAUTHN_POLL_MS } from './state.js';
 import { AuthRequiredError, apiFailToast, authHeaders, consumeUrlParam, jsonApi, setSignInHandler, toast, writeToken } from './api.js';
-import { setTab, wireTabs } from './tabs.js';
+import { flowPageAsked, openFlowPage, setTab, wireTabs } from './tabs.js';
 import { wireUsageLog } from './shell/usage.js';
 import { initPerfTiming } from './shell/perf-timing.js';
 import { initBuildWatch } from './_vendored/shell/build-watch/build-watch.js';
@@ -309,6 +309,8 @@ async function boot() {
   if (screenWindow === null) screenWindow = consumeUrlParam('screen') !== null;
   consumePushMarker();
   const { mirrorSid, sharedSessionSid } = consumeSessionParams();
+  // /?page=coding lands on the Coding page, unless a session link names a session.
+  if (!screenWindow && !mirrorSid && !sharedSessionSid && flowPageAsked()) openFlowPage();
   const early = screenWindow ? null : startListReads();
 
   if (!(await fetchConfigForBoot())) return;

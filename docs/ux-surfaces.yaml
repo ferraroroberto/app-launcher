@@ -393,11 +393,35 @@ surfaces:
     holds:
       - Usage details
       - History
+      - Coding page
     links:
       - to: code.usage-sheet
         via: Usage details
       - to: code.history-sheet
         via: History
+      - to: code.flow-page
+        via: Coding page
+
+  - id: code.flow-page
+    area: code
+    title: Coding page
+    root: data-surface
+    reach:
+      - Usage menu › Coding page
+      - the address /?page=coding
+    holds:
+      - Flow, Rhythm, Output and Issues views over one range (30 days, 90 days, 6 months, Custom) and one grouping (Day, Week, Month)
+      - Flow, with issues filed, lanes started and PRs merged, the median time of each step, the queue order (oldest or newest first) and gate runs
+      - Rhythm, with a weekday by hour grid for merged, started or filed, the busiest hour, quiet gaps, repos active at once and the share of the busiest repos, each over time
+      - Output, with every figure of the History sheet
+      - Issues, each with when it was opened, its lane started and how it closed, the time between, and filters for outcome and repo
+      - the state and age of each data source, and a Refresh button that reads GitHub and the lane files
+    does:
+      - an issue title and a PR number open on GitHub
+      - the back arrow returns to Code, and any tab leaves the page
+    states:
+      - a full page that is no tab, so the nav stays with nothing selected
+      - a source that could not be read is named on top of the page and its figures read unknown, never zero
 
   - id: code.usage-sheet
     area: code

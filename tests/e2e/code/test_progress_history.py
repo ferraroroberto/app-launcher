@@ -147,7 +147,7 @@ def test_kebab_menu_keeps_usage_details_and_history_rereads_the_cache_by_bucket_
     # The kebab opens the menu and does not open the Usage sheet under it.
     page.locator("#codingUsageKebab").click()
     menu = open_row_menu(page)
-    expect(menu.get_by_role("menuitem")).to_have_text(["Usage details", "History"])
+    expect(menu.get_by_role("menuitem")).to_have_text(["Usage details", "History", "Coding page"])
     surface(page, "code.usage-menu")
     expect(page.locator("#usageSheet")).not_to_be_visible()
 

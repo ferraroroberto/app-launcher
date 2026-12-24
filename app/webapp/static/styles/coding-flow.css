@@ -1,0 +1,114 @@
+/* The Coding page (coding-flow/page.js). Its tiles, chart cards, table and
+   sources are the History sheet's (progress.css); this file holds the page's
+   own frame, the busy-hours grid, the lists and the issue timeline. */
+
+.flow-page:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+/* The grid gap is the one space between cards. */
+.flow-page .card { margin: 0; }
+.flow-page a { color: var(--accent-text); }
+.flow-page .card-title + .progress-chart { margin-top: 8px; }
+.flow-page .home-title { margin: 0; }
+.flow-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+.flow-controls .segmented-item { min-width: var(--hit-min); padding: 0 12px; }
+.flow-note { margin: 0; font-size: var(--font-body-sm); color: var(--muted); }
+.flow-note:empty { display: none; }
+.flow-problem {
+  padding: 10px 14px;
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--attention) 16%, transparent);
+  color: var(--attention-text);
+  font-size: var(--font-body-sm);
+}
+.flow-problem[hidden] { display: none; }
+.flow-view:not([hidden]), #flowOutput {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+.flow-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+}
+.flow-verdict { margin: 4px 0 8px; font-size: var(--font-body-sm); color: var(--fg); }
+@media (min-width: 640px) {
+  .flow-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 700px) {
+  .flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flow-span { grid-column: 1 / -1; }
+}
+
+/* A legend mark carries its line's dash as well as its colour. */
+.flow-swatch { display: inline-block; width: 20px; height: 0; border-top: 2px solid var(--swatch); }
+.flow-swatch[data-mark="dashed"] { border-top-style: dashed; }
+.flow-swatch[data-mark="bar"] { width: 14px; height: 10px; border: 0; border-radius: 2px; background: var(--swatch); }
+#flowGatesLegend > span:last-child .flow-swatch {
+  background: repeating-linear-gradient(45deg, var(--danger) 0 2px, color-mix(in srgb, var(--danger) 35%, transparent) 2px 5px);
+}
+
+/* Busy hours: seven days down, 24 hours across. */
+.flow-heat {
+  display: grid;
+  grid-template-columns: 34px repeat(24, minmax(0, 1fr));
+  gap: 2px;
+  touch-action: pan-y;
+}
+.flow-heat-day { font-size: var(--font-caption); line-height: 22px; color: var(--muted); }
+.flow-heat-hour { grid-column: span 6; font-size: var(--font-caption); color: var(--muted); }
+.flow-heat > i { height: 22px; border-radius: 3px; background: var(--neutral-soft); }
+.flow-heat > i[data-level="1"] { background: color-mix(in srgb, var(--accent) 24%, transparent); }
+.flow-heat > i[data-level="2"] { background: color-mix(in srgb, var(--accent) 42%, transparent); }
+.flow-heat > i[data-level="3"] { background: color-mix(in srgb, var(--accent) 60%, transparent); }
+.flow-heat > i[data-level="4"] { background: color-mix(in srgb, var(--accent) 80%, transparent); }
+.flow-heat > i[data-level="5"] { background: var(--accent); }
+
+.flow-list { margin: 0; padding: 0; list-style: none; }
+.flow-list > li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 4px 10px;
+  padding: 10px 0;
+  border-top: 1px solid var(--line-muted);
+  font-size: var(--font-body-sm);
+}
+.flow-list > li:first-child { border-top: 0; }
+.flow-list-main { overflow-wrap: anywhere; }
+.flow-list-side { font-weight: 600; font-variant-numeric: tabular-nums; }
+.flow-share { grid-column: 1 / -1; height: 6px; border-radius: var(--radius-pill); background: var(--neutral-soft); overflow: hidden; }
+.flow-share > i { display: block; height: 100%; background: var(--accent); }
+
+/* One issue: its title and outcome, then its steps with the time between. */
+.flow-issues { padding: 0 14px; }
+.flow-issues[hidden] { display: none; }
+.flow-list > .flow-issue { grid-template-columns: minmax(0, 1fr); padding: 12px 0; }
+.flow-issue-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.flow-issue-head .chip { flex: none; }
+.flow-issue-title { min-width: 0; font-size: var(--font-body); font-weight: 600; overflow-wrap: anywhere; }
+.flow-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-body-sm);
+}
+.flow-steps > li { display: flex; flex-wrap: wrap; gap: 0 6px; }
+.flow-step-at { color: var(--muted); }
+
+/* Wide: charts, a weekday grid and a table are two-dimensional, so the page
+   spans the room right of the rail, up to a width a line stays readable at. */
+@media (min-width: 1100px) and (pointer: fine) {
+  .app:has(> #paneFlow:not([hidden])) { max-width: 1400px; }
+  .flow-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+}

@@ -47,7 +47,7 @@ def test_the_default_config_names_the_launchers_own_databases(tmp_path, data_dir
             saved.write_text(document, encoding="utf-8")
         rows = load_webapp_config(saved).data_structure
         assert [database.path.name for database in parse_databases(rows)] == [
-            "_index.sqlite", "usage.sqlite3", "perf.sqlite3",
+            "_index.sqlite", "usage.sqlite3", "perf.sqlite3", "coding-flow.sqlite3",
         ]
 
 

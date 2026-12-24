@@ -1,4 +1,4 @@
-/* The History sheet's charts: inline SVG, no library.
+/* The History sheet's and the Coding page's charts: inline SVG, no library.
  *
  * One function draws a chart into its host from a list of buckets. Bars and
  * lines share the axes; a stacked chart piles its series per bucket. A value
@@ -63,7 +63,17 @@ function valueRange(points, spec) {
       if (v < lo) lo = v;
     });
   });
-  return { hi: niceMax(hi), lo: lo < 0 ? -niceMax(-lo) : 0 };
+  return { hi: spec.max || niceMax(hi), lo: lo < 0 ? -niceMax(-lo) : 0 };
+}
+
+// How the chart words a value, a tick and a tooltip title: counts over date
+// buckets unless the spec says otherwise.
+function wording(spec) {
+  return {
+    value: spec.format || fmtN,
+    tick: spec.tick || function (p) { return bucketLabel(p.k, spec.bucket); },
+    title: spec.title || function (p) { return bucketTitle(p.k, spec.bucket); },
+  };
 }
 
 function drawAxes(svg, geometry, points, spec, range) {
@@ -76,14 +86,14 @@ function drawAxes(svg, geometry, points, spec, range) {
   ticks.forEach(function (v) {
     svgEl('line', { x1: padL, x2: W - padR, y1: y(v), y2: y(v), class: v === 0 ? 'pg-zero' : '' }, grid);
     const label = svgEl('text', { x: padL - 6, y: y(v) + 4, 'text-anchor': 'end' }, axis);
-    label.textContent = fmtN(Math.abs(v));
+    label.textContent = wording(spec).value(Math.abs(v));
   });
   const budget = W < PHONE_WIDTH ? 4 : 8;
   const step = Math.max(1, Math.ceil(points.length / budget));
   points.forEach(function (p, i) {
     if (i % step !== 0) return;
     const label = svgEl('text', { x: i === 0 ? padL : x(i), y: padT + geometry.ih + padB - 6, 'text-anchor': i === 0 ? 'start' : 'middle' }, axis);
-    label.textContent = bucketLabel(p.k, spec.bucket);
+    label.textContent = wording(spec).tick(p);
   });
 }
 
@@ -150,10 +160,10 @@ function tooltipRows(point, spec) {
     : spec.series;
   const rows = listed.map(function (s) {
     const v = s.get(point);
-    return [s.name, v == null ? 'unknown' : fmtN(Math.abs(v))];
+    return [s.name, v == null ? spec.missing || 'unknown' : wording(spec).value(Math.abs(v))];
   });
   if (spec.stacked && listed.length > 1) {
-    rows.push(['Total', fmtN(listed.reduce(function (sum, s) { return sum + (s.get(point) || 0); }, 0)), true]);
+    rows.push(['Total', wording(spec).value(listed.reduce(function (sum, s) { return sum + (s.get(point) || 0); }, 0)), true]);
   }
   if (!rows.length) rows.push(['', 'nothing measured']);
   return rows;
@@ -175,7 +185,7 @@ function wireTooltip(host, svg, geometry, points, spec) {
     guide.setAttribute('opacity', 0.5);
     tip.replaceChildren();
     const head = document.createElement('b');
-    head.textContent = bucketTitle(point.k, spec.bucket);
+    head.textContent = wording(spec).title(point);
     tip.appendChild(head);
     tooltipRows(point, spec).forEach(function (r) {
       const row = document.createElement('div');
@@ -205,7 +215,9 @@ function wireTooltip(host, svg, geometry, points, spec) {
  * Draw `points` (one per bucket, from progress-model.js) into `host`.
  *
  * spec: { label, bucket, stacked?, series: [{ name, kind: 'bar'|'line',
- *   fill | color, dash?, point?, get(point) -> number|null }] }
+ *   fill | color, dash?, point?, get(point) -> number|null }],
+ *   max?, format?(n), tick?(point), title?(point), missing? }. `missing` is the
+ *   tooltip's word for a null, where nothing happened rather than went unread.
  */
 export function drawChart(host, points, spec) {
   host.replaceChildren();
@@ -230,4 +242,43 @@ export function drawChart(host, points, spec) {
   drawBars(svg, geometry, points, spec);
   drawLines(svg, geometry, points, spec);
   wireTooltip(host, svg, geometry, points, spec);
+}
+
+/**
+ * Draws charts and redraws each when its host changes size.
+ *
+ * paint(host, problem, draw) shows the sentence `problem` in place of a chart
+ * that has nothing to draw, else runs draw(host). dispose() forgets them all.
+ */
+export function chartPainter() {
+  const charts = new Map();
+  let observer = null;
+  return {
+    draw: drawChart,
+    paint: function (host, problem, draw) {
+      const paint = function () {
+        if (!problem) { draw(host); return; }
+        const note = document.createElement('p');
+        note.className = 'progress-chart-empty';
+        note.textContent = problem;
+        host.replaceChildren(note);
+      };
+      charts.set(host, paint);
+      if (!observer) {
+        observer = new ResizeObserver(function (entries) {
+          entries.forEach(function (entry) {
+            const redo = charts.get(entry.target);
+            if (redo) redo();
+          });
+        });
+      }
+      observer.observe(host);
+      paint();
+    },
+    dispose: function () {
+      charts.clear();
+      if (observer) observer.disconnect();
+      observer = null;
+    },
+  };
 }

@@ -44,6 +44,17 @@ const VIEWS = {
     },
     open: function (view) { return view.jobs.fetchJobs(); },
   },
+  // The Coding page: no tab, but tabs.js announces it like one.
+  flow: {
+    pane: 'paneFlow',
+    load: function () {
+      return import('../coding-flow/page.js').then(function (page) {
+        page.wireFlowPage();
+        return { page: page };
+      });
+    },
+    open: function (view) { return view.page.openFlowPage(); },
+  },
 };
 
 const pending = {};

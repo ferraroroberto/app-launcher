@@ -1,0 +1,177 @@
+    <!-- The Coding page: how work moves from filed to merged. A full page that is
+         no tab: the Usage card's menu or /?page=coding opens it (tabs.js), and any
+         tab leaves it. coding-flow/page.js draws it from GET /api/coding-flow and,
+         in Output, the History sheet's own figures from GET /api/progress. -->
+    <section id="paneFlow" class="pane flow-page" data-surface="code.flow-page" aria-labelledby="flowTitle" hidden>
+      <div class="card home-head page-head">
+        <button data-track="flow.back" type="button" id="flowBack" class="icon-button hit-target" title="Back to Code" aria-label="Back to Code">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg>
+        </button>
+        <h2 id="flowTitle" class="home-title">Coding</h2>
+        <span id="flowStatus" class="status" role="status" aria-live="polite"></span>
+        <button data-track="cpu-load" type="button" class="cpu-reading hit-target" data-level="unknown"
+                title="CPU load" aria-label="CPU load unknown. Show details">–</button>
+        <button type="button" class="icon-button home-toggle hit-target theme-toggle-btn" data-track="theme-toggle"
+                title="Toggle theme" aria-label="Toggle dark mode">
+          <svg class="theme-toggle-icon theme-icon-moon hit-target" aria-hidden="true" focusable="false"><use href="#i-moon"></use></svg>
+          <svg class="theme-toggle-icon theme-icon-sun hit-target" aria-hidden="true" focusable="false"><use href="#i-sun"></use></svg>
+        </button>
+        <button type="button" class="icon-button home-toggle hit-target settings-open-btn" data-track="settings-open"
+                title="Settings" aria-label="Settings">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-settings"></use></svg>
+        </button>
+      </div>
+
+      <div class="flow-controls">
+        <div class="segmented" role="group" aria-label="Show">
+          <button data-track="flow.view-flow" type="button" class="segmented-item" data-view="flow" aria-pressed="true">Flow</button>
+          <button data-track="flow.view-rhythm" type="button" class="segmented-item" data-view="rhythm" aria-pressed="false">Rhythm</button>
+          <button data-track="flow.view-output" type="button" class="segmented-item" data-view="output" aria-pressed="false">Output</button>
+          <button data-track="flow.view-issues" type="button" class="segmented-item" data-view="issues" aria-pressed="false">Issues</button>
+        </div>
+        <div class="segmented" role="group" aria-label="Range">
+          <button data-track="flow.range-30" type="button" class="segmented-item" data-range="30" aria-pressed="true">30d</button>
+          <button data-track="flow.range-90" type="button" class="segmented-item" data-range="90" aria-pressed="false">90d</button>
+          <button data-track="flow.range-180" type="button" class="segmented-item" data-range="180" aria-pressed="false">6m</button>
+          <button data-track="flow.range-custom" type="button" class="segmented-item" data-range="custom" aria-pressed="false">Custom</button>
+        </div>
+        <div class="segmented" role="group" aria-label="Group by">
+          <button data-track="flow.bucket-day" type="button" class="segmented-item" data-bucket="day" aria-pressed="true">Day</button>
+          <button data-track="flow.bucket-week" type="button" class="segmented-item" data-bucket="week" aria-pressed="false">Week</button>
+          <button data-track="flow.bucket-month" type="button" class="segmented-item" data-bucket="month" aria-pressed="false">Month</button>
+        </div>
+        <button data-track="flow.refresh" type="button" id="flowRefresh" class="button-surface hit-target">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg> Refresh
+        </button>
+        <div id="flowCustom" class="progress-custom" hidden>
+          <label>From <input id="flowFrom" type="date" aria-label="From day"></label>
+          <label>To <input id="flowTo" type="date" aria-label="To day"></label>
+        </div>
+      </div>
+      <p id="flowRange" class="flow-note"></p>
+      <div id="flowProblem" class="flow-problem" role="status" hidden></div>
+      <div id="flowState" class="progress-state" role="status" aria-live="polite" hidden></div>
+
+      <div id="flowViewFlow" class="flow-view" data-flow-view="flow" hidden>
+        <div id="flowTiles" class="progress-tiles flow-tiles"></div>
+        <div class="flow-grid">
+          <section class="card progress-chart-card" aria-labelledby="flowCountsTitle">
+            <h3 id="flowCountsTitle" class="card-title">Filed, started, merged</h3>
+            <div id="flowCountsLegend" class="progress-legend"></div>
+            <div id="flowCountsChart" class="progress-chart"></div>
+          </section>
+          <section class="card progress-chart-card" aria-labelledby="flowPaceTitle">
+            <h3 id="flowPaceTitle" class="card-title">Time per step</h3>
+            <div id="flowPaceLegend" class="progress-legend"></div>
+            <div id="flowPaceChart" class="progress-chart"></div>
+            <p class="flow-note">Median. Waiting is filed to lane start; working is lane start to closed.</p>
+          </section>
+          <section class="card progress-chart-card" aria-labelledby="flowOrderTitle">
+            <h3 id="flowOrderTitle" class="card-title">Queue order</h3>
+            <p id="flowOrderVerdict" class="flow-verdict"></p>
+            <div id="flowOrderChart" class="progress-chart"></div>
+            <p class="flow-note">Each started issue's place by age among the open issues of its repo at that moment.</p>
+          </section>
+          <section class="card progress-chart-card" aria-labelledby="flowOrderTrendTitle">
+            <h3 id="flowOrderTrendTitle" class="card-title">Queue order over time</h3>
+            <p class="flow-verdict">0% takes the oldest, 100% the newest</p>
+            <div id="flowOrderTrend" class="progress-chart"></div>
+          </section>
+          <section class="card progress-chart-card flow-span" aria-labelledby="flowGatesTitle">
+            <h3 id="flowGatesTitle" class="card-title">Gate runs</h3>
+            <p id="flowGatesVerdict" class="flow-verdict"></p>
+            <div id="flowGatesLegend" class="progress-legend"></div>
+            <div id="flowGatesChart" class="progress-chart"></div>
+          </section>
+        </div>
+      </div>
+
+      <div id="flowViewRhythm" class="flow-view" data-flow-view="rhythm" hidden>
+        <div class="flow-grid">
+          <section class="card progress-chart-card flow-span" aria-labelledby="flowHeatTitle">
+            <div class="card-head">
+              <h3 id="flowHeatTitle" class="card-title">Busy hours</h3>
+              <div class="segmented flow-kinds" role="group" aria-label="Event">
+                <button data-track="flow.kind-merged" type="button" class="segmented-item" data-kind="merged" aria-pressed="true">Merged</button>
+                <button data-track="flow.kind-started" type="button" class="segmented-item" data-kind="started" aria-pressed="false">Started</button>
+                <button data-track="flow.kind-filed" type="button" class="segmented-item" data-kind="filed" aria-pressed="false">Filed</button>
+              </div>
+            </div>
+            <p id="flowHeatVerdict" class="flow-verdict"></p>
+            <div id="flowHeat" class="flow-heat" role="img"></div>
+            <p id="flowHeatCell" class="flow-note" aria-live="polite"></p>
+          </section>
+          <section class="card progress-chart-card" aria-labelledby="flowHoursTitle">
+            <h3 id="flowHoursTitle" class="card-title">By hour of the day</h3>
+            <div id="flowHoursLegend" class="progress-legend"></div>
+            <div id="flowHoursChart" class="progress-chart"></div>
+          </section>
+          <section class="card progress-chart-card" aria-labelledby="flowPeakTitle">
+            <h3 id="flowPeakTitle" class="card-title">Busiest hour over time</h3>
+            <div id="flowPeakLegend" class="progress-legend"></div>
+            <div id="flowPeakChart" class="progress-chart"></div>
+          </section>
+          <section class="card progress-chart-card" aria-labelledby="flowGapsTitle">
+            <h3 id="flowGapsTitle" class="card-title">Quiet gaps</h3>
+            <p id="flowGapsVerdict" class="flow-verdict"></p>
+            <ul id="flowGapsList" class="flow-list"></ul>
+          </section>
+          <section class="card progress-chart-card" aria-labelledby="flowGapsTrendTitle">
+            <h3 id="flowGapsTrendTitle" class="card-title">Longest gap over time</h3>
+            <div id="flowGapsChart" class="progress-chart"></div>
+          </section>
+          <section class="card progress-chart-card" aria-labelledby="flowParallelTitle">
+            <h3 id="flowParallelTitle" class="card-title">Repos active at once</h3>
+            <p id="flowParallelVerdict" class="flow-verdict"></p>
+            <div id="flowParallelChart" class="progress-chart"></div>
+            <p class="flow-note">Hours with a running lane, by how many repos had one.</p>
+          </section>
+          <section class="card progress-chart-card" aria-labelledby="flowParallelTrendTitle">
+            <h3 id="flowParallelTrendTitle" class="card-title">Repos at once over time</h3>
+            <div id="flowParallelLegend" class="progress-legend"></div>
+            <div id="flowParallelTrend" class="progress-chart"></div>
+          </section>
+          <section class="card progress-chart-card" aria-labelledby="flowFocusTitle">
+            <h3 id="flowFocusTitle" class="card-title">Focus by repo</h3>
+            <p id="flowFocusVerdict" class="flow-verdict"></p>
+            <ul id="flowFocusList" class="flow-list"></ul>
+          </section>
+          <section class="card progress-chart-card" aria-labelledby="flowFocusTrendTitle">
+            <h3 id="flowFocusTrendTitle" class="card-title">Focus over time</h3>
+            <div id="flowFocusLegend" class="progress-legend"></div>
+            <div id="flowFocusChart" class="progress-chart"></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- page.js mounts its own copy of the History sheet's figures here. -->
+      <div id="flowViewOutput" class="flow-view" data-flow-view="output" hidden>
+        <p id="flowOutputAge" class="flow-note"></p>
+        <div id="flowOutputState" class="progress-state" role="status" aria-live="polite" hidden></div>
+        <div id="flowOutput"></div>
+      </div>
+
+      <div id="flowViewIssues" class="flow-view" data-flow-view="issues" hidden>
+        <div class="flow-controls">
+          <select data-track="flow.issue-outcome" id="flowOutcome" class="select-native" aria-label="Outcome">
+            <option value="">All outcomes</option>
+            <option value="merged">Merged</option>
+            <option value="closed">Closed, no PR</option>
+            <option value="not_planned">Not planned</option>
+            <option value="duplicate">Duplicate</option>
+            <option value="open">Open</option>
+          </select>
+          <select data-track="flow.issue-repo" id="flowRepo" class="select-native" aria-label="Repo"><option value="">All repos</option></select>
+        </div>
+        <p id="flowIssuesNote" class="flow-note"></p>
+        <div id="flowIssuesState" class="progress-state" role="status" aria-live="polite" hidden></div>
+        <ul id="flowIssues" class="card flow-list flow-issues"></ul>
+        <button data-track="flow.issues-more" type="button" id="flowMore" class="button-surface hit-target" hidden>Show more</button>
+      </div>
+
+      <section class="card progress-sources-card" aria-labelledby="flowSourcesTitle">
+        <h3 id="flowSourcesTitle" class="card-title">Data sources</h3>
+        <ul id="flowSources" class="progress-sources"></ul>
+      </section>
+    </section>
+

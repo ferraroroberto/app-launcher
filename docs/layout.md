@@ -20,6 +20,7 @@ app-launcher/
 │       ├── worktree_sweep.py  # when the worktree sweep runs: lane end, issue closed, webapp start, a viewed Board
 │       ├── web_push_watch.py  # the Board events pushed to subscribed phones while nobody has the app open
 │       ├── session_delivery.py # a send into a booting session: the launch path's readiness waits, then the turn confirmed, a dropped submit repeated once bare
+│       ├── coding_flow_tick.py # the Coding page's hourly read of GitHub and the lane files into its event store
 │       ├── tunnel_expiry.py   # the app tunnels' auto-off timer and the tunnel log's retention (src/tunnels/)
 │       ├── supervisor.py      # the lifespan loop that probes each moving part of a session and flags it (src/supervisor/)
 │       ├── session_host/      # loopback PTY host on :8446 — owns every claude ConPTY; a second HTTP
@@ -35,7 +36,8 @@ app-launcher/
 │           ├── chief-lane/    # the session ⋮ menus' Hand to chief / Release from chief and the issue question
 │           ├── background-tasks/ # the session ⋮ menus' Background tasks sheet: running and finished tasks, an output tail
 │           ├── health/        # the header's health light (launcher-light.js), the sheet its tap opens (launcher-sheet.js) and the PC load sheet's alerts with their Clear (pc-alerts.js)
-│           ├── progress/      # the Usage card's ⋮ menu and its History sheet: the reading of /api/progress (no DOM), the SVG charts, the sheet
+│           ├── progress/      # the Usage card's ⋮ menu and its History sheet: the reading of /api/progress (no DOM), the SVG charts, the figures the Coding page shares (progress-figures.js), the sheet
+│           ├── coding-flow/   # the Coding page (/?page=coding): the reading of /api/coding-flow (no DOM), its cards, the page
 │           ├── changes/       # Show changes and Changed files: the overlay, a diff, a file's view and its token colours
 │           ├── chat/          # the session overlay's Chat pane: session-transcript.js, the entry renderer and its parts, the decision and resume cards
 │           ├── jobs/          # Jobs tab modules beside jobs.js: a job row, a Recent runs row, the agenda, the job dialog
@@ -132,7 +134,8 @@ app-launcher/
 │   ├── progress/               # fleet progress: totals.py caches daily GitHub totals per repo (lines, PRs merged, issues opened/closed)
 │   │                           #   in webapp/progress-totals.json; snapshot() reads it with no GitHub call, refresh() is explicit;
 │   │                           #   run_tracker.py is the in-memory progress of a watched run (Sync all and the refresh);
-│   │                           #   history.py/tokens.py/buckets.py answer GET /api/progress (the totals + the hub's token history, bucketed)
+│   │                           #   history.py/tokens.py/buckets.py answer GET /api/progress (the totals + the hub's token history, bucketed);
+│   │                           #   flow/ is the Coding page's per-issue store and maths (lane files read-only, hourly refresh), GET /api/coding-flow
 │   ├── usage/                  # usage meter: providers.py, auto_switch.py (the Grok fallback for Sonnet lanes),
 │   │                           #   origin.py / origin_log.py / origin_report.py (who a usage-log event came from),
 │   │                           #   quota.py, antigravity_quota.py (`agy usage` limits), export.py (Send to task-os),

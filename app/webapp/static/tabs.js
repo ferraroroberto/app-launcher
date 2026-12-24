@@ -60,12 +60,48 @@ export function openSettings() {
   refreshRemoteVoiceNote();
 }
 
+// The Coding page is a full page that is no tab: the nav stays, with nothing
+// selected, and any tab leaves it. Its address is /?page=coding, kept in the
+// bar while it is up so a reload or a shared link lands on it.
+const FLOW_PARAM = 'coding';
+
+export function flowPageAsked() {
+  return new URLSearchParams(window.location.search).get('page') === FLOW_PARAM;
+}
+
+function markFlowUrl(on) {
+  const url = new URL(window.location.href);
+  if (on) url.searchParams.set('page', FLOW_PARAM);
+  else url.searchParams.delete('page');
+  window.history.replaceState({}, '', url.pathname + url.search + url.hash);
+}
+
+function flowPane() { return document.getElementById('paneFlow'); }
+
+export function openFlowPage() {
+  nav.setTab(null);
+  document.querySelectorAll('.tabs .tab').forEach(function (tab) {
+    document.getElementById(tab.getAttribute('aria-controls')).hidden = true;
+  });
+  flowPane().hidden = false;
+  window.scrollTo(0, 0);
+  markFlowUrl(true);
+  state.tab = 'flow';
+  announceTab('flow');
+}
+
+function leaveFlowPage() {
+  if (flowPane().hidden) return;
+  flowPane().hidden = true;
+  markFlowUrl(false);
+}
+
 // The close button or Escape: back to the tab underneath. A tab switch that
 // closed the page has already announced its own tab.
 function onSettingsClosed(settings) {
   moveToast(document.body);
   if (settings.open || state.tab !== 'settings' || !nav) return;
-  state.tab = nav.getTab();
+  state.tab = nav.getTab() || 'flow';
   announceTab(state.tab);
 }
 
@@ -93,6 +129,7 @@ export function wireTabs() {
     storageKey: 'app-launcher.tab',
     onChange: function (tab) {
       state.tab = tab;
+      leaveFlowPage();
       const settings = document.getElementById('paneSettings');
       if (settings && settings.open) settings.close();
       announceTab(tab);

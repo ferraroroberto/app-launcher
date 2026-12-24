@@ -859,7 +859,10 @@ time_budget_s         = 1200
 # page header's tappable parts against the health light and the CPU reading at 390px, on the Code, Jobs and Board
 # headers; one of each walks every part to where it lands in the phone viewport, across the five tabs and Settings.
 # Each leg needs sessions, jobs and Board mocks together, which no one-tab test serves.
-test_budget = 696
+# 2026-12-24: 696 -> 699, for tests/e2e/code/test_coding_flow_page.py, a new full page no existing test opens: one
+# Chromium node reaches it from the Usage menu, compares its Output with the History sheet and leaves it by a tab; one
+# Chromium and one WebKit node walk its four views in both themes for fit and for a source that could not be read.
+test_budget = 699
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
@@ -1245,7 +1248,7 @@ pytest_targets = [
 # span the window; every other tab keeps the 772px measure. design.md Layout:
 # width follows the shape of the view (fleet-config#1113).
 [design]
-wide_views = ["board"]
+wide_views = ["board", "coding"]
 
 # [design.review] -- the rendered design review's walk (fleet-config
 # skills/_lib/design_review, docs/skills.md "Two legs, two interpreters").
