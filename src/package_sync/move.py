@@ -36,7 +36,7 @@ from src.git_utils import run_git_proc
 from src.installer import venv_python
 from src.launching import ps_script
 from src.package_sync import failure, journal, preflight
-from src.package_sync.pins import bump_kind, pin_spec, repin, version
+from src.package_sync.pins import bump_kind, pin_spec, repin
 from src.package_sync.repos import PinnedRepo
 from src.scanner import git_status
 from src.subprocess_flags import NO_WINDOW
