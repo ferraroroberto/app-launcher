@@ -70,7 +70,8 @@ function outcomeWord(x) {
 function planWords(row) {
   if (row.settings_error) return 'will be skipped: ' + row.settings_error;
   if (row.state === 'unknown') return 'version unknown: ' + (row.source_error || 'it is newer than every release');
-  return stateWords(row);
+  // An up-to-date row's chip already says it.
+  return row.state === 'current' ? '' : stateWords(row);
 }
 
 function running() {
@@ -133,8 +134,9 @@ function rowItem(row) {
   const x = lastResult(row);
   const chips = [stateChip(row, x)];
   if (row.pr.state === 'open') chips.push(chip('PR #' + row.pr.number, 'accent'));
-  // A merged row's chip says it all; any other outcome carries its reason.
-  const said = x && x.outcome !== 'merged' ? outcomeWord(x) + ': ' + x.reason : '';
+  // A merged row's chip says it all, a failed gate's chip names itself; any other outcome
+  // carries its word with its reason.
+  const said = !x || x.outcome === 'merged' ? '' : x.gate_failed ? x.reason : outcomeWord(x) + ': ' + x.reason;
   const li = actionRow({
     id: row.id + ':' + row.package,
     title: row.name,
