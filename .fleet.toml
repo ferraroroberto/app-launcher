@@ -1947,7 +1947,7 @@ enabled = true
 [security_ratchet]
 enabled  = true
 baseline = ".ratchets/security.json"
-tools    = ["ruff", "semgrep", "pip-audit", "gitleaks"]
+tools    = ["ruff", "semgrep", "pip-audit", "gitleaks"]
 # Third-party minified files, byte for byte as released: no marker can sit in them, and a secret or link hit there is their own code.
 exclude  = ["app/webapp/static/vendor/xterm.js", "app/webapp/static/vendor/addon-webgl.js"]
 

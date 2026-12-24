@@ -78,4 +78,4 @@ def test_oversize_upload_rejected(client, monkeypatch):
         "/sessions/x/image?inline=1",
         files={"file": ("big.bin", b"x" * 11, "application/octet-stream")},
     )
-    assert resp.status_code == 400
+    assert resp.status_code == 413
