@@ -133,7 +133,7 @@ def listing(
         repos.append({
             "id": row.id, "name": row.name, "package": row.package.name, "pinned": row.pinned,
             "latest": latest, "state": state, "part": part,
-            "auto_merge": row.settings.auto_merge, "settings_error": row.settings.error or None,
+            "settings_error": row.settings.error or None,
             "pr": bump_pr(row, github, owner, pr_limit), "source_error": error or None,
             "revert_to": journal.revert_target(entries, row.id, row.package.name, row.pinned),
         })

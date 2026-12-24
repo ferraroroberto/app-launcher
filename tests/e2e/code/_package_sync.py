@@ -1,6 +1,6 @@
 """The Packages card's browser check, run from the Sync all test's page (the same mocked Code tab).
 
-The card lists each pinning repo; Sync packages opens the plan, one confirm starts the run, the
+The card lists each pinning repo; Update opens the plan, one confirm starts the run, the
 sheet counts it, closing the sheet leaves the count in the card's heading, and the end brings a
 totals toast whose Report reopens the summary. Every endpoint is mocked with fictional repos.
 """
@@ -19,23 +19,25 @@ _IDLE = {"done": 0, "total": 0, "current": None, "results": [], "error": None,
          "started_at": None, "finished_at": None}
 _ROWS = [
     {"id": "alpha-site", "name": "alpha-site", "package": "fleet-ratchets", "pinned": "1.0.0", "latest": "1.1.0",
-     "state": "behind", "part": "minor", "auto_merge": True, "settings_error": None, "source_error": None,
+     "state": "behind", "part": "minor", "settings_error": None, "source_error": None,
      "revert_to": None, "pr": {"state": "none"}},
     {"id": "beta-tools", "name": "beta-tools", "package": "fleet-ratchets", "pinned": "0.9.0", "latest": "1.1.0",
-     "state": "behind", "part": "major", "auto_merge": False, "settings_error": None, "source_error": None,
+     "state": "behind", "part": "major", "settings_error": None, "source_error": None,
      "revert_to": "0.8.0", "pr": {"state": "none"}},
     {"id": "gamma-lab", "name": "gamma-lab", "package": "fleet-ratchets", "pinned": "1.1.0", "latest": "1.1.0",
-     "state": "current", "part": "", "auto_merge": False, "settings_error": None, "source_error": None,
+     "state": "current", "part": "", "settings_error": None, "source_error": None,
      "revert_to": None, "pr": {"state": "none"}},
 ]
 _RESULTS = [
     {"id": "alpha-site", "name": "alpha-site", "from": "1.0.0", "to": "1.1.0", "outcome": "merged",
      "reason": "merged and pushed to its origin; it is running (python) on the old version",
      "package": "fleet-helpers", "restart": "tray"},
-    {"id": "beta-tools", "name": "beta-tools", "from": "0.9.0", "to": "1.1.0", "outcome": "failed",
+    {"id": "beta-tools", "name": "beta-tools", "from": "0.9.0", "to": "1.1.0", "outcome": "failed", "gate_failed": True,
      "reason": "the ratchets failed at: security ratchet: FAIL (security baseline)", "package": "fleet-ratchets",
      "checks": ["security ratchet: FAIL (security baseline)", "src/app.py:12 [secret]"],
      "fix_prompt": "Fix the gate on a package bump in beta-tools."},
+    {"id": "gamma-lab", "name": "gamma-lab", "from": "1.1.0", "to": "1.1.0", "outcome": "current",
+     "reason": "already on 1.1.0", "package": "fleet-ratchets"},
     {"id": "delta-kit", "name": "delta-kit", "from": "1.0.0", "to": "1.1.0", "outcome": "failed",
      "reason": "the gate failed (exit 1)", "package": "fleet-ratchets", "checks": [], "fix_prompt": "Fix it."},
 ]
@@ -57,10 +59,10 @@ def check_package_sync(page: Page) -> None:
 
     card = page.locator("#packageSyncCard")
     card.locator("summary").click()
-    expect(card.locator(".action-row-meta").first).to_contain_text("latest 1.1.0 · fleet-ratchets · merges itself · no bump PR")
-    expect(card.locator(".action-row-meta").nth(1)).to_contain_text("needs your OK")
-    # An up-to-date row has nothing to merge, so it says neither who merges nor that no PR waits.
-    expect(card.locator(".action-row-meta").nth(2)).to_have_text("1.1.0 · latest 1.1.0 · fleet-ratchetsup to date")
+    expect(card.locator(".action-row-meta").first).to_have_text("1.0.0 · fleet-ratchetsbehind: 1.0.0 to 1.1.0")
+    expect(card.locator(".action-row-meta").nth(2)).to_have_text("1.1.0 · fleet-ratchetsup to date")
+    expect(card.locator("#packageSyncGo")).to_have_text("Update 2")
+    expect(card.locator(".card-toolbar button")).to_have_count(2)
     expect(card.locator("#packageSyncMeta")).to_have_text("2")
     expect(card.get_by_role("button", name="Revert to 0.8.0")).to_be_visible()
 
@@ -68,21 +70,21 @@ def check_package_sync(page: Page) -> None:
     sheet = page.locator("#packageSyncSheet")
     expect(sheet).to_be_visible()
     surface(page, "code.package-sync-run")
-    expect(sheet.locator("#packageSyncSteps li").nth(1)).to_contain_text("a major: its gate runs, then it needs your OK")
+    expect(sheet.locator("#packageSyncSteps li").nth(1)).to_contain_text("behind: 0.9.0 to 1.1.0")
     sheet.locator("#packageSyncConfirm").click()
-    expect(sheet.locator("#packageSyncIntro")).to_contain_text("Syncing 1 of 2")
+    expect(sheet.locator("#packageSyncIntro")).to_contain_text("Updating 1 of 2")
     expect(sheet.locator("#packageSyncConfirm")).to_be_disabled()
 
     # Closed, the run goes on and the card's heading counts it.
     sheet.locator(".detail-close").click()
     progress["now"] = {**running, "done": 1, "current": "beta-tools", "results": _RESULTS[:1]}
     _fake_clock.jump_interval(page, 1000, "package-sync-progress")
-    expect(card.locator("#packageSyncMeta")).to_have_text("Syncing 2 of 2")
+    expect(card.locator("#packageSyncMeta")).to_have_text("Updating 2 of 2")
 
     # The end: a totals toast, and Report reopens the summary.
     progress["now"] = {**running, "done": 2, "current": None, "results": _RESULTS, "finished_at": "f"}
     _fake_clock.jump_interval(page, 1000, "package-sync-progress")
-    expect(page.locator("#toast")).to_contain_text("Sync packages: failed 2 · merged 1")
+    expect(page.locator("#toast")).to_contain_text("Update: failed 1 · gate failed 1 · up to date 1 · updated 1")
     page.locator("#toast .toast-action").click()
     expect(sheet.locator('#packageSyncSummary li[data-step="failed"]')).to_contain_text("beta-tools")
     expect(sheet.locator('#packageSyncSteps li[data-step="failed"]').first).to_contain_text("security ratchet: FAIL")
@@ -112,13 +114,9 @@ def check_package_sync(page: Page) -> None:
     sheet.locator("#packageSyncConfirm").click()
     expect(sheet).not_to_be_visible()
 
-    # Update all: the same sheet says majors merge, and its one confirm sends that.
     assert posted == [{}]
-    card.locator("#packageSyncAll").click()
-    expect(sheet.locator("#packageSyncTitle")).to_have_text("Update all")
-    expect(sheet.locator("#packageSyncSteps li").nth(1)).to_contain_text("a major: its gate runs, then it merges on a pass")
-    progress["now"] = running
-    sheet.get_by_role("button", name="Update all", exact=True).click()
-    expect(sheet.locator("#packageSyncIntro")).to_contain_text("Syncing 1 of 2")
-    assert posted == [{}, {"merge_all": True}]
-    sheet.locator(".detail-close").click()
+    # The card's own row carries the failed gate, its checks and the hand-off.
+    row = card.locator("li.action-row").nth(1)
+    expect(row).to_contain_text("gate failed")
+    expect(row.locator("summary")).to_have_text("Failing checks")
+    expect(row.get_by_role("button", name="Sent beta-tools#7")).to_be_disabled()

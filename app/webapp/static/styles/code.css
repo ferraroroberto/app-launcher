@@ -181,7 +181,11 @@ html[data-usage-shows=""] .usage-card { display: none; }
 .sessions-card #sessionsList:empty + .channel-row { border-top: 0; }
 
 
-/* Packages: a row's pin, auto-merge and bump-PR words wrap rather than truncate, so an
- * unknown PR keeps its reason readable at phone width; the chips take the line below. */
+/* Packages: a row's version and pull-request words wrap rather than truncate, so an unknown
+ * pull request keeps its reason readable at phone width; the chips take the line below, and a
+ * failed gate's checks and fix actions take full lines under the row. */
+#packageSyncList .action-row { flex-wrap: wrap; }
+#packageSyncList .package-sync-checks { flex-basis: 100%; padding-inline: 10px; }
+#packageSyncList .package-sync-fix { padding: 0 10px var(--space-sm); }
 #packageSyncList .action-row-meta.has-chips { flex-wrap: wrap; row-gap: 2px; }
 #packageSyncList .action-row-meta.has-chips .action-row-meta-text { flex-basis: 100%; white-space: normal; }

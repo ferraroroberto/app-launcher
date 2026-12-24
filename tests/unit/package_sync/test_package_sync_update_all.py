@@ -1,4 +1,4 @@
-"""Update all (majors merge on a pass) and closing the bot PRs a repo has moved past.
+"""Update (every passing move merges, majors included) and closing the bot PRs a repo has moved past.
 
 Git, the gate, the merge and the push run for real on throwaway repos; GitHub is a fake that
 answers the ``gh`` calls from memory and serves files from the repo's own bare origin.
@@ -16,7 +16,7 @@ import pytest
 from src.clients import github
 from src.package_sync import move as move_mod
 from src.package_sync import pins
-from src.package_sync.move import Context, decide, move
+from src.package_sync.move import Context, move
 from src.package_sync.run import run_all
 from src.package_sync.superseded import close_superseded
 from src.progress.run_tracker import RunProgress
@@ -110,51 +110,49 @@ def _pin_on(repo: Path, ref: str) -> str:
     return pins.pinned(PKG, git(repo, "show", f"{ref}:requirements.txt"))
 
 
-def test_update_all_merges_a_passing_major_and_keeps_a_failing_one(tmp_path, gh):
+def test_a_passing_major_merges_and_a_failing_one_keeps_its_branch(tmp_path, gh):
     src = make_source(tmp_path)
     passes = _repo(tmp_path, src, name="passes")
     fails = _repo(tmp_path, src, name="refuses", gate=gate_line(1, out="docs ratchet: FAIL"))
-    out = _run(tmp_path, [passes, fails], merge_all=True)
+    out = _run(tmp_path, [passes, fails])
     assert [r["outcome"] for r in out] == ["merged", "failed"], out
     assert out[0]["kind"] == "major" and _pin_on(tmp_path / "origins" / "passes.git", "main") == "2.0.0"
-    assert "docs ratchet: FAIL" in out[1]["reason"] and _pin_on(fails, "main") == "1.0.0"
+    assert out[1]["gate_failed"] and "docs ratchet: FAIL" in out[1]["reason"] and _pin_on(fails, "main") == "1.0.0"
     assert git(fails, "branch", "--list", out[1]["branch"])
 
 
-def test_update_all_merges_nothing_where_the_settings_are_unreadable():
-    assert decide("major", False, True)[0] and decide("minor", False, True)[0]
-    assert not decide("major", None, True)[0]
-
-
-def test_update_all_takes_over_the_moves_that_were_waiting(tmp_path, gh):
-    """A Sync leaves a passing major on its branch, and the bot may have its own: neither holds Update all."""
-    repo = _repo(tmp_path, make_source(tmp_path), auto_merge=True)
-    assert _run(tmp_path, [repo])[0]["outcome"] == "open"
+def test_the_bots_own_branch_does_not_hold_a_move_back(tmp_path, gh):
+    repo = _repo(tmp_path, make_source(tmp_path))
     git(repo, "push", "-q", "origin", "main:ratchets-bump/v2.0.0")
     gh.add(7, "ratchets-bump/v2.0.0")
-    assert _run(tmp_path, [repo])[0]["outcome"] == "skipped"
-    res = _run(tmp_path, [repo], merge_all=True)[0]
+    res = _run(tmp_path, [repo])[0]
     assert res["outcome"] == "merged" and _pin_on(repo, "main") == "2.0.0"
     assert res["prs"][0]["state"] == "closed" and gh.deleted == ["ratchets-bump/v2.0.0"]
 
 
+def test_an_earlier_runs_branch_is_cut_again(tmp_path, gh):
+    repo = _repo(tmp_path, make_source(tmp_path), gate=gate_line(1))
+    assert _run(tmp_path, [repo])[0]["outcome"] == "failed"
+    res = _run(tmp_path, [repo])[0]
+    assert res["outcome"] == "failed", res["reason"]
+
+
 def test_a_waiting_branch_with_someones_work_on_it_is_never_cut_again(tmp_path, gh):
-    repo = _repo(tmp_path, make_source(tmp_path), auto_merge=True)
+    repo = _repo(tmp_path, make_source(tmp_path), gate=gate_line(1))
     branch = move(row_of(repo), "2.0.0", VERSIONS, _ctx(tmp_path)).branch
     git(repo, "checkout", "-q", branch)
     (repo / "fix.txt").write_text("by hand", encoding="utf-8")
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", "a fix")
     git(repo, "checkout", "-q", "main")
-    res = move(row_of(repo), "2.0.0", VERSIONS, _ctx(tmp_path, merge_all=True))
-    assert res.outcome == "skipped" and "more than the pin" in res.reason
+    res = move(row_of(repo), "2.0.0", VERSIONS, _ctx(tmp_path))
+    assert res.outcome == "skipped" and "holds other work" in res.reason
     assert git(repo, "show", f"{branch}:fix.txt") == "by hand"
 
 
-@pytest.mark.parametrize("merge_all", [False, True])
-def test_a_pin_newer_than_every_release_is_never_moved_back(tmp_path, gh, merge_all):
-    repo = _repo(tmp_path, make_source(tmp_path, ("1.0.0", "1.1.0")), pinned="1.2.0", auto_merge=True)
-    res = _run(tmp_path, [repo], merge_all=merge_all)[0]
+def test_a_pin_newer_than_every_release_is_never_moved_back(tmp_path, gh):
+    repo = _repo(tmp_path, make_source(tmp_path, ("1.0.0", "1.1.0")), pinned="1.2.0")
+    res = _run(tmp_path, [repo])[0]
     assert res["outcome"] == "unknown" and "newer than every release" in res["reason"]
     assert _pin_on(repo, "main") == "1.2.0"
 
@@ -206,7 +204,7 @@ def test_a_branch_that_stays_after_the_close_is_said(tmp_path, gh):
 
 
 def test_a_revert_closes_no_pull_request(tmp_path, gh):
-    repo = _repo(tmp_path, make_source(tmp_path), pinned="1.1.0", auto_merge=True)
+    repo = _repo(tmp_path, make_source(tmp_path), pinned="1.1.0")
     gh.add(1, "ratchets-bump/v1.0.0")
     res = _run(tmp_path, [repo], target="1.0.1")[0]
     assert res["outcome"] == "merged" and res["prs"] == [] and gh.comments == []

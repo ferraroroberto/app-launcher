@@ -46,7 +46,7 @@ def _listing(root: Path, github: Dict[str, Any]) -> Dict[str, Any]:
 
 def test_rows_state_each_pin_and_its_bump_pr(tmp_path, monkeypatch):
     monkeypatch.setattr(listing_mod, "released_versions", lambda *a: ["1.0.0", "1.1.0"])
-    _repo(tmp_path, "behind", "1.0.0", fleet="[ratchets_update]\nauto_merge = true\n")
+    _repo(tmp_path, "behind", "1.0.0", fleet="[ratchets_update]\n")
     _repo(tmp_path, "current", "1.1.0", fleet="[ratchets_update\n")
     _repo(tmp_path, "ahead", "2.0.0", owner="someone-else")
     worktree = _repo(tmp_path, "behind-wt-1", "1.0.0")
@@ -59,10 +59,9 @@ def test_rows_state_each_pin_and_its_bump_pr(tmp_path, monkeypatch):
 
     assert sorted(by_name) == ["ahead", "behind", "current"]
     assert (by_name["behind"]["state"], by_name["behind"]["part"]) == ("behind", "minor")
-    assert by_name["behind"]["auto_merge"] is True
     assert by_name["behind"]["pr"] == {"state": "open", "number": 7, "url": "https://example.invalid/7", "to": "1.1.0"}
     assert by_name["current"]["state"] == "current"
-    assert by_name["current"]["auto_merge"] is None and by_name["current"]["settings_error"]
+    assert by_name["current"]["settings_error"]
     assert by_name["current"]["pr"] == {"state": "none"}
     assert by_name["ahead"]["state"] == "unknown"
     assert by_name["ahead"]["pr"]["state"] == "unknown"

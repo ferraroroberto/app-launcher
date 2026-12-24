@@ -15,7 +15,7 @@ from src.installer import venv_python
 from src.package_sync import journal, pins, preflight, turns
 from src.package_sync import move as move_mod
 from src.package_sync import restart as restart_mod
-from src.package_sync.move import Context, decide, failing_stage, move
+from src.package_sync.move import Context, failing_stage, move
 from src.package_sync.run import run_all
 from src.progress.run_tracker import RunProgress
 from tests._git_helper import GIT_HEAVY, git
@@ -78,26 +78,19 @@ def test_released_versions_come_from_the_tags_oldest_first(tmp_path):
         pins.released_versions(PKG, str(tmp_path / "gone"), tmp_path)
 
 
-def test_a_passing_patch_merges_only_where_auto_merge_is_on(tmp_path, installs):
-    src = make_source(tmp_path)
-    on = make_repo(tmp_path, src, name="merges", auto_merge=True)
-    off = make_repo(tmp_path, src, name="waits")
-    res = move(row_of(on), "1.0.1", VERSIONS, _ctx(tmp_path))
+def test_a_passing_move_merges_and_leaves_no_branch(tmp_path, installs):
+    repo = make_repo(tmp_path, make_source(tmp_path), name="merges")
+    res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
     assert (res.outcome, res.kind) == ("merged", "patch"), res.reason
-    assert _pin_on(on, "main") == "1.0.1" and _pin_on(tmp_path / "origins" / "merges.git", "main") == "1.0.1"
-    assert git(on, "branch", "--show-current") == "main" and not git(on, "branch", "--list", "package-sync/*")
-    res = move(row_of(off), "1.0.1", VERSIONS, _ctx(tmp_path))
-    assert res.outcome == "open" and "auto-merge is off" in res.reason
-    assert _pin_on(off, "main") == "1.0.0" and _pin_on(off, res.branch) == "1.0.1"
-    assert git(off, "branch", "--show-current") == "main"
+    assert _pin_on(repo, "main") == "1.0.1" and _pin_on(tmp_path / "origins" / "merges.git", "main") == "1.0.1"
+    assert git(repo, "branch", "--show-current") == "main" and not git(repo, "branch", "--list", "package-sync/*")
+
+
+def test_a_failed_move_puts_the_venv_back(tmp_path, installs):
+    repo = make_repo(tmp_path, make_source(tmp_path), gate=gate_line(1))
+    res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
+    assert res.outcome == "failed" and _pin_on(repo, res.branch) == "1.0.1"
     assert "ratchets-v1.0.0" in installs[-1], "the .venv goes back to the base's pin"
-
-
-def test_a_major_never_merges_itself(tmp_path, installs):
-    repo = make_repo(tmp_path, make_source(tmp_path), auto_merge=True)
-    res = move(row_of(repo), "2.0.0", VERSIONS, _ctx(tmp_path))
-    assert res.outcome == "open" and "major" in res.reason and _pin_on(repo, "main") == "1.0.0"
-    assert decide("minor", True)[0] and not decide("major", True)[0] and not decide("patch", False)[0]
 
 
 def test_a_dirty_or_off_branch_checkout_is_skipped(tmp_path, installs):
@@ -113,7 +106,7 @@ def test_a_dirty_or_off_branch_checkout_is_skipped(tmp_path, installs):
 
 
 def test_an_idle_session_is_no_reason_to_skip_the_repo(tmp_path, installs):
-    repo = make_repo(tmp_path, make_source(tmp_path), auto_merge=True)
+    repo = make_repo(tmp_path, make_source(tmp_path))
     idle = [{"project_dir": str(repo), "turn_status": state} for state in sorted(preflight.IDLE_STATES)]
     res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path, sessions=idle))
     assert res.outcome == "merged" and _pin_on(repo, "main") == "1.0.1"
@@ -140,7 +133,7 @@ def test_an_unlisted_roster_skips_the_repo(tmp_path, installs):
 
 
 def test_a_session_that_goes_mid_turn_during_the_gate_keeps_the_merge_waiting(tmp_path, installs):
-    repo = make_repo(tmp_path, make_source(tmp_path), auto_merge=True)
+    repo = make_repo(tmp_path, make_source(tmp_path))
     rosters = iter([[], [{"project_dir": str(repo), "turn_status": "working"}]])
     ctx = _ctx(tmp_path)
     ctx.sessions = lambda: next(rosters)
@@ -150,7 +143,7 @@ def test_a_session_that_goes_mid_turn_during_the_gate_keeps_the_merge_waiting(tm
 
 def test_a_checkout_moved_during_the_gate_is_never_merged(tmp_path, installs):
     commit = 'gate = ["git", "commit", "--allow-empty", "-q", "-m", "someone else"]'
-    repo = make_repo(tmp_path, make_source(tmp_path), auto_merge=True, gate=commit)
+    repo = make_repo(tmp_path, make_source(tmp_path), gate=commit)
     res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
     assert res.outcome == "unknown" and "changed while" in res.reason and _pin_on(repo, "main") == "1.0.0"
     assert git(repo, "branch", "--list", res.branch)
@@ -161,7 +154,7 @@ def _served(repo: Path, name: str = "python.exe") -> preflight.ProcessRow:
 
 
 def test_a_gate_only_package_moves_under_a_served_app_and_reads_no_processes(tmp_path, installs):
-    repo = make_repo(tmp_path, make_source(tmp_path), auto_merge=True)
+    repo = make_repo(tmp_path, make_source(tmp_path))
 
     def unread():
         raise AssertionError("a gate-only move looked at the processes")
@@ -262,7 +255,7 @@ def test_an_install_failure_fails_and_keeps_the_branch(tmp_path, installs):
 
 def test_a_failing_gate_names_its_stage(tmp_path, installs):
     gate = gate_line(1, out="security ratchet: FAIL (security baseline)")
-    repo = make_repo(tmp_path, make_source(tmp_path), gate=gate, auto_merge=True)
+    repo = make_repo(tmp_path, make_source(tmp_path), gate=gate)
     res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
     assert res.outcome == "failed" and res.stage == "security ratchet: FAIL (security baseline)"
     assert _pin_on(repo, "main") == "1.0.0" and (tmp_path / "logs").is_dir()
@@ -273,13 +266,13 @@ def test_a_failing_gate_names_its_stage(tmp_path, installs):
 
 @pytest.mark.parametrize("gate,timeout", [(gate_line(3), 120), (gate_line(0, sleep=30), 2)])
 def test_an_unknown_or_timed_out_gate_is_unknown_never_a_pass(tmp_path, installs, gate, timeout):
-    repo = make_repo(tmp_path, make_source(tmp_path), gate=gate, auto_merge=True, timeout=timeout)
+    repo = make_repo(tmp_path, make_source(tmp_path), gate=gate, timeout=timeout)
     res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
     assert res.outcome == "unknown" and _pin_on(repo, "main") == "1.0.0"
 
 
 def test_a_refused_push_leaves_the_move_open(tmp_path, installs):
-    repo = make_repo(tmp_path, make_source(tmp_path), auto_merge=True)
+    repo = make_repo(tmp_path, make_source(tmp_path))
     other = tmp_path / "other-clone"
     git(tmp_path, "clone", "-q", str(tmp_path / "origins" / "sample-app.git"), str(other))
     (other / "x.txt").write_text("moved on", encoding="utf-8")
@@ -292,7 +285,7 @@ def test_a_refused_push_leaves_the_move_open(tmp_path, installs):
 
 def test_a_refused_commit_leaves_the_checkout_as_it_was(tmp_path, installs):
     """A commit hook or a missing git identity refuses the pin commit: nothing may stay behind."""
-    repo = make_repo(tmp_path, make_source(tmp_path), auto_merge=True)
+    repo = make_repo(tmp_path, make_source(tmp_path))
     hook = repo / ".git" / "hooks" / "pre-commit"
     hook.write_text("#!/bin/sh\necho blocked >&2\nexit 1\n", encoding="utf-8", newline="\n")
     hook.chmod(0o755)
@@ -308,26 +301,18 @@ def test_a_version_the_source_lacks_fails_and_a_current_pin_is_current(tmp_path,
     assert move(row_of(repo), "1.0.0", VERSIONS, _ctx(tmp_path)).outcome == "current"
 
 
-def test_the_update_bots_own_branch_leaves_the_move_to_its_pull_request(tmp_path, installs):
-    repo = make_repo(tmp_path, make_source(tmp_path), auto_merge=True)
-    git(repo, "push", "-q", "origin", "main:ratchets-bump/v1.0.1")
-    res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
-    assert res.outcome == "skipped" and "ratchets-bump/v1.0.1" in res.reason and installs == []
-    git(repo, "remote", "set-url", "origin", str(tmp_path / "gone"))
-    res = move(row_of(repo), "1.1.0", VERSIONS, _ctx(tmp_path))
-    assert res.outcome == "skipped" and "could not be read" in res.reason
-
-
-def test_an_unreadable_settings_table_never_merges(tmp_path, installs):
-    assert decide("patch", None) == (False, "its .fleet.toml could not be read, so auto-merge is unknown")
+def test_unreadable_settings_skip_the_repo_before_anything_moves(tmp_path, installs):
     repo = make_repo(tmp_path, make_source(tmp_path))
+    row = row_of(repo)
     (repo / ".fleet.toml").write_text("[ratchets_update\n", encoding="utf-8")
-    assert row_of(repo).settings.auto_merge is None
+    res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
+    assert row.settings.error == "" and res.outcome == "skipped" and ".fleet.toml could not be read" in res.reason
+    assert installs == [] and git(repo, "branch", "--list", "package-sync/*") == ""
 
 
 def test_a_source_that_stops_answering_stops_the_run_and_reports_it_partial(tmp_path, installs, monkeypatch):
     src = make_source(tmp_path, ("1.0.0", "1.0.1"))
-    first = row_of(make_repo(tmp_path, src, name="a-first", auto_merge=True))
+    first = row_of(make_repo(tmp_path, src, name="a-first"))
     second = row_of(make_repo(tmp_path, src, name="b-second"))
     calls = {"n": 0}
     real = pins.released_versions
@@ -355,7 +340,7 @@ def test_one_dead_source_does_not_stop_the_repos_of_another(tmp_path, installs):
     """A repo pinned to a source this computer cannot reach must not hold back the rest."""
     src = make_source(tmp_path, ("1.0.0", "1.0.1"))
     first = row_of(make_repo(tmp_path, tmp_path / "unreachable-source", name="a-first"))
-    second = row_of(make_repo(tmp_path, src, name="b-second", auto_merge=True))
+    second = row_of(make_repo(tmp_path, src, name="b-second"))
     progress = RunProgress()
     progress.begin(2)
     out = run_all([(first, None), (second, None)], _ctx(tmp_path), progress, tmp_path)
