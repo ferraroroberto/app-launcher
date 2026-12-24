@@ -123,6 +123,32 @@ def test_the_strip_shows_the_turn_in_progress_as_a_centred_icon_line_and_gives_w
     assert _line_shown_with_status(page, "Reconnecting…") is False
     assert _line_shown_with_status(page, None) is True
 
+    # #3400: a line long enough to ellipsize stays inside the composer box and
+    # the phone's rounded corners. 24px is the corner allowance.
+    tr.activity = {**tr.activity, "last": "Running a very long shell command " * 4}
+    _tick(page, tr)
+    expect(line).to_contain_text("very long shell command")
+    edges = stable_eval(line, """el => {
+      const text = el.querySelector('.terminal-activity-text');
+      const icon = el.querySelector('svg.icon');
+      const input = document.querySelector('#chatComposeBar .composer-input');
+      const send = document.querySelector('#chatComposeBar .composer-send');
+      if (!el.isConnected || !text || !icon || !input || !send) return null;
+      return {
+        left: icon.getBoundingClientRect().left,
+        right: text.getBoundingClientRect().right,
+        boxLeft: input.getBoundingClientRect().left,
+        boxRight: send.getBoundingClientRect().right,
+        width: document.documentElement.clientWidth,
+        clipped: text.scrollWidth > text.clientWidth,
+      };
+    }""")
+    assert edges["clipped"], f"the text is not long enough to ellipsize: {edges}"
+    assert edges["left"] >= max(edges["boxLeft"], 24) - 0.5, f"too near the left edge: {edges}"
+    assert edges["right"] <= min(edges["boxRight"], edges["width"] - 24) + 0.5, (
+        f"too near the right edge: {edges}"
+    )
+
     # A harness with no tool data gives the time alone — never "0 actions".
     tr.activity = {"since": tr.activity["since"], "actions": None, "last": "Thinking", "working": True}
     _tick(page, tr)
