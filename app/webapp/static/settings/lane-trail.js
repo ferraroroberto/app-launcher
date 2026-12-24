@@ -2,8 +2,8 @@
  *
  * One entry per chief-managed lane of the Window picker's choice: why it last
  * sat idle (A, a turn end was not published; B, published and handled, then a
- * wait; unknown), and its newest turn ends. Kept to three short lines a lane,
- * so all of them fit one phone screenshot.
+ * wait; unknown), and its newest turn ends. Kept compact, so all of them fit
+ * one phone screenshot.
  */
 import { els } from '../state.js';
 import { AuthRequiredError } from '../api.js';
