@@ -30,7 +30,7 @@ Item = Tuple[PinnedRepo, Optional[str]]
 
 def _record(progress: RunProgress, res: Result, ctx: Context) -> Dict[str, object]:
     out = res.to_dict()
-    journal.append({"run": ctx.run, "repo": res.repo, **{k: v for k, v in out.items() if k != "id"}},
+    journal.append({"run": ctx.run, "repo": res.repo, **{k: v for k, v in out.items() if k not in ("id", "fix_prompt")}},
                    ctx.journal_file)
     progress.record(out)
     return out

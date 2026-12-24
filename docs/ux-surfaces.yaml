@@ -601,14 +601,17 @@ surfaces:
       - the plan, one line per repo with what a run will do
       - during a run, how far it is and each finished repo with its result and reason, naming the update bot's superseded PRs it closed or could not confirm closed
       - after it, the totals per result and one line per repo
+      - on a failed repo that kept its branch, its failing checks folded, Copy fix prompt and Send to chief
     does:
       - one confirm starts the run; closing the sheet leaves it going
       - Restart on a result asks once for another repo, or opens this app's own restart sheet
+      - Copy fix prompt copies the request to repair the move; Send to chief files it as an issue and queues it
     links:
       - to: chrome.confirm
         via: Restart on another repo's result
     states:
       - "stopped early: why the run ended before its last repo"
+      - "failure detail unknown: a failed repo whose gate lines could not be read"
 
   - id: code.model-menu
     area: code

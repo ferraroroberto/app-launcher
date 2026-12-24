@@ -38,7 +38,7 @@ from src import runtime_files
 from src.git_utils import run_git_proc
 from src.installer import venv_python
 from src.launching import ps_script
-from src.package_sync import journal, preflight
+from src.package_sync import failure, journal, preflight
 from src.package_sync.pins import bump_kind, pin_spec, repin, version
 from src.package_sync.repos import PinnedRepo
 from src.scanner import git_status
@@ -93,14 +93,18 @@ class Result:
     branch: str = ""
     restart: str = ""  # "self", "tray" or "manual" when a running app still holds the old version
     prs: List[Dict[str, Any]] = field(default_factory=list)  # the bot's superseded PRs: closed or unknown
+    checks: List[str] = field(default_factory=list)  # what failed; empty on a failure means it was not read
 
     def to_dict(self) -> Dict[str, Any]:
-        return {
+        out = {
             "id": self.repo, "name": self.name, "package": self.package, "from": self.pinned,
             "to": self.target, "outcome": self.outcome, "reason": self.reason, "kind": self.kind,
             "stage": self.stage, "branch": self.branch, "restart": self.restart,
-            "prs": self.prs,
+            "prs": self.prs, "checks": self.checks,
         }
+        # A failed move that kept its branch is one somebody can repair.
+        out["fix_prompt"] = failure.fix_prompt(out) if self.outcome == FAILED and self.branch else ""
+        return out
 
 
 class _StepError(RuntimeError):
@@ -326,6 +330,7 @@ def _run_gate(row: PinnedRepo, gate: Tuple[List[str], Dict[str, str], str], bran
         return False
     if code != 0:
         res.stage = failing_stage(out)
+        res.checks = failure.failing_checks(out, row.path) or ([failure.redact(res.stage, row.path)] if res.stage else [])
         res.outcome = FAILED
         res.reason = f"{gate_name} failed" + (f" at: {res.stage}" if res.stage else f" (exit {code})") + \
             f"; branch {branch} is kept"
@@ -389,6 +394,7 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
         error = _install(row, spec, ctx)
         if error:
             res.outcome, res.reason = FAILED, f"the install failed: {error}; branch {branch} is kept"
+            res.checks = [failure.redact(f"install failed: {error}", row.path)]
             return res
         if not _run_gate(row, (argv, gate_env, gate_name), branch, res, ctx):
             return res

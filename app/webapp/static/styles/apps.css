@@ -233,6 +233,10 @@
 .git-sync-summary .git-sync-name { flex: 1; }
 .git-sync-reasons { flex-basis: 100%; min-width: 0; overflow-wrap: anywhere; color: var(--muted); font-size: var(--font-caption); }
 .package-sync-verbs { display: flex; gap: var(--space-xs); }
+.package-sync-checks { margin: 0; }
+.package-sync-checks summary { line-height: var(--hit-min); cursor: pointer; }
+.package-sync-checks pre { margin: 0; max-height: 40vh; overflow: auto; white-space: pre-wrap; }
+.package-sync-fix { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: var(--space-xs); }
 .git-sync-why { flex-basis: 100%; padding-bottom: 8px; color: var(--muted); overflow-wrap: anywhere; }
 
 /* The launch toolbar (launch-toolbar.js): the model row (the combo, a

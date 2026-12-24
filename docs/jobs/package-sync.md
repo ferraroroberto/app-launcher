@@ -49,7 +49,7 @@ The repos run one at a time, in the repo's own checkout:
 2. **Waiting moves.** A repo is skipped when the update bot's branch for the target (`ratchets-bump/v<X.Y.Z>`, `helpers-bump/v<X.Y.Z>`) is already on its `origin`, when `origin` cannot be read, or when `package-sync/<package>-v<version>` is already there from an earlier run. Each is a move that waits for you. **Update all** moves the repo anyway: it does not look for the bot's branch, and it cuts an earlier run's branch again when that holds only the pin commit. A branch with anything else on it is skipped, never overwritten.
 3. **Pin.** The branch is cut off the base and the one pin line moves and is committed. A commit that is refused (a hook, no git identity) leaves nothing behind.
 4. **Install.** The pin is installed into the repo's own `.venv`.
-5. **Gate.** Exit 0 passes; exit 3 or a timeout is unknown, never a pass; anything else fails, and the result names the first line of the gate's output that reports a failure. The full output is kept in the runtime data root under `package-sync-logs/`.
+5. **Gate.** Exit 0 passes; exit 3 or a timeout is unknown, never a pass; anything else fails, and the result names the first line of the gate's output that reports a failure and lists its failing checks (below). The full output is kept in the runtime data root under `package-sync-logs/`.
 6. **Merge.** A pass merges only where `auto_merge` is on and the move is a patch or a minor, or under **Update all** for every move of a repo whose settings could be read. The branch is pushed onto the base at `origin` (never forced) when the repo has one, then the local base is fast-forwarded. A pass that may not merge waits for you on its local branch. A checkout that someone moved while the gate ran is not merged, and a session mid-turn at merge time leaves the passing branch for you.
 7. **Superseded pull requests.** Whatever the move's result, the update bot's open pull requests to a version at or below the pin on GitHub's base branch are closed with a "superseded by vX.Y.Z" comment, read back, and their branches deleted (never by force-push). Only the bot's own branch names, in the repo itself and aimed at its base, in repos of the configured GitHub owner. A close that could not be confirmed is reported unknown on the repo's result, never as closed. A revert closes none.
 
@@ -64,6 +64,15 @@ A merged move of a runtime package, where a Python process started from the chec
 - **Anything else** is named in the reason for you to restart yourself.
 
 Restarting is passkey-gated. The offer lasts as long as the last run's report.
+
+## A failed move
+
+A failed row that kept its branch lists **Failing checks**, folded: the gate's own summary lines (check, rule, file and line, count, or a failing test's name), or the install's error. A finding's message is left out, since it can quote the file, and local paths are removed. A failure whose lines could not be read says **failure detail unknown**.
+
+- **Copy fix prompt** puts a self-contained prompt on the clipboard: the repo, the kept branch, the version bump, the failing checks, and the ask to fix the code on that branch until the gate passes, never by growing a baseline, then merge.
+- **Send to chief** files that prompt as a `bug` issue on the repo, one per bump (an open issue with the same title is used again), and publishes a `fix-filed` event to the chief mailbox so the chief queues it. It is passkey-gated, and only the canonical webapp writes the mailbox; otherwise the toast says the chief was not told.
+
+Both last as long as the last run's report.
 
 ## Results
 

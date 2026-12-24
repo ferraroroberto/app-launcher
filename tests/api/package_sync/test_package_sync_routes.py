@@ -103,3 +103,27 @@ def test_a_restart_runs_only_where_the_last_run_offered_one(sync_env, monkeypatc
     assert calls == []  # nothing restarts until asked
     assert sync_env.post(url).status_code == 200
     assert calls == [("pins-it", "1.0.1")]
+
+
+def test_a_failed_move_is_filed_once_and_handed_to_the_chief(sync_env, monkeypatch):
+    filed, told = [], []
+    monkeypatch.setattr(router_mod.github_issues, "open_issue_titled",
+                        lambda owner, repo, title: filed[0][3] if filed else None)
+
+    def create(owner, repo, title, body, labels=()):
+        filed.append((repo, title, body, f"https://example.invalid/{repo}/issues/7"))
+        return filed[-1][3]
+
+    monkeypatch.setattr(router_mod.github_client, "create_issue", create)
+    monkeypatch.setattr(router_mod.fix_filed, "publish_fix_filed",
+                        lambda inbox, repo, number, *a, **k: told.append((repo, number)) or "sent")
+    monkeypatch.setattr(move_mod, "_install", lambda row, spec, ctx: "no matching distribution")
+    url = "/api/package-sync/fix/pins-it?package=fleet-ratchets"
+    assert sync_env.post(url).status_code == 404
+    started = sync_env.post("/api/package-sync/run", json={}).json()["started_at"]
+    result = _wait(sync_env, started)["results"][0]
+    assert result["checks"] == ["install failed: no matching distribution"]
+    first, second = sync_env.post(url).json(), sync_env.post(url).json()
+    assert (first["existed"], first["number"], first["chief"], second["existed"]) == (False, 7, "sent", True)
+    assert len(filed) == 1 and filed[0][2] == result["fix_prompt"] and told == [("pins-it", 7)] * 2
+    assert terminal_guard_level("/api/package-sync/fix/pins-it") == "passkey"

@@ -10,7 +10,7 @@
  * toast brings the totals.
  */
 
-import { apiFailToast, jsonApi, toast } from '../api.js';
+import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
 import { actionRow } from '../widgets/action-rows.js';
 import { chip } from '../widgets/glance.js';
 import { setAsyncState } from '../widgets/async-state.js';
@@ -31,7 +31,9 @@ const OUTCOME = {
 };
 
 const view = { repos: [], packages: [], prsReadAt: null, run: null, listed: false, planned: false,
-  all: false }; // all: the plan or run on screen is Update all, not Sync
+  all: false, // all: the plan or run on screen is Update all, not Sync
+  // Kept across the sheet's re-renders, by repo and package: open check lists and filed issues.
+  openChecks: new Set(), filed: {} };
 let card = null;
 let sheet = null;
 let follow = null;
@@ -272,8 +274,81 @@ async function restartApp(x, btn) {
   toast(x.name + ' restarted', 'ok');
 }
 
+// The gate's failing lines, folded; a failure whose lines could not be read says so.
+function failingChecks(x, key) {
+  if (!(x.checks || []).length) {
+    const p = document.createElement('p');
+    p.className = 'git-sync-reasons package-sync-checks';
+    p.textContent = 'failure detail unknown';
+    return p;
+  }
+  const d = document.createElement('details');
+  d.className = 'git-sync-reasons package-sync-checks';
+  d.open = view.openChecks.has(key);
+  d.addEventListener('toggle', function () { view.openChecks[d.open ? 'add' : 'delete'](key); });
+  const summary = document.createElement('summary');
+  summary.dataset.track = 'package-sync.fix-checks';
+  summary.textContent = 'Failing checks';
+  const pre = document.createElement('pre');
+  pre.textContent = x.checks.join('\n');
+  d.append(summary, pre);
+  return d;
+}
+
+async function copyFix(x, btn) {
+  try {
+    await writeClipboard(x.fix_prompt, { host: btn });
+  } catch (exc) {
+    apiFailToast('Not copied', exc);
+    return;
+  }
+  toast('Fix prompt copied', 'ok');
+}
+
+async function sendFix(x, key, btn) {
+  btn.disabled = true;
+  let filed;
+  try {
+    filed = await terminalJsonApi('/api/package-sync/fix/' + encodeURIComponent(x.id) + '?package=' +
+      encodeURIComponent(x.package), { method: 'POST', body: {} });
+  } catch (exc) {
+    apiFailToast(x.name + ': not sent to the chief', exc);
+    btn.disabled = false;
+    return;
+  }
+  const ref = filed.repo + '#' + filed.number;
+  const what = (filed.existed ? 'Already filed as ' : 'Filed ') + ref;
+  if (filed.chief !== 'sent') {
+    toast(what + ', but the chief was not told', 'warn');
+    btn.disabled = false;
+    return;
+  }
+  view.filed[key] = ref;
+  btn.textContent = 'Sent ' + ref;
+  toast(what + ' and sent to the chief', 'ok');
+}
+
+function fixActions(x, key) {
+  const row = document.createElement('span');
+  row.className = 'package-sync-fix';
+  row.innerHTML = '<button type="button" class="button-surface" data-track="package-sync.fix-copy">Copy fix prompt</button>' +
+    '<button type="button" class="button-surface" data-track="package-sync.fix-send">Send to chief</button>';
+  const copy = row.firstElementChild;
+  const send = row.lastElementChild;
+  if (view.filed[key]) send.textContent = 'Sent ' + view.filed[key];
+  send.disabled = !!view.filed[key];
+  copy.addEventListener('click', function () { copyFix(x, copy); });
+  send.addEventListener('click', function () { sendFix(x, key, send); });
+  return row;
+}
+
 function resultLine(x) {
   const li = stepLine(x.name, x.outcome, (x.from && x.to ? x.from + ' to ' + x.to + ': ' : '') + x.reason);
+  if (x.fix_prompt) {
+    // The run is part of the key, so a later run's failure is its own.
+    const key = [view.run.started_at, x.id, x.package].join(':');
+    li.append(failingChecks(x, key), fixActions(x, key));
+  }
   if (x.restart === 'self' || x.restart === 'tray') {
     const btn = document.createElement('button');
     btn.type = 'button';
