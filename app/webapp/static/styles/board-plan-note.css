@@ -22,7 +22,20 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+.plan-note-facts { margin: 0; display: flex; flex-direction: column; }
+.plan-note-facts dt { font-size: var(--font-body-sm); color: var(--muted); }
+.plan-note-facts dd { margin: 0 0 8px; }
 .plan-note-dialog .detail-actions[hidden] { display: none; }
+/* A held row's third line: why it is held right now. */
+.board-plan-live {
+  font-size: var(--font-body-sm);
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  min-width: 0;
+  max-width: 100%;
+}
 /* The glyph on a row that carries a note: quiet, before the status chip. */
 .board-plan-note-glyph { display: inline-flex; align-items: center; color: var(--muted); }
 .board-plan-note-glyph .icon { width: var(--icon-inline); height: var(--icon-inline); }
