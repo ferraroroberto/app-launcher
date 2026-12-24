@@ -55,7 +55,7 @@ switch = { src = "app/webapp/static/_vendored/controls/switch", sha = "f6ffc0d8d
 button = { src = "app/webapp/static/_vendored/controls/button", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/controls/button" }
 card = { src = "app/webapp/static/_vendored/surfaces/card", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/surfaces/card" }
 disclosure = { src = "app/webapp/static/_vendored/surfaces/disclosure", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/surfaces/disclosure" }
-home-head = { src = "app/webapp/static/_vendored/shell/home-head", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/home-head" }
+home-head = { src = "app/webapp/static/_vendored/shell/home-head", sha = "1d30f1d68b80920362182823b108a59ee73fe12e", dest = "app/webapp/static/_vendored/shell/home-head" }
 nav = { src = "app/webapp/static/_vendored/shell/nav", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/nav" }
 select-native = { src = "app/webapp/static/_vendored/controls/select-native", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/controls/select-native" }
 empty-state = { src = "app/webapp/static/_vendored/surfaces/empty-state", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/surfaces/empty-state" }
@@ -855,7 +855,11 @@ time_budget_s         = 1200
 # projection hands a session over from the Code row, answers the issue question, releases it from the open session's
 # menu and checks the chief's row offers neither. It needs a sessions list that changes with the chief-lane route's
 # answers, which no existing menu test serves. It measures the menu and the dialog, so it runs on WebKit too.
-test_budget = 692
+# 2026-12-24: 692 -> 696, for tests/e2e/shell/test_header_targets.py: one Chromium and one WebKit node measure the
+# page header's tappable parts against the health light and the CPU reading at 390px, on the Code, Jobs and Board
+# headers; one of each walks every part to where it lands in the phone viewport, across the five tabs and Settings.
+# Each leg needs sessions, jobs and Board mocks together, which no one-tab test serves.
+test_budget = 696
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
@@ -1163,6 +1167,7 @@ pytest_targets = [
     "tests/e2e/board/test_board_job_dismiss.py",
     "tests/e2e/shell/test_page_headers.py",
     "tests/e2e/shell/test_header_cpu_reading.py",
+    "tests/e2e/shell/test_header_targets.py",
     "tests/e2e/shell/test_header_pc_health.py",
     "tests/e2e/shell/test_text_size.py",
     "tests/e2e/shell/test_wide_layout.py",
@@ -1215,6 +1220,7 @@ pytest_targets = [
     "tests/e2e/life_os/test_resume_toggle.py",
     "tests/e2e/shell/test_page_headers.py",
     "tests/e2e/shell/test_header_cpu_reading.py",
+    "tests/e2e/shell/test_header_targets.py",
     "tests/e2e/shell/test_text_size.py",
     "tests/e2e/shell/test_action_row_lists.py",
     "tests/e2e/shell/test_markdown_tables.py",

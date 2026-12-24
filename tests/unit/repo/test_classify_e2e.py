@@ -256,7 +256,7 @@ _BOARD_TARGETS = (
     "tests/e2e/board/test_board_tab.py tests/e2e/board "
     "tests/e2e/board/test_board_nav_badge.py tests/e2e/board/test_board_job_dismiss.py "
     "tests/e2e/shell/test_page_headers.py "
-    "tests/e2e/shell/test_header_cpu_reading.py "
+    "tests/e2e/shell/test_header_cpu_reading.py tests/e2e/shell/test_header_targets.py "
     "tests/e2e/shell/test_header_pc_health.py "
     "tests/e2e/shell/test_text_size.py "
     "tests/e2e/shell/test_wide_layout.py "
@@ -277,7 +277,7 @@ _BOARD_TARGETS = (
 _LIFEOS_TARGETS = (
     "tests/e2e/life_os tests/e2e/life_os/test_life_tab_glance.py "
     "tests/e2e/life_os/test_resume_toggle.py tests/e2e/shell/test_page_headers.py "
-    "tests/e2e/shell/test_header_cpu_reading.py "
+    "tests/e2e/shell/test_header_cpu_reading.py tests/e2e/shell/test_header_targets.py "
     "tests/e2e/shell/test_text_size.py "
     "tests/e2e/shell/test_action_row_lists.py "
     "tests/e2e/shell/test_markdown_tables.py "

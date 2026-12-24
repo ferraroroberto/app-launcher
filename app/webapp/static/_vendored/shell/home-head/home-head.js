@@ -8,9 +8,13 @@
  * Pairs with home-head.css (`.head-exception[data-tone]`). The context line is
  * live and names only the exceptions, each in its tone's `*-text`, at most two
  * parts (about 22 characters at 390px), and falls back to a plain muted fact
- * when nothing is wrong. Pure render over what the caller computed: it keeps
- * no state and reads nothing but the slot it is handed. Text goes in with
- * `textContent`, never as HTML.
+ * when nothing is wrong. Pure render over what the caller computed, reading
+ * nothing but the slot it is handed. Text goes in with `textContent`, never as
+ * HTML.
+ *
+ * A part with a `target` is a real <button> that opens what it counts; one
+ * without stays a <span>. The only state kept is the last line drawn with
+ * buttons in it, so a poll that redraws the same line leaves them in place.
  */
 
 'use strict';
@@ -27,22 +31,69 @@ function toneRank(tone) {
   return tone in TONE_RANK ? TONE_RANK[tone] : 2;
 }
 
+// slot -> { key, parts, open } for a line that holds buttons. Replacing a button
+// between pointerdown and click loses the tap, and replacing a focused one loses
+// the keyboard's place, so an unchanged line only refreshes what its taps open.
+const drawn = new WeakMap();
+
+// What a tap on the part runs, or null for plain text. A key with nothing to
+// resolve it stays text too: a button that does nothing is worse than none.
+function opener(x, openTarget) {
+  if (typeof x.target === 'function') return x.target;
+  if (typeof x.target === 'string' && x.target && typeof openTarget === 'function') {
+    return function () { openTarget(x.target); };
+  }
+  return null;
+}
+
+function partButton(x, line, i) {
+  const part = document.createElement('button');
+  part.type = 'button';
+  part.setAttribute('aria-label', x.label || 'Open ' + x.text);
+  // dynamic-id-exempt: the caller passes its own constant id, one per part it builds
+  if (x.track) part.dataset.track = x.track;
+  part.addEventListener('click', function () { line.open[i](); });
+  return part;
+}
+
+// A part's words without its count, so focus follows "2 failing" to "3 failing".
+function partKind(button) {
+  return button.dataset.tone + button.getAttribute('aria-label').replace(/\d+/g, '');
+}
+
 /**
  * Render one context line into a header's `.status` slot.
  *
  * @param {HTMLElement|null|undefined} el  the `.status` slot; absent = no-op,
  *        so a header without one needs no guard at the call site.
- * @param {Array<{text: string, tone?: string}>|null|undefined} exceptions
+ * @param {Array<{text: string, tone?: string, target?: (Function|string),
+ *        label?: string, track?: string}>|null|undefined} exceptions
  *        what is wrong, `tone` one of `danger` | `attention` | `neutral`.
- *        Entries without text are ignored.
+ *        Entries without text are ignored. `target` makes the part a button: a
+ *        callback, or a key handed to `openTarget`. `label` names where it goes
+ *        ("Open 2 failing jobs"); `track` is its constant usage-log id.
  * @param {string} [fallback]  the plain muted fact shown when nothing is wrong.
+ * @param {(key: string) => void} [openTarget]  opens a part's `target` key.
  */
-export function renderHeadStatus(el, exceptions, fallback) {
+export function renderHeadStatus(el, exceptions, fallback, openTarget) {
   if (!el) return;
   const shown = (exceptions || [])
     .filter(function (x) { return x && x.text; })
     .sort(function (a, b) { return toneRank(a.tone) - toneRank(b.tone); })
     .slice(0, HEAD_MAX_PARTS);
+  const line = { key: '', parts: [], open: shown.map(function (x) { return opener(x, openTarget); }) };
+  line.key = JSON.stringify(shown.map(function (x, i) {
+    return [x.text, x.tone, x.label, x.track, Boolean(line.open[i])];
+  }));
+  const last = drawn.get(el);
+  if (last && last.key === line.key
+      && last.parts.every(function (p) { return p.parentNode === el; })) {
+    last.open = line.open;
+    return;
+  }
+  drawn.delete(el);
+  const focused = last && last.parts.includes(document.activeElement)
+    ? partKind(document.activeElement) : null;
   el.textContent = '';
   // The slot ellipsizes, so the full line rides along as the tooltip.
   el.title = shown.length ? shown.map(function (x) { return x.text; }).join(' · ') : (fallback || '');
@@ -53,12 +104,17 @@ export function renderHeadStatus(el, exceptions, fallback) {
   }
   shown.forEach(function (x, i) {
     if (i) el.appendChild(document.createTextNode(' · '));
-    const part = document.createElement('span');
+    const part = line.open[i] ? partButton(x, line, i) : document.createElement('span');
     part.className = 'head-exception';
     part.dataset.tone = x.tone || 'neutral';
     part.textContent = x.text;
     el.appendChild(part);
+    line.parts.push(part);
   });
+  const buttons = line.parts.filter(function (p, i) { return line.open[i]; });
+  if (buttons.length) drawn.set(el, line);
+  const again = focused && buttons.find(function (p) { return partKind(p) === focused; });
+  if (again) again.focus({ preventScroll: true });
   // The worst part's tone, for an app hook on the slot itself; the colour is
   // always the part's own.
   el.dataset.tone = shown[0].tone || 'neutral';

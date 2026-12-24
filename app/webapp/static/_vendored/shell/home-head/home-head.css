@@ -60,6 +60,41 @@
 .home-head .status .head-exception[data-tone="attention"] { color: var(--attention-text); }
 .home-head .status .head-exception[data-tone="danger"] { color: var(--danger-text); }
 
+/* A part with a target is a <button> that still reads as the line's text, at a
+ * real 44px box (design.md "Touch targets", adjacent cluster). The height comes
+ * from the line height, inside the 52px row; the text never grows. Sideways the
+ * box takes 3px of the space on each side and stops short of the " · ", so
+ * neighbouring targets never touch and a tap on the separator does nothing. A
+ * part shorter than 44px ("1 you") is widened to it. */
+.home-head .status button.head-exception {
+  box-sizing: border-box;
+  min-width: var(--hit-min, 44px);
+  height: var(--hit-min, 44px);
+  margin: 0 -3px;
+  padding: 0 3px;
+  border: 0;
+  border-radius: var(--radius-sm, 8px);
+  background: transparent;
+  box-shadow: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: inherit;
+  text-align: center;
+  white-space: nowrap;
+  cursor: pointer;
+}
+/* The slot clips its overflow, so it carries the same 3px at both ends (the
+ * room its text gets is unchanged) and the ring is drawn inside the box. */
+.home-head .status:has(> button.head-exception) {
+  margin: 0 -3px;
+  padding: 0 3px;
+  line-height: var(--hit-min, 44px);
+}
+.home-head .status button.head-exception:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
 /* Icon-only trailing actions: the theme toggle and the Settings gear, pinned
  * right (the first one's margin-left:auto holds the pair there even when no
  * .status is present). Each is an `.icon-button` (icon-button/, design.md) — the

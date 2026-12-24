@@ -48,8 +48,9 @@
 /* The launcher's health light, left of the CPU reading: a mark whose shape says
    the state as well as its colour (health/launcher-light.js). It takes 3px
    from the header line, which has 6px to spare at 390px in its longest compact
-   form. The 44px target reaches left, over the line's text; the reading's own
-   gives up its left overhang so the two never share a pixel. */
+   form. The 44px target reaches left, up to the line's last tappable part
+   (home-head.js sets the reach); the reading's own gives up its left overhang
+   so no two share a pixel. */
 .home-head .health-light {
   position: relative;
   flex: none;
@@ -61,7 +62,12 @@
   background: transparent;
   cursor: pointer;
 }
-.home-head .health-light::before { inset: -5px 0 -5px -34px; }
+.home-head .health-light::before { inset: -5px 0 -5px calc(-1 * var(--light-reach, 34px)); }
+/* Two tappable parts and the light need 44px each: on a phone the title's
+   glyph gives them its room. The title still names the tab. */
+@media (max-width: 480px) {
+  .home-head:has(.status > button ~ button) .home-title .icon { display: none; }
+}
 .home-head .cpu-reading::before { left: -1px; }
 .home-head .health-light::after {
   content: '';

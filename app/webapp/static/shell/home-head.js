@@ -12,6 +12,8 @@
  * are on it, all through the vendored renderHeadStatus
  * (_vendored/shell/home-head/home-head.js), which sorts exceptions by
  * severity: "stalled" (danger) shows before "needs you" (attention).
+ * Each exception is a button to what it counts (head-targets.js); the plain
+ * count is text.
  */
 
 import { BOARD_POLL_MS, els, state } from '../state.js';
@@ -23,6 +25,10 @@ import { sessionAttention } from '../widgets/glance.js';
 import { setTabBadge } from '../tabs.js';
 import { profileNeedsSetup } from '../settings/telegram-setup.js';
 import { plural } from '../shared/format.js';
+import { jobFailing, jobNotFiring } from '../shared/job-exceptions.js';
+import {
+  openDownApp, openJobsInTrouble, openRecap, openTelegramSetup, openWaitingSessions,
+} from './head-targets.js';
 
 // The CPU reading never hides, so a line that no longer fits beside it gets
 // shorter instead: each part may carry a `short` form that still reads whole
@@ -30,9 +36,26 @@ import { plural } from '../shared/format.js';
 // natural width, would be cut by the slot's ellipsis (design.md page-header).
 const fitted = new WeakSet();
 
+// The health light's tap area reaches this far left of its mark, for a 44px
+// target. Two tappable parts shorten to leave it that room; whatever is left
+// decides the reach, so it stops where the last part starts.
+const LIGHT_REACH = 34;
+
+function healthLight(el) {
+  return el.parentElement.querySelector(':scope > .health-light');
+}
+
+function fitLightReach(el) {
+  const light = healthLight(el);
+  if (!light) return;
+  const last = el.querySelector('button.head-exception:last-of-type');
+  const room = last
+    ? Math.floor(light.getBoundingClientRect().left - last.getBoundingClientRect().right) : LIGHT_REACH;
+  light.style.setProperty('--light-reach', Math.max(0, Math.min(LIGHT_REACH, room)) + 'px');
+}
+
 function fitHeadStatus(el) {
   const parts = el.querySelectorAll('.head-exception[data-short]');
-  if (!parts.length) return;
   const wear = function (compact) {
     parts.forEach(function (p) { p.textContent = compact ? p.dataset.short : p.dataset.full; });
   };
@@ -41,7 +64,9 @@ function fitHeadStatus(el) {
   if (!el.clientWidth) return;
   const text = document.createRange();
   text.selectNodeContents(el);
-  if (text.getBoundingClientRect().width > el.clientWidth + 0.5) wear(true);
+  const kept = healthLight(el) && el.querySelectorAll('button.head-exception').length > 1 ? LIGHT_REACH : 0;
+  if (text.getBoundingClientRect().width > el.clientWidth - kept + 0.5) wear(true);
+  fitLightReach(el);
 }
 
 // renderHeadStatus plus the compact forms. The slot's own size depends on its
@@ -69,17 +94,25 @@ export function renderFittedHeadStatus(el, exceptions, fallback) {
 // is the Apps tab's, and git lives in the Projects card.
 export function renderHomeHead() {
   const shown = state.sessions.filter(function (s) { return !isHiddenChannel(s); });
-  let needsYou = 0;
-  let stalled = 0;
+  const needsYou = [];
+  const stalled = [];
   // The chief is listed but never waits on the owner (its chat bar is the way in).
   shown.filter(function (s) { return !isOffBoard(s); }).forEach(function (s) {
     const att = sessionAttention(s);
-    if (att === 'stalled') stalled += 1;
-    else if (att === 'needs-you') needsYou += 1;
+    if (att === 'stalled') stalled.push(s);
+    else if (att === 'needs-you') needsYou.push(s);
   });
   const exceptions = [];
-  if (needsYou) exceptions.push({ text: needsYou + ' needs you', short: needsYou + ' you', tone: 'attention' });
-  if (stalled) exceptions.push({ text: stalled + ' stalled', tone: 'danger' });
+  if (needsYou.length) {
+    exceptions.push({ text: needsYou.length + ' needs you', short: needsYou.length + ' you', tone: 'attention',
+      target: function () { openWaitingSessions(needsYou); }, track: 'code.head-needs-you',
+      label: 'Open ' + needsYou.length + ' needs you on the Board' });
+  }
+  if (stalled.length) {
+    exceptions.push({ text: stalled.length + ' stalled', tone: 'danger',
+      target: function () { openWaitingSessions(stalled); }, track: 'code.head-stalled',
+      label: 'Open ' + stalled.length + ' stalled on the Board' });
+  }
   renderFittedHeadStatus(els.homeHeadStatus, exceptions, plural(shown.length, 'session', 'sessions'));
   renderOtherHeads();
   renderBoardBadge();
@@ -128,11 +161,13 @@ function renderAppsHead() {
   });
   const down = apps.filter(function (a) {
     return a.kind === 'tunnel' && a.health === 'down';
-  }).length;
+  });
   const running = state.runningApps.length;
-  renderHeadStatus(
+  renderFittedHeadStatus(
     els.appsHeadStatus,
-    down ? [{ text: down + ' down', tone: 'danger' }] : [],
+    down.length ? [{ text: down.length + ' down', tone: 'danger',
+      target: function () { openDownApp(down[0].id); }, track: 'apps.head-down',
+      label: 'Open ' + down.length + ' down in the Apps list' }] : [],
     plural(apps.length, 'app', 'apps') + (running ? ' · ' + running + ' running' : '')
   );
 }
@@ -140,17 +175,15 @@ function renderAppsHead() {
 // Jobs: "N failing" (a failed last run, or stuck, as the Board
 // counts them) and "N not firing" (a schedule with no runs), else "N jobs".
 function renderJobsHead() {
-  let failing = 0;
-  let notFiring = 0;
-  state.jobs.forEach(function (j) {
-    const last = j.last_run || {};
-    const outcome = last.outcome || last.status;
-    if (j.stuck || (!j.running && outcome === 'failed')) failing += 1;
-    if (j.coverage && j.coverage.state === 'problem') notFiring += 1;
-  });
+  const failing = state.jobs.filter(jobFailing).length;
+  const notFiring = state.jobs.filter(jobNotFiring).length;
   const exceptions = [];
-  if (failing) exceptions.push({ text: failing + ' failing', short: failing + ' fail', tone: 'danger' });
-  if (notFiring) exceptions.push({ text: notFiring + ' not firing', short: notFiring + ' idle', tone: 'attention' });
+  if (failing) exceptions.push({ text: failing + ' failing', short: failing + ' fail', tone: 'danger',
+    target: function () { openJobsInTrouble('failing'); }, track: 'jobs.head-failing',
+    label: 'Open ' + failing + ' failing ' + (failing === 1 ? 'job' : 'jobs') });
+  if (notFiring) exceptions.push({ text: notFiring + ' not firing', short: notFiring + ' idle', tone: 'attention',
+    target: function () { openJobsInTrouble('not-firing'); }, track: 'jobs.head-not-firing',
+    label: 'Open ' + notFiring + ' not firing ' + (notFiring === 1 ? 'job' : 'jobs') });
   renderFittedHeadStatus(els.jobsHeadStatus, exceptions, plural(state.jobs.length, 'job', 'jobs'));
 }
 
@@ -159,10 +192,11 @@ function renderJobsHead() {
 function renderLifeHead() {
   const r = state.lifeOsRecap;
   const status = r && r.available ? r.staleness : '';
-  renderHeadStatus(
+  renderFittedHeadStatus(
     els.lifeHeadStatus,
     status === 'due' || status === 'overdue'
-      ? [{ text: 'recap ' + status, tone: 'attention' }] : [],
+      ? [{ text: 'recap ' + status, tone: 'attention',
+        target: openRecap, track: 'lifeos.head-recap', label: 'Open recap ' + status }] : [],
     plural(state.lifeOsSkills.length, 'skill', 'skills')
   );
 }
@@ -175,9 +209,11 @@ export function renderSettingsHead() {
   const ch = state.lifeOsChannels;
   const exceptions = [];
   const missing = (ch.profiles || []).filter(profileNeedsSetup).length;
-  if (missing) exceptions.push({ text: 'Telegram: ' + missing + ' missing', short: missing + ' missing', tone: 'attention' });
+  if (missing) exceptions.push({ text: 'Telegram: ' + missing + ' missing', short: missing + ' missing', tone: 'attention',
+    target: openTelegramSetup, track: 'settings.head-telegram', label: 'Open Telegram: ' + missing + ' missing' });
   if (!ch.setup && state.lifeOsChannelsFailed) {
-    exceptions.push({ text: 'Telegram unreadable', short: 'no data', tone: 'neutral' });
+    exceptions.push({ text: 'Telegram unreadable', short: 'no data', tone: 'neutral',
+      target: openTelegramSetup, track: 'settings.head-telegram', label: 'Open Telegram unreadable' });
   }
   renderFittedHeadStatus(els.settingsHeadStatus, exceptions,
     state.buildSha ? 'Build ' + state.buildSha : '');

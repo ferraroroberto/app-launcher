@@ -68,6 +68,11 @@
           </label>
           <button id="jobsAddBtn" data-track="jobs-add" type="button" class="icon-button jobs-add-btn" aria-haspopup="dialog" aria-label="Add job" title="Add job"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg></button>
         </div>
+        <!-- The list narrowed from the page header (jobs-focus.js). -->
+        <div id="jobsFocus" class="jobs-focus" role="status" hidden>
+          <span id="jobsFocusText"></span>
+          <button data-track="jobs.focus-clear" type="button" id="jobsFocusClear" class="button-ghost">Show all</button>
+        </div>
         <ul id="jobsList" class="card-list action-rows" aria-label="Jobs"></ul>
         <div id="jobsFilterEmpty" class="empty-state" hidden>
           <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>

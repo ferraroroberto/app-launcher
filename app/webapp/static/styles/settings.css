@@ -6,6 +6,20 @@
 .settings-page-status { margin-top: var(--space-md); }
 .settings-page-status .head-exception[data-tone="attention"] { color: var(--attention-text); }
 .settings-page-status .head-exception[data-tone="danger"] { color: var(--danger-text); }
+/* The page has no home-head card, so its tappable part gets the same box here. */
+.settings-page-status button.head-exception {
+  min-width: var(--hit-min);
+  height: var(--hit-min);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
 .settings-page-status:empty { display: none; }
 .settings-page-status:empty + .settings-group-label { margin-top: var(--space-md); }
 /* A wrapper's first label counts as a first child, so the wrapper supplies the
