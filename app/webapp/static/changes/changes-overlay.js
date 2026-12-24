@@ -31,11 +31,11 @@
 
 import { els } from '../state.js';
 import { apiFailToast, escapeHtml, jsonApi, sessionRoute, toast, writeClipboard } from '../api.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { diffTint, renderHunks } from './diff-view.js';
 import { tintDiffLines } from './syntax-tint.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { fileBadge, fileCounts, fileKey, fileName } from '../chat/edited-card.js';
 import { previewKind, renderFileView, windowsPath } from './file-view.js';
 import { openTextPreview } from '../widgets/lightbox.js';

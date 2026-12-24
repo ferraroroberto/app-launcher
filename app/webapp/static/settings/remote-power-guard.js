@@ -10,7 +10,7 @@
  */
 import { els, state } from '../state.js';
 import { apiFailToast, escapeHtml, jsonApi, toast, writeClipboard } from '../api.js';
-import { setSwitch } from '../_vendored/switch/switch.js';
+import { setSwitch } from '../_vendored/controls/switch/switch.js';
 import { showPath } from './settings-sheets.js';
 
 const SHEET_ID = 'remotePowerGuardSheet';

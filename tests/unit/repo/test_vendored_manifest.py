@@ -35,7 +35,11 @@ def _declared_sources() -> set[str]:
 
 
 def test_every_vendored_component_is_declared_or_excluded():
-    components = sorted(p.name for p in _VENDORED_DIR.iterdir() if p.is_dir())
+    components = sorted(
+        f"{p.parent.name}/{p.name}"
+        for group in _VENDORED_DIR.iterdir() if group.is_dir()
+        for p in group.iterdir() if p.is_dir()
+    )
     assert components, "no vendored components found -- wrong path?"
     declared = _declared_sources()
     missing = [

@@ -28,7 +28,7 @@ import { apiFailToast, jsonApi, toast, logPollFailure } from '../api.js';
 import { applyLaunchSizePayload } from '../shared/launch-size.js';
 import { handleLaunchResponse } from '../terminal/terminal.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { wireModelCombo } from '../shared/model-combo.js';
 import { calendarDaysFromToday } from '../shared/format.js';
 import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
@@ -42,7 +42,7 @@ import { openSettingsAt } from '../tabs.js';
 import { renderChannelSetup } from '../settings/telegram-setup.js';
 import { renderBots } from '../settings/telegram-bots.js';
 import { renderSettingsValues } from '../settings/settings-sheets.js';
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { openBrowser, refreshFileListIfOpen, wireContentBrowser } from './life-os-content.js';
 import {

@@ -27,7 +27,7 @@ from src.subprocess_flags import NO_WINDOW
 from src.usage_log import UsageLog, foreground_time, parse_batch
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CLIENT = REPO_ROOT / "app" / "webapp" / "static" / "_vendored" / "usage-log" / "usage-log.js"
+CLIENT = REPO_ROOT / "app" / "webapp" / "static" / "_vendored" / "data" / "usage-log" / "usage-log.js"
 PROBE = Path(__file__).resolve().parent / "_usage_log_time_probe.mjs"
 #: The probe's minute 0.
 START = datetime(2026, 10, 12, 9, 0, tzinfo=UTC)

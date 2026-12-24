@@ -6,8 +6,8 @@
  */
 
 import { els, state, TOKEN_KEY } from './state.js';
-import { requestSignIn } from './_vendored/sign-in/sign-in.js';
-import { showToast as toast } from './_vendored/toast/toast.js';
+import { requestSignIn } from './_vendored/access/sign-in/sign-in.js';
+import { showToast as toast } from './_vendored/surfaces/toast/toast.js';
 import { escapeHtml } from './widgets/dom-utils.js';
 
 // --------------------------------------------------------------- tokens

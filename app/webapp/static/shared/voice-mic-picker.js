@@ -11,7 +11,7 @@
  *   held:        called with true once a hold fires, false at the next press.
  */
 
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { usage } from '../shell/usage.js';
 import { labelsHidden, microphoneChoices } from './mic-choices.js';
 

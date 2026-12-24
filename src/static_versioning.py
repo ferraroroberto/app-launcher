@@ -64,7 +64,7 @@ _JS_IMPORT_RE = re.compile(
 )
 
 # ``href``/``src`` pointing at a hashable ``/static/`` asset — including
-# subdirectories (e.g. ``/static/_vendored/nav/nav-tabs.css``). Same
+# subdirectories (e.g. ``/static/_vendored/shell/nav/nav-tabs.css``). Same
 # idempotence rule as the JS import regex. ``/static/vendor/…`` paths
 # still pass through unstamped because ``vendor`` never appears in the
 # hash map (``_SKIP_DIRS``), not because the regex excludes them.
@@ -93,7 +93,7 @@ def compute_asset_hashes(static_dir: Path) -> Dict[str, str]:
 
     Every value is the same fleet hash (see the module docstring); the
     dict is keyed by the file's static-dir-relative posix path (e.g.
-    ``_vendored/nav/nav-tabs.css``), not the bare filename, so the
+    ``_vendored/shell/nav/nav-tabs.css``), not the bare filename, so the
     rewriters can resolve subdirectory references and so two files
     sharing a basename in different directories don't collide.
     """
@@ -138,8 +138,8 @@ def _resolve_specifier(from_dir: str, spec: str) -> str:
     ``from_dir`` is the static-dir-relative posix directory of the file
     doing the importing (empty string at the static root). Returns the
     static-dir-relative posix path used as the ``hashes`` lookup key,
-    e.g. ``_resolve_specifier("_vendored/empty-state", "../icons/icons.js")
-    == "_vendored/icons/icons.js"``.
+    e.g. ``_resolve_specifier("_vendored/surfaces/empty-state", "../icons/icons.js")
+    == "_vendored/shell/icons/icons.js"``.
     """
     joined = posixpath.join(from_dir, spec) if from_dir else spec
     return posixpath.normpath(joined)
@@ -151,7 +151,7 @@ def rewrite_js_imports(body: str, hashes: Dict[str, str], from_dir: str = "") ->
     ``from_dir`` is the static-dir-relative posix directory of the file
     being rewritten (empty string for a file at the static root) —
     needed to resolve ``./`` and ``../`` specifiers (including into
-    subdirectories, e.g. ``./_vendored/icons/icons.js``) against
+    subdirectories, e.g. ``./_vendored/shell/icons/icons.js``) against
     ``hashes``, which is keyed by static-dir-relative path. Imports with
     no matching entry are left alone. Existing ``?v=…`` is replaced, so
     re-rewriting a served body is idempotent.
@@ -173,7 +173,7 @@ def rewrite_index_html(body: str, hashes: Dict[str, str]) -> str:
     """Stamp ``?v=<hash>`` onto every ``/static/<relpath>.(css|js)`` href/src.
 
     ``<relpath>`` may include subdirectories (e.g.
-    ``_vendored/nav/nav-tabs.css``) since it maps directly onto a
+    ``_vendored/shell/nav/nav-tabs.css``) since it maps directly onto a
     ``hashes`` key — no resolution needed, unlike a relative JS import.
     Unknown files pass through unchanged — robust against a new asset
     not yet in the hash map. Existing ``?v=…`` is replaced.

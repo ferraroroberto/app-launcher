@@ -10,7 +10,7 @@
  */
 
 import { el } from '../widgets/dom-utils.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { copyText } from '../apps/apps-listeners.js';
 import { state } from '../state.js';
 import { fillRoot } from './fill-root.js';

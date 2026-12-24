@@ -19,7 +19,7 @@
 import { state } from '../state.js';
 import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
 import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';
-import { setSwitch, switchEl } from '../_vendored/switch/switch.js';
+import { setSwitch, switchEl } from '../_vendored/controls/switch/switch.js';
 import { renderSettingsValues } from './settings-sheets.js';
 import { refreshVoiceMemory, wireVoiceMemory } from './voice-memory.js';
 

@@ -11,7 +11,7 @@ import { actionRow } from '../widgets/action-rows.js';
 import { sessionRoute, toast } from '../api.js';
 import { setAsyncState } from '../widgets/async-state.js';
 import { avatar } from '../widgets/glance.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { openImageViewer } from '../widgets/lightbox.js';
 import { fmtCardStamp, formatBytes, plural } from '../shared/format.js';
 import { els } from '../state.js';

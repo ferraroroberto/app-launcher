@@ -17,7 +17,7 @@ import { AuthRequiredError, sessionRoute } from '../api.js';
 import { setAsyncState } from '../widgets/async-state.js';
 import { chip } from '../widgets/glance.js';
 import { fmtDuration } from '../shared/format.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { statusChip } from './task-state.js';
 
 // Why the server could not read, in the words the sheet shows.

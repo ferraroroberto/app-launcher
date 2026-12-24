@@ -9,7 +9,7 @@
 import { state } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
 import { fetchConfig, wireConfigSwitch } from './claude-options.js';
-import { setSwitch } from '../_vendored/switch/switch.js';
+import { setSwitch } from '../_vendored/controls/switch/switch.js';
 
 function field() {
   return document.getElementById('llmHubUrl');

@@ -13,7 +13,7 @@ from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
 _STATIC_DIR = _REPO_ROOT / "app" / "webapp" / "static"
-_SPRITE_PATH = _STATIC_DIR / "_vendored" / "icons" / "icons-sprite.html"
+_SPRITE_PATH = _STATIC_DIR / "_vendored" / "shell" / "icons" / "icons-sprite.html"
 
 _ICON_REFERENCE_RE = re.compile(r"icon\(\s*['\"]([\w-]+)['\"]|#i-([\w-]+)")
 _SYMBOL_ID_RE = re.compile(r'<symbol\s+id="i-([\w-]+)"')
@@ -22,7 +22,7 @@ _SYMBOL_ID_RE = re.compile(r'<symbol\s+id="i-([\w-]+)"')
 # "#i-NAME" / "icon('NAME')" as literal placeholder examples, not real
 # references — the component's own files are excluded from the scan.
 _EXCLUDED_FILES = {
-    _STATIC_DIR / "_vendored" / "icons" / "icons.js",
+    _STATIC_DIR / "_vendored" / "shell" / "icons" / "icons.js",
     _SPRITE_PATH,
 }
 

@@ -190,9 +190,16 @@ def test_a_refusal_shows_the_helpers_reason_not_its_exit_code(rig):
 
 
 def test_the_real_helper_refusal_is_read_from_what_it_prints(tmp_path):
-    claim = SimpleNamespace(remove_worktree=lambda path: (
-        print(f"REFUSING: {path} -- it holds 2 ignored path(s) nothing regenerates: a, b. "
-              "Save them first. Nothing was touched.", file=sys.stderr) or 2))
+    claim = SimpleNamespace(
+        remove_worktree=lambda path: (
+            print(
+                f"REFUSING: {path} -- it holds 2 ignored path(s) nothing regenerates: a, b. "
+                "Save them first. Nothing was touched.",
+                file=sys.stderr,
+            )
+            or 2
+        )
+    )
     contract = SweepContract(None, claim, None)
     assert contract.remove_reasoned(tmp_path) == (
         2, "it holds 2 ignored path(s) nothing regenerates: a, b. Save them first.")
@@ -214,7 +221,10 @@ def test_remove_runs_as_a_background_job_and_a_double_tap_starts_one(rig):
     fn(*args)
     section = rig.sweep.section()
     assert rig.contract.removed == ["demo-wt-2"]
-    assert section["removals"] == {} and section["last_removal"]["message"] == "Removed demo-wt-2."
+    assert (
+        section["removals"] == {}
+        and section["last_removal"]["message"] == "Removed demo-wt-2."
+    )
 
 
 def test_a_refused_job_keeps_its_reason_on_the_row_and_can_be_tried_again(rig):
@@ -234,8 +244,11 @@ def test_a_refused_job_keeps_its_reason_on_the_row_and_can_be_tried_again(rig):
 def test_holder_never_clears_what_it_cannot_establish(monkeypatch):
     verdicts = {}
     sweep = SimpleNamespace(
-        IN_USE="in-use", UNKNOWN="unknown",
-        classify_worktree=lambda path, **lk: verdicts["marked" if lk["markers"] else "bare"],
+        IN_USE="in-use",
+        UNKNOWN="unknown",
+        classify_worktree=lambda path, **lk: verdicts[
+            "marked" if lk["markers"] else "bare"
+        ],
     )
     contract = SweepContract(sweep, None, None)
     lookups = {"dirs": [], "markers": {"demo#2": {}}, "processes": [], "managed": {}}
@@ -249,7 +262,9 @@ def test_holder_never_clears_what_it_cannot_establish(monkeypatch):
     assert holder("has-work", "has-work") is None
     assert holder("unknown", "unknown") is None  # unknown content, nothing holding it
     assert "In use" in holder("unknown", "in-use")
-    assert "Can't tell" in holder("unknown", "has-work")  # the marker's owner is unproven
+    assert "Can't tell" in holder(
+        "unknown", "has-work"
+    )  # the marker's owner is unproven
     lookups["processes"] = None
     assert "Can't tell" in holder("has-work", "has-work")
 

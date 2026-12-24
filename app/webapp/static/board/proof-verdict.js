@@ -19,7 +19,7 @@
 
 import { apiFailToast, jsonApi, toast } from '../api.js';
 import { el } from '../widgets/dom-utils.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { plural } from '../shared/format.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { openProof } from './proof-chip.js';

@@ -20,7 +20,7 @@
 import { els } from '../state.js';
 import { jsonApi } from '../api.js';
 import { openLinksOnThePc, renderEntries } from '../chat/transcript-render.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { mountScrollerPill } from '../composer/latest-pill.js';
 
 // null while closed, else { row, openRaw, url, primary }. `seq` drops a slow

@@ -1,4 +1,4 @@
-/* One list row on the vendored action-row (_vendored/action-row/).
+/* One list row on the vendored action-row (_vendored/controls/action-row/).
  *
  * The row's text column is its primary action: one `.action-row-main`
  * button the full height of the row. Beside it sit at most a leading
@@ -8,7 +8,7 @@
  * the Apps and Trays lists are all built here.
  */
 
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { attachSwipe } from './swipe-row.js';
 
 // A snake_case token in a row title (an issue named after a module, a test)

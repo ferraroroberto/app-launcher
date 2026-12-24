@@ -3,7 +3,7 @@
  * no tab: every page header's gear opens it as a full page over the current
  * tab, and closing it returns there.
  *
- * Wraps the vendored _vendored/nav/nav-tabs.js — that file owns
+ * Wraps the vendored _vendored/shell/nav/nav-tabs.js — that file owns
  * tab/pane discovery, ARIA + roving tabindex, the scroll reset on a tab
  * switch, and the visualViewport pin (browser-tab toolbar only; never a
  * measured translate in the installed app). This module only keeps
@@ -17,7 +17,7 @@
 import { state } from './state.js';
 import { refreshRemoteVoiceNote } from './voice/voice-remote.js';
 import { revealSettingsField } from './settings/settings-sheets.js';
-import { initNavTabs } from './_vendored/nav/nav-tabs.js';
+import { initNavTabs } from './_vendored/shell/nav/nav-tabs.js';
 
 let nav = null;
 

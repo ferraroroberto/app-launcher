@@ -31,7 +31,7 @@
  * mounted before it existed.
  */
 
-import { setSwitch, switchEl } from '../_vendored/switch/switch.js';
+import { setSwitch, switchEl } from '../_vendored/controls/switch/switch.js';
 import { el } from '../widgets/dom-utils.js';
 
 // One labelled switch: the visible word and the vendored track in one

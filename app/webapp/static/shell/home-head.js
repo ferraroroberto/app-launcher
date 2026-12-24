@@ -10,12 +10,12 @@
  * 390px that leaves about 22 characters, so at most two parts. Code, the
  * Board, Apps, Jobs, Life and Settings
  * are on it, all through the vendored renderHeadStatus
- * (_vendored/home-head/home-head.js), which sorts exceptions by
+ * (_vendored/shell/home-head/home-head.js), which sorts exceptions by
  * severity: "stalled" (danger) shows before "needs you" (attention).
  */
 
 import { BOARD_POLL_MS, els, state } from '../state.js';
-import { renderHeadStatus } from '../_vendored/home-head/home-head.js';
+import { renderHeadStatus } from '../_vendored/shell/home-head/home-head.js';
 import { isHiddenChannel, isOffBoard } from '../sessions/channel-sessions.js';
 import { openQuestionCount } from '../board/chief-keys.js';
 import { ownerNeedsCount } from '../board/owner-needs.js';

@@ -8,7 +8,7 @@
 import { els, state, TT_KEY, TT_EXP_KEY } from '../state.js';
 import { apiFailToast, authHeaders, jsonApi, toast } from '../api.js';
 import { confirmDialog, promptDialog } from '../widgets/confirm-dialog.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { renderSettingsValues } from '../settings/settings-sheets.js';
 
 // ----------------------------------------------------------- b64url helpers

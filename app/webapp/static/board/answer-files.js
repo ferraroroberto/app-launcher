@@ -16,7 +16,7 @@
  */
 
 import { el } from '../widgets/dom-utils.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { toast } from '../api.js';
 import { cancelledSummary, createAttachQueue, summarize } from '../composer/attach-batch.js';
 import { trackFeature } from '../settings/feature-track.js';

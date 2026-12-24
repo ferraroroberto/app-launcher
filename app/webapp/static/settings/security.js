@@ -7,8 +7,8 @@
  * sheet, which it offers only when the server says a restart is needed.
  */
 
-import { bindSecuritySettings } from '../_vendored/security-settings/security-settings.js';
-import { openRestartSheet } from '../_vendored/page-foot/restart-sheet.js';
+import { bindSecuritySettings } from '../_vendored/access/security-settings/security-settings.js';
+import { openRestartSheet } from '../_vendored/shell/page-foot/restart-sheet.js';
 import { AuthRequiredError, apiRaw, jsonApi } from '../api.js';
 
 async function postPassword(url, body) {

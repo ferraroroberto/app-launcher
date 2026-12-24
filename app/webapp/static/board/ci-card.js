@@ -7,7 +7,7 @@
 import { actionRow } from '../widgets/action-rows.js';
 import { chip } from '../widgets/glance.js';
 import { fmtDuration } from '../shared/format.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { AttentionState, isDismissible } from './attention-state.js';
 
 // A failed workflow is danger, like a failed Job; an unread repo wants a look.

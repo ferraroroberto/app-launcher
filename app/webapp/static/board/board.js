@@ -50,9 +50,9 @@ import { sessionTitle } from '../sessions/sessions.js';
 import { applyLaunchSizePayload } from '../shared/launch-size.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
 import { openTerminal } from '../terminal/terminal.js';
-import { emptyStateEl } from '../_vendored/empty-state/empty-state.js';
-import { runBusy } from '../_vendored/button/busy.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { emptyStateEl } from '../_vendored/surfaces/empty-state/empty-state.js';
+import { runBusy } from '../_vendored/controls/button/busy.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { isOffBoard } from '../sessions/channel-sessions.js';
 import { brandIconEl } from '../widgets/dom-utils.js';
@@ -63,7 +63,7 @@ import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
 import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
 import { readSnapshot, saveSnapshot } from '../shared/boot-snapshot.js';
 import { renderBoardBadge, renderFittedHeadStatus } from '../shell/home-head.js';
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import {
   boardRepoFilter, getBoardDispatchModel, isChiefCard, matchesRepoFilter, syncDispatchBar,
   wireDispatch,
@@ -93,7 +93,7 @@ import { renderDigest, wireDigest } from './morning-digest.js';
 import { countShown } from './parts/shown-events.js';
 import { syncFoldAll, wireFoldAll } from './fold-all.js';
 import { pollWorktrees } from './worktrees-card.js';
-import { singleFlight } from '../_vendored/poll/poll.js';
+import { singleFlight } from '../_vendored/data/poll/poll.js';
 import { budgetedJsonApi } from './board-read.js';
 import {
   bucketChipEls, bucketNodes, hasBuckets, notPlannedCount,

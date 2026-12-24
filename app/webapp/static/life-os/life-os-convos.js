@@ -21,7 +21,7 @@ import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
 import { applyLaunchSizePayload } from '../shared/launch-size.js';
 import { handleLaunchResponse } from '../terminal/terminal.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { calendarDaysFromToday, fitTitle, nameLabel } from '../shared/format.js';
 import { actionRow } from '../widgets/action-rows.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';

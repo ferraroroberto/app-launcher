@@ -1,5 +1,5 @@
 /* ---------- collapsible cards (vendored disclosure) ---------- */
-/* Structure and closed-box geometry come from _vendored/disclosure — the
+/* Structure and closed-box geometry come from _vendored/surfaces/disclosure — the
    .card--collapsible modifier + .collapse-summary/.collapse-main/
    .collapse-title/.collapse-chevron/.collapse-body classes. A <summary>
    holds nothing but icon, title and chevron: a card's own controls

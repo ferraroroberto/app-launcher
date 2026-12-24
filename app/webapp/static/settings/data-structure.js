@@ -6,7 +6,7 @@
 
 import { els } from '../state.js';
 import { jsonApi, writeClipboard } from '../api.js';
-import { initDataStructure } from '../_vendored/data-structure/data-structure.js';
+import { initDataStructure } from '../_vendored/data/data-structure/data-structure.js';
 
 export function wireDataStructure() {
   if (!els.dataStructure) return;

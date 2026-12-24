@@ -10,7 +10,7 @@
  * the single-shot path (buffer the whole take, POST once to
  * /api/transcribe) so dictation degrades rather than breaks. Recording starts
  * as soon as the mic is granted; the session opens behind it and receives the
- * audio held meanwhile (the vendored recorder, _vendored/recorder). The `finish`
+ * audio held meanwhile (the vendored recorder, _vendored/controls/recorder). The `finish`
  * call is the source of truth either way. The transcript always lands in
  * the target textarea for review — never straight into a PTY or a dispatch.
  *
@@ -23,20 +23,20 @@
  */
 
 import { AuthRequiredError, apiFailToast, apiRaw, apiRawJson, toast, urlTicket } from '../api.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { state } from '../state.js';
 import { readTerminalToken } from '../shell/webauthn.js';
 import { trackFeature } from '../settings/feature-track.js';
 import { usage } from '../shell/usage.js';
 import { syncTrackId, watchWithheldClick } from '../shared/voice-tap.js';
 import { watchMicLongPress } from '../shared/voice-mic-picker.js';
-import { attachMicNotice } from '../_vendored/mic-notice/mic-notice.js';
+import { attachMicNotice } from '../_vendored/controls/mic-notice/mic-notice.js';
 import { REMOTE_MIC_HINT, inRemoteDesktopSession } from './voice-remote.js';
 import { watchForPause } from './voice-autostop.js';
 import { abandonPcm, closeQuietly, openPcmContext, startPcmCapture } from '../shared/voice-pcm.js';
 import { uploadForm } from '../shared/voice-upload.js';
 import { MIC_TITLE, paintMic, refuseTake } from '../shared/voice-gate.js';
-import { createRecorder } from '../_vendored/recorder/recorder.js';
+import { createRecorder } from '../_vendored/controls/recorder/recorder.js';
 
 // A chunk upload that fails (network error or non-2xx) is retried this many
 // times in all, backing off _CHUNK_RETRY_MS x attempt, before it is counted

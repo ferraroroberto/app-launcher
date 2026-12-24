@@ -28,7 +28,7 @@ import { state } from '../state.js';
 import { jsonApi, sessionRoute, toast, writeClipboard } from '../api.js';
 import { renderMarkdown } from '../widgets/markdown.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { brandIcon } from '../widgets/dom-utils.js';
 import { isPlan, isQuestion, renderPlan, renderQuestion } from './transcript-decisions.js';
 import { chevron, firstLine, linkify } from './transcript-text.js';

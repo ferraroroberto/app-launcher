@@ -18,7 +18,7 @@ import { ifViewLoaded } from '../shared/lazy-views.js';
 import { setLifeOsModel, setLifeOsModelOptions } from '../life-os/life-os.js';
 import { syncLaunchPresets } from '../shared/launch-presets.js';
 import { renderLaunchPresetsEditor, wireLaunchPresets } from './launch-presets-settings.js';
-import { setSwitch, switchEl } from '../_vendored/switch/switch.js';
+import { setSwitch, switchEl } from '../_vendored/controls/switch/switch.js';
 import { setUsageShows } from '../widgets/usage-meter.js';
 import { CHIEF_ADMISSION_FIELDS, CHIEF_TIMING_FIELDS, renderSettingsValues } from './settings-sheets.js';
 import { refreshChiefExplainer } from './chief-explainer.js';

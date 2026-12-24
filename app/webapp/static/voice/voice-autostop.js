@@ -18,7 +18,7 @@
  * `watchForPause` wires it to a level source and an interval.
  */
 
-import { createLevelSource } from '../_vendored/rec-wave/rec-wave.js';
+import { createLevelSource } from '../_vendored/controls/rec-wave/rec-wave.js';
 
 export const PAUSE_TICK_MS = 100;
 // Per-tick share of the gap the floor climbs while the level sits above it:
