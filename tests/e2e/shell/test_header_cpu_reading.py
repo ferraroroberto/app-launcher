@@ -221,8 +221,9 @@ def test_every_header_shows_the_reading_and_its_four_states(
     assert cut, "the script was never requested"
     expect(page.locator("#paneClaude > .home-head .cpu-reading")).to_have_text("42%")
 
-    # One reading per page header; the Settings page's is title and close only.
-    expect(page.locator(".home-head .cpu-reading")).to_have_count(5)
+    # One reading per page header, the five tabs' and the Coding page's; the Settings page's is title and close only.
+    expect(page.locator(".home-head .cpu-reading")).to_have_count(6)
+    expect(page.locator("#paneFlow > .home-head .cpu-reading")).to_have_text("42%")
 
     # Every tab: the muted reading, left of the theme toggle, in the one row.
     for tab, pane in _TABS.items():

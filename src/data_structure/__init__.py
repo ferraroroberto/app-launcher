@@ -25,6 +25,7 @@ DEFAULT_ROWS = (
     {"id": "jobs", "label": "Job runs", "file": "_index.sqlite"},
     {"id": "usage", "label": "Usage log", "file": "usage.sqlite3"},
     {"id": "timings", "label": "Load timings", "file": "perf.sqlite3"},
+    {"id": "coding-flow", "label": "Coding flow", "file": "coding-flow.sqlite3"},
 )
 
 _ID_RE = re.compile(r"[a-z0-9][a-z0-9-]{0,63}")

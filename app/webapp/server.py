@@ -26,6 +26,7 @@ from app.webapp import (
     channel_heal,
     chief_doorbell,
     chief_fallback,
+    coding_flow_tick,
     loop_lag,
     quota_cache,
     relay_idle_close,
@@ -61,6 +62,7 @@ from app.webapp.routers.life_os import life_os, life_os_calendar, life_os_channe
 from app.webapp.routers.machine import (
     apps,
     apps_perf,
+    coding_flow,
     desktop_screen,
     diagnostics,
     package_sync,
@@ -644,6 +646,9 @@ def _canonical_loops(app: FastAPI) -> List[asyncio.Task]:
     # The tunnels' auto-off timer. Canonical only, so a gate or worktree
     # webapp never writes a real app's tunnel switch.
     tasks.append(asyncio.create_task(tunnel_expiry.tick_forever(app)))
+    # The Coding page's event store: an hourly read of GitHub and the lane
+    # files. Canonical only, so a gate webapp never calls GitHub.
+    tasks.append(asyncio.create_task(coding_flow_tick.tick_forever(app)))
     return tasks
 
 
@@ -744,6 +749,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(fleet_scope.router)
     app.include_router(inspiration.router)
     app.include_router(progress.router)
+    app.include_router(coding_flow.router)
     app.include_router(documents.router)
     app.include_router(diagnostics.router)
     app.include_router(data_structure.router)
