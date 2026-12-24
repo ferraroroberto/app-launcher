@@ -271,6 +271,13 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "on-demand judge is loopback-only in its handler.",
     ),
     (
+        lambda p: p == "/api/board/design-review"
+        or (p.startswith("/api/board/issues/") and p[len("/api/board/issues/"):] not in ("start", "file")),
+        "passkey",
+        "The voice connector's plain reads: a private repo's issue text and comments, "
+        "and design-review findings. The connector calls them from this PC.",
+    ),
+    (
         lambda p: p == "/api/board/issues/start",
         "passkey",
         "Board drill-down (#301): issue-start spawns a coding session.",
