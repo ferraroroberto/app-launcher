@@ -70,7 +70,7 @@ _SUMMARY_CAP = 160
 #: the newest thing the agent wrote.
 QUESTION_TURNS = 10
 # A queue row with one of these is finished work, never read out.
-_DONE_STATUSES = frozenset({QueueStatus.MERGED.value, "closed"})
+_DONE_STATUSES = frozenset({QueueStatus.MERGED.value, QueueStatus.CLOSED.value})
 _LIVE_TITLE_LEAD = re.compile(r"^[^\w]+", re.UNICODE)
 
 

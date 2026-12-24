@@ -1405,12 +1405,13 @@ surfaces:
     holds:
       - a notice when the chief is not running and how old the plan is
       - the plan as Questions, Lanes, Queued, In progress and Parked groups of issue rows, each foldable
+      - a held row's live state on a third line, starting with unknown when its blocker could not be read
       - a queued row a trigger added says which one, by label, by red CI or by schedule
       - the questions the chief waits on you for, counted in the Board header and the nav badge
       - a question row's text, with its issue ref and the day it was asked on the line under it
       - a Sent answers group, a row per answer sent from the Board until it lands, the same on every device
     does:
-      - tap a row's note glyph opens its plan note
+      - tap a row with a note glyph opens its plan note
       - tap a question opens the answer sheet
       - on a phone, swipe a question left or right to Remove it, with no message to the chief; an Undo toast holds the removal for six seconds before it is written
       - Retry on a failed sent answer resends that answer alone
@@ -1431,9 +1432,10 @@ surfaces:
     title: Plan note sheet
     root: data-surface
     reach:
-      - the note glyph on a plan row
+      - a plan row with the note glyph, one that carries a note or is held
     holds:
       - the row's note in full
+      - on a held row, headed Held, its live state, the reason and what clears it
       - an Open on GitHub button
 
   - id: board.plan-gate

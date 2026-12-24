@@ -822,3 +822,49 @@ def test_a_noted_plan_row_opens_its_note_sheet(
         _check_note_sheet_dismissals(authed_page, queue.first, sheet)
         _check_parked_note_sheets(authed_page, parked_rows, sheet)
         assert opened()[-1] == "https://github.com/octo/app-launcher/issues/1500"
+
+
+@pytest.mark.iphone
+def test_a_held_row_shows_why_it_is_held_and_what_clears_it(
+    authed_page: Page, base_url: str, tmp_path
+) -> None:
+    """A held row carries its live state on a third line, `unknown` kept; its
+    sheet adds the reason and what clears it, a note copied into the reason
+    once. A row from before these fields keeps two lines."""
+    _mock_board(authed_page, _board_payload(with_chief=True))
+    f = tmp_path / "chief-plan.json"
+    held = {"repo": "app-launcher", "status": "parked"}
+    f.write_text(_json.dumps({
+        "version": 1, "updated_at": "2026-09-27T09:00:00Z", "lanes": [],
+        "queue": [
+            {**held, "ref": "#1", "title": "Blocked by an issue", "note": "waits on the hub",
+             "reason": "waits on the hub", "clears": "fleet-config#12",
+             "live": "fleet-config#12 is open"},
+            {**held, "ref": "#2", "title": "Unreadable blocker", "reason": "needs the box",
+             "clears": "machine:mini", "live": "unknown: machine:mini could not be read"},
+            {**held, "ref": "#3", "title": "Written before the fields"},
+        ],
+    }), encoding="utf-8")
+    _route_plan_from(authed_page, {"plan": chief_plan.read_chief_plan(f, "octo")})
+    _open_board(authed_page, base_url)
+
+    parked = authed_page.locator("#boardChiefPlan .board-plan-parked")
+    if (authed_page.viewport_size or {"width": 0})["width"] < 700:
+        parked.locator("summary").click()
+    rows = parked.locator("li.board-plan-row")
+    expect(rows).to_have_count(3)
+    expect(rows.nth(0).locator(".board-plan-live")).to_have_text("fleet-config#12 is open")
+    expect(rows.nth(1).locator(".board-plan-live")).to_contain_text("unknown")
+    expect(rows.nth(1).locator(".board-plan-live")).to_be_visible()
+    expect(rows.nth(2).locator(".board-plan-live")).to_have_count(0)
+    expect(rows.nth(2).locator(".board-plan-note-glyph")).to_have_count(0)
+
+    sheet = authed_page.locator("#planNoteDialog")
+    rows.nth(0).locator(".action-row-main").click()
+    expect(sheet.locator("#planNoteHeading")).to_have_text("Held")
+    expect(sheet.locator(".plan-note-facts dt")).to_have_text(["Now", "Why", "Clears when"])
+    expect(sheet.locator(".plan-note-facts dd")).to_have_text(
+        ["fleet-config#12 is open", "waits on the hub", "fleet-config#12 is closed or merged"])
+    authed_page.keyboard.press("Escape")
+    rows.nth(1).locator(".action-row-main").click()
+    expect(sheet.locator(".plan-note-facts dd").last).to_have_text("mini is online on Tailscale")

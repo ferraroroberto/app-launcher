@@ -28,6 +28,8 @@ class QueueStatus(StrEnum):
     GATE = "gate"
     #: Shipped; the row stays until the chief prunes it.
     MERGED = "merged"
+    #: Its issue was closed as not planned.
+    CLOSED = "closed"
     #: Held back; the row's ``kind`` says why (``owner``, ``umbrella``, ``blocked-by``).
     PARKED = "parked"
     #: Waits on an open question to the owner.

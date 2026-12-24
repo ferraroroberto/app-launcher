@@ -256,6 +256,9 @@ function queueRow(q) {
     model: q.model,
     url: q.ref_url,
     ref: label,
+    // Only a held row: the writer's hold fields say nothing about any other.
+    hold: isParked(q) && (q.reason || q.clears || q.live)
+      ? { reason: q.reason, clears: q.clears, live: q.live } : null,
   });
 }
 
@@ -274,8 +277,8 @@ function planLaneRow(l) {
 // A lane, queue or parked row (on the shared action-row as the Backlog
 // card's rows are): line 1 the title, on its own so it reads in full; line 2
 // the meta pieces joined by " · " with the chief's optional model word
-// among them, the status chip at the right end of that line. A row with a
-// note opens the note's sheet on a tap, which offers the link; a row with only
+// among them, the status chip at the right end of that line. A held row adds
+// a third line, why it is held right now. A row with a note or a hold opens the note's sheet on a tap, which offers the link; a row with only
 // a link (`url`, resolved by the reader from its `repo#N`) opens it. Either
 // carries the trailing chevron that says so; a row with neither reports and
 // does nothing.
@@ -288,12 +291,14 @@ function planRow(o) {
     pieces.splice(Math.min(1, pieces.length), 0, tag);
   }
   const name = o.ref || o.title;
+  const hold = o.hold || null;
+  const detail = o.note || hold;
   let open = null;
-  if (o.note) {
+  if (detail) {
     open = function () {
       openPlanNoteSheet({
         title: o.title, ref: o.ref, model: o.model, status: o.status,
-        tone: PLAN_TONES[o.status], note: o.note, url: o.url,
+        tone: PLAN_TONES[o.status], note: o.note, hold: hold, url: o.url,
       });
     };
   } else if (o.url) {
@@ -304,12 +309,13 @@ function planRow(o) {
     title: o.title,
     meta: pieces.length ? ' ' : '',
     chips: o.status ? [chip(o.status, PLAN_TONES[o.status] || 'neutral', 'board-plan-chip')] : [],
-    label: o.note ? 'Read the note on ' + name + ': ' + o.note : 'Open ' + name + ' on GitHub',
+    label: hold ? 'Why ' + name + ' is held: ' + (hold.live || hold.reason || hold.clears)
+      : o.note ? 'Read the note on ' + name + ': ' + o.note : 'Open ' + name + ' on GitHub',
     onMain: open,
     inert: !open,
     trailing: open ? chevron('chevron-right', open) : null,
   });
-  if (o.note) row.main.title = o.note;
+  if (detail) row.main.title = o.note || hold.reason || hold.live;
   // The pieces take the place of the meta text, so the line still
   // ellipsizes as one and the chip never does.
   const text = row.meta && row.meta.querySelector('.action-row-meta-text');
@@ -319,13 +325,20 @@ function planRow(o) {
       if (i) text.appendChild(document.createTextNode(' · '));
       text.appendChild(typeof p === 'string' ? document.createTextNode(p) : p);
     });
-    if (o.note) {
+    if (detail) {
       const glyph = document.createElement('span');
       glyph.className = 'board-plan-note-glyph';
       glyph.setAttribute('aria-hidden', 'true');
       glyph.innerHTML = icon('file-text');
       row.meta.insertBefore(glyph, text.nextSibling);
     }
+  }
+  // The reader's `unknown` leads the text, so the ellipsis never cuts it.
+  if (hold && hold.live) {
+    const live = document.createElement('span');
+    live.className = 'board-plan-live';
+    live.textContent = hold.live;
+    row.title.parentNode.appendChild(live);
   }
   return row.li;
 }
