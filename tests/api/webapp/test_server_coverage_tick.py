@@ -180,7 +180,8 @@ class TestLifespanGate:
                     "app.webapp.worktree_sweep",
                     "src.process_auto_restart", "src.chief.events.machine_critical",
                     "src.board.live.state_reconcile", "src.desktop.prevent_lock",
-                    "app.webapp.web_push_watch", "app.webapp.tunnel_expiry"):
+                    "app.webapp.web_push_watch", "app.webapp.tunnel_expiry",
+                    "app.webapp.coding_flow_tick"):
                 self.doorbell_ticks.append(task)
                 self.canonical_modules.append(module)
             elif coro.__qualname__ == "resume_answer_jobs":
@@ -310,25 +311,26 @@ class TestLifespanGate:
         await self._run_lifespan(_app(), monkeypatch)
         assert state_ticks() == []
 
-    async def test_the_prevent_lock_loop_is_canonical_only(self, monkeypatch):
-        """It moves the real pointer, so a gate webapp never runs it."""
+    @pytest.mark.parametrize("loop", ["src.desktop.prevent_lock", "app.webapp.coding_flow_tick"])
+    async def test_a_loop_that_acts_on_the_real_box_is_canonical_only(self, monkeypatch, loop):
+        """One moves the real pointer, one reads GitHub, so a gate webapp runs neither."""
         monkeypatch.delenv(SESSION_HOST_PORT_ENV, raising=False)
 
-        def lock_ticks():
-            return [m for m in self.canonical_modules if m == "src.desktop.prevent_lock"]
+        def loop_ticks():
+            return [m for m in self.canonical_modules if m == loop]
 
         monkeypatch.setattr(
             instance_role, "canonical_instance",
             lambda project_root=None: (True, instance_role.REASON_CANONICAL),
         )
         await self._run_lifespan(_app(), monkeypatch)
-        assert len(lock_ticks()) == 1
+        assert len(loop_ticks()) == 1
         monkeypatch.setattr(
             instance_role, "canonical_instance",
             lambda project_root=None: (False, instance_role.REASON_LINKED_WORKTREE),
         )
         await self._run_lifespan(_app(), monkeypatch)
-        assert lock_ticks() == []
+        assert loop_ticks() == []
 
     async def test_the_startup_update_check_starts_on_the_canonical_checkout_only(self, monkeypatch):
         """It fetches, and with Update automatically on it pulls, the primary checkout.
