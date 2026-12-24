@@ -662,7 +662,11 @@ body.terminal-open {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 0 12px var(--strip-lead);
+  /* A long line reaches both bottom corners of a phone: the side inset keeps
+     its ends clear of the curve (and lies inside the composer box above), the
+     mic notice's own recipe. */
+  padding: 0 max(var(--space-lg), env(safe-area-inset-right, 0px)) var(--strip-lead)
+    max(var(--space-lg), env(safe-area-inset-left, 0px));
   font-size: var(--font-body-sm);
   line-height: 1.45;
   white-space: nowrap;
