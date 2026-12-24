@@ -50,14 +50,14 @@ def gate_line(code: int, out: str = "", sleep: float = 0) -> str:
 
 
 def make_repo(root: Path, source: Path, *, name: str = "sample-app", pinned: str = "1.0.0",
-              gate: str = "", auto_merge: bool = False, origin: bool = True, timeout: int = 120) -> Path:
+              gate: str = "", origin: bool = True, timeout: int = 120) -> Path:
     repo = root / "projects" / name
     repo.mkdir(parents=True)
     git(repo, "init", "-q", "-b", "main")
     (repo / "requirements.txt").write_text("requests>=2\n" + PIN.format(v=pinned) + "\n", encoding="utf-8")
     src = str(source).replace("\\", "/")
     (repo / ".fleet.toml").write_text(
-        f'[ratchets_update]\nauto_merge = {str(auto_merge).lower()}\nsource = "{src}"\n'
+        f'[ratchets_update]\nsource = "{src}"\n'
         f"gate_timeout = {timeout}\n{gate or gate_line(0)}\n",
         encoding="utf-8",
     )
@@ -73,7 +73,7 @@ def make_repo(root: Path, source: Path, *, name: str = "sample-app", pinned: str
     return repo
 
 
-def add_helpers(repo: Path, source: Path, *, gate: str = "", auto_merge: bool = True) -> None:
+def add_helpers(repo: Path, source: Path, *, gate: str = "") -> None:
     """Pin the runtime package beside the ratchets, with its own table, committed and pushed."""
     pin = ("fleet-helpers @ https://example.invalid/releases/download/helpers-v1.0.0/"
            "fleet_helpers-1.0.0-py3-none-any.whl\n")
@@ -81,7 +81,7 @@ def add_helpers(repo: Path, source: Path, *, gate: str = "", auto_merge: bool = 
         fh.write(pin)
     src = str(source).replace("\\", "/")
     with (repo / ".fleet.toml").open("a", encoding="utf-8") as fh:
-        fh.write(f'[helpers_update]\nauto_merge = {str(auto_merge).lower()}\nsource = "{src}"\n{gate}\n')
+        fh.write(f'[helpers_update]\nsource = "{src}"\n{gate}\n')
     for tag in ("helpers-v1.0.0", "helpers-v1.0.1"):
         git(source, "tag", "-f", tag)
     git(repo, "commit", "-q", "-am", "helpers")

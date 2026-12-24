@@ -222,13 +222,13 @@ _PACKAGES = {
     "prs_read_at": STAMP,
     "repos": [
         {"id": "alpha-site", "name": "alpha-site", "package": "fleet-ratchets", "pinned": "1.1.0",
-         "latest": "1.2.0", "state": "behind", "part": "minor", "auto_merge": False, "settings_error": None,
+         "latest": "1.2.0", "state": "behind", "part": "minor", "settings_error": None,
          "pr": {"state": "open", "number": 41, "url": "https://example.invalid/41", "to": "1.2.0"}},
         {"id": "beta-tools", "name": "beta-tools", "package": "fleet-ratchets", "pinned": "1.2.0",
-         "latest": "1.2.0", "state": "current", "part": "", "auto_merge": True, "settings_error": None,
+         "latest": "1.2.0", "state": "current", "part": "", "settings_error": None,
          "pr": {"state": "none"}},
         {"id": "gamma-lab", "name": "gamma-lab", "package": "fleet-ratchets", "pinned": "0.9.0",
-         "latest": "1.2.0", "state": "behind", "part": "major", "auto_merge": False, "settings_error": None,
+         "latest": "1.2.0", "state": "behind", "part": "major", "settings_error": None,
          "pr": {"state": "unknown", "why": "no GitHub remote"}},
     ],
 }
@@ -242,7 +242,7 @@ def _shoot_packages_card(page: Page, variant) -> None:
     expect(card.locator("li.action-row")).to_have_count(3)
     expect(card.locator("#packageSyncMeta")).to_have_text("2")
     expect(card.locator("li.action-row").nth(0)).to_contain_text("PR #41")
-    expect(card.locator("li.action-row").nth(2)).to_contain_text("PR unknown: no GitHub remote")
+    expect(card.locator("li.action-row").nth(2)).to_contain_text("pull request unknown: no GitHub remote")
     card.evaluate("el => el.scrollIntoView()")
     shot(page, SHOTS_DIR / f"code-packages-{variant.slug}.png")
 

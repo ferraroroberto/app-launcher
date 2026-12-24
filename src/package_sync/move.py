@@ -3,20 +3,17 @@
 The steps, in order (docs/jobs/package-sync.md has the table of outcomes):
 
 1. Preflight (:mod:`src.package_sync.preflight`): anything off skips the repo.
-2. Skip when project-scaffolding's update bot already pushed its own branch for the target,
-   or when ``package-sync/<package>-v<version>`` is already there: that move waits for the owner.
-   Update all (``Context.merge_all``) is the owner's answer to both, so it moves the repo anyway;
-   it cuts the waiting branch again only when that holds nothing but an earlier run's pin commit.
-3. Cut that branch off the base, move the one pin line and commit it.
+2. Skip a repo whose ``.fleet.toml`` table cannot be read: its gate and base branch would be guesses.
+3. Cut ``package-sync/<package>-v<version>`` off the base, move the one pin line and commit it. A
+   branch of that name from an earlier run is cut again only when it holds nothing but that run's pin commit.
 4. Install the pin into the repo's own ``.venv``.
 5. Run the repo's gate: exit 0 passes, exit 3 or a timeout is unknown, anything else fails,
    naming the stage that printed the failure.
-6. On a pass, merge into the base only where the repo switched auto-merge on and the move is
-   a patch or a minor; under Update all every passing move merges, a major too. A merge pushes the base to the repo's
+6. Every pass merges into the base, majors included. A merge pushes the base to the repo's
    ``origin`` when it has one. No deploy. A merged move of a runtime package whose app is
    running says how it can be restarted (:mod:`src.package_sync.restart`); nothing restarts here.
-   A checkout someone else moved while the gate ran is never merged.
-7. Otherwise the branch stays for the owner. A move whose pin was never committed leaves
+   A checkout someone else moved while the gate ran, or a session gone mid-turn, is never merged.
+7. Otherwise the branch stays. A move whose pin was never committed leaves
    nothing: the requirements file is put back and the empty branch is removed.
 
 Whatever the outcome, the checkout ends on its base branch, and a ``.venv`` left holding the
@@ -72,7 +69,6 @@ class Context:
     processes: Callable[[], Optional[List[preflight.ProcessRow]]] = field(default_factory=lambda: preflight.process_rows)
     run: str = ""
     journal_file: Optional[Path] = None
-    merge_all: bool = False  # Update all: the owner confirmed merging every passing move, majors included
     github_owner: str = ""  # whose repos get their superseded bot PRs closed; empty closes none
     own_root: Optional[Path] = None  # this app's own checkout, restarted through its own sheet
     log_dir: Optional[Path] = None
@@ -94,13 +90,14 @@ class Result:
     restart: str = ""  # "self", "tray" or "manual" when a running app still holds the old version
     prs: List[Dict[str, Any]] = field(default_factory=list)  # the bot's superseded PRs: closed or unknown
     checks: List[str] = field(default_factory=list)  # what failed; empty on a failure means it was not read
+    gate_failed: bool = False  # the repo's gate ran and said no, as opposed to an earlier step failing
 
     def to_dict(self) -> Dict[str, Any]:
         out = {
             "id": self.repo, "name": self.name, "package": self.package, "from": self.pinned,
             "to": self.target, "outcome": self.outcome, "reason": self.reason, "kind": self.kind,
             "stage": self.stage, "branch": self.branch, "restart": self.restart,
-            "prs": self.prs, "checks": self.checks,
+            "prs": self.prs, "checks": self.checks, "gate_failed": self.gate_failed,
         }
         # A failed move that kept its branch is one somebody can repair.
         out["fix_prompt"] = failure.fix_prompt(out) if self.outcome == FAILED and self.branch else ""
@@ -194,23 +191,6 @@ def failing_stage(output: str) -> str:
     return ""
 
 
-def decide(kind: str, auto_merge: Optional[bool], merge_all: bool = False) -> Tuple[bool, str]:
-    """Whether a passing move may merge, and why (or why not).
-
-    ``merge_all`` is the owner's one confirm for every repo. It does not cover a repo whose
-    settings are unreadable: its gate and base branch are guesses there.
-    """
-    if kind == "major" and not merge_all:
-        return False, "a major move is always merged by hand"
-    if auto_merge is None:
-        return False, "its .fleet.toml could not be read, so auto-merge is unknown"
-    if merge_all:
-        return True, "Update all was confirmed"
-    if not auto_merge:
-        return False, "auto-merge is off for this repo"
-    return True, f"auto-merge is on and it is a {kind}"
-
-
 def _install(row: PinnedRepo, spec: str, ctx: Context) -> str:
     """Install ``spec`` into the repo's ``.venv``; the error, or empty on success."""
     py = venv_python(row.path)
@@ -252,19 +232,6 @@ def _merge(row: PinnedRepo, branch: str, base: str) -> Tuple[str, str]:
     if lag:
         return OPEN, f"passed, but the local merge was refused ({lag}); branch {branch} is kept"
     return MERGED, "merged locally (the repo has no origin)"
-
-
-def _bot_move(row: PinnedRepo, target: str) -> str:
-    """Why the update bot's own branch for this version keeps the repo from being moved; empty when none does."""
-    if version(target) <= version(row.pinned) or not _origin(row.path):
-        return ""
-    branch = f"{row.package.bot_branch_prefix}{target}"
-    proc = run_git_proc(row.path, ["ls-remote", "--heads", "origin", branch], timeout=GIT_TIMEOUT_S, no_prompt=True)
-    if proc is None or proc.returncode != 0:
-        return "its origin could not be read, so the update bot's own move cannot be ruled out"
-    if not proc.stdout.strip():
-        return ""
-    return f"the update bot already moves it: branch {branch} is on its origin, so merge its pull request"
 
 
 def _only_our_pin(row: PinnedRepo, base: str, branch: str, target: str) -> bool:
@@ -331,7 +298,7 @@ def _run_gate(row: PinnedRepo, gate: Tuple[List[str], Dict[str, str], str], bran
     if code != 0:
         res.stage = failing_stage(out)
         res.checks = failure.failing_checks(out, row.path) or ([failure.redact(res.stage, row.path)] if res.stage else [])
-        res.outcome = FAILED
+        res.outcome, res.gate_failed = FAILED, True
         res.reason = f"{gate_name} failed" + (f" at: {res.stage}" if res.stage else f" (exit {code})") + \
             f"; branch {branch} is kept"
         return False
@@ -342,25 +309,24 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
     """Move ``row`` to ``target``; every outcome is a :class:`Result`, never an exception."""
     res = Result(row.id, row.name, row.package.name, row.pinned, target, UNKNOWN)
     if row.pinned == target:
-        res.outcome, res.reason = CURRENT, f"already pins {target}"
+        res.outcome, res.reason = CURRENT, f"already on {target}"
         return res
     if target not in versions:
         res.outcome, res.reason = FAILED, f"version {target} was not found at the package source"
         return res
     res.kind = bump_kind(row.pinned, target)
+    if row.settings.error:
+        res.outcome, res.reason = SKIPPED, row.settings.error
+        return res
     sessions = ctx.sessions()
     verdict = preflight.check(row.path, row.settings.base, sessions, ctx.processes, runtime=row.package.runtime)
     if verdict.skip:
         res.outcome, res.reason = SKIPPED, verdict.skip
         return res
-    waiting = "" if ctx.merge_all else _bot_move(row, target)
-    if waiting:
-        res.outcome, res.reason = SKIPPED, waiting
-        return res
     argv, gate_env, gate_name = gate_argv(row)
     if not argv:
         res.outcome = SKIPPED
-        res.reason = f"no gate exercises it: set a gate in its [{row.package.table}] table"
+        res.reason = f"no test covers it: set a gate in its [{row.package.table}] settings"
         return res
     base = row.settings.base or git_status(row.path).default_branch or "main"
     branch = f"{BRANCH_PREFIX}{row.package.name}-v{target}"
@@ -370,10 +336,8 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
         res.outcome, res.reason = SKIPPED, "its branches could not be read"
         return res
     recut = exists.returncode == 0
-    if recut and not (ctx.merge_all and _only_our_pin(row, base, branch, target)):
-        res.outcome, res.reason = SKIPPED, f"branch {branch} is already there: an earlier move waits for the owner"
-        if ctx.merge_all:
-            res.reason += ", and it holds more than the pin"
+    if recut and not _only_our_pin(row, base, branch, target):
+        res.outcome, res.reason = SKIPPED, f"branch {branch} already holds other work, so it is left alone"
         return res
     cut = committed = installed = False
     try:
@@ -402,18 +366,15 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
             res.outcome = UNKNOWN
             res.reason = f"the checkout changed while {gate_name} ran, so nothing was merged; branch {branch} is kept"
             return res
-        allowed, why = decide(res.kind, row.settings.auto_merge, ctx.merge_all)
-        mid_turn = preflight.busy(row.path, ctx.sessions()) if allowed else None
+        mid_turn = preflight.busy(row.path, ctx.sessions())
         if mid_turn:
-            allowed, why = False, mid_turn
-        if allowed:
+            res.outcome, res.reason = OPEN, f"passed, but {mid_turn}; branch {branch} is kept"
+        else:
             res.outcome, res.reason = _merge(row, branch, base)
             # A base that was not moved has no new code to restart onto.
             if res.outcome == MERGED and verdict.served and checkout_head(row.path)[0] == base \
                     and pin_spec(row.package, req.read_text(encoding="utf-8")) == spec:
                 _restart_of(row, verdict.served, res, ctx)
-        else:
-            res.outcome, res.reason = OPEN, f"passed; waits for the owner: {why} (branch {branch} is kept)"
         return res
     except (_StepError, OSError, UnicodeDecodeError, ValueError) as exc:
         res.outcome, res.reason = FAILED, f"{exc}; " + (f"branch {branch} is kept" if committed else "nothing was changed")

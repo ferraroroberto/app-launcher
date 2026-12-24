@@ -45,7 +45,7 @@ def _move_to(row: PinnedRepo, target: Optional[str], versions: List[str], ctx: C
     goal = target or versions[-1]
     if target is None and version(row.pinned) > version(goal):
         return Result(row.id, row.name, row.package.name, row.pinned, goal, UNKNOWN,
-                      "not moved: its pin is newer than every release")
+                      "not moved: its version is newer than every release")
     try:
         return move(row, goal, versions, ctx)
     except Exception as exc:  # noqa: BLE001 -- one repo must not lose the report of the others

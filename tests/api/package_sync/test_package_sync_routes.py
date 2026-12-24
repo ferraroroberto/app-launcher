@@ -29,7 +29,7 @@ def sync_env(webapp_client, tmp_path, monkeypatch):
     monkeypatch.setattr(move_mod.preflight, "process_rows", lambda: [])
     listing_mod.clear_versions()
     src = make_source(tmp_path, ("1.0.0", "1.0.1"))
-    make_repo(tmp_path, src, name="pins-it", auto_merge=True)
+    make_repo(tmp_path, src, name="pins-it")
     (tmp_path / "projects" / "no-pin" / ".git").mkdir(parents=True)
     client, app, _ = webapp_client
     app.state.webapp_config = update_webapp_config(projects_dir=str(tmp_path / "projects"))
@@ -47,8 +47,7 @@ def _wait(client, started_at):
 
 def test_the_list_names_each_pinning_repo_with_its_pin_and_the_latest(sync_env):
     body = sync_env.get("/api/package-sync").json()
-    assert [(r["name"], r["pinned"], r["latest"], r["auto_merge"]) for r in body["repos"]] == \
-        [("pins-it", "1.0.0", "1.0.1", True)]
+    assert [(r["name"], r["pinned"], r["latest"]) for r in body["repos"]] == [("pins-it", "1.0.0", "1.0.1")]
     assert body["packages"] == [{"name": "fleet-ratchets", "latest": "1.0.1", "error": None}]
 
 
@@ -72,16 +71,6 @@ def test_a_run_goes_on_in_the_background_and_a_second_start_is_refused(sync_env,
     back = sync_env.post("/api/package-sync/revert/pins-it")
     assert back.status_code == 200
     assert _wait(sync_env, back.json()["started_at"])["results"][0]["to"] == "1.0.0"
-
-
-def test_only_an_explicit_true_starts_update_all(sync_env, monkeypatch):
-    seen = []
-    monkeypatch.setattr(router_mod, "run_all", lambda items, ctx, progress, cwd: (
-        seen.append((ctx.merge_all, ctx.github_owner)), progress.finish(None)))
-    owner = sync_env.app.state.webapp_config.github_owner
-    for body in ({"merge_all": True}, {}, {"merge_all": "false"}):
-        _wait(sync_env, sync_env.post("/api/package-sync/run", json=body).json()["started_at"])
-    assert seen == [(True, owner), (False, owner), (False, owner)]
 
 
 def test_starting_a_run_is_passkey_gated_and_the_reads_are_not():

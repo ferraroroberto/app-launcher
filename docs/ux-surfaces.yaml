@@ -571,20 +571,20 @@ surfaces:
     reach:
       - the card after Projects on the Code tab, closed by default
     holds:
-      - the heading's count of repos behind, or how far a sync run is
-      - a Sync packages button with the behind count, Update all (off when nothing is behind), and Refresh
+      - the heading's count of repos behind, or how far an update run is
+      - an Update button with the behind count, and Refresh (check for new versions)
       - one line per package source with its latest release, or why it could not be read
-      - one row per project and package it pins - pinned and latest version, a chip (patch, minor or major behind, up to date, or version unknown); a row that is behind also says whether a pass merges itself or needs your OK (or auto-merge unknown), with an auto-merge chip where it merges itself, and the update bot's PR (waiting with a link, none, or unknown with why)
+      - 'one row per project and package it pins - the version it is on, one chip (up to date, behind with both versions, version unknown, updated or gate failed), the last run''s reason where it did not update, and the update bot''s PR (open with a link, or unknown with why)'
+      - on a row whose gate failed, its failing checks folded, Copy fix prompt and Send to chief
       - a footer with when GitHub was last read for pull requests
     does:
-      - reads on open and on Refresh, which reads the package sources again
-      - Sync packages opens the run sheet
-      - Update all opens the same sheet for a run that merges every pass, majors included
+      - reads on open and on Refresh, which checks for new versions
+      - Update opens the run sheet for a run that merges every pass, majors included
       - a row's link button opens the bump pull request
       - a row's revert button asks once, then moves that repo back
     links:
       - to: code.package-sync-run
-        via: Sync packages or Update all
+        via: Update
       - to: chrome.confirm
         via: Revert
     states:
@@ -593,10 +593,10 @@ surfaces:
 
   - id: code.package-sync-run
     area: code
-    title: Sync packages sheet
+    title: Update packages sheet
     root: data-surface
     reach:
-      - Sync packages or Update all on the Packages card, or Report on the run's closing toast
+      - Update on the Packages card, or Report on the run's closing toast
     holds:
       - the plan, one line per repo with what a run will do
       - during a run, how far it is and each finished repo with its result and reason, naming the update bot's superseded PRs it closed or could not confirm closed
