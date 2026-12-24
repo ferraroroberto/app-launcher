@@ -10,9 +10,9 @@ import { AuthRequiredError, apiFailToast, authHeaders, consumeUrlParam, jsonApi,
 import { setTab, wireTabs } from './tabs.js';
 import { wireUsageLog } from './shell/usage.js';
 import { initPerfTiming } from './shell/perf-timing.js';
-import { initBuildWatch } from './_vendored/build-watch/build-watch.js';
-import { bindTextSize } from './_vendored/text-size/text-size.js';
-import { buildReadoutText } from './_vendored/page-foot/page-foot.js';
+import { initBuildWatch } from './_vendored/shell/build-watch/build-watch.js';
+import { bindTextSize } from './_vendored/shell/text-size/text-size.js';
+import { buildReadoutText } from './_vendored/shell/page-foot/page-foot.js';
 import { wireAutoUpdate, wireBuildRestart, wireStartupUpdate } from './shared/build-restart.js';
 import { fetchConfig, wireClaudeOptions, wireConfigSwitch } from './settings/claude-options.js';
 import { fetchRateLimits, fetchSessions, openSessionAwaitsLink, paintLastKnownSessions, redrawSessions, renderSessions, wireSessions } from './sessions/sessions.js';
@@ -64,8 +64,8 @@ import { openResumeLink, pendingResumeLink, wireResumeLink } from './shared/conv
 import { fetchWebauthnStatus, wireWebauthn, writeTerminalToken } from './shell/webauthn.js';
 import { renderSettingsHead } from './shell/home-head.js';
 import { isWideLayout } from './shell/layout.js';
-import { icon } from './_vendored/icons/icons.js';
-import { startPoll } from './_vendored/poll/poll.js';
+import { icon } from './_vendored/shell/icons/icons.js';
+import { startPoll } from './_vendored/data/poll/poll.js';
 
 // --------------------------------------------------------- settings panel
 // No Edit mode: Add, Edit and Remove are always one tap away, so there is

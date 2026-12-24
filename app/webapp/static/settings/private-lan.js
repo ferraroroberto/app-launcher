@@ -8,7 +8,7 @@
  * failed save and the switch returns to off.
  */
 import { els } from '../state.js';
-import { setSwitch } from '../_vendored/switch/switch.js';
+import { setSwitch } from '../_vendored/controls/switch/switch.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
 
 const WARNING = {

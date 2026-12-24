@@ -12,7 +12,7 @@ import { els } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
 import { actionRow } from '../widgets/action-rows.js';
 import { listFilter } from '../widgets/list-filter.js';
-import { setSwitch, switchEl } from '../_vendored/switch/switch.js';
+import { setSwitch, switchEl } from '../_vendored/controls/switch/switch.js';
 
 const FILTER_ABOVE_ROWS = 12;   // design.md action-row: filterAboveRows
 

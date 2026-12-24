@@ -33,15 +33,15 @@ import { wirePhotoCompression } from './photo-compression.js';
 import { wireHubUrl } from './hub-url.js';
 import { wireMirrorBrowser } from './mirror-browser.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
-import { setSwitch } from '../_vendored/switch/switch.js';
+import { setSwitch } from '../_vendored/controls/switch/switch.js';
 import { fetchApps } from '../apps/apps.js';
 import { fetchSkills } from '../life-os/life-os.js';
 import { profileNeedsSetup } from './telegram-setup.js';
 import { formatMinutes } from '../screen/screen-time.js';
 import { plural } from '../shared/format.js';
 import { ACTION_ROW_MENU } from '../widgets/action-rows.js';
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { renderSkillSources, wireSkillSources } from './skill-sources-settings.js';
 
 // ------------------------------------------------------------ navigation

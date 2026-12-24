@@ -7,7 +7,7 @@
  */
 import { els, state } from '../state.js';
 import { jsonApi } from '../api.js';
-import { setSwitch } from '../_vendored/switch/switch.js';
+import { setSwitch } from '../_vendored/controls/switch/switch.js';
 
 const OFF_HINT = 'Off. The chief cannot read your email.';
 const WORDS = {

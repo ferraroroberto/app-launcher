@@ -78,7 +78,7 @@ import {
 } from './owner-checks.js';
 import { allJobs, answeringRefs, jobList, newAnswerKey, rememberJobs, shownJobs } from './answer-jobs.js';
 import { canRemove, removeQuestion } from './questions/question-dismiss.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 const PICKS_LABEL = { clear: 'Clear all', recommend: 'Pick all recommended' };
 // Question and answer are joined by an arrow in the message the chief

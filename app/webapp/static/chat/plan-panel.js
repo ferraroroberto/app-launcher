@@ -8,7 +8,7 @@ import { els } from '../state.js';
 import { apiFailToast, jsonApi, sessionRoute, toast } from '../api.js';
 import { renderMarkdown } from '../widgets/markdown.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { askOption } from './ask-option.js';
 import { syncResumePicker } from './chat-resume.js';
 import {

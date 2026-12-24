@@ -10,7 +10,7 @@
  * the server has not answered for reads UNKNOWN.
  */
 import { apiFailToast, jsonApi, toast } from '../api.js';
-import { setSwitch } from '../_vendored/switch/switch.js';
+import { setSwitch } from '../_vendored/controls/switch/switch.js';
 import { usage } from '../shell/usage.js';
 import { activeRegistration } from './push-worker.js';
 import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';

@@ -3,7 +3,7 @@
    Board answer sheet (board-answers.js) and the resume list (chat-resume.js)
    share the `.tr-ask-*` styles, so they share this one builder too. */
 
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 function span(cls, text) {
   const node = document.createElement('span');

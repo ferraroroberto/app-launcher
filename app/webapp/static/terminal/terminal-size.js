@@ -8,7 +8,7 @@
 import { els, state } from '../state.js';
 import { isDesktopClient } from '../api.js';
 import { fetchSessions } from '../sessions/sessions.js';
-import { startPoll } from '../_vendored/poll/poll.js';
+import { startPoll } from '../_vendored/data/poll/poll.js';
 import { beginRepaintBatch } from './terminal-connection.js';
 // Circular with this module, like terminal.js: nothing here runs at import time.
 import { inChatMode, kickViewRefresh } from '../sessions/session-overlay.js';

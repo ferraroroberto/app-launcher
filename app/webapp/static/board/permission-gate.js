@@ -22,7 +22,7 @@
 import { sessionRoute } from '../api.js';
 import { el } from '../widgets/dom-utils.js';
 import { state } from '../state.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { agoFromSeconds } from '../shared/format.js';
 import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';
 import { renderBoard } from './board.js';

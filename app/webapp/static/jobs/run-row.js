@@ -10,7 +10,7 @@ import { state } from '../state.js';
 import { escapeHtml } from '../api.js';
 import { fmtAgo } from '../sessions/sessions.js';
 import { formatDuration, runOutcome, statusIcon, toEpoch } from './jobs-row.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 /* Provenance chip: compact "who fired this" label from the
  * run's trigger_source (+ token label when a scoped token was used). Falls

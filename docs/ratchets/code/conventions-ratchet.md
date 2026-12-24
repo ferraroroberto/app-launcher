@@ -86,11 +86,11 @@ A hit is a spawn (the same calls as `no-window`) whose program is literally `git
 
 ### `password-input-vendored`
 
-There is **no global-instruction line** for this rule. It enforces the scaffold's component contract: every web app that asks for its own password does it through the one vendored sign-in sheet (`app/webapp/static/_vendored/sign-in/`), and sets it through the one Security settings sheet (`app/webapp/static/_vendored/security-settings/`), never its own modal.
+There is **no global-instruction line** for this rule. It enforces the scaffold's component contract: every web app that asks for its own password does it through the one vendored sign-in sheet (`app/webapp/static/_vendored/access/sign-in/`), and sets it through the one Security settings sheet (`app/webapp/static/_vendored/access/security-settings/`), never its own modal.
 
 It reads web files rather than Python (as `nav-standalone-head` does): `.html`, `.htm`, `.js`, `.mjs`, `.cjs`, `.ts`, `.jsx`, `.tsx`, `.vue`, `.svelte`, `.jinja`, `.jinja2` and `.j2`. A hit is a line that makes a password input: `type="password"` (any quote, or none), `type: 'password'`, `el.type = 'password'`, or `setAttribute('type', 'password')`. It is not reported:
 
-- inside a `_vendored/sign-in/` or `_vendored/security-settings/` folder, wherever the app copied it: those components are the only places the field may live;
+- inside a `_vendored/access/sign-in/` or `_vendored/access/security-settings/` folder, wherever the app copied it: those components are the only places the field may live;
 - in a test file or anything under a `tests/` or `test/` folder (a bespoke modal fixture is how the rule is proven red);
 - on a line that only mentions passwords (`placeholder="password"`, `type="password-hint"`, a label).
 
@@ -107,7 +107,7 @@ A password field that is not this app's own sign-in keeps its own markup under a
 
 ### `nav-standalone-head`
 
-There is **no global-instruction line** for this rule. It enforces the vendored nav's page-head contract (`app/webapp/static/_vendored/nav/README.md`, step 4): a page that links the nav's `nav-tabs.css` also carries a viewport meta with `viewport-fit=auto` and the `apple-mobile-web-app-status-bar-style` meta set to `black-translucent`. The pill's bottom offset and the top glass are written for that head. Under `viewport-fit=cover` the installed iPhone app's web view runs under the home indicator, so the pill lands on the screen's bottom edge instead of above it, and the apps stop matching each other.
+There is **no global-instruction line** for this rule. It enforces the vendored nav's page-head contract (`app/webapp/static/_vendored/shell/nav/README.md`, step 4): a page that links the nav's `nav-tabs.css` also carries a viewport meta with `viewport-fit=auto` and the `apple-mobile-web-app-status-bar-style` meta set to `black-translucent`. The pill's bottom offset and the top glass are written for that head. Under `viewport-fit=cover` the installed iPhone app's web view runs under the home indicator, so the pill lands on the screen's bottom edge instead of above it, and the apps stop matching each other.
 
 It reads the same web files as `password-input-vendored`, and only a file that links `nav-tabs.css` (`<link ... href="...nav-tabs.css...">`) owes the head. A hit is a viewport meta without `viewport-fit=auto` among its comma-separated values, a status-bar meta with any other content, or either meta missing (reported at the stylesheet's line). A meta tag spread across lines is read whole. A head written by Python or assembled in JavaScript is not seen.
 
@@ -120,9 +120,9 @@ A page that is never installed (a browser-only debug view) keeps its head under 
 
 ### `chip-class`
 
-There is **no global-instruction line** for this rule. It enforces the vendored chip's naming contract (`app/webapp/static/_vendored/chip/README.md`): the bare class `.chip` is the toggle chip's. An app that draws a status badge or a link pill of its own under that name gets the toggle's height, minimum width, hit-area band and press scale the moment it links `chip.css`, and its local rules override the toggle's padding and fill. Nothing errors, so without a check it is found by eye.
+There is **no global-instruction line** for this rule. It enforces the vendored chip's naming contract (`app/webapp/static/_vendored/controls/chip/README.md`): the bare class `.chip` is the toggle chip's. An app that draws a status badge or a link pill of its own under that name gets the toggle's height, minimum width, hit-area band and press scale the moment it links `chip.css`, and its local rules override the toggle's padding and fill. Nothing errors, so without a check it is found by eye.
 
-The rule reads `.css` files, and **only in a repo that carries the component** (some file ends in `_vendored/chip/chip.css`). Before that, `.chip` is the app's own name and nothing is reported, so the rule is safe to list ahead of adopting the component. A hit is a selector whose first compound holds the class: `.chip`, `.chip.ok`, `.chip[data-tone="danger"]`, `a.chip:hover`, `.chip .icon`, or the second item of `.pill, .chip`, inside an `@media` or `@supports` block too. It is not reported:
+The rule reads `.css` files, and **only in a repo that carries the component** (some file ends in `_vendored/controls/chip/chip.css`). Before that, `.chip` is the app's own name and nothing is reported, so the rule is safe to list ahead of adopting the component. A hit is a selector whose first compound holds the class: `.chip`, `.chip.ok`, `.chip[data-tone="danger"]`, `a.chip:hover`, `.chip .icon`, or the second item of `.pill, .chip`, inside an `@media` or `@supports` block too. It is not reported:
 
 - for a longer name (`.status-chip`, `.chip-row`);
 - when `.chip` sits under an ancestor (`.usual-chips > .chip`) or nested inside another rule: that adjusts the toggle where it sits;
@@ -142,7 +142,7 @@ A selector that really does restyle the toggle everywhere keeps a reasoned marke
 
 ### `login-lockout`
 
-There is **no global-instruction line** for this rule. It enforces the scaffold's component contract: every web app's password route answers `429` with `Retry-After` after repeated wrong passwords, through the one vendored `src/login_lockout.py` (manifest key `login_lockout`), never a hand-rolled counter or no limit at all. The sign-in sheet shows the wait; the module enforces it. Wiring: the "Server side" section of `app/webapp/static/_vendored/sign-in/README.md`.
+There is **no global-instruction line** for this rule. It enforces the scaffold's component contract: every web app's password route answers `429` with `Retry-After` after repeated wrong passwords, through the one vendored `src/login_lockout.py` (manifest key `login_lockout`), never a hand-rolled counter or no limit at all. The sign-in sheet shows the wait; the module enforces it. Wiring: the "Server side" section of `app/webapp/static/_vendored/access/sign-in/README.md`.
 
 A hit is a FastAPI route decorator `@<anything>.post("<path>")`, the path given by position or `path=`, whose last path segment is `login` (`/api/login`, `/login/`, an admin sub-app's `/api/login`), when:
 

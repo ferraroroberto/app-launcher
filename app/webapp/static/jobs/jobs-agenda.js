@@ -20,8 +20,8 @@ import { actionRow } from '../widgets/action-rows.js';
 import { openJobSheet } from './jobs.js';
 import { cadenceText } from './jobs-row.js';
 import { openJobDialog } from './jobs-dialog.js';
-import { icon } from '../_vendored/icons/icons.js';
-import { emptyStateEl } from '../_vendored/empty-state/empty-state.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
+import { emptyStateEl } from '../_vendored/surfaces/empty-state/empty-state.js';
 import { calendarDaysFromToday } from '../shared/format.js';
 
 const NEXT_UP_COUNT = 3;

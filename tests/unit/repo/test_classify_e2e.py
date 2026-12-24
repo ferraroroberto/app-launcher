@@ -48,7 +48,7 @@ def test_real_fleet_toml_declares_usable_e2e_table(cfg: E2EConfig) -> None:
     "path,expected",
     [
         # static assets under the webapp static dir
-        ("app/webapp/static/_vendored/icons/icons-sprite.html", Category.STATIC),
+        ("app/webapp/static/_vendored/shell/icons/icons-sprite.html", Category.STATIC),
         ("app/webapp/static/icons/icon-512.png", Category.STATIC),
         ("app/webapp/static/icons/favicon.ico", Category.STATIC),
         ("app/webapp/static/manifest.webmanifest", Category.STATIC),
@@ -57,7 +57,7 @@ def test_real_fleet_toml_declares_usable_e2e_table(cfg: E2EConfig) -> None:
         ("app/webapp/static/apps/apps.js", Category.FULL),
         ("app/webapp/static/styles/base.css", Category.FULL),
         ("app/webapp/static/index.html", Category.FULL),          # real page, not vendored
-        ("app/webapp/static/_vendored/nav/nav.css", Category.FULL),  # vendored CSS is layout
+        ("app/webapp/static/_vendored/shell/nav/nav.css", Category.FULL),  # vendored CSS is layout
         ("app/webapp/server.py", Category.FULL),
         ("app/webapp/routers/board/board.py", Category.FULL),
         ("src/stylesheet_bundle.py", Category.FULL),  # rewrites the CSS every page loads
@@ -104,7 +104,7 @@ def test_classify_one(cfg: E2EConfig, path: str, expected: Category) -> None:
 def test_static_only_routes_to_chromium_smoke(cfg: E2EConfig) -> None:
     """The #565 diff: vendored sprite + one pure-Python unit test."""
     r = classify([
-        "app/webapp/static/_vendored/icons/icons-sprite.html",
+        "app/webapp/static/_vendored/shell/icons/icons-sprite.html",
         "tests/unit/static_ui/test_icon_sprite_coverage.py",
     ], cfg)
     assert r.tier == "static"
@@ -128,7 +128,7 @@ def test_css_change_routes_to_full(cfg: E2EConfig) -> None:
 def test_mixed_static_and_js_routes_to_full(cfg: E2EConfig) -> None:
     """Fail-safe: a static asset AND a .js file -> full suite, not narrow."""
     r = classify([
-        "app/webapp/static/_vendored/icons/icons-sprite.html",
+        "app/webapp/static/_vendored/shell/icons/icons-sprite.html",
         "app/webapp/static/apps/apps.js",
     ], cfg)
     assert r.tier == "full"

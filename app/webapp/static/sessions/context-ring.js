@@ -23,7 +23,7 @@ import { els, state } from '../state.js';
 import { jsonApi, sessionRoute, toast } from '../api.js';
 import { usageTier } from '../shared/format.js';
 import { bindLongPressHint } from '../widgets/long-press-hint.js';
-import { startPoll } from '../_vendored/poll/poll.js';
+import { startPoll } from '../_vendored/data/poll/poll.js';
 
 const CONTEXT_POLL_MS = 10000;
 // Matches the <circle r="9"> in index.html. The dash length is computed

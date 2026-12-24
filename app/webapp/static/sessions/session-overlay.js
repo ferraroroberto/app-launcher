@@ -52,7 +52,7 @@ import { refreshTerminalTitle, setTerminalTitleText } from '../terminal/terminal
 import { setModelSwitchRefresh } from '../terminal/model-chip.js';
 // Circular with this module, like terminal.js: nothing here runs at import time.
 import { reclaimPtySize } from '../terminal/terminal-size.js';
-import { startPoll } from '../_vendored/poll/poll.js';
+import { startPoll } from '../_vendored/data/poll/poll.js';
 import { refreshReadAloudAvailability } from '../terminal/terminal-readaloud.js';
 import { terminalComposer } from '../terminal/terminal-compose.js';
 import { isWideLayout } from '../shell/layout.js';

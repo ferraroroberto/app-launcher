@@ -6,7 +6,7 @@
 
 import { sessionRoute } from '../api.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { renderHunks } from '../changes/diff-view.js';
 import { baseName, deltaEl, fileParts, firstLine, pre } from './transcript-text.js';
 import { timeEl } from '../shared/time-stamp.js';

@@ -17,9 +17,9 @@
 import { els } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
 import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
-import { startPoll } from '../_vendored/poll/poll.js';
+import { startPoll } from '../_vendored/data/poll/poll.js';
 import { LoginState, isOpen, loginState } from './login-state.js';
 
 const LOGIN_POLL_MS = 2000;

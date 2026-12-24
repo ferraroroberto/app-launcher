@@ -1,6 +1,6 @@
 """The usage log's privacy contract, held in this app (#1524).
 
-The vendored halves (``src/usage_log.py``, ``_vendored/usage-log/``) are tested
+The vendored halves (``src/usage_log.py``, ``_vendored/data/usage-log/``) are tested
 in project-scaffolding. What is pinned here is what only this app decides:
 that the router sits behind the bearer-token middleware, that what lands in the
 local SQLite file is only kind / view id / control id / session id / device
@@ -209,7 +209,7 @@ class TestOnlyTheOwnOrigin:
         "path",
         [
             _STATIC / "shell" / "usage.js",
-            _STATIC / "_vendored" / "usage-log" / "usage-log.js",
+            _STATIC / "_vendored" / "data" / "usage-log" / "usage-log.js",
         ],
         ids=["usage.js", "usage-log.js"],
     )
@@ -225,7 +225,7 @@ class TestOnlyTheOwnOrigin:
 class TestManifest:
     def test_the_client_is_vendored_and_the_server_comes_from_the_package(self):
         toml = (_REPO_ROOT / ".fleet.toml").read_text(encoding="utf-8")
-        assert re.search(r'^usage-log = \{ src = "app/webapp/static/_vendored/usage-log", sha = "[0-9a-f]{40}"', toml, re.M)
+        assert re.search(r'^usage-log = \{ src = "app/webapp/static/_vendored/data/usage-log", sha = "[0-9a-f]{40}"', toml, re.M)
         assert not (_REPO_ROOT / "src" / "usage_log.py").exists(), "a local copy would win over the package"
         pins = (_REPO_ROOT / "requirements.txt").read_text(encoding="utf-8")
         assert re.search(r"^fleet-helpers @ https://", pins, re.M)

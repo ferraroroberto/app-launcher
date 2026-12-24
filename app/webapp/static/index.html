@@ -48,41 +48,41 @@
   </script>
   <!-- base.css first: form controls inherit the page font (its README's
        load-order contract, project-scaffolding#266). -->
-  <link rel="stylesheet" href="/static/_vendored/base/base.css">
-  <link rel="stylesheet" href="/static/_vendored/card/card.css">
+  <link rel="stylesheet" href="/static/_vendored/shell/base/base.css">
+  <link rel="stylesheet" href="/static/_vendored/surfaces/card/card.css">
   <!-- home-head.css overrides the card's own padding for the 52px header row
        with a two-class rule, so its position after card.css is not load-bearing. -->
-  <link rel="stylesheet" href="/static/_vendored/home-head/home-head.css">
-  <link rel="stylesheet" href="/static/_vendored/disclosure/disclosure.css">
-  <link rel="stylesheet" href="/static/_vendored/nav/nav-tabs.css">
-  <link rel="stylesheet" href="/static/_vendored/button/button.css">
-  <link rel="stylesheet" href="/static/_vendored/icon-button/icon-button.css">
-  <link rel="stylesheet" href="/static/_vendored/switch/switch.css">
-  <link rel="stylesheet" href="/static/_vendored/select-native/select-native.css">
-  <link rel="stylesheet" href="/static/_vendored/segmented/segmented.css">
-  <link rel="stylesheet" href="/static/_vendored/modal/modal.css">
-  <link rel="stylesheet" href="/static/_vendored/settings-group/settings-group.css">
-  <link rel="stylesheet" href="/static/_vendored/security-settings/security-settings.css">
-  <link rel="stylesheet" href="/static/_vendored/sign-in/sign-in.css">
-  <link rel="stylesheet" href="/static/_vendored/action-row/action-row.css">
-  <link rel="stylesheet" href="/static/_vendored/row-menu/row-menu.css">
-  <link rel="stylesheet" href="/static/_vendored/text-size/text-size.css">
-  <link rel="stylesheet" href="/static/_vendored/page-foot/page-foot.css">
-  <link rel="stylesheet" href="/static/_vendored/page-foot/restart-sheet.css">
-  <link rel="stylesheet" href="/static/_vendored/auto-update/auto-update.css">
-  <link rel="stylesheet" href="/static/_vendored/empty-state/empty-state.css">
-  <link rel="stylesheet" href="/static/_vendored/rec-wave/rec-wave.css">
-  <link rel="stylesheet" href="/static/_vendored/mic-notice/mic-notice.css">
+  <link rel="stylesheet" href="/static/_vendored/shell/home-head/home-head.css">
+  <link rel="stylesheet" href="/static/_vendored/surfaces/disclosure/disclosure.css">
+  <link rel="stylesheet" href="/static/_vendored/shell/nav/nav-tabs.css">
+  <link rel="stylesheet" href="/static/_vendored/controls/button/button.css">
+  <link rel="stylesheet" href="/static/_vendored/controls/icon-button/icon-button.css">
+  <link rel="stylesheet" href="/static/_vendored/controls/switch/switch.css">
+  <link rel="stylesheet" href="/static/_vendored/controls/select-native/select-native.css">
+  <link rel="stylesheet" href="/static/_vendored/controls/segmented/segmented.css">
+  <link rel="stylesheet" href="/static/_vendored/surfaces/modal/modal.css">
+  <link rel="stylesheet" href="/static/_vendored/surfaces/settings-group/settings-group.css">
+  <link rel="stylesheet" href="/static/_vendored/access/security-settings/security-settings.css">
+  <link rel="stylesheet" href="/static/_vendored/access/sign-in/sign-in.css">
+  <link rel="stylesheet" href="/static/_vendored/controls/action-row/action-row.css">
+  <link rel="stylesheet" href="/static/_vendored/controls/row-menu/row-menu.css">
+  <link rel="stylesheet" href="/static/_vendored/shell/text-size/text-size.css">
+  <link rel="stylesheet" href="/static/_vendored/shell/page-foot/page-foot.css">
+  <link rel="stylesheet" href="/static/_vendored/shell/page-foot/restart-sheet.css">
+  <link rel="stylesheet" href="/static/_vendored/shell/auto-update/auto-update.css">
+  <link rel="stylesheet" href="/static/_vendored/surfaces/empty-state/empty-state.css">
+  <link rel="stylesheet" href="/static/_vendored/controls/rec-wave/rec-wave.css">
+  <link rel="stylesheet" href="/static/_vendored/controls/mic-notice/mic-notice.css">
   <!-- The app's own rules, in cascade order: one file per view, base first. -->
   <link rel="stylesheet" href="/static/styles/base.css">
   <link rel="stylesheet" href="/static/styles/settings.css">
-  <link rel="stylesheet" href="/static/_vendored/google-connection/google-connection.css">
-  <link rel="stylesheet" href="/static/_vendored/data-structure/data-structure.css">
+  <link rel="stylesheet" href="/static/_vendored/access/google-connection/google-connection.css">
+  <link rel="stylesheet" href="/static/_vendored/data/data-structure/data-structure.css">
   <link rel="stylesheet" href="/static/styles/lists.css">
   <link rel="stylesheet" href="/static/styles/jobs.css">
   <link rel="stylesheet" href="/static/styles/shared.css">
-  <link rel="stylesheet" href="/static/_vendored/toast/toast.css">
-  <link rel="stylesheet" href="/static/_vendored/build-watch/build-watch.css">
+  <link rel="stylesheet" href="/static/_vendored/surfaces/toast/toast.css">
+  <link rel="stylesheet" href="/static/_vendored/shell/build-watch/build-watch.css">
   <link rel="stylesheet" href="/static/styles/chat.css">
   <link rel="stylesheet" href="/static/styles/chat-cards.css">
   <link rel="stylesheet" href="/static/styles/overlays.css">
@@ -109,10 +109,10 @@
   <title>Launcher</title>
 </head>
 <body>
-  <!-- Lucide icon sprite — vendored from _vendored/icons/ (issue #355 PR 3).
+  <!-- Lucide icon sprite — vendored from _vendored/shell/icons/ (issue #355 PR 3).
        Inline (not external) so iOS Safari resolves <use> references; hidden via
        the 0-size idiom, never display:none. Symbol set is the per-app trim the
-       icons README allows; template: /static/_vendored/icons/icons-sprite.html -->
+       icons README allows; template: /static/_vendored/shell/icons/icons-sprite.html -->
 <svg width="0" height="0" aria-hidden="true" focusable="false"
      style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none">
   <symbol id="i-code-xml" viewBox="0 0 24 24" fill="none">
@@ -666,7 +666,7 @@
   </symbol>
 </svg>
   <!-- Body-level nav, sibling of <main class="app"> — never nested inside it
-       (issue #355, _vendored/nav/README.md "Pinning the bar (iOS)"). An
+       (issue #355, _vendored/shell/nav/README.md "Pinning the bar (iOS)"). An
        installed iOS PWA can capture a fixed nav nested inside a momentum/
        content scroller and anchor it to that scroller's content instead of
        the physical viewport (home-automation#232). -->

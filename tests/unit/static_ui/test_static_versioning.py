@@ -18,23 +18,23 @@ from src.static_versioning import (
 
 def _make_static_tree(tmp_path: Path) -> Path:
     static_dir = tmp_path / "static"
-    (static_dir / "_vendored" / "nav").mkdir(parents=True)
-    (static_dir / "_vendored" / "icons").mkdir(parents=True)
-    (static_dir / "_vendored" / "empty-state").mkdir(parents=True)
+    (static_dir / "_vendored" / "shell" / "nav").mkdir(parents=True)
+    (static_dir / "_vendored" / "shell" / "icons").mkdir(parents=True)
+    (static_dir / "_vendored" / "surfaces" / "empty-state").mkdir(parents=True)
     (static_dir / "main.js").write_text(
-        "import { icon } from './_vendored/icons/icons.js';\n"
+        "import { icon } from './_vendored/shell/icons/icons.js';\n"
         "import { state } from './state.js';\n",
         encoding="utf-8",
     )
     (static_dir / "state.js").write_text("export const state = {};", encoding="utf-8")
-    (static_dir / "_vendored" / "nav" / "nav-tabs.css").write_text(
+    (static_dir / "_vendored" / "shell" / "nav" / "nav-tabs.css").write_text(
         "nav{}", encoding="utf-8"
     )
-    (static_dir / "_vendored" / "icons" / "icons.js").write_text(
+    (static_dir / "_vendored" / "shell" / "icons" / "icons.js").write_text(
         "export const icon = 1;", encoding="utf-8"
     )
-    (static_dir / "_vendored" / "empty-state" / "empty-state.js").write_text(
-        "import { icon } from '../icons/icons.js';\n", encoding="utf-8"
+    (static_dir / "_vendored" / "surfaces" / "empty-state" / "empty-state.js").write_text(
+        "import { icon } from '../../shell/icons/icons.js';\n", encoding="utf-8"
     )
     return static_dir
 
@@ -42,25 +42,25 @@ def _make_static_tree(tmp_path: Path) -> Path:
 def test_rewrite_index_html_stamps_vendored_subdir_css(tmp_path: Path) -> None:
     static_dir = _make_static_tree(tmp_path)
     hashes = compute_asset_hashes(static_dir)
-    body = '<link href="/static/_vendored/nav/nav-tabs.css" rel="stylesheet">'
+    body = '<link href="/static/_vendored/shell/nav/nav-tabs.css" rel="stylesheet">'
     stamped = rewrite_index_html(body, hashes)
-    assert "/static/_vendored/nav/nav-tabs.css?v=" in stamped
+    assert "/static/_vendored/shell/nav/nav-tabs.css?v=" in stamped
 
 
 def test_rewrite_js_imports_stamps_subdir_import_from_root(tmp_path: Path) -> None:
     static_dir = _make_static_tree(tmp_path)
     hashes = compute_asset_hashes(static_dir)
-    body = "import { icon } from './_vendored/icons/icons.js';\n"
+    body = "import { icon } from './_vendored/shell/icons/icons.js';\n"
     stamped = rewrite_js_imports(body, hashes, from_dir="")
-    assert "./_vendored/icons/icons.js?v=" in stamped
+    assert "./_vendored/shell/icons/icons.js?v=" in stamped
 
 
 def test_rewrite_js_imports_stamps_parent_relative_import(tmp_path: Path) -> None:
     static_dir = _make_static_tree(tmp_path)
     hashes = compute_asset_hashes(static_dir)
-    body = "import { icon } from '../icons/icons.js';\n"
-    stamped = rewrite_js_imports(body, hashes, from_dir="_vendored/empty-state")
-    assert "../icons/icons.js?v=" in stamped
+    body = "import { icon } from '../../shell/icons/icons.js';\n"
+    stamped = rewrite_js_imports(body, hashes, from_dir="_vendored/surfaces/empty-state")
+    assert "../../shell/icons/icons.js?v=" in stamped
 
 
 def test_rewrite_js_imports_root_level_import_unchanged_shape(tmp_path: Path) -> None:

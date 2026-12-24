@@ -1,7 +1,7 @@
 /* ---------- wide layout: the Board beside the rail ---------- */
 /* design.md Layout, "Wide layout": the 80px left rail
    itself — placement, the content offset and top gap — comes from the
-   vendored nav (_vendored/nav/nav-tabs.css). What
+   vendored nav (_vendored/shell/nav/nav-tabs.css). What
    stays here is the Board's full-width exception, which the scaffold leaves
    app-side: its full-bleed breakout starts at the rail's edge, so the
    Board, its header and the nav share one measure. Below 1100px, or on a

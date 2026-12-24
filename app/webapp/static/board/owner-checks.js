@@ -24,7 +24,7 @@ import { els } from '../state.js';
 import { chip } from '../widgets/glance.js';
 import { actionRow } from '../widgets/action-rows.js';
 import { el } from '../widgets/dom-utils.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { boardRepoFilter, matchesRepoFilter } from './board-dispatch.js';
 import { foldGroup } from './chief-plan.js';
 import { agoText, calendarDaysFromToday, newestDateFirst, plural, shortDate } from '../shared/format.js';

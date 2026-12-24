@@ -18,7 +18,7 @@ import { applyLaunchSizePayload } from '../shared/launch-size.js';
 import { presetContextFor, presetEffortFor } from '../shared/launch-presets.js';
 import { handleLaunchResponse } from '../terminal/terminal.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
-import { switchEl } from '../_vendored/switch/switch.js';
+import { switchEl } from '../_vendored/controls/switch/switch.js';
 import {
   codingLaunch, renderAgentVisibility, renderCodingList, renderFavoriteAgent,
   wireCoding, wireFavoriteAgent,
@@ -31,13 +31,13 @@ import { revealInCard } from '../widgets/dom-utils.js';
 import {
   copyText, copyUrl, fetchListeners, noUrlHint, renderOtherPortsRow, wireListeners,
 } from './apps-listeners.js';
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { avatar, chip } from '../widgets/glance.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { behindGate } from './git-sync.js';
 import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
 import { WIDE_LAYOUT_QUERY, isWideLayout } from '../shell/layout.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { fetchAppsPerf, renderPerfCard } from './apps-perf.js';
 
 // The Apps and Trays rows' kebab menu, on the vendored row-menu.

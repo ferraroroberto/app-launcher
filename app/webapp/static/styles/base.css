@@ -272,7 +272,7 @@
   outline-offset: 2px;
 }
 
-/* Lucide sprite glyphs (_vendored/icons required CSS contract — verbatim
+/* Lucide sprite glyphs (_vendored/shell/icons required CSS contract — verbatim
    from its README). Icons inherit currentColor; size via width/height or
    the surrounding font-size (1em default). */
 .icon {
@@ -383,7 +383,7 @@ html, body {
 
 /* ---------- tabs ----------
    Nav geometry + the desktop segmented control / mobile floating pill are
-   owned by the vendored _vendored/nav/nav-tabs.css — see
+   owned by the vendored _vendored/shell/nav/nav-tabs.css — see
    its <link> in index.html. `.tab.active`, `.tab-icon` sizing, the sliding
    capsule and the pill's scroll fades all live there; do not re-add them here.
 

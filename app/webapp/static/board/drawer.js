@@ -23,17 +23,17 @@ import { chatAvailable, modeReason, openSessionOverlay, terminalAvailable } from
 import { mountComposer } from '../composer/composer.js';
 import { uploadSessionFile } from '../terminal/terminal-compose.js';
 import { recheckDictation } from '../shared/voice-gate.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { CHIEF_KILL_CONFIRM, channelKillConfirm, isChannelSession } from '../shared/session-kinds.js';
 import { renderMarkdown } from '../widgets/markdown.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { exchangeState } from './exchange-state.js';
 import { isChiefCard } from './board-dispatch.js';
 import { markLooked } from './journal-look.js';
 import { fetchBoard, noteBoardEdit, renderBoard, sessionLabel } from './board.js';
-import { startPoll } from '../_vendored/poll/poll.js';
+import { startPoll } from '../_vendored/data/poll/poll.js';
 import { confirmAndRestart } from '../shared/session-restart.js';
 import { chip } from '../widgets/glance.js';
 

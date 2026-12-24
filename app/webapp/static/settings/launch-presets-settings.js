@@ -19,9 +19,9 @@ import { el } from '../widgets/dom-utils.js';
 import { state } from '../state.js';
 import { modelChoices } from '../shared/model-choices.js';
 import { toast } from '../api.js';
-import { icon } from '../_vendored/icons/icons.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { ACTION_ROW_MENU } from '../widgets/action-rows.js';
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 
 // Only these agents take a per-launch model, and so can carry a preset.
 const PRESET_AGENTS = [

@@ -2,7 +2,7 @@
  * always opened) and History (the progress sheet). The menu is the vendored
  * row-menu, mounted on <body> while it is open. */
 
-import { createRowMenu } from '../_vendored/row-menu/row-menu.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { openUsageSheet } from '../widgets/usage-meter.js';
 import { openProgressSheet } from './progress-sheet.js';
 
