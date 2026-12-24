@@ -20,9 +20,6 @@ ALLOWED_ORPHANS = {  # ``path:name`` -> why production not naming it is fine
     "src/session_view/reading/link_titles.py:reset_title_cache": "test seam: empties the link-title cache between tests",
     "src/board/owner/owner_checks.py:reset_owner_cache": "test seam: empties the owner-check cache between tests",
     "src/board/ci/ci_runs.py:reset_ci_cache": "test seam: empties the CI sweep cache between tests",
-    **{f"src/board/proof/proof_judge.py:{name}": "html.parser.HTMLParser callback, called by feed()" for name in (
-        "handle_starttag", "handle_data", "handle_endtag",
-    )},
 }
 
 

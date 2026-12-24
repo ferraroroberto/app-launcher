@@ -96,6 +96,8 @@ class FakeLauncher:
         self.host_available = True
         self.cards: List[Dict[str, Any]] = []
         self.owner_items: List[Dict[str, Any]] = []
+        # Whole answers of the plain read routes, by path.
+        self.records: Dict[str, Dict[str, Any]] = {}
         self.backlog: List[Dict[str, Any]] = []
         self.chief_plan: Dict[str, Any] = {"state": "empty"}
         self.transcripts: Dict[str, Transcript] = {}
@@ -157,6 +159,8 @@ class FakeLauncher:
                 "live_sessions": {"available": self.host_available, "error": None},
                 "owner_checks": {"available": True, "items": self.owner_items},
             }
+        if path in self.records:
+            return dict(self.records[path])
         if path == "/api/board/chief-plan":
             return dict(self.chief_plan)
         found = _SESSION_ROUTE.match(path)

@@ -34,6 +34,7 @@ from tests.api.voice_connector.test_voice_connector_mcp import (
 READ_TOOLS = {
     "status", "list_sessions", "read_output", "wait_for_reply", "list_pending_prompts", "list_past_conversations",
     "read_chief_plan", "list_skills", "list_conversations", "search_conversations",
+    "read_issue", "list_owner_checks", "read_proof", "read_plan_groups", "list_design_findings",
 }
 
 
@@ -135,3 +136,21 @@ def test_the_log_holds_what_a_read_tool_was_asked_and_answered(client, key, call
     assert line["text_length"] == len("my private worry")
     assert line["request"] == {"query": "my private worry"}
     assert line["response"]["message"] == "No conversation matches that."
+
+
+def test_a_proof_comes_back_with_its_screenshots_as_images(client, key, call_log, launcher):
+    launcher.records["/api/board/proof/demo-app/21/detail"] = {
+        "repo": "demo-app", "pr": 21, "issue": 5, "verdict": {"state": "doubt", "doubts": ["a", "b"], "criteria": []},
+        "owner_notes": [], "comment_notes": [], "owner_check": None,
+        "proof": {"state": "available", "title": "Toast", "text": "Layout lint: clean", "note": "",
+                  "shots": [{"label": "The toast shows (phone light)", "png_base64": "aGVsbG8="}]},
+    }
+    token = fake.sign(key)
+    session = _open_session(client, "/grok/mcp", token)
+
+    result = _call(client, token, session, "read_proof", {"repo": "demo-app", "number": 21}, 3)
+    images = [c for c in result["content"] if c["type"] == "image"]
+    assert [(i["data"], i["mimeType"]) for i in images] == [("aGVsbG8=", "image/png")]
+    assert result["structuredContent"]["proof"]["screenshots"] == ["The toast shows (phone light)"]
+    assert result["structuredContent"]["summary"] == "demo-app PR 21: 2 doubts"
+    assert "aGVsbG8=" not in call_log.path.read_text(encoding="utf-8")

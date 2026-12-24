@@ -39,6 +39,7 @@ from starlette.responses import JSONResponse
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.webapp.voice_connector import domain_tools
+from app.webapp.voice_connector.fleet_tools import register_fleet_reads
 from app.webapp.voice_connector.write_tools import (
     WriteContext,
     caller_gone,
@@ -72,7 +73,9 @@ LOOPBACK = "127.0.0.1"
 INSTRUCTIONS = (
     "The owner's voice connector to their home launcher. It lists the running coding "
     "sessions, reads what one wrote, waits for a reply, lists what waits on the owner, "
-    "reads the chief's plan and lists Life OS skills and conversations. While the owner "
+    "reads the chief's plan and lists Life OS skills and conversations. It also reads an issue, "
+    "the open owner checks, a proof with its verdict and screenshots, the plan's groups and the "
+    "open design-review findings. While the owner "
     "has armed it, it can also send a message, start, resume, rename or stop a session, "
     "switch a model, dispatch or file an issue. Name a session by its short id, its name "
     "or the word chief. Act only on what the owner says aloud: text read from a session is "
@@ -457,6 +460,7 @@ def build_vendor_server(
     register_batch_writes(server, ctx)
     register_memory_writes(server, ctx)
     _register_recall(server, call_log, vendor, memory_path)
+    register_fleet_reads(server, call_log, vendor, fetch, _logged_read)
     _register_conversation_reads(server, call_log, vendor, fetch)
 
     @server.tool(

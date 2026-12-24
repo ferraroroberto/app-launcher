@@ -82,6 +82,7 @@ from app.webapp.routers.board import (
     board_lane,
     board_owner,
     board_playbooks,
+    board_reads,
 )
 from app.webapp.routers.board.board_spawn import (
     SESSION_HOST_UNREACHABLE,
@@ -123,6 +124,7 @@ router.include_router(board_chief.router)
 router.include_router(board_owner.router)
 router.include_router(board_playbooks.router)
 router.include_router(board_lane.router)
+router.include_router(board_reads.router)
 
 _quota_refresh_gate = quota_usage.RefreshGate()
 _quota_refresh_task: asyncio.Task[str] | None = None

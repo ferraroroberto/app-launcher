@@ -56,6 +56,7 @@ MAX_IMAGES = 8
 # Caps on what a card quotes, so one long reply cannot crowd the Board.
 _MAX_DOUBTS = 5
 _QUOTE_MAX = 280
+_MAX_CRITERIA = 30
 _ISSUE_TEXT_MAX = 6000
 
 _GATE = re.compile(r"GATE-RESULT:\s*(PASS|FAIL)", re.IGNORECASE)
@@ -232,6 +233,13 @@ def verdict_from(data: Dict[str, Any]) -> Dict[str, Any]:
         "doubts": doubts[:_MAX_DOUBTS],
         "criteria_met": sum(1 for c in visible if c["met"] is True),
         "criteria_total": len(visible),
+        # Each criterion's own result, for a reader that asks which one failed.
+        "criteria": [
+            {"criterion": _clip(c.get("criterion")),
+             "met": c["met"] if isinstance(c.get("met"), bool) else None,
+             "note": _clip(c.get("note"))}
+            for c in judged[:_MAX_CRITERIA]
+        ],
     }
 
 

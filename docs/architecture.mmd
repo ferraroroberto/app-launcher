@@ -49,7 +49,7 @@ evidence and likely cause of each"]
 
   subgraph voiceconnector["app/webapp/voice_connector/ — MCP, loopback-only, :8454"]
     VOICESERVER["server.py\nAccessGate: Cf-Access-Jwt-Assertion check on every request\none MCP endpoint per vendor: /claude /grok /chatgpt /gemini"]
-    VOICELOGIC["src/voice_connector/\nconfig, access token check, read tools (sessions, reading, life_os),\nGET-only launcher client, switches, call log"]
+    VOICELOGIC["src/voice_connector/\nconfig, access token check, read tools (sessions, reading, life_os, fleet_reads),\nGET-only launcher client, switches, call log"]
   end
   VOICECMD --> VOICESERVER
   VOICEPROC --> VOICESERVER
@@ -126,6 +126,7 @@ Settings > Life OS > Google Calendar: the connection row and the writable-calend
 + board_owner.py (owner-check answers, red CI card dismiss, proof Looks fine and filed fix)
 + board_questions/ (remove a chief question, no chief turn)
 + board_playbooks/ (saved lane briefs: save, list, rename, edit, delete)
++ board_reads.py (issue, proof detail, design findings: the voice connector's plain reads)
 + board_lane/ (drawer Pause, Continue and Restart of a lane)"]
       R_WORKTREES["worktrees/ — /api/board/worktrees\nleftover worktrees: the list, changes, Keep, Remove (src/worktrees)"]
       R_WEBAUTHN["webauthn.py — passkey ceremonies"]
