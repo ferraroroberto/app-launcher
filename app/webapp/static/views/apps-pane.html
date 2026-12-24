@@ -30,7 +30,7 @@
       <!-- The Running card (#1437), the tab's glance card: apps launched from
            here, each with its kind avatar and the alive badge, then "Other
            ports", which opens the listener sheet (the Port listeners card
-           merged in). The note shows only when nothing is running. -->
+           merged in). -->
       <details data-surface="apps.running" class="card card--collapsible action-list running-apps-card" open>
         <summary data-track="apps.fold-running" class="collapse-summary">
           <span class="collapse-main">
@@ -44,11 +44,6 @@
              last good list (async-state.js, #1505). -->
         <div id="runningAppsState" class="empty-state" role="status" hidden></div>
         <ul id="runningAppsList" class="card-list action-rows" aria-label="Running apps"></ul>
-        <div id="runningAppsEmpty" class="empty-state" hidden>
-          <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg>
-          <p class="empty-state-message">Nothing launched from here is running.</p>
-          <button data-track="apps.running-empty-show-apps" type="button" id="runningAppsEmptyAction" class="empty-state-action">Show apps</button>
-        </div>
         <button type="button" id="otherPortsRow" data-track="other-ports" class="drill-row other-ports-row" aria-haspopup="dialog">
           <span class="avatar" data-badge="none">
             <svg class="icon avatar-glyph" aria-hidden="true" focusable="false"><use href="#i-plug"></use></svg>
@@ -59,10 +54,6 @@
           </span>
           <span class="drill-row-chevron" aria-hidden="true">›</span>
         </button>
-        <!-- Wide layout only (#1505): with nothing running, one plain line
-             with the app count in place of the empty-state block. -->
-        <p id="appsIdleLine" class="apps-idle-line" hidden></p>
-        <p id="runningAppsNote" class="group-footer running-apps-note">Only apps launched from here appear.</p>
         </div>
       </details>
       <!-- Wide layout only (#1505): Other ports inline under Running. The

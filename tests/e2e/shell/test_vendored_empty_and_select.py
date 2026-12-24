@@ -153,7 +153,6 @@ def test_zero_item_lists_render_the_canonical_empty_state(
     for tab, empty_id, beside in (
         ("#tabClaude", "#sessionsEmpty", None),
         ("#tabClaude", "#claudeEmpty", None),
-        ("#tabApps", "#runningAppsEmpty", None),
         ("#tabApps", "#appsEmpty", None),
         ("#tabApps", "#registeredTraysEmpty", None),
         ("#tabApps", "#listenersEmpty", "#listenersCheckAgain"),
