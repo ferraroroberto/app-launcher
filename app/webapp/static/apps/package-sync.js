@@ -48,7 +48,7 @@ function behind(row) {
 // The row's state in one phrase, from what is pinned and what is released.
 function stateWords(row) {
   if (row.state === 'current') return 'up to date';
-  if (behind(row)) return 'behind: ' + row.pinned + ' → ' + row.latest;
+  if (behind(row)) return 'behind: ' + row.pinned + ' to ' + row.latest;
   return 'version unknown';
 }
 

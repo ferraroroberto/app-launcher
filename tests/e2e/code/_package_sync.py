@@ -59,7 +59,7 @@ def check_package_sync(page: Page) -> None:
 
     card = page.locator("#packageSyncCard")
     card.locator("summary").click()
-    expect(card.locator(".action-row-meta").first).to_have_text("1.0.0 · fleet-ratchetsbehind: 1.0.0 → 1.1.0")
+    expect(card.locator(".action-row-meta").first).to_have_text("1.0.0 · fleet-ratchetsbehind: 1.0.0 to 1.1.0")
     expect(card.locator(".action-row-meta").nth(2)).to_have_text("1.1.0 · fleet-ratchetsup to date")
     expect(card.locator("#packageSyncGo")).to_have_text("Update 2")
     expect(card.locator(".card-toolbar button")).to_have_count(2)
@@ -70,7 +70,7 @@ def check_package_sync(page: Page) -> None:
     sheet = page.locator("#packageSyncSheet")
     expect(sheet).to_be_visible()
     surface(page, "code.package-sync-run")
-    expect(sheet.locator("#packageSyncSteps li").nth(1)).to_contain_text("behind: 0.9.0 → 1.1.0")
+    expect(sheet.locator("#packageSyncSteps li").nth(1)).to_contain_text("behind: 0.9.0 to 1.1.0")
     sheet.locator("#packageSyncConfirm").click()
     expect(sheet.locator("#packageSyncIntro")).to_contain_text("Updating 1 of 2")
     expect(sheet.locator("#packageSyncConfirm")).to_be_disabled()
