@@ -64,7 +64,7 @@ A fact that could not be read is `unknown` and never counts toward a cause. Afte
 
 **Settings › This PC › Diagnostics** lists those incidents, the likely cause first and what is still failing when the webapp did not come back, never the evidence. **Save log** saves every kept incident with its evidence, then what every `webapp/*.log` holds for the last 15 minutes, hour or 3 hours as one text file in time order, so a saved window that covers an incident shows it beside everything else. Per-session logs are left out; tokens and passwords are blanked.
 
-**The lane wake trail**, under them, answers one question about each lane the Chief started: when it sat idle, was its turn end lost, or did the chief have it and leave the lane waiting? It shows up to 8 lanes of the chosen window, newest first. Changing the window builds it again, and its first line says when it was built, by this PC's clock, and the window it covers. A lane with nothing in the window is left out, so for one idle longer than that pick a longer window.
+**The lane wake trail**, under them, answers one question about each lane the Chief started: when it sat idle, was its turn end lost, or did the chief have it and leave the lane waiting? It shows up to 7 lanes of the chosen window, newest first. Changing the window builds it again, and its first line says when it was built, by this PC's clock, and the window it covers. A lane with nothing in the window is left out, so for one idle longer than that pick a longer window.
 
 | Cause | Means |
 |---|---|

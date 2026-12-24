@@ -37,8 +37,9 @@ from src.session_view.reading.claude_folders import claude_project_folders_all_s
 logger = logging.getLogger(__name__)
 
 DOORBELL_LOG_NAME = "chief-doorbell.log"
-#: Lanes and turn ends per lane, bounded so the whole card fits one phone screenshot.
-MAX_LANES = 8
+#: Lanes and turn ends per lane, bounded so the whole card fits one phone screenshot, also with
+#: the older-lanes count line and Apple's wider system font.
+MAX_LANES = 7
 MAX_TURNS = 2
 #: A quieter spell than this after an unpublished turn end is a lane that carried on.
 MISSED_AFTER_S = 120.0
