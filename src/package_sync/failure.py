@@ -19,7 +19,7 @@ _BLOCK = re.compile(r"(?m)^(?=>> )")
 _STAGE_END = re.compile(r"^\[(?:FAIL|CONFIG ERROR|NOT CONFIRMED|exit -?\d+)\] \S.*")
 _RATCHET = re.compile(r"^(?P<name>[a-z][a-z \-]* ratchet|runtime write probe|temp leak guard): (?P<rest>.+)")
 #: What a ratchet line says when it reports no failure.
-_QUIET = re.compile(r"^(?:PASS|WARN|OFF|warning band|layout check not|not enabled|wrote )|: OFF ")
+_QUIET = re.compile(r"^(?:PASS|WARN|OFF|not listed in |warning band|layout check not|not enabled|wrote )|: OFF ")
 _PYTEST = re.compile(r"^(?:FAILED|ERROR) (?P<node>\S+::\S+|\S+\.py)(?: - .*)?$")
 #: ``path:line``, with an optional column and rule id; whatever follows is a message.
 _FINDING = re.compile(
