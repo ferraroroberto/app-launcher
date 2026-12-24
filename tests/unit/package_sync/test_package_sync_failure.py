@@ -1,0 +1,67 @@
+"""A failed gate's checks: the summary lines kept, the messages and local paths dropped, and the fix prompt."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from src.package_sync import failure
+
+ROOT = Path("C:/work/sample-app")
+
+OUTPUT = """
+>> docs ratchet
+  docs/notes.md:3: [term] an exempted line that quotes something
+docs ratchet: PASS (0 marker(s))
+[PASS] docs ratchet
+
+>> conventions ratchet
+  a warning above the header: C:\\work\\other\\x.py
+conventions ratchet: 2 hit(s) beyond the baseline, in 1 file(s):
+  src/app.py: [no-window] 2 hit(s), baseline 0:
+    src/app.py:12: [no-window] subprocess.run(token) has no creationflags
+    C:\\work\\sample-app\\src\\app.py:30: [no-window] the same
+[FAIL] conventions ratchet
+
+>> comment ratchet
+comment ratchet: 1 entr(ies) with MORE findings than the baseline:
+  src/b.py: 1 (baseline none -- not baselined)
+      line 4: see the old secret plan
+[FAIL] comment ratchet
+
+>> tests
+FAILED tests/test_app.py::test_it - AssertionError: password=hunter2
+[FAIL] tests
+"""
+
+
+def test_only_the_summary_lines_of_failing_stages_are_kept():
+    assert failure.failing_checks(OUTPUT, ROOT) == [
+        "conventions ratchet: 2 hit(s) beyond the baseline, in 1 file(s):",
+        "src/app.py: [no-window] 2 hit(s), baseline 0",
+        "src/app.py:12 [no-window]",
+        "src/app.py:30 [no-window]",
+        "[FAIL] conventions ratchet",
+        "comment ratchet: 1 entr(ies) with MORE findings than the baseline:",
+        "src/b.py: 1 (baseline none -- not baselined)",
+        "src/b.py:4",
+        "[FAIL] comment ratchet",
+        "FAILED tests/test_app.py::test_it",
+        "[FAIL] tests",
+    ]
+
+
+def test_output_with_nothing_readable_yields_nothing_and_a_long_one_is_counted():
+    assert failure.failing_checks("Traceback (most recent call last):\n  boom\n") == []
+    many = "".join(f"FAILED tests/t.py::t{i}\n" for i in range(failure.MAX_CHECKS + 5))
+    assert failure.failing_checks(many)[-1] == "and 5 more"
+    assert failure.clean("lint FAIL in C:\\Users\\someone\\x.py") == "lint FAIL in <path>"
+
+
+def test_the_prompt_stands_alone_and_says_when_the_detail_is_unknown():
+    result = {"name": "sample-app", "package": "fleet-helpers", "from": "1.0.1", "to": "1.1.0",
+              "branch": "package-sync/fleet-helpers-v1.1.0", "checks": []}
+    prompt = failure.fix_prompt(result)
+    for words in ("sample-app", "fleet-helpers 1.0.1 to 1.1.0", result["branch"], "failure detail unknown",
+                  "Never pass it by growing"):
+        assert words in prompt
+    assert failure.issue_title(result) == "fix: gate fails moving fleet-helpers 1.0.1 to 1.1.0"

@@ -33,7 +33,9 @@ _RESULTS = [
      "reason": "merged and pushed to its origin; it is running (python) on the old version",
      "package": "fleet-helpers", "restart": "tray"},
     {"id": "beta-tools", "name": "beta-tools", "from": "0.9.0", "to": "1.1.0", "outcome": "failed",
-     "reason": "the ratchets failed at: security ratchet: FAIL (security baseline)"},
+     "reason": "the ratchets failed at: security ratchet: FAIL (security baseline)", "package": "fleet-ratchets",
+     "checks": ["security ratchet: FAIL (security baseline)", "src/app.py:12 [secret]"],
+     "fix_prompt": "Fix the gate on a package bump in beta-tools."},
 ]
 
 
@@ -82,6 +84,18 @@ def check_package_sync(page: Page) -> None:
     page.locator("#toast .toast-action").click()
     expect(sheet.locator('#packageSyncSummary li[data-step="failed"]')).to_contain_text("beta-tools")
     expect(sheet.locator('#packageSyncSteps li[data-step="failed"]')).to_contain_text("security ratchet: FAIL")
+    # A failed row folds its checks and hands the fix off; it stays sent once sent.
+    failed = sheet.locator('#packageSyncSteps li[data-step="failed"]')
+    failed.locator("summary").click()
+    expect(failed.locator("pre")).to_contain_text("src/app.py:12 [secret]")
+    if page.context.browser.browser_type.name == "chromium":
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    failed.get_by_role("button", name="Copy fix prompt").click()
+    expect(page.locator("#toast")).to_contain_text("Fix prompt copied")
+    page.route("**/api/package-sync/fix/beta-tools?package=fleet-ratchets", answer(
+        {"repo": "beta-tools", "number": 7, "url": "u", "existed": False, "chief": "sent"}))
+    failed.get_by_role("button", name="Send to chief").click()
+    expect(failed.get_by_role("button", name="Sent beta-tools#7")).to_be_disabled()
     # Nothing restarts until asked: the offer opens a confirm, and only its action posts.
     restarts = []
     page.route("**/api/package-sync/restart/alpha-site?package=fleet-helpers",

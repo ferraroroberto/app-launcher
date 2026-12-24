@@ -13,7 +13,7 @@ Shared ownership note: this module is the single fetch layer —
 the future Issues tab builds its rich inbox on these same functions
 instead of growing a second ``gh`` wrapper.
 
-The one write is :func:`create_issue`, behind the Board's issue-filing route.
+The one write is :func:`create_issue`, behind the Board's issue-filing route and package sync's Send to chief.
 
 Errors degrade, never break the board: a failed refresh keeps the previous
 snapshot's data and surfaces ``error`` so the UI can badge it.
@@ -685,6 +685,20 @@ def create_issue(owner: str, repo: str, title: str, body: str, labels: Sequence[
     if not lines:
         raise GhError("gh issue create printed no issue URL")
     return lines[-1]
+
+
+def open_issue_titled(owner: str, repo: str, title: str) -> Optional[str]:
+    """The URL of an open issue on ``owner/repo`` with exactly ``title``, else None.
+
+    :class:`GhError` when the list did not read, so a caller never files blind.
+    """
+    out = _run_gh(["issue", "list", "--repo", f"{owner}/{repo}", "--state", "open",
+                   "--limit", "500", "--json", "title,url"])
+    try:
+        rows = json.loads(out)
+        return next((str(r["url"]) for r in rows if r["title"] == title), None)
+    except (ValueError, KeyError, TypeError) as exc:
+        raise GhError(f"gh issue list printed no issues: {exc}") from exc
 
 
 _ISSUE_URL_NUMBER = re.compile(r"/issues/(\d+)/?$")

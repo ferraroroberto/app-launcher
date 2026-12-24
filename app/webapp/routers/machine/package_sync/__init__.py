@@ -12,13 +12,16 @@
                                             (``?package=``)
 ``POST /api/package-sync/restart/{id}``  -> installs requirements, then runs that repo's ``tray.bat --restart``,
                                             for a result of the last run that offered it (``?package=``)
+``POST /api/package-sync/fix/{id}``       -> files the fix for a failed result of the last run as an issue on
+                                            that repo (or finds the open one for the same bump) and tells the
+                                            chief (``?package=``); ``{repo, number, url, existed, chief}``
 
 The pull requests come from the Board's GitHub cache, never from a search of this route's own.
 A visible page sends the Board's view header, which starts that cache's once-per-TTL refresh.
 
 A run goes on on its own thread and survives a closed sheet. One run at a time: a second
 start answers 409. The list and the progress are token-gated; starting a run and restarting
-an app are passkey-gated (``src/middleware/routes.py``), because a run commits, installs,
+an app are passkey-gated, as is filing a fix (``src/middleware/routes.py``), because a run commits, installs,
 runs each repo's gate and pushes with this computer's git sign-in.
 """
 
@@ -27,7 +30,7 @@ from __future__ import annotations
 import logging
 from concurrent.futures import Future
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -37,7 +40,8 @@ from src.board import view_refresh
 from src.build_info import repo_root
 from src.clients import github as github_client
 from src.clients import session as session_client
-from src.package_sync import journal
+from src.chief.events import fix_filed
+from src.package_sync import failure, journal
 from src.package_sync.listing import clear_versions, listing, rows
 from src.package_sync.move import Context
 from src.package_sync.repos import find
@@ -55,6 +59,8 @@ _RUN = RunProgress()
 _FLIGHT: Set["Future[Any]"] = set()
 # Repo ids with a restart in flight, so a second tap does not stack a second one.
 _RESTARTING: Set[str] = set()
+# (repo id, package) with a filing in flight, so two taps cannot file two issues.
+_FILING: Set[Tuple[str, str]] = set()
 
 
 def _read(cfg: WebappConfig, refresh: bool) -> Dict[str, Any]:
@@ -182,3 +188,41 @@ async def package_sync_restart(project_id: str, request: Request, package: str =
     finally:
         _RESTARTING.discard(project_id)
     return {"restarted": project_id}
+
+
+def _file_fix(cfg: WebappConfig, result: Dict[str, Any]) -> Dict[str, Any]:
+    repo, title = str(result["name"]), failure.issue_title(result)
+    url = github_client.open_issue_titled(cfg.github_owner, repo, title)
+    existed = url is not None
+    if url is None:
+        url = github_client.create_issue(cfg.github_owner, repo, title, result["fix_prompt"], ("bug",))
+    number = github_client.issue_number_from_url(url)
+    # The chief's plan holds one row per issue, so telling it again about an open one is safe.
+    chief = fix_filed.FAILED if number is None else fix_filed.publish_fix_filed(
+        Path(cfg.chief_inbox_dir), repo, number, url, title, {"repo": None, "issue": None, "pr": None},
+        excerpt=f"Filed from a failed package sync gate: {title}",
+    )
+    logger.info("ℹ️ package sync: fix for %s %s at %s (chief %s)", repo,
+                "already filed" if existed else "filed", url, chief)
+    return {"repo": repo, "number": number, "url": url, "existed": existed, "chief": chief}
+
+
+@router.post("/api/package-sync/fix/{project_id}")
+async def package_sync_fix(project_id: str, request: Request, package: str = "") -> Dict[str, Any]:
+    """File one failed repo's fix prompt as an issue and hand it to the chief."""
+    cfg: WebappConfig = request.app.state.webapp_config
+    result = next((r for r in _snapshot()["results"] if r.get("id") == project_id and r.get("package") == package
+                   and r.get("fix_prompt")), None)
+    if result is None:
+        raise HTTPException(status_code=404, detail="the last run has no failed move for that repo")
+    key = (project_id, package)
+    if key in _FILING:
+        raise HTTPException(status_code=409, detail=f"{result['name']} is already being filed")
+    _FILING.add(key)
+    try:
+        return await run_on(OUTBOUND, _file_fix, cfg, result)
+    except github_client.GhError as exc:
+        logger.warning("⚠️ package sync: the fix for %s was not filed (%s)", result["name"], exc)
+        raise HTTPException(status_code=502, detail=f"gh could not file the issue: {exc}")
+    finally:
+        _FILING.discard(key)
