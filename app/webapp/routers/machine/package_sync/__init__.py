@@ -38,9 +38,9 @@ from app.webapp.route_pools import OUTBOUND, PACKAGE_SYNC, run_on
 from app.webapp.routers._helpers import maybe_json
 from src.board import view_refresh
 from src.build_info import repo_root
+from src.chief.events import fix_filed
 from src.clients import github as github_client
 from src.clients import session as session_client
-from src.chief.events import fix_filed
 from src.package_sync import failure, journal
 from src.package_sync.listing import clear_versions, listing, rows
 from src.package_sync.move import Context
