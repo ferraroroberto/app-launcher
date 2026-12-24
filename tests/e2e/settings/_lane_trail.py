@@ -64,8 +64,15 @@ def walk_lane_trail(page: Page) -> None:
         expect(rows.nth(1)).to_contain_text("A: turn end debounced, not published, quiet 1h 13m")
         expect(rows.nth(1)).to_contain_text(
             "10:27 debounced (31s) · 10:26 published, ring failed (typed, but the chief started no turn), handled")
-        spare = page.locator("#laneTrail").evaluate(
-            "el => el.closest('.settings-sheet-body').clientHeight - el.getBoundingClientRect().height")
+        # Apple's system font wraps a lane's turns onto a third line where Segoe UI
+        # takes two, so every lane is sized at three: the same answer on either.
+        spare = page.locator("#laneTrail").evaluate("""el => {
+            const extra = [...el.querySelectorAll('li > div:nth-child(3)')].reduce((sum, turns) => {
+                const line = parseFloat(getComputedStyle(turns).lineHeight);
+                return sum + Math.max(0, 3 - Math.round(turns.getBoundingClientRect().height / line)) * line;
+            }, 0);
+            return el.closest('.settings-sheet-body').clientHeight - el.getBoundingClientRect().height - extra;
+        }""")
         assert spare >= 0, f"the full trail is {-spare:.0f}px taller than one screen of the sheet"
 
         now_answers("json", _trail(60, []))
