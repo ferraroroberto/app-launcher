@@ -701,7 +701,7 @@ def fetch_version(endpoint: Endpoint) -> dict[str, Any] | None:
         context = ssl.create_default_context()
         if endpoint.self_signed:
             context.check_hostname = False
-            context.verify_mode = ssl.CERT_NONE
+            context.verify_mode = ssl.CERT_NONE  # security-exempt: 127.0.0.1 only, the app's own certificate
         conn = http.client.HTTPSConnection("127.0.0.1", endpoint.port, timeout=FETCH_TIMEOUT_S, context=context)
     else:
         conn = http.client.HTTPConnection("127.0.0.1", endpoint.port, timeout=FETCH_TIMEOUT_S)

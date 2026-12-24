@@ -43,10 +43,10 @@ depends_on = ["local-llm-hub", "voice-transcriber", "photo-ocr", "task-os", "lif
 extra_junctions = ["webapp/certificates"]
 
 [vendored]
-security_ratchet_doc = { src = "docs/ratchets/safety/security-ratchet.md", sha = "8720322", dest = "docs/ratchets/safety/security-ratchet.md" }
+security_ratchet_doc = { src = "docs/ratchets/safety/security-ratchet.md", sha = "895aa122f45cb7655427b0e9890beee7d8db6140", dest = "docs/ratchets/safety/security-ratchet.md" }
 design_lint_ratchet_doc = { src = "docs/ratchets/web/design-lint-ratchet.md", sha = "8720322", dest = "docs/ratchets/web/design-lint-ratchet.md" }
 installer = { src = "src/installer.py", sha = "1dfb7afd31a2e7e536c91729c559438037b99ef0", dest = "src/installer.py" }
-installer_migrate = { src = "src/installer_migrate.py", sha = "37d9deb1fc986c12a5a0b2ed0454b486aa6f5230", dest = "src/installer_migrate.py" }
+installer_migrate = { src = "src/installer_migrate.py", sha = "895aa122f45cb7655427b0e9890beee7d8db6140", dest = "src/installer_migrate.py" }
 installer_declaration = { src = "src/installer_declaration.py", sha = "48169b83d116d89d467338b6a70e048f0fe01ea9", dest = "src/installer_declaration.py" }
 installer_inplace = { src = "src/installer_inplace.py", sha = "37d9deb1fc986c12a5a0b2ed0454b486aa6f5230", dest = "src/installer_inplace.py" }
 setup_bat = { src = "scripts/templates/setup.bat", sha = "3edf826135cbc9e5fbf37ca25dc97fe06ed704aa", dest = "setup.bat" }
@@ -78,6 +78,7 @@ geometry = { src = "tests/e2e/_geometry.py", sha = "652795c20771a9d2eb91c4285eac
 classify_e2e = { src = "scripts/classify_e2e.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "scripts/classify_e2e.py" }
 icon-button = { src = "app/webapp/static/_vendored/controls/icon-button", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/controls/icon-button" }
 usage-log = { src = "app/webapp/static/_vendored/data/usage-log", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/data/usage-log" }
+safe-link = { src = "app/webapp/static/_vendored/data/safe-link", sha = "895aa122f45cb7655427b0e9890beee7d8db6140", dest = "app/webapp/static/_vendored/data/safe-link" }
 surface_capture = { src = "tests/e2e/_surface.py", sha = "c52594aa8229d12e99c71e7553bb392eae65ec15", dest = "tests/e2e/_surface.py" }
 box_lock_gate = { src = "scripts/box_lock_gate.ps1", sha = "de5b351ecbc58f0908bc1cbdcdf76fd41f36005d", dest = "scripts/box_lock_gate.ps1" }
 paced_browser = { src = "tests/e2e/_paced_browser.py", sha = "f911e1c5adc679fee1522e748d9f4fc4c140561d", dest = "tests/e2e/_paced_browser.py" }
@@ -1936,17 +1937,19 @@ enabled = true
 # ---------------------------------------------------------------------------
 # Security ratchet. fleet_ratchets.security_ratchet runs maintained scanners (ruff's
 # bandit codes, Semgrep with the registry packs and fleet_ratchets/security_rules.yaml,
-# pip-audit), keys their findings into one list and fails on a new High finding
+# pip-audit and gitleaks), keys their findings into one list and fails on a new High finding
 # or a new finding in a file the change touches, beyond .ratchets/security.json.
-# A listed tool that is not installed is exit 3 (not run), never a pass. semgrep
-# and pip-audit are isolated tools on PATH, not packages of this venv.
+# A listed tool that is not installed is exit 3 (not run), never a pass. semgrep,
+# pip-audit and gitleaks are isolated tools on PATH, not packages of this venv.
 # Mechanism + limits: docs/ratchets/safety/security-ratchet.md.
 # CVE-2026-137940 (pillow) is accepted in the baseline by the owner: the affected
 # ImageMath module is not used here. Remove the entry once Pillow ships a fixed release.
 [security_ratchet]
 enabled  = true
 baseline = ".ratchets/security.json"
-tools    = ["ruff", "semgrep", "pip-audit"]
+tools    = ["ruff", "semgrep", "pip-audit", "gitleaks"]
+# Third-party minified files, byte for byte as released: no marker can sit in them, and a secret or link hit there is their own code.
+exclude  = ["app/webapp/static/vendor/xterm.js", "app/webapp/static/vendor/addon-webgl.js"]
 
 # ---------------------------------------------------------------------------
 # fleet-ratchets update bot (project-scaffolding docs/ratchets/general/ratchets-package.md, "Update bot").

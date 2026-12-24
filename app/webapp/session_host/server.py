@@ -57,6 +57,7 @@ from src import runtime_files
 from src.agents import DEFAULT_AGENT, SESSION_HOST_AGENTS, is_fullscreen
 from src.build_info import build_identity
 from src.chief_session_end import publish_session_ends, resolve_paths
+from src.safe_files.safe_body import limited_json, limited_upload
 from src.session_host import _EOF, PTY_MIN_COLS, SessionManager
 from src.session_host_input import (
     INPUT_CONSOLE_FAILED,
@@ -105,6 +106,8 @@ _CLEAR_FRAME = "\x1b[H\x1b[2J\x1b[3J"
 _IMAGE_DIR_NAME = ".launcher-tmp"
 _SAFE_SUFFIX_RE = re.compile(r"^\.[A-Za-z0-9]{1,10}$")
 _MAX_IMAGE_BYTES = 12 * 1024 * 1024
+#: The largest JSON body the webapp sends: a long prompt fits well inside.
+_MAX_JSON_BYTES = 8 * 1024 * 1024
 # Harness-only override for the *root* those uploads hang off,
 # the same shape as `LAUNCHER_AUDIT_DIR`. Nothing in production sets
 # it, so where a real upload lands is unchanged; the e2e gate points it at a
@@ -430,6 +433,7 @@ async def session_ws(websocket: WebSocket, sid: str) -> None:
         await websocket.close(code=4404, reason="remote session has no terminal")
         return
     role = (websocket.query_params.get("role") or "phone").strip().lower()
+    # security-exempt: _browser_page_gate above refuses every handshake that carries an Origin
     await websocket.accept()
     snapshot, queue = session.subscribe()
     # Breadcrumb for "terminal opens blank and never paints": an
@@ -533,8 +537,10 @@ def create_app() -> FastAPI:
 
 async def _json(request: Request) -> Dict[str, Any]:
     try:
-        data = await request.json()
+        data = await limited_json(request, _MAX_JSON_BYTES)
         return data if isinstance(data, dict) else {}
+    except HTTPException:  # over the limit: tell the caller
+        raise
     except Exception:  # noqa: BLE001
         return {}
 
@@ -660,14 +666,13 @@ async def _save_image(project_dir: str, file: UploadFile) -> str:
     :func:`_upload_dir`) and return its absolute path. Any type is stored;
     oversize and empty uploads are rejected, and an odd-looking
     extension is stripped rather than written."""
-    data = await file.read()
-    if len(data) > _MAX_IMAGE_BYTES:
-        raise HTTPException(status_code=400, detail="file exceeds 12 MB")
+    data = await limited_upload(file, _MAX_IMAGE_BYTES)
     if not data:
         raise HTTPException(status_code=400, detail="empty upload")
     target_dir = _upload_dir(project_dir)
     try:
         runtime_files.make_dirs(target_dir)
+        # security-exempt: _upload_name keeps only safe characters of the name and puts a stamp in front
         out = target_dir / _upload_name(file.filename or "")
         runtime_files.save_bytes(out, data)
     except OSError as exc:

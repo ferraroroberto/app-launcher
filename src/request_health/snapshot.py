@@ -133,6 +133,7 @@ def _self_signed_loopback_tls() -> ssl.SSLContext:
     context = ssl.create_default_context()
     # security-exempt: loopback call to this launcher's own webapp, which serves a self-signed cert
     context.check_hostname = False
+    # security-exempt: a loopback call to this launcher's own webapp, whose certificate names the tailnet host
     context.verify_mode = ssl.CERT_NONE
     return context
 

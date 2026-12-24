@@ -87,6 +87,7 @@ from src.launching.channel_profiles import (
 from src.launching.flags import build_claude_flags
 from src.launching.launcher import close_mirror_window
 from src.life_os.layout import LifeOsLayout
+from src.safe_files.safe_redact import redact
 from src.skill_repo.skills import Skill
 from src.webapp_config import WebappConfig
 
@@ -426,7 +427,7 @@ async def _live_or_503(
             status_code=503,
             detail=(
                 f"Can't check whether {profile.label} is already running: "
-                f"the session-host is unreachable ({exc})"
+                f"the session-host is unreachable ({redact(exc)})"
             ),
         )
 
@@ -673,7 +674,7 @@ async def _quit_and_confirm_gone(
             )
             raise HTTPException(
                 status_code=502,
-                detail=f"{failed} The session-host stopped answering ({exc}).",
+                detail=f"{failed} The session-host stopped answering ({redact(exc)}).",
             )
         if gone:
             logger.info(

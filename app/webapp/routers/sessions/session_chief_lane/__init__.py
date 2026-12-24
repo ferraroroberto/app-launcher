@@ -23,6 +23,7 @@ from src import audit, board
 from src.chief import identity
 from src.chief.lanes import lane_handover
 from src.clients import session as session_client
+from src.safe_files.safe_redact import redact
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -89,7 +90,7 @@ async def _live_session(cfg: WebappConfig, sid: str) -> Tuple[Dict[str, Any], bo
         live: List[Dict[str, Any]] = await run_on(
             SESSION_HOST, session_client.list_sessions, cfg.session_host_port)
     except session_client.SessionHostError as exc:
-        raise HTTPException(status_code=502, detail=f"The session list can't be read: {exc}")
+        raise HTTPException(status_code=502, detail=f"The session list can't be read: {redact(exc)}")
     state = await run_on(BOARD_FILES, board.read_sessions_state, Path(cfg.sessions_state_file))
     live = identity.reconcile_chief_labels(live, state["rows"])
     sess = next((s for s in live if s.get("session_id") == sid), None)
@@ -124,4 +125,4 @@ async def _run_registry(cfg: WebappConfig, registry: Path, args: List[str]) -> N
         await run_on(OUTBOUND, lane_handover.run_registry, Path(fleet_config.project_dir), registry, args)
     except lane_handover.HandoverError as exc:
         logger.warning("⚠️ chief lane %s failed: %s", args[0], exc)
-        raise HTTPException(status_code=502, detail=str(exc))
+        raise HTTPException(status_code=502, detail=redact(exc))

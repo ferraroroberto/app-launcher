@@ -31,6 +31,7 @@ import { chiefSessionId, sendToChief } from './board-dispatch.js';
 import { uploadToChief } from './board-answers.js';
 import { disposeAnswerFiles, filesUploading, mountAnswerFiles, syncAnswerFiles } from './answer-files.js';
 import { ANSWER_TEXT_MAX, dictationMics, otherRow } from './answer-item.js';
+import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 
 const KIND_LABELS = { newsletter: 'Newsletter', youtube: 'YouTube', x: 'X' };
 const FILE_LABEL = 'File it';
@@ -108,7 +109,7 @@ function attribution(entry) {
   add('Posted', ideaDate(entry.published));
   if (entry.link) {
     const a = el('a', 'idea-sheet-link', entry.link.replace(/^https?:\/\//, ''));
-    a.href = entry.link;
+    a.href = safeUrl(entry.link);
     a.target = '_blank';
     a.rel = 'noopener';
     a.dataset.track = 'idea-sheet.source-link';
@@ -140,7 +141,7 @@ function outcomeBlock(entry, sentAction) {
     box.appendChild(el('p', 'idea-sheet-text', 'Filed as an issue on ' + (ideaDate(entry.at) || 'an earlier day') + '.'));
     if (entry.issue_url) {
       const a = el('a', 'chip idea-sheet-issue', entry.issue);
-      a.href = entry.issue_url;
+      a.href = safeUrl(entry.issue_url);
       a.target = '_blank';
       a.rel = 'noopener';
       a.dataset.track = 'idea-sheet.issue';

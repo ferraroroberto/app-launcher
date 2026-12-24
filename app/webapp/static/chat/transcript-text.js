@@ -6,6 +6,7 @@
  */
 
 import { timeEl } from '../shared/time-stamp.js';
+import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 
 // Bare URLs become links everywhere transcript text is shown — reply
 // prose (after markdown, so a markdown link is left alone), prompts, tool
@@ -41,7 +42,7 @@ export function linkify(root) {
       if (trail) url = url.slice(0, -trail[0].length);
       if (m.index > last) frag.appendChild(document.createTextNode(text.slice(last, m.index)));
       const a = document.createElement('a');
-      a.href = url;
+      a.href = safeUrl(url);
       a.textContent = url;
       a.target = '_blank';
       a.rel = 'noopener';

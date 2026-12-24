@@ -38,6 +38,7 @@ import { bucketName } from './plan-buckets.js';
 import { attachedLines, emptyFiles } from './answer-files.js';
 import { optionList, otherRow, paintOptions } from './answer-item.js';
 import { noNoteChip, noNoteText, stepNodes } from './owner-step.js';
+import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 
 export const VALIDATE_AFTER = 'validate-after';
 export const BEFORE_START = 'before-start';
@@ -132,7 +133,7 @@ function linkLabel(url) {
 // A reference pill inside a 44px tap target.
 function link(url, label) {
   const a = el('a', 'board-owner-link');
-  a.href = url;
+  a.href = safeUrl(url);
   a.target = '_blank';
   a.rel = 'noopener';
   const pill = el('span', 'board-owner-pill');
@@ -512,7 +513,7 @@ export function ownerSheetBlock(item, draft, onChange, mic, files) {
   head.appendChild(el('span', 'tr-ask-header', groupLabel(ownerGroup(item))));
   head.appendChild(el('span', 'tr-ask-header chief-answer-repo', item.repo));
   const ref = el('a', 'chief-answer-ref', item.ref);
-  ref.href = item.url;
+  ref.href = safeUrl(item.url);
   ref.target = '_blank';
   ref.rel = 'noopener';
   head.appendChild(ref);

@@ -78,6 +78,7 @@ def test_disposable_config_drops_every_credential(tmp_path: Path) -> None:
 def test_disposable_config_is_just_the_token_and_pins(tmp_path: Path) -> None:
     cfg = hygiene.disposable_webapp_config("tok-12345678", tmp_path / "state")
     assert {k: v for k, v in cfg.items() if k not in hygiene.HOST_STATE_KEYS} == {
+        # security-exempt: a made-up value that this test expects to be refused or masked
         "auth_token": "tok-12345678", "task_os_url": "", "life_os_packs": [],
     }
 
