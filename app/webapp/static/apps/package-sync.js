@@ -288,7 +288,7 @@ function failingChecks(x, key) {
   d.addEventListener('toggle', function () { view.openChecks[d.open ? 'add' : 'delete'](key); });
   const summary = document.createElement('summary');
   summary.dataset.track = 'package-sync.fix-checks';
-  summary.textContent = 'Failing checks (' + x.checks.length + ')';
+  summary.textContent = 'Failing checks';
   const pre = document.createElement('pre');
   pre.textContent = x.checks.join('\n');
   d.append(summary, pre);
