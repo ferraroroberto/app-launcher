@@ -86,8 +86,11 @@ MAX_JOBS = 200
 # The page's own key: a UUID, or any short token of the same alphabet.
 _KEY_RE = re.compile(r"^[A-Za-z0-9_-]{8,64}$")
 
-# Two requests (a Done and a worker's state change) must not overwrite each other.
-_lock = threading.Lock()
+# Two requests (a Done and a worker's state change) must not overwrite each other,
+# and no read may overlap a write: Windows refuses to replace an open file, and a
+# read made during the swap comes back as "no jobs". Re-entrant, since a writer
+# reads under it.
+_lock = threading.RLock()
 
 
 def valid_key(raw: Any) -> str:
@@ -111,7 +114,9 @@ def _clean(raw: Any) -> List[Dict[str, Any]]:
 
 
 def _read(path: Path) -> List[Dict[str, Any]]:
-    return _clean(read_json_or(path, {}, "Board answer jobs", expect=dict))
+    with _lock:
+        raw = read_json_or(path, {}, "Board answer jobs", expect=dict)
+    return _clean(raw)
 
 
 def _write(path: Path, jobs: List[Dict[str, Any]], now: float) -> None:
