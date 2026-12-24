@@ -167,13 +167,12 @@
    room the way Code and Jobs do: two columns right of the rail, each
    scrolling on its own, split 1 : 1.5 like theirs. The left is the page
    (header, Apps, Trays: what can I start); the right is #appsNowCol (Running,
-   Other ports inline, and a plain line when nothing runs: what is up now),
+   Other ports inline: what is up now),
    which apps.js moves after Trays so the keyboard reaches the list first.
    Below the query the column is the phone's Running card and nothing here
-   applies; the inline ports card, the idle line and the visible running
-   actions are wide-only. */
+   applies; the inline ports card and the visible running actions are
+   wide-only. */
 .other-ports-card,
-.apps-idle-line,
 .running-app-actions { display: none; }
 /* Moved into the inline card, the sheet's list runs full-bleed like every
    card's rows; only its footnote and states keep the body inset. */
@@ -202,18 +201,12 @@
     box-sizing: border-box;
   }
   .other-ports-card { display: block; }
-  /* Inline, the sheet's drill row and the phone's empty-state block and
-     footnote give way to the card below and one plain line. */
-  .running-apps-card .other-ports-row,
-  .running-apps-card #runningAppsEmpty,
-  .running-apps-card .running-apps-note { display: none; }
-  /* The card body's 14px inset is its margin (the action-list rule). */
-  .apps-idle-line:not([hidden]) {
-    display: block;
-    margin-block: 0;
-    padding-block: var(--space-md);
-    color: var(--muted);
-  }
+  /* Inline, the sheet's drill row gives way to the card below. */
+  .running-apps-card .other-ports-row { display: none; }
+  /* With the row gone, an idle card is its header alone: no empty body
+     strip and no divider over it. A loading, failed or stale line shows. */
+  .running-apps-card:has(#runningAppsState[hidden]):has(#runningAppsList:empty) > .collapse-body { display: none; }
+  .running-apps-card:has(#runningAppsState[hidden]):has(#runningAppsList:empty) > .collapse-summary { border-bottom: 0; }
   /* Copy URL and Stop beside the kebab, each the 44px plain verb; the
      group's box matches theirs so its gap is 0 and the targets touch. */
   .running-app-actions { display: flex; --icon-btn-box: var(--row-sm); }

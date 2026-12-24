@@ -49,12 +49,9 @@
    its other children (toolbar, filter, empty states). */
 .card.action-list > .collapse-body > .drill-row { margin-inline: 0; }
 /* With no row above it there is no hairline to draw. */
-.running-apps-card #runningAppsList:empty + .empty-state + .drill-row,
-.running-apps-card #runningAppsList:empty + .empty-state[hidden] + .drill-row { border-top: 0; }
+.running-apps-card #runningAppsList:empty + .drill-row { border-top: 0; }
 /* Footnotes under a card's rows (iOS inset-group footers, .group-footer). */
-.running-apps-note,
 .trays-footer { margin-top: 4px; }
-.running-apps-note[hidden] { display: none; }
 .listeners-footer { margin: 12px 0; }
 
 /* A list's stale line (async-state.js): the last good data stays

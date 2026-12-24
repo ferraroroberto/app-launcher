@@ -90,22 +90,15 @@ def test_section_renders_empty(authed_page: Page, base_url: str) -> None:
             body=json.dumps({"running": []}),
         ),
     )
-    # The phone's empty state: the wide layout shows one plain line instead
-    # (#1505, test_apps_wide_layout.py).
     authed_page.set_viewport_size({"width": 390, "height": 844})
     errors = _navigate(authed_page, base_url)
     authed_page.locator("#tabApps").click()
 
-    expect(authed_page.locator("#runningAppsList")).to_be_attached()
-    expect(authed_page.locator("#runningAppsEmpty")).to_be_visible()
-    # #1437: one line, and the "launched here" footer only while empty.
-    expect(authed_page.locator("#runningAppsEmpty .empty-state-message")).to_have_text(
-        "Nothing launched from here is running.")
-    expect(authed_page.locator("#runningAppsNote")).to_be_visible()
-    # The block names its way forward: Show apps opens the Apps list.
-    authed_page.evaluate("document.querySelector('details.apps-list-card').open = false")
-    authed_page.locator("#runningAppsEmptyAction").click()
-    expect(authed_page.locator("details.apps-list-card")).to_have_attribute("open", "")
+    # Nothing running is the header and the Other ports row, nothing else (#3395).
+    expect(authed_page.locator("#otherPortsRow")).to_be_visible()
+    expect(authed_page.locator("#runningAppsState")).to_be_hidden()
+    body = authed_page.locator(".running-apps-card > .collapse-body")
+    expect(body.locator("> :visible")).to_have_count(1)
     authed_page.wait_for_timeout(300)
     assert errors == [], "JS errors:\n  - " + "\n  - ".join(errors)
 
@@ -173,9 +166,6 @@ def test_stop_confirms_and_posts(authed_page: Page, base_url: str) -> None:
     expect(row1.locator(".action-row-meta")).to_contain_text("binding")
     expect(row1.locator(".action-open")).to_be_disabled()
     _expect_this_pc_only(authed_page, rows.nth(2))
-    # Something is running, so the empty state and its footer are gone.
-    expect(authed_page.locator("#runningAppsEmpty")).to_be_hidden()
-    expect(authed_page.locator("#runningAppsNote")).to_be_hidden()
 
     # -- was test_open_button_opens_new_tab --
     row0.locator(".action-open").click()
