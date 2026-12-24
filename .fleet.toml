@@ -1426,6 +1426,14 @@ detail = "editor-modal header contract violated (design.md modal wants a heading
 reason = "the sheet's header carries the square x close; the Cancel buttons are inline add-source form controls in the body, not a footer standing in for the close"
 record = "https://github.com/ferraroroberto/app-launcher/issues/2349"
 
+# design-lint contract finding (#3389) examined and accepted: the arrow is part of a sentence,
+# in the row wording the issue asks for, not a glyph standing in for an icon.
+[[design.accepted]]
+check  = "glyph-icons"
+detail = "1 arrow/shape character(s) drawn as icons in rendered text; use the matching Lucide glyph (design.md Icons): app/webapp/static/apps/package-sync.js:51"
+reason = "the Packages row reads 'behind: 1.0.1 → 1.1.0': the arrow is text between two version numbers, not an icon or a control"
+record = "https://github.com/ferraroroberto/app-launcher/issues/3389"
+
 # Declared state machines: the state rules never report a module listed here.
 [[state_machines]]
 name   = "board-answer-job-ui"

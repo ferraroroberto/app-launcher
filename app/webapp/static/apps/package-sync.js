@@ -354,7 +354,7 @@ function checksKey(x) {
 }
 
 function resultLine(x) {
-  const li = stepLine(x.name, x.outcome, (x.from && x.to ? x.from + ' → ' + x.to + ': ' : '') + x.reason,
+  const li = stepLine(x.name, x.outcome, (x.from && x.to ? x.from + ' to ' + x.to + ': ' : '') + x.reason,
     x.gate_failed ? 'gate failed' : '');
   if (x.fix_prompt) {
     const key = checksKey(x);
