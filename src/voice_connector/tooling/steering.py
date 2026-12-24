@@ -1,5 +1,5 @@
 """The write tools that act on a live session: ``send_message``,
-``stop_session``, ``rename_session`` and ``switch_model``.
+``stop_session``, ``rename_session``, ``switch_model`` and ``compact_session``.
 
 Each wraps one launcher route (``/api/claude-code/sessions/{sid}/input``,
 ``/stop``, ``/rename``, ``/model``). A send is made once: whatever its
@@ -14,6 +14,7 @@ from __future__ import annotations
 import secrets
 from typing import Any, Dict
 
+from src.agents import AGENTS
 from src.board.cards import answer_jobs
 from src.voice_connector.answers import (
     SESSION_ENDED,
@@ -137,6 +138,52 @@ def still_getting_ready(session: str) -> Dict[str, Any]:
     return {"session": session, "delivery": PENDING, "verdict": PENDING,
             "message": ("The session is still getting ready, so the message goes in as soon as it can take it. "
                         "Do not send it again: tell the owner, then call wait_for_reply for this session.")}
+
+
+def _compact_refusal(target: sessions.Session) -> str:
+    """Why the session menu would not offer Compact here (``canCompact``,
+    ``static/sessions/sessions.js``), or ``""`` when it would."""
+    agent = AGENTS.get(str(target.row.get("agent") or "claude"))
+    if agent is None or agent.id != "claude":
+        return f"{target.name} is not a Claude session, so it cannot be compacted."
+    if target.row.get("kind") == "remote" and not agent.console_input:
+        return f"{target.name} takes no typed messages, so it cannot be compacted."
+    return ""
+
+
+def compact_session(fetch: Fetch, post: Post, session: str) -> Dict[str, Any]:
+    """Send the bare ``/compact`` once, as the session menu's Compact does:
+    a sender tag would make it a message instead of a command."""
+    target = sessions.find(fetch, session)
+    reason = _compact_refusal(target)
+    if reason:
+        raise VoiceToolError(reason)
+    answer: Dict[str, Any] = {"session": target.short, "name": target.name}
+    unconfirmed = (f"Sent compact to {target.name}, but nothing confirmed it. "
+                   "Read its output before asking again.")
+    try:
+        status, body = write(post, f"{SESSIONS}/{target.session_id}/input",
+                             {"data": "/compact", "submit": True})
+    except LauncherError as exc:
+        if exc.status == 404:
+            raise VoiceToolError(SESSION_ENDED) from exc
+        failure = _failure(exc.status, exc.detail)
+        return {**answer, "delivery": FAILED, "verdict": f"{FAILED}:{failure}",
+                "message": _FAILED_WORDS[failure].format(name=target.name)}
+    except VoiceToolError as exc:
+        if isinstance(exc.__cause__, WriteOutcomeUnknown):
+            return {**answer, "delivery": UNCONFIRMED, "verdict": UNCONFIRMED, "message": unconfirmed}
+        raise
+    if body.get("submit_state") == "not_submitted":
+        return {**answer, "delivery": FAILED, "verdict": f"{FAILED}:not_submitted",
+                "message": f"Not compacted: the command is in {target.name}'s input box but Enter was never sent."}
+    delivery = verdict_of(status, body)
+    words = {
+        DELIVERED: f"Compacting {target.name}; it took the command.",
+        QUEUED: f"{target.name} is busy, so the compact is waiting and runs when its turn ends.",
+        UNCONFIRMED: unconfirmed,
+    }
+    return {**answer, "delivery": delivery, "verdict": delivery, "message": words[delivery]}
 
 
 def stop_summary(fetch: Fetch, session: str) -> Dict[str, Any]:

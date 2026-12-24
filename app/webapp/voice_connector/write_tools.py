@@ -413,7 +413,7 @@ def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
 
 
 def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
-    """Rename, model, stop, the Board's issue tools and ``confirm_action``."""
+    """Rename, model, compact, stop, the Board's issue tools and ``confirm_action``."""
 
     @server.tool(description="Rename a session, as its menu does.", annotations=_WRITE)
     async def rename_session(session: str, title: str) -> Dict[str, Any]:
@@ -426,6 +426,13 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
     async def switch_model(session: str, model: str) -> Dict[str, Any]:
         return await logged_write(ctx, "switch_model", lambda: steering.switch_model(
             ctx.fetch, ctx.post, session, model), request={"session": session, "model": model})
+
+    @server.tool(description=("Compact a Claude session, as its menu does; the session carries on. Answers "
+                              "delivered, queued, unconfirmed or failed; never ask again on your own."),
+                 annotations=_WRITE)
+    async def compact_session(session: str) -> Dict[str, Any]:
+        return await logged_write(ctx, "compact_session", lambda: steering.compact_session(
+            ctx.fetch, ctx.post, session), request={"session": session})
 
     @server.tool(description=("Stop a session cleanly (it can be resumed). Nothing happens yet: read the summary "
                               "back to the owner and call confirm_action only if they say yes."),

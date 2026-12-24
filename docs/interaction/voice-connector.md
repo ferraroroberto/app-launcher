@@ -1,6 +1,6 @@
 # Voice connector
 
-The voice connector is an MCP server in this repo that a vendor's live voice mode (Claude, Grok, ChatGPT, Gemini) calls as a custom connector. The goal is to list, read and steer coding sessions by talking. It reads which sessions run, what one wrote, what waits on the owner, the chief's plan and the Life OS conversations. While the owner has armed it, it also acts: it sends a message to a session or the chief, starts, resumes, renames or stops a session, switches a model, starts or resumes a Life OS conversation, and dispatches or files an issue. It also carries standing notes the owner keeps, so every conversation starts already knowing them.
+The voice connector is an MCP server in this repo that a vendor's live voice mode (Claude, Grok, ChatGPT, Gemini) calls as a custom connector. The goal is to list, read and steer coding sessions by talking. It reads which sessions run, what one wrote, what waits on the owner, the chief's plan and the Life OS conversations. While the owner has armed it, it also acts: it sends a message to a session or the chief, starts, resumes, renames or stops a session, switches a model, compacts a session, starts or resumes a Life OS conversation, and dispatches or files an issue. It also carries standing notes the owner keeps, so every conversation starts already knowing them.
 
 It is off by default. While it is off, nothing listens on its port. It is switched on and off in Settings › Security › Voice connector.
 
@@ -99,6 +99,7 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 | `resume_conversation(skill, conversation?)` | Resumes a Life OS conversation by its number or title from `list_conversations`, on its own model, or the newest when none is named. One already open answers with its session |
 | `rename_session(session, title)` | As the session menu's Rename |
 | `switch_model(session, model)` | As the Chat model chip; the switch finishes in the background |
+| `compact_session(session)` | As the session menu's Compact: the bare `/compact`, with no voice tag, through the verified send, answered once and never resent. Claude sessions whose send is not refused; no read-back, because the session carries on |
 | `stop_session(session)` | Quits the session cleanly (mode `quit`, never interrupt or kill), after read-back |
 | `dispatch_issue(repo, number, mode)` | As the Board's dispatch bar: `/issue-start` or `/issue-yolo` in a new session; `yolo` after read-back. The chief's own dispatch rules do not apply; to use them, send the chief a message |
 | `file_issue(repo, title, body)` | Files an issue through the Board's route; it starts nothing |
