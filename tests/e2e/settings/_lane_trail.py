@@ -38,7 +38,8 @@ def walk_lane_trail(page: Page) -> None:
     rows = page.locator("#laneTrail li")
     window = page.locator("#diagnosticsWindow")
     before = page.viewport_size
-    answers = {"json": _trail(60, [LANE] * wake_trail.MAX_LANES)}
+    # At its fullest the list also counts the lanes left out, which is one row more.
+    answers = {"json": {**_trail(60, [LANE] * wake_trail.MAX_LANES), "more": 3}}
 
     def answer(route: Route) -> None:
         minutes = int(parse_qs(urlparse(route.request.url).query)["minutes"][0])
@@ -59,7 +60,8 @@ def walk_lane_trail(page: Page) -> None:
     try:
         page.set_viewport_size({"width": 390, "height": 844})
         open_settings_sheet(page, "diagnosticsSheet")
-        expect(rows).to_have_count(wake_trail.MAX_LANES + 1)
+        expect(rows).to_have_count(wake_trail.MAX_LANES + 2)
+        expect(rows.last).to_have_text("3 older lanes not shown.")
         expect(rows.nth(1)).to_contain_text("demo-repository#1234 · 1h 13m since last turn end")
         expect(rows.nth(1)).to_contain_text("A: turn end debounced, not published, quiet 1h 13m")
         expect(rows.nth(1)).to_contain_text(

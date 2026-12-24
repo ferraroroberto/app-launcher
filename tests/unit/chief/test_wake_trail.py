@@ -267,7 +267,7 @@ def test_the_newest_lanes_are_kept_and_the_rest_counted(pc: Pc) -> None:
         pc.lane(100 - n, sid=f"lane{n:04d}", number=n + 1)
     trail = pc.trail()
     assert (len(trail["lanes"]), trail["more"]) == (wake_trail.MAX_LANES, 2)
-    assert trail["lanes"][0]["lane"] == "demo#10"
+    assert trail["lanes"][0]["lane"] == f"demo#{wake_trail.MAX_LANES + 2}"
 
 
 def test_the_trail_covers_only_the_window_asked_for(pc: Pc) -> None:

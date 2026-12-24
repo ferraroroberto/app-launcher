@@ -3102,7 +3102,7 @@ surfaces:
     holds:
       - the last four forced restarts of the webapp, newest first, each with its likely cause first, then its time, whether the webapp came back and a short reason that names what is still failing when it did not
       - a Window choice of Last 15 minutes, Last hour and Last 3 hours, for the saved log and the lane wake trail
-      - Lane wake trail, a line with when it was built and the window it covers, then up to 8 chief-managed lanes of that window, newest first, each with its last 2 turn ends (published, debounced, not published or stamp overwritten, and whether a ring and a chief turn followed) and one line naming why it sat idle, A (a turn end was not published), B (published and handled, then a wait) or unknown with the reason
+      - Lane wake trail, a line with when it was built and the window it covers, then up to 7 chief-managed lanes of that window, newest first, each with its last 2 turn ends (published, debounced, not published or stamp overwritten, and whether a ring and a chief turn followed) and one line naming why it sat idle, A (a turn end was not published), B (published and handled, then a wait) or unknown with the reason
     does:
       - Save log saves every log's lines in the window, and the evidence behind each forced restart, as one text file on the device, with tokens and passwords blanked
       - changing the window reads the lane wake trail again
