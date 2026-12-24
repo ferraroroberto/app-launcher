@@ -470,7 +470,7 @@ def test_settings_shots(browser: Browser, base_url: str) -> None:
             page.route(re.compile(r".*/api/voice-connector/memory$"), _json_route(_VOICE_MEMORY))
             page.locator('[data-sheet="voiceConnectorSheet"]').click()
             expect(page.locator("#voiceConnectorCalls li")).to_have_count(2)
-            expect(page.locator("#voiceConnectorArm")).to_have_text("Arm for 12 hours")
+            expect(page.locator("#voiceConnectorArm .toggle")).to_have_attribute("aria-checked", "false")
             shot(page, SHOTS_DIR / f"voice-connector-{variant.slug}.png")
             # The same sheet armed, with the time left (state
             # settings.voice-connector.armed).

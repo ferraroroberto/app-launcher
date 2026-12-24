@@ -7,7 +7,7 @@
  * connector is listening from its port, what the tray's supervisor last did
  * with it (so a connector that is on but not listening says why), each assistant's URL from the
  * tunnel config, the armed window's time left and the newest calls from the
- * call log. A switch, Arm and Disarm POST through terminalJsonApi, since
+ * call log. A switch, Armed included, POSTs through terminalJsonApi, since
  * publishing the endpoint or letting it type into sessions takes the passkey;
  * the master switch waits for the listener to follow, so its toast says what
  * actually happened. A setup field saves on change, through the same passkey
@@ -19,7 +19,7 @@
 import { state } from '../state.js';
 import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
 import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';
-import { switchEl } from '../_vendored/switch/switch.js';
+import { setSwitch, switchEl } from '../_vendored/switch/switch.js';
 import { renderSettingsValues } from './settings-sheets.js';
 import { refreshVoiceMemory, wireVoiceMemory } from './voice-memory.js';
 
@@ -218,24 +218,18 @@ function leftWords(seconds) {
 
 function renderArmed(s) {
   const a = s.armed || { armed: false, seconds_left: 0 };
-  const chip = byId('voiceConnectorArmChip');
-  if (chip) {
-    chip.textContent = a.armed ? 'Armed' : 'Not armed';
-    if (a.armed) chip.dataset.tone = 'attention';
-    else delete chip.dataset.tone;
-  }
   const detail = byId('voiceConnectorArmDetail');
   if (detail) {
     detail.textContent = a.armed
       ? leftWords(a.seconds_left) + ' left to act.'
       : 'Reading only. Arm to let it act for 12 hours.';
   }
-  const button = byId('voiceConnectorArm');
-  if (button) {
-    button.textContent = a.armed ? 'Disarm' : 'Arm for 12 hours';
-    button.className = a.armed ? 'button-ghost' : 'button-tint';
-    button.dataset.armed = a.armed ? 'true' : 'false';
-  }
+  const holder = byId('voiceConnectorArm');
+  if (!holder) return;
+  holder.innerHTML = '';
+  const sw = switchEl(a.armed, { label: 'Armed', onToggle: toggleArmed });
+  sw.dataset.track = 'voice-connector.arm-toggle';
+  holder.appendChild(sw);
 }
 
 function callText(c) {
@@ -388,15 +382,19 @@ async function send(target, on, name) {
   }
 }
 
-async function toggleArmed() {
+// The switch shows the requested state, disabled, while the request is out;
+// the re-read then draws the real one.
+async function toggleArmed(arming, sw) {
   if (busy) return;
-  const button = byId('voiceConnectorArm');
-  const arming = !(button && button.dataset.armed === 'true');
   busy = true;
+  sw.disabled = true;
+  setSwitch(sw, arming);
   try {
     await terminalJsonApi(arming ? '/api/voice-connector/arm' : '/api/voice-connector/disarm', { method: 'POST' });
     toast(arming ? 'Armed for 12 hours.' : 'Disarmed: the voice connector can only read.', 'good');
   } catch (exc) {
+    setSwitch(sw, !arming);
+    sw.disabled = false;
     apiFailToast(arming ? 'Arm failed' : 'Disarm failed', exc);
   } finally {
     busy = false;
@@ -438,8 +436,6 @@ async function saveValue(key, value, label) {
 
 export function wireVoiceConnector() {
   if (!byId(SHEET)) return;
-  const arm = byId('voiceConnectorArm');
-  if (arm) arm.addEventListener('click', toggleArmed);
   document.querySelectorAll('[data-voice-setting]').forEach(function (input) {
     input.addEventListener('change', function () { saveSetting(input); });
   });
