@@ -41,7 +41,7 @@ def test_without_a_cursor_the_last_reply(launcher):
     answer = reading.read_output(launcher.get, "Lane")
     t = launcher.transcripts[LANE_SID]
     assert answer == {"session": LANE_SID[:8], "name": "Lane", "text": "Done building", "truncated": False,
-                      "cursor": f"v1.{t.log_id}.{t.size}"}
+                      "times": [None], "cursor": f"v1.{t.log_id}.{t.size}"}
 
 
 def test_a_cursor_returns_only_newer_assistant_text(launcher):
@@ -135,10 +135,10 @@ def test_history_gives_both_sides_in_order_without_tools(launcher):
     t = _mixed(launcher)
     answer = reading.read_output(launcher.get, "Lane", history=20)
     assert answer["messages"] == [
-        {"from": "owner", "text": "Build it"},
-        {"from": "session", "text": "Built"},
-        {"from": "automatic", "origin": "doorbell", "text": "chief-inbox: pending"},
-        {"from": "session", "text": "Read the inbox"},
+        {"from": "owner", "text": "Build it", "time": None},
+        {"from": "session", "text": "Built", "time": None},
+        {"from": "automatic", "origin": "doorbell", "text": "chief-inbox: pending", "time": None},
+        {"from": "session", "text": "Read the inbox", "time": None},
     ]
     assert answer["older"] is None and answer["truncated"] is False
     assert answer["cursor"] == f"v1.{t.log_id}.{t.size}"
@@ -148,7 +148,7 @@ def test_without_history_the_answer_and_its_read_are_unchanged(launcher):
     t = _mixed(launcher)
     answer = reading.read_output(launcher.get, "Lane")
     assert answer == {"session": LANE_SID[:8], "name": "Lane", "text": "Read the inbox", "truncated": False,
-                      "cursor": f"v1.{t.log_id}.{t.size}"}
+                      "times": [None], "cursor": f"v1.{t.log_id}.{t.size}"}
     assert launcher.calls[-1][1] == {"limit": 10}
 
 
@@ -215,6 +215,111 @@ def test_history_of_an_unreadable_session_says_so(launcher):
     answer = reading.read_output(launcher.get, "Lane", history=5)
     assert answer["text"] == "From the screen" and answer["incomplete"] is True
     assert "Earlier messages cannot be read" in answer["message"]
+
+
+NOW = datetime(2026, 12, 24, 12, 0, tzinfo=timezone.utc).timestamp()
+
+
+def _ago(minutes: float) -> str:
+    return datetime.fromtimestamp(NOW - minutes * 60, tz=timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def _at(stamp: str) -> float:
+    return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+
+
+def _timed(launcher):
+    """Two hours of a session: tool calls, a doorbell and a notification among
+    what the owner and the session said."""
+    t = launcher.transcripts[LANE_SID] = Transcript()
+    t.add("user", "Old ask", timestamp=_ago(120))
+    t.add("assistant", "Old answer", timestamp=_ago(119))
+    t.add("user", "Recent ask", timestamp=_ago(30))
+    t.add("tool_call", "Bash ls", timestamp=_ago(29))
+    t.add("tool_result", "a.py", timestamp=_ago(29))
+    t.add("system", "<task-notification>", label="task-notification", timestamp=_ago(20))
+    t.add("user", "chief-inbox: pending", auto="doorbell", timestamp=_ago(10))
+    t.add("assistant", "Recent answer", timestamp=_ago(5))
+    return t
+
+
+@pytest.mark.parametrize("since", ["1h", "last 60 minutes", "60m", _ago(60)])
+def test_since_keeps_only_owner_and_session_messages_of_the_window(launcher, since):
+    _timed(launcher)
+    answer = reading.read_output(launcher.get, "Lane", since=since, now=NOW)
+    assert [(m["from"], m["text"]) for m in answer["messages"]] == [("owner", "Recent ask"),
+                                                                    ("session", "Recent answer")]
+    assert [_at(m["time"]) for m in answer["messages"]] == [NOW - 1800, NOW - 300]
+    assert _at(answer["since"]) == NOW - 3600 and _at(answer["now"]) == NOW
+    assert answer["truncated"] is False and answer["older"] is None and "message" not in answer
+
+
+def test_an_empty_window_says_so(launcher):
+    _timed(launcher)
+    answer = reading.read_output(launcher.get, "Lane", since="1m", now=NOW)
+    assert answer["messages"] == [] and answer["older"] is None
+    assert answer["message"] == "No messages since then."
+
+
+def test_a_window_past_the_cap_says_so_and_before_keeps_the_window(launcher):
+    t = launcher.transcripts[LANE_SID] = Transcript()
+    t.add("assistant", "outside", timestamp=_ago(90))
+    for index in range(5):
+        t.add("assistant", str(index) * 4000, timestamp=_ago(50 - index))
+    first = reading.read_output(launcher.get, "Lane", since="1h", now=NOW)
+    assert first["truncated"] is True and "before" in first["message"]
+    assert sum(len(m["text"]) for m in first["messages"]) <= reading.LONG_CAP
+    # Later, and with no since: the cursor still carries the window's start.
+    rest = reading.read_output(launcher.get, "Lane", before=first["older"], now=NOW + 7200)
+    assert [m["text"][0] for m in rest["messages"] + first["messages"]] == list("01234")
+    assert rest["older"] is None and rest["since"] == first["since"]
+
+
+def test_a_window_reports_messages_with_no_time(launcher):
+    t = launcher.transcripts[LANE_SID] = Transcript()
+    t.add("user", "when?")
+    t.add("assistant", "now", timestamp=_ago(1))
+    answer = reading.read_output(launcher.get, "Lane", since="1h", now=NOW)
+    assert [m["text"] for m in answer["messages"]] == ["now"]
+    assert "1 messages carry no time" in answer["message"]
+
+
+def test_full_pages_every_message_with_long_ones_whole(launcher):
+    t = _timed(launcher)
+    t.add("assistant", "z" * 9000, timestamp=_ago(1))
+    first = reading.read_output(launcher.get, "Lane", full=True, history=2, now=NOW)
+    assert first["messages"][-1]["text"] == "z" * 9000 and "truncated" not in first["messages"][-1]
+    assert first["truncated"] is True and "not the whole conversation" in first["message"]
+    assert first["older"].startswith("f1.")
+    assert all(m["time"] for m in first["messages"])
+    everything = list(first["messages"])
+    before = first["older"]
+    while before:
+        page = reading.read_output(launcher.get, "Lane", before=before, now=NOW)
+        everything = page["messages"] + everything
+        before = page["older"]
+    assert [m["from"] for m in everything] == ["owner", "session", "owner", "automatic", "session", "session"]
+
+
+@pytest.mark.parametrize("args, said", [
+    ({"since": "yesterday-ish"}, "Say since"),
+    ({"since": "1h", "full": True}, "not both"),
+    ({"since": "1h", "cursor": "v1.a.1"}, "not both"),
+    ({"full": True, "cursor": "v1.a.1"}, "not both"),
+    ({"before": "w1.log.5"}, "cursor"),
+])
+def test_bad_window_and_full_arguments_are_refused(launcher, args, said):
+    with pytest.raises(VoiceToolError, match=said):
+        reading.read_output(launcher.get, "Lane", **args)
+
+
+def test_text_answers_carry_each_reply_time(launcher):
+    t = _timed(launcher)
+    cursor = f"v1.{t.log_id}.0"
+    answer = reading.read_output(launcher.get, "Lane", cursor)
+    assert [_at(stamp) for stamp in answer["times"]] == [NOW - 119 * 60, NOW - 300]
+    newest = reading.read_output(launcher.get, "Lane")
+    assert [_at(stamp) for stamp in newest["times"]] == [NOW - 300]
 
 
 class _Clock:

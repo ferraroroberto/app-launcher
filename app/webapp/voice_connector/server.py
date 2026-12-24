@@ -346,16 +346,20 @@ def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, f
         return await _logged_read(call_log, vendor, "list_sessions", _in_thread(sessions.list_sessions, fetch))
 
     @server.tool(description=("A session's newest reply, or with a cursor only what it wrote since; history gives "
-                              "that many earlier messages from both sides, and before (an answer's older) pages "
-                              "further back; name it by short id, name or chief."),
+                              "that many earlier messages from both sides, since (30m, 2h, 1d or a date and time) "
+                              "only the owner's and the session's messages of that period, full the whole conversation "
+                              "with automatic notes, and before (an answer's older) pages further back; every message "
+                              "has its time; name it by short id, name or chief."),
                  annotations=_READ)
     async def read_output(session: str, cursor: Optional[str] = None, history: Optional[int] = None,
-                          before: Optional[str] = None) -> Dict[str, Any]:
+                          before: Optional[str] = None, since: Optional[str] = None,
+                          full: bool = False) -> Dict[str, Any]:
+        asked = {"history": history, "before": before, "since": since, "full": full or None}
         return await _logged_read(
             call_log, vendor, "read_output",
-            _in_thread(reading.read_output, fetch, session, cursor, history, before),
+            _in_thread(reading.read_output, fetch, session, cursor, history, before, since, full),
             request={"session": session, "cursor": cursor,
-                     **({"history": history, "before": before} if history is not None or before else {})})
+                     **{key: value for key, value in asked.items() if value is not None}})
 
     @server.tool(description=(f"Wait for a session to finish its turn, then give what it wrote; without "
                               f"timeout_s it waits the owner's set time ({int(reply_timeout_s)} s)"
