@@ -36,6 +36,8 @@ _RESULTS = [
      "reason": "the ratchets failed at: security ratchet: FAIL (security baseline)", "package": "fleet-ratchets",
      "checks": ["security ratchet: FAIL (security baseline)", "src/app.py:12 [secret]"],
      "fix_prompt": "Fix the gate on a package bump in beta-tools."},
+    {"id": "delta-kit", "name": "delta-kit", "from": "1.0.0", "to": "1.1.0", "outcome": "failed",
+     "reason": "the gate failed (exit 1)", "package": "fleet-ratchets", "checks": [], "fix_prompt": "Fix it."},
 ]
 
 
@@ -80,12 +82,13 @@ def check_package_sync(page: Page) -> None:
     # The end: a totals toast, and Report reopens the summary.
     progress["now"] = {**running, "done": 2, "current": None, "results": _RESULTS, "finished_at": "f"}
     _fake_clock.jump_interval(page, 1000, "package-sync-progress")
-    expect(page.locator("#toast")).to_contain_text("Sync packages: failed 1 · merged 1")
+    expect(page.locator("#toast")).to_contain_text("Sync packages: failed 2 · merged 1")
     page.locator("#toast .toast-action").click()
     expect(sheet.locator('#packageSyncSummary li[data-step="failed"]')).to_contain_text("beta-tools")
-    expect(sheet.locator('#packageSyncSteps li[data-step="failed"]')).to_contain_text("security ratchet: FAIL")
+    expect(sheet.locator('#packageSyncSteps li[data-step="failed"]').first).to_contain_text("security ratchet: FAIL")
     # A failed row folds its checks and hands the fix off; it stays sent once sent.
-    failed = sheet.locator('#packageSyncSteps li[data-step="failed"]')
+    failed = sheet.locator('#packageSyncSteps li[data-step="failed"]').filter(has_text="beta-tools")
+    expect(sheet.locator('#packageSyncSteps li').filter(has_text="delta-kit")).to_contain_text("failure detail unknown")
     failed.locator("summary").click()
     expect(failed.locator("pre")).to_contain_text("src/app.py:12 [secret]")
     if page.context.browser.browser_type.name == "chromium":
