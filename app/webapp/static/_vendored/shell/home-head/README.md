@@ -6,8 +6,8 @@ The fleet's canonical **home-head**: a home-only header card rendered as **one r
 
 | File | Role |
 | --- | --- |
-| `home-head.css` | Visual contract — the 52px header row, title cluster, ellipsizing status, the tone colours of its exception parts, right-pinned icon actions (theme toggle + Settings gear), their 44px hit areas. References design tokens only. |
-| `home-head.js` | The live context line: `renderHeadStatus(el, exceptions, fallback)`, a pure render of at most two tone-coloured exception parts, else the plain fallback. |
+| `home-head.css` | Visual contract — the 52px header row, title cluster, ellipsizing status, the tone colours of its exception parts and the 44px box of a tappable one, right-pinned icon actions (theme toggle + Settings gear), their 44px hit areas. References design tokens only. |
+| `home-head.js` | The live context line: `renderHeadStatus(el, exceptions, fallback, openTarget)`, a render of at most two tone-coloured exception parts, each tappable when it carries a `target`, else the plain fallback. |
 | `home-head.html` | Markup skeleton to copy and adapt. |
 
 ## How to vendor
@@ -65,7 +65,27 @@ renderHeadStatus(document.querySelector('.home-head .status'), [
 - The slot also gets `data-tone` set to the worst part's tone, as a hook for an app that wants one; the colour comes from the part, never the slot.
 - Text goes in with `textContent`, never as HTML.
 
-**Reconciled from two app copies** (`home-head.js` and `head-status.js`), which agreed on the markup and the two-part cap and differed in three places: (1) one sorted by severity and the other kept the caller's order; this keeps the **sort**, as the spec states the rule, so an adopter whose callers relied on order (a line that put "needs you" before "stalled") now reads danger first. (2) one defaulted a missing `fallback` to `''` and the other passed it through, which prints "undefined"; this keeps the **default**. (3) one also rendered a `neutral` part; this keeps that, and gives a part with no tone `neutral` rather than the string "undefined". The per-tab bookkeeping of a `setHeadPart` helper (several modules feeding one line) stays app-side: it is state, and this renderer is pure.
+### Tappable parts
+
+A part that carries a `target` is a real `<button>` that reads as the same text and opens the thing it counts. A part without one is the plain `<span>` above, byte for byte.
+
+```js
+renderHeadStatus(slot, [
+  { text: '2 failing', tone: 'danger', target: () => openFailingJobs(), label: 'Open 2 failing jobs', track: 'jobs.head-failing' },
+  { text: '1 needs you', tone: 'attention', target: 'needs-you', label: 'Open 1 session that needs you', track: 'code.head-needs-you' },
+], '7 jobs', (key) => openDeepLink(key));
+```
+
+- `target` is a **callback**, or a **deep-link key** (a string) handed to the fourth argument, `openTarget(key)`. A key with no `openTarget` renders as plain text, never as a button that does nothing.
+- `label` is the button's `aria-label` and names the destination; start from the visible words ("Open 2 failing jobs") so voice control finds it. Without one it is "Open " plus the text.
+- `track` is the part's `data-track` id for the usage log. Pass a constant per part, never one built from the count.
+- **The hit area is the button's own box, at least 44×44px**, inside the 52px row: the height comes from the line height and the text never grows. Sideways it takes 3px of the space on each side, and a part shorter than 44px ("1 you") is widened to 44. The boxes stop short of the " · ", so a tap on the separator does nothing, and the row's `--gap` keeps them off the title and the trailing actions.
+- **A readout or mark you add beside the line** keeps its own target inside the row's gap: at most 9px of invisible reach towards the line. A longer reach covers the last part.
+- The focus ring is drawn inside the box, because the slot clips its overflow. Enter and Space work as on any button.
+- **A redraw of the same line keeps its buttons** and only updates what they open, so a poll never drops a tap in progress or the keyboard's place. When only the count changes, focus moves to the redrawn part.
+- A line too long for the slot ends in an ellipsis that hides the whole part it reaches, and with it that part's target. Keep to the ~22 characters, or shorten the words when the measured line is wider than the slot (`scrollWidth > clientWidth`).
+
+**Reconciled from two app copies** (`home-head.js` and `head-status.js`), which agreed on the markup and the two-part cap and differed in three places: (1) one sorted by severity and the other kept the caller's order; this keeps the **sort**, as the spec states the rule, so an adopter whose callers relied on order (a line that put "needs you" before "stalled") now reads danger first. (2) one defaulted a missing `fallback` to `''` and the other passed it through, which prints "undefined"; this keeps the **default**. (3) one also rendered a `neutral` part; this keeps that, and gives a part with no tone `neutral` rather than the string "undefined". The per-tab bookkeeping of a `setHeadPart` helper (several modules feeding one line) stays app-side: it is the app's state, not this renderer's.
 
 ## Load order
 
@@ -85,6 +105,9 @@ renderHeadStatus(document.querySelector('.home-head .status'), [
 | `--attention-text` | `#7d4e00` (dark `#e3b341`) | an `attention` exception part (5.75:1 light / 6.84:1 dark on its tint, higher on the card) |
 | `--font-body` | `1rem` | title text size |
 | `--font-label` | `0.875rem` | status text size |
+| `--hit-min` | `44px` (the fallback when undeclared) | a tappable part's box |
+| `--radius-sm` | `8px` (the fallback when undeclared) | a tappable part's ring corners |
+| `--accent` | `#0969da` | a tappable part's focus ring |
 
 ## Don't diverge
 

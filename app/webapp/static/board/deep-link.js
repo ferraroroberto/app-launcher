@@ -3,7 +3,9 @@
 import { els, state } from '../state.js';
 import { toast } from '../api.js';
 import { setTab } from '../tabs.js';
+import { revealInCard } from '../widgets/dom-utils.js';
 import { fetchBoard, renderBoard } from './board.js';
+import { clearBoardRepoFilter } from './board-dispatch.js';
 
 // ?board=<sid> deep-link: land on the Board with that card's drawer
 // open, its section unfolded and scrolled into view. Called from main.js at boot. `sid` may
@@ -12,21 +14,29 @@ import { fetchBoard, renderBoard } from './board.js';
 // state_sid, not its session-host session_id.
 // A push notification's tap names a Board card that is not a session: the
 // chief's plan card (its questions, its merged rows) or the lane holding job
-// and CI alerts.
-const SECTION_LINKS = { chief: 'boardChiefPlan', other: 'boardColOther' };
+// and CI alerts. A page header's part opens one the same way.
+const SECTION_LINKS = { chief: 'boardChiefPlan', other: 'boardColOther', yours: 'boardColYours' };
 
-function openSection(id) {
-  const section = document.getElementById(id);
+// `itemSelector`, when given, is the one row to land on inside the section.
+export async function openBoardSection(key, itemSelector) {
+  setTab('board');
+  try { await fetchBoard(); } catch (_) { /* the section still opens; Refresh retries */ }
+  clearBoardRepoFilter();
+  renderBoard();
+  const section = document.getElementById(SECTION_LINKS[key]);
   if (!section || section.hidden) return;
   section.open = true;
-  requestAnimationFrame(function () { section.scrollIntoView({ block: 'start' }); });
+  const item = itemSelector ? section.querySelector(itemSelector) : null;
+  requestAnimationFrame(function () {
+    if (item) revealInCard(item);
+    else section.scrollIntoView({ block: 'start' });
+  });
 }
 
 export async function openBoardCard(sid) {
   setTab('board');
   if (Object.prototype.hasOwnProperty.call(SECTION_LINKS, sid)) {
-    try { await fetchBoard(); } catch (_) { /* the section still opens; Refresh retries */ }
-    openSection(SECTION_LINKS[sid]);
+    await openBoardSection(sid, '');
     return;
   }
   // Distinguish a failed fetch from a genuinely-missing sid: a transient
@@ -68,6 +78,8 @@ export async function openBoardCard(sid) {
   // (the card-click toggle, the drawer-open check) compares against
   // card.session_id, so expanding by a state_sid would never match.
   state.boardExpanded = matchedCard.session_id;
+  // A project filter would hide the card, and with it the drawer.
+  clearBoardRepoFilter();
   renderBoard();
   requestAnimationFrame(function () {
     const item = els.boardColumns.querySelector('li.board-item.expanded');

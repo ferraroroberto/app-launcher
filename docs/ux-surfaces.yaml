@@ -105,12 +105,22 @@ surfaces:
       - the theme toggle
       - the Settings gear
     does:
+      - each exception opens what it counts, a lone item itself and several the list that names them; the plain count is text
+      - needs you and stalled open the session's Board card, or Your turn
+      - failing and not firing open that job's sheet, or the Jobs card narrowed to them; the Board's own failing opens PRs and jobs when it counts more than one job
+      - down opens the app's row, recap opens the Weekly recap card, questions opens the Chief's plan
       - the health light opens the Launcher health sheet
       - the CPU reading opens the PC load sheet
       - the toggle flips light and dark and remembers it on this device
       - the gear opens Settings
     why: Settings left the nav so five tabs keep readable labels; the CPU reading answers "is the PC loaded" from any tab
     links:
+      - to: board.your-turn
+        via: needs you or stalled
+      - to: jobs.job-sheet
+        via: one failing or not firing job
+      - to: jobs.list
+        via: several failing or not firing jobs
       - to: chrome.launcher-sheet
         via: health light
       - to: chrome.cpu-sheet
@@ -1884,6 +1894,7 @@ surfaces:
     holds:
       - a search field that searches names and run output
       - a Sort and filter button and an Add job button
+      - narrowed from the page header, a line saying how many failing or not firing jobs it shows, with Show all; it ends by itself once none is left
       - one row per job with an avatar for its kind that wears an alive badge while it runs, the name, one meta line and a kebab
     does:
       - a row opens its sheet
@@ -2484,7 +2495,7 @@ surfaces:
     reach:
       - the gear in any page header
     holds:
-      - "Header: the title and Close; under it, only when something needs a hand, that line, else the build"
+      - "Header: the title and Close; under it, only when something needs a hand, that line, which opens the Telegram sheet, else the build"
       - "Activity: Screen time and Usage"
       - "Documents: the list of documents under named sections (Documents · Start here, · This app, · Fleet, · Other), the Chief section folded with its count, with Retry when it could not be read"
       - "Data structure: one row per launcher database"

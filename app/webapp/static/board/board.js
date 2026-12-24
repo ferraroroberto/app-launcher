@@ -57,19 +57,19 @@ import { terminalJsonApi } from '../shell/webauthn.js';
 import { isOffBoard } from '../sessions/channel-sessions.js';
 import { brandIconEl } from '../widgets/dom-utils.js';
 import { channelSessionName, isChannelSession, isRelaySession } from '../shared/session-kinds.js';
-import { agoText, fmtCardStamp, fmtDuration, plural } from '../shared/format.js';
+import { agoText, fmtCardStamp, fmtDuration } from '../shared/format.js';
 import { avatar, chip, sessionStatusMeta, sessionStatusParts } from '../widgets/glance.js';
 import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
 import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
 import { readSnapshot, saveSnapshot } from '../shared/boot-snapshot.js';
-import { renderBoardBadge, renderFittedHeadStatus } from '../shell/home-head.js';
+import { renderBoardBadge } from '../shell/home-head.js';
 import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import {
   boardRepoFilter, getBoardDispatchModel, isChiefCard, matchesRepoFilter, syncDispatchBar,
   wireDispatch,
 } from './board-dispatch.js';
 import { wireChiefAnswers } from './board-answers.js';
-import { openQuestionCount } from './chief-keys.js';
+import { renderBoardHead } from './board-head.js';
 import {
   buildDrawer, drawerId, drawerShape, endDrawerRender, openDrawerItem, refreshSteerRow,
   steerChip, syncDrawerLifecycle,
@@ -80,7 +80,7 @@ import { placePlanGate, planGateEl, prunePlanGates } from './plan-gate.js';
 import { permissionGateEl, prunePermissionGates } from './permission-gate.js';
 import { doneEarlierLoaded, renderDoneEarlier } from './done-earlier.js';
 import { doneActions, proofGapChips } from './proof-chip.js';
-import { appendSummary, laneTitle, modelChip, neonCount, prButton, stateChip } from './session-summary.js';
+import { appendSummary, laneTitle, modelChip, prButton, stateChip } from './session-summary.js';
 import { withVerdict } from './proof-verdict.js';
 import { renderCiCard } from './ci-card.js';
 import { renderPartCard } from './parts/part-card.js';
@@ -654,36 +654,6 @@ function renderBacklogFoot(body, ghLoaded) {
   foot.hidden = !ago;
   foot.innerHTML = ago ? icon('globe') + '<span>GitHub · updated ' + ago + '</span>' : '';
 }
-
-// The page header (the header rule): only the exceptions — "N
-// questions" (the chief's, unanswered), "N needs you" (Your turn) and
-// "N failing" (failed or stuck jobs), two at most. The exceptions are global
-// on purpose, whatever the project filter narrows the lanes to: they are the
-// Board tab badge's sum, which every tab shows and no filter touches, and a
-// job carries no project to filter by. The plain totals shown with nothing
-// wrong count what the filter shows. A count that could not be read is said,
-// never shown as zero: an unreadable plan adds no question part.
-function renderBoardHead(body, ghLoaded, liveRead, visible) {
-  const columns = body.columns || {};
-  const sessions = function (key) {
-    return (columns[key] || []).filter(function (c) { return !isOffBoard(c); }).length;
-  };
-  const questions = openQuestionCount(state.chiefPlan);
-  const yours = sessions('your_turn') + (ownerNeedsCount(body) || 0);
-  const failing = (columns.other || []).filter(isFailing).length;
-  const exceptions = [];
-  if (questions) exceptions.push({ text: plural(questions, 'question', 'questions'), short: questions + ' Q', tone: 'attention' });
-  if (yours) exceptions.push({ text: yours + ' needs you', short: yours + ' you', tone: 'attention' });
-  if (failing) exceptions.push({ text: failing + ' failing', short: failing + ' fail', tone: 'danger' });
-  const live = visible.your_turn.length + visible.claude_turn.length;
-  // "1 of 2 on Neon" says both counts and still reads whole at phone width.
-  const neon = neonCount(visible.your_turn.concat(visible.claude_turn));
-  const sessionsTotal = liveRead || live ? plural(live, 'session', 'sessions') : 'sessions unknown';
-  const totals = [neon ? neon + ' of ' + live + ' on Neon' : sessionsTotal];
-  if (ghLoaded) totals.push(plural(visible.backlog.length, 'issue', 'issues'));
-  renderFittedHeadStatus(els.boardHeadStatus, exceptions, totals.join(' · '));
-}
-
 
 // Each lane's cards as drawn: managed sessions (Telegram, the chief) leave the
 // columns, and the project filter narrows the rest.
