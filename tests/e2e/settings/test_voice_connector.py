@@ -138,18 +138,25 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
     assert posts == [{"target": "master", "on": True}, {"target": "grok", "on": True},
                      {"target": "master", "on": False}]
 
-    # The Actions row: arm for 12 hours, then disarm.
-    button = sheet.locator("#voiceConnectorArm")
-    expect(sheet.locator("#voiceConnectorArmChip")).to_have_text("Not armed")
-    expect(button).to_have_text("Arm for 12 hours")
-    assert stable_eval(button, _INSIDE) is True, "the Arm button overflows the sheet"
-    button.click()
-    expect(sheet.locator("#voiceConnectorArmChip")).to_have_text("Armed")
-    expect(sheet.locator("#voiceConnectorArmDetail")).to_contain_text("12 h left")
-    expect(button).to_have_text("Disarm")
-    button.click()
-    expect(sheet.locator("#voiceConnectorArmChip")).to_have_text("Not armed")
-    expect(button).to_have_text("Arm for 12 hours")
+    # The Armed row: on arms for 12 hours, off disarms, and a refused call
+    # springs the switch back with a toast.
+    armed = sheet.locator("#voiceConnectorArm .toggle")
+    detail = sheet.locator("#voiceConnectorArmDetail")
+    expect(armed).to_have_attribute("aria-checked", "false")
+    assert stable_eval(armed, _INSIDE) is True, "the Armed switch overflows the sheet"
+    armed.click()
+    expect(armed).to_have_attribute("aria-checked", "true")
+    expect(detail).to_contain_text("12 h left")
+    armed.click()
+    expect(armed).to_have_attribute("aria-checked", "false")
+    expect(detail).to_contain_text("Reading only")
+    refuse = re.compile(r".*/api/voice-connector/arm$")
+    page.route(refuse, lambda route: route.fulfill(status=500, body="refused"))
+    armed.click()
+    expect(page.locator("#toast")).to_contain_text("Arm failed")
+    expect(armed).to_have_attribute("aria-checked", "false")
+    expect(armed).to_be_enabled()
+    page.unroute(refuse)
     assert posts[3:] == ["arm", "disarm"]
 
     _check_setup(page, sheet, posts)

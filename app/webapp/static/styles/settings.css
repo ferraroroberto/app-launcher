@@ -559,6 +559,3 @@
   overflow-wrap: anywhere;
 }
 .lane-trail li { padding: var(--space-xs) 0; }
-
-/* The Arm button sits under the voice connector list, clear of the dividers. */
-#voiceConnectorArm { margin-block: var(--space-sm) var(--space-md); }
