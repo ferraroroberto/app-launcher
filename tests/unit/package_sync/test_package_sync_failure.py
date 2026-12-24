@@ -6,7 +6,7 @@ from pathlib import Path
 
 from src.package_sync import failure
 
-ROOT = Path("C:/work/sample-app")
+ROOT = Path("C:/Users/sample/app")
 
 OUTPUT = """
 >> docs ratchet
@@ -15,11 +15,11 @@ docs ratchet: PASS (0 marker(s))
 [PASS] docs ratchet
 
 >> conventions ratchet
-  a warning above the header: C:\\work\\other\\x.py
+  a warning above the header: C:\\Users\\you\\x.py
 conventions ratchet: 2 hit(s) beyond the baseline, in 1 file(s):
   src/app.py: [no-window] 2 hit(s), baseline 0:
     src/app.py:12: [no-window] subprocess.run(token) has no creationflags
-    C:\\work\\sample-app\\src\\app.py:30: [no-window] the same
+    C:\\Users\\sample\\app\\src\\app.py:30: [no-window] the same
 [FAIL] conventions ratchet
 
 >> comment ratchet
@@ -54,7 +54,7 @@ def test_output_with_nothing_readable_yields_nothing_and_a_long_one_is_counted()
     assert failure.failing_checks("Traceback (most recent call last):\n  boom\n") == []
     many = "".join(f"FAILED tests/t.py::t{i}\n" for i in range(failure.MAX_CHECKS + 5))
     assert failure.failing_checks(many)[-1] == "and 5 more"
-    assert failure.redact("lint FAIL in C:\\Users\\someone\\x.py") == "lint FAIL in <path>"
+    assert failure.redact("lint FAIL in C:\\Users\\you\\x.py") == "lint FAIL in <path>"
 
 
 def test_the_prompt_stands_alone_and_says_when_the_detail_is_unknown():

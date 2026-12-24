@@ -40,6 +40,7 @@ from src.board import view_refresh
 from src.build_info import repo_root
 from src.chief.events import fix_filed
 from src.clients import github as github_client
+from src.clients import github_issues
 from src.clients import session as session_client
 from src.package_sync import failure, journal
 from src.package_sync.listing import clear_versions, listing, rows
@@ -192,7 +193,7 @@ async def package_sync_restart(project_id: str, request: Request, package: str =
 
 def _file_fix(cfg: WebappConfig, result: Dict[str, Any]) -> Dict[str, Any]:
     repo, title = str(result["name"]), failure.fix_title(result)
-    url = github_client.open_issue_titled(cfg.github_owner, repo, title)
+    url = github_issues.open_issue_titled(cfg.github_owner, repo, title)
     existed = url is not None
     if url is None:
         url = github_client.create_issue(cfg.github_owner, repo, title, result["fix_prompt"], ("bug",))

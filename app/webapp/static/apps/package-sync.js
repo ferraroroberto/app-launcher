@@ -274,16 +274,6 @@ async function restartApp(x, btn) {
   toast(x.name + ' restarted', 'ok');
 }
 
-function smallButton(track, label, onClick) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'button-surface';
-  btn.dataset.track = track;
-  btn.textContent = label;
-  btn.addEventListener('click', function () { onClick(btn); });
-  return btn;
-}
-
 // The gate's failing lines, folded; a failure whose lines could not be read says so.
 function failingChecks(x, key) {
   if (!(x.checks || []).length) {
@@ -297,6 +287,7 @@ function failingChecks(x, key) {
   d.open = view.openChecks.has(key);
   d.addEventListener('toggle', function () { view.openChecks[d.open ? 'add' : 'delete'](key); });
   const summary = document.createElement('summary');
+  summary.dataset.track = 'package-sync.fix-checks';
   summary.textContent = 'Failing checks (' + x.checks.length + ')';
   const pre = document.createElement('pre');
   pre.textContent = x.checks.join('\n');
@@ -340,10 +331,14 @@ async function sendFix(x, key, btn) {
 function fixActions(x, key) {
   const row = document.createElement('span');
   row.className = 'package-sync-fix';
-  const send = smallButton('package-sync.fix-send', view.filed[key] ? 'Sent ' + view.filed[key] : 'Send to chief',
-    function (btn) { sendFix(x, key, btn); });
+  row.innerHTML = '<button type="button" class="button-surface" data-track="package-sync.fix-copy">Copy fix prompt</button>' +
+    '<button type="button" class="button-surface" data-track="package-sync.fix-send">Send to chief</button>';
+  const copy = row.firstElementChild;
+  const send = row.lastElementChild;
+  if (view.filed[key]) send.textContent = 'Sent ' + view.filed[key];
   send.disabled = !!view.filed[key];
-  row.append(smallButton('package-sync.fix-copy', 'Copy fix prompt', function (btn) { copyFix(x, btn); }), send);
+  copy.addEventListener('click', function () { copyFix(x, copy); });
+  send.addEventListener('click', function () { sendFix(x, key, send); });
   return row;
 }
 

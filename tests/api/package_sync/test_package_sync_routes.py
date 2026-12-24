@@ -107,7 +107,7 @@ def test_a_restart_runs_only_where_the_last_run_offered_one(sync_env, monkeypatc
 
 def test_a_failed_move_is_filed_once_and_handed_to_the_chief(sync_env, monkeypatch):
     filed, told = [], []
-    monkeypatch.setattr(router_mod.github_client, "open_issue_titled",
+    monkeypatch.setattr(router_mod.github_issues, "open_issue_titled",
                         lambda owner, repo, title: filed[0][3] if filed else None)
 
     def create(owner, repo, title, body, labels=()):
