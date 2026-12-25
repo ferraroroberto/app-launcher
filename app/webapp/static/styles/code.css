@@ -53,6 +53,10 @@
    so no two share a pixel. */
 .home-head .health-light {
   position: relative;
+  /* The mark is centred here, not left to the engine's own button layout. */
+  display: flex;
+  align-items: center;
+  justify-content: center;
   flex: none;
   width: 10px;
   height: 34px;
@@ -71,11 +75,10 @@
 .home-head .cpu-reading::before { left: -1px; }
 .home-head .health-light::after {
   content: '';
-  display: block;
+  flex: none;
   box-sizing: border-box;
   width: 10px;
   height: 10px;
-  margin: auto;
   border: 2px solid var(--muted);
   border-radius: 50%;
 }
@@ -83,7 +86,6 @@
 .home-head .health-light[data-level="attention"]::after {
   width: 12px;
   height: 11px;
-  margin-left: -1px;
   border: none;
   border-radius: 0;
   background: var(--attention);

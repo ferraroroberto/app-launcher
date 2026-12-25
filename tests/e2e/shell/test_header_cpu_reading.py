@@ -14,10 +14,12 @@ launcher's health light rides the same poll, so its states and sheet are pinned 
 """
 from __future__ import annotations
 
+import io
 import json
 import re
 
 import pytest
+from PIL import Image, ImageChops
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
@@ -118,6 +120,15 @@ _LIGHTS = [
 ]
 
 
+def _assert_the_mark_is_centred(light) -> None:
+    """The painted mark sits within 1px of the button's centre, the row's text line,
+    by the app's own centring rather than the engine's button layout (#3411)."""
+    assert light.evaluate("el => getComputedStyle(el).alignItems") == "center"
+    shot = Image.open(io.BytesIO(light.screenshot(scale="css"))).convert("RGB")
+    _, top, _, bottom = ImageChops.difference(shot, Image.new("RGB", shot.size, shot.getpixel((0, 0)))).getbbox()
+    assert abs((top + bottom) / 2 - shot.height / 2) <= 1, (top, bottom, shot.height)
+
+
 def _assert_the_health_light_says_each_state_and_goes_red_when_the_webapp_stops(
     page: Page, current: dict
 ) -> None:
@@ -133,6 +144,7 @@ def _assert_the_health_light_says_each_state_and_goes_red_when_the_webapp_stops(
         current["body"] = {**_reading("normal", 20.0), "launcher": facts}
         _poll(page)
         expect(light).to_have_attribute("data-level", level)
+        _assert_the_mark_is_centred(light)
         marks[level] = light.evaluate(
             "el => { const s = getComputedStyle(el, '::after');"
             " return [s.clipPath, s.borderRadius, s.borderTopWidth].join(); }")
