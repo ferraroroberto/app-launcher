@@ -205,21 +205,9 @@
   gap: 12px;
   padding: 12px;
 }
-/* Ghost tertiary action: transparent fill on a hairline. */
-.transcript-older {
-  align-self: center;
-  min-height: var(--control-h);
-  padding: 0 14px;
-  background: transparent;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  color: var(--muted);
-  font: inherit;
-  font-size: var(--font-label);
-  font-weight: 600;
-  cursor: pointer;
-}
-.transcript-older:disabled { opacity: 0.5; cursor: default; }
+.transcript-older { align-self: center; }
+/* 44px, not the vendored ::before's 42px (it is measured inside the border). */
+.transcript-older::before { inset: -5px 0; }
 /* Where a Load older that found only tool calls ran out. */
 .tr-start {
   text-align: center;

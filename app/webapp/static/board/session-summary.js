@@ -69,16 +69,16 @@ export function neonCount(cards) {
   return cards.filter(function (c) { return c.neon === true; }).length;
 }
 
-// The PR as a trailing chip button that opens it on GitHub; null without one.
+// The PR as a trailing button that opens it on GitHub; null without one.
 export function prButton(card) {
   const pr = card.summary && card.summary.pr;
   if (!pr || !pr.url) return null;
   const btn = document.createElement('button');
   btn.dataset.track = 'board.session-pr';
   btn.type = 'button';
-  btn.className = 'board-done-action board-session-pr';
+  btn.className = 'button-surface board-done-action board-session-pr';
   btn.setAttribute('aria-label', 'Open PR #' + pr.number + ' on GitHub');
-  btn.append(chip('PR #' + pr.number, 'neutral', 'board-session-pr-chip'));
+  btn.textContent = 'PR #' + pr.number;
   btn.addEventListener('click', function () { window.open(pr.url, '_blank', 'noopener'); });
   return btn;
 }

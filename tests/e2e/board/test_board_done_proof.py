@@ -169,17 +169,20 @@ def test_done_rows_show_proof_no_proof_or_nothing_and_the_judges_verdict(
     expect(without.locator(".board-proof-chip")).to_have_count(0)
     expect(plain.locator(".board-proof-chip, .board-proof-none, .board-done-pr")).to_have_count(0)
     # PR once a merged PR is known, Proof only with a stored report; the issue is the row's tap.
-    expect(with_report.locator(".board-done-action .chip")).to_have_text(["Pull request", "Proof"])
-    expect(without.locator(".board-done-action .chip")).to_have_text(["Pull request"])
+    expect(with_report.locator(".board-done-action")).to_have_text(["Pull request", "Proof"])
+    expect(without.locator(".board-done-action")).to_have_text(["Pull request"])
     expect(plain.locator(".board-done-action")).to_have_count(0)
     # Reading the board fetched no report: it is read on tap only.
     assert fetched == []
 
-    button = with_report.locator(".board-done-action", has=authed_page.locator(".board-proof-chip"))
+    button = with_report.locator(".board-proof-chip")
     # The Board re-renders its rows on every poll: read the box off the live node.
-    box = stable_eval(button, "el => { const r = el.getBoundingClientRect();"
-                              " return { w: r.width, h: r.height }; }")
-    assert box["h"] >= 44 and box["w"] >= 44
+    # A surface button paints at 36px; its tap target reaches 4px past each edge.
+    hit = stable_eval(button, "el => { el.scrollIntoView({block: 'center'});"
+                              " const r = el.getBoundingClientRect(), x = r.left + r.width / 2;"
+                              " return { w: r.width, own: [r.top - 3.5, r.bottom + 3.5]"
+                              ".map(y => document.elementFromPoint(x, y) === el) }; }")
+    assert hit["own"] == [True, True] and hit["w"] >= 44
 
     button.click()
     viewer = authed_page.locator("#htmlViewer")

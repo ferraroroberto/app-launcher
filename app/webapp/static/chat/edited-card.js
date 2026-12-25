@@ -174,7 +174,7 @@ export function renderEditedCard(files, opts) {
     const more = document.createElement('button');
     more.dataset.track = 'edited.show-more';
     more.type = 'button';
-    more.className = 'tr-edited-more';
+    more.className = 'button-ghost tr-edited-more';
     more.textContent = 'Show ' + rest + ' more';
     more.addEventListener('click', function () { opts.onMore(); });
     card.appendChild(more);
