@@ -268,6 +268,7 @@ def test_every_header_shows_the_reading_and_its_four_states(
     _poll(page)
     expect(reading).to_have_text("76%")
     expect(reading).to_have_attribute("data-level", "attention")
+    expect(reading).to_have_attribute("aria-label", re.compile(r"^CPU 76%, high for 2 minutes\."))
     attention = reading.evaluate("el => getComputedStyle(el).color")
     assert attention != muted, "attention must ring in its tone, not stay muted"
 
