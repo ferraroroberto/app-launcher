@@ -154,6 +154,35 @@ def _menu(page: Page):
     return open_row_menu(page)
 
 
+def _rebuild_coding_rows(authed_page: Page, posted: dict) -> None:
+    """Poll the apps list: an unchanged answer keeps the rows, a changed one rebuilds them."""
+    # A marker on the row's node says whether a poll replaced it. By name: the
+    # Jobs poll shares the 4 s period and is armed first, so the period alone
+    # returns before boot's `lists` has armed the apps poll (#1405).
+    _fake_clock.wait_for_interval(authed_page, 4_000, calls="fetchApps")
+    authed_page.evaluate(
+        "() => { document.querySelector('.coding-item[data-id=\"alpha\"]').__beforePoll = true; }"
+    )
+    # An unchanged answer redraws nothing.
+    for _ in range(2):
+        with authed_page.expect_response("**/api/apps"):
+            _fake_clock.advance(authed_page, 4_000)
+    flush_requests(authed_page)
+    assert authed_page.evaluate(
+        "() => !!document.querySelector('.coding-item[data-id=\"alpha\"]').__beforePoll"
+    ), "an unchanged apps answer rebuilt the Coding list"
+    # A changed one does, so the survival checks below run on a rebuilt row.
+    posted["added_at"] = "2026-01-01"
+    for _ in range(10):
+        _fake_clock.advance(authed_page, 4_000)
+        if authed_page.evaluate(
+            "() => !document.querySelector('.coding-item[data-id=\"alpha\"]').__beforePoll"
+        ):
+            break
+    else:
+        raise AssertionError("the apps poll never rebuilt the Coding list on the fake clock")
+
+
 def test_row_carries_three_controls_and_the_menu_holds_the_rest(
     authed_page: Page, base_url: str
 ) -> None:
@@ -215,31 +244,7 @@ def test_row_carries_three_controls_and_the_menu_holds_the_rest(
     # key is remembered and the menu reopens on the rebuilt row.
     anchor.click()
     expect(_menu(authed_page)).to_be_visible()
-    # A marker on the row's node says whether a poll replaced it. By name: the
-    # Jobs poll shares the 4 s period and is armed first, so the period alone
-    # returns before boot's `lists` has armed the apps poll (#1405).
-    _fake_clock.wait_for_interval(authed_page, 4_000, calls="fetchApps")
-    authed_page.evaluate(
-        "() => { document.querySelector('.coding-item[data-id=\"alpha\"]').__beforePoll = true; }"
-    )
-    # An unchanged answer redraws nothing.
-    for _ in range(2):
-        with authed_page.expect_response("**/api/apps"):
-            _fake_clock.advance(authed_page, 4_000)
-    flush_requests(authed_page)
-    assert authed_page.evaluate(
-        "() => !!document.querySelector('.coding-item[data-id=\"alpha\"]').__beforePoll"
-    ), "an unchanged apps answer rebuilt the Coding list"
-    # A changed one does, so the survival checks below run on a rebuilt row.
-    posted["added_at"] = "2026-01-01"
-    for _ in range(10):
-        _fake_clock.advance(authed_page, 4_000)
-        if authed_page.evaluate(
-            "() => !document.querySelector('.coding-item[data-id=\"alpha\"]').__beforePoll"
-        ):
-            break
-    else:
-        raise AssertionError("the apps poll never rebuilt the Coding list on the fake clock")
+    _rebuild_coding_rows(authed_page, posted)
     expect(_menu(authed_page)).to_be_visible()
     expect(_anchor(authed_page)).to_have_attribute("aria-expanded", "true")
 
