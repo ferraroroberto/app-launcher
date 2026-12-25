@@ -2520,22 +2520,23 @@ surfaces:
     reach:
       - the gear in any page header
     holds:
-      - "Header: the title and Close; under it, only when something needs a hand, that line, which opens the Telegram sheet, else the build"
-      - "Activity: Screen time and Usage"
-      - "Documents: the list of documents under named sections (Documents · Start here, · This app, · Fleet, · Other), the Chief section folded with its count, with Retry when it could not be read"
-      - "Data structure: one row per launcher database"
-      - "Appearance: Text size (Small, Default, Large) and Usage meter"
+      - "Header: the title and Close; under it, only when something needs a hand, a line that opens the Telegram sheet"
+      - "Display: Text size (Small, Default, Large) and Usage meter"
+      - "Notifications: This device, one switch per kind and Quiet hours"
       - "Agents: Launch defaults and Chief"
       - "Sessions: Open in a new window switch, Window browser (Chrome, Edge, Default) and Open in Chat switch"
-      - "Life OS: Refresh skills on resume switch"
-      - "Google Calendar: the Google connection group"
-      - "Calendar access: Writable calendars, and the Skills create events and Skills delete events switches (both off by default)"
-      - "Photo compression: Photos (Off, Light, Standard)"
       - "Dictation: Auto-stop (Off, 2 s, 3 s, 5 s)"
-      - "Notifications: This device, one switch per kind and Quiet hours"
+      - "Photo compression: Photos (Off, Light, Standard)"
+      - "Life OS: Refresh skills on resume switch"
       - "Connections: Telegram, Context filter, Fleet scope, Inspiration"
-      - "Security: the Password row (Set, Not set, or Unknown), Passkeys and API tokens"
-      - "This PC: Folders, Terminal, PC load, Local hub, Diagnostics, and the Start at log on, Hide shut down remotely, Awake with lid closed, Prevent lock and Email through folder-explorer switches"
+      - "This PC: Folders, Terminal, PC load, Local hub, and the Start at log on, Hide shut down remotely, Awake with lid closed, Prevent lock and Email through folder-explorer switches"
+      - "Documents: the list of documents under named sections (Documents · Start here, · This app, · Fleet, · Other), the Chief section folded with its count, with Retry when it could not be read"
+      - "Google: the Google Calendar connection group"
+      - "Calendar access: Writable calendars, and the Skills create events and Skills delete events switches (both off by default)"
+      - "Security: the Password row (Set, Not set, or Unknown), Passkeys, API tokens, Tunnels, Voice connector and Remote access"
+      - "Data structure: one row per launcher database"
+      - "Updates: Update automatically switch"
+      - "Diagnostics: Screen time, Usage and Diagnostics"
       - Voice, in a Remote Desktop session only
     does:
       - a row that shows a value opens its sheet; a switch saves when you tap anywhere on its row
@@ -2595,7 +2596,7 @@ surfaces:
     title: Screen time sheet
     root: data-surface
     reach:
-      - Settings › Activity › Screen time
+      - Settings › Diagnostics › Screen time
     holds:
       - You, Chief + lanes and Jobs + tests; it opens on You
       - Today, 7 days and 30 days
@@ -2611,7 +2612,7 @@ surfaces:
     title: Usage sheet
     root: data-surface
     reach:
-      - Settings › Activity › Usage
+      - Settings › Diagnostics › Usage
     holds:
       - You, Chief + lanes and Jobs + tests over the last 30 days; it opens on You
       - "sessions opened: total, a day on average and the busiest hours, with the phone's share on You"
@@ -2718,7 +2719,7 @@ surfaces:
     title: Usage meter sheet
     root: data-surface
     reach:
-      - Settings › Appearance › Usage meter
+      - Settings › Display › Usage meter
     holds:
       - a switch each for Claude, Codex, Grok and Antigravity
     does:

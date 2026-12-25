@@ -29,7 +29,6 @@ export function renderLidKeepAwake(body) {
   const lid = lidOf(body);
   const visible = !!lid && lid.state !== 'unsupported';
   row.hidden = !visible;
-  if (els.lidKeepAwakeHelp) els.lidKeepAwakeHelp.hidden = !visible;
   if (!visible) {
     showStatus('');
     return;

@@ -16,69 +16,15 @@
       <div id="settingsConfigError" class="config-error" role="alert" hidden></div>
       <p id="settingsHeadStatus" class="settings-footnote settings-page-status" aria-live="polite"></p>
 
-      <!-- Activity (#1678): time spent in the launcher, the phone's Screen
-           Time for this app, and what was used. Screen time's row reads your
-           total for today (screen-time.js owns its sheet); Usage opens who
-           opened what (activity-usage.js). "Usage meter" below is the agent
-           quota, not this. -->
-      <h3 class="settings-group-label" id="settingsGroupActivity">Activity</h3>
-      <section class="card settings-group" aria-labelledby="settingsGroupActivity">
-        <button type="button" class="settings-row" data-sheet="screenTimeSheet" data-track="settings.screen-time" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg>
-          <span class="settings-row-label">Screen time</span>
-          <span class="settings-row-value" data-settings-value="screen-time"></span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-        <button type="button" class="settings-row" data-sheet="activityUsageSheet" data-track="settings.usage" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-activity"></use></svg>
-          <span class="settings-row-label">Usage</span>
-          <span class="settings-row-value"></span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-      </section>
-
-      <!-- Documents: the fleet's sources of truth, read here. documents.js
-           clones one row per configured document from the template (so the
-           row carries one constant tracking id, not one per document), groups
-           the rows under their section (the Chief's folded) and hides the
-           whole group when none is configured. -->
-      <div id="documentsSection" class="settings-subgroup" hidden>
-        <div id="documentsGroup" class="documents-groups"></div>
-        <div id="documentsError" hidden>
-          <h3 class="settings-group-label" id="settingsGroupDocuments">Documents</h3>
-          <section class="card settings-group" aria-labelledby="settingsGroupDocuments">
-          <div class="settings-row">
-            <span class="settings-row-label muted">Couldn't read the documents list</span>
-            <button type="button" id="documentsRetry" class="empty-state-action" data-track="settings.documents-retry">Retry</button>
-          </div>
-          </section>
-        </div>
-      </div>
-      <!-- Data structure: the launcher's own SQLite files, one row each. The
-           vendored component builds the rows and their sheet; data-structure.js
-           asks when Settings opens. -->
-      <h3 id="dataStructureGroupTitle" class="settings-group-label">Data structure</h3>
-      <section class="card settings-group" id="dataStructure" aria-labelledby="dataStructureGroupTitle" data-surface="settings.data-structure"></section>
-      <template id="documentRowTemplate">
-        <button type="button" class="settings-row" data-track="settings.document-open" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-book-open"></use></svg>
-          <span class="settings-row-text">
-            <span class="settings-row-label"></span>
-            <span class="settings-row-hint"></span>
-          </span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-      </template>
-
-      <h3 class="settings-group-label" id="settingsGroupAppearance">Appearance</h3>
-      <section class="card settings-group" aria-labelledby="settingsGroupAppearance">
+      <h3 class="settings-group-label" id="settingsGroupDisplay">Display</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupDisplay">
         <!-- Text size (#1134): the escape from the viewport zoom lock (WCAG
              1.4.4). Scales the root font-size, so rem type grows and px
              geometry (nav, rows, hit targets) does not. One segmented track
              since #1506; the data-textsize hooks stay the vendored
              bindTextSize's. -->
         <div class="settings-row text-size-card">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-file-text"></use></svg>
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-type"></use></svg>
           <span class="settings-row-label">Text size</span>
           <div class="segmented" id="textSizeControl" role="group" aria-label="Text size">
             <button type="button" class="segmented-item" data-textsize="small" data-track="text-size.small" aria-pressed="false">Small</button>
@@ -93,121 +39,6 @@
           <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
         </button>
       </section>
-
-      <h3 class="settings-group-label" id="settingsGroupAgents">Agents</h3>
-      <section class="card settings-group" aria-labelledby="settingsGroupAgents">
-        <button type="button" class="settings-row" data-sheet="launchDefaultsSheet" data-track="settings.launch-defaults" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-rocket"></use></svg>
-          <span class="settings-row-label">Launch defaults</span>
-          <span class="settings-row-value" data-settings-value="launch"></span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-        <button type="button" class="settings-row" data-sheet="chiefSheet" data-track="settings.chief" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-crown"></use></svg>
-          <span class="settings-row-label">Chief</span>
-          <span class="settings-row-value" data-settings-value="chief"></span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-      </section>
-
-      <!-- Sessions: where a tapped session opens. Two inline switches, the
-           same row shape as Start at log on; they save as they change. -->
-      <h3 class="settings-group-label" id="settingsGroupSessions">Sessions</h3>
-      <section class="card settings-group" aria-labelledby="settingsGroupSessions">
-        <label class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-monitor"></use></svg>
-          <span class="settings-row-label">Open in a new window</span>
-          <button type="button" id="openSessionsInWindowToggle" data-track="settings.open-sessions-in-window" class="toggle" role="switch" aria-checked="false" aria-label="Open sessions in a new window" aria-describedby="openSessionsHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-        </label>
-        <div class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-globe"></use></svg>
-          <span class="settings-row-label">Window browser</span>
-          <div class="segmented" id="mirrorBrowserControl" role="group" aria-label="Browser for session windows" aria-describedby="openSessionsHelp">
-            <button type="button" class="segmented-item" data-mirror-browser="chrome" data-track="settings.mirror-browser.chrome" aria-pressed="true">Chrome</button>
-            <button type="button" class="segmented-item" data-mirror-browser="edge" data-track="settings.mirror-browser.edge" aria-pressed="false">Edge</button>
-            <button type="button" class="segmented-item" data-mirror-browser="system" data-track="settings.mirror-browser.system" aria-pressed="false">Default</button>
-          </div>
-        </div>
-        <label class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-messages-square"></use></svg>
-          <span class="settings-row-label">Open in Chat</span>
-          <button type="button" id="openSessionsInChatToggle" data-track="settings.open-sessions-in-chat" class="toggle" role="switch" aria-checked="true" aria-label="Open a session in Chat" aria-describedby="openSessionsHelp"><span class="knob"></span><span class="toggle-label">ON</span></button>
-        </label>
-      </section>
-      <p id="openSessionsHelp" class="field-help settings-footnote">Open in a new window: terminals and new launches open in a separate PC window; off, no launch opens a window, they open in the page, and a session's menu still offers Open in new window. Window browser: the browser those windows open in; Chrome and Edge give a dedicated app window with their own profile, and fall back to the other one, then the default browser, when the one you chose is not installed. Open in Chat: a tapped session opens its Chat; off, its Terminal. A view you picked for a session stays.</p>
-
-      <!-- Life OS: an inline switch, the same row shape as Start at log on. -->
-      <h3 class="settings-group-label" id="settingsGroupLifeOs">Life OS</h3>
-      <section class="card settings-group" aria-labelledby="settingsGroupLifeOs">
-        <label class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg>
-          <span class="settings-row-label">Refresh skills on resume</span>
-          <button type="button" id="lifeOsRefreshSkillToggle" data-track="settings.life-os-refresh-skill" class="toggle" role="switch" aria-checked="true" aria-label="Refresh skill instructions on resume" aria-describedby="lifeOsRefreshSkillHelp"><span class="knob"></span><span class="toggle-label">ON</span></button>
-        </label>
-      </section>
-      <p id="lifeOsRefreshSkillHelp" class="field-help settings-footnote">When a skill's instructions changed since a conversation last loaded them, resuming it first asks the agent to re-read them. Off, a resume reopens the conversation exactly as it was.</p>
-
-      <!-- Google Calendar: what Life OS skills may do with it. The first card is
-           the vendored connection row (it builds its own rows and sheet, and
-           asks Google only when Settings opens); the second is the calendars
-           skills may write to and the two switches the life-os helper reads.
-           life-os-calendar.js owns both. -->
-      <h3 id="lifeOsCalendarTitle" class="settings-group-label">Google Calendar</h3>
-      <section class="card settings-group" id="googleConnection" aria-labelledby="lifeOsCalendarTitle" data-surface="settings.google"></section>
-      <h3 class="settings-group-label" id="settingsGroupCalendarAccess">Calendar access</h3>
-      <section class="card settings-group" aria-labelledby="settingsGroupCalendarAccess">
-        <button type="button" class="settings-row" data-sheet="calendarsSheet" data-track="settings.life-os-calendars" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-clipboard-list"></use></svg>
-          <span class="settings-row-label">Writable calendars</span>
-          <span class="settings-row-value" data-settings-value="life-os-calendars"></span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-        <label class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
-          <span class="settings-row-label">Skills create events</span>
-          <button type="button" id="lifeOsCalendarCreateToggle" data-track="settings.life-os-calendar-create" class="toggle" role="switch" aria-checked="false" aria-label="Allow skills to create events" aria-describedby="lifeOsCalendarHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-        </label>
-        <label class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-trash-2"></use></svg>
-          <span class="settings-row-label">Skills delete events</span>
-          <button type="button" id="lifeOsCalendarDeleteToggle" data-track="settings.life-os-calendar-delete" class="toggle" role="switch" aria-checked="false" aria-label="Allow skills to delete events they created" aria-describedby="lifeOsCalendarHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-        </label>
-      </section>
-      <p id="lifeOsCalendarHelp" class="field-help settings-footnote">Allow skills to create events, and to delete events they created. Off until you turn them on; a skill asks for your OK each time and writes only to the calendars you pick. Run a reconnect command from your life-os folder.</p>
-
-      <!-- Photo compression: how far the composer shrinks an attached photo
-           before it uploads it (terminal/image-shrink.js). One segmented
-           track, saved as it changes. -->
-      <h3 class="settings-group-label" id="settingsGroupPhotos">Photo compression</h3>
-      <section class="card settings-group" aria-labelledby="settingsGroupPhotos">
-        <div class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-image"></use></svg>
-          <span class="settings-row-label">Photos</span>
-          <div class="segmented" id="photoCompressionControl" role="group" aria-label="Photo compression" aria-describedby="photoCompressionHelp">
-            <button type="button" class="segmented-item" data-compression="off" data-track="settings.photo-compression.off" aria-pressed="false">Off</button>
-            <button type="button" class="segmented-item" data-compression="light" data-track="settings.photo-compression.light" aria-pressed="true">Light</button>
-            <button type="button" class="segmented-item" data-compression="standard" data-track="settings.photo-compression.standard" aria-pressed="false">Standard</button>
-          </div>
-        </div>
-      </section>
-      <p id="photoCompressionHelp" class="field-help settings-footnote">A photo or screenshot over 600 KB is shrunk before it uploads. Light keeps small text readable: up to 3072 px, and screenshots stay lossless. Standard uploads faster: up to 2048 px. Off sends the original.</p>
-
-      <!-- Dictation: the quiet after speech that ends a take by itself
-           (voice-autostop.js). One segmented track, saved as it changes. -->
-      <h3 class="settings-group-label" id="settingsGroupDictation">Dictation</h3>
-      <section class="card settings-group" aria-labelledby="settingsGroupDictation">
-        <div class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-mic"></use></svg>
-          <span class="settings-row-label">Auto-stop</span>
-          <div class="segmented" id="dictationAutoStopControl" role="group" aria-label="Stop dictation after a pause of" aria-describedby="dictationAutoStopHelp">
-            <button type="button" class="segmented-item" data-autostop="0" data-track="settings.dictation-auto-stop.off" aria-pressed="true">Off</button>
-            <button type="button" class="segmented-item" data-autostop="2" data-track="settings.dictation-auto-stop.2s" aria-pressed="false">2 s</button>
-            <button type="button" class="segmented-item" data-autostop="3" data-track="settings.dictation-auto-stop.3s" aria-pressed="false">3 s</button>
-            <button type="button" class="segmented-item" data-autostop="5" data-track="settings.dictation-auto-stop.5s" aria-pressed="false">5 s</button>
-          </div>
-        </div>
-      </section>
-      <p id="dictationAutoStopHelp" class="field-help settings-footnote">Once you stop speaking for this long, dictation stops by itself and the text lands in the box for review, so one tap on Send sends it. Off, a tap on the mic stops it.</p>
 
       <!-- Notifications: web push for this device (settings/web-push.js). The
            kind switches and the quiet hours show only once the device is
@@ -251,7 +82,112 @@
         </label>
       </section>
       <p id="webPushStatus" class="field-help settings-footnote" role="status" aria-live="polite" hidden></p>
-      <p id="webPushHelp" class="field-help settings-footnote">Board events reach this device as notifications even with the app closed; a tap opens the card. Quiet hours hold them until the morning. On iPhone this works only for the app added to the Home Screen.</p>
+      <p id="webPushHelp" class="field-help settings-footnote">Arrives with the app closed. On iPhone, add it to the Home Screen.</p>
+
+      <h3 class="settings-group-label" id="settingsGroupAgents">Agents</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupAgents">
+        <button type="button" class="settings-row" data-sheet="launchDefaultsSheet" data-track="settings.launch-defaults" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-rocket"></use></svg>
+          <span class="settings-row-label">Launch defaults</span>
+          <span class="settings-row-value" data-settings-value="launch"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <button type="button" class="settings-row" data-sheet="chiefSheet" data-track="settings.chief" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-crown"></use></svg>
+          <span class="settings-row-label">Chief</span>
+          <span class="settings-row-value" data-settings-value="chief"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+      </section>
+
+      <!-- Sessions: where a tapped session opens. Two inline switches, the
+           same row shape as Start at log on; they save as they change. -->
+      <h3 class="settings-group-label" id="settingsGroupSessions">Sessions</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupSessions">
+        <label class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-monitor"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Open in a new window</span>
+            <span class="settings-row-hint" id="openSessionsHelp">Terminals open in a PC window</span>
+          </span>
+          <button type="button" id="openSessionsInWindowToggle" data-track="settings.open-sessions-in-window" class="toggle" role="switch" aria-checked="false" aria-label="Open sessions in a new window" aria-describedby="openSessionsHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </label>
+        <div class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-globe"></use></svg>
+          <span class="settings-row-label">Window browser</span>
+          <div class="segmented" id="mirrorBrowserControl" role="group" aria-label="Browser for session windows">
+            <button type="button" class="segmented-item" data-mirror-browser="chrome" data-track="settings.mirror-browser.chrome" aria-pressed="true">Chrome</button>
+            <button type="button" class="segmented-item" data-mirror-browser="edge" data-track="settings.mirror-browser.edge" aria-pressed="false">Edge</button>
+            <button type="button" class="segmented-item" data-mirror-browser="system" data-track="settings.mirror-browser.system" aria-pressed="false">Default</button>
+          </div>
+        </div>
+        <label class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-messages-square"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Open in Chat</span>
+            <span class="settings-row-hint" id="openInChatHelp">Off, a tap opens the Terminal</span>
+          </span>
+          <button type="button" id="openSessionsInChatToggle" data-track="settings.open-sessions-in-chat" class="toggle" role="switch" aria-checked="true" aria-label="Open a session in Chat" aria-describedby="openInChatHelp"><span class="knob"></span><span class="toggle-label">ON</span></button>
+        </label>
+      </section>
+
+      <!-- Dictation: the quiet after speech that ends a take by itself
+           (voice-autostop.js). One segmented track, saved as it changes. -->
+      <h3 class="settings-group-label" id="settingsGroupDictation">Dictation</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupDictation">
+        <div class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-mic"></use></svg>
+          <span class="settings-row-label">Auto-stop</span>
+          <div class="segmented" id="dictationAutoStopControl" role="group" aria-label="Stop dictation after a pause of" aria-describedby="dictationAutoStopHelp">
+            <button type="button" class="segmented-item" data-autostop="0" data-track="settings.dictation-auto-stop.off" aria-pressed="true">Off</button>
+            <button type="button" class="segmented-item" data-autostop="2" data-track="settings.dictation-auto-stop.2s" aria-pressed="false">2 s</button>
+            <button type="button" class="segmented-item" data-autostop="3" data-track="settings.dictation-auto-stop.3s" aria-pressed="false">3 s</button>
+            <button type="button" class="segmented-item" data-autostop="5" data-track="settings.dictation-auto-stop.5s" aria-pressed="false">5 s</button>
+          </div>
+        </div>
+      </section>
+      <p id="dictationAutoStopHelp" class="field-help settings-footnote">A pause this long ends the take. You still tap Send.</p>
+
+      <!-- Voice: one read-only line, shown only while the PC's session is a
+           Remote Desktop one (voice-remote.js fills and unhides it). -->
+      <h3 class="settings-group-label" id="settingsGroupVoice" data-voice-remote hidden>Voice</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupVoice" data-voice-remote hidden>
+        <div class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-mic"></use></svg>
+          <span class="settings-row-label">Remote Desktop session</span>
+        </div>
+      </section>
+      <p id="voiceRemoteHelp" class="field-help settings-footnote" data-voice-remote hidden></p>
+
+      <!-- Photo compression: how far the composer shrinks an attached photo
+           before it uploads it (terminal/image-shrink.js). One segmented
+           track, saved as it changes. -->
+      <h3 class="settings-group-label" id="settingsGroupPhotos">Photo compression</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupPhotos">
+        <div class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-image"></use></svg>
+          <span class="settings-row-label">Photos</span>
+          <div class="segmented" id="photoCompressionControl" role="group" aria-label="Photo compression" aria-describedby="photoCompressionHelp">
+            <button type="button" class="segmented-item" data-compression="off" data-track="settings.photo-compression.off" aria-pressed="false">Off</button>
+            <button type="button" class="segmented-item" data-compression="light" data-track="settings.photo-compression.light" aria-pressed="true">Light</button>
+            <button type="button" class="segmented-item" data-compression="standard" data-track="settings.photo-compression.standard" aria-pressed="false">Standard</button>
+          </div>
+        </div>
+      </section>
+      <p id="photoCompressionHelp" class="field-help settings-footnote">Shrinks photos over 600 KB before upload. Off sends the original.</p>
+
+      <!-- Life OS: an inline switch, the same row shape as Start at log on. -->
+      <h3 class="settings-group-label" id="settingsGroupLifeOs">Life OS</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupLifeOs">
+        <label class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Refresh skills on resume</span>
+            <span class="settings-row-hint" id="lifeOsRefreshSkillHelp">Re-reads changed skills</span>
+          </span>
+          <button type="button" id="lifeOsRefreshSkillToggle" data-track="settings.life-os-refresh-skill" class="toggle" role="switch" aria-checked="true" aria-label="Refresh skill instructions on resume" aria-describedby="lifeOsRefreshSkillHelp"><span class="knob"></span><span class="toggle-label">ON</span></button>
+        </label>
+      </section>
 
       <h3 class="settings-group-label" id="settingsGroupConnections">Connections</h3>
       <section class="card settings-group" aria-labelledby="settingsGroupConnections">
@@ -279,6 +215,147 @@
           <span class="settings-row-value" data-settings-value="inspiration"></span>
           <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
         </button>
+      </section>
+
+      <h3 class="settings-group-label" id="settingsGroupThisPc">This PC</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupThisPc">
+        <button type="button" class="settings-row" data-sheet="foldersSheet" data-track="settings.folders" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-folder"></use></svg>
+          <span class="settings-row-label">Folders</span>
+          <span class="settings-row-value" data-settings-value="folders"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <button type="button" class="settings-row" data-sheet="terminalSheet" data-track="settings.terminal" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-terminal"></use></svg>
+          <span class="settings-row-label">Terminal</span>
+          <span class="settings-row-value" data-settings-value="terminal"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <button type="button" class="settings-row" data-sheet="pcLoadSheet" data-track="settings.pc-load" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-gauge"></use></svg>
+          <span class="settings-row-label">PC load</span>
+          <span class="settings-row-value" data-settings-value="pc-load"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <button type="button" class="settings-row" data-sheet="hubSheet" data-track="settings.hub" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-plug"></use></svg>
+          <span class="settings-row-label">Local hub</span>
+          <span class="settings-row-value" data-settings-value="hub"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <label class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-power"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Start at log on</span>
+            <span class="settings-row-hint" id="bootAutostartHelp">Starts when you sign in</span>
+          </span>
+          <button type="button" id="bootAutostartToggle" data-track="settings.boot-autostart" class="toggle" role="switch" aria-checked="false" aria-label="Start app-launcher at log on" aria-describedby="bootAutostartHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </label>
+        <!-- Remote power guard: remote-power-guard.js paints the live state,
+             including unknown, and opens the command sheet when the change
+             needs an elevated terminal. -->
+        <label class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Hide shut down remotely</span>
+            <span class="settings-row-hint" id="remotePowerGuardHelp">Over Remote Desktop only</span>
+          </span>
+          <button type="button" id="remotePowerGuardToggle" data-track="settings.remote-power-guard" class="toggle" role="switch" aria-checked="false" aria-label="Hide shut down and restart over Remote Desktop" aria-describedby="remotePowerGuardHelp remotePowerGuardStatus"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </label>
+        <!-- Keep awake with the lid closed: lid-keep-awake.js paints the live
+             state and hides the row on a PC with no lid. -->
+        <label id="lidKeepAwakeRow" class="settings-row" hidden>
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-monitor"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Awake with lid closed</span>
+            <span class="settings-row-hint" id="lidKeepAwakeHelp">On battery too</span>
+          </span>
+          <button type="button" id="lidKeepAwakeToggle" data-track="settings.lid-keep-awake" class="toggle" role="switch" aria-checked="false" aria-label="Keep the PC awake with the lid closed" aria-describedby="lidKeepAwakeHelp lidKeepAwakeStatus"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </label>
+        <!-- Prevent lock: a plain config switch, saved through POST /api/config
+             (wired in settings-sheets.js); the server is the only source of its position. -->
+        <label class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Prevent lock</span>
+            <span class="settings-row-hint" id="preventLockHelp">Nudges the pointer when idle</span>
+          </span>
+          <button type="button" id="preventLockToggle" data-track="settings.prevent-lock" class="toggle" role="switch" aria-checked="false" aria-label="Keep the PC from locking while idle" aria-describedby="preventLockHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </label>
+        <!-- Email through folder-explorer: a plain config switch (settings-sheets.js);
+             email-status.js paints the live state of folder-explorer's search status into the hint. -->
+        <label class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-folder"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Email through folder-explorer</span>
+            <span class="settings-row-hint" id="emailStatusHint" aria-live="polite">Off. The chief can't read it.</span>
+          </span>
+          <button type="button" id="emailEnabledToggle" data-track="settings.email" class="toggle" role="switch" aria-checked="false" aria-label="Let the Chief read email through folder-explorer" aria-describedby="emailStatusHint"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </label>
+      </section>
+      <p id="remotePowerGuardStatus" class="field-error settings-footnote" role="status" aria-live="polite" hidden></p>
+      <p id="lidKeepAwakeStatus" class="field-error settings-footnote" role="status" aria-live="polite" hidden></p>
+
+      <!-- Documents: the fleet's sources of truth, read here. documents.js
+           clones one row per configured document from the template (so the
+           row carries one constant tracking id, not one per document), groups
+           the rows under their section (the Chief's folded) and hides the
+           whole group when none is configured. -->
+      <div id="documentsSection" class="settings-subgroup" hidden>
+        <div id="documentsGroup" class="documents-groups"></div>
+        <div id="documentsError" hidden>
+          <h3 class="settings-group-label" id="settingsGroupDocuments">Documents</h3>
+          <section class="card settings-group" aria-labelledby="settingsGroupDocuments">
+          <div class="settings-row">
+            <span class="settings-row-label muted">Couldn't read the documents list</span>
+            <button type="button" id="documentsRetry" class="empty-state-action" data-track="settings.documents-retry">Retry</button>
+          </div>
+          </section>
+        </div>
+      </div>
+
+      <template id="documentRowTemplate">
+        <button type="button" class="settings-row" data-track="settings.document-open" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-book-open"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label"></span>
+            <span class="settings-row-hint"></span>
+          </span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+      </template>
+
+      <!-- Google Calendar: what Life OS skills may do with it. The first card is
+           the vendored connection row (it builds its own rows and sheet, and
+           asks Google only when Settings opens); the second is the calendars
+           skills may write to and the two switches the life-os helper reads.
+           life-os-calendar.js owns both. -->
+      <h3 id="lifeOsCalendarTitle" class="settings-group-label">Google</h3>
+      <section class="card settings-group" id="googleConnection" aria-labelledby="lifeOsCalendarTitle" data-surface="settings.google"></section>
+      <h3 class="settings-group-label" id="settingsGroupCalendarAccess">Calendar access</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupCalendarAccess">
+        <button type="button" class="settings-row" data-sheet="calendarsSheet" data-track="settings.life-os-calendars" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-clipboard-list"></use></svg>
+          <span class="settings-row-label">Writable calendars</span>
+          <span class="settings-row-value" data-settings-value="life-os-calendars"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <label class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Skills create events</span>
+            <span class="settings-row-hint" id="lifeOsCalendarCreateHelp">Asks for your OK each time</span>
+          </span>
+          <button type="button" id="lifeOsCalendarCreateToggle" data-track="settings.life-os-calendar-create" class="toggle" role="switch" aria-checked="false" aria-label="Allow skills to create events" aria-describedby="lifeOsCalendarCreateHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </label>
+        <label class="settings-row">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-trash-2"></use></svg>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Skills delete events</span>
+            <span class="settings-row-hint" id="lifeOsCalendarDeleteHelp">Only events they created</span>
+          </span>
+          <button type="button" id="lifeOsCalendarDeleteToggle" data-track="settings.life-os-calendar-delete" class="toggle" role="switch" aria-checked="false" aria-label="Allow skills to delete events they created" aria-describedby="lifeOsCalendarDeleteHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        </label>
       </section>
 
       <!-- Security (vendored security-settings): the Password row and its Set
@@ -316,92 +393,21 @@
           <span class="settings-row-value" data-settings-value="voice-connector"></span>
           <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
         </button>
-        <!-- Remote access: read-only. src/remote_bind.py decides how the server listens; remote-access.js paints the value and the sentence below the group. -->
-        <div class="settings-row">
+        <!-- Remote access: read-only. src/remote_bind.py decides how the server listens; remote-access.js paints the sentence. -->
+        <div class="settings-row" id="securityRemoteRow">
           <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-globe"></use></svg>
-          <span class="settings-row-label">Remote access</span>
-          <span class="settings-row-value" data-settings-value="remote-access"></span>
+          <span class="settings-row-text">
+            <span class="settings-row-label">Remote access</span>
+            <span class="settings-row-hint" id="remoteAccessHint" aria-live="polite">Not confirmed yet.</span>
+          </span>
         </div>
       </section>
-      <p id="remoteAccessHint" class="field-help settings-footnote" aria-live="polite">Not confirmed yet.</p>
 
-      <h3 class="settings-group-label" id="settingsGroupThisPc">This PC</h3>
-      <section class="card settings-group" aria-labelledby="settingsGroupThisPc">
-        <button type="button" class="settings-row" data-sheet="foldersSheet" data-track="settings.folders" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-folder"></use></svg>
-          <span class="settings-row-label">Folders</span>
-          <span class="settings-row-value" data-settings-value="folders"></span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-        <button type="button" class="settings-row" data-sheet="terminalSheet" data-track="settings.terminal" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-terminal"></use></svg>
-          <span class="settings-row-label">Terminal</span>
-          <span class="settings-row-value" data-settings-value="terminal"></span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-        <button type="button" class="settings-row" data-sheet="pcLoadSheet" data-track="settings.pc-load" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-gauge"></use></svg>
-          <span class="settings-row-label">PC load</span>
-          <span class="settings-row-value" data-settings-value="pc-load"></span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-        <button type="button" class="settings-row" data-sheet="hubSheet" data-track="settings.hub" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-plug"></use></svg>
-          <span class="settings-row-label">Local hub</span>
-          <span class="settings-row-value" data-settings-value="hub"></span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-        <button type="button" class="settings-row" data-sheet="diagnosticsSheet" data-track="settings.diagnostics" aria-haspopup="dialog">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-activity"></use></svg>
-          <span class="settings-row-label">Diagnostics</span>
-          <span class="settings-row-value"></span>
-          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-        </button>
-        <label class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-power"></use></svg>
-          <span class="settings-row-label">Start at log on</span>
-          <button type="button" id="bootAutostartToggle" data-track="settings.boot-autostart" class="toggle" role="switch" aria-checked="false" aria-label="Start app-launcher at log on" aria-describedby="bootAutostartHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-        </label>
-        <!-- Remote power guard: remote-power-guard.js paints the live state,
-             including unknown, and opens the command sheet when the change
-             needs an elevated terminal. -->
-        <label class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
-          <span class="settings-row-label">Hide shut down remotely</span>
-          <button type="button" id="remotePowerGuardToggle" data-track="settings.remote-power-guard" class="toggle" role="switch" aria-checked="false" aria-label="Hide shut down and restart over Remote Desktop" aria-describedby="remotePowerGuardHelp remotePowerGuardStatus"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-        </label>
-        <!-- Keep awake with the lid closed: lid-keep-awake.js paints the live
-             state and hides the row on a PC with no lid. -->
-        <label id="lidKeepAwakeRow" class="settings-row" hidden>
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-monitor"></use></svg>
-          <span class="settings-row-label">Awake with lid closed</span>
-          <button type="button" id="lidKeepAwakeToggle" data-track="settings.lid-keep-awake" class="toggle" role="switch" aria-checked="false" aria-label="Keep the PC awake with the lid closed" aria-describedby="lidKeepAwakeHelp lidKeepAwakeStatus"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-        </label>
-        <!-- Prevent lock: a plain config switch, saved through POST /api/config
-             (wired in settings-sheets.js); the server is the only source of its position. -->
-        <label class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg>
-          <span class="settings-row-label">Prevent lock</span>
-          <button type="button" id="preventLockToggle" data-track="settings.prevent-lock" class="toggle" role="switch" aria-checked="false" aria-label="Keep the PC from locking while idle" aria-describedby="preventLockHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-        </label>
-        <!-- Email through folder-explorer: a plain config switch (settings-sheets.js);
-             email-status.js paints the live state of folder-explorer's search status into the hint. -->
-        <label class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-folder"></use></svg>
-          <span class="settings-row-text">
-            <span class="settings-row-label">Email through folder-explorer</span>
-            <span class="settings-row-hint" id="emailStatusHint" aria-live="polite">Off. The chief cannot read your email.</span>
-          </span>
-          <button type="button" id="emailEnabledToggle" data-track="settings.email" class="toggle" role="switch" aria-checked="false" aria-label="Let the Chief read email through folder-explorer" aria-describedby="emailHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-        </label>
-      </section>
-      <p id="bootAutostartHelp" class="field-help settings-footnote">Start at log on starts app-launcher when you sign in to Windows, from your Startup folder; no admin rights needed.</p>
-      <p id="remotePowerGuardHelp" class="field-help settings-footnote">Hide shut down remotely removes Shut down, Restart and Sleep from the Start menu while you are connected over Remote Desktop; at the PC they stay. Changing it needs an elevated terminal.</p>
-      <p id="remotePowerGuardStatus" class="field-error settings-footnote" role="status" aria-live="polite" hidden></p>
-      <p id="lidKeepAwakeHelp" class="field-help settings-footnote" hidden>Awake with lid closed sets the active power plan to do nothing when you close the lid, on AC and on battery. Turning it off puts back the values it replaced.</p>
-      <p id="lidKeepAwakeStatus" class="field-error settings-footnote" role="status" aria-live="polite" hidden></p>
-      <p id="preventLockHelp" class="field-help settings-footnote">Prevent lock keeps the PC from locking for being idle: every 15 seconds, while the app runs, it moves the pointer 1 px up and then down, and asks Windows to keep the screen and system on. It never clicks, skips a beat when you used the PC in the last 15 seconds, and changes no power or screen-saver setting.</p>
-      <p id="emailHelp" class="field-help settings-footnote">Email through folder-explorer lets the Chief read your mail, read-only, through folder-explorer on this PC. The line under the switch shows whether folder-explorer answers and has email set up; with it off, nothing is asked.</p>
+      <!-- Data structure: the launcher's own SQLite files, one row each. The
+           vendored component builds the rows and their sheet; data-structure.js
+           asks when Settings opens. -->
+      <h3 id="dataStructureGroupTitle" class="settings-group-label">Data structure</h3>
+      <section class="card settings-group" id="dataStructure" aria-labelledby="dataStructureGroupTitle" data-surface="settings.data-structure"></section>
 
       <!-- Updates: the vendored auto-update row. It stays hidden until
            /api/restart/auto-update answers (build-restart.js binds it). -->
@@ -421,16 +427,29 @@
       </section>
       </div>
 
-      <!-- Voice: one read-only line, last so its hidden elements leave the
-           spacing above untouched; shown only while the PC's session is a
-           Remote Desktop one (voice-remote.js fills and unhides them). -->
-      <h3 class="settings-group-label" id="settingsGroupVoice" data-voice-remote hidden>Voice</h3>
-      <section class="card settings-group" aria-labelledby="settingsGroupVoice" data-voice-remote hidden>
-        <div class="settings-row">
-          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-mic"></use></svg>
-          <span class="settings-row-label">Remote Desktop session</span>
-        </div>
+      <!-- Diagnostics, last: how the launcher was used (screen time, who
+           opened what) and how it is doing. "Usage meter" under Display is
+           the agent quota, not Usage. -->
+      <h3 class="settings-group-label" id="settingsGroupDiagnostics">Diagnostics</h3>
+      <section class="card settings-group" aria-labelledby="settingsGroupDiagnostics">
+        <button type="button" class="settings-row" data-sheet="screenTimeSheet" data-track="settings.screen-time" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg>
+          <span class="settings-row-label">Screen time</span>
+          <span class="settings-row-value" data-settings-value="screen-time"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <button type="button" class="settings-row" data-sheet="activityUsageSheet" data-track="settings.usage" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-activity"></use></svg>
+          <span class="settings-row-label">Usage</span>
+          <span class="settings-row-value"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
+        <button type="button" class="settings-row" data-sheet="diagnosticsSheet" data-track="settings.diagnostics" aria-haspopup="dialog">
+          <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-activity"></use></svg>
+          <span class="settings-row-label">Diagnostics</span>
+          <span class="settings-row-value"></span>
+          <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
+        </button>
       </section>
-      <p id="voiceRemoteHelp" class="field-help settings-footnote" data-voice-remote hidden></p>
       </div>
     </dialog>

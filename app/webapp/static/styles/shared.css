@@ -77,11 +77,6 @@
 .launch-presets .icon-button { --icon-btn-box: var(--hit-min); flex: none; }
 .launch-preset-add { margin: 10px 0; }
 .launch-preset-add .button-tint { flex: 1; }
-.settings-footnote {
-  font-size: var(--font-body-sm);
-  color: var(--muted);
-  line-height: 1.45;
-}
 /* `.select-native` is the vendored component's: its own 44px box and
    control-border ring. Text inputs keep this recipe. */
 /* A form field is a row, not an inline control: the 44px floor, not the

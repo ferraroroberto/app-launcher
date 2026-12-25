@@ -147,14 +147,11 @@ def _channel_profile(label: str, ready: bool) -> dict:
     }
 
 
-def _assert_settings_header_names_a_problem_else_the_build(page: Page, channels: dict) -> None:
-    """Formerly ``test_settings_header_names_a_problem_else_the_build``.
-
-    Decision 10 of #1500 (#1506): the Settings header line holds only what
-    the pane shows as a problem, in its tone, and falls back to the build
-    ("Build <short sha>") when nothing is wrong. The fixed slogan is gone and
-    the bottom readout keeps the timestamp the header omits. ``channels`` is
-    the mutable answer the page's ``/api/life-os/channels`` route serves."""
+def _assert_settings_header_names_only_a_problem(page: Page, channels: dict) -> None:
+    """The Settings header line holds only what the pane shows as a problem, in
+    its tone, and takes no room when nothing is wrong: the build is the bottom
+    readout's alone. ``channels`` is the mutable answer the page's
+    ``/api/life-os/channels`` route serves."""
     page.locator("#paneClaude > .home-head .settings-open-btn").click()
     status = page.locator("#settingsHeadStatus")
     readout = page.locator("#buildReadout")
@@ -165,7 +162,7 @@ def _assert_settings_header_names_a_problem_else_the_build(page: Page, channels:
     expect(status).to_have_text("Telegram unreadable")
     expect(status.locator(".head-exception")).to_have_attribute("data-tone", "neutral")
 
-    # Read and healthy: the build, no exception.
+    # Read and healthy: no line at all.
     channels.update(ok=True, body={
         "profiles": [_channel_profile("Alpha", True)], "problems": [],
         "setup": _CHANNEL_SETUP,
@@ -174,8 +171,8 @@ def _assert_settings_header_names_a_problem_else_the_build(page: Page, channels:
     page.locator("#channelRecheck").click()
     expect(page.locator("#channelChecks .channel-check-value").first).to_have_text("Found")
     close_settings_sheets(page)
-    expect(status).to_have_text("Build a1b2c3d")
-    expect(status.locator(".head-exception")).to_have_count(0)
+    expect(status).to_be_hidden()
+    expect(status).to_have_text("")
     expect(page.locator("#paneSettings .settings-page-title")).to_have_text("Settings")
 
     # A profile that needs setup: the attention exception, on one line.
@@ -210,7 +207,7 @@ def test_every_pane_opens_with_its_header_and_a_settings_gear(
     # The Coding tab is the default: pin its #496 anatomy before any tab moves.
     _assert_home_head_is_first_card_with_stats_and_toggle(page)
     _assert_options_card_is_gone_and_toggles_live_on_projects_card(page)
-    _assert_settings_header_names_a_problem_else_the_build(page, channels)
+    _assert_settings_header_names_only_a_problem(page, channels)
     close_settings(page)
 
     for tab, (pane, title) in _TABS.items():

@@ -202,7 +202,7 @@ def _assert_no_documents_hide_the_group_and_an_unread_list_says_so(page: Page, b
     _mock_documents(page, listing=[])
     page.goto(base_url, wait_until="domcontentloaded")
     open_settings(page)
-    expect(page.locator("#paneSettings .settings-group-label", has_text="Activity")).to_be_visible()
+    expect(page.locator("#paneSettings .settings-group-label", has_text="Diagnostics")).to_be_visible()
     expect(page.locator("#documentsSection")).to_be_hidden()
 
     page.unroute_all()
