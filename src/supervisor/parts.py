@@ -54,7 +54,7 @@ HOOK_QUIET_SECONDS = 600.0
 # transcript whose newest conversation line is no later than this past the row's
 # stamp holds no reply, so no turn ended after the row was written.
 HOOK_TURN_GRACE_SECONDS = 5.0
-HOOK_RELAY_HINT = "check the hook setup in fleet-config (docs/cross-agent-parity.md)"
+HOOK_RELAY_HINT = "check the hook setup in fleet-config (docs/agents/cross-agent-parity.md)"
 # A healthy host answers /healthz in milliseconds; a host past this is busy
 # or wedged, which the probe cannot tell apart, so it reads as unknown.
 _PROBE_TIMEOUT = 3.0

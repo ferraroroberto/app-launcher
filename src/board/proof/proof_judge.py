@@ -19,7 +19,7 @@ doubt blocks its own merge. The verdict it stores is the one the Done card
 shows; the refresh never judges a PR with an ``ok`` or ``doubt`` on file.
 
 The hub reads images only on its Anthropic-shape ``/v1/messages`` route, on
-the Claude subscription path (fleet-config ``docs/local-llm-hub-usage.md``),
+the Claude subscription path (fleet-config ``docs/agents/local-llm-hub-usage.md``),
 so :data:`JUDGE_MODEL` is a Claude id. Anything the judge cannot do (the hub
 unreachable, the report unreadable or without screenshots, a reply that is not
 a verdict, a gh read that failed) is stored as ``not_judged`` with its reason,

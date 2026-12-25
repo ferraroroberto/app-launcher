@@ -415,7 +415,7 @@ The fleet chief appends one JSON line per event to `chief-journal.jsonl`, beside
 
 ## The Ideas card
 
-The daily inspiration scan (fleet-config's `inspiration-scan` skill) keeps a few ideas from the newsletters, YouTube channels and X accounts the owner follows. The **Ideas** card, under Claude's turn, shows them; the owner files each as an issue or drops it, through the chief. The data contract (the ideas file, the ledger and the message) is fleet-config's `docs/inspiration-ideas.md`; the launcher only reads both files and sends the message.
+The daily inspiration scan (fleet-config's `inspiration-scan` skill) keeps a few ideas from the newsletters, YouTube channels and X accounts the owner follows. The **Ideas** card, under Claude's turn, shows them; the owner files each as an issue or drops it, through the chief. The data contract (the ideas file, the ledger and the message) is fleet-config's `docs/chief/inspiration-ideas.md`; the launcher only reads both files and sends the message.
 
 **The read.** `GET /api/inspiration/ideas` (`src/inspiration/ideas.py`, token auth like `/api/board`) finds the scan's machine-local state root through the skill's own `state_root()`, then returns `{state, reason, digest, ideas, ledger, sources}`: `ideas` are the ones not yet in the ledger, best score first; `ledger` the decided rows, newest first, an applied row carrying `issue_url` on the configured GitHub owner; `sources` the latest digest's status (the same read as Settings › Inspiration). The card reads it on the Board poll at most every 30 s, because the scan writes once a day.
 

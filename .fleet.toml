@@ -1260,7 +1260,7 @@ pytest_targets = [
 wide_views = ["board", "coding"]
 
 # [design.review] -- the rendered design review's walk (fleet-config
-# skills/_lib/design_review, docs/skills.md "Two legs, two interpreters").
+# skills/_lib/design_review, docs/skills/design-review-core.md "Two legs, two interpreters").
 # The walk clicks the primary tabs, opens every <details> and showModal()s
 # every dialog[id] on its own; each extra step below is a click (or a short
 # `clicks` sequence) after a fresh load, never a fill or submit, and never on

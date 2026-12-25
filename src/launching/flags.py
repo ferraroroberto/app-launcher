@@ -16,7 +16,7 @@ One builder per registered agent, plus the resume-launch variant:
   spliced ahead of the flags its resume path actually accepts.
 
 **Adding a seventh coding agent?** This is the module the flag-builder step of
-`fleet-config`'s ``docs/adding-a-coding-harness.md`` lands in; the allowed
+`fleet-config`'s ``docs/agents/adding-a-coding-harness.md`` lands in; the allowed
 values it validates against (``VALID_*``, ``PI_MODEL_SPECS``) stay in
 ``webapp_config.py`` beside the dataclass field and its validator.
 

@@ -10,7 +10,7 @@
  * Later (which only closes).
  *
  * File and Drop each send the chief one message, the contract in fleet-config's
- * docs/inspiration-ideas.md, through the path the answer sheets use
+ * docs/chief/inspiration-ideas.md, through the path the answer sheets use
  * (board-dispatch.js sendToChief):
  *   Idea from the Board: <id> -> file in <repo>   (or "-> drop")
  *   <the edited prompt, or the note>
@@ -71,7 +71,7 @@ export function sourceText(entry) {
 }
 
 // The one message File or Drop sends the chief (fleet-config
-// docs/inspiration-ideas.md). The body goes as typed, trimmed; an empty note
+// docs/chief/inspiration-ideas.md). The body goes as typed, trimmed; an empty note
 // adds no line. Each file is one `Attached:` line after it.
 export function composeIdeaMessage(id, action, repo, text, files) {
   const head = 'Idea from the Board: ' + id + ' -> ' + (action === 'file' ? 'file in ' + repo : 'drop');
