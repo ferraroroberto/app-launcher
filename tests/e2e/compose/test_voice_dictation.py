@@ -30,7 +30,7 @@ from playwright.sync_api import Page, expect
 from tests.e2e._audio_mock import RECORDER_BASE_JS
 from tests.e2e.fixtures.dictation import force_mic_on
 from tests.e2e.fixtures.ui import open_session_row
-from tests.e2e.fixtures.waits import BUILD_READOUT_MS, OVERLAY_OPEN_MS
+from tests.e2e.fixtures.waits import BUILD_READOUT_MS, OVERLAY_OPEN_MS, stable_read
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
 
@@ -274,6 +274,16 @@ def test_streamed_partials_then_final(
         _FINAL, timeout=10_000
     )
     expect(authed_page.locator("#terminalComposeBar")).to_be_visible()
+    # #3448: the toast is one word, centred, and clear of Send's column, so
+    # Send is tappable at once wherever the composer sits on screen.
+    toast = authed_page.locator("#toast")
+    expect(toast).to_have_text("Transcribed")
+    authed_page.set_viewport_size({"width": 390, "height": 844})
+    pill = stable_read(toast.bounding_box)
+    send = stable_read(authed_page.locator("#terminalComposeBar .composer-send").bounding_box)
+    # 8 px: a desktop scrollbar gutter moves the centre by half its 15 px.
+    assert abs(pill["x"] + pill["width"] / 2 - 195) <= 8, pill
+    assert pill["x"] + pill["width"] <= send["x"], (pill, send)
 
     # Uploads that fall behind carry every queued chunk in one POST (#1234),
     # so compare the bytes that arrived, joined in arrival order: the whole
@@ -339,6 +349,7 @@ def test_single_shot_fallback_when_no_session(
 
     box = authed_page.locator("#terminalComposeBar .composer-input")
     expect(box).to_have_value(_FINAL, timeout=10_000)
+    expect(authed_page.locator("#toast")).to_have_text("Transcribed")
 
     # A take stopped while its session create is still unanswered.
     authed_page.evaluate("() => { const t = document.querySelector('#terminalComposeBar .composer-input');"
