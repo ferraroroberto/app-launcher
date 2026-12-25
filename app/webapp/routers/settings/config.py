@@ -123,8 +123,10 @@ async def _antigravity_installed() -> bool:
 
 async def _antigravity_payload() -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
     """Antigravity's model rows as last read, and what is known about that read;
-    no rows and no reading while agy is not installed. The rows come from
-    :mod:`src.launching.agy_models`, which a launch's own read also updates."""
+    no rows and no reading while agy is not installed. The rows are empty while
+    its list could not be read, and come from :mod:`src.launching.agy_models`,
+    which a launch's own read also updates. A reading of ``unknown`` means not
+    read yet (just after a start), so the page asks again."""
     if not await _antigravity_installed():
         return [], None
     reading = await ANTIGRAVITY_MODELS.read()
@@ -218,10 +220,8 @@ async def get_config(request: Request) -> Dict[str, Any]:
         "model_catalog": {
             "claude": catalog_payload(CLAUDE_MODEL_SPECS),
             "codex": catalog_payload(CODEX_MODEL_SPECS),
-            # Read from `agy models`; empty while agy is not installed or its list could not be read.
             "antigravity": agy_catalog,
         },
-        # state `unknown` = not read yet (just after a start), so the page asks again.
         "antigravity_models_reading": agy_reading,
         "board_dispatch_models": await _board_dispatch_models(),
         "auth_password_set": password.is_configured(legacy=cfg.auth_password),
