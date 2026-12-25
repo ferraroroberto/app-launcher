@@ -240,13 +240,30 @@ async def get_chief_explainer(request: Request) -> Dict[str, Any]:
     return await run_on(BOARD_FILES, explainer_payload, request.app.state.webapp_config)
 
 
+async def _read_lid_keep_awake() -> Dict[str, Any]:
+    return await run_on(OUTBOUND, lid_keep_awake.payload)
+
+
+# powercfg is a subprocess that can take hundreds of ms, so GET /api/config
+# answers with the last reading. ``max_age_s=0``: every read starts a new one,
+# so a change made in Windows itself shows on the read after.
+LID_KEEP_AWAKE = ReadSnapshot("lid_keep_awake", _read_lid_keep_awake, max_age_s=0.0, tick_s=5.0)
+
+
+async def _lid_keep_awake_payload() -> Dict[str, Any]:
+    """The last reading; only a read before the first one has ended waits."""
+    if LID_KEEP_AWAKE.peek().value is None:
+        return await LID_KEEP_AWAKE.read_fresh()
+    return (await LID_KEEP_AWAKE.read()).value
+
+
 async def _power_payloads() -> Dict[str, Any]:
-    """Settings > the PC's power switches, live-queried each time for the same
-    reason as boot-autostart above. powercfg is a subprocess, so it is read
-    off the event loop; a PC with no lid reports "unsupported"."""
+    """Settings > the PC's power switches, queried from the machine rather than
+    stored, for the same reason as boot-autostart above; a PC with no lid
+    reports "unsupported"."""
     return {
         "remote_power_guard": remote_power_guard.payload(),
-        "lid_keep_awake": await run_on(OUTBOUND, lid_keep_awake.payload),
+        "lid_keep_awake": await _lid_keep_awake_payload(),
     }
 
 
@@ -767,8 +784,11 @@ async def set_lid_keep_awake(request: Request) -> Dict[str, Any]:
     try:
         await run_on(OUTBOUND, change)
     except lid_keep_awake.LidKeepAwakeError as exc:
+        LID_KEEP_AWAKE.invalidate()  # a failed change may have left either value
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return {"ok": True, "lid_keep_awake": await run_on(OUTBOUND, lid_keep_awake.payload)}
+    after = await _read_lid_keep_awake()
+    LID_KEEP_AWAKE.update(lambda _: after)
+    return {"ok": True, "lid_keep_awake": after}
 
 
 @router.post("/api/settings/remote-power-guard")
