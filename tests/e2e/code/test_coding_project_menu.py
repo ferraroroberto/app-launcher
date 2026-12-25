@@ -43,6 +43,7 @@ from tests.e2e.fixtures.ui import (
     open_row_menu,
     open_settings_sheet,
 )
+from tests.e2e.fixtures.waits import flush_requests
 
 pytestmark = pytest.mark.smoke
 
@@ -52,13 +53,13 @@ AGENTS = [
 ]
 
 
-def _app(app_id: str) -> dict:
+def _app(app_id: str, added_at: str = "") -> dict:
     return {
         "id": app_id,
         "name": app_id,
         "kind": "claude-code",
         "project_dir": f"E:/automation/{app_id}",
-        "added_at": "",
+        "added_at": added_at,
         "is_favorite": False,
         "repo_url": f"https://github.com/ferraroroberto/{app_id}",
     }
@@ -71,13 +72,14 @@ def _install_routes(page: Page, *, vscode_available: bool) -> dict:
     /api/agents or git-status response otherwise re-renders the row out from
     under a click. `alpha` is a git repo, `plain` is not.
     """
-    posted: dict = {"vscode": [], "folder": []}
+    posted: dict = {"vscode": [], "folder": [], "added_at": ""}
 
     page.route(
         "**/api/apps",
         lambda route: route.fulfill(
             status=200, content_type="application/json",
-            body=json.dumps({"scan_root": "E:/automation", "apps": [_app("alpha"), _app("plain")]}),
+            body=json.dumps({"scan_root": "E:/automation",
+                             "apps": [_app(n, posted["added_at"]) for n in ("alpha", "plain")]}),
         ),
     )
     page.route(
@@ -152,6 +154,35 @@ def _menu(page: Page):
     return open_row_menu(page)
 
 
+def _rebuild_coding_rows(authed_page: Page, posted: dict) -> None:
+    """Poll the apps list: an unchanged answer keeps the rows, a changed one rebuilds them."""
+    # A marker on the row's node says whether a poll replaced it. By name: the
+    # Jobs poll shares the 4 s period and is armed first, so the period alone
+    # returns before boot's `lists` has armed the apps poll (#1405).
+    _fake_clock.wait_for_interval(authed_page, 4_000, calls="fetchApps")
+    authed_page.evaluate(
+        "() => { document.querySelector('.coding-item[data-id=\"alpha\"]').__beforePoll = true; }"
+    )
+    # An unchanged answer redraws nothing.
+    for _ in range(2):
+        with authed_page.expect_response("**/api/apps"):
+            _fake_clock.advance(authed_page, 4_000)
+    flush_requests(authed_page)
+    assert authed_page.evaluate(
+        "() => !!document.querySelector('.coding-item[data-id=\"alpha\"]').__beforePoll"
+    ), "an unchanged apps answer rebuilt the Coding list"
+    # A changed one does, so the survival checks below run on a rebuilt row.
+    posted["added_at"] = "2026-01-01"
+    for _ in range(10):
+        _fake_clock.advance(authed_page, 4_000)
+        if authed_page.evaluate(
+            "() => !document.querySelector('.coding-item[data-id=\"alpha\"]').__beforePoll"
+        ):
+            break
+    else:
+        raise AssertionError("the apps poll never rebuilt the Coding list on the fake clock")
+
+
 def test_row_carries_three_controls_and_the_menu_holds_the_rest(
     authed_page: Page, base_url: str
 ) -> None:
@@ -209,27 +240,11 @@ def test_row_carries_three_controls_and_the_menu_holds_the_rest(
     authed_page.locator("#paneClaude .home-title").click()
     expect(_menu(authed_page)).to_be_hidden()
 
-    # Survives the list rebuild the apps poll does every few seconds: the
-    # open row's key is remembered and the menu reopens on the rebuilt row.
+    # Survives the list rebuild a changed apps answer brings: the open row's
+    # key is remembered and the menu reopens on the rebuilt row.
     anchor.click()
     expect(_menu(authed_page)).to_be_visible()
-    # Jump the 4 s apps poll (TUNNEL_POLL_MS) and prove it rebuilt the row: a
-    # marker on the row's node is gone once the poll has replaced it, so the
-    # survival checks below can't pass against a list that never re-rendered.
-    authed_page.evaluate(
-        "() => { document.querySelector('.coding-item[data-id=\"alpha\"]').__beforePoll = true; }"
-    )
-    # By name: the Jobs poll shares the 4 s period and is armed first, so the
-    # period alone returns before boot's `lists` has armed the apps poll (#1405).
-    _fake_clock.wait_for_interval(authed_page, 4_000, calls="fetchApps")
-    for _ in range(10):
-        _fake_clock.advance(authed_page, 4_000)
-        if authed_page.evaluate(
-            "() => !document.querySelector('.coding-item[data-id=\"alpha\"]').__beforePoll"
-        ):
-            break
-    else:
-        raise AssertionError("the apps poll never rebuilt the Coding list on the fake clock")
+    _rebuild_coding_rows(authed_page, posted)
     expect(_menu(authed_page)).to_be_visible()
     expect(_anchor(authed_page)).to_have_attribute("aria-expanded", "true")
 

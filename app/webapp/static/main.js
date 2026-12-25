@@ -65,7 +65,7 @@ import { fetchWebauthnStatus, wireWebauthn, writeTerminalToken } from './shell/w
 import { renderSettingsHead } from './shell/home-head.js';
 import { isWideLayout } from './shell/layout.js';
 import { icon } from './_vendored/shell/icons/icons.js';
-import { startPoll } from './_vendored/data/poll/poll.js';
+import { startPoll, viewChanged } from './_vendored/data/poll/poll.js';
 
 // --------------------------------------------------------- settings panel
 // No Edit mode: Add, Edit and Remove are always one tap away, so there is
@@ -452,8 +452,10 @@ let pollsArmed = false;
 function armPolls(first) {
   if (pollsArmed) return;
   pollsArmed = true;
+  document.addEventListener('launcher:tab', viewChanged);
   first.lists.then(function () {
-    startPoll(function () { return fetchApps(); }, TUNNEL_POLL_MS);
+    startPoll(function () { return fetchApps(); }, TUNNEL_POLL_MS,
+      { inView: function () { return state.tab === 'claude' || state.tab === 'apps'; } });
     startPoll(function () {
       // Pause the session poll while the session overlay is open (either
       // mode) — it would re-render the list under the overlay for no
@@ -472,7 +474,9 @@ function armPolls(first) {
     // dedicated poll for one more lightweight GET.
     startPoll(function () {
       return Promise.all([fetchRateLimits(), fetchContextFilter()]);
-    }, SESSIONS_POLL_MS);
+    }, SESSIONS_POLL_MS,
+    // Shown by Code's Usage card and the Settings row.
+    { inView: function () { return state.tab === 'claude' || state.tab === 'settings'; } });
   });
   first.listeners.then(function () {
     startPoll(function () { return fetchListeners(); }, LISTENERS_POLL_MS);
