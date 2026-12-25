@@ -662,7 +662,7 @@ async function finishStreaming(d, pcm) {
         toast('Transcribed, but ' + d.chunksLost + ' s of audio could not be ' +
           'uploaded — the text may be missing words.', 'error', { icon: 'mic' });
       } else {
-        toast('Transcribed — review, then tap Send.', 'good', { icon: 'mic' });
+        toast('Transcribed', 'good', { icon: 'mic' });
       }
     }
     if (!gone()) d.getTextarea().focus();
@@ -713,7 +713,7 @@ async function sendBufferedRecording(d, blob, pcm) {
     d.onRender();
     dictationLanded(d);
     ta.focus();
-    toast('Transcribed — review, then tap Send.', 'good', { icon: 'mic' });
+    toast('Transcribed', 'good', { icon: 'mic' });
   } catch (exc) {
     if (!gone()) apiFailToast('Transcription failed', exc);
   } finally {
