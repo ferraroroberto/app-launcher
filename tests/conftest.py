@@ -12,6 +12,7 @@ opt-in via ``pytest -m smoke``.
 
 from __future__ import annotations
 
+import asyncio
 import importlib
 import json
 import os
@@ -23,6 +24,7 @@ from typing import Dict, Iterator
 from unittest.mock import MagicMock
 
 import pytest
+from anyio.from_thread import start_blocking_portal
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 if str(PROJECT_ROOT) not in sys.path:
@@ -755,8 +757,26 @@ def _no_real_agy_usage(monkeypatch) -> None:
     })
 
 
+@pytest.fixture(scope="session")
+def _client_loop() -> Iterator[tuple]:
+    """The one event loop every ``webapp_client`` request in this process runs
+    on, as ``(portal, its own tasks)``. A TestClient left alone opens a loop per
+    request, and on Windows each loop costs a loopback socket pair that then
+    holds a port in TIME_WAIT."""
+    with start_blocking_portal() as portal:
+        yield portal, portal.call(asyncio.all_tasks)
+
+
+async def _cancel_leftover_tasks(keep: set) -> None:
+    """End what a test's requests left running, as closing a loop would."""
+    leftovers = asyncio.all_tasks() - keep - {asyncio.current_task()}
+    for task in leftovers:
+        task.cancel()
+    await asyncio.gather(*leftovers, return_exceptions=True)
+
+
 @pytest.fixture
-def webapp_client(tmp_path: Path, monkeypatch) -> Iterator[tuple]:
+def webapp_client(_client_loop, tmp_path: Path, monkeypatch) -> Iterator[tuple]:
     """Build a fresh launcher webapp wired to temp dirs + mocked deps.
 
     Yields ``(client, app, overrides)``:
@@ -851,7 +871,11 @@ def webapp_client(tmp_path: Path, monkeypatch) -> Iterator[tuple]:
         "tmp_jobs_path": paths["jobs_cfg"],
         "tmp_jobs_runs_dir": paths["jobs_runs"],
     }
+    # Set, not entered: entering the client would run the app's lifespan.
+    portal, loop_tasks = _client_loop
+    client.portal = portal
     yield client, app, overrides
+    portal.call(_cancel_leftover_tasks, loop_tasks)
 
 
 def _make_life_os(root: Path) -> Path:
