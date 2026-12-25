@@ -44,12 +44,14 @@ from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import FileResponse, Response
 
 from app.webapp.route_pools import OUTBOUND, SESSION_FILES, SESSION_HOST, run_on
+from app.webapp.routers._helpers import MAX_JSON_BYTES
 from app.webapp.routers.board.board_spawn import (
     SESSION_HOST_UNREACHABLE,
     read_live_sessions,
 )
 from src import instance_role
 from src.middleware import is_pc_itself
+from src.safe_files.safe_body import limited_json
 from src.session_view.files import file_peek, folder_view
 from src.session_view.files import outbox as session_outbox
 from src.session_view.files.git_changes import open_folder
@@ -146,7 +148,7 @@ async def post_outbox(sid: str, request: Request) -> Dict[str, Any]:
             detail={"reason": "loopback_only", "message": "the outbox takes files from this PC only"},
         )
     try:
-        body = await request.json()
+        body = await limited_json(request, MAX_JSON_BYTES)
     except ValueError:
         body = None
     if not isinstance(body, dict) or not isinstance(body.get("path"), str):
@@ -194,7 +196,7 @@ async def outbox_file(sid: str, entry_id: str) -> Response:
 async def probe_files(sid: str, request: Request) -> Dict[str, Any]:
     """Which files a reply names a chip may open (Tailscale + passkey)."""
     try:
-        body = await request.json()
+        body = await limited_json(request, MAX_JSON_BYTES)
     except ValueError:
         body = None
     paths = body.get("paths") if isinstance(body, dict) else None
@@ -298,7 +300,7 @@ async def open_named_folder(sid: str, request: Request) -> Dict[str, Any]:
             detail={"reason": "loopback_only", "message": "folders open on the PC only for the PC itself"},
         )
     try:
-        body = await request.json()
+        body = await limited_json(request, MAX_JSON_BYTES)
     except ValueError:
         body = None
     path = body.get("path") if isinstance(body, dict) else None

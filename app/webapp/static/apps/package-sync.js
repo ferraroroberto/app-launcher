@@ -19,6 +19,7 @@ import { icon } from '../_vendored/shell/icons/icons.js';
 import { startPoll } from '../_vendored/data/poll/poll.js';
 import { openRestartSheet } from '../_vendored/shell/page-foot/restart-sheet.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
+import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 
 const LIST_PATH = '/api/package-sync';
 // A run's count moves once a repo's gate ends, minutes apart; a second keeps the step current.
@@ -109,7 +110,7 @@ function prLink(pr) {
   const a = document.createElement('a');
   a.className = 'icon-button action-row-verb';
   a.dataset.track = 'package-sync.pr';
-  a.href = pr.url;
+  a.href = safeUrl(pr.url);
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   a.innerHTML = icon('external-link');

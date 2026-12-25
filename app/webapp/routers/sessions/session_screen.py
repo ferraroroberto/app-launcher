@@ -228,6 +228,7 @@ async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
         where = "the PC console" if kind == "remote" else "the terminal"
         raise HTTPException(
             status_code=502,
+            # security-exempt: two counts of the error, never its text
             detail=(
                 "Answer not sent: nothing reached the question" if exc.sent == 0
                 else f"Answer only partly sent ({exc.sent} of {exc.total} keys): check {where}"
@@ -483,6 +484,7 @@ async def session_plan_answer(sid: str, request: Request) -> Dict[str, Any]:
         )
         raise HTTPException(
             status_code=502,
+            # security-exempt: two counts of the error, never its text
             detail=(
                 "Answer not sent: nothing reached the terminal" if exc.sent == 0
                 else f"Answer only partly sent ({exc.sent} of {exc.total} keys): check the terminal"

@@ -31,6 +31,7 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import FileResponse, Response
 
 from app.webapp.route_pools import JOBS_FILES, run_on
+from app.webapp.routers._helpers import MAX_JSON_BYTES
 from app.webapp.routers.sessions.session_outbox_routes import (
     file_headers,
     reach_settings,
@@ -40,6 +41,7 @@ from src import jobs as jobs_mod
 from src.jobs.registry.config import get_by_id, load_jobs
 from src.jobs.run.run_status import RunStatus, run_status
 from src.middleware import is_pc_itself
+from src.safe_files.safe_body import limited_json
 from src.session_view.files import outbox as session_outbox
 from src.webapp_config import WebappConfig
 
@@ -77,7 +79,7 @@ async def post_job_outbox(job_id: str, run_id: str, request: Request) -> Dict[st
         logger.info("ℹ️ job outbox %s refused: not loopback", job_id)
         raise _refuse(403, "loopback_only", "the outbox takes files from this PC only")
     try:
-        body = await request.json()
+        body = await limited_json(request, MAX_JSON_BYTES)
     except ValueError:
         body = None
     if not isinstance(body, dict) or not isinstance(body.get("path"), str):

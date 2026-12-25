@@ -107,6 +107,7 @@ def test_a_send_is_never_made_twice(launcher, failure):
     assert answer["delivery"] in ("failed", "unconfirmed")
 
 
+# security-exempt: a made-up value that this test expects to be refused or masked
 @pytest.mark.parametrize("text, kind", [("token=abcdefgh12345678", "secret"), ("force push it", "destructive")])
 def test_a_refused_text_sends_nothing(launcher, text, kind):
     with pytest.raises(Refused) as caught:
@@ -295,6 +296,7 @@ def test_a_bad_dispatch_mode_is_refused():
 
 def test_an_issue_carrying_a_secret_is_not_filed(launcher):
     with pytest.raises(Refused):
+        # security-exempt: a made-up value that this test expects to be refused or masked
         board_writes.file_issue(launcher.post, "app-launcher", "key", "api_key=abcdefgh12345678")
     assert launcher.writes == []
 

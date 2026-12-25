@@ -11,6 +11,7 @@
 
 import { el, sheetRow } from '../widgets/dom-utils.js';
 import { agoFromSeconds, formatBytes, pctText, plural } from '../shared/format.js';
+import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 
 function isNum(v) {
   return typeof v === 'number' && !isNaN(v);
@@ -116,7 +117,7 @@ export function appendMachineRows(body, health, nowMs) {
   }
   if (health.hub_url) {
     const link = el('a', 'cpu-sheet-link', "Open the hub's Machines tab");
-    link.href = health.hub_url;
+    link.href = safeUrl(health.hub_url);
     link.target = '_blank';
     link.rel = 'noopener';
     link.dataset.track = 'machine.hub-link';

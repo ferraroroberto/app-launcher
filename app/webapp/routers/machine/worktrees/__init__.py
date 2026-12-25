@@ -26,6 +26,7 @@ from app.webapp import worktree_sweep
 from app.webapp.route_pools import BOARD_FILES, OUTBOUND, SWEEP, run_on
 from app.webapp.routers._helpers import maybe_json
 from src.git_utils import run_git
+from src.safe_files.safe_redact import redact
 from src.session_view.files.git_changes import file_diff, list_changes
 from src.worktrees.service import NotListed, Refused
 
@@ -107,7 +108,7 @@ async def _decide(request: Request, wid: str, action: str) -> Dict[str, Any]:
     except Refused as exc:
         raise HTTPException(status_code=409, detail=str(exc))
     except OSError as exc:
-        raise HTTPException(status_code=500, detail=f"not saved: {exc}")
+        raise HTTPException(status_code=500, detail=f"not saved: {redact(exc)}")
     return await run_on(BOARD_FILES, runner.section)
 
 

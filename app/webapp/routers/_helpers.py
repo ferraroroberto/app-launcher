@@ -5,6 +5,7 @@ lives here instead.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import os
 import re
@@ -24,6 +25,7 @@ from src.clients.session import SessionHostError
 from src.jobs.registry.config import get_by_id, load_jobs
 from src.launching.flags import build_claude_flags, default_effort, effective_effort
 from src.launching.presets import contexts_for, efforts_for
+from src.safe_files.safe_body import limited_body
 from src.session_view.conversation.copilot_host import copilot_signed_in_host
 from src.session_view.reading.transcript_locate import (
     copilot_match_settled,
@@ -41,6 +43,9 @@ from src.webapp_config import (
     WebappConfig,
     append_auth_token,
 )
+
+#: The largest JSON body a page or a session sends: a long prompt or pasted text fits well inside.
+MAX_JSON_BYTES = 8 * 1024 * 1024
 
 logger = logging.getLogger(__name__)
 
@@ -167,8 +172,12 @@ async def audit_off_loop(
 async def maybe_json(request: Request) -> Dict[str, Any]:
     if request.headers.get("content-type", "").startswith("application/json"):
         try:
-            data = await request.json()
+            # A launch reads its body twice, so keep the checked bytes where Starlette looks for them.
+            request._body = await limited_body(request, MAX_JSON_BYTES)
+            data = json.loads(request._body)
             return data if isinstance(data, dict) else {}
+        except HTTPException:  # over the limit: tell the caller
+            raise
         except Exception:
             return {}
     return {}

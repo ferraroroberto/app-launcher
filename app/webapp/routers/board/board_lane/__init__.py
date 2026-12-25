@@ -46,6 +46,7 @@ from src.clients import session as session_client
 from src.launching import launcher
 from src.launching.flags import build_resume_flags
 from src.launching.launcher import spawn_claude_session
+from src.safe_files.safe_redact import redact
 from src.subprocess_flags import NO_WINDOW
 from src.supervisor import sessions as session_parts
 from src.webapp_config import WebappConfig
@@ -181,7 +182,7 @@ async def restart_lane(sid: str, request: Request) -> Dict[str, Any]:
                      sid[:8], exc)
         raise HTTPException(
             status_code=502,
-            detail=f"The old session was stopped, but the new one failed to start: {exc}",
+            detail=f"The old session was stopped, but the new one failed to start: {redact(exc)}",
         )
     if title:
         try:

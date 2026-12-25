@@ -25,7 +25,11 @@ from src.jobs.run.webhook import (
     resolve_secret,
     verify_webhook,
 )
+from src.safe_files.safe_body import limited_body
 from src.webhook_replay import REPLAYED, STORE_FULL
+
+#: The largest delivery the webhook providers send.
+MAX_WEBHOOK_BYTES = 25 * 1024 * 1024
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -53,7 +57,7 @@ async def run_job_webhook(job_id: str, request: Request) -> Response:
             status_code=404, detail="unknown job or no webhook configured"
         )
 
-    body = await request.body()
+    body = await limited_body(request, MAX_WEBHOOK_BYTES)
     try:
         secret = resolve_secret(job.webhook.secret, request.app.state.webapp_config)
     except ValueError:

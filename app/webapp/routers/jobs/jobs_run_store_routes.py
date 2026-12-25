@@ -83,6 +83,7 @@ def _stream_gate(websocket: WebSocket) -> Optional[Tuple[int, str]]:
 @router.websocket("/api/jobs/{job_id}/runs/{run_id}/stream")
 async def stream_job_run(websocket: WebSocket, job_id: str, run_id: str) -> None:
     """Send one output snapshot, incremental chunks, then final status."""
+    # security-exempt: _stream_gate below refuses another site's page before the first send
     await websocket.accept()
     refusal = _stream_gate(websocket)
     if refusal is not None:

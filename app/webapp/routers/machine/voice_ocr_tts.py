@@ -24,7 +24,15 @@ from src.clients import llm as llm_client
 from src.clients import photo_ocr as photo_ocr_client
 from src.clients import tts as tts_client
 from src.clients import voice as voice_client
+from src.safe_files.safe_body import limited_body, limited_upload
+from src.safe_files.safe_redact import redact
 from src.webapp_config import WebappConfig
+
+#: The largest photo or screenshot of a document.
+MAX_SHOT_BYTES = 32 * 1024 * 1024
+
+#: The largest recording a page sends: hours of compressed speech.
+MAX_AUDIO_BYTES = 200 * 1024 * 1024
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -61,7 +69,7 @@ async def transcribe_create(request: Request) -> Dict[str, Any]:
 async def transcribe_chunk(vid: str, request: Request) -> Dict[str, Any]:
     """Forward one raw audio chunk to a streamed session."""
     base = _voice_base(request)
-    content = await request.body()
+    content = await limited_body(request, MAX_AUDIO_BYTES)
     if not content:
         return {"session_id": vid, "raw_bytes": 0}
     content_type = request.headers.get("content-type") or "audio/webm"
@@ -147,7 +155,7 @@ async def transcribe_single_shot(
     """
     base = _voice_base(request)
     language = (request.query_params.get("language") or "").strip() or None
-    content = await file.read()
+    content = await limited_upload(file, MAX_AUDIO_BYTES)
     if not content:
         raise HTTPException(status_code=400, detail="empty recording")
     try:
@@ -202,7 +210,7 @@ async def ocr_screenshot(
     prompt_id = (request.query_params.get("prompt_id") or "").strip() or None
     blobs = []
     for upload in files:
-        content = await upload.read()
+        content = await limited_upload(upload, MAX_SHOT_BYTES)
         if content:
             blobs.append(
                 (
@@ -303,7 +311,7 @@ async def tts_speak(request: Request) -> StreamingResponse:
         upstream = await stream_cm.__aenter__()
     except httpx.HTTPError as exc:
         await client.aclose()
-        raise HTTPException(status_code=502, detail=f"tts upstream error: {exc}")
+        raise HTTPException(status_code=502, detail=f"tts upstream error: {redact(exc)}")
     if upstream.status_code >= 400:
         await upstream.aread()
         await stream_cm.__aexit__(None, None, None)

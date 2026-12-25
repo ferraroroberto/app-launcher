@@ -79,6 +79,7 @@ import {
 import { allJobs, answeringRefs, jobList, newAnswerKey, rememberJobs, shownJobs } from './answer-jobs.js';
 import { canRemove, removeQuestion } from './questions/question-dismiss.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
+import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 
 const PICKS_LABEL = { clear: 'Clear all', recommend: 'Pick all recommended' };
 // Question and answer are joined by an arrow in the message the chief
@@ -441,7 +442,7 @@ function answerHead(item, index) {
   if (item.ref) {
     if (item.ref_url) {
       const a = el('a', 'chief-answer-ref', item.ref);
-      a.href = item.ref_url;
+      a.href = safeUrl(item.ref_url);
       a.target = '_blank';
       a.rel = 'noopener';
       head.appendChild(a);

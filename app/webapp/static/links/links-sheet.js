@@ -25,6 +25,7 @@ import { hasTranscriptReader } from '../chat/session-transcript.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { cutoffLabel, timeLabel } from './link-time.js';
 import { mergeLinks } from './links-merge.js';
+import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 
 // Why the server could not read, in the words the sheet shows.
 const REASON = {
@@ -60,7 +61,7 @@ function linkRow(item, key) {
 
   const open = document.createElement('a');
   open.className = 'link-open';
-  open.href = item.url;
+  open.href = safeUrl(item.url);
   open.target = '_blank';
   open.rel = 'noopener noreferrer';
   const title = document.createElement('span');

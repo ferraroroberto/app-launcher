@@ -21,6 +21,7 @@ from fastapi import APIRouter, HTTPException, Request
 from app.webapp.route_pools import OUTBOUND, run_on
 from app.webapp.routers._helpers import maybe_json
 from src.chief.planning import plan_dismiss
+from src.safe_files.safe_redact import redact
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -49,7 +50,7 @@ async def post_question_dismiss(qid: str, request: Request) -> Dict[str, Any]:
             OUTBOUND, plan_dismiss.dismiss, cfg.fleet_config_dir, cfg.chief_plan_file, question_id, stamp,
         )
     except plan_dismiss.DismissUnavailable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise HTTPException(status_code=503, detail=redact(exc)) from exc
     if result.outcome == plan_dismiss.STALE:
         raise HTTPException(
             status_code=409,

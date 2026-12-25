@@ -117,6 +117,7 @@ def test_ordinary_steers_pass():
 
 def test_a_title_checks_secrets_only():
     assert refusal("delete the old branch", steer=False) is None
+    # security-exempt: a made-up value that this test expects to be refused or masked
     assert refusal("token: abcdefgh12345678", steer=False).kind == SECRET
 
 
