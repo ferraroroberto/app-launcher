@@ -45,6 +45,7 @@ import {
 import { focusJobs, jobsInFocus, setJobsFocus } from './jobs-focus.js';
 import { renderRunRow } from './run-row.js';
 import { revealInCard } from '../widgets/dom-utils.js';
+import { placeRows, rowFrom } from '../widgets/keep-rows.js';
 import { formatBytes } from '../shared/format.js';
 import { RunStatus, isActive } from './run-status.js';
 import { renderRunSentFiles } from './run-sent-files.js';
@@ -77,12 +78,14 @@ function syncJobsEmpty() {
 // The job row's callbacks, shared by the full list and a search's name hits.
 // Each is called through, never bound at load: jobs-dialog.js imports this
 // module too, and a cycle must not hand a row an unset binding.
+// A kept row outlives the poll that built it, so an action takes the latest
+// answer's object: runJobNow writes `running` on the one it is given.
 const rowHandlers = {
   onOpen: function (job) { openJobSheet(job.id); },
-  onRun: function (job, options) { runJobNow(job, options); },
-  onPause: function (job) { togglePause(job); },
-  onEdit: function (job) { openJobDialog(job); },
-  onRemove: function (job) { removeJob(job); },
+  onRun: function (job, options) { runJobNow(findJob(job.id) || job, options); },
+  onPause: function (job) { togglePause(findJob(job.id) || job); },
+  onEdit: function (job) { openJobDialog(findJob(job.id) || job); },
+  onRemove: function (job) { removeJob(findJob(job.id) || job); },
 };
 
 function appendRow(host, job) {
@@ -90,12 +93,12 @@ function appendRow(host, job) {
   // The row whose job is in the docked detail pane keeps the accent-soft
   // tint (design.md master-detail).
   if (state.sheetJob === job.id) li.setAttribute('aria-current', 'true');
-  host.appendChild(li);
+  host.appendChild(rowFrom(li, job));
 }
 
 export function renderJobs() {
   // The header fit reads layout. It runs while the list still holds its rows
-  // and the new rows are built off-DOM, then swapped in by one replaceChildren:
+  // and the new rows are built off-DOM, then placed with no layout read between:
   // an emptied list at a layout read collapses the page and the browser clamps
   // the scroll offset to the top for good.
   renderHomeHead();
@@ -118,7 +121,7 @@ export function renderJobs() {
   } else {
     focusJobs(sortedJobs()).forEach(function (job) { appendRow(rows, job); });
   }
-  host.replaceChildren(rows);
+  placeRows(host, Array.from(rows.children));
   // An open ⋯ menu whose row is gone drops its state (row-menu contract).
   endJobRowRender();
 }

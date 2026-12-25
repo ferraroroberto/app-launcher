@@ -91,6 +91,7 @@ import { openPlaybookStart, playbookCount, pollPlaybooks, wirePlaybooks } from '
 import { pollJournal, wireJournal } from './chief-journal.js';
 import { renderDigest, wireDigest } from './morning-digest.js';
 import { countShown } from './parts/shown-events.js';
+import { placeRows, rowFrom } from '../widgets/keep-rows.js';
 import { syncFoldAll, wireFoldAll } from './fold-all.js';
 import { pollWorktrees } from './worktrees-card.js';
 import { singleFlight } from '../_vendored/data/poll/poll.js';
@@ -538,7 +539,17 @@ export function renderDoneCard(card, stampRef) {
     'Open issue #' + card.number + ' on GitHub', openUrl(card.url), doneActions(card)).li, card);
 }
 
+// A card's row, stamped with what its handlers read so placeRows() can keep an
+// unchanged one. `age_seconds` ticks on every poll and no handler reads it: it
+// reaches a row only as drawn text. The issue menu also reads two facts from
+// outside the card.
 function renderCard(colKey, card, openItem) {
+  const outside = colKey === 'backlog' ? [repoInProjects(card.repo), !!playbookCount()] : null;
+  return rowFrom(buildCard(colKey, card, openItem),
+    [Object.assign({}, card, { age_seconds: undefined }), outside]);
+}
+
+function buildCard(colKey, card, openItem) {
   if (card.kind === 'issue' && colKey === 'backlog') return renderIssueCard(card);
   if (colKey === 'done') return renderDoneCard(card);
   if (card.kind === 'pr') return renderPrCard(card);
@@ -546,21 +557,6 @@ function renderCard(colKey, card, openItem) {
   if (card.kind === 'ci') return renderCiCard(card, dismissCi);
   if (card.kind === 'part') return renderPartCard(card);
   return renderSessionCard(card, openItem);
-}
-
-// Set a list's children to `nodes` without ever detaching a node that is
-// already in place — moving a focused <textarea> blurs it, which on a phone
-// drops the keyboard mid-reply. Only the kept drawer <li> can already
-// be a child; everything else is freshly built.
-function placeChildren(list, nodes) {
-  Array.from(list.children).forEach(function (child) {
-    if (nodes.indexOf(child) === -1) child.remove();
-  });
-  let ref = list.firstChild;
-  nodes.forEach(function (node) {
-    if (node === ref) ref = ref.nextSibling;
-    else list.insertBefore(node, ref);
-  });
 }
 
 // ---------------------------------------------------------------- render
@@ -721,7 +717,7 @@ function renderFinishedGroup(cards, openItem) {
   if (!list) return;
   group.hidden = cards.length === 0;
   group.querySelector('.board-finished-count').textContent = String(cards.length);
-  placeChildren(list, cards.map(function (card) { return renderSessionCard(card, openItem); }));
+  placeRows(list, cards.map(function (card) { return renderCard('claude_turn', card, openItem); }));
 }
 
 // One lane: its section's count and flags, its rows, its empty state.
@@ -765,9 +761,8 @@ function renderLane(col, allCards, openItem, body, ghLoaded, liveRead, extra) {
   const empty = els.boardColumns.querySelector('.board-empty[data-col="' + col.key + '"]');
   if (!list) return;
   if (col.key === 'claude_turn') renderFinishedGroup(finished, openItem);
-  placeChildren(list, grouped ? bucketNodes(cards, body, renderIssueCard) : cards.map(function (card) {
-    return renderCard(col.key, card, openItem);
-  }));
+  const row = function (card) { return renderCard(col.key, card, openItem); };
+  placeRows(list, grouped ? bucketNodes(cards, body, row) : cards.map(row));
   if (!empty) return;
   // The canonical empty-state block: a muted glyph over the one-line
   // reason, instead of a bare sentence in a dashed box. `empty` stays the

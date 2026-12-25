@@ -4,9 +4,9 @@
  * owns the row's DOM: the shared action-row
  * anatomy, a job avatar with the alive badge while it runs, the name, one
  * meta line ("in 5m · Every 15 min"), chips for exceptions only, the
- * seven-dot history as the trailing value and one kebab. The poll rebuilds
- * the rows, so every handler sees the job the row was drawn from, never a
- * copy from an earlier poll.
+ * seven-dot history as the trailing value and one kebab. A poll keeps a row
+ * only while its job reads the same (widgets/keep-rows.js), so a handler's job
+ * never differs from the latest one.
  */
 
 import { fmtAgo } from '../sessions/sessions.js';
