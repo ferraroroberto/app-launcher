@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from pathlib import Path
+from pathlib import PurePosixPath, PureWindowsPath
+
+import pytest
 
 from src.package_sync import failure
 
-ROOT = Path("C:/Users/sample/app")
+ROOT = PureWindowsPath("C:/Users/sample/app")
 
 OUTPUT = """
 >> docs ratchet
@@ -34,8 +36,10 @@ FAILED tests/test_app.py::test_it - AssertionError: password=hunter2
 """
 
 
-def test_only_the_summary_lines_of_failing_stages_are_kept():
-    assert failure.failing_checks(OUTPUT, ROOT) == [
+# Each flavour spells the root with its own separator; the output's separators must not depend on the host's.
+@pytest.mark.parametrize("flavour", [PureWindowsPath, PurePosixPath])
+def test_only_the_summary_lines_of_failing_stages_are_kept(flavour):
+    assert failure.failing_checks(OUTPUT, flavour(ROOT.as_posix())) == [
         "conventions ratchet: 2 hit(s) beyond the baseline, in 1 file(s):",
         "src/app.py: [no-window] 2 hit(s), baseline 0",
         "src/app.py:12 [no-window]",
