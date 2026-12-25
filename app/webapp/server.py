@@ -124,6 +124,7 @@ from src.monitoring import stall_watch
 from src.ports import listeners as port_listeners
 from src.request_timing import RequestTimingMiddleware, default_executor
 from src.runtime_data import runtime_db_path
+from src.snapshots import read_snapshot
 from src.static_bundles.js_bundle import BUNDLE_DIR, ENTRY, BundleError, build_js_bundle
 from src.static_versioning import (
     compute_asset_hashes,
@@ -686,6 +687,9 @@ async def _lifespan(app: FastAPI):
     tasks.append(asyncio.create_task(loop_lag.tick_forever(
         lambda: getattr(getattr(app.state, "webapp_config", None), "terminal_timing_log", False)
     )))
+    # Fills the slow reads that requests answer from memory (the Antigravity
+    # model list), without holding up the start.
+    tasks.append(asyncio.create_task(read_snapshot.run_all()))
     cfg = getattr(app.state, "webapp_config", None)
     canonical, role_reason = instance_role.canonical_instance()
     if cfg is not None and canonical:

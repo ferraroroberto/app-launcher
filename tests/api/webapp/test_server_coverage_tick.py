@@ -188,6 +188,8 @@ class TestLifespanGate:
                 # The Board answers a restart left waiting: run once, canonical only.
                 self.doorbell_ticks.append(task)
                 self.canonical_modules.append(module)
+            elif coro.__qualname__ == "run_all" and module == "src.snapshots.read_snapshot":
+                pass  # the slow reads' startup fill: every instance
             elif coro.__qualname__ == "fetch_tick_forever":
                 self.fetch_ticks.append(task)
             else:

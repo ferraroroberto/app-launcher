@@ -18,6 +18,11 @@ only :data:`OFFERED_FAMILIES` are offered (:func:`antigravity_specs`). The cache
 keeps the whole read, so :func:`model_label` still names a model a saved preset or
 a running session picked before it was hidden.
 
+The webapp's page reads never wait for the CLI: they answer from the last read
+and refresh behind the reply (:func:`read_now`, driven by the config router's
+snapshot). A launch or a preset save, which acts on the list, still reads it
+through :func:`antigravity_specs`.
+
 A read that fails is reported as such (:func:`last_error`), never as an empty
 catalog that looks like "agy has no models".
 """
@@ -48,13 +53,13 @@ OFFERED_FAMILIES: Tuple[str, ...] = ("gemini-4-neon", "gemini-pro-orchestrator-n
 # Long enough that the Settings and Coding pickers, which both read the catalog
 # on every config load, share one subprocess; short enough that a model the
 # account gains shows up without a restart.
-_TTL_SECONDS = 600.0
+TTL_SECONDS = 600.0
 # ``agy models`` fetches over the network (it prints "Fetching available models").
 _READ_TIMEOUT_SECONDS = 20.0
 
 # After a failed read the next one waits this long: every config load asks, and a
 # missing or hung agy would otherwise cost each of them a full timeout.
-_RETRY_SECONDS = 60.0
+RETRY_SECONDS = 60.0
 
 _lock = threading.Lock()
 _cache: Optional[Tuple[float, Dict[str, Dict[str, Any]]]] = None
@@ -131,6 +136,31 @@ def antigravity_specs(*, refresh: bool = True) -> Dict[str, Dict[str, Any]]:
     return _offered(full) if full else {}
 
 
+def read_now() -> Dict[str, Dict[str, Any]]:
+    """Read the catalog now, however fresh the last one is, and return what the
+    pickers offer. Blocking; raises :class:`RuntimeError` when the read fails,
+    which keeps the previous catalog."""
+    with _lock:
+        return _offered(_load(time.monotonic()))
+
+
+def _load(now: float) -> Dict[str, Dict[str, Any]]:
+    """One ``agy models`` read, recorded; the caller holds ``_lock``."""
+    global _cache, _last_error, _retry_at
+    try:
+        families = _read()
+    except RuntimeError as exc:
+        if str(exc) != _last_error:
+            logger.warning("⚠️ Antigravity model catalog not read: %s", exc)
+        _last_error = str(exc)
+        _retry_at = now + RETRY_SECONDS
+        raise
+    _last_error = ""
+    _cache = (now, families)
+    logger.info("ℹ️ Antigravity model catalog read: %d model families", len(families))
+    return families
+
+
 def _read_cached(*, refresh: bool) -> Dict[str, Dict[str, Any]]:
     """The cached full catalog (every family agy lists); ``{}`` while never read.
 
@@ -140,7 +170,6 @@ def _read_cached(*, refresh: bool) -> Dict[str, Dict[str, Any]]:
     past its age is still served there, only a refresh replaces it. A failed
     read keeps the previous catalog and records :func:`last_error`.
     """
-    global _cache, _last_error, _retry_at
     if not refresh:
         # No lock: a refresh holds it across the subprocess, and the event loop
         # reads this path.
@@ -148,22 +177,14 @@ def _read_cached(*, refresh: bool) -> Dict[str, Dict[str, Any]]:
         return cached[1] if cached else {}
     with _lock:
         now = time.monotonic()
-        if _cache and now - _cache[0] < _TTL_SECONDS:
+        if _cache and now - _cache[0] < TTL_SECONDS:
             return _cache[1]
         if now < _retry_at:
             return _cache[1] if _cache else {}
         try:
-            families = _read()
-        except RuntimeError as exc:
-            if str(exc) != _last_error:
-                logger.warning("⚠️ Antigravity model catalog not read: %s", exc)
-            _last_error = str(exc)
-            _retry_at = now + _RETRY_SECONDS
+            return _load(now)
+        except RuntimeError:
             return _cache[1] if _cache else {}
-        _last_error = ""
-        _cache = (now, families)
-        logger.info("ℹ️ Antigravity model catalog read: %d model families", len(families))
-        return families
 
 
 def never_read() -> bool:

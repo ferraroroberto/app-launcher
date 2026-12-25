@@ -3,6 +3,8 @@ and the Chat send folders."""
 
 from __future__ import annotations
 
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -129,12 +131,55 @@ class TestGetConfig:
         from app.webapp.routers.settings import config as config_router
 
         monkeypatch.setattr(config_router, "is_installed", lambda _: True)
+        client.portal.call(config_router.ANTIGRAVITY_MODELS.warm)  # the lifespan's fill
         rows = client.get("/api/config").json()["model_catalog"]["antigravity"]
         neon = next(row for row in rows if row["value"] == "gemini-4-neon")
         assert neon["label"] == "Gemini 4 Neon"
         assert neon["efforts"] == ["low", "high", "xhigh"]
         monkeypatch.setattr(config_router, "is_installed", lambda _: False)
         assert client.get("/api/config").json()["model_catalog"]["antigravity"] == []
+
+    def test_an_expired_model_list_is_served_at_once_and_read_once_behind(
+        self, webapp_client, monkeypatch
+    ):
+        """`agy models` goes to the network: the route answers with the last list
+        however old, and any number of requests share one read behind it."""
+        client, _, _ = webapp_client
+        from app.webapp.routers.settings import config as config_router
+        from src.launching import agy_models
+
+        def get():
+            body = client.get("/api/config").json()
+            rows = body["model_catalog"]["antigravity"]
+            return [row["value"] for row in rows if row["available"]], body["antigravity_models_reading"]
+
+        monkeypatch.setattr(config_router, "is_installed", lambda _: True)
+        release, reads = threading.Event(), []
+
+        def slow_read():
+            reads.append(1)
+            release.wait(10)
+            return agy_models.parse_models("gemini-4-neon-high\tGemini 4 Neon (High)\n")
+
+        snapshot = config_router.ANTIGRAVITY_MODELS
+        client.portal.call(snapshot.warm)
+        monkeypatch.setattr(agy_models, "_read", slow_read)
+        monkeypatch.setattr(snapshot, "max_age_s", 0.0)  # expired
+        monkeypatch.setattr(snapshot, "tick_s", 0.0)
+        monkeypatch.setattr(snapshot, "stale_after_s", 0.0)
+        try:
+            for _ in range(2):  # both answered while the one read is still blocked
+                values, reading = get()
+                assert values == ["gemini-4-neon", "gemini-pro-orchestrator-neon"]
+                assert reading["state"] == "stale"
+            assert not release.is_set() and len(reads) == 1
+        finally:
+            release.set()
+        monkeypatch.setattr(snapshot, "max_age_s", 600.0)
+        deadline = time.monotonic() + 5
+        while get()[0] != ["gemini-4-neon"]:
+            assert time.monotonic() < deadline, "the refreshed list never arrived"
+        assert len(reads) == 1
 
     def test_codex_block_shape(self, webapp_client):
         client, _, _ = webapp_client
