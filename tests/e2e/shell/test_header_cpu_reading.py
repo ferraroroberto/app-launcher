@@ -1,7 +1,7 @@
 """Regression pin for #1522: the page header's CPU reading.
 
 Every tab's header carries a small CPU reading left of the theme toggle: a
-muted number at rest, attention after a sustained high, danger when pegged,
+muted number at rest, attention or danger when the server or the hub says so,
 "–" when the server could not read it (never "0%"). One tap opens a sheet
 with total CPU, memory and the busiest three processes. The poll is one per
 page, never per tab, and stops while the page is hidden.
@@ -263,15 +263,16 @@ def test_every_header_shows_the_reading_and_its_four_states(
     reading = page.locator("#paneBoard > .home-head .cpu-reading")
     muted = reading.evaluate("el => getComputedStyle(el).color")
 
-    # Attention: the server says the high has held for ~30 s.
+    # Attention: the server says the high has held for minutes.
     current["body"] = _reading("attention", 76.0)
     _poll(page)
     expect(reading).to_have_text("76%")
     expect(reading).to_have_attribute("data-level", "attention")
+    expect(reading).to_have_attribute("aria-label", re.compile(r"^CPU 76%, high for 2 minutes\."))
     attention = reading.evaluate("el => getComputedStyle(el).color")
     assert attention != muted, "attention must ring in its tone, not stay muted"
 
-    # Danger: pegged.
+    # Danger.
     current["body"] = _reading("danger", 97.0)
     _poll(page)
     expect(reading).to_have_text("97%")

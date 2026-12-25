@@ -5,8 +5,8 @@
 .head-exception[data-tone="attention"] { color: var(--attention-text); }
 .head-exception[data-tone="danger"] { color: var(--danger-text); }
 
-/* The header's CPU reading, left of the theme toggle on every tab:
-   a quiet muted number, colour only for an exception. A fixed 38px box so
+/* The header's CPU reading, left of the theme toggle on every tab: a muted
+   number whose colour is the computer's health (system-load.js). A fixed 38px box so
    "9%" to "100%" never moves the row; .hit-target's ::before takes it past
    the 44px floor, and the row's 12px gap keeps it off the toggle's. */
 .home-head .cpu-reading {
@@ -29,22 +29,6 @@
 .home-head .cpu-reading[data-level="danger"] { color: var(--danger-text); }
 .cpu-sheet-body .usage-sheet-value[data-tone="attention"] { color: var(--attention-text); }
 .cpu-sheet-body .usage-sheet-value[data-tone="danger"] { color: var(--danger-text); }
-/* The hub's PC health verdict on every header's CPU reading (system-load.js
-   sets data-pc-health to the tone for watch or act): a dot on the reading's
-   corner, so it costs the header line no width. */
-.home-head .cpu-reading { position: relative; }
-.home-head .cpu-reading[data-pc-health="attention"]::after,
-.home-head .cpu-reading[data-pc-health="danger"]::after {
-  content: '';
-  position: absolute;
-  top: 2px;
-  right: 1px;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--attention-text);
-}
-.home-head .cpu-reading[data-pc-health="danger"]::after { background: var(--danger-text); }
 /* The launcher's health light, left of the CPU reading: a mark whose shape says
    the state as well as its colour (health/launcher-light.js). It takes 3px
    from the header line, which has 6px to spare at 390px in its longest compact

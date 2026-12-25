@@ -1,5 +1,5 @@
 /* Settings > This PC > Local hub: the switch for the local LLM hub, which reads
- * the PC health dot and speaks Read aloud, and its address. An empty address
+ * the PC health colour on the CPU number and speaks Read aloud, and its address. An empty address
  * leaves it to this machine's own answer; the server says which one is in use
  * and where it came from. The server checks the shape and asks the hub's
  * /healthz before it saves, so a refused address comes back with its reason and
