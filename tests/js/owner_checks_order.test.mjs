@@ -7,7 +7,7 @@ import './_browser_stubs.mjs';
 
 const { els } = await import('../../app/webapp/static/state.js');
 els.boardDispatchRepo = { value: '' }; // no repo filter
-const { shownOwnerItems } = await import('../../app/webapp/static/board/owner-checks.js');
+const { shownOwnerItems } = await import('../../app/webapp/static/board/owner/owner-checks.js');
 
 const item = (number, since, mark) => ({ repo: 'demo', number, ref: 'demo#' + number, since, mark });
 const body = {

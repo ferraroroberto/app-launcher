@@ -18,7 +18,7 @@ import pytest
 from src.board.live import active_issue_claims
 from src.subprocess_flags import NO_WINDOW
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
+_REPO_ROOT = Path(__file__).resolve().parents[4]
 _TEST_SCRIPT = _REPO_ROOT / "tests" / "js" / "board" / "claim_state.test.mjs"
 
 

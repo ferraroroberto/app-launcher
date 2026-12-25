@@ -24,7 +24,7 @@ from src.board.cards.attention_state import (
 from src.jobs.run.outcome import OUTCOME_DEFERRED, OUTCOME_UNCONFIRMED
 from src.subprocess_flags import NO_WINDOW
 
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+_REPO_ROOT = Path(__file__).resolve().parents[4]
 _TEST_SCRIPT = _REPO_ROOT / "tests" / "js" / "board_attention_state.test.mjs"
 
 

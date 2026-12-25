@@ -11,7 +11,7 @@ import pytest
 
 from src.life_os import title as life_os_title
 from tests._pc_trust import treat_testclient_as_pc, treat_testclient_as_remote
-from tests.api._life_os_support import RESUMABLE_SID
+from tests.api.life_os._life_os_support import RESUMABLE_SID
 
 
 # ------------------------------------------------ delete a conversation (#1410)
@@ -456,7 +456,7 @@ class TestRenameConversation:
         from types import SimpleNamespace
 
         from app.webapp.routers.life_os import life_os_search
-        from tests.api._life_os_support import _completed
+        from tests.api.life_os._life_os_support import _completed
 
         archive = self.conversations / "archive"
         archive.mkdir()

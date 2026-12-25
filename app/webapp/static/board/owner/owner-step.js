@@ -9,11 +9,11 @@
  * PC's fleet root, and says when it could not.
  */
 
-import { el } from '../widgets/dom-utils.js';
-import { icon } from '../_vendored/shell/icons/icons.js';
-import { copyText } from '../apps/apps-listeners.js';
-import { state } from '../state.js';
-import { fillRoot } from './fill-root.js';
+import { el } from '../../widgets/dom-utils.js';
+import { icon } from '../../_vendored/shell/icons/icons.js';
+import { copyText } from '../../apps/apps-listeners.js';
+import { state } from '../../state.js';
+import { fillRoot } from '../fill-root.js';
 
 // fleet-config's `where` values (docs/owner-check.md "The exact step").
 const WHERE_LABEL = {

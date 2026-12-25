@@ -29,8 +29,8 @@ import { openChiefAnswers } from './board-answers.js';
 import { boardRepoFilter, clearBoardRepoFilter, matchesRepoFilter } from './board-dispatch.js';
 import { answeredKeys, itemKey } from './chief-keys.js';
 import { chevron, chiefRunState, openOwnerAnswersAt } from './chief-plan.js';
-import { waitingOwnerItems } from './owner-checks.js';
-import { ownerGroup, ownerSection } from './owner-needs.js';
+import { waitingOwnerItems } from './owner/owner-checks.js';
+import { ownerGroup, ownerSection } from './owner/owner-needs.js';
 
 const NAMED_REPOS = 2;
 

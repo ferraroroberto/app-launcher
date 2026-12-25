@@ -14,8 +14,8 @@ from src.life_os.bot_titles import (
     pending_bot_rows,
     split_system_rows,
 )
-from tests.api._life_os_support import RESUMABLE_SID
-from tests.api.test_life_os_delete_rename import _stub_title_cli
+from tests.api.life_os._life_os_support import RESUMABLE_SID
+from tests.api.life_os.test_life_os_delete_rename import _stub_title_cli
 
 
 class TestDecision:

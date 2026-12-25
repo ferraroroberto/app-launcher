@@ -11,7 +11,7 @@ import pytest
 from app.webapp.routers.life_os.life_os_conversations import _conversation_path
 from src.life_os.layout import LifeOsLayout
 from tests._pc_trust import treat_testclient_as_pc
-from tests.api._life_os_support import RESUMABLE_SID
+from tests.api.life_os._life_os_support import RESUMABLE_SID
 
 API = "/api/life-os"
 CONVOS = ".claude/skills/journal-daily/conversations"

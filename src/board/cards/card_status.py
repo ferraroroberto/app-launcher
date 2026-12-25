@@ -6,7 +6,7 @@ label, the doorbell's safe-to-type set, the plan-picker screen check) is
 derived from the properties declared here, so a status is added or regrouped
 in one place.
 ``app/webapp/static/widgets/glance.js`` keeps its own label table and chief set;
-``tests/unit/board/test_card_status_contract.py`` fails when either drifts
+``tests/unit/board/cards/test_card_status_contract.py`` fails when either drifts
 from this declaration.
 
 The hook writer stamps a smaller raw vocabulary (:data:`HOOK_STAMPS`). Its

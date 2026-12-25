@@ -75,7 +75,7 @@ import { itemKey, markSent } from './chief-keys.js';
 import {
   emptyOwnerDraft, groupLabel, ownerAnswerOf, ownerMessageLine, ownerNeedsChief, ownerSheetBlock,
   ownerSheetKey, shownOwnerItems,
-} from './owner-checks.js';
+} from './owner/owner-checks.js';
 import { allJobs, answeringRefs, jobList, newAnswerKey, rememberJobs, shownJobs } from './answer-jobs.js';
 import { canRemove, removeQuestion } from './questions/question-dismiss.js';
 import { icon } from '../_vendored/shell/icons/icons.js';

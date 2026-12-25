@@ -18,7 +18,7 @@ from src.board.cards import card_status
 from src.board.live import sessions
 from tests.unit.board._support import NOW
 
-_GLANCE = Path(__file__).resolve().parents[3] / "app" / "webapp" / "static" / "widgets" / "glance.js"
+_GLANCE = Path(__file__).resolve().parents[4] / "app" / "webapp" / "static" / "widgets" / "glance.js"
 
 
 def _glance() -> str:

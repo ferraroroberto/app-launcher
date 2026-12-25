@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(
     shutil.which("node") is None, reason="Node.js is required"
 )
 
-_REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
+_REPO_ROOT = Path(__file__).resolve().parents[4]
 _TEST_SCRIPT = _REPO_ROOT / "tests" / "js" / "card_stamp.test.mjs"
 
 

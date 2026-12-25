@@ -16,7 +16,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.life_os import relay_registry
-from tests.api._life_os_support import RESUMABLE_SID
+from tests.api.life_os._life_os_support import RESUMABLE_SID
 from tests.unit.life_os.test_life_os_relay import BOT, _conversation_session, relay  # noqa: F401
 from tests.unit.life_os.test_life_os_relay_stop import _reopen, _status, stop_host  # noqa: F401
 

@@ -2,7 +2,7 @@
 // only the three verdicts the server sends are a ClaimState, anything else
 // (no claim, a missing field, an unknown word) is null and never reads as
 // dead or unknown. Prints the declared values for the Python side to compare.
-// Invoked by tests/unit/board/test_claim_state.py.
+// Invoked by tests/unit/board/live/test_claim_state.py.
 
 import assert from 'node:assert/strict';
 
