@@ -372,15 +372,26 @@ class TestLidKeepAwake:
         monkeypatch.setattr(lid_mod, "_run_powercfg", run)
         return fake
 
-    def test_config_reports_the_live_state(self, webapp_client, powercfg):
+    def test_config_reports_the_machine_state_after_an_outside_change(
+        self, webapp_client, powercfg, monkeypatch
+    ):
         client, _, _ = webapp_client
+        from app.webapp.routers.settings import config as config_router
+
+        monkeypatch.setattr(config_router.LID_KEEP_AWAKE, "tick_s", 0.0)
+
+        def reaches(state):
+            deadline = time.monotonic() + 5
+            while client.get("/api/config").json()["lid_keep_awake"]["state"] != state:
+                assert time.monotonic() < deadline, f"never read {state}"
+
         assert client.get("/api/config").json()["lid_keep_awake"] == {"state": "off", "reason": None}
         powercfg["values"] = [0, 0]
-        assert client.get("/api/config").json()["lid_keep_awake"]["state"] == "on"
+        reaches("on")
         powercfg["lid"] = False
-        assert client.get("/api/config").json()["lid_keep_awake"]["state"] == "unsupported"
+        reaches("unsupported")
         powercfg["fail"] = True
-        assert client.get("/api/config").json()["lid_keep_awake"]["state"] == "unknown"
+        reaches("unknown")
 
     def test_turning_on_then_off_round_trips_the_values(self, webapp_client, powercfg):
         client, _, _ = webapp_client
@@ -388,6 +399,7 @@ class TestLidKeepAwake:
         assert resp.status_code == 200
         assert resp.json()["lid_keep_awake"]["state"] == "on"
         assert powercfg["values"] == [0, 0]
+        assert client.get("/api/config").json()["lid_keep_awake"]["state"] == "on"
         resp = client.post("/api/settings/lid-keep-awake", json={"enabled": False})
         assert resp.json()["lid_keep_awake"]["state"] == "off"
         assert powercfg["values"] == [1, 2]
@@ -398,6 +410,28 @@ class TestLidKeepAwake:
         resp = client.post("/api/settings/lid-keep-awake", json={"enabled": True})
         assert resp.status_code == 400
         assert resp.json()["detail"] == "Windows power settings refused the request."
+
+    def test_a_slow_powercfg_does_not_hold_the_config_read(
+        self, webapp_client, powercfg, monkeypatch
+    ):
+        client, _, _ = webapp_client
+        from app.webapp.routers.settings import config as config_router
+        import src.desktop.lid_keep_awake as lid_mod
+
+        assert client.get("/api/config").json()["lid_keep_awake"]["state"] == "off"
+        release, real_run = threading.Event(), lid_mod._run_powercfg
+
+        def slow_run(args):
+            release.wait(10)
+            return real_run(args)
+
+        monkeypatch.setattr(lid_mod, "_run_powercfg", slow_run)
+        monkeypatch.setattr(config_router.LID_KEEP_AWAKE, "tick_s", 0.0)
+        try:
+            assert client.get("/api/config").json()["lid_keep_awake"]["state"] == "off"
+            assert not release.is_set()
+        finally:
+            release.set()
 
     def test_a_pc_with_no_lid_is_a_400_not_a_silent_ok(self, webapp_client, powercfg):
         client, _, _ = webapp_client
