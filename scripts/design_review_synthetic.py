@@ -48,7 +48,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import tarfile
 import tempfile
 import threading
 import time
@@ -121,8 +120,7 @@ def export_head(dest: Path) -> Path:
     tar = dest.parent / "head.tar"
     if run_git(REPO_ROOT, ["archive", "--format=tar", "-o", str(tar), "HEAD"], timeout=120, warn_on_failure=True) is None:
         raise RuntimeError("git archive HEAD failed")
-    with tarfile.open(tar) as archive:
-        extract_archive(tar, dest)
+    extract_archive(tar, dest)
     tar.unlink()
     return dest
 

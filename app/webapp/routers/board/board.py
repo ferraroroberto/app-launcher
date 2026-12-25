@@ -464,9 +464,7 @@ async def post_chief_plan_prune(request: Request) -> Dict[str, Any]:
     """
     cfg: WebappConfig = request.app.state.webapp_config
     try:
-        pruned = await run_on(OUTBOUND,
-            plan_prune.prune_merged, cfg.fleet_config_dir, cfg.chief_plan_file
-        )
+        pruned = await run_on(OUTBOUND, plan_prune.prune_merged, cfg.fleet_config_dir, cfg.chief_plan_file)
     except plan_prune.PlanPruneUnavailable as exc:
         raise HTTPException(status_code=503, detail=redact(exc))
     except plan_prune.PlanPruneRefused as exc:
