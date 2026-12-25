@@ -1455,7 +1455,9 @@ surfaces:
       - on a phone, swipe a question left or right to Remove it, with no message to the chief; an Undo toast holds the removal for six seconds before it is written
       - Retry on a failed sent answer resends that answer alone
       - Dismiss removes a message to the chief that never showed up in the chief's chat
+      - Clear merged (N), shown while the plan holds merged rows, removes them all
     states:
+      - "while merged items are being cleared, a Clearing merged items toast, and the button busy and off until the count or the error replaces it"
       - a plan with nothing waiting folds to one line
       - on a PC with no fleet-config the card says the plan is unknown and that it needs fleet-config, never an empty plan
       - a message to the chief not confirmed turns done once the chief's chat shows it, else offers Dismiss after ten minutes
