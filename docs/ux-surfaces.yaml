@@ -410,7 +410,7 @@ surfaces:
       - Usage menu › Coding page
       - the address /?page=coding
     holds:
-      - Flow, Rhythm, Output and Issues views over one range (30 days, 90 days, 6 months, Custom) and one grouping (Day, Week, Month)
+      - Flow, Rhythm, Output and Issues views over one range (30 days, 90 days, 6 months, Custom) and one grouping (Day, Week, Month), every control filling its row; on a wide screen the Custom From and To days share the line of the range, grouping and Refresh
       - Flow, with issues filed, lanes started and PRs merged, the median time of each step, the queue order (oldest or newest first) and gate runs
       - Rhythm, with a weekday by hour grid for merged, started or filed, the busiest hour, quiet gaps, repos active at once and the share of the busiest repos, each over time
       - Output, with every figure of the History sheet
@@ -422,6 +422,7 @@ surfaces:
     states:
       - a full page that is no tab, so the nav stays with nothing selected
       - a source that could not be read is named on top of the page and its figures read unknown, never zero
+      - a grouping or range switch still reading after half a second raises a "Loading data…" toast with the seconds, until the figures are drawn
 
   - id: code.usage-sheet
     area: code

@@ -7,11 +7,13 @@
  * until they are done, never while the page is hidden or left.
  */
 
-import { AuthRequiredError, jsonApi, logPollFailure } from '../api.js';
+import { AuthRequiredError, jsonApi, logPollFailure, toast } from '../api.js';
 import { state } from '../state.js';
 import { setTab } from '../tabs.js';
 import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
 import { startPoll } from '../_vendored/data/poll/poll.js';
+import { hideToast } from '../_vendored/surfaces/toast/toast.js';
+import { createLoadToast } from '../shared/load-toast.js';
 import { el } from '../widgets/dom-utils.js';
 import { progressFigures } from '../progress/progress-figures.js';
 import {
@@ -30,6 +32,8 @@ const view = {
   seq: 0, outputSeq: 0, issueSeq: 0, shown: 0, follow: null,
 };
 let figures = null;
+const loadToast = createLoadToast({ show: toast, hide: function () { hideToast(); } });
+let switches = 0;
 
 function node(id) { return document.getElementById(id); }
 function range() { return rangeDays(view.range, view.custom, new Date()); }
@@ -102,6 +106,14 @@ function load(refresh) {
   if (view.name === 'output' || asked) reads.push(loadOutput(asked));
   if (view.name === 'issues') reads.push(loadIssues(false));
   return Promise.all(reads);
+}
+
+// A grouping or range the owner picked: the old figures stay up, so a slow
+// read says it is running until the new ones are drawn.
+function switchLoad() {
+  const seq = ++switches;
+  loadToast.begin(seq);
+  load().finally(function () { loadToast.drawn(seq); });
 }
 
 // ------------------------------------------------------------- refresh
@@ -228,7 +240,7 @@ function onClick(ev) {
     else view.range = set.range;
     press(button);
     syncCustom();
-    load();
+    switchLoad();
   } else if (set.kind) {
     view.kind = set.kind;
     press(button);
@@ -245,7 +257,7 @@ function onClick(ev) {
 
 function onCustomChange() {
   view.custom = { from: node('flowFrom').value, to: node('flowTo').value };
-  if (rangeDays('custom', view.custom, new Date()).valid) load();
+  if (rangeDays('custom', view.custom, new Date()).valid) switchLoad();
 }
 
 export function wireFlowPage() {
