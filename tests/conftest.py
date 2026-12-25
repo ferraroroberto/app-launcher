@@ -871,8 +871,7 @@ def webapp_client(_client_loop, tmp_path: Path, monkeypatch) -> Iterator[tuple]:
         "tmp_jobs_path": paths["jobs_cfg"],
         "tmp_jobs_runs_dir": paths["jobs_runs"],
     }
-    # Setting the portal, not entering the client, keeps the app's lifespan
-    # from running.
+    # Set, not entered: entering the client would run the app's lifespan.
     portal, loop_tasks = _client_loop
     client.portal = portal
     yield client, app, overrides
