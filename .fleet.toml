@@ -864,7 +864,11 @@ time_budget_s         = 1200
 # 2026-12-24: 696 -> 699, for tests/e2e/code/test_coding_flow_page.py, a new full page no existing test opens: one
 # Chromium node reaches it from the Usage menu, compares its Output with the History sheet and leaves it by a tab; one
 # Chromium and one WebKit node walk its four views in both themes for fit and for a source that could not be read.
-test_budget = 699
+# 2026-12-25 (#3410): 699 -> 703. The scroll position held across a poll, one
+# test for both polled lists and both layouts, and one for the chief drawer's
+# exchange box; each times the two projections (WebKit is the engine that
+# loses the running list's offset).
+test_budget = 703
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

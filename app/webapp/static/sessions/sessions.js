@@ -187,9 +187,13 @@ function stoppedChiefRow() {
   return li;
 }
 
+// Like every polled list here, the new rows are built off the page and
+// swapped in by one replaceChildren: the header fit reads layout, and a list
+// that is empty at a layout read collapses the page, so the browser clamps the
+// reader's scroll offset to the top.
 export function renderSessions() {
   const host = els.sessionsList;
-  host.innerHTML = '';
+  const rows = document.createDocumentFragment();
   // Telegram channel sessions leave the list for one summary line.
   const shown = state.sessions.filter(function (s) { return !isHiddenChannel(s); });
   els.sessionsEmpty.hidden = shown.length !== 0;
@@ -202,9 +206,10 @@ export function renderSessions() {
   const ordered = chief
     ? [chief].concat(shown.filter(function (s) { return s !== chief; }))
     : shown;
-  if (!chief) host.appendChild(stoppedChiefRow());
+  if (!chief) rows.appendChild(stoppedChiefRow());
 
-  ordered.forEach(function (s) { host.appendChild(sessionRow(s)); });
+  ordered.forEach(function (s) { rows.appendChild(sessionRow(s)); });
+  host.replaceChildren(rows);
   // The open menu's row is gone (session ended) — drop the stale state.
   sessionMenu.endRender();
 }

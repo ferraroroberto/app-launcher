@@ -260,7 +260,7 @@ export function wireFavoriteAgent() {
 // launch rows derive their label, their disabled state and their hint from
 // exactly one place.
 export function renderCodingList(host, items) {
-  host.innerHTML = '';
+  const rows = document.createDocumentFragment();
   // Favorites pinned to the top. `items` arrives alphabetical
   // from the scanner, so a stable partition keeps both groups A–Z. The
   // "Favorites" header toggle (state.codingFavFilter) narrows the list to
@@ -275,7 +275,7 @@ export function renderCodingList(host, items) {
     const note = document.createElement('li');
     note.className = 'coding-fav-empty muted small';
     note.innerHTML = 'No favorites yet — tap a project’s ' + icon('star') + ' to star it.';
-    host.appendChild(note);
+    host.replaceChildren(note);
     projectMenu.close();
     projectsFilter.apply();
     return;
@@ -323,8 +323,9 @@ export function renderCodingList(host, items) {
     row.kebab.dataset.agent = VSCODE_BUTTON_ID;
 
     projectMenu.attach(a.id, row.kebab, projectMenuItems(a, gs, agents, favoriteId, hidden)).dataset.surface = 'code.project-menu';
-    host.appendChild(row.li);
+    rows.appendChild(row.li);
   });
+  host.replaceChildren(rows);
   // An open menu whose row is gone drops its state; a reopened one keeps it.
   projectMenu.endRender();
   projectsFilter.apply();

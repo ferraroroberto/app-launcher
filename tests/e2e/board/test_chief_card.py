@@ -433,3 +433,33 @@ def test_board_keeps_polling_with_chief_drawer_open_and_reply_survives(
     expect(drawer).to_have_attribute("data-e2e-tag", "pre-poll")
     expect(reply).to_have_value("half-typed follow-up")
     expect(reply).to_be_focused()
+
+
+@pytest.mark.iphone
+def test_chief_exchange_poll_leaves_the_reader_where_they_are(
+    authed_page: Page, base_url: str
+) -> None:
+    """#3410: the open chief drawer re-reads its exchange on a poll: a reader
+    partway up a long reply stays there."""
+    reply = "\n\n".join("Fictional paragraph %02d." % i for i in range(60))
+    _fake_clock.install(authed_page)
+    _mock_board(authed_page, _board_payload(with_chief=True))
+    authed_page.route(
+        re.compile(r".*/api/board/sessions/s-chief/exchange.*"),
+        lambda route: route.fulfill(json={
+            "available": True, "source": "native", "reason": None,
+            "user": {"text": "status?", "timestamp": None},
+            "assistant": {"text": reply, "timestamp": None}}),
+    )
+    _open_board(authed_page, base_url)
+    authed_page.locator("li.board-item-chief button.board-card").click()
+    box = authed_page.locator(".board-drawer .board-exchange")
+    expect(box).to_contain_text("Fictional paragraph 59.")
+    box.evaluate("el => { el.scrollTop = 40; }")
+
+    for _ in range(2):
+        with authed_page.expect_response(lambda r: r.url.endswith("/s-chief/exchange")):
+            _fake_clock.jump_interval(authed_page, 5_000, "loadExchange")
+    authed_page.evaluate(
+        "() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))")
+    assert box.evaluate("el => Math.round(el.scrollTop)") == 40
