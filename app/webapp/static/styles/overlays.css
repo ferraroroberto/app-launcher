@@ -344,35 +344,25 @@
 .tr-edited-head > .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); color: var(--muted); }
 .tr-edited-title { flex: 1; min-width: 0; font-weight: 700; }
 .tr-edited-line,
-.tr-edited-more,
 .tr-edited-partial { border-top: 1px solid var(--line-muted); }
 .tr-edited-line { display: flex; align-items: stretch; }
 .tr-edited-line > .tr-edited-row { flex: 1; min-width: 0; width: auto; }
 .tr-edited-chev { flex: none; display: inline-flex; color: var(--muted); }
 .tr-edited-chev .icon { width: var(--icon-inline); height: var(--icon-inline); }
 .tr-edited-head:active,
-.tr-edited-row:active,
-.tr-edited-more:active { background: var(--neutral-soft); }
+.tr-edited-row:active { background: var(--neutral-soft); }
 @media (hover: hover) {
   .tr-edited-head:hover,
-  .tr-edited-row:hover,
-  .tr-edited-more:hover { background: var(--neutral-soft); }
+  .tr-edited-row:hover { background: var(--neutral-soft); }
 }
+/* The margin leaves room for the ghost button's 44px tap target. */
 .tr-edited-more {
   display: block;
-  width: 100%;
-  min-height: var(--hit-min);
-  padding: 0 14px;
-  border-right: 0;
-  border-bottom: 0;
-  border-left: 0;
-  background: none;
-  color: var(--accent-text);
-  font: inherit;
-  font-size: var(--font-body-sm);
-  font-weight: 600;
-  cursor: pointer;
+  width: calc(100% - 28px);
+  margin: 6px 14px;
 }
+/* 44px, not the vendored ::before's 42px (it is measured inside the border). */
+.tr-edited-more::before { inset: -5px 0; }
 /* A turn whose first steps sit on a page not loaded yet (decision 7). */
 .tr-edited-partial {
   display: flex;

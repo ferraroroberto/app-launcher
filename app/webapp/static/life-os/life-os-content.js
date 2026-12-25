@@ -13,6 +13,7 @@
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
 import { nameLabel } from '../shared/format.js';
+import { actionRow } from '../widgets/action-rows.js';
 import { renderMarkdown } from '../widgets/markdown.js';
 import { confirmDialog, promptDialog } from '../widgets/confirm-dialog.js';
 import { refreshAfterLogChange, wireSheet } from './life-os.js';
@@ -159,20 +160,19 @@ function folderRow(key, folder, rows, open) {
 }
 
 function fileRow(f, label, nested) {
-  const li = document.createElement('li');
-  li.className = nested ? 'lifeos-file-row lifeos-file-nested' : 'lifeos-file-row';
-  const btn = document.createElement('button');
-  btn.dataset.track = 'life-os.file-open';
-  btn.type = 'button';
-  btn.className = 'lifeos-file-btn';
-  btn.textContent = label;
-  btn.title = f.path;
-  btn.addEventListener('click', function () { loadFile(f); });
-  li.appendChild(btn);
+  const row = actionRow({
+    className: nested ? 'lifeos-file-row lifeos-file-nested' : 'lifeos-file-row',
+    title: label,
+    userTitle: true,
+    label: label,
+    onMain: function () { loadFile(f); },
+  });
+  row.main.dataset.track = 'life-os.file-open';
+  row.title.title = f.path;
   // No delete control in the list — the list is navigation only. A
   // disposable conversation log's Rename and Delete sit under its text
   // in the document sheet (see loadFile below).
-  return li;
+  return row.li;
 }
 
 async function deleteFile(f) {

@@ -536,7 +536,7 @@ def _rename_through_the_dialog(page: Page) -> None:
     garden = _row(page, "garden-notes")
     garden.locator(".action-row-kebab").click()
     open_row_menu(page).locator("[data-item=lifeos-browse-btn]").click()
-    page.locator(".lifeos-file-btn").first.click()
+    page.locator(".lifeos-file-row .action-row-main").first.click()
     dialog = page.locator("#confirmDialog")
 
     page.locator("#lifeOsDocRename").click()

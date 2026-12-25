@@ -325,11 +325,11 @@ def test_life_os_browser_sheet_opens_a_file_over_the_list(
     doc = authed_page.locator("#lifeOsDoc")
     expect(browser).to_be_visible()
     expect(authed_page.locator("#lifeOsBrowserTitle")).to_have_text("journal-daily")
-    expect(authed_page.locator(".lifeos-file-btn").first).to_be_visible(timeout=5_000)
+    expect(authed_page.locator(".lifeos-file-row .action-row-main").first).to_be_visible(timeout=5_000)
     expect(doc).to_be_hidden()
     surface(authed_page, "lifeos.browser")
 
-    authed_page.locator(".lifeos-file-btn").first.click()
+    authed_page.locator(".lifeos-file-row .action-row-main").first.click()
     expect(doc).to_be_visible()
     expect(authed_page.locator("#lifeOsFileContent")).to_contain_text("body text")
     expect(authed_page.locator("#lifeOsDocTitle")).to_have_text("SKILL.md")
@@ -399,19 +399,19 @@ def test_life_os_delete_conversation_log_from_the_document_sheet(
     _skill_menu_item(authed_page, "journal-daily", "[data-item=lifeos-browse-btn]").click()
 
     # No delete control anywhere in the list.
-    expect(authed_page.locator(".lifeos-file-btn").first).to_be_visible(
+    expect(authed_page.locator(".lifeos-file-row .action-row-main").first).to_be_visible(
         timeout=5_000
     )
-    expect(authed_page.locator("#lifeOsFileList button:not(.lifeos-file-btn)")).to_have_count(0)
+    expect(authed_page.locator("#lifeOsFileList button:not(.action-row-main)")).to_have_count(0)
 
     # Open the memory file → Delete log stays hidden (not a conversation log).
-    authed_page.locator(".lifeos-file-btn:has-text('observations.md')").click()
+    authed_page.locator(".lifeos-file-row .action-row-main:has-text('observations.md')").click()
     expect(authed_page.locator("#lifeOsDoc")).to_be_visible()
     expect(authed_page.locator("#lifeOsDocDelete")).to_be_hidden()
     authed_page.locator("#lifeOsDocClose").click()
 
     # Open the conversation log → Delete log shows under its text.
-    authed_page.locator(".lifeos-file-btn:has-text('trial.md')").click()
+    authed_page.locator(".lifeos-file-row .action-row-main:has-text('trial.md')").click()
     expect(authed_page.locator("#lifeOsFileContent")).to_contain_text("log body")
     expect(authed_page.locator("#lifeOsDocDelete")).to_be_visible()
 
@@ -426,7 +426,7 @@ def test_life_os_delete_conversation_log_from_the_document_sheet(
     expect(authed_page.locator("#lifeOsDoc")).to_be_hidden()
     expect(authed_page.locator("#lifeOsBrowser")).to_be_visible()
     expect(
-        authed_page.locator(".lifeos-file-btn:has-text('trial.md')")
+        authed_page.locator(".lifeos-file-row .action-row-main:has-text('trial.md')")
     ).to_have_count(0)
 
 
@@ -458,9 +458,9 @@ def test_life_os_browser_folds_sub_folders_below_the_top_level_files(
     folder = authed_page.locator(".lifeos-folder-btn:has-text('_history')")
     expect(folder).to_contain_text("_history · 2 files")
     expect(folder).to_have_attribute("aria-expanded", "false")
-    expect(authed_page.locator(".lifeos-file-btn:has-text('a.md')")).to_be_hidden()
+    expect(authed_page.locator(".lifeos-file-row .action-row-main:has-text('a.md')")).to_be_hidden()
 
     folder.click()
     expect(folder).to_have_attribute("aria-expanded", "true")
-    expect(authed_page.locator(".lifeos-file-btn:has-text('a.md')")).to_be_visible()
-    expect(authed_page.locator(".lifeos-file-btn:has-text('c.md')")).to_be_hidden()
+    expect(authed_page.locator(".lifeos-file-row .action-row-main:has-text('a.md')")).to_be_visible()
+    expect(authed_page.locator(".lifeos-file-row .action-row-main:has-text('c.md')")).to_be_hidden()

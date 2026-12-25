@@ -184,7 +184,7 @@ def test_life_os_document_and_chat_render_a_markdown_table(
     # Read lives in the row's ⋯ menu since #1128.
     tile.locator(".action-row-kebab").click()
     open_row_menu(authed_page).locator("[data-item=lifeos-browse-btn]").click()
-    authed_page.locator(".lifeos-file-btn").first.click()
+    authed_page.locator(".lifeos-file-row .action-row-main").first.click()
     expect(authed_page.locator("#lifeOsFileContent")).to_be_visible()
     _assert_table(authed_page, "#lifeOsFileContent")
     # The reader and the file list under it are modal: close both.

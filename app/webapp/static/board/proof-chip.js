@@ -42,13 +42,13 @@ export async function openProof(card, btn) {
   }
 }
 
-function actionButton(label, aria, tone, extraClass, onClick, opts) {
+function actionButton(label, aria, extraClass, onClick, opts) {
   const btn = document.createElement('button');
   btn.dataset.track = opts.track;
   btn.type = 'button';
-  btn.className = 'board-done-action';
+  btn.className = 'button-surface board-done-action ' + extraClass;
   btn.setAttribute('aria-label', aria);
-  btn.append(chip(label, tone, extraClass));
+  btn.textContent = label;
   btn.addEventListener('click', function () { onClick(btn); });
   return btn;
 }
@@ -57,23 +57,23 @@ function openGithub(url) {
   return function () { window.open(url, '_blank', 'noopener'); };
 }
 
-// The row's trailing actions, each a chip inside a 44px tap target: PR (once a
+// The row's trailing actions, each a surface button: PR (once a
 // merged PR is known to have closed it) and Proof (once a report is stored).
 // The issue is the row's own tap. Null when the row has nothing to offer.
 export function doneActions(card) {
   const buttons = [];
   if (card.pr_url) {
     buttons.push(actionButton('Pull request', 'Open PR #' + card.pr + ' on GitHub',
-      'neutral', 'board-done-pr', openGithub(card.pr_url), { track: 'board.done-pr' }));
+      'board-done-pr', openGithub(card.pr_url), { track: 'board.done-pr' }));
   }
   if (card.proof === 'available') {
     buttons.push(actionButton('Proof', 'Open the proof report for ' + card.repo + ' PR #' + card.proof_pr,
-      'accent', 'board-proof-chip', function (btn) { openProof(card, btn); },
+      'board-proof-chip', function (btn) { openProof(card, btn); },
       { track: 'board.done-proof' }));
   }
   if (canSaveAsPlaybook(card)) {
     buttons.push(actionButton('Playbook', 'Save the brief of ' + card.repo + ' #' + card.number + ' as a playbook',
-      'neutral', 'board-playbook-chip', function (btn) { saveAsPlaybook(card, btn); },
+      'board-playbook-chip', function (btn) { saveAsPlaybook(card, btn); },
       { track: 'board.done-playbook' }));
   }
   if (!buttons.length) return null;

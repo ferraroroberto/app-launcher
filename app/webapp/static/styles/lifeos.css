@@ -191,6 +191,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  line-height: 1.3;   /* the clipping box above must hold the descenders */
 }
 /* The conversation sheet's meta, summary and the reason Resume can't run are
    secondary lines (body-sm, muted, the shade the owner chose). */
@@ -252,6 +253,13 @@
   margin: 4px 0;
 }
 .lifeos-file-row[hidden] { display: none; }
+/* Each file is its own card, matching the sub-folder rows beside it. Two
+   classes, so it outranks the vendored row's divider. */
+.lifeos-file-row.action-row {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+}
 /* A file inside a folded sub-folder sits inset under its folder row. */
 .lifeos-file-nested { margin-inline-start: 14px; }
 /* A sub-folder row: the same card as a file row, with the chevron at the end

@@ -547,14 +547,17 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
 .board-done-more { margin-top: 12px; }
 .board-done-more[hidden] { display: none; }
 
-/* A Done row's trailing actions (PR, Proof): each chip is the look, the
-   button around it the 44px tap target (the same box as the row's other
-   trailing controls). */
+/* A Done row's trailing actions (PR, Proof), vendored surface buttons: the
+   vertical padding keeps their 44px tap targets apart when they wrap. */
 .board-done-actions {
   display: flex;
   align-items: center;
-  padding-left: 6px;
+  gap: 6px;
+  padding: 5px 6px;
 }
+/* The vendored ::before is measured from inside the 1px border, which leaves a
+   42px target; one more pixel each way makes it 44. */
+.board-done-action::before { inset: -5px 0; }
 /* The title outranks the actions: a row too narrow for both wraps them onto
    their own line instead of cutting the title to a few letters. */
 .board-item-done > .action-row-main { flex-basis: 220px; }
@@ -567,7 +570,7 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
 /* A session card that explains itself (board/session-summary.js): under the
    meta, what it is doing or why it stopped (two lines at most, the full text
    in the title attribute), then what it needs from the owner on one line.
-   Its PR is a trailing chip, the same 44px target as a Done row's. */
+   Its PR is a trailing button, the same one a Done row carries. */
 .board-item-session > .action-row-main { flex-basis: 220px; }
 /* A lane's chips drop to a second line before its repo and age are cut. */
 .board-item-session .action-row-meta.has-chips { flex-wrap: wrap; row-gap: 2px; }
@@ -588,18 +591,7 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
 }
 .board-card-summary.is-muted { color: var(--muted); }
 .board-card-needs { white-space: nowrap; text-overflow: ellipsis; }
-.board-done-action {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: var(--row-sm);
-  min-height: var(--row-sm);
-  padding: 0 4px;
-  background: none;
-  border: 0;
-  cursor: pointer;
-}
-.board-done-action:disabled { opacity: 0.6; cursor: progress; }
+.board-item-session > .board-session-pr { margin: 5px 0; }
 
 /* Telegram sessions hidden from the lists: the Coding tab's
    Telegram row (.channel-row) stands in for them and opens a read-only list;
@@ -930,19 +922,6 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
   .board-toolbar .board-repo-combo {
     flex: 0 1 calc((100% - (var(--board-lanes, 5) - 1) * var(--gap)) / var(--board-lanes, 5));
   }
-}
-.lifeos-file-btn {
-  flex: 1;
-  display: block;
-  text-align: left;
-  background: var(--card);
-  color: var(--fg);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
-  font-size: var(--font-label);
-  min-height: var(--row-sm);   /* the 44px touch floor */
-  cursor: pointer;
 }
 /* The document sheet's text, scrolling inside the reader sheet. */
 .lifeos-file-content {
