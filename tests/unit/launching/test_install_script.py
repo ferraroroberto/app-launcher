@@ -29,6 +29,7 @@ SETTINGS = ["config/config.json", "config/webapp_config.json"]
 LEFT_BEHIND = {"config/*.lock", "config/*.bak-*", "webapp/js-bundle", "webapp/briefs",
                "webapp/last_tunnel_url.txt", "webapp/restart-baseline.json", "webapp/bench", "webapp/health",
                "webapp/web-push-state.json.lock", "webapp/tunnel_log.jsonl.tmp",
+               "webapp/self-heal-incidents.json.tmp",
                "webapp/voice-connector-status.json", "webapp/voice-connector-status.json.tmp"}
 
 
