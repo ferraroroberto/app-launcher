@@ -591,7 +591,7 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
 }
 .board-card-summary.is-muted { color: var(--muted); }
 .board-card-needs { white-space: nowrap; text-overflow: ellipsis; }
-.board-item-session > .board-session-pr { margin: 5px 6px; }
+.board-item-session > .board-session-pr { margin: 5px 0; }
 
 /* Telegram sessions hidden from the lists: the Coding tab's
    Telegram row (.channel-row) stands in for them and opens a read-only list;
