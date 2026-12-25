@@ -15,7 +15,12 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
-from tests.e2e.board._chief_support import _CHIEF_EXCHANGE, _board_payload, _mock_board, _open_board
+from tests.e2e.board._chief_support import (
+    _CHIEF_EXCHANGE,
+    _board_payload,
+    _mock_board,
+    _open_board,
+)
 from tests.e2e.board.test_board_nav_badge import _session
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
