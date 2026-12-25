@@ -160,8 +160,11 @@ def _agy_models_from_a_fixed_list(monkeypatch):
     this PC's install and account. Every test reads the fixed list above; one
     that needs a failing read patches `_read` itself."""
     from src.launching import agy_models
+    from src.snapshots import read_snapshot
 
     agy_models.forget()
+    for snapshot in read_snapshot.registered():  # module-level: state outlives a test's app
+        snapshot.reset()
     monkeypatch.setattr(agy_models, "_read", lambda: agy_models.parse_models(AGY_MODELS_OUTPUT))
     yield
     agy_models.forget()

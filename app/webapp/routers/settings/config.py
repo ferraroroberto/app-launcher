@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, HTTPException, Request
 
@@ -55,6 +55,7 @@ from src.life_os.skill_sources import (
 )
 from src.middleware import is_pc_itself, terminal_http_gate, terminal_reachability
 from src.session_view.files import outbox as session_outbox
+from src.snapshots.read_snapshot import ReadSnapshot
 from src.usage.providers import VALID_USAGE_PROVIDERS, validate_usage_providers
 from src.webapp_config import (
     MAX_CHIEF_AUTO_COMPACT_THRESHOLD,
@@ -102,18 +103,32 @@ def _chief_automations_payload(cfg: WebappConfig) -> Dict[str, Any]:
     }
 
 
-async def _antigravity_catalog() -> List[Dict[str, Any]]:
-    """Antigravity's model rows for the pickers, ``[]`` when agy is not installed.
+async def _read_antigravity_models() -> Dict[str, Dict[str, Any]]:
+    return await run_on(OUTBOUND, agy_models.read_now)
 
-    The PATH lookup and the CLI are both asked off the event loop: every page
-    boot reads this route, and a PATH walk on a loaded box stalls every other
-    request for as long as it takes. A read that fails leaves the pickers
-    without Antigravity models and is logged by :mod:`src.launching.agy_models`,
-    which also tells a launch why it was refused.
-    """
-    if not await run_on(OUTBOUND, is_installed, agy_models.AGENT_ID):
-        return []
-    return catalog_payload(await run_on(OUTBOUND, agy_models.antigravity_specs))
+
+# `agy models` goes to the network, so GET /api/config never waits for it
+# (project-scaffolding docs/webapp/slow-reads.md). The lifespan fills it.
+ANTIGRAVITY_MODELS = ReadSnapshot(
+    "antigravity_models", _read_antigravity_models,
+    max_age_s=agy_models.TTL_SECONDS, tick_s=agy_models.RETRY_SECONDS,
+)
+
+
+async def _antigravity_installed() -> bool:
+    """Asked off the event loop: every page boot reads this route, and a PATH
+    walk on a loaded box stalls every other request for as long as it takes."""
+    return await run_on(OUTBOUND, is_installed, agy_models.AGENT_ID)
+
+
+async def _antigravity_payload() -> Tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
+    """Antigravity's model rows as last read, and what is known about that read;
+    no rows and no reading while agy is not installed. The rows come from
+    :mod:`src.launching.agy_models`, which a launch's own read also updates."""
+    if not await _antigravity_installed():
+        return [], None
+    reading = await ANTIGRAVITY_MODELS.read()
+    return catalog_payload(agy_models.antigravity_specs(refresh=False)), reading.meta()
 
 
 async def _board_dispatch_models() -> Dict[str, List[Dict[str, Any]]]:
@@ -127,7 +142,7 @@ async def _board_dispatch_models() -> Dict[str, List[Dict[str, Any]]]:
 @router.get("/api/config")
 async def get_config(request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
-    agy_catalog = await _antigravity_catalog()
+    agy_catalog, agy_reading = await _antigravity_payload()
     return {
         "host": cfg.host,
         "port": cfg.port,
@@ -206,6 +221,8 @@ async def get_config(request: Request) -> Dict[str, Any]:
             # Read from `agy models`; empty while agy is not installed or its list could not be read.
             "antigravity": agy_catalog,
         },
+        # state `unknown` = not read yet (just after a start), so the page asks again.
+        "antigravity_models_reading": agy_reading,
         "board_dispatch_models": await _board_dispatch_models(),
         "auth_password_set": password.is_configured(legacy=cfg.auth_password),
         # Boot-autostart toggle: live-queried, not stored in
@@ -666,7 +683,8 @@ async def patch_config(request: Request) -> Dict[str, Any]:
             patch[key] = [str(p).strip() for p in (patch[key] or []) if str(p).strip()]
     if "launch_presets" in patch:
         # A preset may name an Antigravity model, checked against the CLI's own list.
-        await _antigravity_catalog()
+        if await _antigravity_installed():
+            await run_on(OUTBOUND, agy_models.antigravity_specs)
     for key, checked in _VALUE_CHECKERS:
         if key in patch:
             patch[key] = checked(patch[key])

@@ -232,12 +232,26 @@ function renderModelVisibility(force) {
   });
 }
 
+// The server answers before its first `agy models` read has ended, so a page
+// opened just after a start asks once more for the Antigravity models.
+const AGY_REFETCH_MS = 4000;
+let agyRefetched = false;
+
+function refetchWhileUnread(reading) {
+  if (agyRefetched || !reading || reading.state !== 'unknown' || reading.error) return;
+  agyRefetched = true;
+  setTimeout(function () {
+    fetchConfig().catch(function (err) { console.warn('config re-read failed', err); });
+  }, AGY_REFETCH_MS);
+}
+
 export async function fetchConfig(shouldApply) {
   const body = await jsonApi('/api/config');
   // A caller may own only one optimistic selection generation. Check after
   // the await, immediately before mutating shared state and repainting.
   if (shouldApply && !shouldApply()) return false;
   state.config = body;
+  refetchWhileUnread(body.antigravity_models_reading);
   setFieldValue(els.projectsDir, body.projects_dir || '');
   setFieldValue(els.projectsIgnore, (body.projects_ignore || []).join('\n'));
   setFieldValue(els.appsScanRoot, body.apps_scan_root || '');

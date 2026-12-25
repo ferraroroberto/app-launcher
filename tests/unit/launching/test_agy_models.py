@@ -80,7 +80,7 @@ def test_a_failed_refresh_keeps_the_previous_catalog_and_backs_off(monkeypatch):
         raise RuntimeError("timed out")
 
     monkeypatch.setattr(agy_models, "_read", broken)
-    monkeypatch.setattr(agy_models, "_TTL_SECONDS", 0.0)  # every read is due
+    monkeypatch.setattr(agy_models, "TTL_SECONDS", 0.0)  # every read is due
     assert agy_models.antigravity_specs() == good
     assert agy_models.antigravity_specs() == good
     assert len(calls) == 1, "a second request inside the back-off must not run agy again"
