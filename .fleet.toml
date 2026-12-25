@@ -247,6 +247,7 @@ copy = [
   "webapp/progress-totals.json",
   "webapp/lid-keep-awake.json",
   "webapp/spawned-apps.json",
+  "webapp/self-heal-incidents.json",
   "webapp/voice-connector-armed.json",
   "webapp/voice-connector-memory.json",
 ]
