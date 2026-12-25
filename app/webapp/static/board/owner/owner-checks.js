@@ -20,25 +20,25 @@
  * its row, marked, and leaves the "needs you" count.
  */
 
-import { els } from '../state.js';
-import { chip } from '../widgets/glance.js';
-import { actionRow } from '../widgets/action-rows.js';
-import { el } from '../widgets/dom-utils.js';
-import { icon } from '../_vendored/shell/icons/icons.js';
-import { boardRepoFilter, matchesRepoFilter } from './board-dispatch.js';
-import { foldGroup } from './chief-plan.js';
-import { agoText, calendarDaysFromToday, newestDateFirst, plural, shortDate } from '../shared/format.js';
-import { renderBoard } from './board.js';
+import { els } from '../../state.js';
+import { chip } from '../../widgets/glance.js';
+import { actionRow } from '../../widgets/action-rows.js';
+import { el } from '../../widgets/dom-utils.js';
+import { icon } from '../../_vendored/shell/icons/icons.js';
+import { boardRepoFilter, matchesRepoFilter } from '../board-dispatch.js';
+import { foldGroup } from '../chief-plan.js';
+import { agoText, calendarDaysFromToday, newestDateFirst, plural, shortDate } from '../../shared/format.js';
+import { renderBoard } from '../board.js';
 import {
   BEFORE_START_GROUP, TRY_SHIPPED, VALIDATE_TO_CLOSE, ownerGroup, ownerItemWaiting, ownerNeedsCount,
   ownerSection,
 } from './owner-needs.js';
-import { allJobs, answeringRefs, sendingRefs } from './answer-jobs.js';
-import { bucketName } from './plan-buckets.js';
-import { attachedLines, emptyFiles } from './answer-files.js';
-import { optionList, otherRow, paintOptions } from './answer-item.js';
+import { allJobs, answeringRefs, sendingRefs } from '../answer-jobs.js';
+import { bucketName } from '../plan-buckets.js';
+import { attachedLines, emptyFiles } from '../answer-files.js';
+import { optionList, otherRow, paintOptions } from '../answer-item.js';
 import { noNoteChip, noNoteText, stepNodes } from './owner-step.js';
-import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
+import { safeUrl } from '../../_vendored/data/safe-link/safe-link.js';
 
 export const VALIDATE_AFTER = 'validate-after';
 export const BEFORE_START = 'before-start';

@@ -3,7 +3,7 @@
 // unconfirmed job or CI card with a run id may be dismissed, and a value outside
 // the set does neither. Prints the declared values and groupings for the
 // Python side to compare with AttentionState.
-// Invoked by tests/unit/board/test_attention_state.py.
+// Invoked by tests/unit/board/cards/test_attention_state.py.
 
 import assert from 'node:assert/strict';
 

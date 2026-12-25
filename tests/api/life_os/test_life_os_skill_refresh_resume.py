@@ -8,8 +8,8 @@ import pytest
 
 from src.life_os import skill_refresh as refresh
 from tests._pc_trust import treat_testclient_as_pc
-from tests.api._life_os_support import RESUMABLE_SID
-from tests.api.test_life_os_conversations import TestTargetedResume as _TargetedResume
+from tests.api.life_os._life_os_support import RESUMABLE_SID
+from tests.api.life_os.test_life_os_conversations import TestTargetedResume as _TargetedResume
 
 LATEST = "/api/life-os/skills/journal-daily/conversations/resume-latest"
 CAPTURE = "2026-08-01-0900-ferry-booking.md"

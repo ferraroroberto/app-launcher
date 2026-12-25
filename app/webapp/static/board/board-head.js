@@ -10,7 +10,7 @@ import { openJobLastRun } from '../shell/head-targets.js';
 import { isFailing } from './attention-state.js';
 import { openQuestionCount } from './chief-keys.js';
 import { openBoardCard, openBoardSection } from './deep-link.js';
-import { ownerNeedsCount, waitingOwnerItems } from './owner-checks.js';
+import { ownerNeedsCount, waitingOwnerItems } from './owner/owner-checks.js';
 import { neonCount } from './session-summary.js';
 
 // Your turn holds sessions and owner checks: one session opens its card, one

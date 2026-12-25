@@ -6,7 +6,7 @@
  * and ERROR for any other unavailable reason or a failed fetch.
  * exchangeState() is the one rule mapping the last answer to a state;
  * drawer.js asks it instead of re-spelling the strings, and board.css styles
- * the preview by the same values. tests/unit/board/test_exchange_state.py
+ * the preview by the same values. tests/unit/board/cards/test_exchange_state.py
  * pins the set, the CSS selectors and that NO_EXCHANGE is the server's reason.
  */
 

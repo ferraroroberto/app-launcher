@@ -16,7 +16,7 @@ import pytest
 
 from src.board.cards import card_status
 from src.life_os import relay_registry
-from tests.api._life_os_support import RESUMABLE_SID
+from tests.api.life_os._life_os_support import RESUMABLE_SID
 from tests.unit.life_os.test_life_os_relay import (  # noqa: F401
     BOT,
     PREFIX,

@@ -6,7 +6,7 @@
  * gone, so the issue is startable again) or UNKNOWN (the owner could not be
  * verified, so the in-progress lock holds). A card with no claim has none.
  * claimState() is the one rule reading the field; board.js asks it instead of
- * re-spelling the strings. tests/unit/board/test_claim_state.py fails when the
+ * re-spelling the strings. tests/unit/board/live/test_claim_state.py fails when the
  * set drifts from the server's.
  */
 

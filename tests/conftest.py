@@ -883,7 +883,7 @@ def webapp_client(_client_loop, tmp_path: Path, monkeypatch) -> Iterator[tuple]:
 
 def _make_life_os(root: Path) -> Path:
     """Build a minimal life-os layout with one skill + identity."""
-    from tests.api._life_os_support import RESUMABLE_SID
+    from tests.api.life_os._life_os_support import RESUMABLE_SID
 
     skill = root / ".claude" / "skills" / "journal-daily"
     skill.mkdir(parents=True)

@@ -13,8 +13,8 @@ import pytest
 
 from src.life_os.index import search_cli
 from tests._pc_trust import treat_testclient_as_pc
-from tests.api._life_os_support import RESUMABLE_SID, _completed
-from tests.api.test_life_os_conversations import TestTargetedResume as _TargetedResume
+from tests.api.life_os._life_os_support import RESUMABLE_SID, _completed
+from tests.api.life_os.test_life_os_conversations import TestTargetedResume as _TargetedResume
 
 
 class TestConversationSearch:

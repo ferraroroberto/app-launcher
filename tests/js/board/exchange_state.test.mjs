@@ -4,7 +4,7 @@
 // the server's no-exchange reason reads as Empty, and nothing before the first
 // answer reads as Ready. Prints the declared values and NO_EXCHANGE for the
 // Python side to compare.
-// Invoked by tests/unit/board/test_exchange_state.py.
+// Invoked by tests/unit/board/cards/test_exchange_state.py.
 
 import assert from 'node:assert/strict';
 

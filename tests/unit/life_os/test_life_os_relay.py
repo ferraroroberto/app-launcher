@@ -16,7 +16,7 @@ import pytest
 
 from src.launching import channel_profiles
 from tests._pc_trust import treat_testclient_as_pc
-from tests.api._life_os_support import OTHER_SID, RESUMABLE_SID
+from tests.api.life_os._life_os_support import OTHER_SID, RESUMABLE_SID
 
 PREFIX = "/api/life-os/channels/health/relay"
 BOT = {"session_id": "bot-1", "alive": True, "kind": "pty", "label": "telegram:health",

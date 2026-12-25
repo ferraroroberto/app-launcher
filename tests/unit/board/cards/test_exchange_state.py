@@ -19,7 +19,7 @@ import pytest
 from src.board.cards import exchange
 from src.subprocess_flags import NO_WINDOW
 
-_REPO_ROOT = Path(__file__).resolve().parents[3]
+_REPO_ROOT = Path(__file__).resolve().parents[4]
 _TEST_SCRIPT = _REPO_ROOT / "tests" / "js" / "board" / "exchange_state.test.mjs"
 _BOARD_CSS = _REPO_ROOT / "app" / "webapp" / "static" / "styles" / "board.css"
 

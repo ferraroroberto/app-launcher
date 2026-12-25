@@ -4,7 +4,7 @@
  * a job card (src/board/__init__.py) and a CI card (src/board/ci_runs.py)
  * both carry these values in `state`. This module is the browser's copy, so
  * the Board asks isFailing() / isDismissible() instead of re-spelling the
- * strings. tests/unit/board/test_attention_state.py fails when the set or
+ * strings. tests/unit/board/cards/test_attention_state.py fails when the set or
  * its groupings drift from the server's.
  */
 

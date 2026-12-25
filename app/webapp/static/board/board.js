@@ -6,7 +6,7 @@
  * waiting-on-task),
  * Your turn (stalled/awaiting-decision/awaiting-input sessions — a split
  * of the old undifferentiated needs-you, sharpened by a
- * tool-pending carve-out — then the owner checks, board/owner-checks.js),
+ * tool-pending carve-out — then the owner checks, board/owner/owner-checks.js),
  * PRs and jobs (open PRs + failed/unconfirmed/stuck
  * jobs), Done today (closed issues today). Each lane
  * is a collapsible section card like every other tab's — stacked on
@@ -75,7 +75,7 @@ import {
   steerChip, syncDrawerLifecycle,
 } from './drawer.js';
 import { openOwnerAnswersAt, renderChiefPlan } from './chief-plan.js';
-import { ownerNeedsCount, renderOwnerChecks } from './owner-checks.js';
+import { ownerNeedsCount, renderOwnerChecks } from './owner/owner-checks.js';
 import { placePlanGate, planGateEl, prunePlanGates } from './plan-gate.js';
 import { permissionGateEl, prunePermissionGates } from './permission-gate.js';
 import { doneEarlierLoaded, renderDoneEarlier } from './done-earlier.js';

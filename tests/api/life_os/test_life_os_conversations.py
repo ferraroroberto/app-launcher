@@ -8,7 +8,7 @@ from datetime import datetime
 import pytest
 
 from tests._pc_trust import treat_testclient_as_pc
-from tests.api._life_os_support import RESUMABLE_SID
+from tests.api.life_os._life_os_support import RESUMABLE_SID
 
 
 # ------------------------------------------------- conversations (issue #727)
