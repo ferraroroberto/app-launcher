@@ -40,16 +40,16 @@ from tests.e2e.settings._rare_surfaces import check_rare_surfaces
 pytestmark = pytest.mark.smoke
 
 _GROUPS = [
-    "Activity", "Data structure", "Appearance", "Agents", "Sessions", "Life OS", "Google Calendar", "Calendar access",
-    "Photo compression", "Dictation",
-    "Notifications", "Connections", "Security", "This PC", "Updates",
+    "Display", "Notifications", "Agents", "Sessions", "Dictation", "Photo compression", "Life OS", "Connections",
+    "This PC", "Google", "Calendar access", "Security", "Data structure", "Updates", "Diagnostics",
 ]
 _SHEETS = [
-    "screenTimeSheet", "activityUsageSheet", "usageShowsSheet", "launchDefaultsSheet", "chiefSheet", "calendarsSheet",
+    "usageShowsSheet", "launchDefaultsSheet", "chiefSheet", "calendarsSheet",
     "channelsSheet", "contextFilterSheet", "fleetScopeSheet", "inspirationSheet", "tokensSheet", "tunnelsSheet",
     "voiceConnectorSheet",
     "foldersSheet",
-    "passkeysSheet", "terminalSheet", "pcLoadSheet", "hubSheet", "diagnosticsSheet",
+    "passkeysSheet", "terminalSheet", "pcLoadSheet", "hubSheet", "screenTimeSheet", "activityUsageSheet",
+    "diagnosticsSheet",
 ]
 # The design inventory's name for each sheet (surface() wants lowercase).
 _SURFACE_NAMES = {
@@ -261,7 +261,6 @@ def _assert_password_is_set_from_the_security_group(page: Page, posted: list) ->
     expect(group.locator(".settings-row-label")).to_have_text(["Password", "Passkeys", "API tokens", "Tunnels", "Voice connector", "Remote access"])
     # The harness starts the server itself, so how it listens is not confirmed, and the row says that.
     expect(page.locator("#remoteAccessHint")).to_contain_text("Not confirmed")
-    expect(group.locator('[data-settings-value="remote-access"]')).to_have_text("Not confirmed")
     value = group.locator("[data-security-password-state]")
     expect(value).to_have_text("Not set")
     sheet = page.locator('[data-surface="shared.set-password"]')

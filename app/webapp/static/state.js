@@ -614,7 +614,6 @@ export const els = {
   remotePowerGuardStatus: document.getElementById('remotePowerGuardStatus'),
   lidKeepAwakeRow: document.getElementById('lidKeepAwakeRow'),
   lidKeepAwakeToggle: document.getElementById('lidKeepAwakeToggle'),
-  lidKeepAwakeHelp: document.getElementById('lidKeepAwakeHelp'),
   lidKeepAwakeStatus: document.getElementById('lidKeepAwakeStatus'),
   voiceRemoteHelp: document.getElementById('voiceRemoteHelp'),
   lifeOsRefreshSkillToggle: document.getElementById('lifeOsRefreshSkillToggle'),

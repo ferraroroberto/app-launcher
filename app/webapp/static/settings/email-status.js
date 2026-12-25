@@ -9,7 +9,7 @@ import { els, state } from '../state.js';
 import { jsonApi } from '../api.js';
 import { setSwitch } from '../_vendored/controls/switch/switch.js';
 
-const OFF_HINT = 'Off. The chief cannot read your email.';
+const OFF_HINT = 'Off. The chief can\'t read it.';
 const WORDS = {
   available: 'Available',
   unreachable: 'Folder Explorer not answering',

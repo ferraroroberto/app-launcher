@@ -1,5 +1,5 @@
 /* Screen time: how long the launcher was on screen, like
- * the phone's Screen Time, in Settings › Activity.
+ * the phone's Screen Time, in Settings › Diagnostics.
  *
  * The minutes are nothing new to record. The vendored usage log already stores
  * each visit's start and end, and its GET /api/usage/time turns them into

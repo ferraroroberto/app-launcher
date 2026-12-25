@@ -1,4 +1,4 @@
-"""Screen time (#1678): Settings › Activity › Screen time.
+"""Screen time (#1678): Settings › Diagnostics › Screen time.
 
 The row reads today's total; its sheet shows a Today / 7 days / 30 days
 period, the total, daily bars split by device class, the device totals (the
@@ -237,8 +237,8 @@ def test_row_and_sheet_draw_each_period(authed_page: Page, base_url: str) -> Non
     page.goto(base_url, wait_until="domcontentloaded")
     open_settings(page)
 
-    # Activity is its own group, first, and the row reads today's total.
-    expect(page.locator("#paneSettings .settings-group-label").first).to_have_text("Activity")
+    # Diagnostics closes the page, and the row reads today's total.
+    expect(page.locator("#paneSettings .settings-group-label:visible").last).to_have_text("Diagnostics")
     expect(page.locator('#paneSettings [data-settings-value="screen-time"]')).to_have_text("1 h 25 m")
     assert "1:day" in seen
 

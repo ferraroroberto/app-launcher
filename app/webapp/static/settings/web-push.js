@@ -83,6 +83,7 @@ function paintSwitch(btn, value) {
 }
 
 function render() {
+  el('webPushHelp').hidden = false;
   const subscribed = !!view.sub;
   const known = subscribed && !!view.prefs;
   el('webPushGroup').hidden = false;
@@ -104,6 +105,7 @@ function render() {
 // No switch can work here: the card goes (an empty card draws as a stray
 // line) and only the reason shows.
 function hideAll(reason) {
+  el('webPushHelp').hidden = true;
   el('webPushGroup').hidden = true;
   el('webPushDeviceRow').hidden = true;
   kindRows().forEach(function (row) { row.hidden = true; });

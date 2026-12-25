@@ -2,7 +2,11 @@
 /* The page, its groups, its rows and the sheets' fit are the vendored
    settings-group's; only what is this app's own lives here. */
 
-/* What needs a hand, else the running build, above the first group. */
+/* The page fills the screen edge to edge: the scrollbar gutter base.css reserves
+   for the tabs would show as a bare strip beside it, so it is released while open. */
+html:has(#paneSettings[open]) { scrollbar-gutter: auto; }
+
+/* What needs a hand, above the first group; empty, it takes no room. */
 .settings-page-status { margin-top: var(--space-md); }
 .settings-page-status .head-exception[data-tone="attention"] { color: var(--attention-text); }
 .settings-page-status .head-exception[data-tone="danger"] { color: var(--danger-text); }
@@ -32,6 +36,8 @@
 .settings-row > .segmented { flex: 0 1 auto; min-width: 0; margin-left: auto; }
 /* Short labels ("2 s") must not take a segment under the touch target. */
 .settings-row > .segmented .segmented-item { min-width: var(--hit-min, 44px); }
+/* Remote access says a whole sentence: its line wraps rather than cutting. */
+#securityRemoteRow .settings-row-hint { white-space: normal; overflow: visible; text-overflow: clip; }
 /* A field's error under a group sits on the footnote's content edge. */
 .settings-page-body .field-error { margin: var(--space-sm) var(--settings-pad) 0; }
 /* Launch defaults' per-agent rows: the same rows, boxed inside the sheet. */

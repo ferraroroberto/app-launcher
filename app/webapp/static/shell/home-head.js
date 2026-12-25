@@ -203,8 +203,7 @@ function renderLifeHead() {
 
 // Settings: only what the pane itself shows as
 // a problem — a Telegram profile that needs setup, or a setup status that
-// could not be read — else the build this page runs ("Build a1b2c3d"), so a
-// stale PWA shows from the header. Blank until /api/version answers.
+// could not be read. Otherwise the line is empty and takes no room.
 export function renderSettingsHead() {
   const ch = state.lifeOsChannels;
   const exceptions = [];
@@ -215,8 +214,7 @@ export function renderSettingsHead() {
     exceptions.push({ text: 'Telegram unreadable', short: 'no data', tone: 'neutral',
       target: openTelegramSetup, track: 'settings.head-telegram', label: 'Open Telegram unreadable' });
   }
-  renderFittedHeadStatus(els.settingsHeadStatus, exceptions,
-    state.buildSha ? 'Build ' + state.buildSha : '');
+  renderFittedHeadStatus(els.settingsHeadStatus, exceptions, '');
 }
 
 function renderOtherHeads() {
