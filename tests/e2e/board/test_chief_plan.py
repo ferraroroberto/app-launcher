@@ -519,7 +519,9 @@ def test_clear_merged_button_clears_only_merged_rows(
 ) -> None:
     """#1866: "Clear merged (N)" shows only while merged rows exist; the tap
     posts the prune, toasts the count and the re-read card drops those rows
-    and the button. Lanes, other rows and questions stay."""
+    and the button. Lanes, other rows and questions stay. While the POST is in
+    flight a toast says so and the button is busy and off, across a poll's
+    rebuild; a failure gives the button back (#3447)."""
     _mock_board(authed_page, _board_payload(with_chief=True))
     f = tmp_path / "chief-plan.json"
     rows = [
@@ -534,10 +536,9 @@ def test_clear_merged_button_clears_only_merged_rows(
     }), encoding="utf-8")
     current = {"plan": chief_plan.read_chief_plan(f, "octo")}
     _route_plan_from(authed_page, current)
-    posts: list = []
+    held: list = []
 
     def _prune(route) -> None:
-        posts.append(route.request.method)
         rows[:] = [r for r in rows if r["status"] != "merged"]
         f.write_text(_json.dumps({
             "version": 1, "updated_at": "2026-10-25T09:05:00Z",
@@ -547,7 +548,8 @@ def test_clear_merged_button_clears_only_merged_rows(
         current["plan"] = chief_plan.read_chief_plan(f, "octo")
         route.fulfill(json={"pruned": 2})
 
-    authed_page.route(re.compile(r".*/api/board/chief-plan/prune$"), _prune)
+    authed_page.route(re.compile(r".*/api/board/chief-plan/prune$"), lambda route: held.append(route))
+    _fake_clock.install(authed_page)
     _open_board(authed_page, base_url)
     plan_body = authed_page.locator("#boardChiefPlan .board-plan-body")
     button = plan_body.locator(".board-clear")
@@ -555,13 +557,43 @@ def test_clear_merged_button_clears_only_merged_rows(
     box = stable_read(button.bounding_box)
     assert box and box["height"] >= 44, f"clear button under the 44px tap floor: {box}"
 
+    toast = authed_page.locator("#toast")
+
+    def assert_clearing(posts: int) -> None:
+        wait_until(authed_page, lambda: len(held) == posts, "the prune POST")
+        expect(toast).to_have_text("Clearing merged items…")
+        expect(button).to_be_disabled()
+        expect(button).to_have_attribute("aria-busy", "true")
+
     button.click()
-    expect(authed_page.locator("#toast")).to_have_text("Cleared 2 merged items")
+    assert_clearing(1)
+    button.dispatch_event("click")
+    # A poll that rebuilds the card keeps the new button off.
+    rows[1]["title"] = "still in flight"
+    f.write_text(_json.dumps({
+        "version": 1, "updated_at": "2026-10-25T09:01:00Z",
+        "lanes": [{"repo": "app-launcher", "session": "s-a", "item": "#2", "status": "building"}],
+        "queue": rows, "waiting_on_roberto": _QUESTIONS,
+    }), encoding="utf-8")
+    current["plan"] = chief_plan.read_chief_plan(f, "octo")
+    _fake_clock.jump_interval(authed_page, 5000)
+    expect(plan_body).to_contain_text("still in flight")
+    assert_clearing(1)
+
+    held[0].fulfill(status=409, json={"detail": "plan unreadable"})
+    expect(toast).to_have_text("Could not clear merged items: plan unreadable")
+    expect(button).to_be_enabled()
+    expect(button).not_to_have_attribute("aria-busy", "true")
+
+    button.click()
+    assert_clearing(2)
+    _prune(held[1])
+    expect(toast).to_have_text("Cleared 2 merged items")
     expect(button).to_have_count(0)
     expect(plan_body).not_to_contain_text("shipped")
     expect(plan_body).to_contain_text("in flight")
     expect(plan_body.locator("li.board-plan-waiting")).to_have_count(3)
-    assert posts == ["POST"], posts
+    assert [r.request.method for r in held] == ["POST", "POST"]
 
 
 def test_questions_show_their_date_and_sort_newest_first(
