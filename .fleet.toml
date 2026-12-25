@@ -868,7 +868,10 @@ time_budget_s         = 1200
 # test for both polled lists and both layouts, and one for the chief drawer's
 # exchange box; each times the two projections (WebKit is the engine that
 # loses the running list's offset).
-test_budget = 703
+# 2026-12-25 (#3310): 703 -> 704, for tests/e2e/board/test_unchanged_rows_kept.py: one Chromium node proves a poll
+# keeps the unchanged rows and redraws the changed ones. It needs the Jobs and the Board mocks together, which no
+# existing test serves.
+test_budget = 704
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
