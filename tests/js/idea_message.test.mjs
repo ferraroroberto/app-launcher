@@ -1,5 +1,5 @@
 // Unit pin for the Board idea sheet's one message to the chief (the contract in
-// fleet-config docs/inspiration-ideas.md) and the repo picker's choices. Made-up
+// fleet-config docs/chief/inspiration-ideas.md) and the repo picker's choices. Made-up
 // ids, repos and paths only. Invoked by tests/unit/core/test_inspiration_ideas.py.
 
 import assert from 'node:assert/strict';

@@ -3,7 +3,7 @@
 ## This repository
 Phone-first launcher hub for the rest of the home stack. Five tabs: **Coding**, **Apps**, **Jobs**, **Life OS** and **Board** (fleet kanban: the chief's plan and the questions it waits on you for, counted in the Board header and the tab badge from every tab), plus **Settings** behind the ⚙ gear in every page header. Sister project to `photo-ocr` and `voice-transcriber` (same conventions, auth model, Cloudflare tunnel pattern). Setup and usage: `README.md` (an index into `docs/`).
 
-**Adding a coding agent?** Follow `fleet-config`'s [`docs/adding-a-coding-harness.md`](https://github.com/ferraroroberto/fleet-config/blob/main/docs/adding-a-coding-harness.md) (fleet-config#491) — the `fleet-config` side first (context file, skills, hooks, Board state, model tiers), then this repo's (`src/agents.py` entry, brand icon, flag builder, launch-router dispatch, README). Probe per-harness facts, never assume them.
+**Adding a coding agent?** Follow `fleet-config`'s [`docs/agents/adding-a-coding-harness.md`](https://github.com/ferraroroberto/fleet-config/blob/main/docs/agents/adding-a-coding-harness.md) (fleet-config#491) — the `fleet-config` side first (context file, skills, hooks, Board state, model tiers), then this repo's (`src/agents.py` entry, brand icon, flag builder, launch-router dispatch, README). Probe per-harness facts, never assume them.
 
 **Project specifics:**
 

@@ -2,7 +2,7 @@
 
 fleet-config's ``inspiration-scan`` skill owns both files (``ideas.json`` and
 ``ideas-ledger.jsonl`` in its machine-local state root; the contract is that
-repo's ``docs/inspiration-ideas.md``). The chief is the ledger's only writer, so
+repo's ``docs/chief/inspiration-ideas.md``). The chief is the ledger's only writer, so
 this module only reads: it serves the undecided ideas and the decided rows to
 the Board, which sends the owner's decision to the chief's terminal.
 
