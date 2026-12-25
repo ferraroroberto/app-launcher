@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import threading
 import time
+from dataclasses import replace
 from types import SimpleNamespace
 
 import anyio
@@ -137,6 +138,45 @@ def test_rename_and_model_use_the_session_routes(launcher):
     assert rename == (f"/api/claude-code/sessions/{LANE_SID}/rename", {"title": "New name"})
     assert model[1]["model"] == "opus" and model[1]["key"].startswith("voice-")
     assert "Switching" in answer["message"]
+
+
+# ---------------------------------------------------------------- compact
+
+def test_compact_posts_the_bare_command(launcher):
+    launcher.answers["input"] = (200, {"reason": "ok", "submit_state": "confirmed"})
+    answer = steering.compact_session(launcher.get, launcher.post, "lane")
+    assert launcher.writes == [(f"/api/claude-code/sessions/{LANE_SID}/input",
+                                {"data": "/compact", "submit": True})]
+    assert answer["delivery"] == "delivered"
+
+
+@pytest.mark.parametrize("reply, delivery, verdict", [
+    ((202, {"reason": "deferred", "submit_state": "pending"}), "queued", "queued"),
+    ((200, {"reason": "unverified", "submit_state": "unconfirmed"}), "unconfirmed", "unconfirmed"),
+    ((200, {"reason": "defer_failed", "submit_state": "not_submitted"}), "failed", "failed:not_submitted"),
+    (LauncherError(409, "session x not accepting input (exited)"), "failed", "failed:dropped"),
+    (WriteOutcomeUnknown("read timed out"), "unconfirmed", "unconfirmed"),
+])
+def test_compact_reports_the_verdict_and_never_resends(launcher, reply, delivery, verdict):
+    launcher.answers["input"] = reply
+    answer = steering.compact_session(launcher.get, launcher.post, "lane")
+    assert (answer["delivery"], answer["verdict"]) == (delivery, verdict)
+    assert len(_input_writes(launcher)) == 1
+
+
+def test_compact_refuses_a_session_that_is_not_claude(launcher):
+    launcher.sessions = [row(LANE_SID, manual_title="Lane", agent="codex")]
+    with pytest.raises(VoiceToolError, match="not a Claude session"):
+        steering.compact_session(launcher.get, launcher.post, "lane")
+    assert launcher.writes == []
+
+
+def test_compact_refuses_a_session_whose_send_is_refused(launcher, monkeypatch):
+    launcher.sessions = [row(LANE_SID, manual_title="Lane", kind="remote")]
+    monkeypatch.setitem(steering.AGENTS, "claude", replace(steering.AGENTS["claude"], console_input=False))
+    with pytest.raises(VoiceToolError, match="takes no typed messages"):
+        steering.compact_session(launcher.get, launcher.post, "lane")
+    assert launcher.writes == []
 
 
 # ---------------------------------------------------------------- start and resume

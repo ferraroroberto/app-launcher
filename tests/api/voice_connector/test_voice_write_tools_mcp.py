@@ -36,6 +36,7 @@ WRITE_CALLS = {
     "resume_conversation": {"skill": "sleep"},
     "rename_session": {"session": "lane", "title": "Renamed"},
     "switch_model": {"session": "lane", "model": "opus"},
+    "compact_session": {"session": "lane"},
     "stop_session": {"session": "lane"},
     "dispatch_issue": {"repo": "app-launcher", "number": 7, "mode": "start"},
     "file_issue": {"repo": "app-launcher", "title": "A title", "body": "A body"},
