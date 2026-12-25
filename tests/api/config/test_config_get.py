@@ -415,8 +415,8 @@ class TestLidKeepAwake:
         self, webapp_client, powercfg, monkeypatch
     ):
         client, _, _ = webapp_client
-        from app.webapp.routers.settings import config as config_router
         import src.desktop.lid_keep_awake as lid_mod
+        from app.webapp.routers.settings import config as config_router
 
         assert client.get("/api/config").json()["lid_keep_awake"]["state"] == "off"
         release, real_run = threading.Event(), lid_mod._run_powercfg
