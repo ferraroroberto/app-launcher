@@ -529,23 +529,22 @@ def test_clear_merged_button_clears_only_merged_rows(
         {"repo": "app-launcher", "ref": "#2", "title": "in flight", "status": "building"},
         {"repo": "fleet-config", "ref": "#3", "title": "shipped two", "status": "merged"},
     ]
-    f.write_text(_json.dumps({
-        "version": 1, "updated_at": "2026-10-25T09:00:00Z",
-        "lanes": [{"repo": "app-launcher", "session": "s-a", "item": "#2", "status": "building"}],
-        "queue": rows, "waiting_on_roberto": _QUESTIONS,
-    }), encoding="utf-8")
-    current = {"plan": chief_plan.read_chief_plan(f, "octo")}
+
+    def write_plan(updated_at: str) -> dict:
+        f.write_text(_json.dumps({
+            "version": 1, "updated_at": updated_at,
+            "lanes": [{"repo": "app-launcher", "session": "s-a", "item": "#2", "status": "building"}],
+            "queue": rows, "waiting_on_roberto": _QUESTIONS,
+        }), encoding="utf-8")
+        return chief_plan.read_chief_plan(f, "octo")
+
+    current = {"plan": write_plan("2026-10-25T09:00:00Z")}
     _route_plan_from(authed_page, current)
     held: list = []
 
     def _prune(route) -> None:
         rows[:] = [r for r in rows if r["status"] != "merged"]
-        f.write_text(_json.dumps({
-            "version": 1, "updated_at": "2026-10-25T09:05:00Z",
-            "lanes": [{"repo": "app-launcher", "session": "s-a", "item": "#2", "status": "building"}],
-            "queue": rows, "waiting_on_roberto": _QUESTIONS,
-        }), encoding="utf-8")
-        current["plan"] = chief_plan.read_chief_plan(f, "octo")
+        current["plan"] = write_plan("2026-10-25T09:05:00Z")
         route.fulfill(json={"pruned": 2})
 
     authed_page.route(re.compile(r".*/api/board/chief-plan/prune$"), lambda route: held.append(route))
@@ -570,12 +569,7 @@ def test_clear_merged_button_clears_only_merged_rows(
     button.dispatch_event("click")
     # A poll that rebuilds the card keeps the new button off.
     rows[1]["title"] = "still in flight"
-    f.write_text(_json.dumps({
-        "version": 1, "updated_at": "2026-10-25T09:01:00Z",
-        "lanes": [{"repo": "app-launcher", "session": "s-a", "item": "#2", "status": "building"}],
-        "queue": rows, "waiting_on_roberto": _QUESTIONS,
-    }), encoding="utf-8")
-    current["plan"] = chief_plan.read_chief_plan(f, "octo")
+    current["plan"] = write_plan("2026-10-25T09:01:00Z")
     _fake_clock.jump_interval(authed_page, 5000)
     expect(plan_body).to_contain_text("still in flight")
     assert_clearing(1)
