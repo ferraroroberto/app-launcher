@@ -176,7 +176,7 @@ function autostartMeta(a) {
 // at a glance, unlabelled because the panel is called Trays; screen readers
 // still get "Autostart <name> at boot".
 function renderList(host, items, running) {
-  host.innerHTML = '';
+  const rows = document.createDocumentFragment();
   items.forEach(function (a) {
     // Trays and mini apps lead with their autostart switch, not a kind avatar.
     const tray = a.kind === 'tray' || a.kind === 'mini';
@@ -255,8 +255,9 @@ function renderList(host, items, running) {
         onTap: function () { removeApp(a); },
       },
     ], { header: kindLabel(a.kind) }).dataset.surface = 'apps.app-menu';
-    host.appendChild(row.li);
+    rows.appendChild(row.li);
   });
+  host.replaceChildren(rows);
 }
 
 // The row's one trailing verb: Refresh. Separate from the row tap (launch),
@@ -541,7 +542,7 @@ function runningActions(r, noUrl) {
 
 export function renderRunningApps() {
   const host = els.runningAppsList;
-  host.innerHTML = '';
+  const rows = document.createDocumentFragment();
   renderOtherPortsRow();
   const ids = Array.from(runningIds()).sort().join('\n');
   if (ids !== badgedRunning) {
@@ -588,8 +589,9 @@ export function renderRunningApps() {
         onTap: function () { stopAppInstance(r); },
       },
     ], { header: 'pid ' + r.pid }).dataset.surface = 'apps.running-menu';
-    host.appendChild(row.li);
+    rows.appendChild(row.li);
   });
+  host.replaceChildren(rows);
   runningMenu.endRender();
 }
 

@@ -169,19 +169,20 @@ function renderListeners() {
   renderOtherPortsRow();
   const items = state.listeners || [];
   const host = els.listenersList;
-  host.innerHTML = '';
+  const rows = document.createDocumentFragment();
   els.listenersEmpty.hidden = items.length !== 0;
 
   const groups = groupListeners(items);
   groups.topLevel.forEach(function (l) {
     const kids = groups.childrenOf[l.port] || [];
-    host.appendChild(buildListenerRow(l, false, kids.length > 0));
+    rows.appendChild(buildListenerRow(l, false, kids.length > 0));
     if (expandedListenerPorts.has(l.port)) {
       kids.forEach(function (c) {
-        host.appendChild(buildListenerRow(c, true, false));
+        rows.appendChild(buildListenerRow(c, true, false));
       });
     }
   });
+  host.replaceChildren(rows);
   listenerMenu.endRender();
 }
 
