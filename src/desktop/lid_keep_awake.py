@@ -5,8 +5,9 @@ The machine-level setting is the active power plan's **lid close action**
 switch sets both to ``0`` ("Do nothing") and puts the exact prior values back
 when turned off. Nothing here runs unless the user flips the switch.
 
-**State is read live, four-valued.** :func:`read_values` asks ``powercfg`` every
-time, so the switch never claims a position the machine does not hold:
+**State is read from the machine, four-valued.** :func:`read_values` asks
+``powercfg`` every time it is called; ``GET /api/config`` answers with the last
+such reading and takes a new one behind the reply. The values:
 ``on`` (both values 0), ``off``, ``unsupported`` (``powercfg`` ran but the plan
 has no lid setting, as on a desktop) or ``unknown`` (``powercfg`` could not be
 run or read), which the page shows as unknown, never off.
