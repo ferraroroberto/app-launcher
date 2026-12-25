@@ -349,6 +349,7 @@ def test_single_shot_fallback_when_no_session(
 
     box = authed_page.locator("#terminalComposeBar .composer-input")
     expect(box).to_have_value(_FINAL, timeout=10_000)
+    expect(authed_page.locator("#toast")).to_have_text("Transcribed")
 
     # A take stopped while its session create is still unanswered.
     authed_page.evaluate("() => { const t = document.querySelector('#terminalComposeBar .composer-input');"
