@@ -65,7 +65,9 @@ def test_rows_state_each_pin_and_its_bump_pr(tmp_path, monkeypatch):
     assert by_name["current"]["pr"] == {"state": "none"}
     assert by_name["ahead"]["state"] == "unknown"
     assert by_name["ahead"]["pr"]["state"] == "unknown"
-    assert body["packages"] == [{"name": "fleet-ratchets", "latest": "1.1.0", "error": None}]
+    assert body["packages"] == [
+        {"name": "fleet-helpers", "latest": None, "error": None, "repos": 0},  # known, pinned by nothing here
+        {"name": "fleet-ratchets", "latest": "1.1.0", "error": None, "repos": 3}]
 
 
 def test_a_bump_pr_at_or_below_the_pin_is_superseded_and_not_shown(tmp_path, monkeypatch):
@@ -83,7 +85,7 @@ def test_an_unreadable_source_says_why_and_leaves_no_row_current(tmp_path, monke
     monkeypatch.setattr(listing_mod, "released_versions", refuse)
     _repo(tmp_path, "one", "1.1.0")
     body = _listing(tmp_path, _github())
-    assert body["packages"][0]["error"] == "the package source did not answer in time"
+    assert body["packages"][1]["error"] == "the package source did not answer in time"
     assert [r["state"] for r in body["repos"]] == ["unknown"]
 
 

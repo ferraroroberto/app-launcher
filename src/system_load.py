@@ -191,6 +191,10 @@ class CpuTrend:
     def level(self) -> str:
         return next((level for level, _, _ in self._LINES if level in self._held), LEVEL_NORMAL)
 
+    def covered(self) -> bool:
+        """Whether the readings span the shortest window, so ``level`` rests on an average."""
+        return bool(self._points) and self._average(ATTENTION_WINDOW_SECONDS) is not None
+
     def reset(self) -> None:
         self._points.clear()
         self._held.clear()
@@ -565,6 +569,19 @@ def read(now: Optional[float] = None) -> Dict[str, Any]:
         "cores": latest.cores,
         "age_seconds": round(now - latest.at, 1),
     }
+
+
+def trend_level(now: Optional[float] = None) -> str:
+    """The level from the always-recorded averages alone, which needs no page asking.
+
+    ``unknown`` until they cover their window, or once the tick has stalled.
+    """
+    now = time.monotonic() if now is None else now
+    with _lock:
+        last = _trend.last_at()
+        if last is None or now - last > MAX_AGE_SECONDS or not _trend.covered():
+            return LEVEL_UNKNOWN
+        return _trend.level()
 
 
 def reset() -> None:

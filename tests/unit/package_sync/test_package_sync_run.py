@@ -12,7 +12,7 @@ from typing import List
 import pytest
 
 from src.installer import venv_python
-from src.package_sync import journal, pins, preflight, turns
+from src.package_sync import journal, pins, preflight, turns, waits
 from src.package_sync import move as move_mod
 from src.package_sync import restart as restart_mod
 from src.package_sync.move import Context, failing_stage, move
@@ -24,6 +24,7 @@ from tests._package_sync_repos import (
     PKG,
     add_helpers,
     gate_line,
+    gate_script,
     isolate_git,
     make_repo,
     make_source,
@@ -264,11 +265,78 @@ def test_a_failing_gate_names_its_stage(tmp_path, installs):
     assert failing_stage(">> docs ratchet\ndocs ratchet: CONFIG ERROR: x\n") == "docs ratchet: CONFIG ERROR: x"
 
 
-@pytest.mark.parametrize("gate,timeout", [(gate_line(3), 120), (gate_line(0, sleep=30), 2)])
-def test_an_unknown_or_timed_out_gate_is_unknown_never_a_pass(tmp_path, installs, gate, timeout):
+@pytest.mark.parametrize("gate, timeout, cause, step", [
+    (gate_line(3, out="docs ratchet: NOT CONFIRMED: git could not start"), 120,
+     "docs ratchet: NOT CONFIRMED: git could not start", "sample-app-fleet-ratchets-1.0.1-retry.log"),
+    (gate_line(0, sleep=30), 1, "timed out after 1 s", "press Update again"),
+])
+def test_an_unknown_gate_runs_twice_then_says_its_cause_and_next_step(tmp_path, installs, gate, timeout, cause, step):
     repo = make_repo(tmp_path, make_source(tmp_path), gate=gate, timeout=timeout)
-    res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
+    ctx, said = _ctx(tmp_path), []
+    ctx.quiet, ctx.say = lambda: "", said.append
+    res = move(row_of(repo), "1.0.1", VERSIONS, ctx)
     assert res.outcome == "unknown" and _pin_on(repo, "main") == "1.0.0"
+    assert res.cause == cause and cause in res.reason and "run twice" in res.reason and step in res.next_step
+    assert said[-1] == "running its gate once more"
+    prompt = res.to_dict()["fix_prompt"]
+    for words in ("sample-app", "fleet-ratchets 1.0.0 to 1.0.1", res.branch, cause, res.next_step):
+        assert words in prompt
+
+
+@pytest.mark.parametrize("steps, outcome, runs", [
+    ([(3, ""), (0, "")], "merged", 2),
+    ([(3, ""), (1, "docs ratchet: FAIL")], "failed", 2),
+    ([(1, "docs ratchet: FAIL"), (0, "")], "failed", 1),  # a failed gate is an answer: never asked again
+])
+def test_only_an_unknown_gate_is_run_again(tmp_path, installs, steps, outcome, runs):
+    repo = make_repo(tmp_path, make_source(tmp_path), gate=gate_script(tmp_path, *steps))
+    ctx = _ctx(tmp_path)
+    ctx.quiet = lambda: ""
+    res = move(row_of(repo), "1.0.1", VERSIONS, ctx)
+    assert (res.outcome, len((tmp_path / "runs").read_text())) == (outcome, runs), res.reason
+
+
+@pytest.mark.parametrize("refusal", ["the computer stayed busy", "mid-turn", "the checkout changed"])
+def test_an_unknown_gate_is_left_alone_where_a_second_run_is_not_safe(tmp_path, installs, refusal):
+    repo = make_repo(tmp_path, make_source(tmp_path), gate=gate_script(tmp_path, (3, "")))
+    ctx, live = _ctx(tmp_path), []
+    ctx.sessions = lambda: live
+
+    def quiet() -> str:
+        if refusal == "mid-turn":
+            live.append({"project_dir": str(repo), "turn_status": "working"})
+        elif refusal == "the checkout changed":
+            git(repo, "commit", "--allow-empty", "-q", "-m", "someone else")
+        return refusal if "computer" in refusal else ""
+
+    ctx.quiet = quiet
+    res = move(row_of(repo), "1.0.1", VERSIONS, ctx)
+    assert res.outcome == "unknown" and refusal in res.reason and (tmp_path / "runs").read_text() == "x"
+
+
+def test_a_retry_takes_each_repo_as_its_session_ends_and_gives_up_on_one_that_stays_busy(tmp_path):
+    src = make_source(tmp_path)
+    items = [(row_of(make_repo(tmp_path, src, name=n)), None) for n in ("a-busy", "b-ends", "c-idle")]
+    states = {"a-busy": "working", "b-ends": "working", "c-idle": "awaiting-input"}
+    slept = []
+
+    def sleep(seconds):
+        slept.append(seconds)
+        states["b-ends"] = "awaiting-input"
+
+    def roster():
+        return [{"project_dir": str(i[0].path), "turn_status": states[i[0].name]} for i in items]
+
+    order = [i[0].name for i in waits.as_they_go_idle(items, roster, lambda item: None, sleep)]
+    assert order == ["c-idle", "b-ends", "a-busy"]
+    assert sum(slept) == waits.IDLE_POLL_S + waits.IDLE_WAIT_S
+
+
+def test_an_unread_load_is_not_a_quiet_computer():
+    levels = iter(["danger", "normal"])
+    assert waits.until_quiet(lambda: next(levels), lambda s: None) == ""
+    assert "stayed busy" in waits.until_quiet(lambda: "attention", lambda s: None)
+    assert "could not be read" in waits.until_quiet(lambda: "unknown", lambda s: None)
 
 
 def test_a_refused_push_leaves_the_move_open(tmp_path, installs):

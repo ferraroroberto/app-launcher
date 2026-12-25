@@ -58,11 +58,17 @@ class RunProgress:
                 "results": [dict(r) for r in results],
             }
 
-    def started(self, name: str) -> None:
-        """A worker picked ``name`` up: it is the item shown while it runs."""
+    def started(self, name: str, step: str = "") -> None:
+        """A worker picked ``name`` up: it is the item shown while it runs.
+
+        ``step`` says what it waits for or repeats; the snapshot has a ``step`` only while there is one.
+        """
         with self._lock:
             if self._state is not None:
                 self._state["current"] = name
+                self._state.pop("step", None)
+                if step:
+                    self._state["step"] = step
 
     def record(self, result: Dict[str, Any]) -> None:
         """An item finished, with its outcome."""
@@ -77,6 +83,7 @@ class RunProgress:
             if self._state is not None:
                 self._state["finished_at"] = finished_at or _now()
                 self._state["current"] = None
+                self._state.pop("step", None)
                 if error is not None:
                     self._state["error"] = error
 

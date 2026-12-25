@@ -1,4 +1,4 @@
-"""What failed in a repo's gate, and the fix handed to whoever repairs it.
+"""What failed in a repo's gate, or why it gave no result, and the prompt handed to whoever repairs it.
 
 :func:`failing_checks` keeps only the gate's own summary lines: which check, which rule, where and
 how many. A finding's message is dropped because it can quote the file, and local paths are removed
@@ -30,6 +30,15 @@ _LINE_OF = re.compile(r"^\s{4,}line (?P<line>\d+)\b")
 _GROUPED = re.compile(r"^ {2}\[[\w \-/]+\] \S.*")
 _MEMBER = re.compile(r"^ {6}- \S.*")
 _ABSOLUTE = re.compile(r"(?:\b[A-Za-z]:[\\/]|/(?:Users|home)/)[^\s'\"`:;,)\]]*")
+
+
+#: A line saying what could not be established, with its detail; and the bare stage marker without one.
+_CAUSE = re.compile(r"NOT CONFIRMED\b\W*\w|\bcould not\b|\bunknown\b: |not taken in time", re.IGNORECASE)
+_BARE_CAUSE = re.compile(r"^(?:\[NOT CONFIRMED\]|NOT CONFIRMED\b)")
+_NOT_A_CAUSE = re.compile(r"\bPASS\b|\[WARN\]|GATE-RESULT")
+_STAGE_START = re.compile(r"(?m)^>> (.+)$")
+#: What :func:`src.package_sync.move.run_command` adds to the output of a command it stopped.
+STOPPED = "[package sync] stopped after"
 
 
 def _root_forms(root: PurePath) -> Tuple[str, str]:
@@ -94,9 +103,57 @@ def failing_checks(output: str, root: Optional[PurePath] = None) -> List[str]:
     return lines
 
 
+def timed_out(code: Optional[int], output: str) -> bool:
+    """Whether the command was stopped at its time limit, as opposed to one that never started."""
+    return code is None and STOPPED in output
+
+
+def unknown_cause(code: Optional[int], output: str, timeout: int, root: Optional[PurePath] = None) -> str:
+    """Why a gate gave no result: its time limit, a failed start, or its own last line that says so."""
+    if timed_out(code, output):
+        stages = _STAGE_START.findall(output)
+        limit = f"{timeout // 60} min" if timeout >= 60 else f"{timeout} s"
+        return f"timed out after {limit}" + (redact(f", in its stage {stages[-1]}", root) if stages else "")
+    lines = [line.strip() for line in output.splitlines() if line.strip()]
+    if code is None:
+        return redact(lines[-1], root) if lines else "it could not be started"
+    said = [line for line in lines if not _NOT_A_CAUSE.search(line)]
+    bare = [line for line in said if _BARE_CAUSE.match(line)]
+    detailed = [line for line in said if _CAUSE.search(line) and line not in bare]
+    for found in (detailed, bare):
+        if found:
+            return redact(found[-1], root)
+    return f"it exited {code} and its output does not say why"
+
+
+def unknown_next_step(code: Optional[int], output: str, branch: str, log_name: str) -> str:
+    """The one thing to do about a gate that gave no result."""
+    if timed_out(code, output):
+        return "press Update again when the computer is quiet; if it times out again, raise gate_timeout in its .fleet.toml"
+    if code is None:
+        return "repair the gate command in its .fleet.toml or its .venv, then press Update again"
+    return f"clear that cause, run the gate on {branch}, and merge that branch once it passes; " \
+        f"its log is package-sync-logs/{log_name}"
+
+
 def fix_title(result: Mapping[str, Any]) -> str:
     """One title per repo's bump, which is what a second filing is matched on."""
-    return f"fix: gate fails moving {result['package']} {result['from']} to {result['to']}"
+    what = "gate gives no result" if result["outcome"] == "unknown" else "gate fails"
+    return f"fix: {what} moving {result['package']} {result['from']} to {result['to']}"
+
+
+def unknown_prompt(result: Mapping[str, Any]) -> str:
+    """A self-contained request to settle one move whose gate gave no result."""
+    return (
+        f"Settle a package bump in {result['name']}: its gate gave no result.\n\n"
+        f"Package: {result['package']} {result['from']} to {result['to']}\n"
+        f"Branch: {result['branch']}, kept by package sync in that repo's local checkout (not pushed)\n"
+        f"Cause: {result['cause']}\n"
+        f"Next step: {result['next_step']}\n\n"
+        "Check out the branch and run the repo's gate until it gives a real result. An unknown result is not a pass. "
+        "If the gate fails, fix the code on that branch; never grow or regenerate a ratchet baseline, raise a limit or "
+        "add an exemption. Merge the branch only after the gate passes."
+    )
 
 
 def fix_prompt(result: Mapping[str, Any]) -> str:

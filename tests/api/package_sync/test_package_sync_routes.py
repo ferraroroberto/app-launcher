@@ -48,7 +48,9 @@ def _wait(client, started_at):
 def test_the_list_names_each_pinning_repo_with_its_pin_and_the_latest(sync_env):
     body = sync_env.get("/api/package-sync").json()
     assert [(r["name"], r["pinned"], r["latest"]) for r in body["repos"]] == [("pins-it", "1.0.0", "1.0.1")]
-    assert body["packages"] == [{"name": "fleet-ratchets", "latest": "1.0.1", "error": None}]
+    assert body["packages"] == [
+        {"name": "fleet-helpers", "latest": None, "error": None, "repos": 0},
+        {"name": "fleet-ratchets", "latest": "1.0.1", "error": None, "repos": 1}]
 
 
 def test_a_run_goes_on_in_the_background_and_a_second_start_is_refused(sync_env, monkeypatch):
@@ -116,3 +118,21 @@ def test_a_failed_move_is_filed_once_and_handed_to_the_chief(sync_env, monkeypat
     assert (first["existed"], first["number"], first["chief"], second["existed"]) == (False, 7, "sent", True)
     assert len(filed) == 1 and filed[0][2] == result["fix_prompt"] and told == [("pins-it", 7)] * 2
     assert terminal_guard_level("/api/package-sync/fix/pins-it") == "passkey"
+
+
+def test_retry_skipped_runs_only_the_skipped_pairs_and_keeps_the_other_results(sync_env, tmp_path, monkeypatch):
+    url = "/api/package-sync/retry-skipped"
+    monkeypatch.setattr(router_mod, "_RUN", router_mod.RunProgress())
+    assert sync_env.post(url).status_code == 404
+    make_repo(tmp_path, tmp_path / "release-source", name="was-busy")
+    live = [{"project_dir": str(tmp_path / "projects" / "was-busy"), "turn_status": "working"}]
+    monkeypatch.setattr(router_mod, "_sessions", lambda cfg: live)
+    started = sync_env.post("/api/package-sync/run", json={}).json()["started_at"]
+    first = {r["name"]: r for r in _wait(sync_env, started)["results"]}
+    assert {n: r["outcome"] for n, r in first.items()} == {"pins-it": "merged", "was-busy": "skipped"}
+    live.clear()
+    again = sync_env.post(url).json()
+    assert again["total"] == 1 and again["results"] == [first["pins-it"]]
+    last = {r["name"]: r for r in _wait(sync_env, again["started_at"])["results"]}
+    assert last["was-busy"]["outcome"] == "merged" and last["pins-it"] == first["pins-it"]
+    assert terminal_guard_level(url) == "passkey"

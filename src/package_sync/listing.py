@@ -15,7 +15,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from src.package_sync import journal
-from src.package_sync.pins import Package, SourceError, released_versions, version
+from src.package_sync.pins import (
+    PACKAGES,
+    Package,
+    SourceError,
+    released_versions,
+    version,
+)
 from src.package_sync.repos import PinnedRepo, pinned_repos
 from src.scanner import github_repo_url, scan_project_dirs
 
@@ -120,15 +126,20 @@ def bump_pr(row: PinnedRepo, github: Dict[str, Any], owner: str, pr_limit: int) 
 def listing(
     pinned: Sequence[PinnedRepo], cwd: Path, github: Dict[str, Any], owner: str, pr_limit: int, refresh: bool,
 ) -> Dict[str, Any]:
-    """``{packages: [{name, latest, error}], repos: [...], prs_read_at}``."""
+    """``{packages: [{name, latest, error, repos}], repos: [...], prs_read_at}``.
+
+    Every known package has a line, one no project here pins included (``repos`` 0, its source
+    not read): left out, a computer with older checkouts would seem not to know the package.
+    """
     packages: Dict[Tuple[str, str], Dict[str, Any]] = {}
     repos = []
     entries = journal.read()
     for row in pinned:
         found, error = _versions(row.package, row.source, cwd, refresh)
         latest = found[-1] if found else None
-        packages.setdefault((row.package.name, row.source),
-                            {"name": row.package.name, "latest": latest, "error": error or None})
+        line = packages.setdefault((row.package.name, row.source),
+                                   {"name": row.package.name, "latest": latest, "error": error or None, "repos": 0})
+        line["repos"] += 1
         state, part = state_of(row.pinned, latest)
         repos.append({
             "id": row.id, "name": row.name, "package": row.package.name, "pinned": row.pinned,
@@ -137,4 +148,7 @@ def listing(
             "pr": bump_pr(row, github, owner, pr_limit), "source_error": error or None,
             "revert_to": journal.revert_target(entries, row.id, row.package.name, row.pinned),
         })
-    return {"packages": list(packages.values()), "repos": repos, "prs_read_at": github.get("fetched_at")}
+    used = {name for name, _ in packages}
+    lines = list(packages.values()) + [{"name": p.name, "latest": None, "error": None, "repos": 0}
+                                       for p in PACKAGES if p.name not in used]
+    return {"packages": sorted(lines, key=lambda p: p["name"]), "repos": repos, "prs_read_at": github.get("fetched_at")}

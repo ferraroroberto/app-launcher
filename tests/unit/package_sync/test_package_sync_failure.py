@@ -63,9 +63,21 @@ def test_output_with_nothing_readable_yields_nothing_and_a_long_one_is_counted()
 
 def test_the_prompt_stands_alone_and_says_when_the_detail_is_unknown():
     result = {"name": "sample-app", "package": "fleet-helpers", "from": "1.0.1", "to": "1.1.0",
-              "branch": "package-sync/fleet-helpers-v1.1.0", "checks": []}
+              "branch": "package-sync/fleet-helpers-v1.1.0", "checks": [], "outcome": "failed"}
     prompt = failure.fix_prompt(result)
     for words in ("sample-app", "fleet-helpers 1.0.1 to 1.1.0", result["branch"], "failure detail unknown",
                   "Never pass it by growing"):
         assert words in prompt
     assert failure.fix_title(result) == "fix: gate fails moving fleet-helpers 1.0.1 to 1.1.0"
+
+
+@pytest.mark.parametrize("code, output, cause", [
+    (3, "docs ratchet: NOT CONFIRMED: C:\\Users\\you\\x could not be read\n[NOT CONFIRMED] docs ratchet\nGATE-RESULT: FAIL",
+     "docs ratchet: NOT CONFIRMED: <path> could not be read"),
+    (3, "unknown state ratchet: PASS (0 hits)\n[WARN] box load lock NOT CONFIRMED - x\n[NOT CONFIRMED] tests\n", "[NOT CONFIRMED] tests"),
+    (3, "nothing said\n", "it exited 3 and its output does not say why"),
+    (None, ">> lint\nok\n>> tests\n[package sync] stopped after 3600 s\n", "timed out after 60 min, in its stage tests"),
+    (None, "gate.exe could not run: not found", "gate.exe could not run: not found"),
+])
+def test_an_unknown_gate_names_its_own_cause(code, output, cause):
+    assert failure.unknown_cause(code, output, 3600) == cause

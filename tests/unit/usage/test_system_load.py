@@ -165,6 +165,8 @@ def test_the_trend_runs_without_demand_and_colours_the_reading(box):
         box.run(sl.TICK_SECONDS, 90.0)
         now += sl.TICK_SECONDS
         sl.record_trend(now)
+        assert sl.trend_level(now) == ("attention" if now >= 105.0 + sl.ATTENTION_WINDOW_SECONDS else "unknown")
+    assert sl.trend_level(now + sl.MAX_AGE_SECONDS + 1) == "unknown"
     now = _drive(box, [10.0], start=now)
     out = sl.read(now=now)
     assert out["cpu_percent"] == 10.0

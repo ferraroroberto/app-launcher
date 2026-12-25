@@ -608,9 +608,9 @@ surfaces:
     holds:
       - the heading's count of repos behind, or how far an update run is
       - an Update button with the behind count, and Refresh (check for new versions)
-      - one line per package source with its latest release, or why it could not be read
+      - one line per known package with its latest release, why it could not be read, or that no project on this computer uses it
       - 'one row per project and package it pins - the version it is on, one chip (up to date, behind with both versions, version unknown, updated or gate failed), the last run''s reason where it did not update, and the update bot''s PR (open with a link, or unknown with why)'
-      - on a row whose gate failed, its failing checks folded, Copy fix prompt and Send to chief
+      - on a row whose gate failed, its failing checks folded, Copy fix prompt and Send to chief; on one whose gate gave no result, its cause, the next step and the same two buttons
       - a footer with when GitHub was last read for pull requests
     does:
       - reads on open and on Refresh, which checks for new versions
@@ -633,12 +633,13 @@ surfaces:
     reach:
       - Update on the Packages card, or Report on the run's closing toast
     holds:
-      - the plan, one line per repo with what a run will do
-      - during a run, how far it is and each finished repo with its result and reason, naming the update bot's superseded PRs it closed or could not confirm closed
-      - after it, the totals per result and one line per repo
-      - on a failed repo that kept its branch, its failing checks folded, Copy fix prompt and Send to chief
+      - the plan, one line per repo and package with its versions and what a run will do
+      - during a run, how far it is, the repo and package it is on and what it waits for, and each finished one with its result and reason, naming the update bot's superseded PRs it closed or could not confirm closed
+      - after it, the totals per result naming each repo, package and versions (updated and up to date folded), then one line per move, those that need a person first
+      - on a failed repo that kept its branch, its failing checks folded, Copy fix prompt and Send to chief; on an unknown one, its cause, a Next line and the same two buttons
     does:
       - one confirm starts the run; closing the sheet leaves it going
+      - Retry skipped runs only the skipped repo and package pairs again, each once its session is idle; Close when none was skipped
       - Restart on a result asks once for another repo, or opens this app's own restart sheet
       - Copy fix prompt copies the request to repair the move; Send to chief files it as an issue and queues it
     links:
