@@ -161,6 +161,13 @@ def test_one_request_per_shape_in_flight_and_none_while_hidden(authed_page: Page
     _open_board(page)
     _reset_peak(page, "board")
     board.hold = True
+    # Off the views that show them, the app list and the usage reads slow to
+    # 30 s, and the way back reads at once.
+    for read in ("fetchApps", "fetchRateLimits"):
+        _fake_clock.wait_for_interval(page, 30_000, read)
+    with page.expect_request("**/api/apps"), page.expect_request("**/api/rate-limits"):
+        page.locator("#tabClaude").click()
+    page.locator("#tabBoard").click()
     page.locator("#tabClaude").click()
     page.locator("#tabBoard").click()
     _pile_on(page, 5_000)

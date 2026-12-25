@@ -513,7 +513,6 @@ function upstreamChip(up) {
 // footer. Both stay hidden until the first git-status fetch lands.
 function renderGitSummary(items) {
   const meta = els.projectsSummaryMeta;
-  const footer = els.gitCheckedFooter;
   const known = !!state.gitStatus;
   if (meta) {
     const dirty = known ? items.filter(function (a) {
@@ -526,10 +525,14 @@ function renderGitSummary(items) {
       meta.appendChild(document.createTextNode(dirty + ' uncommitted'));
     }
   }
-  if (footer) {
-    footer.hidden = !(known && state.gitStatusAt);
-    if (!footer.hidden) footer.textContent = 'Git checked ' + checkedAgo(state.gitStatusAt);
-  }
+  renderGitChecked();
+}
+
+export function renderGitChecked() {
+  const footer = els.gitCheckedFooter;
+  if (!footer) return;
+  footer.hidden = !(state.gitStatus && state.gitStatusAt);
+  if (!footer.hidden) footer.textContent = 'Git checked ' + checkedAgo(state.gitStatusAt);
 }
 
 function checkedAgo(ms) {

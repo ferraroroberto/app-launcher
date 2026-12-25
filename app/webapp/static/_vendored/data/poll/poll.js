@@ -10,6 +10,10 @@
  *   - A hidden tab or locked screen arms no tick. Coming back reads once,
  *     straight away, then resumes the normal spacing.
  *
+ * Two optional savings: a poll whose data only some in-app views show names
+ * them (`inView`) and reads rarely elsewhere, and onlyChanged() skips the
+ * redraw of an answer equal to the one already on screen.
+ *
  * A poll faster than the fleet's 2 s floor is allowed only while a job is in
  * progress: it declares `activeWhile`, stops by itself once that turns false,
  * and `kick()` starts it again when the next job begins.
@@ -41,11 +45,55 @@ export function singleFlight(read) {
   return shared;
 }
 
+// Wrap a redraw so an answer equal to the last one drawn draws nothing.
+// `versionOf(payload)` names what the drawing depends on (a server version, or
+// the fields without their timestamps); without it the whole payload is compared.
+// A payload that cannot be compared is drawn: unknown is not unchanged.
+// Returns true when it drew. `.reset()` draws the next one whatever it holds,
+// for a caller that painted something else over it (an error state).
+export function onlyChanged(draw, versionOf) {
+  let last;
+  function drawIfChanged(payload) {
+    let next;
+    try {
+      next = JSON.stringify(versionOf ? versionOf(payload) : payload);
+    } catch (_) {
+      next = undefined;
+    }
+    if (next !== undefined && next === last) return false;
+    // Forgotten first: a draw that throws is tried again on the next answer.
+    last = undefined;
+    draw(payload);
+    last = next;
+    return true;
+  }
+  drawIfChanged.reset = function () {
+    last = undefined;
+  };
+  return drawIfChanged;
+}
+
+// The polls that declared `inView`, each told when the app switches view.
+const viewPolls = new Set();
+
+// Call once from the app's view switch, after its state says the new view.
+export function viewChanged() {
+  viewPolls.forEach(function (onViewChange) { onViewChange(); });
+}
+
+// The spacing of an `inView` poll on a view that does not show its data.
+const ELSEWHERE_MS = 30000;
+
 // Poll `read` every `ms` after it settles, paused while the page is hidden.
 // opts.activeWhile: a predicate; while it returns false no tick is armed.
+// opts.inView: a predicate; while it returns false the spacing is
+// opts.elsewhereMs (default 30 s). viewChanged() reads once on the way in.
 // Returns { stop, kick }: stop() ends the poll for good, kick() reads now.
 export function startPoll(read, ms, opts) {
   const activeWhile = (opts && opts.activeWhile) || null;
+  const inView = (opts && opts.inView) || null;
+  const elsewhereMs = Math.max(ms, (opts && opts.elsewhereMs) || ELSEWHERE_MS);
+  let wasInView = inView === null || !!inView();
   let timer = null;
   let running = false;
   let stopped = false;
@@ -54,9 +102,15 @@ export function startPoll(read, ms, opts) {
     return stopped || document.hidden || (activeWhile !== null && !activeWhile());
   }
 
+  function spacing() {
+    if (inView === null) return ms;
+    wasInView = !!inView();
+    return wasInView ? ms : elsewhereMs;
+  }
+
   function arm() {
     window.clearTimeout(timer);
-    timer = idle() ? null : window.setTimeout(tick, ms);
+    timer = idle() ? null : window.setTimeout(tick, spacing());
   }
 
   async function tick() {
@@ -86,6 +140,17 @@ export function startPoll(read, ms, opts) {
     }
   }
   document.addEventListener('visibilitychange', onVisibility);
+
+  function onViewChange() {
+    const now = !!inView();
+    if (now === wasInView) return;
+    wasInView = now;
+    // A read already out arms the right spacing when it settles.
+    if (running) return;
+    if (now) tick();
+    else arm();
+  }
+  if (inView !== null) viewPolls.add(onViewChange);
   arm();
 
   return {
@@ -94,6 +159,7 @@ export function startPoll(read, ms, opts) {
       window.clearTimeout(timer);
       timer = null;
       document.removeEventListener('visibilitychange', onVisibility);
+      viewPolls.delete(onViewChange);
     },
     kick: function () {
       if (!running) tick();

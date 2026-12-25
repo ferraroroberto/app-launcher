@@ -10,6 +10,7 @@
  * set.
  */
 
+import { onlyChanged } from '../_vendored/data/poll/poll.js';
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, toast, logPollFailure } from '../api.js';
 import { renderHomeHead } from '../shell/home-head.js';
@@ -20,7 +21,7 @@ import { handleLaunchResponse } from '../terminal/terminal.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
 import { switchEl } from '../_vendored/controls/switch/switch.js';
 import {
-  codingLaunch, renderAgentVisibility, renderCodingList, renderFavoriteAgent,
+  codingLaunch, renderAgentVisibility, renderCodingList, renderFavoriteAgent, renderGitChecked,
   wireCoding, wireFavoriteAgent,
 } from './apps-coding.js';
 import { openRename, wireRenameDialog, wireScanDialog } from './apps-dialogs.js';
@@ -443,6 +444,16 @@ function retryApps() {
   fetchApps().catch(function () {});
 }
 
+// What the drawn lists depend on: the answer, plus what a redraw reads from
+// elsewhere and nothing else repaints. An equal one draws nothing.
+const drawApps = onlyChanged(renderApps, function (body) {
+  const pick = document.getElementById('codingModelCombo');
+  return [
+    body, state.agents, state.vscodeAvailable,
+    pick && pick.dataset.value, state.config && state.config.model_catalog,
+  ];
+});
+
 export async function fetchApps() {
   if (!appsReadAt) {
     setAsyncState(els.appsState, 'loading', { message: 'Reading apps…' });
@@ -453,6 +464,7 @@ export async function fetchApps() {
     body = await jsonApi('/api/apps');
   } catch (exc) {
     // The Trays card reads the same registry, so it fails with it.
+    drawApps.reset();
     failedFetchState(els.appsState, !!appsReadAt, appsReadAt, 'the apps', retryApps);
     failedFetchState(els.traysState, !!appsReadAt, appsReadAt, 'the trays', retryApps);
     throw exc;
@@ -462,7 +474,9 @@ export async function fetchApps() {
   setAsyncState(els.traysState, 'ready');
   state.apps = body.apps || [];
   state.miniAppsEnabled = !!body.mini_apps_enabled;
-  renderApps();
+  drawApps(body);
+  // The footer's age moves with the clock, not with the registry.
+  renderGitChecked();
   // Self-throttled: the ledger moves once per /perf-review run, not per poll.
   fetchAppsPerf(renderBatLists).catch(function () {});
 }
