@@ -33,6 +33,7 @@ from src.jobs.registry.argv import ArgvRejected
 from src.jobs.registry.config import Job, JobsConfig
 from src.jobs.run import pre_start
 from src.jobs.run.run_status import RunStatus
+from src.safe_files.safe_redact import redact
 
 logger = logging.getLogger(__name__)
 
@@ -134,7 +135,7 @@ async def _dry_run_execute(job: Job, raw_params: Dict[str, Any]) -> Dict[str, An
         # fault — only a genuine spawn failure (OSError) is a 500.
         if refused:
             raise HTTPException(status_code=400, detail=f"refused: {exc}")
-        raise HTTPException(status_code=500, detail=f"spawn failed: {exc}")
+        raise HTTPException(status_code=500, detail=f"spawn failed: {redact(exc)}")
     return {"run_id": run_dir.name, "job_id": job.id, "dry_run": True}
 
 

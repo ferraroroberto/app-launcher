@@ -19,6 +19,7 @@ import { setAsyncState } from '../widgets/async-state.js';
 import { els } from '../state.js';
 import { shortDate } from '../shared/format.js';
 import { LEDGER_UNREADABLE, PerfCardState, perfCardState } from './perf-card-state.js';
+import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 
 // A ledger changes once per /perf-review run, so a slow cadence is plenty; the
 // Apps poll that triggers this runs every few seconds.
@@ -133,7 +134,7 @@ function sparkline(values) {
 // breach has one. The anchor is the 44px touch target, the pill is what is drawn.
 function issuesLink(name, url) {
   const a = node('a', 'perf-issues');
-  a.href = url;
+  a.href = safeUrl(url);
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
   a.dataset.track = 'apps.perf-issues';

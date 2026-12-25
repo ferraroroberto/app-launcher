@@ -13,6 +13,7 @@ import { foldGroups, syncAutomatic } from '../chat/automatic-fold.js';
 import { isSentFile } from '../chat/transcript-media.js';
 import { fullStamp } from '../shared/time-stamp.js';
 import { matchableSelector, splitSelectors, terminalBlock, themeSelector } from './snapshot-model.js';
+import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 
 const CSP = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'";
 
@@ -248,7 +249,7 @@ function fact(list, name, value, href) {
   const dd = make('dd');
   if (href) {
     const a = make('a', null, value);
-    a.href = href;
+    a.href = safeUrl(href);
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
     dd.appendChild(a);

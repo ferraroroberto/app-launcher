@@ -174,6 +174,7 @@ def _call(method: str, path: str, *, query: Optional[Dict[str, str]] = None,
         # Loopback only (checked above): the cert names the tailnet host.
         context = ssl.create_default_context()
         context.check_hostname = False
+        # security-exempt: loopback only, checked above; the certificate names the tailnet host
         context.verify_mode = ssl.CERT_NONE
     try:
         # security-exempt: _env() refuses any LAUNCHER_RELAY_URL whose host is not loopback, and this

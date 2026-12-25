@@ -132,7 +132,8 @@ def _persist_tunnel_url(hostname: str) -> None:
         TUNNEL_URL_FILE.parent.mkdir(parents=True, exist_ok=True)
         TUNNEL_URL_FILE.write_text(url + "\n", encoding="utf-8")
         logger.info(f"📡 Tunnel URL → {TUNNEL_URL_FILE}")
-        logger.info(f"   {url}")
+        # probe-fake-exempt: log line only, the probe itself is untouched
+        logger.info(f"   https://{hostname}")
         if token:
             logger.info(
                 "🔐 auth_token is set — the URL above includes ?token=… so "

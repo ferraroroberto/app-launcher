@@ -48,7 +48,6 @@ import shutil
 import socket
 import subprocess
 import sys
-import tarfile
 import tempfile
 import threading
 import time
@@ -66,6 +65,7 @@ from src import runtime_files
 from src.chief.planning.queue_status import QueueStatus  # noqa: E402
 from src.clients.github import GH_CMD_ENV  # noqa: E402
 from src.git_utils import run_git  # noqa: E402
+from src.safe_files.safe_paths import extract_archive
 from src.safe_outbound import OutboundRefused, fetch  # noqa: E402
 from src.subprocess_flags import NO_WINDOW  # noqa: E402
 from tests.e2e.stub_session import STUB_FLAG, write_claude_shim  # noqa: E402
@@ -120,8 +120,7 @@ def export_head(dest: Path) -> Path:
     tar = dest.parent / "head.tar"
     if run_git(REPO_ROOT, ["archive", "--format=tar", "-o", str(tar), "HEAD"], timeout=120, warn_on_failure=True) is None:
         raise RuntimeError("git archive HEAD failed")
-    with tarfile.open(tar) as archive:
-        archive.extractall(dest, filter="data")
+    extract_archive(tar, dest)
     tar.unlink()
     return dest
 

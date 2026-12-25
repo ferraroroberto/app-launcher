@@ -171,6 +171,7 @@ async def _stream_stats(
 async def screen_ws(websocket: WebSocket) -> None:
     """Stream one monitor until the viewer goes away."""
     # Accept first, then gate, so the browser gets the close code and reason.
+    # security-exempt: ws_terminal_gate below refuses another site's page before the first send
     await websocket.accept()
     refusal = ws_terminal_gate(websocket, label="screen")
     if refusal is not None:

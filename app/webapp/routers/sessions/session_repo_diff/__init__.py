@@ -24,6 +24,7 @@ from app.webapp.routers.board.board_spawn import (
     read_live_sessions,
 )
 from src.git_utils import run_git
+from src.safe_files.safe_redact import redact
 from src.session_view.files.git_changes import file_diff, is_git_repo, list_changes
 
 logger = logging.getLogger(__name__)
@@ -65,5 +66,5 @@ async def session_repo_file_diff(sid: str, request: Request, path: str = Query(d
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"bad path: {exc}") from exc
     except OSError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail=redact(exc)) from exc
     return result.to_dict()

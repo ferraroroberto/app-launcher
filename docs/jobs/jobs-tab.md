@@ -869,8 +869,8 @@ Set the Pushover keys in `config/webapp_config.json` and flip `notify_on_failure
 
 ```json
 {
-  "pushover_api_token": "azGDORePK8gMaC0QOYAMyEEuzJnyUi",
-  "pushover_user_key":  "uQiRzpo4DXghDmr9QzzfQu27cmVRsG",
+  "pushover_api_token": "<your app token>",
+  "pushover_user_key":  "<your user key>",
   "notify_on_failure":     true,
   "notify_failure_streak": 3,
   "notify_failure_summary": false

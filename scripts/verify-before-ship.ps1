@@ -218,7 +218,7 @@ $ratchetStages = @(
     @{ Name = "start here"; Argv = @("-m", "fleet_ratchets.start_here_ratchet")
        NotConfirmed = "the README or a guide page exists but could not be read as UTF-8"
        Failed = "a guide page is missing or still holds template text, the README does not link docs/start-here.md, or a step lacks its check or fail line beyond .ratchets/start-here.json; see the named hit above." }
-    # Maintained scanners (ruff bandit codes, Semgrep, pip-audit) keyed into one baseline that only shrinks.
+    # Maintained scanners (ruff bandit codes, Semgrep, pip-audit, gitleaks) keyed into one baseline that only shrinks.
     @{ Name = "security"; Argv = @("-m", "fleet_ratchets.security_ratchet")
        NotConfirmed = "a listed scanner is not installed or did not answer, or git could not name the touched files"
        Failed = "a new High finding, or a new finding in a touched file, beyond .ratchets/security.json; see the named tool, rule and file above." }

@@ -17,6 +17,7 @@ cannot demonstrate same-loop contention — the same reason
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 from types import SimpleNamespace
 
@@ -42,8 +43,8 @@ class _FakeRequest:
         self.headers: dict = {"content-type": "application/json"}
         self.query_params: dict = {}
 
-    async def json(self) -> dict:
-        return self._payload
+    async def stream(self):
+        yield json.dumps(self._payload).encode()
 
 
 def _slow_discover_new(**_kwargs) -> list:

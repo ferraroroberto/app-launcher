@@ -10,6 +10,7 @@ import {
   KINDS, ORDER_LABELS, axisHours, countPoints, flowTiles, focusVerdict, gapsVerdict, gatesVerdict, heatCell,
   hourLabel, hoursText, issueRow, orderVerdict, parallelVerdict, pct, points, rhythmVerdict, sourceRows,
 } from './flow-model.js';
+import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 
 const painter = chartPainter();
 const NOTHING = 'none';
@@ -197,7 +198,7 @@ export function renderRhythm(data, kind) {
 
 function link(url, text) {
   const a = el('a', null, text);
-  a.href = url;
+  a.href = safeUrl(url);
   a.target = '_blank';
   a.rel = 'noopener';
   return a;

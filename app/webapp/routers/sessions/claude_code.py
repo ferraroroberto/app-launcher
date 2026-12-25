@@ -28,6 +28,7 @@ from src.launching.vscode_workspace import (
 from src.progress.run_tracker import RunProgress
 from src.registry import load_registry
 from src.request_timing import TimedExecutor
+from src.safe_files.safe_redact import redact
 from src.scanner import ProjectDir, git_status, scan_project_dirs
 from src.session_view.files.git_changes import (
     file_diff,
@@ -111,7 +112,7 @@ async def open_project_in_vscode(project_id: str, request: Request) -> Dict[str,
         pid = await run_on(OUTBOUND, open_workspace, workspace)
     except OSError as exc:
         raise HTTPException(
-            status_code=500, detail=f"could not open VS Code: {exc}"
+            status_code=500, detail=f"could not open VS Code: {redact(exc)}"
         ) from exc
     return {"ok": True, "workspace": str(workspace), "created": created, "pid": pid}
 
@@ -150,7 +151,7 @@ async def project_file_diff(project_id: str, request: Request, path: str = "") -
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=f"bad path: {exc}") from exc
     except OSError as exc:
-        raise HTTPException(status_code=500, detail=str(exc)) from exc
+        raise HTTPException(status_code=500, detail=redact(exc)) from exc
     return result.to_dict()
 
 
@@ -196,7 +197,7 @@ async def open_project_folder(project_id: str, request: Request) -> Dict[str, An
     try:
         pid = await run_on(OUTBOUND, open_folder, project.project_dir)
     except OSError as exc:
-        raise HTTPException(status_code=503, detail=f"could not open folder: {exc}") from exc
+        raise HTTPException(status_code=503, detail=f"could not open folder: {redact(exc)}") from exc
     return {"ok": True, "path": str(project.project_dir), "pid": pid}
 
 

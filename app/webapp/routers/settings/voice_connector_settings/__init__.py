@@ -38,6 +38,7 @@ from fastapi import APIRouter, HTTPException, Request
 from app.webapp.route_pools import APP_PROBES, MISC_FILES, run_on
 from app.webapp.routers._helpers import maybe_json
 from src.middleware import is_pc_itself, terminal_http_gate
+from src.safe_files.safe_redact import redact
 from src.usage import origin as usage_origin
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.guard import armed, batching
@@ -142,7 +143,7 @@ async def voice_connector_memory(request: Request) -> Dict[str, Any]:
     try:
         items = await run_on(MISC_FILES, memory.notes)
     except memory.MemoryUnreadable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise HTTPException(status_code=503, detail=redact(exc)) from exc
     return {"notes": items, "max_notes": memory.MAX_NOTES, "max_chars": memory.MAX_CHARS}
 
 
@@ -153,7 +154,7 @@ async def voice_connector_memory_add(request: Request) -> Dict[str, Any]:
     try:
         return await run_on(MISC_FILES, memory.add, body.get("text"))
     except memory.MemoryUnreadable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise HTTPException(status_code=503, detail=redact(exc)) from exc
     except VoiceToolError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
 
@@ -168,6 +169,6 @@ async def voice_connector_memory_delete(request: Request) -> Dict[str, Any]:
     try:
         return await run_on(MISC_FILES, memory.remove, note_id)
     except memory.MemoryUnreadable as exc:
-        raise HTTPException(status_code=503, detail=str(exc)) from exc
+        raise HTTPException(status_code=503, detail=redact(exc)) from exc
     except VoiceToolError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
