@@ -120,7 +120,7 @@ function sumItem(cards, body) {
 }
 
 // The lane's children: the sum line, one group per open bucket, then the
-// folded buckets. `renderRow` draws one issue card (board.js's renderIssueCard).
+// folded buckets. `renderRow` draws one issue card (board.js's renderCard).
 export function bucketNodes(cards, body, renderRow) {
   const byBucket = {};
   cards.forEach(function (card) {
