@@ -12,13 +12,55 @@
 .flow-page a { color: var(--accent-text); }
 .flow-page .card-title + .progress-chart { margin-top: 8px; }
 .flow-page .home-title { margin: 0; }
+/* The header's other buttons are 34px; at that box the tap area reaches 44px. */
+#flowBack { --icon-btn-box: 34px; }
+/* Every control fills its row: stacked full width, and on a wide screen the
+   view tabs over one line of filters. */
 .flow-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 10px;
 }
+.flow-controls > * { flex: 1 1 100%; min-width: 0; }
 .flow-controls .segmented-item { min-width: var(--hit-min); padding: 0 12px; }
+.flow-custom {
+  display: flex;
+  gap: 8px 10px;
+  font-size: var(--font-body-sm);
+  color: var(--muted);
+}
+.flow-custom[hidden] { display: none; }
+.flow-custom label { display: flex; flex: 1 1 0; align-items: center; gap: 6px; min-width: 0; }
+/* The select's box (select-native): 36px drawn inside a 44px hit area, so the
+   dates line up with the segmented groups and dropdowns. */
+.flow-custom .flow-date {
+  --native-inset: calc((var(--hit-min) - var(--control-h)) / 2);
+  box-sizing: border-box;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  height: var(--hit-min);
+  padding: 0 10px;
+  border-style: solid;
+  border-color: transparent;
+  border-width: var(--native-inset) 0;
+  border-radius: var(--radius-md) / calc(var(--radius-md) + var(--native-inset));
+  background: var(--input-bg) padding-box;
+  box-shadow: inset 0 0 0 1px var(--control-border);
+  color: var(--ink);
+  font-size: var(--font-label);
+  /* iOS ignores width and height on a native date input. */
+  -webkit-appearance: none;
+  appearance: none;
+}
+.flow-date:focus-visible { outline-offset: calc(2px - var(--native-inset)); }
+.flow-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px 10px;
+}
+.flow-filters .select-native { width: 100%; min-width: 0; }
 .flow-note { margin: 0; font-size: var(--font-body-sm); color: var(--muted); }
 .flow-note:empty { display: none; }
 .flow-problem {
@@ -42,6 +84,7 @@
 .flow-verdict { margin: 4px 0 8px; font-size: var(--font-body-sm); color: var(--fg); }
 @media (min-width: 640px) {
   .flow-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .flow-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 700px) {
   .flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -111,4 +154,11 @@
 @media (min-width: 1100px) and (pointer: fine) {
   .app:has(> #paneFlow:not([hidden])) { max-width: 1400px; }
   .flow-tiles { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  /* One line of filters: each group's share follows its number of segments,
+     From / To and Refresh keep their own width. */
+  .flow-controls > [aria-label="Range"] { flex: 4 1 0; }
+  .flow-controls > [aria-label="Group by"] { flex: 3 1 0; }
+  .flow-controls > .flow-custom, .flow-controls > .button-surface { flex: 0 0 auto; }
+  .flow-custom label { flex: 0 0 auto; }
+  .flow-custom .flow-date { width: 9.5rem; }
 }

@@ -37,6 +37,10 @@
           <button data-track="flow.range-180" type="button" class="segmented-item" data-range="180" aria-pressed="false">6m</button>
           <button data-track="flow.range-custom" type="button" class="segmented-item" data-range="custom" aria-pressed="false">Custom</button>
         </div>
+        <div id="flowCustom" class="flow-custom" hidden>
+          <label>From <input id="flowFrom" class="flow-date" type="date" aria-label="From day"></label>
+          <label>To <input id="flowTo" class="flow-date" type="date" aria-label="To day"></label>
+        </div>
         <div class="segmented" role="group" aria-label="Group by">
           <button data-track="flow.bucket-day" type="button" class="segmented-item" data-bucket="day" aria-pressed="true">Day</button>
           <button data-track="flow.bucket-week" type="button" class="segmented-item" data-bucket="week" aria-pressed="false">Week</button>
@@ -45,10 +49,6 @@
         <button data-track="flow.refresh" type="button" id="flowRefresh" class="button-surface hit-target">
           <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg> Refresh
         </button>
-        <div id="flowCustom" class="progress-custom" hidden>
-          <label>From <input id="flowFrom" type="date" aria-label="From day"></label>
-          <label>To <input id="flowTo" type="date" aria-label="To day"></label>
-        </div>
       </div>
       <p id="flowRange" class="flow-note"></p>
       <div id="flowProblem" class="flow-problem" role="status" hidden></div>
@@ -154,7 +154,7 @@
       </div>
 
       <div id="flowViewIssues" class="flow-view" data-flow-view="issues" hidden>
-        <div class="flow-controls">
+        <div class="flow-filters">
           <select data-track="flow.issue-outcome" id="flowOutcome" class="select-native" aria-label="Outcome">
             <option value="">All outcomes</option>
             <option value="merged">Merged</option>

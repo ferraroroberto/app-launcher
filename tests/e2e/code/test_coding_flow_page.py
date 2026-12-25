@@ -74,6 +74,34 @@ def _open(page: Page, base_url: str, tmp_path: Path) -> None:
     _boot(page, base_url, _Progress(_payload(added=1200), _payload(added=1200)))
 
 
+# Whatever the screen, a row of controls ends where the page does.
+_ROWS = """sel => {
+  const host = document.querySelector(sel).getBoundingClientRect();
+  const rows = [];
+  for (const part of document.querySelectorAll(sel + ' > :not([hidden])')) {
+    const box = part.getBoundingClientRect();
+    const row = rows.find(r => Math.abs(r.mid - (box.top + box.bottom) / 2) < 8);
+    if (row) row.right = Math.max(row.right, box.right), row.left = Math.min(row.left, box.left), row.n += 1;
+    else rows.push({mid: (box.top + box.bottom) / 2, left: box.left, right: box.right, n: 1});
+  }
+  return rows.map(r => [Math.round(r.left - host.left), Math.round(host.right - r.right), r.n]);
+}"""
+
+
+def _assert_controls_fill_their_rows(page: Page) -> None:
+    wide = page.evaluate("matchMedia('(min-width: 1100px) and (pointer: fine)').matches")
+    _view(page, "Issues")
+    assert page.evaluate(_ROWS, "#flowViewIssues .flow-filters") == (
+        [[0, 0, 2]] if page.viewport_size["width"] >= 640 else [[0, 0, 1], [0, 0, 1]])
+    _view(page, "Flow")
+    page.locator("#paneFlow").get_by_role("button", name="Custom", exact=True).click()
+    expect(page.locator("#flowFrom")).to_be_visible()
+    # Wide: the tabs, then range, From / To, grouping and Refresh on one line.
+    assert page.evaluate(_ROWS, "#paneFlow > .flow-controls") == (
+        [[0, 0, 1], [0, 0, 4]] if wide else [[0, 0, 1]] * 5)
+    _view(page, "Issues")
+
+
 def _view(page: Page, name: str) -> None:
     page.locator("#paneFlow").get_by_role("button", name=name, exact=True).click()
 
@@ -136,6 +164,17 @@ def test_views_name_an_unknown_source_and_fit_the_screen(page: Page, base_url: s
     expect(merged).to_contain_text("Merged3.0 h later")
     expect(merged.get_by_role("link", name="PR #103")).to_have_attribute(
         "href", "https://example.test/me/atlas-web/pull/103")
+    _assert_controls_fill_their_rows(page)
+
     page.locator("#flowOutcome").select_option("not_planned")
     expect(page.locator(".flow-issue")).to_have_count(1)
     expect(page.locator(".flow-issue")).to_contain_text("No lane recorded")
+
+    # A slow grouping switch says it is running until its figures arrive.
+    held: list = []
+    page.route(re.compile(r".*/api/coding-flow\?.*bucket=week.*"), lambda route: held.append(route))
+    page.locator("#paneFlow").get_by_role("button", name="Week", exact=True).click()
+    loading = page.locator("#toast")
+    expect(loading).to_contain_text("Loading data…")
+    held[0].fallback()
+    expect(loading).to_be_hidden()
