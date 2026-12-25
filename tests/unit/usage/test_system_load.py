@@ -1,7 +1,8 @@
 """The page header's CPU reading (#1522): the shared sampler and its route.
 
-Pins the four states the header draws (normal, attention after a sustained
-≥70%, danger at ≥90%, unknown as its own state), that the route answers
+Pins the four states the header draws (normal, attention after 2 minutes
+averaging ≥80%, danger after 5 minutes averaging ≥95%, unknown as its own
+state), that no spike colours the number, that the route answers
 from the cached sample without touching psutil, that the sampler idles
 without demand, and that a process name never carries a path or a command
 line. All data is invented: no real process list reaches a test.
@@ -82,24 +83,107 @@ def test_a_quiet_box_reads_normal_with_its_percent(box):
     assert out["cores"] == 16
 
 
-def test_attention_needs_thirty_sustained_seconds_at_or_over_seventy(box):
-    # ~27 s of load (2 + 5 x 5): not yet sustained.
-    now = _drive(box, [75.0] * 6)
-    assert sl.read(now=now)["level"] == "normal"
-    box.run(sl.TICK_SECONDS, 75.0)
-    now += sl.TICK_SECONDS
-    sl.tick_once(now)
-    assert sl.read(now=now)["level"] == "attention"
+class _Feed:
+    """Counter readings for one CpuTrend, one per tick, on an invented clock."""
+
+    def __init__(self) -> None:
+        self.trend = sl.CpuTrend()
+        self.at = self.busy = self.total = 0.0
+        self.trend.add(0.0, 0.0, 0.0)
+
+    def run(self, seconds: float, percent: float) -> str:
+        for _ in range(int(seconds / sl.TICK_SECONDS)):
+            self.at += sl.TICK_SECONDS
+            self.total += sl.TICK_SECONDS
+            self.busy += sl.TICK_SECONDS * percent / 100.0
+            self.trend.add(self.at, self.busy, self.total)
+        return self.trend.level()
 
 
-def test_one_dip_under_seventy_breaks_the_sustained_run(box):
-    now = _drive(box, [80.0] * 4 + [60.0] + [80.0] * 4)
-    assert sl.read(now=now)["level"] == "normal"
+def test_a_single_spike_stays_normal():
+    feed = _Feed()
+    assert feed.run(sl.TICK_SECONDS, 99.0) == "normal"
+    assert feed.run(600, 20.0) == "normal"
+    assert feed.run(sl.TICK_SECONDS, 99.0) == "normal"
 
 
-def test_danger_at_ninety_percent(box):
-    now = _drive(box, [95.0])
-    assert sl.read(now=now)["level"] == "danger"
+def test_two_minutes_at_eighty_turns_attention():
+    feed = _Feed()
+    assert feed.run(115, 80.0) == "normal"  # not yet two minutes of readings
+    assert feed.run(sl.TICK_SECONDS, 80.0) == "attention"
+
+
+def test_five_minutes_at_ninety_five_turns_danger():
+    feed = _Feed()
+    assert feed.run(295, 96.0) == "attention"
+    assert feed.run(sl.TICK_SECONDS, 96.0) == "danger"
+
+
+def test_the_line_is_an_average_so_one_dip_does_not_break_it():
+    feed = _Feed()
+    feed.run(100, 90.0)
+    feed.run(10, 30.0)
+    assert feed.run(10, 90.0) == "attention"
+
+
+def test_a_level_is_let_go_only_after_a_minute_under_the_line():
+    feed = _Feed()
+    feed.run(120, 85.0)
+    # Idle from here: the 2-minute average is first under 80 at 10 s, so the
+    # minute under the line ends at 70 s.
+    assert feed.run(65, 0.0) == "attention"
+    assert feed.run(sl.TICK_SECONDS, 0.0) == "normal"
+
+
+def test_a_return_over_the_line_restarts_the_minute():
+    feed = _Feed()
+    feed.run(120, 85.0)
+    feed.run(50, 0.0)
+    feed.run(120, 90.0)
+    assert feed.run(50, 0.0) == "attention"
+
+
+def test_danger_steps_down_to_attention_while_the_two_minute_average_stays_high():
+    feed = _Feed()
+    feed.run(300, 100.0)
+    # The 5-minute average is first under 95 at 105 s; a minute later, at 165 s,
+    # danger is let go.
+    assert feed.run(160, 85.0) == "danger"
+    assert feed.run(sl.TICK_SECONDS, 85.0) == "attention"
+
+
+def test_a_hole_in_the_readings_restarts_the_average():
+    feed = _Feed()
+    feed.run(300, 100.0)
+    feed.at += sl.TREND_GAP_SECONDS
+    assert feed.run(sl.TICK_SECONDS, 100.0) == "normal"
+
+
+def test_the_trend_runs_without_demand_and_colours_the_reading(box):
+    now = 100.0
+    for _ in range(30):
+        box.run(sl.TICK_SECONDS, 90.0)
+        now += sl.TICK_SECONDS
+        sl.record_trend(now)
+    now = _drive(box, [10.0], start=now)
+    out = sl.read(now=now)
+    assert out["cpu_percent"] == 10.0
+    assert out["level"] == "attention"
+
+
+def test_unreadable_counters_drop_the_colour(box, monkeypatch):
+    now = 100.0
+    for _ in range(30):
+        box.run(sl.TICK_SECONDS, 90.0)
+        now += sl.TICK_SECONDS
+        sl.record_trend(now)
+
+    def boom():
+        raise OSError("probe failed")
+
+    monkeypatch.setattr(sl, "_cpu_busy_total", boom)
+    sl.record_trend(now + sl.TICK_SECONDS)
+    assert sl._trend.level() == "normal"
 
 
 def test_a_stale_sample_reads_unknown(box):
@@ -134,9 +218,9 @@ def test_a_failing_sampler_reads_unknown_error(monkeypatch):
     assert out["reason"] == "error"
 
 
-def test_an_idle_gap_rebaselines_and_drops_the_sustained_history(box):
-    now = _drive(box, [80.0] * 7)
-    assert sl.read(now=now)["level"] == "attention"
+def test_an_idle_gap_rebaselines_and_drops_the_last_sample(box):
+    now = _drive(box, [80.0] * 2)
+    assert sl.read(now=now)["cpu_percent"] == 80.0
     # Demand lapsed: the next tick is far later and only takes a baseline.
     later = now + 10 * sl.TICK_SECONDS
     assert sl.tick_once(later) is None

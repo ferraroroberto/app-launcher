@@ -20,6 +20,13 @@ milliseconds, so the Windows sampler uses that. Command lines are read only
 for the interpreters inside the shown groups (capped per group), to name a
 script and the repo folder it runs in.
 
+**The colour is about minutes, not a moment.** The reading's ``level`` comes
+from rolling averages (:class:`CpuTrend`), never from one sample. Its input is
+the whole box's two cumulative CPU counters, recorded every
+:data:`TICK_SECONDS` whether or not anyone is asking: well under a millisecond
+a tick, and without it a 5-minute average would need a page held open for 5
+minutes.
+
 **Unknown is its own state.** No sample yet (``warming``), a sample older
 than :data:`MAX_AGE_SECONDS` (``stale``: the tick died or stalled) or a
 sampler that raised (``error``) all read ``unknown``, never ``0%``.
@@ -62,9 +69,17 @@ WAKE_SECONDS = 1.0
 FIRST_WINDOW_SECONDS = 2.0
 DEMAND_WINDOW_SECONDS = 60.0
 MAX_AGE_SECONDS = 3 * TICK_SECONDS
-SUSTAIN_SECONDS = 30.0
-ATTENTION_PERCENT = 70.0
-DANGER_PERCENT = 90.0
+# The reading's two lines: an average at or over the percent, across the window.
+ATTENTION_PERCENT = 80.0
+ATTENTION_WINDOW_SECONDS = 120.0
+DANGER_PERCENT = 95.0
+DANGER_WINDOW_SECONDS = 300.0
+# A level is let go only after its average has stayed under the line this long,
+# so a box hovering on the line does not flicker.
+CLEAR_AFTER_SECONDS = 60.0
+# A longer hole between two counter readings means the PC slept or the loop was
+# held: the average restarts rather than span it.
+TREND_GAP_SECONDS = 60.0
 TOP_N = 3
 # The sampler's own thread: a slow process walk then stalls only the header's
 # reading, never a request on the loop's shared default pool.
@@ -125,9 +140,67 @@ class _Baseline:
     procs: Dict[Tuple[int, int], Tuple[str, float]]
 
 
+class CpuTrend:
+    """The CPU's rolling averages and the level they hold. Pure: the caller
+    feeds it ``(time, busy seconds, total seconds)`` counter readings.
+
+    A window counts only once the readings cover all of it, so a short burst
+    right after start never colours the number.
+    """
+
+    _LINES = (
+        (LEVEL_DANGER, DANGER_PERCENT, DANGER_WINDOW_SECONDS),
+        (LEVEL_ATTENTION, ATTENTION_PERCENT, ATTENTION_WINDOW_SECONDS),
+    )
+
+    def __init__(self) -> None:
+        self._points: Deque[Tuple[float, float, float]] = deque()
+        # A held level -> when its average went under the line (None: still over).
+        self._held: Dict[str, Optional[float]] = {}
+
+    def add(self, at: float, busy: float, total: float) -> None:
+        if self._points and at - self._points[-1][0] > TREND_GAP_SECONDS:
+            self.reset()
+        self._points.append((at, busy, total))
+        # Keep exactly one reading as old as the longest window.
+        while len(self._points) > 1 and at - self._points[1][0] >= DANGER_WINDOW_SECONDS:
+            self._points.popleft()
+        for level, percent, window in self._LINES:
+            average = self._average(window)
+            if average is not None and average >= percent:
+                self._held[level] = None
+            elif level in self._held:
+                since = self._held[level]
+                if since is None:
+                    self._held[level] = at
+                elif at - since >= CLEAR_AFTER_SECONDS:
+                    del self._held[level]
+
+    def _average(self, window: float) -> Optional[float]:
+        """Percent busy over the last ``window`` seconds; None until covered."""
+        now, busy, total = self._points[-1]
+        for at, busy_then, total_then in reversed(self._points):
+            if now - at >= window:
+                span = total - total_then
+                return 100.0 * (busy - busy_then) / span if span > 0 else None
+        return None
+
+    def last_at(self) -> Optional[float]:
+        return self._points[-1][0] if self._points else None
+
+    def level(self) -> str:
+        return next((level for level, _, _ in self._LINES if level in self._held), LEVEL_NORMAL)
+
+    def reset(self) -> None:
+        self._points.clear()
+        self._held.clear()
+
+
 _lock = threading.Lock()
 _baseline: Optional[_Baseline] = None
-_history: Deque[Sample] = deque()
+_latest: Optional[Sample] = None
+_trend = CpuTrend()
+_trend_failed = False
 _last_demand = 0.0
 _last_error: Optional[str] = None
 
@@ -311,29 +384,6 @@ def process_owner(pid: int) -> Optional[str]:
     return _owner_of(pid, _cmdline(pid))
 
 
-def level_for(samples: Iterable[Sample]) -> str:
-    """The reading's tone from the samples so far (oldest first).
-
-    ``danger`` when the latest window averaged ≥ :data:`DANGER_PERCENT`;
-    ``attention`` when every sample across a full :data:`SUSTAIN_SECONDS`
-    stayed ≥ :data:`ATTENTION_PERCENT`; else ``normal``.
-    """
-    samples = list(samples)
-    if not samples:
-        return LEVEL_UNKNOWN
-    latest = samples[-1]
-    if latest.cpu_percent >= DANGER_PERCENT:
-        return LEVEL_DANGER
-    covered = 0.0
-    for sample in reversed(samples):
-        if sample.cpu_percent < ATTENTION_PERCENT:
-            return LEVEL_NORMAL
-        covered += sample.window_seconds
-        if covered >= SUSTAIN_SECONDS - 0.5:
-            return LEVEL_ATTENTION
-    return LEVEL_NORMAL
-
-
 def _top(before: ProcTimes, after: ProcTimes, elapsed: float) -> List[ProcLoad]:
     """The busiest groups of processes over the window.
 
@@ -381,20 +431,20 @@ def _top(before: ProcTimes, after: ProcTimes, elapsed: float) -> List[ProcLoad]:
 def tick_once(now: Optional[float] = None) -> Optional[Sample]:
     """Baseline or sample, whichever is due. Blocking; the tick runs it off the loop.
 
-    A missing or stale baseline (demand lapsed) is re-taken and the history
-    dropped, so a sustained reading never spans an idle gap.
+    A missing or stale baseline (demand lapsed) is re-taken and the last sample
+    dropped, so a reading never describes the far side of an idle gap.
     """
-    global _baseline, _last_error
+    global _baseline, _latest, _last_error
     now = time.monotonic() if now is None else now
     with _lock:
         baseline = _baseline
-        has_sample = bool(_history)
+        has_sample = _latest is not None
     if baseline is None or now - baseline.at > 2 * TICK_SECONDS:
         busy, total = _cpu_busy_total()
         procs = _process_times()
         with _lock:
             _baseline = _Baseline(now, busy, total, procs)
-            _history.clear()
+            _latest = None
         return None
     due = TICK_SECONDS if has_sample else FIRST_WINDOW_SECONDS
     if now - baseline.at < due:
@@ -416,9 +466,7 @@ def tick_once(now: Optional[float] = None) -> Optional[Sample]:
     took = time.perf_counter() - started
     with _lock:
         _baseline = _Baseline(now, busy, total, procs)
-        _history.append(sample)
-        while _history and _history[0].at < now - SUSTAIN_SECONDS - 2 * TICK_SECONDS:
-            _history.popleft()
+        _latest = sample
         if _last_error is not None:
             breadcrumbs.info("✅ system load sampler recovered")
         _last_error = None
@@ -427,16 +475,41 @@ def tick_once(now: Optional[float] = None) -> Optional[Sample]:
     return sample
 
 
+def record_trend(now: Optional[float] = None) -> None:
+    """Add one counter reading to the trend when a tick is due. Cheap enough
+    for the loop. A failed read drops the trend: unread never colours."""
+    global _trend_failed
+    now = time.monotonic() if now is None else now
+    with _lock:
+        last = _trend.last_at()
+    if last is not None and now - last < TICK_SECONDS:
+        return
+    try:
+        busy, total = _cpu_busy_total()
+    except Exception:  # noqa: BLE001 — a failed read must not end the tick loop
+        with _lock:
+            _trend.reset()
+        if not _trend_failed:
+            breadcrumbs.exception("❌ CPU counters unreadable; the header stays uncoloured")
+        _trend_failed = True
+        return
+    with _lock:
+        _trend.add(now, busy, total)
+    _trend_failed = False
+
+
 def _demanded() -> bool:
     with _lock:
         return time.monotonic() - _last_demand <= DEMAND_WINDOW_SECONDS
 
 
 async def tick_forever() -> None:
-    """Sample every TICK_SECONDS while the header polls; idle otherwise."""
+    """Record the trend every TICK_SECONDS; sample the processes only while the
+    header polls."""
     global _last_error
     while True:
         await asyncio.sleep(WAKE_SECONDS)
+        record_trend()
         if not _demanded():
             continue
         try:
@@ -455,9 +528,9 @@ def read(now: Optional[float] = None) -> Dict[str, Any]:
     now = time.monotonic() if now is None else now
     with _lock:
         _last_demand = now
-        samples = list(_history)
+        latest = _latest
+        level = _trend.level()
         error = _last_error
-    latest = samples[-1] if samples else None
     reason: Optional[str] = None
     if error is not None:
         reason = "error"
@@ -477,7 +550,7 @@ def read(now: Optional[float] = None) -> Dict[str, Any]:
             "age_seconds": None if latest is None else round(now - latest.at, 1),
         }
     return {
-        "level": level_for(samples),
+        "level": level,
         "reason": None,
         "cpu_percent": round(latest.cpu_percent, 1),
         "memory": {
@@ -496,10 +569,12 @@ def read(now: Optional[float] = None) -> Dict[str, Any]:
 
 def reset() -> None:
     """Drop all state. Tests only."""
-    global _baseline, _last_demand, _last_error
+    global _baseline, _latest, _trend_failed, _last_demand, _last_error
     with _lock:
         _baseline = None
-        _history.clear()
+        _latest = None
+        _trend.reset()
+        _trend_failed = False
         _last_demand = 0.0
         _last_error = None
 

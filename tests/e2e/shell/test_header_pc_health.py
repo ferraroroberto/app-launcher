@@ -1,7 +1,7 @@
-"""The hub's PC health verdict beside every header's CPU reading.
+"""The hub's PC health verdict in every header's CPU reading.
 
-The hub judges the machine; the launcher draws a dot on each tab's reading only for ``watch`` or
-``act``, and the PC load sheet carries the reason and fix. A verdict the
+The hub judges the machine; the launcher colours each tab's CPU number for ``watch`` or
+``act`` (never a second dot), and the PC load sheet carries the reason and fix. A verdict the
 launcher cannot read is ``Not confirmed`` in the sheet, never ``OK``.
 ``/api/system/load`` and ``/api/system/health`` are route-mocked with invented
 data before ``goto()``.
@@ -47,7 +47,7 @@ def _open_sheet(page: Page):
 
 
 @pytest.mark.iphone
-def test_watch_and_act_draw_a_toned_dot_with_the_reason_and_fix(
+def test_watch_and_act_colour_the_number_with_the_reason_and_fix(
     authed_page: Page, base_url: str
 ) -> None:
     page = authed_page
@@ -56,16 +56,17 @@ def test_watch_and_act_draw_a_toned_dot_with_the_reason_and_fix(
     _boot(page, base_url)
 
     chip = page.locator(_CHIP)
-    expect(chip).to_have_attribute("data-pc-health", "danger")
+    expect(chip).to_have_attribute("data-level", "danger")
     expect(chip).to_have_text("20%")
     expect(chip).to_have_attribute("aria-label", re.compile(r"PC health: needs action, Camera Hub holds 4M handles"))
-    # A dot on the reading's corner: the header line keeps its width.
+    # The number's own colour, no dot on it: the one dot is the health light's.
+    assert chip.evaluate("el => getComputedStyle(el, '::after').content") == "none"
     head = stable_eval(
         page.locator("#paneClaude > .home-head"),
         "(head) => ({ height: head.getBoundingClientRect().height, overflow: head.scrollWidth - head.clientWidth })",
     )
     assert head["height"] <= 60 and head["overflow"] <= 0, head
-    danger = chip.evaluate("el => getComputedStyle(el, '::after').backgroundColor")
+    danger = chip.evaluate("el => getComputedStyle(el).color")
 
     # Tapping the reading opens the PC load sheet on the verdict.
     chip.click()
@@ -80,8 +81,8 @@ def test_watch_and_act_draw_a_toned_dot_with_the_reason_and_fix(
     page.unroute(re.compile(r".*/api/system/health$"))
     _route_health(page, _verdict("watch", "Handles are climbing"))
     _refetch_health(page)
-    expect(chip).to_have_attribute("data-pc-health", "attention")
-    assert chip.evaluate("el => getComputedStyle(el, '::after').backgroundColor") != danger
+    expect(chip).to_have_attribute("data-level", "attention")
+    assert chip.evaluate("el => getComputedStyle(el).color") != danger
 
 
 def _assert_a_long_process_label_wraps_and_the_figure_keeps_its_line(page: Page, body) -> None:
@@ -298,11 +299,11 @@ def _machine(ports, commit) -> dict:
     }
 
 
-def _assert_the_dot_rides_every_tab_and_the_sheet_lists_the_port_holders(
+def _assert_the_colour_rides_every_tab_and_the_sheet_lists_the_port_holders(
     page: Page, state: dict
 ) -> None:
-    """No Machine card sits on the Code or Board tab. The verdict is a dot on
-    every header's reading: drawn for ``watch`` and ``act``, never for ``ok``
+    """No Machine card sits on the Code or Board tab. The verdict colours
+    every header's reading: for ``watch`` and ``act``, never for ``ok``
     or a verdict the page could not read ("Not confirmed" stays a sheet state).
     The sheet lists the port holders, the last exhaustion event and the hub
     link. Runs on the page the verdict test already loaded."""
@@ -311,29 +312,29 @@ def _assert_the_dot_rides_every_tab_and_the_sheet_lists_the_port_holders(
     readings = page.locator(".cpu-reading")
     total = readings.count()
     assert total >= 5, f"expected a reading in every pane's header, found {total}"
-    for verdict, machine, dot in (
-        ("ok", _machine(3.2, 68.5), ""),
+    for verdict, machine, level in (
+        ("ok", _machine(3.2, 68.5), "normal"),
         ("watch", _machine(55.0, 40.0), "attention"),
         ("act", _machine(84.5, 40.0), "danger"),
-        ("unknown", None, ""),
+        ("unknown", None, "normal"),
     ):
         state.update(status=200, body={
             "verdict": verdict, "why": "unreachable" if verdict == "unknown" else None,
             "reason": None, "fix": None, "machine": machine, "hub_url": None,
         })
         _refetch_health(page)
-        expect(page.locator(f".cpu-reading[data-pc-health='{dot}']")).to_have_count(total)
+        expect(page.locator(f".cpu-reading[data-level='{level}']")).to_have_count(total)
     state.update(status=200, body={
         "verdict": "act", "why": None, "reason": "TCP dynamic ports at 85% in use", "fix": None,
         "machine": _machine(84.5, 40.0), "hub_url": "http://127.0.0.1:8000/admin/",
     })
     _refetch_health(page)
-    # The Board's own reading carries the dot and opens the same sheet.
+    # The Board's own reading carries the colour and opens the same sheet.
     page.locator("#tabBoard").click()
     expect(page.locator("#paneBoard")).to_be_visible()
     expect(page.locator(".machine-health")).to_have_count(0)
     board = page.locator("#paneBoard > .home-head .cpu-reading")
-    expect(board).to_have_attribute("data-pc-health", "danger")
+    expect(board).to_have_attribute("data-level", "danger")
     board.click()
     body = page.locator("#cpuSheetBody")
     expect(body.locator("[data-row='ports']")).to_contain_text("85%")
@@ -370,15 +371,15 @@ def test_the_sheet_reads_each_verdict_the_hub_sends(authed_page: Page, base_url:
     _boot(page, base_url)
     chip = page.locator(_CHIP)
 
-    # OK draws no dot, and the sheet says OK.
+    # OK colours nothing, and the sheet says OK.
     expect(chip).to_have_text("20%")
-    expect(chip).to_have_attribute("data-pc-health", "")
+    expect(chip).to_have_attribute("data-level", "normal")
     sheet_body = _open_sheet(page)
     health = sheet_body.locator("[data-row='health']")
     expect(health).to_contain_text("OK")
 
     # A verdict the launcher cannot read is Not confirmed, never OK, and
-    # draws no dot either.
+    # colours nothing either.
     for status, body, words in (
         (200, _verdict("unknown", "no sample yet", why="hub"), "no sample yet"),
         (200, _verdict("unknown", why="unreachable"), "Couldn't reach the hub"),
@@ -390,7 +391,7 @@ def test_the_sheet_reads_each_verdict_the_hub_sends(authed_page: Page, base_url:
         expect(sheet_body).to_contain_text(words)
         expect(health).to_contain_text("Not confirmed")
         expect(health).not_to_contain_text("OK")
-        expect(chip).to_have_attribute("data-pc-health", "")
+        expect(chip).to_have_attribute("data-level", "normal")
 
     # An owner without a restart id gets no Restart button: only an
     # allowlisted process does, and the server decides which.
@@ -407,13 +408,13 @@ def test_the_sheet_reads_each_verdict_the_hub_sends(authed_page: Page, base_url:
         note = sheet_body.locator(".cpu-sheet-note", has_text="Restarted automatically")
         expect(note).to_have_text("Restarted automatically at 02:14 · Elgato Wave Link" + tail)
 
-    _assert_the_dot_rides_every_tab_and_the_sheet_lists_the_port_holders(page, state)
+    _assert_the_colour_rides_every_tab_and_the_sheet_lists_the_port_holders(page, state)
     _assert_the_sheet_shows_each_disk_and_an_older_hub_shows_none(page, state)
     _assert_a_clear_takes_one_alert_out_and_names_what_is_still_over(page, state)
 
 
 def _assert_a_clear_takes_one_alert_out_and_names_what_is_still_over(page: Page, state: dict) -> None:
-    """Each alert has its Clear, whose answer redraws the sheet and the dot at
+    """Each alert has its Clear, whose answer redraws the sheet and the colour at
     once. A redraw between press and release must not replace the button, a
     refused clear says so and keeps the alert, and a cleared condition still
     over its limit reads Cleared, never OK."""
@@ -457,13 +458,13 @@ def _assert_a_clear_takes_one_alert_out_and_names_what_is_still_over(page: Page,
     clear.click()
     expect(body.locator("[data-row^='alert-']")).to_have_count(1)
     expect(body.locator("[data-row='health']")).to_contain_text("Watch")
-    expect(reading).to_have_attribute("data-pc-health", "attention")
+    expect(reading).to_have_attribute("data-level", "attention")
 
     body.get_by_role("button", name="Clear alert: Memory commit").click()
     expect(body.locator("[data-row^='alert-']")).to_have_count(0)
     expect(body.locator("[data-row='health'] strong")).to_have_text("Cleared")
     expect(body).to_contain_text("still over the limit: Memory commit 88%")
-    expect(reading).to_have_attribute("data-pc-health", "")
+    expect(reading).to_have_attribute("data-level", "normal")
     assert asked == [port["id"], port["id"], commit["id"]]
     page.locator("#cpuSheetDone").click()
 

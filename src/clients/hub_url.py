@@ -8,7 +8,7 @@ The shape is narrow on purpose: this app calls the URL from the PC itself, so
 it must name loopback or a machine on the home network (never a public host),
 over http or https, with nothing after the host and port. The check asks the
 hub's ``/healthz`` and says why when it cannot be reached, so a typo is refused
-at the field instead of leaving the health dot ``unknown`` with no explanation.
+at the field instead of leaving the health verdict ``unknown`` with no explanation.
 """
 
 from __future__ import annotations
