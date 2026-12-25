@@ -13,6 +13,7 @@ from __future__ import annotations
 import json
 import subprocess
 import threading
+import time
 from pathlib import Path
 
 from src import webapp_config
@@ -66,7 +67,11 @@ def _hold_the_sweep_then_land_it(client, monkeypatch) -> None:
     assert client.post("/api/board/github/refresh").status_code == 200
     sweep = next((t for t in threading.enumerate() if t.name == "ci-runs-refresh"), None)
     if sweep is not None:
-        assert reached.wait(timeout=10), "the sweep never reached a repo"
+        # The gate's config stops the sweep before any repo, so it either
+        # reaches one and is held there, or ends on its own.
+        deadline = time.monotonic() + 10
+        while sweep.is_alive() and not reached.wait(timeout=0.05):
+            assert time.monotonic() < deadline, "the sweep neither reached a repo nor ended"
     release.set()
     if sweep is not None:
         sweep.join(timeout=10)
