@@ -8,7 +8,8 @@ The steps, in order (docs/jobs/package-sync.md has the table of outcomes):
    branch of that name from an earlier run is cut again only when it holds nothing but that run's pin commit.
 4. Install the pin into the repo's own ``.venv``.
 5. Run the repo's gate: exit 0 passes, exit 3 or a timeout is unknown, anything else fails,
-   naming the stage that printed the failure.
+   naming the stage that printed the failure. An unknown gate runs once more on the same branch
+   when the computer is quiet and the checkout is still free; a failed gate never does.
 6. Every pass merges into the base, majors included. A merge pushes the base to the repo's
    ``origin`` when it has one. No deploy. A merged move of a runtime package whose app is
    running says how it can be restarted (:mod:`src.package_sync.restart`); nothing restarts here.
@@ -73,6 +74,9 @@ class Context:
     own_root: Optional[Path] = None  # this app's own checkout, restarted through its own sheet
     log_dir: Optional[Path] = None
     extra_env: Dict[str, str] = field(default_factory=dict)
+    #: Waits for a quiet computer; empty when it is, else why an unknown gate is not run again.
+    quiet: Callable[[], str] = lambda: "the computer's load is not read here"
+    say: Callable[[str], None] = lambda step: None  # tells the watcher what the move is waiting for
 
 
 @dataclass
@@ -91,6 +95,8 @@ class Result:
     prs: List[Dict[str, Any]] = field(default_factory=list)  # the bot's superseded PRs: closed or unknown
     checks: List[str] = field(default_factory=list)  # what failed; empty on a failure means it was not read
     gate_failed: bool = False  # the repo's gate ran and said no, as opposed to an earlier step failing
+    cause: str = ""  # why a kept branch has no gate result
+    next_step: str = ""  # the one thing to do about an unknown result
 
     def to_dict(self) -> Dict[str, Any]:
         out = {
@@ -98,9 +104,13 @@ class Result:
             "to": self.target, "outcome": self.outcome, "reason": self.reason, "kind": self.kind,
             "stage": self.stage, "branch": self.branch, "restart": self.restart,
             "prs": self.prs, "checks": self.checks, "gate_failed": self.gate_failed,
+            "cause": self.cause, "next_step": self.next_step, "fix_prompt": "",
         }
-        # A failed move that kept its branch is one somebody can repair.
-        out["fix_prompt"] = failure.fix_prompt(out) if self.outcome == FAILED and self.branch else ""
+        # A move that kept its branch is one somebody can repair.
+        if self.branch and self.outcome == FAILED:
+            out["fix_prompt"] = failure.fix_prompt(out)
+        elif self.branch and self.outcome == UNKNOWN and self.cause:
+            out["fix_prompt"] = failure.unknown_prompt(out)
         return out
 
 
@@ -155,7 +165,7 @@ def run_command(argv: Sequence[str], cwd: Path, timeout: int, log: Optional[Path
     except subprocess.TimeoutExpired:
         _kill_tree(proc.pid)
         out, _ = proc.communicate()
-        out = (out or "") + f"\n[package sync] stopped after {timeout} s\n"
+        out = (out or "") + f"\n{failure.STOPPED} {timeout} s\n"
         code = None
     if log is not None:
         try:
@@ -173,7 +183,7 @@ def gate_argv(row: PinnedRepo) -> Tuple[List[str], Dict[str, str], str]:
     """
     py = str(venv_python(row.path))
     if row.settings.gate:
-        return [g.replace("{python}", py) for g in row.settings.gate], {}, "the [ratchets_update] gate"
+        return [g.replace("{python}", py) for g in row.settings.gate], {}, f"the [{row.package.table}] gate"
     script = row.path / "scripts" / "verify-before-ship.ps1"
     if script.is_file() and sys.platform == "win32":
         argv, env = ps_script.script_command(script, policy=ps_script.effective_policy())
@@ -283,17 +293,42 @@ def _restart_of(row: PinnedRepo, served: str, res: Result, ctx: Context) -> None
     res.reason += f"; it is running ({served}) on the old version{how}"
 
 
-def _run_gate(row: PinnedRepo, gate: Tuple[List[str], Dict[str, str], str], branch: str, res: Result,
+def _retry_refusal(row: PinnedRepo, cut_at: Tuple[str, str], code: Optional[int], out: str, ctx: Context) -> str:
+    """Why an unknown gate is not run again; empty when it may be. Waits for a quiet computer first."""
+    if code is None and not failure.timed_out(code, out):
+        return "it never started"
+    ctx.say("its gate gave no result; waiting for a quiet computer to run it once more")
+    loud = ctx.quiet()
+    if loud:
+        return loud
+    if not all(cut_at) or checkout_head(row.path) != cut_at:
+        return "the checkout changed"
+    return preflight.busy(row.path, ctx.sessions()) or ""
+
+
+def _run_gate(row: PinnedRepo, gate: Tuple[List[str], Dict[str, str], str], cut_at: Tuple[str, str], res: Result,
               ctx: Context) -> bool:
-    """Run the repo's gate on the branch; False, with ``res`` saying why, unless it passed."""
+    """Run the repo's gate on the branch, an unknown one twice; False, with ``res`` saying why, unless it passed."""
     argv, gate_env, gate_name = gate
+    branch = res.branch
     log = (ctx.log_dir or journal.log_dir()) / f"{row.name}-{row.package.name}-{res.target}.log"
     logger.info("ℹ️ package sync: %s gate (%s) started", row.name, gate_name)
     code, out = run_command(argv, row.path, row.settings.gate_timeout, log, ctx, gate_env)
+    again = ""
+    if code is None or code == GATE_UNKNOWN_EXIT:
+        refusal = _retry_refusal(row, cut_at, code, out, ctx)
+        again = f"not run again: {refusal}" if refusal else "run twice"
+        logger.info("ℹ️ package sync: %s gate gave no result (%s); %s", row.name,
+                    failure.unknown_cause(code, out, row.settings.gate_timeout, row.path), refusal or "running it again")
+        if not refusal:
+            ctx.say("running its gate once more")
+            log = log.with_name(f"{log.stem}-retry.log")
+            code, out = run_command(argv, row.path, row.settings.gate_timeout, log, ctx, gate_env)
     if code is None or code == GATE_UNKNOWN_EXIT:
         res.outcome = UNKNOWN
-        res.reason = (f"{gate_name} " + ("timed out" if code is None else "could not establish its result")
-                      + f"; branch {branch} is kept")
+        res.cause = failure.unknown_cause(code, out, row.settings.gate_timeout, row.path)
+        res.next_step = failure.unknown_next_step(code, out, branch, log.name)
+        res.reason = f"{gate_name} gave no result: {res.cause} ({again}); branch {branch} is kept"
         return False
     if code != 0:
         res.stage = failing_stage(out)
@@ -360,11 +395,13 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
             res.outcome, res.reason = FAILED, f"the install failed: {error}; branch {branch} is kept"
             res.checks = [failure.redact(f"install failed: {error}", row.path)]
             return res
-        if not _run_gate(row, (argv, gate_env, gate_name), branch, res, ctx):
+        if not _run_gate(row, (argv, gate_env, gate_name), cut_at, res, ctx):
             return res
         if not all(cut_at) or checkout_head(row.path) != cut_at:
             res.outcome = UNKNOWN
-            res.reason = f"the checkout changed while {gate_name} ran, so nothing was merged; branch {branch} is kept"
+            res.cause = f"the checkout changed while {gate_name} ran"
+            res.reason = f"{res.cause}, so nothing was merged; branch {branch} is kept"
+            res.next_step = f"look at what changed in the checkout, then run the gate on {branch} and merge it once it passes"
             return res
         mid_turn = preflight.busy(row.path, ctx.sessions())
         if mid_turn:
@@ -405,6 +442,7 @@ def _finish(row: PinnedRepo, base: str, branch: str, res: Result, empty: bool, i
         res.reason += f"; the checkout could not return to {base}, so it is still on {branch}"
         if res.outcome == MERGED:
             res.outcome = UNKNOWN
+            res.next_step = f"check out {base} in that repo; the move itself is merged"
         return
     if res.outcome == MERGED or empty:
         run_git_proc(row.path, ["branch", "-D", branch], timeout=GIT_TIMEOUT_S)

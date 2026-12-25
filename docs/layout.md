@@ -127,7 +127,7 @@ app-launcher/
 │   │                           #   background tasks, the plan and `/resume` pickers, Antigravity's ask_question, Copilot's ask_user form, transcript-file location, the working-tree diff
 │   ├── transcript_flavors/     # per-harness transcript-line grammars (claude/codex/grok/pi/antigravity/copilot)
 │   ├── desktop/                # the Screen view's PC side: capture, input, cursor, clipboard, browser, session kind (Console or Remote Desktop), the lid close action (lid_keep_awake.py), the Prevent lock nudge (prevent_lock.py)
-│   ├── package_sync/           # Code tab Packages card: pins.py, repos.py, listing.py (state and the bot's open PR); run.py, move.py, preflight.py, restart.py, journal.py, superseded.py (the Update run)
+│   ├── package_sync/           # Code tab Packages card: pins.py, repos.py, listing.py (state and the bot's open PR); run.py, move.py, preflight.py, restart.py, journal.py, superseded.py, waits.py (the Update run)
 │   ├── worktrees/              # leftover lane worktrees: contract.py (fleet-config's sweep + safe remover), facts.py, service.py (passes, Keep, Remove)
 │   ├── life_os/                # Life OS: capture, history, title, the delete routine, the index, a search hit's match fields (search_match.py), zombie sweep + backup, the relay registry, the calendar grant Settings reads (google_calendar.py), the skill sources beside Life OS and their launch arguments (skill_sources.py)
 │   ├── skill_repo/             # the skill-repo library shared byte for byte with the other launchers (docs/jobs/skill-repo.md): roots + path jail, recap status, file listing + rename rules, the stat-keyed directory listing cache, the history-source registry

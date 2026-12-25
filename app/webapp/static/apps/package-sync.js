@@ -30,6 +30,9 @@ const OUTCOME = {
   skipped: ['skipped', 'attention'], unknown: ['unknown', 'attention'], current: ['up to date', 'neutral'],
   waiting: ['waiting', 'neutral'], running: ['running', 'accent'],
 };
+// The report's order: what needs a person first, then what needs nothing.
+const RANK = ['failed', 'unknown', 'open', 'skipped', 'merged', 'current'];
+const SETTLED = ['merged', 'current'];
 
 const view = { repos: [], packages: [], prsReadAt: null, run: null, listed: false, planned: false,
   // Kept across the sheet's re-renders, by repo and package: open check lists and filed issues.
@@ -67,12 +70,21 @@ function outcomeWord(x) {
   return x.gate_failed ? 'gate failed' : (OUTCOME[x.outcome] || OUTCOME.unknown)[0];
 }
 
-// What a run will do with the row, in the plan's words.
+// Both versions, held on one line, or the one version where nothing moves.
+function versions(from, to) {
+  return to && to !== from ? from + '\u00a0\u2192\u00a0' + to : from;
+}
+
+// Every line of the sheet names a move the same way: repo, package, versions.
+function moveName(name, pkg, from, to) {
+  return [name, pkg, versions(from, to)].join(SEP);
+}
+
+// What a run will do with the row, in the plan's words; a move's versions are in its name.
 function planWords(row) {
   if (row.settings_error) return 'will be skipped: ' + row.settings_error;
   if (row.state === 'unknown') return 'version unknown: ' + (row.source_error || 'it is newer than every release');
-  // An up-to-date row's chip already says it.
-  return row.state === 'current' ? '' : stateWords(row);
+  return '';
 }
 
 function running() {
@@ -137,7 +149,8 @@ function rowItem(row) {
   if (row.pr.state === 'open') chips.push(chip('PR #' + row.pr.number, 'accent'));
   // A merged row's chip says it all, a failed gate's chip names itself; any other outcome
   // carries its word with its reason.
-  const said = !x || x.outcome === 'merged' ? '' : x.gate_failed ? x.reason : outcomeWord(x) + ': ' + x.reason;
+  const why = !x || x.outcome === 'merged' ? '' : x.gate_failed ? x.reason : outcomeWord(x) + ': ' + x.reason;
+  const said = x && x.next_step ? why + '. Next: ' + x.next_step : why;
   const li = actionRow({
     id: row.id + ':' + row.package,
     title: row.name,
@@ -150,17 +163,17 @@ function rowItem(row) {
     trailing: verbs(row),
   }).li;
   if (x && x.fix_prompt) {
-    const key = checksKey(x);
-    li.append(failingChecks(x, key), fixActions(x, key));
+    li.append(...handOff(x));
   }
   return li;
 }
 
-// One line per package source: its latest release, or why it could not be read.
+// One line per package: its latest release, or why it could not be read, or that nothing here uses it.
 function sourceLine(pkg) {
   const p = document.createElement('p');
   p.className = 'group-footer';
-  p.textContent = pkg.name + ': ' + (pkg.error || 'latest ' + pkg.latest);
+  p.textContent = pkg.name + ': ' + (pkg.repos === 0 ? 'no project here uses it'
+    : pkg.error || 'latest ' + pkg.latest);
   return p;
 }
 
@@ -235,7 +248,9 @@ function buildSheet() {
   d.querySelector('.detail-close').addEventListener('click', function () { d.close(); });
   d.querySelector('#packageSyncConfirm').addEventListener('click', function () {
     if (view.planned) start();
-    else if (!running()) d.close();
+    else if (running()) return;
+    else if (skipped().length) begin('/api/package-sync/retry-skipped');
+    else d.close();
   });
   d.addEventListener('close', function () { view.planned = false; });
   return d;
@@ -248,11 +263,15 @@ function stepLine(name, key, why, word) {
   label.className = 'git-sync-name';
   label.textContent = name;
   const c = OUTCOME[key] || OUTCOME.unknown;
-  const reason = document.createElement('span');
-  reason.className = 'git-sync-reasons';
-  reason.textContent = why || '';
-  li.append(label, chip(word || c[0], c[1]), reason);
+  li.append(label, chip(word || c[0], c[1]), reasonLine(why));
   return li;
+}
+
+function reasonLine(text) {
+  const span = document.createElement('span');
+  span.className = 'git-sync-reasons';
+  span.textContent = text || '';
+  return span;
 }
 
 // This app restarts through its own sheet (the app, or the app and the session
@@ -351,18 +370,17 @@ function fixActions(x, key) {
   return row;
 }
 
-// The run is part of the key, so a later run's failure is its own.
-function checksKey(x) {
-  return [view.run.started_at, x.id, x.package].join(':');
+// What a kept branch offers: its failing checks when its gate or install said no, and the prompt.
+// The result's own run is part of the key, so a later run's failure is its own.
+function handOff(x) {
+  const key = [x.run, x.id, x.package].join(':');
+  return x.outcome === 'failed' ? [failingChecks(x, key), fixActions(x, key)] : [fixActions(x, key)];
 }
 
 function resultLine(x) {
-  const li = stepLine(x.name, x.outcome, (x.from && x.to ? x.from + ' to ' + x.to + ': ' : '') + x.reason,
-    x.gate_failed ? 'gate failed' : '');
-  if (x.fix_prompt) {
-    const key = checksKey(x);
-    li.append(failingChecks(x, key), fixActions(x, key));
-  }
+  const li = stepLine(moveName(x.name, x.package, x.from, x.to), x.outcome, x.reason, x.gate_failed ? 'gate failed' : '');
+  if (x.next_step) li.append(reasonLine('Next: ' + x.next_step));
+  if (x.fix_prompt) li.append(...handOff(x));
   if (x.restart === 'self' || x.restart === 'tray') {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -375,16 +393,45 @@ function resultLine(x) {
   return li;
 }
 
-// The totals per outcome, naming their repos.
+function skipped() {
+  return ((view.run && view.run.results) || []).filter(function (r) { return r.outcome === 'skipped'; });
+}
+
+function byNeed(results) {
+  return results.slice().sort(function (a, b) { return RANK.indexOf(a.outcome) - RANK.indexOf(b.outcome); });
+}
+
+// The totals per outcome, one line per repo and package; an outcome that needs nothing is folded.
 function renderSummary(results) {
   const list = el('packageSyncSummary');
-  const by = {};
-  results.forEach(function (r) { (by[r.outcome] = by[r.outcome] || []).push(r.name); });
-  list.replaceChildren(...Object.keys(by).sort().map(function (k) {
-    const word = (OUTCOME[k] || [k])[0];
-    return stepLine(word.charAt(0).toUpperCase() + word.slice(1) + ' (' + by[k].length + ')', k, by[k].join(', '));
-  }));
+  list.replaceChildren(...RANK.map(function (k) {
+    const rows = results.filter(function (r) { return r.outcome === k; });
+    if (!rows.length) return null;
+    const word = OUTCOME[k][0];
+    const li = stepLine(word.charAt(0).toUpperCase() + word.slice(1) + ' (' + rows.length + ')', k, '');
+    const lines = rows.map(function (r) {
+      return reasonLine(r.name + ' (' + r.package + ' ' + versions(r.from, r.to) + ')');
+    });
+    li.lastElementChild.remove();
+    if (SETTLED.includes(k)) li.append(foldedLines(lines));
+    else li.append(...lines);
+    return li;
+  }).filter(Boolean));
   list.hidden = !results.length;
+}
+
+function foldedLines(lines) {
+  const d = document.createElement('details');
+  d.className = 'git-sync-reasons package-sync-checks';
+  const summary = document.createElement('summary');
+  summary.dataset.track = 'package-sync.summary-lines';
+  summary.textContent = 'Show them';
+  d.append(summary, ...lines);
+  return d;
+}
+
+function countWords(n, one) {
+  return n + ' ' + one + (n === 1 ? '' : 's');
 }
 
 function renderSheet() {
@@ -399,26 +446,30 @@ function renderSheet() {
       'A pass goes into main; a failure changes nothing on main.';
     lines = view.repos.map(function (row) {
       const key = row.settings_error ? 'skipped' : row.state === 'current' ? 'current' : row.state === 'behind' ? 'waiting' : 'unknown';
-      return stepLine(row.name, key, planWords(row));
+      return stepLine(moveName(row.name, row.package, row.pinned, row.latest), key, planWords(row));
     });
     el('packageSyncSummary').hidden = true;
   } else {
     const results = (r && r.results) || [];
-    lines = results.map(resultLine);
+    lines = (running() ? results : byNeed(results)).map(resultLine);
     if (running()) {
       intro.textContent = 'Updating ' + Math.min(r.done + 1, r.total || 0) + ' of ' + (r.total || '…') +
         '. You can close this sheet; the run goes on.';
-      if (r.current) lines.push(stepLine(r.current, 'running', ''));
+      if (r.current) lines.push(stepLine(r.current, 'running', r.step));
       el('packageSyncSummary').hidden = true;
     } else {
-      intro.textContent = r && r.error ? 'Stopped early: ' + r.error : 'Done: ' + results.length + (results.length === 1 ? ' repo.' : ' repos.');
+      intro.textContent = r && r.error ? 'Stopped early: ' + r.error : 'Done: ' +
+        countWords(results.length, 'package') + ' in ' +
+        countWords(new Set(results.map(function (x) { return x.id; })).size, 'repo') + '.';
       renderSummary(results);
     }
   }
   el('packageSyncSteps').replaceChildren(...lines);
+  const again = !view.planned && !running() && skipped().length;
   if (view.planned) btn.dataset.track = 'package-sync.confirm';
+  else if (again) btn.dataset.track = 'package-sync.retry-skipped';
   else btn.dataset.track = 'package-sync.done';
-  btn.textContent = view.planned ? 'Update' : running() ? 'Updating…' : 'Close';
+  btn.textContent = view.planned ? 'Update' : running() ? 'Updating…' : again ? 'Retry skipped (' + again + ')' : 'Close';
   btn.disabled = running() && !view.planned;
 }
 

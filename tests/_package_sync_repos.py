@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import sys
 from pathlib import Path
-from typing import Optional, Sequence
+from typing import Optional, Sequence, Tuple
 
 from src.package_sync.pins import PACKAGES
 from src.package_sync.repos import pinned_repos
@@ -47,6 +47,20 @@ def gate_line(code: int, out: str = "", sleep: float = 0) -> str:
     exe = sys.executable.replace("\\", "/")
     script = f"import time,sys; print({out!r}); time.sleep({sleep}); sys.exit({code})"
     return f'gate = ["{exe}", "-c", "{script}"]'
+
+
+def gate_script(repo_root: Path, *steps: Tuple[int, str]) -> str:
+    """A gate that ends as each ``(exit, output)`` in turn, then as the last; its runs are counted in ``runs``."""
+    script = repo_root / "gate.py"
+    script.write_text(
+        "import pathlib, sys\n"
+        f"runs = pathlib.Path({str(repo_root / 'runs')!r})\n"
+        "n = len(runs.read_text()) if runs.exists() else 0\n"
+        "runs.write_text('x' * (n + 1))\n"
+        f"steps = {list(steps)!r}\n"
+        "code, out = steps[min(n, len(steps) - 1)]\n"
+        "print(out)\nsys.exit(code)\n", encoding="utf-8")
+    return f'gate = ["{Path(sys.executable).as_posix()}", "{script.as_posix()}"]'
 
 
 def make_repo(root: Path, source: Path, *, name: str = "sample-app", pinned: str = "1.0.0",

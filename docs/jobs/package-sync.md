@@ -9,13 +9,13 @@ Package sync moves every repo that pins a versioned fleet package to a new relea
 
 ## The card
 
-The **Packages** card, after Projects and closed by default, reads when it opens and on **Refresh** (check for new versions), which reads the release sources again. Each source has one line with its latest release, or why it could not be read. Each row is one project folder and one package it uses: the version it is on, one chip (**up to date**, **behind: 1.0.1 to 1.1.0** or version unknown), and the update bot's open pull request with a link. After a run the row also says how it ended while that still describes it: **updated**, **gate failed** (with the failing checks and the fix hand-off below), **skipped:** and why, or not merged, failed or unknown and why. A row whose last merged move ended at the version it is on offers **Revert to** the version it came from.
+The **Packages** card, after Projects and closed by default, reads when it opens and on **Refresh** (check for new versions), which reads the release sources again. Each package has one line with its latest release, or why it could not be read. A package that no project on this computer pins keeps its line and says so: the rows come from this computer's own checkouts, so a computer with older checkouts can show fewer of them. Each row is one project folder and one package it uses: the version it is on, one chip (**up to date**, **behind: 1.0.1 to 1.1.0** or version unknown), and the update bot's open pull request with a link. After a run the row also says how it ended while that still describes it: **updated**, **gate failed** (with the failing checks and the fix hand-off below), **skipped:** and why, or not merged, failed or unknown and why. A row whose last merged move ended at the version it is on offers **Revert to** the version it came from.
 
 The pull requests come from the Board's GitHub cache. One to a version the repo already pins, or is past, is superseded and not shown. "No bump PR" is said only when that cache is fresh, complete and covers the repo's owner; otherwise the row says why it is unknown.
 
-**Update** (with the number of repos behind) opens the plan, every row with what a run will do. Every passing move merges, majors included; a failing one stays on its branch and changes nothing on the base.
+**Update** (with the number of repos behind) opens the plan, every row with what a run will do. The plan, the run and the report name each move the same way: repo, package, versions. Every passing move merges, majors included; a failing one stays on its branch and changes nothing on the base.
 
-One confirm starts the run on the server. The sheet shows each finished repo with its result and reason; it can be closed, and the run goes on. While a run is out the card's heading counts it (**Updating 2 of 5**) and its button reopens the sheet. When it ends with the sheet closed, a toast gives the totals with **Report** to reopen it. Starting a run is passkey-gated: a run commits, installs, runs gates and pushes with this computer's git sign-in.
+One confirm starts the run on the server. The sheet shows each finished repo with its result and reason; it can be closed, and the run goes on. The report puts what needs you first: failed, unknown, not merged, skipped, then updated and up to date, whose totals are folded. An unknown result also has a **Next:** line with the one thing to do about it. While a run is out the card's heading counts it (**Updating 2 of 5**) and its button reopens the sheet. When it ends with the sheet closed, a toast gives the totals with **Report** to reopen it. Starting a run is passkey-gated: a run commits, installs, runs gates and pushes with this computer's git sign-in.
 
 ## Which repos
 
@@ -45,11 +45,21 @@ The repos run one at a time, in the repo's own checkout:
 2. **Settings and earlier branches.** A repo whose settings table cannot be read is skipped. A `package-sync/<package>-v<version>` branch from an earlier run is cut again when it holds only that run's pin commit; a branch with anything else on it is skipped, never overwritten. The update bot's own branch for the version does not hold the move back.
 3. **Pin.** The branch is cut off the base and the one pin line moves and is committed. A commit that is refused (a hook, no git identity) leaves nothing behind.
 4. **Install.** The pin is installed into the repo's own `.venv`.
-5. **Gate.** Exit 0 passes; exit 3 or a timeout is unknown, never a pass; anything else fails, and the result names the first line of the gate's output that reports a failure and lists its failing checks (below). The full output is kept in the runtime data root under `package-sync-logs/`.
+5. **Gate.** Exit 0 passes; exit 3 or a timeout is unknown, never a pass, and runs once more (below); anything else fails, and the result names the first line of the gate's output that reports a failure and lists its failing checks (below). The full output is kept in the runtime data root under `package-sync-logs/`.
 6. **Merge.** Every pass merges, majors included. The branch is pushed onto the base at `origin` (never forced) when the repo has one, then the local base is fast-forwarded. A checkout that someone moved while the gate ran is not merged, and a session mid-turn at merge time, or an `origin` that refuses the push, leaves the passing branch in place.
 7. **Superseded pull requests.** Whatever the move's result, the update bot's open pull requests to a version at or below the pin on GitHub's base branch are closed with a "superseded by vX.Y.Z" comment, read back, and their branches deleted (never by force-push). Only the bot's own branch names, in the repo itself and aimed at its base, in repos of the configured GitHub owner. A close that could not be confirmed is reported unknown on the repo's result, never as closed. A revert closes none.
 
 Whatever the result, the checkout ends on its base branch (unless someone switched it to a third branch, which is left alone), and a `.venv` left on the new version by a move that did not merge is put back to the base's pin.
+
+### An unknown gate
+
+A gate that exits 3 or times out runs once more on the same branch, and a pass then merges as normal. The second run waits up to 10 minutes for the computer's CPU level (the page header's) to be normal, and does not happen when that level stays high or cannot be read, when the checkout changed, or when a session in it is mid-turn. A failed gate is an answer and is never run again. The second run's output is kept beside the first, with `-retry` in its name.
+
+A result still unknown names its cause (the time limit and the stage it was in, or the gate's own last line that says what could not be established), whether the gate ran twice, and the next step.
+
+### Retry skipped
+
+When a run skipped anything, the report's button is **Retry skipped (N)**. It runs only those repo and package pairs and keeps the other results in the report. A repo whose session is mid-turn is taken once that turn ends; after 10 minutes with none becoming free, the rest are skipped again. It never moves a repo under a working session. It is passkey-gated.
 
 ## Restart
 
@@ -61,9 +71,11 @@ A merged move of a runtime package, where a Python process started from the chec
 
 Restarting is passkey-gated. The offer lasts as long as the last run's report.
 
-## A failed move
+## A move to hand off
 
 A failed row that kept its branch lists **Failing checks**, folded: the gate's own summary lines (check, rule, file and line, count, or a failing test's name), or the install's error. A finding's message is left out, since it can quote the file, and local paths are removed. A failure whose lines could not be read says **failure detail unknown**.
+
+An unknown row that kept its branch offers the same two buttons; its prompt names the cause and the next step in place of the failing checks.
 
 - **Copy fix prompt** puts a self-contained prompt on the clipboard: the repo, the kept branch, the version bump, the failing checks, and the ask to fix the code on that branch until the gate passes, never by growing a baseline, then merge.
 - **Send to chief** files that prompt as a `bug` issue on the repo, one per bump (an open issue with the same title is used again), and publishes a `fix-filed` event to the chief mailbox so the chief queues it. It is passkey-gated, and only the canonical webapp writes the mailbox; otherwise the toast says the chief was not told.
@@ -80,7 +92,7 @@ Both last as long as the last run's report.
 | target version not among the source's releases | failed | none |
 | the pin could not be committed | failed, nothing changed | none |
 | install failed, or gate failed | failed, naming the failing line | kept |
-| gate exit 3 or timed out, or the checkout changed while it ran | unknown | kept |
+| gate exit 3 or timed out (twice, where a second run was safe), or the checkout changed while it ran | unknown, with the cause and the next step | kept |
 | pin newer than every release | unknown, not moved | none |
 | passed, but a session went mid-turn or the push or local merge was refused | not merged, with the reason | kept |
 | any other passing move, majors included | updated (merged) | removed |
