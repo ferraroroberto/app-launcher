@@ -8,8 +8,8 @@ because the lines end up in a GitHub issue (:func:`fix_prompt`).
 from __future__ import annotations
 
 import re
-from pathlib import Path
-from typing import Any, List, Mapping, Optional
+from pathlib import PurePath
+from typing import Any, List, Mapping, Optional, Tuple
 
 #: Lines kept per failed repo; the rest is counted.
 MAX_CHECKS = 40
@@ -32,15 +32,21 @@ _MEMBER = re.compile(r"^ {6}- \S.*")
 _ABSOLUTE = re.compile(r"(?:\b[A-Za-z]:[\\/]|/(?:Users|home)/)[^\s'\"`:;,)\]]*")
 
 
-def redact(line: str, root: Optional[Path] = None) -> str:
+def _root_forms(root: PurePath) -> Tuple[str, str]:
+    """``root`` spelled with each separator: a gate can print either, whatever the host's own is."""
+    forward = str(root).replace("\\", "/")
+    return forward.replace("/", "\\"), forward
+
+
+def redact(line: str, root: Optional[PurePath] = None) -> str:
     """``line`` with the repo's own folder made relative, any other local path removed, and bounded."""
     if root is not None:
-        for form in (str(root), str(root).replace("\\", "/")):
+        for form in _root_forms(root):
             line = re.sub(re.escape(form) + r"[\\/]?", "", line, flags=re.IGNORECASE)
     return _ABSOLUTE.sub("<path>", line).strip()[:_LINE_CHARS]
 
 
-def _block_checks(block: str, root: Optional[Path]) -> List[str]:
+def _block_checks(block: str, root: Optional[PurePath]) -> List[str]:
     """The failing lines of one ``>> stage`` block, or of a whole output that has no stages."""
     found: List[str] = []
     failing = False  # findings count only under a ratchet's own failing header
@@ -48,8 +54,8 @@ def _block_checks(block: str, root: Optional[Path]) -> List[str]:
     for raw in block.splitlines():
         line = raw.rstrip()
         if root is not None:
-            for form in (str(root) + "\\", str(root).replace("\\", "/") + "/"):
-                line = line.replace(form, "")
+            for form, separator in zip(_root_forms(root), ("\\", "/")):
+                line = line.replace(form + separator, "")
         header = _RATCHET.match(line)
         if header:
             failing = not _QUIET.search(header["rest"])
@@ -75,7 +81,7 @@ def _block_checks(block: str, root: Optional[Path]) -> List[str]:
     return found
 
 
-def failing_checks(output: str, root: Optional[Path] = None) -> List[str]:
+def failing_checks(output: str, root: Optional[PurePath] = None) -> List[str]:
     """The gate's failing checks, in its own order; empty when none could be read."""
     found: List[str] = []
     for block in _BLOCK.split(output):
