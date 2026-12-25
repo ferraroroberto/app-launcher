@@ -12,6 +12,8 @@
 .flow-page a { color: var(--accent-text); }
 .flow-page .card-title + .progress-chart { margin-top: 8px; }
 .flow-page .home-title { margin: 0; }
+/* The header's other buttons are 34px; at that box the tap area reaches 44px. */
+#flowBack { --icon-btn-box: 34px; }
 /* Every control fills its row: stacked full width, and on a wide screen the
    view tabs over one line of filters. */
 .flow-controls {
@@ -20,7 +22,7 @@
   align-items: center;
   gap: 8px 10px;
 }
-.flow-controls > * { flex: 1 1 100%; }
+.flow-controls > * { flex: 1 1 100%; min-width: 0; }
 .flow-controls .segmented-item { min-width: var(--hit-min); padding: 0 12px; }
 .flow-custom {
   display: flex;
