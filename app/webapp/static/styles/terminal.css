@@ -208,7 +208,7 @@ body.terminal-open {
   width: min(560px, 100%);
   max-height: 80vh;
   overflow-y: auto;
-  background: var(--card-2);
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 18px 20px;

@@ -347,7 +347,8 @@ function planRow(o) {
       glyph.className = 'board-plan-note-glyph';
       glyph.setAttribute('aria-hidden', 'true');
       glyph.innerHTML = icon('file-text');
-      row.meta.insertBefore(glyph, text.nextSibling);
+      // After the words, before a chip: a plain status stays with its reference.
+      row.meta.insertBefore(glyph, row.meta.querySelector('.chip'));
     }
   }
   // The reader's `unknown` leads the text, so the ellipsis never cuts it.
