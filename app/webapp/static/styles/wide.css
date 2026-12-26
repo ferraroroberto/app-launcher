@@ -251,6 +251,12 @@
      scrollbar gutter beside it shows too. */
   body:has(nav.tabs[data-active-tab="lifeos"]) #lifeOsConvoSheet[open]:not(:modal),
   #lifeOsConvoSheet[open]:not(:modal) .detail-card { background: var(--bg); }
+  /* The footer is a sheet's own card band with rounded foot: here it is flat
+     on the pane. */
+  #lifeOsConvoSheet[open]:not(:modal) .detail-actions {
+    background: var(--bg);
+    border-radius: 0;
+  }
   /* The header and lines keep their height, the transcript takes the rest and
      scrolls, Resume stays at the foot; all of it on the centred measure. */
   #lifeOsConvoSheet[open]:not(:modal) .detail-card {
