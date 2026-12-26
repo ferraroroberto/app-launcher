@@ -670,6 +670,7 @@ export const els = {
   listenersBody: document.getElementById('listenersBody'),
   runningAppsState: document.getElementById('runningAppsState'),
   runningAppsList: document.getElementById('runningAppsList'),
+  runningIdle: document.getElementById('runningIdle'),
   appsNowCol: document.getElementById('appsNowCol'),
   otherPortsCardBody: document.getElementById('otherPortsCardBody'),
   otherPortsRow: document.getElementById('otherPortsRow'),
