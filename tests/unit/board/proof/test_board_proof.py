@@ -541,3 +541,14 @@ def test_the_judge_route_is_loopback_only_and_wants_an_issue(webapp_client, _byp
     assert client.post("/api/board/proof/demo-app/21/judge", json={}).status_code == 400
     assert client.post("/api/board/proof/demo-app/21/judge",
                        headers={"X-Forwarded-For": "203.0.113.9"}, json={"issue": 5}).status_code == 403
+
+
+def test_a_refused_read_of_the_verdicts_is_not_remembered(tmp_path, monkeypatch):
+    """A read refused once must not blank every verdict until the next one is written."""
+    path = tmp_path / "verdicts.json"
+    path.write_text(json.dumps({"demo-app#21": {"state": "ok"}}), encoding="utf-8")
+    real = proof_verdicts.read_json_or
+    monkeypatch.setattr(proof_verdicts, "read_json_or", lambda _path, default, *_a, **_k: default)
+    assert proof_verdicts.read_all(path) == {}
+    monkeypatch.setattr(proof_verdicts, "read_json_or", real)
+    assert proof_verdicts.read_all(path) == {"demo-app#21": {"state": "ok"}}
