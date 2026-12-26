@@ -229,7 +229,7 @@ def test_the_card_lists_measured_apps_against_budget_and_the_rest_with_reasons(
     expect(slow).to_have_attribute("data-over", "true")
     expect(slow.locator(".chip")).to_have_text("Over budget")
     expect(slow).to_contain_text("measured 7 Nov")
-    expect(slow).to_contain_text("cold ready")
+    expect(slow).to_contain_text("over on cold ready")
     expect(slow.locator(".perf-num.is-over")).to_have_text("cold 3.1 s / 2.5 s")
     link = slow.locator("a.perf-issues")
     expect(link).to_have_attribute(

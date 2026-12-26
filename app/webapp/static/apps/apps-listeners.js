@@ -162,7 +162,7 @@ export function renderOtherPortsRow() {
     .filter(function (l) { return !ours.has(l.port); }).length;
   els.otherPortsMeta.textContent = n
     ? n + (n === 1 ? ' listener' : ' listeners') + ' not started here'
-    : 'None besides these';
+    : (state.runningApps.length ? 'None besides these' : 'None found');
 }
 
 function renderListeners() {
