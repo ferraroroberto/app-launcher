@@ -93,7 +93,7 @@ security-settings = { src = "app/webapp/static/_vendored/access/security-setting
 auto-update = { src = "app/webapp/static/_vendored/shell/auto-update", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/auto-update" }
 settings-group = { src = "app/webapp/static/_vendored/surfaces/settings-group", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/surfaces/settings-group" }
 listing_shuffle = { src = "tests/listing_shuffle/_listing_shuffle.py", sha = "664b8614e3277c6bc93a4bc44dedbf7afe990338", dest = "tests/listing_shuffle/_listing_shuffle.py" }
-webapp_serve = { src = "app/webapp/serve.py", sha = "b2aee10ff3db033495dc535e6993ec6a331b98b6", dest = "app/webapp/serve.py" }
+webapp_serve = { src = "app/webapp/serve.py", sha = "0b042f2c679a234c62b96f005e62dae5d3075a73", dest = "app/webapp/serve.py" }
 tray_watchdog = { src = "app/tray/watchdog.py", sha = "072d7355da45001255c3d53db00f80c3a3393900", dest = "app/tray/watchdog.py" }
 toast = { src = "app/webapp/static/_vendored/surfaces/toast", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/surfaces/toast" }
 build-watch = { src = "app/webapp/static/_vendored/shell/build-watch", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/build-watch" }

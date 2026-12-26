@@ -17,6 +17,7 @@
 /app/webapp/static/_vendored/controls/switch
 /app/webapp/static/_vendored/data/data-structure
 /app/webapp/static/_vendored/data/poll
+/app/webapp/static/_vendored/data/safe-link
 /app/webapp/static/_vendored/data/usage-log
 /app/webapp/static/_vendored/shell/auto-update
 /app/webapp/static/_vendored/shell/base
