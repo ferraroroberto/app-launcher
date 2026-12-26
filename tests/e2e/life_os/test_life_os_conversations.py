@@ -15,8 +15,8 @@ from tests.e2e.fixtures.ui import open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.jobs.test_jobs_log_copy import _CLIPBOARD_MOCK
 from tests.e2e.life_os._support import (
-    _below_the_split,
     _FAKE_CONVERSATIONS,
+    _below_the_split,
     _close_sheet,
     _convo_rows,
     _mock_conversations,

@@ -9,8 +9,8 @@ import pytest
 from playwright.sync_api import Locator, Page, expect
 
 from tests.e2e.life_os._support import (
-    _below_the_split,
     _FAKE_TRANSCRIPT,
+    _below_the_split,
     _close_sheet,
     _convo_rows,
     _mock_conversations,

@@ -12,9 +12,9 @@ from tests.e2e._geometry import assert_min_target, assert_no_overlap
 from tests.e2e.fixtures.ui import life_launch_switch, open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.life_os._support import (
-    _below_the_split,
     _FAKE_CONVERSATIONS,
     _SEARCH_URL,
+    _below_the_split,
     _convo_rows,
     _mock_conversations,
     _mock_search,
