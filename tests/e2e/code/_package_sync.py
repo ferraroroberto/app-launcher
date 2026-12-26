@@ -14,6 +14,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
 from tests.e2e._surface import surface
+from tests.e2e.fixtures.waits import wait_until
 
 _IDLE = {"done": 0, "total": 0, "current": None, "results": [], "error": None,
          "started_at": None, "finished_at": None}
@@ -74,6 +75,28 @@ def _check_retry_skipped(page: Page, sheet, progress, running, answer) -> None:
     expect(sheet).not_to_be_visible()
 
 
+def _check_refresh_toast(page: Page, card, answer) -> None:
+    # The toast is up while the read is held, then says how it ended: failed, then what it found.
+    held: list = []
+    url = re.compile(r".*/api/package-sync\?refresh=1$")
+    page.route(url, lambda route: held.append(route))
+    toast = page.locator("#toast")
+    button = card.locator("#packageSyncRefresh")
+    for reply, said in (
+        (lambda route: route.fulfill(status=500, content_type="application/json", body='{"detail": "no network"}'),
+         "Refresh failed: no network"),
+        (answer({"packages": [], "repos": _ROWS, "run": _IDLE}), "Refreshed: 2 behind"),
+    ):
+        button.click()
+        expect(toast).to_have_text("Refreshing state…")
+        expect(button).to_be_disabled()
+        wait_until(page, lambda: bool(held), "the refresh read")
+        reply(held.pop())
+        expect(toast).to_have_text(said)
+        expect(button).to_be_enabled()
+    page.unroute(url)
+
+
 def check_package_sync(page: Page) -> None:
     running = {**_IDLE, "total": 2, "current": "alpha-site · fleet-ratchets · 1.0.0 → 1.1.0", "started_at": "s"}
     progress = {"now": running}
@@ -96,6 +119,7 @@ def check_package_sync(page: Page) -> None:
     expect(card.locator(".card-toolbar button")).to_have_count(2)
     expect(card.locator("#packageSyncMeta")).to_have_text("2")
     expect(card.get_by_role("button", name="Revert to 0.8.0")).to_be_visible()
+    _check_refresh_toast(page, card, answer)
 
     card.locator("#packageSyncGo").click()
     sheet = page.locator("#packageSyncSheet")

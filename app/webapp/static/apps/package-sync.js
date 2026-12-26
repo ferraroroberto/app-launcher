@@ -17,6 +17,7 @@ import { setAsyncState } from '../widgets/async-state.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { startPoll } from '../_vendored/data/poll/poll.js';
+import { hideToast } from '../_vendored/surfaces/toast/toast.js';
 import { openRestartSheet } from '../_vendored/shell/page-foot/restart-sheet.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
@@ -217,16 +218,39 @@ async function load(refresh) {
     if (!view.run || !view.run.started_at || String(body.run.started_at) >= view.run.started_at) view.run = body.run;
     view.listed = true;
     if (!view.repos.length) setAsyncState(state, 'empty', {
-      message: 'No repo in the projects folder pins a package.', action: 'Check again', onAction: function () { load(true); },
+      message: 'No repo in the projects folder pins a package.', action: 'Check again', onAction: refresh,
     });
     else setAsyncState(state, 'ready');
     renderList();
     renderMeta();
     if (running()) followRun();
+    return null;
   } catch (exc) {
     if (view.listed) setAsyncState(state, 'stale', { message: 'Last read failed · showing the previous one' });
     else setAsyncState(state, 'error', { message: 'Could not read the pinned packages.', retry: load });
+    return exc;
   }
+}
+
+// What a Refresh found; a version that could not be read is never counted as up to date.
+function refreshedWords() {
+  if (!view.repos.length) return 'no project pins a package';
+  const late = view.repos.filter(behind).length;
+  const unknown = view.repos.filter(function (row) { return row.state !== 'current' && !behind(row); }).length;
+  return [late ? late + ' behind' : '', unknown ? unknown + ' unknown' : ''].filter(Boolean).join(', ') || 'all up to date';
+}
+
+// A tap's read: reading every source takes seconds, so a toast says it is running and then how it ended.
+async function refresh() {
+  const btn = el('packageSyncRefresh');
+  btn.disabled = true;
+  toast('Refreshing state…', '', { ms: 0 });
+  const exc = await load(true);
+  btn.disabled = false;
+  // A sign-in failure toasts nothing, so the running toast is cleared first.
+  hideToast();
+  if (exc) apiFailToast('Refresh failed', exc);
+  else toast('Refreshed: ' + refreshedWords(), 'ok');
 }
 
 // ------------------------------------------------------------------ sheet
@@ -568,7 +592,7 @@ export function wirePackageSync(host) {
     '<ul id="packageSyncList" class="card-list action-rows" aria-label="Repos that pin a package"></ul>' +
     '<p id="packageSyncFooter" class="group-footer" hidden></p>';
   el('packageSyncGo').addEventListener('click', onTap);
-  el('packageSyncRefresh').addEventListener('click', function () { load(true); });
+  el('packageSyncRefresh').addEventListener('click', refresh);
   card.addEventListener('toggle', function () { if (card.open) load(false); });
   if (card.open) load(false);
 }

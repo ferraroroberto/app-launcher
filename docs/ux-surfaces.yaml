@@ -613,7 +613,7 @@ surfaces:
       - on a row whose gate failed, its failing checks folded, Copy fix prompt and Send to chief; on one whose gate gave no result, its cause, the next step and the same two buttons
       - a footer with when GitHub was last read for pull requests
     does:
-      - reads on open and on Refresh, which checks for new versions
+      - reads on open and on Refresh, which checks for new versions; a toast says it is refreshing, then what it found or that it failed
       - Update opens the run sheet for a run that merges every pass, majors included
       - a row's link button opens the bump pull request
       - a row's revert button asks once, then moves that repo back
