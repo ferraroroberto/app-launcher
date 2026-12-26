@@ -191,13 +191,13 @@ def test_code_rows_and_board_cards_share_the_session_row(
     # stalled says it once, as the chip.
     expect(card("b-wait").locator(".board-card-meta .action-row-meta-text")).to_have_text(
         "demo-garden · needs you")
-    expect(card("b-wait").locator(".board-card-meta .action-row-meta-tail")).to_have_text("5m")
+    expect(card("b-wait").locator(".board-card-meta .action-row-meta-tail").first).to_have_text("5m")
     expect(card("b-stalled").locator(".board-card-meta .action-row-meta-text")).to_have_text(
         "demo-garden")
-    expect(card("b-stalled").locator(".board-card-meta .action-row-meta-tail")).to_have_text(
+    expect(card("b-stalled").locator(".board-card-meta .action-row-meta-tail").first).to_have_text(
         "5m")
-    # A board card's only chip, with no exception to say, is where it runs.
-    expect(card("b-wait").locator(".chip:not(.board-model-chip)")).to_have_count(0)
+    # With no exception to say a board card has no chip; where it runs is a plain word.
+    expect(card("b-wait").locator(".chip")).to_have_count(0)
     expect(card("b-wait").locator(".board-model-chip")).to_have_count(1)
     expect(card("b-idle").locator('.avatar-badge[data-badge="alive"]')).to_have_count(1)
     expect(card("b-chief").locator('.avatar-badge[data-badge="crown"]')).to_have_count(1)

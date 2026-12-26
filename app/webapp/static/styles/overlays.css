@@ -54,9 +54,9 @@
   background: var(--neutral-soft);
   color: var(--fg);
 }
-.chg-badge-M { background: rgb(from var(--attention) r g b / 0.16); color: var(--attention-text); }
-.chg-badge-A, .chg-badge-U { background: rgb(from var(--success) r g b / 0.16); color: var(--success-text); }
-.chg-badge-D, .chg-badge-C { background: rgb(from var(--danger) r g b / 0.16); color: var(--danger-text); }
+.chg-badge-M { background: var(--attention-soft); color: var(--attention-text); }
+.chg-badge-A, .chg-badge-U { background: var(--success-soft); color: var(--success-text); }
+.chg-badge-D, .chg-badge-C { background: var(--danger-soft); color: var(--danger-text); }
 .chg-badge-R, .chg-badge-T { background: var(--accent-soft); color: var(--accent-text); }
 /* Name first in mono, the folder under it as the hint. One line each,
    ellipsised, in the card; the panel wraps them, so a deep folder still
@@ -84,14 +84,16 @@
 .chg-dir { color: var(--muted); font-size: var(--font-body-sm); font-weight: 400; }
 .chg-file .chg-base,
 .chg-file .chg-dir { white-space: normal; overflow-wrap: anywhere; }
-/* The file a card row opened: a faint accent wash, bled into the
+/* The file a card row opened: the accent tint, bled into the
    panel's 12px gutter so the row's content stays aligned with its siblings. */
 .chg-file.chg-focus {
   margin: 0 -8px;
   padding: 0 8px;
   border-radius: var(--radius-md);
-  background: rgb(from var(--accent) r g b / 0.06);
+  background: var(--accent-soft);
 }
+/* Muted text drops under AA on the tint. */
+.chg-file.chg-focus .chg-dir { color: var(--fg); }
 .chg-file.chg-focus + .chg-file { border-top-color: transparent; }
 /* "This turn · Whole session": chip-geometry pills, the pressed one in
    the accent tint, each inside a 44px tap target. */
@@ -182,13 +184,13 @@
    added or removed line takes the code colour, since the line's own green or
    red would flatten every token; the +/- prefix keeps it, and the tinted
    background still says added or removed. A comment is `--muted` everywhere
-   but under the dark tints, where that is under AA, so it reads as the code
-   colour in italic there. */
+   but on the tints, where that is under AA, so it reads as the code colour in
+   italic there. */
 .chg-diff .d-add.d-tint,
 .chg-diff .d-del.d-tint { color: var(--code-fg); }
 .chg-diff .d-add.d-tint .d-pfx { color: var(--diff-add-fg); }
 .chg-diff .d-del.d-tint .d-pfx { color: var(--diff-del-fg); }
-[data-theme="dark"] .chg-diff :is(.d-add, .d-del) .fv-cmt { color: var(--code-fg); }
+.chg-diff :is(.d-add, .d-del) :is(.fv-cmt, .d-ln) { color: var(--code-fg); }
 /* Per-step diffs: the same diff inside a Chat step, plus a
    line-number gutter when the harness recorded real numbers. A numbered line
    is a two-track grid, so a wrapped long line stays right of its number and

@@ -206,9 +206,9 @@ def test_edit_step_opens_as_a_numbered_diff_with_full_fetch(
         expect(diff.locator(".d-del")).not_to_have_css("background-color", "rgba(0, 0, 0, 0)")
         seen[theme] = add.evaluate("el => getComputedStyle(el).backgroundColor")
     assert seen["light"] != seen["dark"], seen
-    expect(diff.locator(".d-add").first).to_have_css("background-color", "rgba(46, 160, 67, 0.15)")
+    expect(diff.locator(".d-add").first).to_have_css("background-color", "color(srgb 0.247059 0.72549 0.313726 / 0.16)")
     authed_page.evaluate("document.documentElement.dataset.theme = 'light'")
-    expect(diff.locator(".d-add").first).to_have_css("background-color", "rgb(218, 251, 225)")
+    expect(diff.locator(".d-add").first).to_have_css("background-color", "color(srgb 0.101961 0.498039 0.215686 / 0.16)")
 
     # A long line wraps inside the box: nothing to pan, in the diff or page.
     m = stable_read(lambda: authed_page.evaluate(_MEASURE))

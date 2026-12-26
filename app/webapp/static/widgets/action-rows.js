@@ -152,9 +152,10 @@ function favoriteStar(favorite) {
   return fav;
 }
 
-// The context line: the plain meta text, then any exception chips
-// (glance.js chip()) after it, so a chip never ellipsizes away. Null when
-// there is neither.
+// The context line: the plain meta text, its tail words (glance.js stateWord()
+// among them), then any exception chips (chip()) after it, so a chip never
+// ellipsizes away and a wrapped line never starts with a word's own dot. Null
+// when there is neither.
 function metaLine(text, chips, split, tail) {
   const tails = [].concat(tail || []).filter(Boolean);
   if (!text && !chips.length && !tails.length) return null;
@@ -172,7 +173,9 @@ function metaLine(text, chips, split, tail) {
       el.textContent = t;
       meta.appendChild(el);
     });
-    chips.forEach(function (c) { meta.appendChild(c); });
+    const isWord = function (c) { return c.classList.contains('action-row-meta-tail'); };
+    chips.filter(isWord).forEach(function (c) { meta.appendChild(c); });
+    chips.filter(function (c) { return !isWord(c); }).forEach(function (c) { meta.appendChild(c); });
   } else {
     meta.textContent = text;
   }

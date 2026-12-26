@@ -1358,6 +1358,21 @@ surfaces:
       - to: board.issue-menu
         via: row kebab
 
+  - id: board.worktree-menu
+    area: board
+    title: Leftover worktree menu
+    root: data-surface
+    reach:
+      - the kebab on a leftover worktree row
+    holds:
+      - a line saying why the worktree is still there
+      - See changes
+      - Keep
+      - Remove
+    links:
+      - to: chrome.confirm
+        via: Remove
+
   - id: board.model-menu
     area: board
     title: Start with menu
@@ -1614,11 +1629,11 @@ surfaces:
     reach:
       - the card is on the installed launcher's Board; a worktree or gate instance never sweeps and has none
     holds:
-      - a count, and a line saying finished ones are removed automatically when a lane closes
-      - each leftover with its repo and issue, what it holds and why it is still there, an Unknown chip when the sweep could not judge it
-      - See changes, Keep and Remove on each row
+      - a count
+      - each leftover with its repo and issue and what it holds, an Unknown chip when the sweep could not judge it
+      - a kebab on each row
     does:
-      - See changes opens its changed files, read-only
+      - a row opens its changed files, read-only
       - Keep hides the row until the worktree changes
       - Remove asks again, naming what is lost, then removes it through fleet-config's safe helper as a background job; a second tap while it runs starts none
     states:
@@ -2075,7 +2090,7 @@ surfaces:
       - a row opens the app at the address the page is on, else the PC's private address
     states:
       - loading and failed lines
-      - "empty: on the phone the header and the Other ports row only; on the wide layout a line saying no apps are running"
+      - "empty: on the phone the header and the Other ports row only; on the wide layout the header alone, saying No app is running where the arrow was"
       - a row is greyed out with the reason when no address for this PC is known
       - on another device, a row for an app listening on this PC alone says this PC only, greyed out with no Copy URL
     desktop: Open, Copy URL and Stop are visible buttons on each row

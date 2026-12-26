@@ -1,11 +1,11 @@
 /* The Backlog lane, grouped by where each open issue stands.
  *
  * The server stamps every open issue with exactly one `bucket` and its reason
- * chips (src/board/backlog_buckets.py); names and counting are
- * plan-buckets.js's, shared with the Chief's plan card. Every bucket is a fold:
- * In progress, Waiting on you, Queued, Blocked and Not planned start open;
- * Umbrellas, Records and Dormant start shut but are counted like the rest, and a sum line at
- * the top adds every bucket up to the lane's total, so nothing is hidden.
+ * chips (src/board/backlog_buckets.py); names are plan-buckets.js's, shared with
+ * the Chief's plan card. Every bucket that holds an issue is a fold with its
+ * count: In progress, Waiting on you, Queued, Blocked and Not planned start open;
+ * Umbrellas, Records and Dormant start shut. The lane's heading has the total, and
+ * a line at the top says only what that total cannot promise.
  * `unknown` (a source that could place it could not be read) leads, and is
  * never shown as Not planned. A payload with no buckets (an older server, a
  * stubbed test body) keeps the flat list.
@@ -13,7 +13,7 @@
 
 import { chip } from '../widgets/glance.js';
 import { foldGroup } from './chief-plan.js';
-import { BUCKETS, bucketCounts } from './plan-buckets.js';
+import { BUCKETS } from './plan-buckets.js';
 
 // The buckets drawn open, top to bottom, with their chip tone.
 const OPEN = [
@@ -42,8 +42,13 @@ export function notPlannedCount(cards) {
 // A card's bucket reasons as one chip in that bucket's tone. It is the one chip
 // that ellipsizes (board.css), so a long reason never pushes the repo, number
 // and date off a phone row; `title` carries the whole text.
+// "building" and "queued" only repeat the bucket's own heading, so they make none.
+const PLAIN_REASONS = ['building', 'queued'];
+
 export function bucketChipEls(card) {
-  const reasons = (card.bucket_chips || []).map(String).filter(Boolean);
+  const reasons = (card.bucket_chips || []).map(String).filter(function (r) {
+    return r && PLAIN_REASONS.indexOf(r) === -1;
+  });
   if (!reasons.length) return [];
   const el = chip(reasons.join(' · '), TONES[card.bucket] || 'neutral', 'board-bucket-chip');
   el.title = el.textContent;
@@ -51,9 +56,10 @@ export function bucketChipEls(card) {
 }
 
 // One open bucket as a fold on the plan card's heading, open until the reader
-// folds it; an empty bucket keeps its heading and count. `opts.track` is the
-// fold's usage-log id (a builder in .fleet.toml).
+// folds it; nothing when it is empty. `opts.track` is the fold's usage-log id
+// (a builder in .fleet.toml).
 function bucketGroup(opts, rows) {
+  if (!rows.length) return null;
   const li = document.createElement('li');
   li.className = 'board-bucket ' + (opts.cls || '');
   li.dataset.bucket = opts.key;
@@ -85,19 +91,6 @@ function foldedBucket(opts) {
   return li;
 }
 
-// "105 open issues: 2 in progress · 7 waiting on you · …": every non-empty
-// bucket, so the parts visibly add up to the lane's count.
-export function sumLine(cards) {
-  const tally = bucketCounts(cards);
-  const parts = [];
-  BUCKETS.forEach(function (b) {
-    const n = tally.counts[b.key];
-    if (n) parts.push(n + ' ' + b.heading.toLowerCase());
-  });
-  const head = tally.total + (tally.total === 1 ? ' open issue' : ' open issues');
-  return parts.length ? head + ': ' + parts.join(' · ') : head;
-}
-
 // What the total cannot promise: a fetch that hit GitHub's ceiling, and a
 // fleet scope that could not be read (dormant repos then sit in the open
 // buckets).
@@ -105,34 +98,35 @@ function sumNotes(body) {
   const notes = [];
   if (body && body.github && body.github.truncated) notes.push('GitHub returned its first 1000 open issues; more exist');
   const health = (body && body.backlog_buckets) || {};
-  if (health.scope === 'unknown') notes.push('fleet scope unknown, so dormant repos are not set aside');
+  if (health.scope === 'unknown') notes.push('Fleet scope unknown, so dormant repos are not set aside');
   return notes;
 }
 
-function sumItem(cards, body) {
+function sumItem(body) {
+  const notes = sumNotes(body);
+  if (!notes.length) return null;
   const li = document.createElement('li');
   li.className = 'board-bucket board-bucket-sum';
   const p = document.createElement('p');
   p.className = 'board-plan-line muted small board-bucket-sum-line';
-  p.textContent = [sumLine(cards)].concat(sumNotes(body)).join(' · ');
+  p.textContent = notes.join(' · ');
   li.appendChild(p);
   return li;
 }
 
-// The lane's children: the sum line, one group per open bucket, then the
-// folded buckets. `renderRow` draws one issue card (board.js's renderCard).
+// The lane's children: the note on the total when there is one, one group per
+// open bucket that holds an issue, then the folded buckets. `renderRow` draws one issue card (board.js's renderCard).
 export function bucketNodes(cards, body, renderRow) {
   const byBucket = {};
   cards.forEach(function (card) {
     (byBucket[card.bucket] = byBucket[card.bucket] || []).push(card);
   });
   const health = (body && body.backlog_buckets) || {};
-  const nodes = [sumItem(cards, body)];
+  const nodes = [sumItem(body)].filter(Boolean);
   const rowsOf = function (key) { return (byBucket[key] || []).map(renderRow); };
-  const unknownRows = rowsOf('unknown');
   [
-    unknownRows.length ? bucketGroup({ key: 'unknown', track: 'board.backlog-unknown-fold',
-      cls: 'is-unknown', note: health.unknown_reason }, unknownRows) : null,
+    bucketGroup({ key: 'unknown', track: 'board.backlog-unknown-fold',
+      cls: 'is-unknown', note: health.unknown_reason }, rowsOf('unknown')),
     bucketGroup({ key: 'in_progress', track: 'board.backlog-progress-fold' }, rowsOf('in_progress')),
     bucketGroup({ key: 'waiting', track: 'board.backlog-waiting-fold', cls: 'is-waiting' }, rowsOf('waiting')),
     bucketGroup({ key: 'queued', track: 'board.backlog-queued-fold' }, rowsOf('queued')),

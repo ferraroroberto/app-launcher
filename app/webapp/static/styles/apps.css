@@ -50,9 +50,9 @@
 .card.action-list > .collapse-body > .drill-row { margin-inline: 0; }
 /* With no row above it there is no hairline to draw. */
 .running-apps-card #runningAppsList:empty + .drill-row { border-top: 0; }
-.running-apps-card #runningAppsState[data-state="empty"] { display: none; }
+.running-apps-card #runningAppsState[data-state="empty"],
+.running-idle { display: none; }
 /* Footnotes under a card's rows (iOS inset-group footers, .group-footer). */
-.trays-footer { margin-top: 4px; }
 .listeners-footer { margin: 12px 0; }
 
 /* A list's stale line (async-state.js): the last good data stays
@@ -125,7 +125,6 @@
    a sideways scroll. */
 .card.action-list > .collapse-body > .perf-rows,
 .card.action-list > .collapse-body > .perf-unmeasured { margin-inline: 0; }
-.perf-intro,
 .perf-none {
   margin-top: 0;
   margin-bottom: 12px;
@@ -141,6 +140,8 @@
   padding: 10px 14px;
   border-top: 1px solid var(--line-muted);
 }
+/* The card head already draws the line above the first row. */
+.perf-row:first-child { border-top: 0; }
 .perf-row-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .perf-name { font-size: var(--font-body); font-weight: 600; overflow-wrap: anywhere; }
 .perf-meta {
@@ -164,6 +165,7 @@
   align-items: center;
   flex: none;
   min-height: var(--hit-min);
+  color: var(--accent-text);
   text-decoration: none;
 }
 .perf-issues-pill {

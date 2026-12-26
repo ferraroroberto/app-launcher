@@ -170,7 +170,7 @@ function measuredRow(item) {
   else meta.appendChild(node('span', 'perf-verdict', entry.seeded ? 'Passed, no timings yet' : 'Within budget'));
   if (over && entry.fix === 'unknown') meta.appendChild(node('span', 'perf-ago', 'issue state unknown'));
   if (over && failedIds.length) {
-    meta.appendChild(node('span', 'perf-ago', failedIds.map(function (id) {
+    meta.appendChild(node('span', 'perf-ago', 'over on ' + failedIds.map(function (id) {
       return CHECK_LABEL[id] || id;
     }).join(', ')));
   }

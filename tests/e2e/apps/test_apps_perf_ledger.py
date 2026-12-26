@@ -209,8 +209,6 @@ def test_the_card_lists_measured_apps_against_budget_and_the_rest_with_reasons(
     answer.update(perf=_perf_ok())
     authed_page.locator("#tabClaude").click()
     authed_page.locator("#tabApps").click()
-    card = authed_page.locator(".apps-perf-card")
-    expect(card.locator(".perf-intro")).to_contain_text("throttled phone-profile page load")
     expect(authed_page.locator("#perfSummaryMeta")).to_have_text("5 measured · 2 over budget · 1 to re-measure", timeout=5_000)
     expect(authed_page.locator("#perfNone")).to_be_hidden()
 
@@ -231,7 +229,7 @@ def test_the_card_lists_measured_apps_against_budget_and_the_rest_with_reasons(
     expect(slow).to_have_attribute("data-over", "true")
     expect(slow.locator(".chip")).to_have_text("Over budget")
     expect(slow).to_contain_text("measured 7 Nov")
-    expect(slow).to_contain_text("cold ready")
+    expect(slow).to_contain_text("over on cold ready")
     expect(slow.locator(".perf-num.is-over")).to_have_text("cold 3.1 s / 2.5 s")
     link = slow.locator("a.perf-issues")
     expect(link).to_have_attribute(

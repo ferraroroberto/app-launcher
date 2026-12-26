@@ -63,7 +63,7 @@
    (the card head's glyph and title, a chevron right) opening the agenda
    sheet; the fires run full-bleed under a hairline. */
 .jobs-next-card { padding: 0; }
-.jobs-next-title { display: block; }
+.jobs-next-title { display: block; margin-bottom: var(--space-xs); }
 .jobs-next-head {
   display: flex;
   align-items: center;
@@ -99,8 +99,7 @@
 }
 
 /* The agenda sheet (a sheet): day groups under the
-   Settings overline headers' type (the one legal caps role), the frequent
-   jobs in the footer. */
+   list group header, the frequent jobs in the footer. */
 .jobs-agenda-sheet { width: min(480px, calc(100vw - 24px)); }
 .jobs-agenda-day { margin: 12px 4px 4px; }
 .jobs-agenda-day:first-child { margin-top: 0; }
@@ -191,7 +190,7 @@
   padding: 8px 10px;
   background: transparent;
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--fg);
   font: inherit;
   font-size: var(--font-caption);
@@ -218,7 +217,7 @@
 }
 .jobs-run-btn.selected {
   border-color: var(--accent);
-  background: rgb(from var(--accent) r g b / 0.12);
+  background: var(--accent-soft);
 }
 .jobs-run-btn.selected .jobs-run-meta { color: var(--fg); }
 /* A run row's icon buttons (pin, re-run) are the vendored icon-button at the
@@ -238,7 +237,7 @@
   padding: 8px;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--code-fg);
   font: var(--font-code)/1.35 var(--font-mono);
   max-height: 50vh;
@@ -301,7 +300,7 @@
   padding: 8px;
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   color: var(--code-fg);
   font: var(--font-code)/1.35 var(--font-mono);
   max-height: 30vh;

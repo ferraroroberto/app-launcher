@@ -65,10 +65,10 @@
 .action-row[data-swipe="leading"] .swipe-pane--leading,
 .action-row[data-swipe="trailing"] .swipe-pane--trailing { visibility: visible; }
 .swipe-pane[data-tone="accent"] { background: var(--accent-fill); color: var(--accent-fg); }
-/* Mixed onto the card, not the translucent neutral-soft, which all but
-   vanishes against a dark row. */
+/* The segmented control's raised grey, not the translucent neutral-soft, which
+   all but vanishes against a dark row. */
 .swipe-pane[data-tone="neutral"] {
-  background: color-mix(in srgb, var(--muted) 32%, var(--card));
+  background: color-mix(in srgb, var(--muted) 30%, var(--card));
   color: var(--fg);
 }
 .swipe-pane.is-disabled { background: var(--neutral-soft); color: var(--muted); }
@@ -154,6 +154,8 @@
   .lifeos-convo-sort { max-width: 360px; }
 }
 .lifeos-group-count { font-weight: 400; }
+/* The pencil's and the ✕'s invisible 44px targets reach 8px and 5px past their boxes. */
+.lifeos-convo-rename { margin-right: 14px; }
 /* The Conversations head with the search's Start new at its end. */
 .lifeos-group-bar {
   display: flex;

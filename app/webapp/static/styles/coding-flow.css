@@ -20,7 +20,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 10px;
 }
 .flow-controls > * { flex: 1 1 100%; min-width: 0; }
 .flow-controls .segmented-item { min-width: var(--hit-min); padding: 0 12px; }
@@ -66,7 +66,7 @@
 .flow-problem {
   padding: 10px 14px;
   border-radius: var(--radius-md);
-  background: color-mix(in srgb, var(--attention) 16%, transparent);
+  background: var(--attention-soft);
   color: var(--attention-text);
   font-size: var(--font-body-sm);
 }
@@ -94,12 +94,14 @@
 /* A legend mark carries its line's dash as well as its colour. */
 .flow-swatch { display: inline-block; width: 20px; height: 0; border-top: 2px solid var(--swatch); }
 .flow-swatch[data-mark="dashed"] { border-top-style: dashed; }
-.flow-swatch[data-mark="bar"] { width: 14px; height: 10px; border: 0; border-radius: 2px; background: var(--swatch); }
+.flow-swatch[data-mark="bar"] { width: 14px; height: 10px; border: 0; background: var(--swatch); }
 #flowGatesLegend > span:last-child .flow-swatch {
-  background: repeating-linear-gradient(45deg, var(--danger) 0 2px, color-mix(in srgb, var(--danger) 35%, transparent) 2px 5px);
+  background: repeating-linear-gradient(45deg, var(--danger) 0 2px, var(--danger-soft) 2px 5px);
 }
 
-/* Busy hours: seven days down, 24 hours across. */
+/* Busy hours: seven days down, 24 hours across. A cell is a data mark, so it
+   is square, and its five steps are a scale of one hue: the one place a tint
+   leaves the 16% mix, because the strength is the value. */
 .flow-heat {
   display: grid;
   grid-template-columns: 34px repeat(24, minmax(0, 1fr));
@@ -108,7 +110,7 @@
 }
 .flow-heat-day { font-size: var(--font-caption); line-height: 22px; color: var(--muted); }
 .flow-heat-hour { grid-column: span 6; font-size: var(--font-caption); color: var(--muted); }
-.flow-heat > i { height: 22px; border-radius: 3px; background: var(--neutral-soft); }
+.flow-heat > i { height: 22px; background: var(--neutral-soft); }
 .flow-heat > i[data-level="1"] { background: color-mix(in srgb, var(--accent) 24%, transparent); }
 .flow-heat > i[data-level="2"] { background: color-mix(in srgb, var(--accent) 42%, transparent); }
 .flow-heat > i[data-level="3"] { background: color-mix(in srgb, var(--accent) 60%, transparent); }

@@ -37,6 +37,9 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg>
             <h3 class="collapse-title">Running</h3>
           </span>
+          <!-- Takes the chevron's place on the wide layout when a good read
+               found nothing: there the card has no body to open. -->
+          <span id="runningIdle" class="collapse-count running-idle">No app is running</span>
           <span class="collapse-chevron" aria-hidden="true">›</span>
         </summary>
         <div class="collapse-body">
@@ -133,7 +136,6 @@
           <p class="empty-state-message">No sister trays found yet. Scan looks for <code>tray.bat</code> files.</p>
           <button data-track="apps.trays-empty-scan" type="button" id="registeredTraysEmptyAction" class="empty-state-action">Scan for trays</button>
         </div>
-        <p class="group-footer trays-footer">Trays switched on start with app-launcher.</p>
         </div>
       </details>
 
@@ -155,7 +157,6 @@
           <p class="empty-state-message">No mini apps found yet. Scan looks for <code>.bat</code> files in the mini apps folder.</p>
           <button data-track="apps.mini-empty-scan" type="button" id="miniAppsEmptyAction" class="empty-state-action">Scan for mini apps</button>
         </div>
-        <p class="group-footer trays-footer">Mini apps switched on start with app-launcher.</p>
         </div>
       </details>
 
@@ -173,7 +174,6 @@
           <span class="collapse-chevron" aria-hidden="true">›</span>
         </summary>
         <div class="collapse-body">
-        <p class="perf-intro">Each result is the latest performance review of the app: a throttled phone-profile page load, cold and then warm, plus endpoint timing, against the app's budgets.</p>
         <div id="perfState" class="empty-state" role="status" hidden></div>
         <ul id="perfMeasured" class="card-list perf-rows" aria-label="Measured apps"></ul>
         <p id="perfNone" class="perf-none" hidden>No app has a result yet.</p>

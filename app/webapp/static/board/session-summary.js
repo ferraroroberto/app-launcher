@@ -1,5 +1,5 @@
 /* A session card that explains itself: the lane's issue in the title, its
- * state as a chip, one line on what it is doing or why it stopped, what it
+ * state, one line on what it is doing or why it stopped, what it
  * needs from the owner, and its PR. The server builds `card.summary`
  * (src/board/card_summary.py): `{ kind: 'doing' | 'stopped', text, needs, pr }`,
  * or null for an agent whose conversation it cannot read, whose card keeps
@@ -7,7 +7,7 @@
  * "No summary", never an older line.
  */
 
-import { chip } from '../widgets/glance.js';
+import { chip, stateWord } from '../widgets/glance.js';
 
 // The lane's issue leads the title unless the session's name already starts
 // with it (a chief dispatch is named "<repo>#<N> <title>").
@@ -23,12 +23,13 @@ function ownerNeed(card, chief) {
   return chief ? null : card.summary.needs;
 }
 
-// The state as a chip, toned by who holds the turn. Null without a summary
-// (the plain row says the state in its meta) or with no state word.
+// The state: an attention chip when the card needs the owner, else a plain word.
+// Null without a summary (the plain row says the state in its meta) or with no
+// state word.
 export function stateChip(card, statusText, chief) {
   if (!card.summary || !statusText) return null;
-  const tone = ownerNeed(card, chief) ? 'attention' : (card.summary.kind === 'doing' ? 'accent' : 'neutral');
-  return chip(statusText, tone, 'board-state-chip');
+  return ownerNeed(card, chief) ? chip(statusText, 'attention', 'board-state-chip')
+    : stateWord(statusText, 'board-state-word');
 }
 
 function line(cls, text, muted) {
@@ -54,12 +55,12 @@ export function appendSummary(column, card, chief) {
   return lines.map(function (el) { return el.textContent; });
 }
 
-// Where the lane runs, short enough that no chip is cut on a phone: "Neon" on a
-// Neon lane (accented), else its model ("Opus"), else its agent's name. The
+// Where the lane runs, short enough that it is never cut on a phone: "Neon" on a
+// Neon lane (an accent chip), else in plain words its model ("Opus"), else its agent's name. The
 // full "agent · model" rides as the tooltip; the avatar carries the agent's mark.
 export function modelChip(card, agentId, agentLabel) {
   const text = card.neon ? 'Neon' : (card.model || agentId.charAt(0).toUpperCase() + agentId.slice(1));
-  const el = chip(text, card.neon ? 'accent' : 'neutral', 'board-model-chip');
+  const el = card.neon ? chip(text, 'accent', 'board-model-chip') : stateWord(text, 'board-model-chip');
   el.title = [agentLabel, card.model].filter(Boolean).join(' · ');
   return el;
 }

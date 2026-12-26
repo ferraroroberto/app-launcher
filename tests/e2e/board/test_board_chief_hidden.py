@@ -91,7 +91,8 @@ def _assert_lanes_name_their_agent_and_neon(authed_page: Page, base_url: str) ->
     expect(chip("s-neon")).to_have_attribute("title", re.compile(r"Antigravity.*Gemini 4 Neon"))
     expect(chip("s-neon")).to_have_attribute("data-tone", "accent")
     expect(chip("s-opus")).to_contain_text("Opus")
-    expect(chip("s-opus")).to_have_attribute("data-tone", "neutral")
+    # Only the exception is a chip; an ordinary model is a plain word.
+    expect(chip("s-opus")).not_to_have_class(re.compile(r"(^| )chip( |$)"))
     # A lane on its agent's default model names the agent.
     expect(chip("s-plain")).to_have_text("Claude")
     expect(authed_page.locator("#boardHeadStatus")).to_contain_text("1 of 3 on Neon")
