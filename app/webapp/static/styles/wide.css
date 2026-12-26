@@ -207,7 +207,7 @@
      stands where the chevron would open nothing. A loading, failed or stale
      line still shows in the body. */
   .running-apps-card:has(#runningAppsState[data-state="empty"]) > .collapse-summary { border-bottom: 0; cursor: default; }
-  .running-apps-card:has(#runningAppsState[data-state="empty"]) .running-idle { display: inline; }
+  .running-apps-card:has(#runningAppsState[data-state="empty"]) .running-idle { display: inline; font-size: var(--font-body-sm); }
   .running-apps-card:has(#runningAppsState[data-state="empty"]) .collapse-chevron,
   .running-apps-card:has(#runningAppsState[data-state="empty"]) > .collapse-body { display: none; }
   /* Copy URL and Stop beside the kebab, each the 44px plain verb; the
