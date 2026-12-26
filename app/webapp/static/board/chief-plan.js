@@ -6,7 +6,7 @@
 
 import { els, state } from '../state.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
-import { chip } from '../widgets/glance.js';
+import { chip, stateWord } from '../widgets/glance.js';
 import { actionRow } from '../widgets/action-rows.js';
 import { openChiefAnswers, openOwnerAnswers, syncChiefAnswers } from './board-answers.js';
 import { agoText, newestDateFirst, plural, shortDate } from '../shared/format.js';
@@ -143,7 +143,6 @@ function bucketedQueue(planned, index, filter) {
       track: 'board.plan-queue-fold',
       heading: bucketName('queued') + ' (' + rows('queued').length + ')',
       rows: rows('queued').map(queueRow),
-      note: 'Only what the chief has scheduled; the Backlog counts every open issue.',
     }));
   }
   const known = ['queued', 'in_progress', 'waiting', 'blocked', 'umbrella', NOT_LOADED, CLOSED];
@@ -282,6 +281,15 @@ function planLaneRow(l) {
 // a link (`url`, resolved by the reader from its `repo#N`) opens it. Either
 // carries the trailing chevron that says so; a row with neither reports and
 // does nothing.
+// A lane building or an item waiting its turn is the normal case, already named
+// by the group it sits in: a plain word. Any other status is a chip.
+const NORMAL_STATUS = ['building', 'queued', 'parked'];
+
+function statusMark(status) {
+  return NORMAL_STATUS.indexOf(status) !== -1 ? stateWord(status, 'board-plan-chip')
+    : chip(status, PLAN_TONES[status] || 'neutral', 'board-plan-chip');
+}
+
 function planRow(o) {
   const pieces = o.meta.slice();
   if (o.model) {
@@ -308,7 +316,7 @@ function planRow(o) {
     className: 'board-item board-plan-row' + (open ? ' is-link' : ''),
     title: o.title,
     meta: pieces.length ? ' ' : '',
-    chips: o.status ? [chip(o.status, PLAN_TONES[o.status] || 'neutral', 'board-plan-chip')] : [],
+    chips: o.status ? [statusMark(o.status)] : [],
     label: hold ? 'Why ' + name + ' is held: ' + (hold.live || hold.reason || hold.clears)
       : o.note ? 'Read the note on ' + name + ': ' + o.note : 'Open ' + name + ' on GitHub',
     onMain: open,
@@ -453,6 +461,8 @@ export function renderChiefPlan(body, liveRead) {
     nodes.push(planLine('board-plan-note', 'Plan unreadable.'));
   } else if (plan.state === 'unknown') {
     nodes.push(planLine('board-plan-note', 'Plan unknown. ' + (plan.note || '')));
+  } else if (plan.state === 'empty') {
+    nodes.push(planLine('board-plan-note', 'No plan yet. The chief writes one when it has work.'));
   } else if (plan.state === 'unavailable') {
     nodes.push(planLine('board-plan-note', 'Plan not loaded — the webapp did not answer.'));
   } else if (plan.state === 'ok') {

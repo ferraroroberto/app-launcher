@@ -32,7 +32,8 @@ export function staleMessage(fetchedAt) {
 }
 
 // host: the state element; name: one of the five states; opts: { message,
-// glyph, retry, reserveAction } (retry -> a Retry action, error only;
+// glyph, retry, action, onAction, reserveAction } (retry -> a Retry action, error only;
+// action + onAction -> an empty list's labelled way forward;
 // reserveAction -> an unseen action-sized gap under the message, so a list
 // whose empty state holds an action does not grow when its answer lands).
 export function setAsyncState(host, name, opts) {
@@ -47,7 +48,8 @@ export function setAsyncState(host, name, opts) {
   }
   const retry = name === 'error' && o.retry;
   const reserve = !retry && !!o.reserveAction && name !== 'empty';
-  const sig = [name, o.message || '', retry ? 'retry' : '', reserve ? 'reserve' : ''].join('|');
+  const forward = name === 'empty' && o.action && o.onAction;
+  const sig = [name, o.message || '', retry ? 'retry' : '', forward ? o.action : '', reserve ? 'reserve' : ''].join('|');
   if (host.dataset.sig === sig) return;
   host.dataset.sig = sig;
   host.classList.toggle('empty-state', name !== 'stale');
@@ -61,13 +63,13 @@ export function setAsyncState(host, name, opts) {
   msg.className = 'empty-state-message';
   msg.textContent = o.message || '';
   host.appendChild(msg);
-  if (retry) {
+  if (retry || forward) {
     const btn = document.createElement('button');
     btn.dataset.track = 'async.retry';
     btn.type = 'button';
     btn.className = 'empty-state-action async-retry';
-    btn.textContent = 'Retry';
-    btn.addEventListener('click', o.retry);
+    btn.textContent = retry ? 'Retry' : o.action;
+    btn.addEventListener('click', retry ? o.retry : o.onAction);
     host.appendChild(btn);
   } else if (reserve) {
     const gap = document.createElement('span');

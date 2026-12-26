@@ -83,7 +83,7 @@
   margin: 0 0 var(--gap);
   padding: 10px 14px;
   border-radius: var(--radius-md);
-  background: rgb(from var(--attention) r g b / 0.16);
+  background: var(--attention-soft);
   color: var(--attention-text);
   font-size: var(--font-body-sm);
 }
@@ -203,12 +203,13 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
 }
 .model-combo-menu[hidden] { display: none; }
 .model-combo-menu button:not(.toggle) {
+  min-height: var(--hit-min);
   padding: 8px 14px;
   text-align: left;
   background: none;
   border: none;
   color: var(--fg);
-  font-size: var(--font-caption);
+  font-size: var(--font-label);
   cursor: pointer;
   white-space: nowrap;
 }
@@ -300,7 +301,6 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
   width: 2px;
   height: 12px;
   margin-left: -1px;
-  border-radius: 1px;
   background: var(--fg);
 }
 /* No longer confirmed: the numbers stay, dimmed. */
@@ -544,7 +544,7 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
 }
 .board-day-head[hidden] { display: none; }
 .board-day-none { margin: 0; padding: 4px var(--board-card-inset, 14px); }
-.board-done-more { margin-top: 12px; }
+.board-done-more { width: 100%; min-height: var(--row-sm); margin-top: 12px; font-size: var(--font-label); }
 .board-done-more[hidden] { display: none; }
 
 /* A Done row's trailing actions (PR, Proof), vendored surface buttons: the
@@ -600,16 +600,13 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
 .channel-summary-chevron { color: var(--muted); flex: none; }
 
 /* The read-only list those lines open: name + status over two meta cells per
-   session. The row is the card; its look (a button, read-only) fills it, and
-   Compact is a borderless icon at its right end. Never a Stop. */
+   session, flat on a hairline. The look (a button, read-only) fills the row,
+   and Compact is a borderless icon at its right end. Never a Stop. */
 .channel-list { margin: 0 0 var(--gap); }
-.channel-list-row + .channel-list-row { margin-top: 8px; }
+.channel-list-row + .channel-list-row { border-top: 1px solid var(--line-muted); }
 .channel-list-row {
   display: flex;
   align-items: center;
-  background: var(--card-2);
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
 }
 .channel-list-open {
   display: grid;
@@ -619,7 +616,7 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
   flex: 1;
   min-width: 0;
   min-height: 44px;
-  padding: 10px 12px;
+  padding: 12px 0;
   background: transparent;
   color: var(--fg);
   border: 0;
@@ -673,7 +670,7 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
    row's first span (its label) in --ink at 600,
    so the value and the chip keep their own colour and weight. */
 .channel-check-chip-attention {
-  background: rgb(from var(--attention) r g b / 0.16);
+  background: var(--attention-soft);
   color: var(--attention-text);
 }
 .channel-check-chip-neutral {
@@ -702,7 +699,7 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
    chip as inline code in a reply (`.tr-md code`). */
 .channel-skill-chip {
   padding: 1px 6px;
-  border-radius: 6px;
+  border-radius: var(--radius-code);
   background: var(--neutral-soft);
   color: var(--fg);
   font-family: var(--font-mono);
@@ -940,7 +937,7 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
 .lifeos-file-content code {
   background: var(--card);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-code);
   padding: 1px 5px;
   font-size: var(--font-caption);
 }

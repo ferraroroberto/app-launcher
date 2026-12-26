@@ -70,7 +70,8 @@ async function browserEncode(bitmap, plan) {
     ? new OffscreenCanvas(width, height)
     : Object.assign(document.createElement('canvas'), { width: width, height: height });
   const ctx = canvas.getContext('2d');
-  // JPEG has no alpha: a transparent PNG would turn black behind its text.
+  // JPEG has no alpha: a transparent PNG would turn black behind its text. White
+  // is part of the saved picture, not an app colour, so it follows no token.
   if (plan.type === 'image/jpeg') {
     ctx.fillStyle = '#fff';
     ctx.fillRect(0, 0, width, height);

@@ -209,8 +209,6 @@ def test_the_card_lists_measured_apps_against_budget_and_the_rest_with_reasons(
     answer.update(perf=_perf_ok())
     authed_page.locator("#tabClaude").click()
     authed_page.locator("#tabApps").click()
-    card = authed_page.locator(".apps-perf-card")
-    expect(card.locator(".perf-intro")).to_contain_text("throttled phone-profile page load")
     expect(authed_page.locator("#perfSummaryMeta")).to_have_text("5 measured · 2 over budget · 1 to re-measure", timeout=5_000)
     expect(authed_page.locator("#perfNone")).to_be_hidden()
 

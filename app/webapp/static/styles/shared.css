@@ -130,7 +130,6 @@
    monospace chip. */
 .listener-row.child {
   margin-left: 18px;
-  border-left: 2px solid var(--accent);
 }
 .listener-chevron {
   flex: none;
@@ -146,7 +145,7 @@
   font-size: var(--font-caption);
   color: var(--fg);
   background: var(--neutral-soft);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-code);
   padding: 1px 6px;
   margin-right: 6px;
 }
@@ -224,7 +223,7 @@ textarea.input-native { height: auto; }
   width: 100%;
   background: var(--card-off);
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   margin-bottom: 4px;
   font-size: var(--font-body-sm);
   text-align: left;
@@ -266,9 +265,9 @@ textarea.input-native { height: auto; }
 /* Acknowledge-warnings alternative — the tint recipe restated on attention
    (status colors never fill a non-status button solid). */
 .button-tint.warn {
-  background: rgb(from var(--attention) r g b / 0.16);
+  background: var(--attention-soft);
   color: var(--attention-text);
-  border-color: rgb(from var(--attention) r g b / 0.24);
+  border-color: color-mix(in srgb, var(--attention) 24%, transparent);
 }
 
 /* Dry-run toggle in the run-now dialog + confirm-on-fire toggle in the
@@ -292,7 +291,7 @@ textarea.input-native { height: auto; }
 .job-run-dryrow code {
   background: var(--card-off);
   padding: 1px 4px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-code);
 }
 
 /* Save-time pre-flight problems — rendered inline in the job
@@ -311,16 +310,16 @@ textarea.input-native { height: auto; }
   gap: 8px;
   align-items: flex-start;
   padding: 8px 10px;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   font-size: var(--font-body-sm);
   line-height: 1.35;
 }
 .job-preflight-problem.error {
-  background: rgb(from var(--danger) r g b / 0.12);
+  background: var(--danger-soft);
   border: 1px solid var(--danger);
 }
 .job-preflight-problem.warning {
-  background: rgb(from var(--attention) r g b / 0.12);
+  background: var(--attention-soft);
   border: 1px solid var(--attention);
 }
 .job-preflight-tag { flex: 0 0 auto; }
@@ -377,7 +376,7 @@ textarea.input-native { height: auto; }
 }
 .job-param-row {
   border: 1px solid var(--line);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   padding: 8px;
   background: var(--card-off);
   display: flex;
@@ -395,7 +394,7 @@ textarea.input-native { height: auto; }
   grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
-.job-param-row .danger { color: var(--danger, #f55); }
+.job-param-row .danger { color: var(--danger-text); }
 
 /* ---------- Glance UI kit ----------
    The shared parts every tab moves onto (glance.js, usage-meter.js). */
@@ -418,8 +417,8 @@ textarea.input-native { height: auto; }
   white-space: nowrap;
 }
 .chip[data-tone="accent"] { background: var(--accent-soft); color: var(--accent-text); }
-.chip[data-tone="attention"] { background: rgb(from var(--attention) r g b / 0.16); color: var(--attention-text); }
-.chip[data-tone="danger"] { background: rgb(from var(--danger) r g b / 0.16); color: var(--danger-text); }
+.chip[data-tone="attention"] { background: var(--attention-soft); color: var(--attention-text); }
+.chip[data-tone="danger"] { background: var(--danger-soft); color: var(--danger-text); }
 
 /* Avatar: a 36px squircle (rounded.md) on the neutral chip fill, holding a
    glyph, with a corner badge. Green = the process is up, red = it should be

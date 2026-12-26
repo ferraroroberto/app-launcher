@@ -18,7 +18,7 @@
 
 import { jsonApi } from '../api.js';
 import { actionRow } from '../widgets/action-rows.js';
-import { chip } from '../widgets/glance.js';
+import { chip, stateWord } from '../widgets/glance.js';
 import { el } from '../widgets/dom-utils.js';
 import { agoText } from '../shared/format.js';
 import { chevron } from './chief-plan.js';
@@ -65,7 +65,8 @@ function journalRow(entry) {
     title: entry.text || entry.ref || entry.kind,
     meta: entry.ref || '',
     tail: agoText(entry.ts),
-    chips: [chip(entry.kind, KIND_TONES[entry.kind] || 'neutral', 'board-journal-kind')]
+    chips: [KIND_TONES[entry.kind] ? chip(entry.kind, KIND_TONES[entry.kind], 'board-journal-kind')
+      : stateWord(entry.kind, 'board-journal-kind')]
       .concat(autoChips(entry)),
     label: 'Open ' + (entry.ref || 'the entry') + ' on GitHub',
     onMain: open,

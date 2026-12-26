@@ -201,8 +201,8 @@
 .tr-fail-count {
   flex: none;
   padding: 1px 6px;
-  border-radius: var(--radius-sm);
-  background: rgb(from var(--danger) r g b / 0.12);
+  border-radius: var(--radius-pill);
+  background: var(--danger-soft);
   color: var(--danger-text);
   font-size: var(--font-caption);
   font-weight: 700;
@@ -757,7 +757,7 @@ button.tr-file-open { padding: 0; border: 0; background: none; font: inherit; cu
   padding: 12px 14px;
   overflow-wrap: anywhere;
 }
-.html-viewer-note { margin: 8px 0 0; color: var(--muted); font-size: var(--font-caption); }
+.html-viewer-note { margin: 8px 0 0; color: var(--muted); font-size: var(--font-body-sm); }
 /* Relative, so the Copied toast rides just above the footer's buttons. */
 .html-viewer .detail-actions { position: relative; }
 .html-viewer .detail-save-btn { text-decoration: none; }
