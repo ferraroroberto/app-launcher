@@ -57,6 +57,7 @@ from typing import Any, Deque, Dict, Iterable, List, Optional, Tuple
 
 import psutil
 
+from src import fake_machine
 from src.request_timing import TimedExecutor
 
 breadcrumbs = logging.getLogger("launcher.slowreq")
@@ -529,6 +530,8 @@ async def tick_forever() -> None:
 def read(now: Optional[float] = None) -> Dict[str, Any]:
     """The cached reading, for ``GET /api/system/load``. Never samples."""
     global _last_demand
+    if fake_machine.enabled():
+        return fake_machine.load_reading()
     now = time.monotonic() if now is None else now
     with _lock:
         _last_demand = now
@@ -576,6 +579,8 @@ def trend_level(now: Optional[float] = None) -> str:
 
     ``unknown`` until they cover their window, or once the tick has stalled.
     """
+    if fake_machine.enabled():
+        return LEVEL_NORMAL
     now = time.monotonic() if now is None else now
     with _lock:
         last = _trend.last_at()
@@ -605,6 +610,8 @@ def private_ip() -> Optional[str]:
     unspecified one) is not what a second device could use, so it reads as
     unknown rather than as an address.
     """
+    if fake_machine.enabled():
+        return fake_machine.PRIVATE_IP
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.connect(("10.255.255.255", 9))
