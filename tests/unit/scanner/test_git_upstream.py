@@ -312,16 +312,19 @@ def test_sync_all_reports_a_repo_that_raised_as_failed_with_its_error(live_clien
 def test_sync_all_refuses_a_second_run_while_one_is_going(live_client, repos, tmp_path, monkeypatch):
     client, app, _ = live_client
     _two_projects(app, repos, tmp_path)
+    entered = threading.Event()
     release = threading.Event()
     real = git_upstream.sync_repo
 
     def slow(repo, default_branch, **kwargs):
+        entered.set()
         release.wait(10)
         return real(repo, default_branch, **kwargs)
 
     monkeypatch.setattr(git_upstream, "sync_repo", slow)
     try:
         assert client.post("/api/claude-code/sync-all").status_code == 200
+        assert entered.wait(10)  # the worker has picked its project, so `current` is set
         running = client.get("/api/claude-code/sync-all").json()["run"]
         assert running["finished_at"] is None and running["done"] == 0 and running["current"]
         assert client.post("/api/claude-code/sync-all").status_code == 409
