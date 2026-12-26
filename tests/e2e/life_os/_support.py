@@ -82,6 +82,7 @@ _FAKE_CONVERSATIONS = {
             "topic": "booking the ferry", "decisions": "took the 07:40",
             "open_loops": "confirm the return leg", "resumable": True,
             "revision": "a" * 64, "handoff_available": True, "handoff_truncated": False,
+            "live": "none", "pinned": False,
         },
         {
             "skill": "journal-daily",
@@ -93,6 +94,7 @@ _FAKE_CONVERSATIONS = {
             "topic": "an early trial run", "decisions": "none",
             "open_loops": "none", "resumable": False,
             "resume_reason": "Legacy capture has no source harness; readable only.",
+            "live": "none", "pinned": False,
         },
     ],
 }
@@ -173,6 +175,19 @@ def _open_sheet(page: Page, index: int = 0) -> Locator:
     return sheet
 
 
+def _sheet_item(page: Page, item: str) -> Locator:
+    """Open the conversation sheet's kebab and return its ``item``."""
+    page.locator("#lifeOsConvoSheetMenu").click()
+    return open_row_menu(page).locator(f"[data-item=lifeos-convo-{item}]")
+
+
+def _pick_sort(page: Page, sort: str) -> None:
+    """Pick ``sort`` in the sort pill's menu."""
+    page.locator("#lifeOsConvoSort").click()
+    open_row_menu(page).locator(f"[data-item=lifeos-sort-{sort}]").click()
+    expect(page.locator("#lifeOsConvoSort")).to_have_attribute("data-sort", sort)
+
+
 def _close_sheet(page: Page) -> None:
     page.locator("#lifeOsConvoSheetClose").click()
     expect(page.locator("#lifeOsConvoSheet")).to_be_hidden()
@@ -180,7 +195,8 @@ def _close_sheet(page: Page) -> None:
 
 def _open_viewer(page: Page, index: int = 0) -> Locator:
     """Open row ``index``'s sheet, then its Read: the reader stacks over it."""
-    _open_sheet(page, index).locator(".lifeos-convo-read").click()
+    _open_sheet(page, index)
+    _sheet_item(page, "read").click()
     expect(page.locator("#lifeOsConvoViewer")).to_be_visible(timeout=5_000)
     return page.locator("#lifeOsViewerList")
 

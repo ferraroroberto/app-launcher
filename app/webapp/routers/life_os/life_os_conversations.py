@@ -52,6 +52,12 @@ from app.webapp.route_pools import (
     run_on,
 )
 from app.webapp.routers._helpers import audit_off_loop, client_ip, maybe_json
+from app.webapp.routers.life_os.life_os_live import (
+    conversation_groups,
+    conversation_sessions,
+    live_conversations,
+    split_system_chats,
+)
 from app.webapp.routers.life_os.life_os_spawn import (
     _resolve_launch_choice,
     _spawn_skill_session,
@@ -65,12 +71,7 @@ from src.launching.flags import (
     build_codex_flags,
     build_resume_flags,
 )
-from src.life_os.bot_titles import (
-    apply_bot_titles,
-    bot_conversation_ids,
-    split_system_rows,
-)
-from src.life_os.delete import ConversationDeleteError, group_by_conversation
+from src.life_os.delete import ConversationDeleteError
 from src.life_os.delete import delete_conversation as delete_conversation_files
 from src.life_os.history import (
     MAX_HANDOFF_CHARS,
@@ -83,6 +84,7 @@ from src.life_os.history import (
     write_handoff,
 )
 from src.life_os.layout import LifeOsLayout, skill_file
+from src.life_os.live_state import conversation_id
 from src.life_os.search_match import match_fields
 from src.life_os.skill_refresh import plan_refresh, record_refresh
 from src.life_os.title import run_title_cli as _run_title_cli
@@ -218,6 +220,7 @@ def _conversation_rows(
         refusals.append(refusal)
         skills.append(owner.id if owner else "")
     sources = history_source(cfg).read(paths, refusals)
+    pins = frozenset(cfg.life_os_conversation_pins)
     result = []
     for row, path, owner, source in zip(rows, paths, skills, sources):
         agent = source.get("agent", "")
@@ -231,6 +234,7 @@ def _conversation_rows(
                ("date", "slug", "title", "topic", "summary", "decisions",
                 "open_loops")},
             "last_interaction": _last_interaction(path, str(row.get("date") or "")),
+            "pinned": conversation_id(owner, str(row.get("file") or "")) in pins,
             "turns": row.get("turns") or 0,
             "agent": agent, "sid": source.get("sid", ""),
             "revision": source.get("revision", ""),
@@ -258,12 +262,14 @@ def _require_history_access(request: Request) -> None:
 @router.post("/api/life-os/skills/{skill_id}/conversations/launch")
 async def launch_conversation(skill_id: str, request: Request) -> Dict[str, Any]:
     """Resume the selected source or explicitly start a scoped new conversation.
-    ``open_if_running`` with a ``capture`` answers an already-open one with its session."""
+    ``open_if_running`` with a ``capture`` answers an already-open one with its session;
+    one that is not open resumes on the ``model`` the body picks, else on its own."""
     cfg: WebappConfig = request.app.state.webapp_config
     skill, body = resolve_skill(cfg, skill_id), await maybe_json(request)
     if body.get("open_if_running") is True and isinstance(body.get("capture"), dict):
         row = {k: str(body["capture"].get(k) or "") for k in ("path", "revision", "agent", "sid")}
-        return await resume_or_open(skill, request, body, row)
+        picked = "" if body.get("keep_model") is True else str(body.get("model") or "")
+        return await resume_or_open(skill, request, body, row, model=picked)
     return await _launch_conversation(skill, request, body)
 
 
@@ -498,7 +504,7 @@ async def list_skill_conversations(skill_id: str, request: Request) -> Dict[str,
         return {"skill": skill.id, "available": False, "conversations": []}
 
     conversations = await run_on(LIFE_OS_FILES, _conversation_rows, cfg, rows, skill=skill)
-    conversations, system = await split_system_chats(cfg, conversations, title=True)
+    conversations, system = await split_system_chats(cfg, conversations, title=True, mark_live=True)
     # The indexer already writes newest-first; re-sorting on the date-stamped
     # filename makes that a property of this endpoint rather than a hope.
     conversations.sort(key=lambda c: c["file"], reverse=True)
@@ -509,63 +515,6 @@ async def list_skill_conversations(skill_id: str, request: Request) -> Dict[str,
         "conversations": conversations,
         "system": system,
     }
-
-
-async def split_system_chats(
-    cfg: WebappConfig, conversations: List[Dict[str, Any]], *, title: bool = False,
-) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """``(normal, system)``: the Telegram bot chats apart from the owner's own.
-
-    A bot chat is one a live ``telegram:*`` session holds, whose capture shows
-    channel turns, or that carries the fixed bot title (``bot_rule``); the last
-    two outlive the session, so a restarted bot's old conversation stays
-    system, unless the owner has since renamed it (their title wins). Nothing is deleted or relabelled: the rows only land in the second
-    list. ``title`` also gives an untitled live bot row its fixed title.
-
-    When the session host cannot be asked, the live marker is unknown, not
-    absent: the other two still classify, and a chat only a live label marks
-    stays in the normal list for that one read.
-    """
-    bots: set[str] = set()
-    try:
-        bots = bot_conversation_ids(await _conversation_sessions(cfg))
-    except (session_client.SessionHostError, OSError, ValueError) as exc:
-        logger.info("ℹ️ Life OS bot chats classified without live sessions: %s", exc)
-    if title and any(not c["title"] and c["sid"] and c["path"] for c in conversations):
-        await run_on(LIFE_OS_FILES, apply_bot_titles, cfg, conversations, bots)
-    return split_system_rows(conversations, bots)
-
-
-async def _conversation_sessions(cfg: WebappConfig) -> Dict[str, List[Dict[str, Any]]]:
-    """Claude conversation ids a running launcher session is attached to, each to its sessions.
-
-    Two independent signals, either of which makes a conversation live: the
-    id a session was *launched* to resume (``--resume <id>`` in its flags, what
-    Life OS's Resume spawns), and the id the Board's claim walk assigns it from
-    the hook state row (a session that moved to another conversation via
-    ``/resume`` or ``/clear``). Raises ``SessionHostError`` when the host
-    cannot be asked: that is "unknown", and the caller must not read it as
-    "nothing is running".
-    """
-    sessions = await run_on(SESSION_HOST, session_client.list_sessions, cfg.session_host_port)
-    return await _group_by_conversation(cfg, sessions)
-
-
-async def _group_by_conversation(
-    cfg: WebappConfig, sessions: List[Dict[str, Any]],
-) -> Dict[str, List[Dict[str, Any]]]:
-    """:func:`_conversation_sessions` over a session list the caller already has.
-
-    The grouping itself is ``src.life_os.delete.group_by_conversation`` (shared
-    with the zombie cleanup job); it reads the hook-state file, so it
-    runs off the loop.
-    """
-    return await run_on(LIFE_OS_FILES, group_by_conversation, cfg, sessions)
-
-
-async def _live_conversations(cfg: WebappConfig) -> Dict[str, Dict[str, Any]]:
-    """:func:`_conversation_sessions` with one session per conversation (the last seen)."""
-    return {sid: owners[-1] for sid, owners in (await _conversation_sessions(cfg)).items()}
 
 
 # ------------------------------------------- resume the latest
@@ -630,10 +579,11 @@ async def skill_conversations(cfg: WebappConfig, skill: Skill) -> List[Dict[str,
 
 async def resume_or_open(
     skill: Skill, request: Request, body: Dict[str, Any], row: Dict[str, Any],
-    *, mirror: bool = True, label: str = "",
+    *, mirror: bool = True, label: str = "", model: str = "",
 ) -> Dict[str, Any]:
-    """Resume one resumable conversation row on its own model, or return the
-    session that already has it open (``conversation_action: "open"``).
+    """Resume one resumable conversation row on its own model (or on ``model``,
+    a pick for this resume), or return the session that already has it open
+    (``conversation_action: "open"``).
 
     Shared by resume-latest and the Telegram relay. 503 when the
     session host can't be asked, since then it isn't known whether the
@@ -641,7 +591,7 @@ async def resume_or_open(
     """
     cfg: WebappConfig = request.app.state.webapp_config
     try:
-        live = await _live_conversations(cfg)
+        live = await live_conversations(cfg)
     except session_client.SessionHostError as exc:
         logger.warning("⚠️ Life OS resume: session host unavailable (%s)", exc)
         raise HTTPException(503, "Not resumed: the session host can't be reached, so it isn't "
@@ -659,8 +609,10 @@ async def resume_or_open(
             },
         }
     launch = {key: value for key, value in body.items() if key != "model"}
-    launch.update(action="resume", keep_model=True, capture={
+    launch.update(action="resume", keep_model=not model, capture={
         key: row[key] for key in ("path", "revision", "agent", "sid")})
+    if model:
+        launch["model"] = model
     return await _launch_conversation(skill, request, launch, mirror=mirror, label=label)
 
 
@@ -739,7 +691,7 @@ async def delete_conversation(skill_id: str, request: Request) -> Dict[str, Any]
                                  f"capture belongs to. {source['reason']}")
     sid = str(source.get("sid", "")).lower()
     try:
-        live = await _live_conversations(cfg)
+        live = await live_conversations(cfg)
     except session_client.SessionHostError as exc:
         logger.warning("⚠️ Life OS delete: session host unavailable (%s)", exc)
         raise HTTPException(503, "Nothing was deleted: the session host can't be reached, so "
@@ -888,7 +840,7 @@ async def sync_title_to_sessions(
     if not conversation:
         return None
     try:
-        owners = (await _conversation_sessions(cfg)).get(conversation, [])
+        owners = (await conversation_sessions(cfg)).get(conversation, [])
     except (session_client.SessionHostError, OSError) as exc:
         logger.warning("⚠️ Life OS rename: the session host could not be asked which sessions "
                        "have this conversation open (%s)", exc)
@@ -960,7 +912,7 @@ async def sync_session_title(
     if not title or not cfg.life_os_dir:
         return None
     try:
-        groups = await _group_by_conversation(cfg, sessions)
+        groups = await conversation_groups(cfg, sessions)
         mine = {sid for sid, owners in groups.items()
                 if any(str(o.get("session_id")) == session_id for o in owners)}
         if not mine:

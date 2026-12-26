@@ -871,7 +871,10 @@ time_budget_s         = 1200
 # 2026-12-25 (#3310): 703 -> 704, for tests/e2e/board/test_unchanged_rows_kept.py: one Chromium node proves a poll
 # keeps the unchanged rows and redraws the changed ones. It needs the Jobs and the Board mocks together, which no
 # existing test serves.
-test_budget = 704
+# 2026-12-26 (#3435): 704 -> 707, for tests/e2e/life_os/test_life_os_conversation_list.py: a list holding all four live
+# states, with pin and launch routes that write back, which no existing Life test serves. The marks, fill, swipes and one-line
+# controls ride one test on both projections; pin, search, handoff and resume-into-the-session ride one Chromium node.
+test_budget = 707
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

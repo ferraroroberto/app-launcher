@@ -22,6 +22,7 @@ from tests.e2e.life_os._support import (
     _open_life,
     _open_sheet,
     _pick_life_model,
+    _sheet_item,
     _skill_menu_item,
 )
 
@@ -94,8 +95,8 @@ def test_life_os_sheet_rename_fits_survives_a_reload_and_clears_back_to_the_topi
     expect(first.locator(".action-row-title")).to_have_text("booking the ferry")
 
     dialog = authed_page.locator("#confirmDialog")
-    rename = _open_sheet(authed_page, 0).locator(".lifeos-convo-rename")
-    rename.click()
+    _open_sheet(authed_page, 0)
+    _sheet_item(authed_page, "rename").click()
     expect(dialog).to_be_visible()
     expect(authed_page.locator("#confirmDialogTitle")).to_have_text("Rename conversation")
     # An untitled conversation opens on its topic, selected (#1953).
@@ -111,13 +112,13 @@ def test_life_os_sheet_rename_fits_survives_a_reload_and_clears_back_to_the_topi
     assert patches == []
 
     # Saving the untouched topic writes nothing: it is already the shown name.
-    rename.click()
+    _sheet_item(authed_page, "rename").click()
     authed_page.locator("#confirmDialogOk").click()
     expect(dialog).to_be_hidden()
     flush_requests(authed_page)
     assert patches == []
 
-    rename.click()
+    _sheet_item(authed_page, "rename").click()
     authed_page.locator("#confirmDialogInput").fill("  Ferry  to the island ")
     authed_page.locator("#confirmDialogOk").click()
     wait_until(authed_page, lambda: len(patches) == 1, "the rename PATCH")
@@ -141,7 +142,8 @@ def test_life_os_sheet_rename_fits_survives_a_reload_and_clears_back_to_the_topi
     expect(first).not_to_contain_text("booking the ferry")
 
     # The dialog opens on the current title; saving it empty clears it.
-    _open_sheet(authed_page, 0).locator(".lifeos-convo-rename").click()
+    _open_sheet(authed_page, 0)
+    _sheet_item(authed_page, "rename").click()
     expect(authed_page.locator("#confirmDialogInput")).to_have_value("Ferry to the island")
     authed_page.locator("#confirmDialogInput").fill("")
     authed_page.locator("#confirmDialogOk").click()
@@ -193,7 +195,8 @@ def test_life_os_rename_prefill_of_a_long_topic_is_cut_to_the_title_limit(
         lambda route: (patches.append(route.request.url), route.fallback())
         if route.request.method == "PATCH" else route.fallback())
     _open_conversations(authed_page, base_url)
-    _open_sheet(authed_page, 0).locator(".lifeos-convo-rename").click()
+    _open_sheet(authed_page, 0)
+    _sheet_item(authed_page, "rename").click()
     field = authed_page.locator("#confirmDialogInput")
     expect(field).to_be_focused()
     value = field.input_value()
@@ -257,7 +260,8 @@ def test_life_os_rename_refusal_says_why_and_resume_posts_the_session_id(
     _skill_menu_item(authed_page, "journal-daily", "[data-item=lifeos-convo-btn]").click()
 
     first = _convo_rows(authed_page).first
-    _open_sheet(authed_page, 0).locator(".lifeos-convo-rename").click()
+    _open_sheet(authed_page, 0)
+    _sheet_item(authed_page, "rename").click()
     authed_page.locator("#confirmDialogInput").fill("Nope")
     authed_page.locator("#confirmDialogOk").click()
     expect(authed_page.locator("#toast")).to_contain_text("no longer in the index")
@@ -272,18 +276,18 @@ def test_life_os_rename_refusal_says_why_and_resume_posts_the_session_id(
         "mode": "remote", "model": "claude:opus", "action": "resume",
         "capture": {key: _FAKE_CONVERSATIONS["conversations"][0][key]
                     for key in ("path", "revision", "agent", "sid")},
-        "keep_model": True,
+        "keep_model": True, "open_if_running": True,
     }, launches
     expect(authed_page.locator("#lifeOsConvoSheet")).to_be_hidden()
     expect(authed_page.locator("#toast")).to_contain_text("Resumed booking the ferry (Opus)")
-    # The same sheet's Model row (one-resume model pick), over the same mocks.
+    # The same sheet's Resume on model (one-resume model pick), over the same mocks.
     _pick_a_model_for_one_resume(authed_page)
     _unknown_model_says_so(authed_page)
 
 
 def _pick_a_model_for_one_resume(page: Page) -> None:
-    """The sheet's Model row names the conversation's own model directly above
-    Resume; a pick sends that `model` with no `keep_model` for this resume only,
+    """The sheet's meta and its menu's "Resume on model" name the conversation's
+    own model; a pick sends that `model` with no `keep_model` for this resume only,
     closing the sheet puts the own model back, and no settings request is made."""
     page.route(
         re.compile(r".*/api/life-os/skills/journal-daily/conversations/model\?.*"),
@@ -304,12 +308,12 @@ def _pick_a_model_for_one_resume(page: Page) -> None:
 
     page.route(
         re.compile(r".*/api/life-os/skills/journal-daily/conversations/launch$"), _fulfill_launch)
-    sheet = _open_sheet(page, 0)
-    row, value = sheet.locator("#lifeOsConvoModelRow"), sheet.locator("#lifeOsConvoModelValue")
-    expect(value).to_have_text("Opus")
-    assert row.evaluate(
-        "el => el.closest('.settings-group').nextElementSibling.classList.contains('detail-actions')")
-
+    _open_sheet(page, 0)
+    meta = page.locator("#lifeOsConvoSheetMeta")
+    expect(meta).to_contain_text("Claude Opus")
+    row = _sheet_item(page, "model")
+    expect(row).to_have_attribute("data-sub", "This resume only")
+    expect(row).to_have_attribute("data-value", "Opus ›")
     row.click()
     picks = page.locator("#lifeOsConvoModelList .model-switch-pick")
     expect(picks.locator(".settings-row-label")).to_have_text(["Haiku", "Sonnet", "Opus", "Fable"])
@@ -319,13 +323,13 @@ def _pick_a_model_for_one_resume(page: Page) -> None:
     expect(own).to_have_attribute("aria-current", "true")
     picks.filter(has_text="Haiku").click()
     expect(page.locator("#lifeOsConvoModelSheet")).to_be_hidden()
-    expect(value).to_have_text("Haiku · this resume")
+    expect(meta).to_contain_text("Claude Opus · resumes on Haiku")
 
     _close_sheet(page)
     _open_sheet(page, 0)
-    expect(value).to_have_text("Opus")
-
-    row.click()
+    expect(meta).to_contain_text("Claude Opus")
+    expect(meta).not_to_contain_text("resumes on")
+    _sheet_item(page, "model").click()
     picks.filter(has_text="Haiku").click()
     page.locator("#lifeOsConvoSheetResume").click()
     wait_until(page, lambda: len(launches) == 1, "the resume POST")
@@ -336,14 +340,14 @@ def _pick_a_model_for_one_resume(page: Page) -> None:
 
 
 def _unknown_model_says_so(page: Page) -> None:
-    """A conversation whose transcript names no model still shows the Model row
-    above Resume, and says the model is not recorded rather than a bare word."""
+    """A conversation whose transcript names no model still offers Resume on
+    model, whose value says it keeps its own."""
     page.route(
         re.compile(r".*/api/life-os/skills/journal-daily/conversations/model\?.*"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=_json.dumps({"agent": "claude", "model": ""})))
-    sheet = _open_sheet(page, 0)
-    expect(sheet.locator("#lifeOsConvoModelRow")).to_be_visible()
-    expect(sheet.locator("#lifeOsConvoModelValue")).to_have_text("Its own · not recorded")
+    _open_sheet(page, 0)
+    expect(_sheet_item(page, "model")).to_have_attribute("data-value", "Its own ›")
+    page.keyboard.press("Escape")
     _close_sheet(page)

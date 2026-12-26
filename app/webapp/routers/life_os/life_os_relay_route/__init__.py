@@ -20,10 +20,8 @@ from app.webapp.relay_scope import record_thread
 from app.webapp.route_pools import LIFE_OS_FILES, run_on
 from app.webapp.routers._helpers import maybe_json
 from app.webapp.routers.life_os import life_os_relay as relay
-from app.webapp.routers.life_os.life_os_conversations import (
-    _group_by_conversation,
-    skill_conversations,
-)
+from app.webapp.routers.life_os.life_os_conversations import skill_conversations
+from app.webapp.routers.life_os.life_os_live import conversation_groups
 from app.webapp.routers.life_os.life_os_search import _MAX_QUERY_CHARS
 from src.life_os import relay_registry
 from src.life_os.relay_state import RelayState
@@ -99,7 +97,7 @@ async def _follow_up(caller: relay._Caller, request: Request, chat: str) -> Dict
     if row is None:
         return {"state": RelayState.NONE, "message": "This chat's last thread has ended and "
                                                      "can't be found; name the skill."}
-    groups = await _group_by_conversation(caller.cfg, caller.sessions)
+    groups = await conversation_groups(caller.cfg, caller.sessions)
     if not (row["resumable"] and relay._offerable([row], groups)):
         relay._refuse(409, RelayState.NOT_RESUMABLE,
                       row["resume_reason"] or "That conversation can't be resumed.")
@@ -135,7 +133,7 @@ async def _running(caller: relay._Caller, request: Request, chat: str,
 async def _best_match(caller: relay._Caller, query: str) -> Optional[Dict[str, Any]]:
     """The skill's best resumable conversation for ``query`` (search order, title
     or topic tier), ``None`` when nothing fits."""
-    groups = await _group_by_conversation(caller.cfg, caller.sessions)
+    groups = await conversation_groups(caller.cfg, caller.sessions)
     reply = await relay._search_offerable(caller, query, _SEARCH_LIMIT, groups)
     if not reply["available"]:
         raise _SearchUnavailable(str(reply["reason"]))

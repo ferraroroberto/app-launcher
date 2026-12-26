@@ -1,6 +1,4 @@
 /* ---------- Life OS tab ---------- */
-/* The model combo + Detached/Resume controls live in the Skills card's
-   summary (no separate options card). */
 /* The weekly-recap glance row: the action-row with the notebook
    avatar, glyph in the accent like the job avatars, and its ▶ verb. */
 .lifeos-recap-avatar .avatar-glyph { color: var(--accent); }
@@ -100,21 +98,99 @@
   .swipe-pane-btn .icon { transition: none; }
 }
 
-/* ---------- Life OS: one field for skills and conversations ---------- */
-.lifeos-toolbar .launch-toolbar-slot { flex: 1; min-width: 0; }
+/* ---------- Life OS: the Skills card's one line of controls ---------- */
+/* The field takes what the two pills leave. All three share the control's
+   36px height; each keeps a 44px target past its box. */
+.lifeos-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  margin: 0 0 12px;
+}
+.lifeos-controls > .launch-toolbar-slot { flex: none; min-width: 0; }
+.action-row-filter.list-filter.lifeos-search {
+  position: relative;
+  isolation: isolate;
+  flex: 1;
+  min-width: 0;
+  height: var(--control-h);
+  margin: 0;
+}
+/* Behind the field's own buttons, so they keep their taps. */
+.lifeos-search::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -5px 0;
+}
+/* The pills: one style for both, set here for the model combo so the Code
+   tab's own launch toolbar keeps its look. */
+.lifeos-sort-pill,
+.lifeos-controls .model-combo-trigger {
+  height: var(--control-h);
+  min-height: var(--control-h);
+  background: var(--line-muted);
+  color: var(--fg);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-size: var(--font-label);
+  font-weight: 600;
+  cursor: pointer;
+}
+.lifeos-sort-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 6px 0 10px;
+}
+.lifeos-sort-pill[hidden] { display: none; }
+.lifeos-sort-pill .icon { width: var(--icon-inline); height: var(--icon-inline); }
+.lifeos-pill-glyph { display: none; }
+.lifeos-pill-chevron { color: var(--muted); }
+/* A long skill name ellipsizes inside the chip instead of squeezing the
+   search box to nothing. */
+#lifeOsConvoScopeName {
+  max-width: 9rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* A phone has room for one word: the sort pill is its glyph, the model pill
+   drops the agent, and the chip its "in". */
+@media (max-width: 520px) {
+  .lifeos-pill-glyph { display: block; }
+  .lifeos-pill-word,
+  .lifeos-pill-agent,
+  .lifeos-scope-in { display: none; }
+  .lifeos-controls > .launch-toolbar-slot { max-width: 34%; }
+  /* The chip gives way before the box does: a long skill name shortens so
+     there is always somewhere to type. */
+  .lifeos-search input { min-width: 1.75rem; }
+  .lifeos-search .lifeos-convo-scope { flex: 0 1 auto; min-width: var(--hit-min); justify-content: flex-end; }
+  .lifeos-convo-scope .chip { flex: 0 1 auto; min-width: 0; }
+  #lifeOsConvoScopeName { min-width: 0; max-width: 5rem; }
+  /* Typing inside one skill: the field's glyph and most of the chip's name
+     make way for the words. */
+  .lifeos-search:has(.lifeos-filter-clear:not([hidden])):has(.lifeos-convo-scope:not([hidden])) {
+    gap: 4px;
+  }
+  .lifeos-search:has(.lifeos-filter-clear:not([hidden])):has(.lifeos-convo-scope:not([hidden])) > .icon { display: none; }
+  .lifeos-filter-clear:not([hidden]) ~ .lifeos-convo-scope #lifeOsConvoScopeName { max-width: 2.25rem; }
+  .lifeos-search .lifeos-filter-clear { margin-inline: -8px; }
+}
 /* The placeholder ellipsizes rather than clipping mid-word when the scope
-   chip takes its share of a 390px field. */
+   chip takes its share of the field. */
 .lifeos-search input { text-overflow: ellipsis; }
 /* The ✕ is the field's own: the browser's native one would be a second. It
-   is a 44px target inside a 44px field, so the negative margin lets it cover
-   the border's 1px. */
+   is a 44px target in a 36px field, so it reaches 4px past each edge. */
 .lifeos-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
-.lifeos-filter-clear { flex: none; margin: -1px 0; }
+.lifeos-filter-clear { flex: none; margin: -4px 0; }
 .lifeos-filter-clear[hidden] { display: none; }
 /* The skill a skill's ⋮ Conversations narrows the group to: a chip inside the
    field (design.md "Long lists"), its ✕ widening to every skill. The button
-   is the field's full 44px height, so its target is real geometry; the chip
-   is only its look. */
+   is 44px tall, so its target is real geometry; the chip is only its look. */
 .lifeos-convo-scope {
   flex: none;
   display: inline-flex;
@@ -128,14 +204,6 @@
   cursor: pointer;
 }
 .lifeos-convo-scope .chip { gap: 4px; padding-inline: 8px 6px; }
-/* A long skill name ellipsizes inside the chip instead of squeezing the
-   search box to nothing. */
-#lifeOsConvoScopeName {
-  max-width: 9rem;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
 /* Narrowed to one skill, the group is that skill's own list: the other
    skills step aside. */
 .lifeos-list-card.is-convo-scoped #lifeOsList,
@@ -146,16 +214,9 @@
 .card.action-list.lifeos-list-card > .collapse-body > .lifeos-convo-group { margin-inline: 0; }
 .lifeos-convo-group { margin-top: 12px; }
 .lifeos-convo-group > :not(.action-rows) { margin-inline: 14px; }
-/* Three short labels: on a wide card the track keeps a phone's width, but a
-   phone's own column (up to 520px, a 430px iPhone's is 378) runs full, equal
-   segments, like the search field above it. */
-.lifeos-convo-sort { margin-bottom: 8px; }
-@media (min-width: 521px) {
-  .lifeos-convo-sort { max-width: 360px; }
-}
 .lifeos-group-count { font-weight: 400; }
-/* The pencil's and the ✕'s invisible 44px targets reach 8px and 5px past their boxes. */
-.lifeos-convo-rename { margin-right: 14px; }
+/* The kebab's and the ✕'s invisible 44px targets reach 8px and 5px past their boxes. */
+.lifeos-sheet-kebab { margin-right: 14px; }
 /* The Conversations head with the search's Start new at its end. */
 .lifeos-group-bar {
   display: flex;
@@ -203,14 +264,10 @@
   line-height: 1.45;
   color: var(--muted);
 }
-/* Link rows (design.md: the settings row is the link row inside a detail
-   sheet), boxed. The sheet's verbs are buttons by the action-to-variant
-   table: Copy link a surface, Delete a danger tint, Rename a header pencil. */
+/* The start picker's rows, and the document sheet's two verbs under its text. */
 .lifeos-sheet-links { margin-top: 12px; }
-.lifeos-sheet-actions { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
-.lifeos-sheet-actions .button-surface { align-self: flex-start; }
-#lifeOsDocLinks .lifeos-sheet-actions { flex-direction: row; align-items: center; }
-#lifeOsDocLinks .lifeos-sheet-actions .button-tint { flex: 1; width: auto; }
+.lifeos-sheet-actions { display: flex; align-items: center; gap: 8px; }
+.lifeos-sheet-actions .button-tint { flex: 1; width: auto; }
 /* The reader and Browse's sheets are tall reading surfaces: the vendored
    modal at full height, the card exactly that tall so the text scrolls
    inside it and the Done footer stays at its foot. */
@@ -291,6 +348,121 @@
 .lifeos-folder-chevron .icon { width: var(--icon-inline); height: var(--icon-inline); }
 .lifeos-folder-btn[aria-expanded="true"] .lifeos-folder-chevron { transform: rotate(90deg); }
 .lifeos-convo-list { margin: 0; }
+/* The status mark between a row's text and its kebab. */
+.lifeos-live {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--icon-inline);
+  height: var(--icon-inline);
+}
+.lifeos-live[data-live="running"]::before {
+  content: "";
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--control-border);
+  border-top-color: var(--fg);
+  border-radius: 50%;
+  animation: button-busy-spin 0.8s linear infinite;
+}
+.lifeos-live[data-live="waiting"]::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.lifeos-live[data-live="unknown"] { color: var(--muted); }
+@media (prefers-reduced-motion: reduce) {
+  .lifeos-live[data-live="running"]::before { animation: none; }
+}
+/* The same mark leading its words in the sheet. */
+.lifeos-sheet-live { display: flex; align-items: center; gap: 6px; }
+.lifeos-sheet-live[hidden] { display: none; }
+.lifeos-sheet-live[data-live="running"] { color: var(--success-text); font-weight: 600; }
+.lifeos-sheet-live .lifeos-live[data-live="running"]::before {
+  border-color: color-mix(in srgb, var(--success) 30%, transparent);
+  border-top-color: var(--success);
+}
+/* The last-opened row: a rounded fill inset from the card's edge, its text
+   staying on the other rows' line. The meta takes the full text colour, since
+   muted falls under 4.5:1 on this fill. */
+.lifeos-convo-row.is-selected .swipe-track { margin-inline: 6px; border-radius: var(--radius-md); }
+.lifeos-convo-row.is-selected .swipe-surface { padding: 0; background: var(--line-muted); }
+.lifeos-convo-row.is-selected .action-row-main { padding-inline-start: 8px; }
+.lifeos-convo-row.is-selected .action-row-meta { color: var(--fg); }
+.lifeos-convo-row.is-selected,
+.lifeos-convo-row.is-selected + .action-row { border-top-color: transparent; }
+/* Why Resume can't run is a sentence: it takes the glyph's room in the pane. */
+.lifeos-convo-row .swipe-pane.is-disabled .icon { display: none; }
+.lifeos-convo-row .swipe-pane.is-disabled .swipe-pane-label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  overflow: hidden;
+  line-height: 1.1;
+}
+/* "Pinned" and the sort's name over the two halves of the list. */
+.lifeos-convo-subhead {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: var(--space-sm) 14px 2px;
+  font-size: var(--font-body-sm);
+  font-weight: 600;
+  line-height: 1.45;
+  color: var(--muted);
+}
+.lifeos-convo-subhead + .lifeos-convo-tier { border-top: 0; padding-top: 0; }
+/* The conversation and sort menus, on the vendored row menu: a second line
+   under a label (data-sub), a value at the end (data-value), a tick (data-current)
+   and a hairline above a group (data-group), all drawn from the item's own data. */
+.lifeos-menu .row-menu-item { position: relative; }
+.lifeos-menu .row-menu-item[data-sub] {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-content: center;
+  column-gap: 10px;
+  padding-block: 6px;
+}
+.lifeos-menu .row-menu-item[data-sub] > .icon { grid-row: 1 / 3; }
+.lifeos-menu .row-menu-item[data-sub]::after {
+  content: attr(data-sub);
+  grid-area: 2 / 2;
+  font-size: var(--font-body-sm);
+  font-weight: 400;
+  line-height: 1.3;
+  white-space: normal;
+}
+.lifeos-menu .row-menu-item[data-value]::before {
+  content: attr(data-value);
+  order: 1;
+  margin-inline-start: auto;
+  font-size: var(--font-body-sm);
+  font-weight: 400;
+}
+.lifeos-menu .row-menu-item[data-sub][data-value]::before { grid-area: 1 / 3 / 3 / 4; align-self: center; }
+/* The tick on the sort in force. */
+.lifeos-menu .row-menu-item[data-current]::before {
+  content: "";
+  order: 1;
+  width: 5px;
+  height: 10px;
+  margin: -3px 4px 0 auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.lifeos-menu .row-menu-item[data-group="start"] { margin-top: 9px; }
+.lifeos-menu .row-menu-item[data-group="start"]::before {
+  content: "";
+  position: absolute;
+  inset: -6px 8px auto;
+  height: 1px;
+  background: var(--line);
+}
 /* Above the first hit of a weaker search tier: a quiet line on a row's own
    hairline, which the row below it then goes without. */
 .lifeos-convo-tier {

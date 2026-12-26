@@ -19,10 +19,8 @@ from fastapi import APIRouter, HTTPException, Request
 
 from app.webapp.route_pools import LIFE_OS_FILES, OUTBOUND, run_on
 from app.webapp.routers._helpers import audit_off_loop, client_ip
-from app.webapp.routers.life_os.life_os_conversations import (
-    _conversation_rows,
-    split_system_chats,
-)
+from app.webapp.routers.life_os.life_os_conversations import _conversation_rows
+from app.webapp.routers.life_os.life_os_live import split_system_chats
 from src import audit
 from src.life_os.index import search_cli
 from src.subprocess_flags import NO_WINDOW
@@ -90,7 +88,7 @@ async def search_conversations(request: Request) -> Dict[str, Any]:
         return reply
     # The owner's own conversations rank as hits; the Telegram bot chats the
     # search also matched ride apart, for the Life tab's System group.
-    results, system = await split_system_chats(cfg, reply["results"])
+    results, system = await split_system_chats(cfg, reply["results"], mark_live=True)
     reply = {**reply, "results": results, "system": system}
     # Audited like every other private-content read, but the query text is
     # deliberately not recorded: it is the user's own words about their own

@@ -8,8 +8,8 @@ the HTTP shell (path jail, auth, audit, response shape) and maps
 *move* into the backup folder instead of removing, and nothing else differs.
 
 Also here: the live-conversation map both callers consult before deleting
-(:func:`live_conversations`), which the router's ``_group_by_conversation`` /
-``_live_conversations`` wrap.
+(:func:`live_conversations`), which the router's ``conversation_groups`` /
+``live_conversations`` wrap.
 
 Blocking work: callers run it off the event loop.
 """
