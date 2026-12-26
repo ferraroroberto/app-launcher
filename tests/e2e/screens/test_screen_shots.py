@@ -27,6 +27,7 @@ from tests.e2e.fixtures.ui import (
     open_settings_sheet,
     stub_session_mirror,
 )
+from tests.e2e.life_os._support import _pick_sort
 
 pytestmark = pytest.mark.smoke
 
@@ -316,7 +317,7 @@ _LIFE_HIT = {"skill": "garden-notes", "file": "2026-01-14-0900-seed-order.md",
              "path": ".claude/skills/garden-notes/conversations/2026-01-14-0900-seed-order.md",
              "date": "2026-01-14", "slug": "seed-order", "turns": 6, "sid": "", "agent": "claude",
              "topic": "ordering seeds for spring", "summary": "Picked three bean varieties.",
-             "resumable": False}
+             "resumable": False, "live": "none", "pinned": False}
 _ARCHIVED = {"archived": [
     {"day": "2026-01-12", "skill": "garden-notes", "capture": "2026-01-11-2100-seed-greeting.md",
      "title": "", "agent": "claude", "moved_at": "2026-01-12T04:00:00+01:00"}]}
@@ -358,11 +359,11 @@ def _shoot_life_tiers(page: Page, variant) -> None:
     expect(dividers).to_have_text(["Did you mean"])
     expect(items).to_have_text([re.compile("bean rows"), "Did you mean", re.compile("shed beam")])
     shot(page, SHOTS_DIR / f"{_SEARCH_STATE}-similar-{variant.slug}.png")
-    page.locator("#lifeOsConvoSort [data-sort='interaction']").click()
+    _pick_sort(page, "interaction")
     expect(dividers).to_have_count(0)
     expect(items).to_have_text([re.compile("shed beam.*Similar"), re.compile("bean rows")])
     expect(items.locator(".chip")).to_have_text(["Similar"])
-    page.locator("#lifeOsConvoSort [data-sort='relevance']").click()
+    _pick_sort(page, "relevance")
     page.locator("#lifeOsFilterInput").fill("tulips")
     expect(dividers).to_have_text(["Nothing matched exactly — closest conversations"])
     expect(items).to_have_count(3)
@@ -385,6 +386,48 @@ def test_life_search_shots(browser: Browser, base_url: str) -> None:
             expect(page.locator("#lifeOsArchivedList .lifeos-archived-row")).to_be_visible()
             shot(page, SHOTS_DIR / f"life-archived-{variant.slug}.png")
             _shoot_life_tiers(page, variant)
+
+
+#: One skill's list with every status mark, a pinned row and a row that can't resume.
+_LIFE_LIST = [
+    {**_LIFE_HIT, "file": f"2026-01-{day}-0900-{slug}.md", "date": f"2026-01-{day}", "slug": slug,
+     "path": f".claude/skills/garden-notes/conversations/2026-01-{day}-0900-{slug}.md",
+     "topic": topic, "summary": summary, "live": live, "pinned": live == "none",
+     "sid": f"00000000-0000-4000-8000-0000000000{day}", "resumable": True, "revision": "a" * 64}
+    for day, slug, topic, summary, live in (
+        ("14", "seed-order", "ordering seeds for spring", "Picked three bean varieties.", "none"),
+        ("13", "bean-rows", "planting the bean rows", "Two rows, canes over netting.", "running"),
+        ("12", "shed-beam", "painting the shed beam", "Primer first, then two coats.", "waiting"),
+        ("11", "compost-bin", "turning the compost bin", "Two bays, not three.", "unknown"))]
+
+
+def test_life_conversation_shots(browser: Browser, base_url: str) -> None:
+    """A skill's conversations (marks, the Pinned group, the last-opened row), the row's menu,
+    then a running conversation's sheet and that sheet's menu."""
+    for variant in variants():
+        with variant_page(browser, variant) as page:
+            page.add_init_script(f"localStorage.setItem('app-launcher.theme', '{variant.theme}');")
+            _mock_data(page)
+            page.route(re.compile(r".*/api/life-os/conversations/search(\?.*)?$"),
+                       _json_route({"available": True, "results": _LIFE_LIST}))
+            page.route(re.compile(r".*/api/life-os/archived(\?.*)?$"), _json_route({"archived": []}))
+            page.route(re.compile(r".*/conversations/model(\?.*)?$"),
+                       _json_route({"agent": "claude", "model": "claude-sonnet-5-6"}))
+            _goto(page, base_url)
+            page.locator("#tabLifeOS").click()
+            page.locator("#lifeOsFilterInput").fill("garden")
+            rows = page.locator("#lifeOsConvoList .lifeos-convo-row")
+            expect(rows).to_have_count(4)
+            rows.nth(1).locator(".action-row-main").click()
+            expect(page.locator("#lifeOsConvoSheetMeta")).to_contain_text("Claude Sonnet")
+            shot(page, SHOTS_DIR / f"life-convo-sheet-{variant.slug}.png")
+            page.locator("#lifeOsConvoSheetMenu").click()
+            shot(page, SHOTS_DIR / f"life-convo-sheet-menu-{variant.slug}.png")
+            page.keyboard.press("Escape")
+            page.locator("#lifeOsConvoSheetClose").click()
+            shot(page, SHOTS_DIR / f"life-conversations-{variant.slug}.png")
+            rows.nth(2).locator(".action-row-kebab").click()
+            shot(page, SHOTS_DIR / f"life-convo-menu-{variant.slug}.png")
 
 
 def test_apps_perf_card_shots(browser: Browser, base_url: str) -> None:

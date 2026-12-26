@@ -1,0 +1,112 @@
+/* The two conversation menus: a row's kebab and the sheet's. One list builds
+ * both, so they cannot drift apart: the row's leads with Resume, the sheet's
+ * (whose primary is Resume) has "Resume on model" instead.
+ */
+
+import { ACTION_ROW_MENU } from '../widgets/action-rows.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
+import { openConvoViewer } from './life-os-viewer.js';
+import { openModelPicker, resumeModelValue } from './life-os-convo-model.js';
+import {
+  canResume, copyConvoLink, deleteConversation, handoffTarget, openCapture,
+  renameConversationTitle, resumeBlocked, resumeConversation, toggleConvoPin,
+} from './life-os-convo-sheet.js';
+import { convoId } from './life-os-convo-text.js';
+
+const rowMenu = createRowMenu({
+  className: 'project-menu lifeos-menu', placement: ACTION_ROW_MENU,
+});
+const sheetMenu = createRowMenu({ className: 'project-menu lifeos-menu' });
+
+// One item per harness, each shown only while it is the one a handoff would
+// go to: the toolbar's model can change after the menu was built.
+function handoffItem(r, name) {
+  const sub = 'New ' + name + ' chat, seeded with this one';
+  return {
+    dataset: { item: 'lifeos-convo-handoff', track: 'life-os-convo.start-new', sub: sub },
+    glyph: 'messages-square', label: 'Continue in ' + name,
+    ariaLabel: 'Continue in ' + name + ': ' + sub,
+    hidden: function () { return handoffTarget(r) !== name; },
+    onTap: function () { resumeConversation(r, 'handoff'); },
+  };
+}
+
+function menuItems(r, inSheet) {
+  // A row with no readable capture has nothing to read, open or change.
+  const editable = !!(r.path && r.skill);
+  const linkable = !!(r.skill && r.file);
+  const model = inSheet ? resumeModelValue(r) : '';
+  const manage = [
+    editable && {
+      dataset: { item: 'lifeos-convo-rename', track: 'life-os-convo.rename' },
+      glyph: 'pencil', label: 'Rename',
+      onTap: function () { renameConversationTitle(r); },
+    },
+    linkable && {
+      dataset: { item: 'lifeos-convo-copy-link', track: 'life-os-convo.copy-link' },
+      glyph: 'link', label: 'Copy link',
+      onTap: function () { copyConvoLink(r); },
+    },
+  ].filter(Boolean);
+  if (manage.length) manage[0].dataset.group = 'start';
+  return [
+    !inSheet && {
+      dataset: { item: 'lifeos-convo-resume', track: 'life-os-convo.resume' },
+      glyph: 'rotate-ccw', label: 'Resume',
+      disabled: !canResume(r), hint: resumeBlocked(r),
+      onTap: function () { resumeConversation(r, 'resume'); },
+    },
+    linkable && {
+      dataset: { item: 'lifeos-convo-pin' },
+      glyph: 'pin', label: r.pinned ? 'Unpin' : 'Pin to top',
+      onTap: function () { toggleConvoPin(r); },
+    },
+    !!r.path && {
+      dataset: { item: 'lifeos-convo-read', track: 'life-os-convo.read' },
+      glyph: 'book-open', label: 'Read the conversation',
+      onTap: function () { openConvoViewer(r, openCapture); },
+    },
+    !!r.path && {
+      dataset: { item: 'lifeos-convo-open-raw', track: 'life-os-convo.open-raw' },
+      glyph: 'file-text', label: 'Open raw',
+      onTap: function () { openCapture(r); },
+    },
+    !!model && {
+      dataset: {
+        item: 'lifeos-convo-model', track: 'life-os-convo.model',
+        sub: 'This resume only', value: model + ' ›',
+      },
+      glyph: 'sliders-horizontal', label: 'Resume on model',
+      ariaLabel: 'Resume on model, this resume only: ' + model,
+      onTap: openModelPicker,
+    },
+    handoffItem(r, 'Codex'),
+    handoffItem(r, 'Claude'),
+  ].concat(manage, [
+    editable && {
+      dataset: { item: 'lifeos-convo-delete', track: 'life-os-convo.delete' },
+      glyph: 'trash-2', label: 'Delete', danger: true,
+      onTap: function () { deleteConversation(r); },
+    },
+  ]).filter(Boolean);
+}
+
+// A phone has no hover to explain a disabled Resume, so its reason is the
+// menu's first line, as on the skill rows.
+export function attachRowMenu(kebab, r) {
+  rowMenu.attach(convoId(r), kebab, menuItems(r, false), { header: resumeBlocked(r) })
+    .dataset.surface = 'lifeos.convo-menu';
+}
+
+// Call once the list is rebuilt: an open menu whose row is gone drops its state.
+export function endRowMenus() {
+  rowMenu.endRender();
+}
+
+export function attachSheetMenu(kebab, r) {
+  sheetMenu.attach('sheet', kebab, menuItems(r, true)).dataset.surface = 'lifeos.convo-sheet-menu';
+}
+
+export function closeSheetMenu() {
+  sheetMenu.close();
+}

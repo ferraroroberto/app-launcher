@@ -4,56 +4,25 @@
          the one that asked, in the top layer, so ✕ always comes back to it.
          life-os.js and life-os-viewer.js fill them. -->
 
-    <!-- One conversation (#1504): what it is, its summary, Resume as the one
-         primary (on the conversation's own model, #1503), then the link rows
-         for everything else, Delete last in danger. A Resume that cannot run
-         stays, disabled, and the note under the summary says why. -->
+    <!-- One conversation: what it is, whether a session holds it, its summary
+         and Resume as the one primary. Every other action is in the header's
+         kebab. A Resume that cannot run stays, disabled, and the note under
+         the summary says why. -->
     <dialog id="lifeOsConvoSheet" class="detail-dialog lifeos-convo-sheet" data-surface="lifeos.convo-sheet" data-track-view="sheet.life-os-convo" aria-labelledby="lifeOsConvoSheetTitle">
       <div class="detail-card">
         <div class="detail-header">
           <h2 id="lifeOsConvoSheetTitle" data-user-content class="lifeos-sheet-title" tabindex="-1" autofocus>Conversation</h2>
-          <button data-track="life-os-convo.rename" type="button" class="icon-button lifeos-convo-rename" aria-label="Rename" title="Rename">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+          <button data-track="life-os-convo.menu" type="button" id="lifeOsConvoSheetMenu" class="icon-button lifeos-sheet-kebab" aria-label="Conversation actions" title="Conversation actions">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-ellipsis-vertical"></use></svg>
           </button>
           <button data-track="life-os-convo.close" type="button" id="lifeOsConvoSheetClose" class="icon-button detail-close" aria-label="Close">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
           </button>
         </div>
         <p id="lifeOsConvoSheetMeta" class="lifeos-sheet-line"></p>
+        <p id="lifeOsConvoSheetLive" class="lifeos-sheet-line lifeos-sheet-live" hidden></p>
         <p id="lifeOsConvoSheetSummary" class="lifeos-sheet-line lifeos-sheet-summary" hidden></p>
         <p id="lifeOsConvoSheetNote" class="lifeos-sheet-line" hidden></p>
-        <div class="settings-group settings-group--nested lifeos-sheet-links">
-          <button data-track="life-os-convo.read" type="button" class="settings-row lifeos-convo-read" aria-haspopup="dialog">
-            <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-book-open"></use></svg>
-            <span class="settings-row-label">Read the conversation</span>
-            <span class="settings-row-value"></span>
-            <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-          </button>
-          <button data-track="life-os-convo.start-new" type="button" class="settings-row lifeos-convo-handoff" hidden>
-            <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-messages-square"></use></svg>
-            <span class="settings-row-label">Start new</span>
-          </button>
-          <button data-track="life-os-convo.open-raw" type="button" class="settings-row lifeos-convo-open-raw" aria-haspopup="dialog">
-            <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-file-text"></use></svg>
-            <span class="settings-row-label">Open raw</span>
-            <span class="settings-row-value"></span>
-            <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-          </button>
-        </div>
-        <div class="lifeos-sheet-links lifeos-sheet-actions">
-          <button data-track="life-os-convo.copy-link" type="button" class="button-surface lifeos-convo-copy-link">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-link"></use></svg> Copy link
-          </button>
-          <button data-track="life-os-convo.delete" type="button" class="button-tint danger lifeos-convo-delete">Delete</button>
-        </div>
-        <div class="settings-group settings-group--nested lifeos-sheet-links" hidden>
-          <button data-track="life-os-convo.model" type="button" id="lifeOsConvoModelRow" class="settings-row" aria-haspopup="dialog">
-            <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-sliders-horizontal"></use></svg>
-            <span class="settings-row-label">Model</span>
-            <span id="lifeOsConvoModelValue" class="settings-row-value"></span>
-            <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg>
-          </button>
-        </div>
         <div class="detail-actions">
           <div id="lifeOsConvoToast" class="sheet-toast" role="status" aria-live="polite" hidden></div>
           <button data-track="life-os-convo.resume" type="button" id="lifeOsConvoSheetResume" class="button-primary detail-save-btn">Resume</button>
@@ -61,8 +30,8 @@
       </div>
     </dialog>
 
-    <!-- The model for one resume: opened from the conversation sheet's Model
-         row, over it. A pick lives only while that sheet is open. Vendored
+    <!-- The model for one resume: opened from the conversation sheet's
+         menu, over it. A pick lives only while that sheet is open. Vendored
          modal: header ✕, one full-width primary. life-os-convo-model.js
          fills the list. -->
     <dialog id="lifeOsConvoModelSheet" class="detail-dialog model-switch-sheet" data-surface="lifeos.resume-model-sheet" data-track-view="sheet.life-os-convo-model" aria-labelledby="lifeOsConvoModelTitle">

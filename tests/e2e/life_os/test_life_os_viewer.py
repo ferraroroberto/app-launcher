@@ -18,6 +18,7 @@ from tests.e2e.life_os._support import (
     _open_conversations,
     _open_sheet,
     _open_viewer,
+    _sheet_item,
     _skill_menu_item,
 )
 
@@ -126,7 +127,7 @@ def _capture_opens_in_the_chat_transcript_view(page: Page) -> None:
     expect(page.locator("#lifeOsConvoViewer")).to_be_hidden()
     sheet = page.locator("#lifeOsConvoSheet")
     expect(sheet).to_be_visible()
-    sheet.locator(".lifeos-convo-open-raw").click()
+    _sheet_item(page, "open-raw").click()
     expect(page.locator("#lifeOsDoc")).to_be_visible()
     expect(page.locator("#lifeOsFileContent")).to_contain_text("book the ferry")
     page.locator("#lifeOsDocClose").click()
@@ -234,6 +235,6 @@ def test_reader_covers_the_tab_bar_on_a_phone(
 
 
 def _open_viewer_from_sheet(page: Page) -> Locator:
-    page.locator("#lifeOsConvoSheet .lifeos-convo-read").click()
+    _sheet_item(page, "read").click()
     expect(page.locator("#lifeOsConvoViewer")).to_be_visible(timeout=5_000)
     return page.locator("#lifeOsViewerList")

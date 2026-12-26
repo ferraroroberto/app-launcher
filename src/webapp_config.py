@@ -226,6 +226,8 @@ class WebappConfig:
     # Skill ids the user starred on the Life OS tab, treated as
     # `coding_favorites` treats Coding projects: sorted to the top.
     life_os_favorites: list = field(default_factory=list)
+    # Life OS conversations pinned above their skill's list, each `<skill>/<capture file>`.
+    life_os_conversation_pins: list = field(default_factory=list)
     # Root of the life-os checkout the Life OS tab surfaces: skills at `.claude/skills`,
     # identity at `identity`. Without the skills dir the tab shows disabled, as Coding
     # does without `projects_dir`.

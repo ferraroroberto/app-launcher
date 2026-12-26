@@ -2272,7 +2272,7 @@ surfaces:
       - the Life tab
     holds:
       - the page header
-      - the Skills card with its launch toolbar
+      - the Skills card with its one line of controls
       - the Conversations group, with Archived and System folds
       - the Weekly recap card
       - a card for each skill source saved in Settings, below the recap
@@ -2293,8 +2293,8 @@ surfaces:
     reach:
       - the Skills card of the Life tab
     holds:
-      - a launch toolbar with a model picker, whose menu holds the Detached and Resume switches
-      - a search field for skills and conversations, a clear button and a scope chip for the conversations
+      - one line of controls, the search field, a sort pill while conversations are listed and a model pill whose menu holds the Detached and Resume switches
+      - the search field covers skills and conversations, with a clear button and a scope chip for the conversations
       - one row per skill in the life-os checkout with its avatar, a note for a Telegram binding or a restart that is due, when it was last used and a kebab
     does:
       - a row opens that skill's conversations
@@ -2304,7 +2304,9 @@ surfaces:
       - "search with no match: No skills match the filter, with a Clear filter button"
     links:
       - to: lifeos.model-menu
-        via: model picker
+        via: model pill
+      - to: lifeos.sort-menu
+        via: sort pill
       - to: lifeos.skill-menu
         via: row kebab
       - to: input.swipe-row
@@ -2312,12 +2314,21 @@ surfaces:
       - to: settings.folders
         via: Open Settings
 
+  - id: lifeos.sort-menu
+    area: lifeos
+    title: Conversation sort menu
+    root: data-surface
+    reach:
+      - the sort pill on the Skills card, while conversations are listed
+    holds:
+      - Recent and Created, with Relevance first while searching, and a tick on the one in force
+
   - id: lifeos.model-menu
     area: lifeos
     title: Skill launch model menu
     root: data-surface
     reach:
-      - the model picker on the Skills toolbar
+      - the model pill on the Skills card
     holds:
       - the visible models grouped by agent
       - the Detached and Resume switches, under the list
@@ -2355,23 +2366,50 @@ surfaces:
       - a skill's Conversations, or a search of two characters or more
     holds:
       - a Start new conversation button
-      - a Relevance, Recent and Created switch
-      - the conversations, each with its title and when it ran
+      - the conversations, each with its title, one line of when, which skill and its summary, a status mark and a kebab
+      - a Pinned group above the rest, once a conversation is pinned
       - "in a search, a divider above the partial, similar and closest hits in Relevance order, or a chip on each such row in a date order"
       - Archived and System folds
     does:
-      - a row opens the conversation sheet
+      - a row opens the conversation sheet, and the last-opened one stays filled
+      - on a touch screen a row swipes right to Resume and left to Pin or Unpin
     states:
       - a status line for loading, empty and failed
+      - "a row's mark: a spinner while its session works, a dot while it waits for you, a muted mark when that could not be checked, nothing without a session"
     links:
       - to: lifeos.convo-sheet
         via: a row
+      - to: lifeos.convo-menu
+        via: row kebab
+      - to: input.swipe-row
+        via: swipe a row
       - to: lifeos.archived
         via: Archived
       - to: lifeos.system
         via: System
       - to: lifeos.start-picker
         via: Start new conversation with no skill in scope
+
+  - id: lifeos.convo-menu
+    area: lifeos
+    title: Conversation row menu
+    root: data-surface
+    reach:
+      - the kebab on a conversation row
+    holds:
+      - Resume, with its reason as the header when it can't run
+      - Pin to top or Unpin
+      - Read the conversation and Open raw
+      - Continue in Codex or Claude, when the model pill names the other agent
+      - Rename and Copy link
+      - Delete
+    links:
+      - to: lifeos.convo-viewer
+        via: Read the conversation
+      - to: lifeos.doc
+        via: Open raw
+      - to: chrome.confirm
+        via: Delete, Rename or Continue in
 
   - id: lifeos.archived
     area: lifeos
@@ -2399,31 +2437,44 @@ surfaces:
       - tap a conversation row
       - a link to a conversation
     holds:
-      - the conversation's title with a Rename button
-      - Read, Start new, Open raw, Copy link and Delete
-      - a model row that opens the resume model sheet
+      - the conversation's title and a kebab
+      - its skill, date, message count, agent and model, then its summary
       - a Resume button and a toast area
     does:
-      - Resume reopens it with the agent's own resume
-      - Delete asks the confirm dialog
+      - Resume reopens it with the agent's own resume, or opens the session that already holds it
     states:
       - a conversation whose file is gone says so
+      - a line while a session holds it, or when that could not be checked
+      - a disabled Resume with its reason
+    links:
+      - to: lifeos.convo-sheet-menu
+        via: header kebab
+
+  - id: lifeos.convo-sheet-menu
+    area: lifeos
+    title: Conversation sheet menu
+    root: data-surface
+    reach:
+      - the kebab in the conversation sheet's header
+    holds:
+      - the row menu's items without Resume
+      - Resume on model, with the model it would run on
     links:
       - to: lifeos.convo-viewer
-        via: Read
+        via: Read the conversation
       - to: lifeos.resume-model-sheet
-        via: model row
+        via: Resume on model
       - to: lifeos.doc
         via: Open raw
       - to: chrome.confirm
-        via: Delete
+        via: Delete, Rename or Continue in
 
   - id: lifeos.resume-model-sheet
     area: lifeos
     title: Model for this resume
     root: data-surface
     reach:
-      - the model row in the conversation sheet
+      - Resume on model in the conversation sheet's menu
     holds:
       - the models the agent can resume with
     does:
@@ -2480,7 +2531,7 @@ surfaces:
     title: Conversation viewer
     root: data-surface
     reach:
-      - Read in the conversation sheet
+      - Read the conversation in a conversation's row or sheet menu
       - a link with a convo parameter, which also selects the Life tab
     holds:
       - the conversation as read-only chat cards
@@ -2509,7 +2560,7 @@ surfaces:
     root: data-surface
     reach:
       - a file in the skill browser
-      - Open raw in the conversation sheet
+      - Open raw in a conversation's row or sheet menu
     holds:
       - the file's contents
       - Rename log and Delete log, for a log

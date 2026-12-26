@@ -1,12 +1,12 @@
-/* The conversation sheet's Model row: the model one resume runs on.
+/* The model one resume runs on.
  *
- * The row names the model the conversation last ran on (read from its own
- * transcript when the sheet opens) and opens a picker for this resume only.
- * Resuming on the conversation's own model sends `keep_model`; any other pick
- * sends that `model` and no `keep_model`, so the server resumes the same
- * session with `--model` for that one session. The pick lives in this module
- * and nowhere else: it is cleared when the sheet closes, and nothing here
- * calls a settings route.
+ * The sheet's meta names the model the conversation last ran on (read from its
+ * own transcript when the sheet opens), and its menu's "Resume on model" opens
+ * a picker for this resume only. Resuming on the conversation's own model sends
+ * `keep_model`; any other pick sends that `model` and no `keep_model`, so the
+ * server resumes the same session with `--model` for that one session. The pick
+ * lives in this module and nowhere else: it is cleared when the sheet closes,
+ * and nothing here calls a settings route.
  */
 
 import { els, state } from '../state.js';
@@ -15,8 +15,8 @@ import { modelChoices, modelPickRow } from '../shared/model-choices.js';
 
 const AGENTS = ['claude', 'codex'];
 
-// What the sheet last showed: { row, own, pick } while a conversation is
-// open, null once it closes. `own` is the recorded model id, '' when unknown,
+// What the sheet last showed: { row, own, pick, onChange } while a conversation
+// is open, null once it closes. `onChange` repaints the sheet. `own` is the recorded model id, '' when unknown,
 // null while the read is in flight; `pick` is the { value, label } chosen.
 let shown = null;
 
@@ -37,32 +37,33 @@ function offered(row) {
   return !!(row && row.resumable && row.skill && AGENTS.includes(row.agent));
 }
 
-// What the row says when the transcript names no model: a Claude resume still
-// keeps its own natively, a Codex one runs on the Codex default.
-function unknownText(row) {
-  return (row.agent === 'codex' ? 'Codex default' : 'Its own') + ' · not recorded';
+// The recorded model's name for the sheet's meta, '' while it is not known.
+export function ownModelLabel(row) {
+  return shown && shown.row === row ? ownLabel(row, ownValue(row.agent, shown.own)) : '';
 }
 
-function paintRow() {
-  const row = els.lifeOsConvoModelRow;
-  if (!row) return;
-  const open = shown && offered(shown.row);
-  row.parentElement.hidden = !open;
-  if (!open) return;
-  const own = ownValue(shown.row.agent, shown.own);
-  const text = shown.pick ? shown.pick.label + ' · this resume'
-    : (ownLabel(shown.row, own) || (shown.own === null ? '…' : unknownText(shown.row)));
-  els.lifeOsConvoModelValue.textContent = text;
+// The name of the model picked for this resume, '' when it keeps its own.
+export function pickedModelLabel(row) {
+  return shown && shown.row === row && shown.pick ? shown.pick.label : '';
+}
+
+// The menu item's value, or '' when no pick can be offered. With no model on
+// record a Claude resume still keeps its own natively, a Codex one runs on the
+// Codex default.
+export function resumeModelValue(row) {
+  if (!offered(row)) return '';
+  const known = pickedModelLabel(row) || ownModelLabel(row);
+  if (known) return known;
+  if (shown && shown.own === null) return '…';
+  return row.agent === 'codex' ? 'Codex default' : 'Its own';
 }
 
 // Called whenever the conversation sheet is filled: a new conversation reads
 // its own model once; a repaint of the same one (a rename) keeps the pick.
-export function showConvoModel(row) {
-  if (!shown || shown.row !== row) {
-    shown = { row: row, own: null, pick: null };
-    if (offered(row)) readOwnModel(shown);
-  }
-  paintRow();
+export function showConvoModel(row, onChange) {
+  if (shown && shown.row === row) return;
+  shown = { row: row, own: null, pick: null, onChange: onChange };
+  if (offered(row)) readOwnModel(shown);
 }
 
 async function readOwnModel(mine) {
@@ -73,11 +74,11 @@ async function readOwnModel(mine) {
   try {
     model = String((await jsonApi(url)).model || '');
   } catch (exc) {
-    model = ''; // not known: the row says "Its own" and the resume still keeps it
+    model = ''; // not known: the menu says "Its own" and the resume still keeps it
   }
   if (shown !== mine) return; // the sheet closed or moved on
   mine.own = model;
-  paintRow();
+  mine.onChange();
 }
 
 export function resetConvoModel() {
@@ -90,7 +91,7 @@ export function resumeModelFields(row) {
   return mine && mine.pick ? { model: mine.pick.value } : { keep_model: true };
 }
 
-function openPicker() {
+export function openModelPicker() {
   const sheet = els.lifeOsConvoModelSheet;
   if (!sheet || !shown || !offered(shown.row)) return;
   const own = ownValue(shown.row.agent, shown.own);
@@ -105,7 +106,7 @@ function openPicker() {
         onPick: function (choice) {
           if (shown) {
             shown.pick = choice.value === own ? null : choice;
-            paintRow();
+            shown.onChange();
           }
           sheet.close();
         },
@@ -117,8 +118,7 @@ function openPicker() {
 
 export function wireConvoModel() {
   const sheet = els.lifeOsConvoModelSheet;
-  if (!els.lifeOsConvoModelRow || !sheet) return;
-  els.lifeOsConvoModelRow.addEventListener('click', openPicker);
+  if (!sheet) return;
   [els.lifeOsConvoModelClose, els.lifeOsConvoModelDone].forEach(function (b) {
     if (b) b.addEventListener('click', function () { sheet.close(); });
   });

@@ -7,34 +7,24 @@
  * ✕ widens it to every skill. A search runs only on typing: the text a
  * reload restores filters the skills alone.
  *
- * A row opens the conversation sheet: its name, "skill · when · N messages ·
- * from <harness>", the summary, then Resume as the one primary and every
- * other action as a link row, Delete last in danger. Opened from a row and
- * from a ?convo= link; the reader (life-os-viewer.js), a raw capture, the
- * rename and the confirms all stack over it. What the zombie cleanup
- * archived and the Telegram bot chats show apart, under the list (the
- * archived and system sections below).
+ * The controls sit on one line: the field, the sort pill (while a list is on
+ * screen) and the model pill, which is the shared launch toolbar's. The rows
+ * are life-os-convo-list.js, the sheet a row opens life-os-convo-sheet.js, and
+ * the Archived and System folds life-os-convo-folds.js.
  */
 
 import { els, state } from '../state.js';
-import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
-import { applyLaunchSizePayload } from '../shared/launch-size.js';
-import { handleLaunchResponse } from '../terminal/terminal.js';
-import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
-import { icon } from '../_vendored/shell/icons/icons.js';
-import { calendarDaysFromToday, fitTitle, nameLabel } from '../shared/format.js';
-import { actionRow } from '../widgets/action-rows.js';
-import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { jsonApi, logPollFailure } from '../api.js';
 import { setAsyncState } from '../widgets/async-state.js';
-import { closeConvoViewer, openConvoViewer, wireConvoViewer } from './life-os-viewer.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
+import { openConvoViewer, wireConvoViewer } from './life-os-viewer.js';
+import { compareSkills, launchSkill, skillAvatar, skillsFilter, wireSheet } from './life-os.js';
 import {
-  compareSkills, launchDetached, launchSkill, lifeOsModel,
-  modelTag, resumedModelTag, refreshAfterLogChange, skillAvatar, skillsFilter, wireSheet,
-} from './life-os.js';
-import { resetConvoModel, resumeModelFields, showConvoModel, wireConvoModel } from './life-os-convo-model.js';
-import { tieredItems } from './convo-match-tier.js';
-import { askName, closeDoc, loadFile, RENAME_TITLE_SHEET } from './life-os-content.js';
-import { syncFailed } from './title-sync.js';
+  hideArchived, hideSystem, loadArchived, renderSystem, systemRowFor,
+} from './life-os-convo-folds.js';
+import { renderConvoList } from './life-os-convo-list.js';
+import { openCapture, openConvoSheet, wireConvoSheet } from './life-os-convo-sheet.js';
+import { convoId } from './life-os-convo-text.js';
 
 // The group's mode: 'off' (hidden), 'browse' (one skill's index, nothing
 // typed), 'search' (ranked hits, within the scope if there is one), or
@@ -123,7 +113,7 @@ function syncConvoGroup() {
   }
   els.lifeOsConvoScope.hidden = !convoScope;
   if (convoScope) {
-    els.lifeOsConvoScopeName.textContent = 'in ' + convoScope.name;
+    els.lifeOsConvoScopeName.textContent = convoScope.name;
     els.lifeOsConvoScope.setAttribute('aria-label',
       'Showing ' + convoScope.name + ' only. Remove to search every skill');
   }
@@ -226,6 +216,13 @@ function showConvoState(kind, message, retry) {
   syncConvoSort();
 }
 
+// The read behind what the group shows: one skill's index, or a search.
+function convoListUrl(scope, query) {
+  if (!query) return '/api/life-os/skills/' + encodeURIComponent(scope.id) + '/conversations';
+  return '/api/life-os/conversations/search?q=' + encodeURIComponent(query) +
+    (scope ? '&skill=' + encodeURIComponent(scope.id) : '');
+}
+
 // One skill's index — the no-query view. `available: false` means the
 // indexer simply hasn't digested this skill yet; that's an honest empty
 // state, not an error. Resolves to the rows it rendered, or null.
@@ -238,9 +235,7 @@ async function loadConvos() {
   loadArchived('', scope.id);
   showConvoState('loading', 'Reading conversations…');
   try {
-    const body = await jsonApi(
-      '/api/life-os/skills/' + encodeURIComponent(scope.id) + '/conversations'
-    );
+    const body = await jsonApi(convoListUrl(scope, ''));
     if (mine !== convoSeq) return null;     // the field or scope moved on
     if (!body.available) {
       showConvoState('empty', 'No conversation index yet for this skill.');
@@ -268,10 +263,8 @@ async function runConvoSearch(query) {
   hideSystem();
   loadArchived(query, scope ? scope.id : '');
   showConvoState('loading', 'Searching conversations…');
-  let url = '/api/life-os/conversations/search?q=' + encodeURIComponent(query);
-  if (scope) url += '&skill=' + encodeURIComponent(scope.id);
   try {
-    const body = await jsonApi(url);
+    const body = await jsonApi(convoListUrl(scope, query));
     if (mine !== convoSeq) return null;
     if (!body.available) {
       showConvoState('error', 'Search unavailable — ' + (body.reason || 'try again later.'));
@@ -375,20 +368,32 @@ function sortedConvoRows(rows) {
   });
 }
 
-// The segmented control shows while the group lists conversations (it stays
-// through a search's loading, so the group never jumps), Relevance only while
-// searching, and the segment in force pressed.
+const SORT_NAMES = { relevance: 'Relevance', interaction: 'Recent', created: 'Created' };
+
+const sortMenu = createRowMenu({ className: 'project-menu lifeos-menu lifeos-sort-menu' });
+
+// The sort pill shows while the group lists conversations (it stays through a
+// search's loading, so the line never jumps). It names the order in force; its
+// menu ticks it, and offers Relevance only while searching.
 function syncConvoSort() {
-  const nav = els.lifeOsConvoSort;
-  if (!nav) return;
+  const pill = els.lifeOsConvoSort;
+  if (!pill) return;
   const mode = activeConvoSort();
-  nav.hidden = convoMode !== 'browse' && convoMode !== 'search';
-  nav.dataset.sort = mode;
-  nav.querySelectorAll('.segmented-item').forEach(function (btn) {
-    btn.hidden = btn.dataset.sort === 'relevance' && convoMode !== 'search';
-    const on = btn.dataset.sort === mode;
-    btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  });
+  pill.hidden = convoMode !== 'browse' && convoMode !== 'search';
+  if (pill.hidden) sortMenu.close();
+  pill.dataset.sort = mode;
+  pill.querySelector('.lifeos-pill-word').textContent = SORT_NAMES[mode];
+  pill.setAttribute('aria-label', 'Sort: ' + SORT_NAMES[mode]);
+  sortMenu.attach('sort', pill, CONVO_SORTS.map(function (sort) {
+    const dataset = { item: 'lifeos-sort-' + sort, track: 'life-sort.' + sort };
+    if (sort === mode) dataset.current = 'true';
+    return {
+      dataset: dataset, label: SORT_NAMES[sort],
+      ariaLabel: SORT_NAMES[sort] + (sort === mode ? ', current' : ''),
+      hidden: sort === 'relevance' && convoMode !== 'search',
+      onTap: function () { setConvoSort(sort); },
+    };
+  }), { header: 'Sort by' }).dataset.surface = 'lifeos.sort-menu';
 }
 
 function setConvoSort(mode) {
@@ -419,203 +424,37 @@ function renderConvoRows(rows) {
     return;
   }
   els.lifeOsConvoCount.textContent = '(' + convoRows.length + ')';
-  els.lifeOsConvoList.replaceChildren.apply(els.lifeOsConvoList,
-    tieredItems(convoRows, activeConvoSort() === 'relevance', convoRow));
+  const mode = activeConvoSort();
+  renderConvoList(convoRows, {
+    scoped: !!convoScope, created: convoDateSort() === 'created',
+    byRank: mode === 'relevance', sortName: SORT_NAMES[mode],
+  });
 }
 
-// What a conversation is called: the owner's title when set, else the
-// digest topic, which keeps updating underneath it.
-function convoName(r) {
-  return r.title || r.topic || r.slug || r.file || 'untitled';
+// Redraw the rows on screen after one of them changed (a pin).
+export function rerenderConvos() {
+  if (convoSourceRows.length) renderConvoRows(convoSourceRows);
 }
 
-// The avatar of the skill a conversation is from: its glyph or monogram,
-// the same as on its skill row.
-function convoAvatar(r) {
-  const skill = (state.lifeOsSkills || []).find(function (s) { return s.id === r.skill; });
-  return skillAvatar(skill || { id: r.skill, name: r.skill }, false);
-}
-
-// The row's one trailing item: a chevron, because a tap opens a sheet.
-function rowChevron(onTap) {
-  const el = document.createElement('span');
-  el.className = 'lifeos-convo-chevron';
-  el.setAttribute('aria-hidden', 'true');
-  el.innerHTML = icon('chevron-right');
-  el.addEventListener('click', onTap);
-  return el;
-}
-
-// One conversation on the shared action-row: a tap opens its
-// sheet, the title is what it is called (an owner's rename replaces the
-// topic outright), and the one context line is when it was last touched (or
-// created, under that sort), which skill it is from when the group spans
-// several, and the start of its summary.
-function convoRow(r, chips) {
-  const name = convoName(r);
-  const meta = [
-    convoWhen(convoDateSort() === 'created' ? r.date : (r.last_interaction || r.date)),
-    convoScope ? '' : r.skill,
-    convoSummary(r),
-  ].filter(Boolean).join(' · ');
-  const open = function () { openConvoSheet(r); };
-  return actionRow({
-    id: (r.skill || '') + '/' + (r.file || ''),
-    className: 'lifeos-convo-row',
-    title: name,
-    meta: meta,
-    chips: chips,
-    avatar: convoAvatar(r),
-    label: 'Open ' + name,
-    onMain: open,
-    trailing: rowChevron(open),
-  }).li;
-}
-
-// A day as people say it: Today, Yesterday, "3 days ago" within the week,
-// then the short date (with the year only when it is not this one). The
-// index's dates are calendar days (YYYY-MM-DD), read in local time. English
-// like the words around it: the browser's own locale (es on the owner's
-// phone) printed "1 ago" for 1 August, which reads as "1 [day] ago".
-function convoWhen(iso) {
-  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
-  if (!m) return '';
-  const day = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  const days = calendarDaysFromToday(day);
-  if (days === 0) return 'Today';
-  if (days === 1) return 'Yesterday';
-  if (days > 1 && days < 7) return days + ' days ago';
-  const format = { month: 'short', day: 'numeric' };
-  if (day.getFullYear() !== new Date().getFullYear()) format.year = 'numeric';
-  return new Intl.DateTimeFormat('en-GB', format).format(day);
-}
-
-// The conversation's summary as one plain paragraph. A newer index
-// entry carries it whole; an older one has decisions and
-// open loops, which read as consecutive sentences with their labels dropped.
-// The digest writes a literal "none" for an empty section: that is noise,
-// not a sentence.
-function convoSummary(r) {
-  const clean = function (value) {
-    const text = String(value || '').trim();
-    return text.toLowerCase() === 'none' ? '' : text;
-  };
-  const whole = clean(r.summary);
-  if (whole) return whole;
-  return [clean(r.decisions), clean(r.open_loops)].filter(Boolean)
-    .map(function (text) { return /[.!?…]$/.test(text) ? text : text + '.'; })
-    .join(' ');
-}
-
-// The conversation the sheet shows, or null while it is closed.
-let sheetRow = null;
-
-// Resume reattaches the stored session on the conversation's own model unless
-// the Model row picked another, so the toolbar's provider does not have to
-// match it: there is no "select a Claude model" lockout.
-function canResume(r) {
-  return !!(r.resumable && r.skill);
-}
-
-// The harness a "Start new in …" would hand off to: the toolbar's, when it
-// is not the conversation's own and the capture can seed one. '' when no
-// handoff applies.
-function handoffTarget(r) {
-  const target = lifeOsModel().split(':')[0];
-  if (!r.handoff_available || !r.skill || target === r.agent) return '';
-  if (target === 'codex') return 'Codex';
-  if (target === 'claude') return 'Claude';
-  return '';
-}
-
-function convoSheetMeta(r) {
-  const turns = Number(r.turns) || 0;
-  return [
-    r.skill,
-    convoWhen(r.last_interaction || r.date),
-    turns ? turns + (turns === 1 ? ' message' : ' messages') : '',
-    r.agent ? 'from ' + nameLabel(r.agent) : '',
-  ].filter(Boolean).join(' · ');
-}
-
-function sheetLink(cls) {
-  return els.lifeOsConvoSheet.querySelector('.' + cls);
-}
-
-function fillConvoSheet() {
-  const r = sheetRow;
-  if (!r) return;
-  els.lifeOsConvoSheetTitle.textContent = convoName(r);
-  els.lifeOsConvoSheetTitle.title = convoName(r);
-  els.lifeOsConvoSheetMeta.textContent = convoSheetMeta(r);
-  const summary = convoSummary(r);
-  els.lifeOsConvoSheetSummary.textContent = summary;
-  els.lifeOsConvoSheetSummary.hidden = !summary;
-  // A Resume that cannot run stays, disabled, and the note says why: a
-  // phone has no hover for a tooltip.
-  const resumable = canResume(r);
-  els.lifeOsConvoSheetResume.disabled = !resumable;
-  els.lifeOsConvoSheetNote.textContent = resumable ? ''
-    : (r.resume_reason || 'No stored session; readable only.');
-  els.lifeOsConvoSheetNote.hidden = resumable;
-  showConvoModel(r);
-  const handoff = handoffTarget(r);
-  const handoffRow = sheetLink('lifeos-convo-handoff');
-  handoffRow.hidden = !handoff;
-  handoffRow.querySelector('.settings-row-label').textContent = 'Start new in ' + handoff;
-  // A row with no readable capture has nothing to read, open or change.
-  const editable = !!(r.path && r.skill);
-  sheetLink('lifeos-convo-read').hidden = !r.path;
-  sheetLink('lifeos-convo-open-raw').hidden = !r.path;
-  sheetLink('lifeos-convo-rename').hidden = !editable;
-  sheetLink('lifeos-convo-copy-link').hidden = !(r.skill && r.file);
-  sheetLink('lifeos-convo-delete').hidden = !editable;
-}
-
-function openConvoSheet(r) {
-  const d = els.lifeOsConvoSheet;
-  if (!d) return;
-  sheetRow = r;
-  fillConvoSheet();
-  if (!d.open) d.showModal();
-}
-
-function closeConvoSheet() {
-  if (els.lifeOsConvoSheet && els.lifeOsConvoSheet.open) els.lifeOsConvoSheet.close();
-}
-
-// Everything a conversation stacked: the raw capture, the reader, the sheet.
-function closeConvoLayers() {
-  closeDoc();
-  closeConvoViewer();
-  closeConvoSheet();
-}
-
-// Called from life-os-content.js when a log file is deleted or renamed: if
-// the open sheet is showing that exact capture, nothing is left for it (or
-// anything stacked over it) to act on.
-export function closeConvoLayersForPath(path) {
-  if (sheetRow && sheetRow.path === path) closeConvoLayers();
-}
-
-// The launcher link that reopens one capture: main.js boot reads
-// ?convo=<skill>/<file> and hands it to openConvoByLink. The skill id and the
-// capture's filename, not its vault path — the server already resolves a
-// file inside that skill's conversations/ folder.
-function convoLinkUrl(r) {
-  return window.location.origin + window.location.pathname + '?convo=' +
-    encodeURIComponent(r.skill) + '/' + encodeURIComponent(r.file);
-}
-
-function copyConvoLink(r) {
-  // iOS only allows a clipboard write inside the tap gesture: the write
-  // starts synchronously from the click handler, never after an await.
-  writeClipboard(convoLinkUrl(r)).then(
-    function () {
-      toast('Launcher link copied (tailnet only)', 'good', { icon: 'link' });
-    },
-    function (exc) { apiFailToast('Copy link failed', exc); }
-  );
+// Read the list on screen again in place, for its status marks: when the tab
+// is opened again and after a resume, never on a timer. A failed read leaves
+// the rows but not their marks, which would no longer be known.
+export async function refreshLiveMarks() {
+  if (!convoSourceRows.length) return;
+  const mine = convoSeq;
+  const query = convoMode === 'search' ? fieldQuery() : '';
+  let rows = null;
+  try {
+    const body = await jsonApi(convoListUrl(convoScope, query));
+    if (body.available) rows = body.conversations || body.results;
+  } catch (exc) {
+    logPollFailure('life-os conversations refresh failed', exc);
+  }
+  if (mine !== convoSeq) return;
+  // Only the marks are taken: a pin or a rename made meanwhile stands.
+  const live = new Map((rows || []).map(function (r) { return [convoId(r), r.live]; }));
+  convoSourceRows.forEach(function (r) { r.live = live.get(convoId(r)) || 'unknown'; });
+  rerenderConvos();
 }
 
 // Open one capture from a ?convo= link: the field narrowed to its
@@ -636,7 +475,7 @@ export async function openConvoByLink(skillId, file) {
   if (!rows || !convoScope || convoScope.id !== skill.id) return;
   const row = rows.find(function (r) { return r.file === file; });
   // A bot chat is not in the list, but its link still reads it.
-  const bot = !row && systemRows.find(function (r) { return r.file === file; });
+  const bot = !row && systemRowFor(file);
   if (bot) {
     if (bot.path) openConvoViewer(bot, openCapture);
     return;
@@ -650,312 +489,14 @@ export async function openConvoByLink(skillId, file) {
   if (row.path) openConvoViewer(row, openCapture);
 }
 
-// Rename one conversation as the owner sees it: a title kept beside the
-// capture, shown in place of the digest topic. Empty clears it. The open
-// conversation sheet takes the new name in place. An untitled conversation
-// opens on its topic, cut to the title limit, as an editable starting point;
-// saving that untouched writes nothing, since the name it would set is the one
-// already shown.
-async function renameConversationTitle(r) {
-  const current = r.title || '';
-  const topic = r.topic || '';
-  const prefill = current || fitTitle(topic, RENAME_TITLE_SHEET.maxLength);
-  const typed = await askName(
-    prefill, Object.assign({}, RENAME_TITLE_SHEET, { placeholder: topic })
-  );
-  if (typed === null) return;               // cancelled
-  const title = typed.trim().replace(/\s+/g, ' ');
-  if (title === current || (!current && title === prefill)) return;
-  let reply;
-  try {
-    reply = await jsonApi(
-      '/api/life-os/skills/' + encodeURIComponent(r.skill) +
-        '/conversations?path=' + encodeURIComponent(r.path),
-      {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title }),
-      }
-    );
-  } catch (exc) {
-    apiFailToast('Rename failed', exc);
-    return;
-  }
-  // The rename stands; an open session of this conversation that could not be
-  // renamed with it says so rather than quietly keeping the old name.
-  const sync = reply && reply.session_sync;
-  if (syncFailed(sync)) {
-    toast(sync.error, 'error', { icon: 'pencil' });
-  } else {
-    toast(title ? 'Renamed to ' + title : 'Name cleared', 'good', { icon: 'pencil' });
-  }
-  r.title = title;
-  if (sheetRow === r) fillConvoSheet();
-  await refreshAfterLogChange();
-}
-
-// Delete one conversation everywhere it lives: the capture, the
-// Claude Code transcript it was captured from, and the indexes. One confirm
-// that names the conversation and says what goes; a refusal (a conversation
-// open in a running session, an unreachable session host) toasts the
-// server's reason and changes nothing.
-async function deleteConversation(r) {
-  const title = convoName(r);
-  const ok = await confirmDialog({
-    title: 'Delete “' + title + '”?',
-    message: 'This removes the saved log, the Claude Code transcript it came ' +
-      'from, and its index entries. It cannot be undone.',
-    action: 'Delete',
-  });
-  if (!ok) return;
-  try {
-    await jsonApi(
-      '/api/life-os/skills/' + encodeURIComponent(r.skill) +
-        '/conversations?path=' + encodeURIComponent(r.path),
-      { method: 'DELETE' }
-    );
-  } catch (exc) {
-    apiFailToast('Delete failed', exc);
-    return;
-  }
-  closeConvoLayers();
-  toast('Deleted ' + title, 'good', { icon: 'trash-2' });
-  await refreshAfterLogChange();
-}
-
-// Read one capture *raw* in the document sheet, over the sheet that asked —
-// closing it comes straight back there.
-function openCapture(r) {
-  loadFile({ path: r.path, name: r.file, category: 'conversations' });
-}
-
-// action 'resume' reattaches the stored session on its own model;
-// 'handoff' starts a new conversation in the toolbar's harness, seeded from
-// the capture, after a confirm.
-async function resumeConversation(r, action) {
-  const mode = launchDetached() ? 'remote' : 'pty';
-  const model = lifeOsModel();
-  const payload = {
-    mode: mode, model: model, action: action,
-    capture: { path: r.path, revision: r.revision, agent: r.agent, sid: r.sid },
-  };
-  // A resume keeps the conversation's own model or takes the sheet's one-off pick;
-  // the toolbar's model applies only to the new conversation a handoff starts.
-  if (action === 'resume') Object.assign(payload, resumeModelFields(r));
-  if (action === 'handoff') {
-    const scope = r.handoff_truncated ?
-      'Only the first ' + (r.handoff_limit || 24000).toLocaleString() + ' characters will be included.' :
-      'Only this selected capture will be included.';
-    const ok = await confirmDialog({
-      title: 'Start a new conversation in ' + nameLabel(model.split(':')[0]) + '?',
-      message: scope + ' Source provenance is preserved. This does not resume ' +
-        'or convert the original session. Memory and knowledge edits still ' +
-        'require your approval.',
-      action: 'Start new conversation',
-      tone: 'primary',
-    });
-    if (!ok) return;
-    payload.confirm_new = true;
-  }
-  if (mode !== 'remote') applyLaunchSizePayload(payload);
-  const name = r.title || r.topic || r.skill;
-  const handoff = action === 'handoff';
-  // The sheet is a modal: the page's toast would sit under it, so the pending
-  // and failure toasts ride the sheet's own.
-  const sheetOpen = !!(els.lifeOsConvoSheet && els.lifeOsConvoSheet.open);
-  const verdict = await runSensitiveAction({
-    key: 'convo-launch:' + r.path,
-    pending: (handoff ? 'Starting a new conversation from ' : 'Resuming ') + name + '…',
-    icon: handoff ? 'messages-square' : 'rotate-ccw',
-    host: sheetOpen ? els.lifeOsConvoToast : undefined,
-    doneOnPage: true,
-    run: function () {
-      return jsonApi(
-        '/api/life-os/skills/' + encodeURIComponent(r.skill) + '/conversations/launch',
-        { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
-      );
-    },
-    done: function (body) {
-      return (handoff ? 'Started new conversation from ' : 'Resumed ') + name +
-        (handoff ? modelTag(model) : resumedModelTag(body)) +
-        (body.handoff_truncated ? ' (selected context truncated)' : '') +
-        (mode === 'remote' ? ' (detached)' : '');
-    },
-    failPrefix: handoff ? 'New conversation failed' : 'Resume failed',
-    unconfirmed: (handoff ? 'Starting from ' : 'Resume of ') + name +
-      ' not confirmed — check the session list before trying again.',
-  });
-  if (verdict.outcome !== SensitiveOutcome.DONE) return;
-  // The terminal opens over the page, not in the top layer: the sheets
-  // must go first.
-  closeConvoLayers();
-  handleLaunchResponse(verdict.result.session);
-}
-
-// The sheet's actions read the conversation it shows at tap time, and hold
-// it through any await (a ✕ meanwhile clears sheetRow).
-function wireConvoSheet() {
-  const d = els.lifeOsConvoSheet;
-  if (!d) return;
-  wireSheet(d, [els.lifeOsConvoSheetClose], function () { sheetRow = null; resetConvoModel(); });
-  wireConvoModel();
-  const on = function (cls, act) {
-    sheetLink(cls).addEventListener('click', function () {
-      if (sheetRow) act(sheetRow);
-    });
-  };
-  on('lifeos-convo-read', function (r) { openConvoViewer(r, openCapture); });
-  on('lifeos-convo-rename', renameConversationTitle);
-  on('lifeos-convo-handoff', function (r) { resumeConversation(r, 'handoff'); });
-  on('lifeos-convo-copy-link', copyConvoLink);
-  on('lifeos-convo-open-raw', openCapture);
-  on('lifeos-convo-delete', deleteConversation);
-  els.lifeOsConvoSheetResume.addEventListener('click', function () {
-    if (sheetRow && canResume(sheetRow)) resumeConversation(sheetRow, 'resume');
-  });
-}
-
-// ------------------------------------------------------------ archived
-// What the nightly zombie cleanup moved into its backup. Whenever the group
-// shows a search or a skill's list, the archived entries that search (or
-// skill) covers load beside it into a collapsed "Archived (n)" disclosure
-// under the list, absent when there are none, never mixed into the live list
-// or its count. A row opens the reader on the backup's copy with Restore as
-// its one primary; a refusal (a same-name capture or session id has appeared
-// since) shows the server's reason and changes nothing.
-
-// Bumped by every archived read and by hiding, so an answer that lands
-// after the field or scope moved on is dropped.
-let archivedSeq = 0;
-
-function entryUrl(r) {
-  return '/api/life-os/archived/' + [r.day, r.skill, r.capture].map(encodeURIComponent).join('/');
-}
-
-// The owner's title when the conversation had one, else the file name's
-// slug ("2026-09-13-0800-ferry-plans.md" reads "ferry plans").
-function archivedName(r) {
-  if (r.title) return r.title;
-  const slug = String(r.capture || '').replace(/\.md$/, '').replace(/^\d{4}-\d{2}-\d{2}-\d{4}-?/, '');
-  return slug.replace(/-/g, ' ') || r.capture || 'untitled';
-}
-
-function archivedWhen(r) {
-  const when = convoWhen(r.day);
-  if (!when) return '';
-  return 'Archived ' + (/^(Today|Yesterday)$/.test(when) ? when.toLowerCase() : when);
-}
-
-function archivedRow(r, scoped) {
-  const name = archivedName(r);
-  const open = function () { openArchived(r); };
-  return actionRow({
-    id: 'archived/' + r.day + '/' + r.skill + '/' + r.capture,
-    className: 'lifeos-convo-row lifeos-archived-row',
-    title: name,
-    meta: [archivedWhen(r), scoped ? '' : r.skill].filter(Boolean).join(' · '),
-    avatar: convoAvatar(r),
-    label: 'Read archived ' + name,
-    onMain: open,
-    trailing: rowChevron(open),
-  }).li;
-}
-
-function openArchived(r) {
-  openConvoViewer({ title: archivedName(r), agent: r.agent }, null, {
-    url: entryUrl(r) + '/transcript',
-    primary: { text: 'Restore', onTap: function (btn) { restore(r, btn); } },
-  });
-}
-
-async function restore(r, btn) {
-  btn.disabled = true;
-  btn.textContent = 'Restoring…';
-  try {
-    await jsonApi(entryUrl(r) + '/restore', { method: 'POST' });
-  } catch (exc) {
-    btn.disabled = false;
-    btn.textContent = 'Restore';
-    apiFailToast('Not restored', exc);
-    return;
-  }
-  closeConvoViewer();
-  toast('Restored ' + archivedName(r), 'good', { icon: 'rotate-ccw' });
-  await refreshAfterLogChange();
-}
-
-function hideArchived() {
-  archivedSeq += 1;
-  if (!els.lifeOsArchived) return;
-  els.lifeOsArchived.hidden = true;
-  els.lifeOsArchived.open = false;
-  els.lifeOsArchivedList.replaceChildren();
-}
-
-// The archived entries a search (`query`) or a skill's list (`skillId`)
-// covers. Quiet on failure: the group is a side door, and the live list
-// beside it says what is wrong with the content endpoints.
-async function loadArchived(query, skillId) {
-  if (!els.lifeOsArchived || (!query && !skillId)) { hideArchived(); return; }
-  const mine = ++archivedSeq;
-  let url = '/api/life-os/archived?q=' + encodeURIComponent(query || '');
-  if (skillId) url += '&skill=' + encodeURIComponent(skillId);
-  let rows;
-  try {
-    rows = (await jsonApi(url)).archived || [];
-  } catch (exc) {
-    if (mine === archivedSeq) hideArchived();
-    return;
-  }
-  if (mine !== archivedSeq) return;
-  if (!rows.length) { hideArchived(); return; }
-  els.lifeOsArchivedCount.textContent = '(' + rows.length + ')';
-  els.lifeOsArchivedList.replaceChildren.apply(els.lifeOsArchivedList,
-    rows.map(function (r) { return archivedRow(r, !!skillId); }));
-  els.lifeOsArchived.hidden = false;
-}
-
-// ------------------------------------------------------------ system
-// The Telegram bot chats. The server leaves them out of the list and the
-// search (a bot chat is independent and always fresh, so a row to resume it
-// by mistake is noise) and sends them apart; they show in a collapsed
-// "System (n)" disclosure under the list, absent when there are none. A row
-// opens the reader and nothing else: no sheet, so no Resume, Rename or Delete.
-
-let systemRows = [];
-
-function systemRow(r, scoped) {
-  const name = convoName(r);
-  const open = function () { openConvoViewer(r, openCapture); };
-  return actionRow({
-    id: 'system/' + (r.skill || '') + '/' + (r.file || ''),
-    className: 'lifeos-convo-row lifeos-system-row',
-    title: name,
-    meta: [convoWhen(r.last_interaction || r.date), scoped ? '' : r.skill]
-      .filter(Boolean).join(' · '),
-    avatar: convoAvatar(r),
-    label: 'Read ' + name,
-    onMain: open,
-    trailing: rowChevron(open),
-  }).li;
-}
-
-function hideSystem() {
-  systemRows = [];
-  if (!els.lifeOsSystem) return;
-  els.lifeOsSystem.hidden = true;
-  els.lifeOsSystem.open = false;
-  els.lifeOsSystemList.replaceChildren();
-}
-
-function renderSystem(rows, scoped) {
-  hideSystem();
-  if (!els.lifeOsSystem || !rows.length) return;
-  systemRows = rows.slice();
-  els.lifeOsSystemCount.textContent = '(' + rows.length + ')';
-  els.lifeOsSystemList.replaceChildren.apply(els.lifeOsSystemList,
-    rows.map(function (r) { return systemRow(r, scoped); }));
-  els.lifeOsSystem.hidden = false;
+// The phone's field is too short for the full placeholder.
+function wirePlaceholder() {
+  const field = els.lifeOsFilterInput;
+  const full = field.placeholder;
+  const narrow = window.matchMedia('(max-width: 520px)');
+  const sync = function () { field.placeholder = narrow.matches ? 'Search' : full; };
+  narrow.addEventListener('change', sync);
+  sync();
 }
 
 // Every DOM wire for the search field, its chip/sort/start-new controls, the
@@ -983,10 +524,7 @@ export function wireConvoSearch() {
       refreshConvos();
       els.lifeOsFilterInput.focus();
     });
-    els.lifeOsConvoSort.addEventListener('click', function (ev) {
-      const tab = ev.target.closest('.segmented-item');
-      if (tab) setConvoSort(tab.dataset.sort);
-    });
+    wirePlaceholder();
   }
   if (els.lifeOsConvoStartNew) {
     els.lifeOsConvoStartNew.addEventListener('click', startNewFromSearch);

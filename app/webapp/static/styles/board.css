@@ -414,8 +414,7 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
    an attention heading, no bar or stripe; a chevron says a row opens the
    answer sheet. "N more" unfolds the rest in place. */
 .board-plan-group-waiting .board-plan-heading { color: var(--attention-text); }
-.board-plan-chevron,
-.lifeos-convo-chevron {
+.board-plan-chevron {
   width: var(--row-sm);
   height: var(--row-sm);
   display: inline-flex;
@@ -424,8 +423,7 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
   color: var(--muted);
   cursor: pointer;
 }
-.board-plan-chevron .icon,
-.lifeos-convo-chevron .icon { width: var(--icon-inline); height: var(--icon-inline); }
+.board-plan-chevron .icon { width: var(--icon-inline); height: var(--icon-inline); }
 .board-plan-answer,
 .board-clear {
   display: inline-flex;

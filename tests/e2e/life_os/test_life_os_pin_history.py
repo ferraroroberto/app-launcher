@@ -6,9 +6,9 @@ import json as _json
 import re
 
 import pytest
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Locator, Page, expect
 
-from tests.e2e.fixtures.ui import life_launch_switch
+from tests.e2e.fixtures.ui import life_launch_switch, open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.life_os._support import (
     _FAKE_CONVERSATIONS,
@@ -32,7 +32,7 @@ def test_history_source_resume_and_explicit_new_handoff(authed_page: Page, base_
 
     Resume is the primary whatever the toolbar's model (the old "select a
     model from the source harness" lockout is gone, #1503 keeps the
-    conversation's own model). "Start new in <other>" is a link row that
+    conversation's own model). "Continue in <other>" is a menu item that
     shows only while the toolbar names the other harness and the capture can
     seed one, and it takes the toolbar's model."""
     page = authed_page
@@ -57,22 +57,20 @@ def test_history_source_resume_and_explicit_new_handoff(authed_page: Page, base_
     _skill_menu_item(page, "journal-daily", "[data-item=lifeos-convo-btn]").click()
     resume = page.locator("#lifeOsConvoSheetResume")
     note = page.locator("#lifeOsConvoSheetNote")
-    handoff = page.locator("#lifeOsConvoSheet .lifeos-convo-handoff")
+    handoff = open_row_menu(page).locator("[data-item=lifeos-convo-handoff]")
+    kebab = page.locator("#lifeOsConvoSheetMenu")
     # Matching provider: Resume is live, no handoff, and the meta names the source.
     _open_sheet(page, 0)
     expect(resume).to_be_enabled()
     expect(resume).to_have_text("Resume")
     expect(note).to_be_hidden()
-    expect(handoff).to_be_hidden()
-    expect(page.locator("#lifeOsConvoSheetMeta")).to_contain_text("from " + source.capitalize())
+    kebab.click()
+    expect(open_row_menu(page)).to_be_visible()
+    expect(handoff).to_have_count(0)
+    page.keyboard.press("Escape")
+    expect(page.locator("#lifeOsConvoSheetMeta")).to_contain_text(source.capitalize())
     _close_sheet(page)
-    # The other two rows carry their own reasons, each said in its sheet.
-    for index, fragment in ((1, "Native resume is not verified"),
-                            (2, "CLI is unavailable")):
-        _open_sheet(page, index)
-        expect(note).to_contain_text(fragment)
-        expect(resume).to_be_disabled()
-        _close_sheet(page)
+    _unresumable_rows_say_why(page)
 
     # Other provider: Resume still resumes, and the handoff row appears.
     _pick_life_model(page, target)
@@ -80,13 +78,12 @@ def test_history_source_resume_and_explicit_new_handoff(authed_page: Page, base_
     target_name = "Codex" if target.startswith("codex") else "Claude"
     expect(resume).to_be_enabled()
     expect(resume).to_have_text("Resume")
+    kebab.click()
     expect(handoff).to_be_visible()
-    expect(handoff).to_have_text("Start new in " + target_name)
-    # Both projections and themes remain legible and inside the viewport.
-    for theme in ("light", "dark"):
-        page.evaluate("theme => document.documentElement.dataset.theme = theme", theme)
-        expect(handoff).to_be_visible()
-        assert stable_eval(page.locator("#lifeOsConvoSheet"), "el => el.scrollWidth <= el.clientWidth")
+    expect(handoff).to_have_text("Continue in " + target_name)
+    expect(handoff).to_have_attribute(
+        "data-sub", f"New {target_name} chat, seeded with this one")
+    _sheet_fits_in_both_themes(page, handoff)
     # The handoff asks first, in the confirm sheet stacked over this one
     # (#1439, never a native confirm()), with a primary action: it starts
     # something, deletes nothing.
@@ -102,6 +99,7 @@ def test_history_source_resume_and_explicit_new_handoff(authed_page: Page, base_
     expect(page.locator("#confirmDialog")).to_be_hidden()
     flush_requests(page)
     assert not launches
+    kebab.click()
     handoff.click()
     page.locator("#confirmDialogOk").click()
     expect(page.locator("#lifeOsConvoSheet")).to_be_hidden()
@@ -114,6 +112,22 @@ def test_history_source_resume_and_explicit_new_handoff(authed_page: Page, base_
     assert payload["capture"] == {key: row[key] for key in ("path", "revision", "agent", "sid")}
     assert "resume_sid" not in payload and "keep_model" not in payload
     assert native == [], native
+
+
+def _unresumable_rows_say_why(page: Page) -> None:
+    """The other two rows carry their own reasons, each said in its sheet."""
+    for index, fragment in ((1, "Native resume is not verified"), (2, "CLI is unavailable")):
+        _open_sheet(page, index)
+        expect(page.locator("#lifeOsConvoSheetNote")).to_contain_text(fragment)
+        expect(page.locator("#lifeOsConvoSheetResume")).to_be_disabled()
+        _close_sheet(page)
+
+
+def _sheet_fits_in_both_themes(page: Page, handoff: Locator) -> None:
+    for theme in ("light", "dark"):
+        page.evaluate("theme => document.documentElement.dataset.theme = theme", theme)
+        expect(handoff).to_be_visible()
+        assert stable_eval(page.locator("#lifeOsConvoSheet"), "el => el.scrollWidth <= el.clientWidth")
 
 
 def test_life_os_skill_can_be_pinned_and_sorts_to_the_top(

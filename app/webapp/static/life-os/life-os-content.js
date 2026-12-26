@@ -17,7 +17,7 @@ import { actionRow } from '../widgets/action-rows.js';
 import { renderMarkdown } from '../widgets/markdown.js';
 import { confirmDialog, promptDialog } from '../widgets/confirm-dialog.js';
 import { refreshAfterLogChange, wireSheet } from './life-os.js';
-import { closeConvoLayersForPath } from './life-os-convos.js';
+import { closeConvoLayersForPath } from './life-os-convo-sheet.js';
 
 // The file the document sheet shows, which its Rename log and Delete log
 // rows act on. Null while the sheet is closed.
