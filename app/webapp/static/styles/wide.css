@@ -247,6 +247,10 @@
     border-radius: 0;
     box-sizing: border-box;
   }
+  /* The pane is part of the page, not a sheet over it: the canvas, which the
+     scrollbar gutter beside it shows too. */
+  body:has(nav.tabs[data-active-tab="lifeos"]) #lifeOsConvoSheet[open]:not(:modal),
+  #lifeOsConvoSheet[open]:not(:modal) .detail-card { background: var(--bg); }
   /* The header and lines keep their height, the transcript takes the rest and
      scrolls, Resume stays at the foot; all of it on the centred measure. */
   #lifeOsConvoSheet[open]:not(:modal) .detail-card {
