@@ -55,6 +55,13 @@
 .skill-source-line { display: block; overflow-wrap: anywhere; }
 .outbox-root-add .input-native { flex: 1; min-width: 0; }
 .outbox-root-add .button-tint { flex: none; width: auto; }
+/* A gate host's Test button and its answer (gate-hosts-settings.js). */
+.gate-host-test { flex: none; width: auto; min-height: var(--hit-min); }
+.gate-host-result[data-result="reachable"] { color: var(--success-text); }
+.gate-host-result[data-result="unreachable"] { color: var(--danger-text); }
+.gate-host-result[data-result="missing"],
+.gate-host-result[data-result="unknown"] { color: var(--attention-text); }
+.gate-host-result[hidden] { display: none; }
 /* Launch presets (launch-presets-settings.js): the chat-folder list's flat
    hairline rows, the name an editable field over a muted model line, and a
    44px kebab at the trailing edge. */

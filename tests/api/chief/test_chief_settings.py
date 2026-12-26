@@ -70,6 +70,9 @@ TODAY_TIMINGS = {
     "chief_hold_minutes": 10, "chief_stall_minutes": 45,
 }
 
+# No gate leaves this PC and two run at once until the owner says otherwise (#3465).
+GATES_DEFAULT = {"gate_remote_mode": "off", "gate_hosts": [], "gate_max_local": 2}
+
 # fleet-config's admission defaults; an absent key there means these (fleet-config#2593).
 TODAY_ADMISSION = {
     "admission_heavy_max": 3, "admission_cpu_max_pct": 75, "admission_free_mem_min_gb": 4,
@@ -96,6 +99,7 @@ class TestChiefSettings:
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
             **TODAY_ADMISSION,
+            **GATES_DEFAULT,
             **TRIGGERS_OFF,
         }
 
@@ -161,6 +165,44 @@ class TestChiefSettings:
         resp = client.put("/api/board/chief/settings", json={"worker_cap_scope": "chief"})
         assert resp.json()["settings"]["worker_cap_scope"] == "chief"
 
+    def test_gate_settings_save_reload_and_refuse_bad_values(self, webapp_client, _bypass_gate):
+        client, _, _ = webapp_client
+        saved = {
+            "gate_remote_mode": "when-busy", "gate_max_local": 3,
+            "gate_hosts": [{"alias": "box-a", "destination": "user@example"}],
+        }
+        assert client.put("/api/board/chief/settings", json=saved).status_code == 200
+        got = client.get("/api/board/chief/settings").json()["settings"]
+        assert {k: got[k] for k in saved} == saved
+        assert load_webapp_config().gate_hosts == saved["gate_hosts"]
+        host = saved["gate_hosts"][0]
+        for bad in (
+            {"gate_remote_mode": "sometimes"}, {"gate_max_local": 0}, {"gate_max_local": "3"},
+            {"gate_hosts": [host, host]},
+            {"gate_hosts": [{"alias": "b", "destination": "-oProxyCommand=x"}]},
+        ):
+            assert client.put("/api/board/chief/settings", json=bad).status_code == 400, bad
+        # A gate host is writable only behind the passkey-gated PUT.
+        client.post("/api/config", json={"gate_hosts": []})
+        assert load_webapp_config().gate_hosts == saved["gate_hosts"]
+
+    def test_the_host_test_connects_only_to_a_saved_alias(
+        self, webapp_client, _bypass_gate, monkeypatch,
+    ):
+        client, _, _ = webapp_client
+        probed = []
+        monkeypatch.setattr(
+            "src.chief.gate_probe.probe_gate_host",
+            lambda destination: probed.append(destination) or {"result": "unknown", "detail": "x"},
+        )
+        url = "/api/board/chief/gate-hosts/test"
+        assert client.post(url, json={"alias": "box-a"}).status_code == 404
+        client.put("/api/board/chief/settings", json={
+            "gate_hosts": [{"alias": "box-a", "destination": "user@example"}]})
+        assert client.post(url, json={"alias": "box-a"}).json() == {
+            "alias": "box-a", "result": "unknown", "detail": "x"}
+        assert probed == ["user@example"]
+
     def test_grokbot_enabled_follows_the_config_switch(self, webapp_client, _bypass_gate):
         """The fleet-config grokbot readers poll this block over loopback, so
         a Settings flip (POST /api/config) must show here at once, and a
@@ -185,6 +227,7 @@ class TestChiefSettings:
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
             **TODAY_ADMISSION,
+            **GATES_DEFAULT,
             **TRIGGERS_OFF,
         }
 

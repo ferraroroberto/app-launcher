@@ -51,6 +51,7 @@ from src.launching.model_catalog import (
 from src.restart_window import DEFAULT_END, DEFAULT_START, validate_window
 from src.usage.providers import DEFAULT_USAGE_PROVIDERS
 from src.webapp_settings.chief_admission import CHIEF_ADMISSION
+from src.webapp_settings.chief_gates import CHIEF_GATES, GATE_MODES, checked_hosts
 from src.webapp_settings.chief_timings import CHIEF_TIMINGS, check_whole_numbers
 from src.webapp_settings.chief_triggers import DEFAULT_LABEL_NAME, check_chief_triggers
 from src.webapp_settings.fleet_folders import (
@@ -354,6 +355,10 @@ class WebappConfig:
     admission_heavy_max: int = CHIEF_ADMISSION["admission_heavy_max"].default
     admission_cpu_max_pct: int = CHIEF_ADMISSION["admission_cpu_max_pct"].default
     admission_free_mem_min_gb: int = CHIEF_ADMISSION["admission_free_mem_min_gb"].default
+    # Where gates may run, read by fleet-config's gate helper (webapp_settings.chief_gates).
+    gate_remote_mode: str = "off"
+    gate_hosts: list = field(default_factory=list)
+    gate_max_local: int = CHIEF_GATES["gate_max_local"].default
     # Queue drain for unattended audit issues. On by default: the chief
     # adds them to its plan and dispatches into a free worker slot.
     # Settings > Chief turns it off; readers take auto_drain from the
@@ -803,6 +808,7 @@ _ENUM_VALIDATIONS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
     ("pi_trust_mode", VALID_PI_TRUST_MODES),
     ("chief_model", VALID_CHIEF_MODELS),
     ("chief_worker_cap_scope", VALID_CHIEF_WORKER_CAP_SCOPES),
+    ("gate_remote_mode", GATE_MODES),
 )
 
 
@@ -879,7 +885,8 @@ def _validate(cfg: WebappConfig) -> None:
     check_dictation_auto_stop(cfg.dictation_auto_stop_seconds)
     check_mirror_browser(cfg.mirror_browser)
     check_photo_compression(cfg.photo_compression)
-    check_whole_numbers(cfg, {**CHIEF_TIMINGS, **CHIEF_ADMISSION})
+    check_whole_numbers(cfg, {**CHIEF_TIMINGS, **CHIEF_ADMISSION, **CHIEF_GATES})
+    checked_hosts(cfg.gate_hosts)
     check_chief_triggers(cfg)
     threshold = cfg.chief_auto_compact_threshold
     if threshold != 0 and not (

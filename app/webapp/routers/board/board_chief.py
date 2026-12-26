@@ -9,6 +9,8 @@
     GET  /api/board/chief/settings  → chief settings block (also read by the
                                       /chief skill over loopback)
     PUT  /api/board/chief/settings  → persist chief settings
+    POST /api/board/chief/gate-hosts/test → SSH check of one saved gate host
+                                      (Tailscale + passkey)
     GET  /api/board/chief-journal   → the chief's journal, new entries flagged
                                       (board token only)
     POST /api/board/chief/journal/looked → stamp the owner's last look
@@ -80,6 +82,7 @@ from app.webapp.routers.board.board_spawn import (
     read_live_sessions,
 )
 from src import audit, board
+from src.chief import gate_probe
 from src.chief import identity as chief_identity
 from src.chief import pointer as chief_pointer
 from src.chief.autopilot import autopilot_mode
@@ -93,6 +96,7 @@ from src.subprocess_flags import NO_WINDOW
 from src.usage import origin as usage_origin
 from src.webapp_config import WebappConfig, update_webapp_config
 from src.webapp_settings.chief_admission import chief_admission_payload
+from src.webapp_settings.chief_gates import chief_gates_payload
 from src.webapp_settings.chief_timings import chief_timings_payload
 from src.webapp_settings.chief_triggers import chief_triggers_payload
 
@@ -506,6 +510,7 @@ def _chief_settings_payload(cfg: WebappConfig) -> Dict[str, Any]:
         "chief_fallback_minutes": cfg.chief_fallback_minutes,
         **chief_timings_payload(cfg),
         **chief_admission_payload(cfg),
+        **chief_gates_payload(cfg),
         **chief_triggers_payload(cfg),
     }
 
@@ -578,6 +583,13 @@ async def put_chief_settings(request: Request) -> Dict[str, Any]:
         patch["chief_worker_cap_scope"] = str(
             body.get("worker_cap_scope") or ""
         ).strip().lower()
+    # Gate routing: behind the passkey here, never POST /api/config, since a
+    # gate host is a machine this PC sends code to. _validate checks the values.
+    if "gate_remote_mode" in body:
+        patch["gate_remote_mode"] = str(body.get("gate_remote_mode") or "")
+    for name in ("gate_hosts", "gate_max_local"):
+        if name in body:
+            patch[name] = body.get(name)
     if not patch:
         raise HTTPException(status_code=400, detail="no chief settings in body")
     try:
@@ -590,6 +602,21 @@ async def put_chief_settings(request: Request) -> Dict[str, Any]:
     # swallows its own failure, so the save below never depends on it.
     await run_on(BOARD_FILES, publish_cap_raised, old_cfg, new_cfg)
     return {"settings": _chief_settings_payload(new_cfg)}
+
+
+@router.post("/api/board/chief/gate-hosts/test")
+async def test_gate_host(request: Request) -> Dict[str, Any]:
+    """The Test action on a saved gate host (Settings > Chief > Gates). Takes an
+    alias, so it only ever connects to a destination already saved."""
+    body = await maybe_json(request)
+    cfg: WebappConfig = request.app.state.webapp_config
+    alias = str(body.get("alias") or "")
+    host = next((h for h in cfg.gate_hosts if h["alias"] == alias), None)
+    if host is None:
+        raise HTTPException(status_code=404, detail="no gate host with that alias")
+    answer = await run_on(OUTBOUND, gate_probe.probe_gate_host, host["destination"])
+    logger.info("ℹ️ gate host %s test: %s (%s)", alias, answer["result"], answer["detail"])
+    return {"alias": alias, **answer}
 
 
 async def _stop_chief_for_respawn(port: int, sid: str) -> None:
