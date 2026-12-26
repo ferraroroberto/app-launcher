@@ -2,7 +2,7 @@
  *
  * The sheet shows its name, "skill · when · N messages · agent and model", a
  * line while a session holds it, the summary, and Resume as the one primary.
- * Every other action is in the header's kebab (life-os-convo-menu.js), which
+ * Every other action is in the header's kebab (convo-menu.js), which
  * the row's own kebab shares; the actions themselves live here. Opened from a
  * row and from a ?convo= link; the reader, a raw capture, the rename and the
  * confirms all stack over it.
@@ -25,9 +25,9 @@ import {
   wireConvoModel,
 } from './life-os-convo-model.js';
 import { askName, closeDoc, loadFile, RENAME_TITLE_SHEET } from './life-os-content.js';
-import { liveMark, liveState, selectConvo } from './life-os-convo-list.js';
-import { attachSheetMenu, closeSheetMenu } from './life-os-convo-menu.js';
-import { convoName, convoSummary, convoWhen } from './life-os-convo-text.js';
+import { liveMark, liveState, selectConvo } from './convo-list.js';
+import { attachSheetMenu, closeSheetMenu } from './convo-menu.js';
+import { convoName, convoSummary, convoWhen } from './convo-text.js';
 import { refreshLiveMarks, rerenderConvos } from './life-os-convos.js';
 import { syncFailed } from './title-sync.js';
 

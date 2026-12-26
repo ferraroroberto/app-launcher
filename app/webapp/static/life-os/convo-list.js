@@ -8,11 +8,11 @@ import { els } from '../state.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { actionRow } from '../widgets/action-rows.js';
 import { tieredItems } from './convo-match-tier.js';
-import { attachRowMenu, endRowMenus } from './life-os-convo-menu.js';
+import { attachRowMenu, endRowMenus } from './convo-menu.js';
 import {
   canResume, openConvoSheet, resumeBlocked, resumeConversation, toggleConvoPin,
-} from './life-os-convo-sheet.js';
-import { convoId, convoName, convoSummary, convoWhen } from './life-os-convo-text.js';
+} from './convo-sheet.js';
+import { convoId, convoName, convoSummary, convoWhen } from './convo-text.js';
 
 const LIVE_LABEL = {
   running: 'Running',

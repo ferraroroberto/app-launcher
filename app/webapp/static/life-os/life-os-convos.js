@@ -9,8 +9,8 @@
  *
  * The controls sit on one line: the field, the sort pill (while a list is on
  * screen) and the model pill, which is the shared launch toolbar's. The rows
- * are life-os-convo-list.js, the sheet a row opens life-os-convo-sheet.js, and
- * the Archived and System folds life-os-convo-folds.js.
+ * are convo-list.js, the sheet a row opens convo-sheet.js, and
+ * the Archived and System folds convo-folds.js.
  */
 
 import { els, state } from '../state.js';
@@ -21,10 +21,10 @@ import { openConvoViewer, wireConvoViewer } from './life-os-viewer.js';
 import { compareSkills, launchSkill, skillAvatar, skillsFilter, wireSheet } from './life-os.js';
 import {
   hideArchived, hideSystem, loadArchived, renderSystem, systemRowFor,
-} from './life-os-convo-folds.js';
-import { renderConvoList } from './life-os-convo-list.js';
-import { openCapture, openConvoSheet, wireConvoSheet } from './life-os-convo-sheet.js';
-import { convoId } from './life-os-convo-text.js';
+} from './convo-folds.js';
+import { renderConvoList } from './convo-list.js';
+import { openCapture, openConvoSheet, wireConvoSheet } from './convo-sheet.js';
+import { convoId } from './convo-text.js';
 
 // The group's mode: 'off' (hidden), 'browse' (one skill's index, nothing
 // typed), 'search' (ranked hits, within the scope if there is one), or

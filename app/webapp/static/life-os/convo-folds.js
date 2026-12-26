@@ -8,8 +8,8 @@ import { apiFailToast, jsonApi, toast } from '../api.js';
 import { actionRow } from '../widgets/action-rows.js';
 import { closeConvoViewer, openConvoViewer } from './life-os-viewer.js';
 import { refreshAfterLogChange } from './life-os.js';
-import { openCapture } from './life-os-convo-sheet.js';
-import { convoName, convoWhen } from './life-os-convo-text.js';
+import { openCapture } from './convo-sheet.js';
+import { convoName, convoWhen } from './convo-text.js';
 
 // ------------------------------------------------------------ archived
 // What the nightly zombie cleanup moved into its backup. Whenever the group

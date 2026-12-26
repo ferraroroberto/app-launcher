@@ -10,8 +10,8 @@ import { openModelPicker, resumeModelValue } from './life-os-convo-model.js';
 import {
   canResume, copyConvoLink, deleteConversation, handoffTarget, openCapture,
   renameConversationTitle, resumeBlocked, resumeConversation, toggleConvoPin,
-} from './life-os-convo-sheet.js';
-import { convoId } from './life-os-convo-text.js';
+} from './convo-sheet.js';
+import { convoId } from './convo-text.js';
 
 const rowMenu = createRowMenu({
   className: 'project-menu lifeos-menu', placement: ACTION_ROW_MENU,
