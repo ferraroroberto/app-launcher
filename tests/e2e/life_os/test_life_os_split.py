@@ -30,8 +30,12 @@ _BOXES = """() => {
 
 
 def test_a_wide_window_shows_the_list_and_the_open_conversation_side_by_side(
-    authed_page: Page, base_url: str
+    authed_page: Page, base_url: str, browser_name: str
 ) -> None:
+    """The pane beside the list, the sheet again under the breakpoint, and a
+    ?convo= link landing in the pane."""
+    if browser_name != "chromium":
+        pytest.skip("the wide layout needs a mouse pointer: a desktop surface")
     page = authed_page
     page.set_viewport_size({"width": 1100, "height": 800})
     _mock_skills(page)
@@ -89,13 +93,6 @@ def test_a_wide_window_shows_the_list_and_the_open_conversation_side_by_side(
     page.locator("#tabJobs").click()
     expect(pane).to_be_hidden()
 
-
-def test_a_conversation_link_opens_in_the_pane(authed_page: Page, base_url: str) -> None:
-    page = authed_page
-    page.set_viewport_size({"width": 1280, "height": 800})
-    _mock_skills(page)
-    _mock_conversations(page)
-    _mock_transcript(page)
     page.goto(base_url + _LINK, wait_until="domcontentloaded")
     expect(page.locator("#lifeOsConvoSheetTitle")).to_have_text("booking the ferry", timeout=10_000)
     expect(page.locator("#lifeOsPaneList .tr-turn")).to_have_count(2)
