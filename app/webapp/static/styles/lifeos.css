@@ -159,8 +159,8 @@
 }
 /* A phone has room for one word: the sort pill is its glyph, the model pill
    drops the agent, and the chip its "in". So does the wide layout's list pane
-   below 1600px, which is that narrow while the window is not; the query is
-   spelled again in life-os-convos.js. */
+   below 1600px, which is that narrow while the window is not; the script that
+   sets the placeholder spells the same query. */
 @media (max-width: 520px), (min-width: 1100px) and (max-width: 1599px) and (pointer: fine) {
   .lifeos-pill-glyph { display: block; }
   .lifeos-pill-word,

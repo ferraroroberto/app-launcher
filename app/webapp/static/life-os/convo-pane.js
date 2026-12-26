@@ -9,6 +9,7 @@
 
 import { els } from '../state.js';
 import { isWideLayout, WIDE_LAYOUT_QUERY } from '../shell/layout.js';
+// term-app-exempt: the module's own file name
 import { createTranscriptMount } from './life-os-viewer.js';
 
 let mount = null;
