@@ -631,6 +631,8 @@ export const els = {
   chiefCiFailuresToggle: document.getElementById('chiefCiFailuresToggle'),
   chiefJobSelfHealToggle: document.getElementById('chiefJobSelfHealToggle'),
   chiefAutopilotSelect: document.getElementById('chiefAutopilotSelect'),
+  gateRemoteModeSelect: document.getElementById('gateRemoteModeSelect'),
+  gateMaxLocal: document.getElementById('gateMaxLocal'),
   chiefWeeklyProposalsToggle: document.getElementById('chiefWeeklyProposalsToggle'),
   chiefAskWhenLaneFreeToggle: document.getElementById('chiefAskWhenLaneFreeToggle'),
   chiefVoiceBatchConfirmToggle: document.getElementById('chiefVoiceBatchConfirmToggle'),

@@ -43,6 +43,7 @@ import { ACTION_ROW_MENU } from '../widgets/action-rows.js';
 import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { renderSkillSources, wireSkillSources } from './skill-sources-settings.js';
+import { renderGateHosts, wireGateHosts } from './gate-hosts-settings.js';
 
 // ------------------------------------------------------------ navigation
 // The open sheets, the shown one last.
@@ -573,6 +574,12 @@ function renderChiefFields(cfg) {
   if (els.chiefWorkerCapScopeToggle) {
     setSwitch(els.chiefWorkerCapScopeToggle, cfg.chief_worker_cap_scope !== 'all');
   }
+  if (els.gateRemoteModeSelect) els.gateRemoteModeSelect.value = cfg.gate_remote_mode || 'off';
+  const gates = els.gateMaxLocal;
+  if (gates && gates !== document.activeElement && cfg.gate_max_local != null) {
+    gates.value = String(cfg.gate_max_local);
+  }
+  renderGateHosts();
   const cap = els.chiefWorkerCap;
   if (!cap) return;
   if (cfg.chief_worker_cap_min != null) cap.min = cfg.chief_worker_cap_min;
@@ -602,6 +609,25 @@ async function putChiefSettings(patch, message, input) {
   toast(message, 'good');
 }
 
+// Gate routing is saved like the model and cap: PUT, passkey-gated.
+function wireChiefGates() {
+  const mode = els.gateRemoteModeSelect;
+  if (mode) {
+    mode.addEventListener('change', function () {
+      putChiefSettings({ gate_remote_mode: mode.value }, 'Gate routing saved.', mode);
+    });
+  }
+  const max = els.gateMaxLocal;
+  if (max) {
+    max.addEventListener('change', function () {
+      const value = wholeNumberIn(max, 'Max gates at once');
+      if (value === null) return;
+      putChiefSettings({ gate_max_local: value }, 'Gate limit saved.', max);
+    });
+  }
+  wireGateHosts();
+}
+
 function wireChief() {
   chiefModelCombo = wireModelCombo(els.chiefModelSelect, function (model) {
     putChiefSettings({ model: model }, 'Chief model: ' + capitalise(model) + '.');
@@ -626,6 +652,7 @@ function wireChief() {
         chiefOnly ? 'Worker cap counts chief sessions only.' : 'Worker cap counts every session.');
     });
   }
+  wireChiefGates();
   wireChiefDoorbell();
   const toggle = els.chiefAutoCompactToggle;
   const field = els.chiefAutoCompactThreshold;

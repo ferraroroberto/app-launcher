@@ -185,6 +185,43 @@
             <span>What counts as heavy</span>
           </div>
           <p id="admissionWeightHelp" class="field-help">Heavy: work in a repo with an end-to-end test suite, and a change carried across many repos at once. Light: documentation work (issues labelled <code>documentation</code> or <code>docs</code>), work in a repo without one, and any plan row whose weight is set to light.</p>
+          <h3 class="opt-group-title" id="chiefGatesTitle">Gates</h3>
+          <p class="opt-hint">Where a repo's checks run before a change ships. The chief's gate tools read these; the launcher runs no gate itself.</p>
+          <label class="row">
+            <span>Run gates on other machines</span>
+            <select data-track="chief.gate-mode" id="gateRemoteModeSelect" class="select-native" aria-describedby="gateRemoteModeHelp">
+              <option value="off">Off</option>
+              <option value="when-busy">When this PC is busy</option>
+              <option value="always">Always</option>
+            </select>
+          </label>
+          <p id="gateRemoteModeHelp" class="field-help">Off, every gate runs on this PC. When this PC is busy, a gate that would wait here goes to a free host. Always, a host is tried first. A host that is busy or cannot be reached leaves the gate on this PC. For now the chief's gate tools run everything here; they use this once they are updated to read it.</p>
+          <label class="row">
+            <span>Max gates at once on this PC</span>
+            <input id="gateMaxLocal" type="number" class="input-native" inputmode="numeric" min="1" max="10" step="1" aria-describedby="gateMaxLocalHelp">
+          </label>
+          <p id="gateMaxLocalHelp" class="field-help">1 to 10, default 2. For now the gate tools keep their own limit of 2.</p>
+          <div class="stacked">
+            <span id="gateHostsLabel">Gate hosts</span>
+            <ul id="gateHostsList" class="card-list outbox-roots" aria-labelledby="gateHostsLabel"></ul>
+          </div>
+          <label class="stacked">
+            <span>Host alias</span>
+            <input id="gateHostAlias" type="text" class="input-native" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="gateHostsHelp">
+          </label>
+          <label class="stacked">
+            <span>SSH destination</span>
+            <input id="gateHostDestination" type="text" class="input-native" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="user@host" aria-describedby="gateHostsHelp">
+          </label>
+          <div class="row outbox-root-add">
+            <button data-track="chief.gate-host-add" id="gateHostAdd" type="button" class="button-tint">Add host</button>
+          </div>
+          <p id="gateHostError" class="field-error" role="alert" hidden></p>
+          <p id="gateHostsHelp" class="field-help">Machines this PC reaches over SSH with a key, never a password. The list stays on this PC. Test checks the SSH login, git and python3.</p>
+          <div class="row">
+            <span>How to install a gate host</span>
+            <a data-track="chief.gate-guide" class="button-ghost" href="https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/testing/remote-gate-hosts.md" target="_blank" rel="noopener">Open</a>
+          </div>
           <h3 class="opt-group-title" id="chiefRulesTitle">How the chief works</h3>
           <!-- Drawn by settings/chief-explainer.js from GET /api/config/chief-explainer. -->
           <p id="chiefExplainerError" class="field-error" role="alert" hidden>The launcher could not be read, so how the chief works right now is unknown.</p>

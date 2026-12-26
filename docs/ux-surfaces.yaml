@@ -2800,6 +2800,7 @@ surfaces:
       - "Queue triggers, each off by default: Label (with its label name), Red CI and Schedule (with its entries, one per line: daily or a weekday, a time, the issue, an optional brief)"
       - "Timings, one number each: Re-ring after, Re-offer mail after, Hold turn end once per and Stall watchdog"
       - "Admission, one number each: Heavy lanes max, CPU busy above and Free memory needed, then a read-only line on what counts as heavy"
+      - "Gates: Run gates on other machines (Off, When this PC is busy or Always), Max gates at once on this PC, the gate hosts (alias and SSH destination, each with a Test button whose answer is Reachable, Not reachable or Unknown, and a kebab), a form with Add host, and a link to the gate host install guide"
       - a one-line explanation under every control
       - "How the chief works, read-only: the loop strip (Lane ends, Doorbell, Inbox, Verify, Stop and plan, Drain next)"
       - "Right now: the live values (worker cap, doorbell, fallback ring, auto-drain, compact and the four timings), each a button to its setting"
@@ -3079,6 +3080,15 @@ surfaces:
       - the kebab on a skill source
     holds:
       - Edit, which loads the source into the form
+      - Remove
+
+  - id: settings.chief-gate-host-menu
+    area: settings
+    title: Gate host menu
+    root: data-surface
+    reach:
+      - the kebab on a gate host
+    holds:
       - Remove
 
   - id: settings.outbox-menu

@@ -75,6 +75,7 @@ from src.webapp_config import (
     update_webapp_config,
 )
 from src.webapp_settings.chief_admission import CHIEF_ADMISSION, chief_admission_payload
+from src.webapp_settings.chief_gates import chief_gates_payload
 from src.webapp_settings.chief_timings import CHIEF_TIMINGS, chief_timings_payload
 from src.webapp_settings.chief_triggers import checked_schedules, chief_triggers_config
 
@@ -203,6 +204,8 @@ async def get_config(request: Request) -> Dict[str, Any]:
         "chief_fallback_minutes": cfg.chief_fallback_minutes,
         **chief_timings_payload(cfg),
         **chief_admission_payload(cfg),
+        # Gate routing, read-only here like the model and cap below; same PUT.
+        **chief_gates_payload(cfg),
         **_chief_automations_payload(cfg),
         # The Grok Bot on/off switch; on by default.
         "grokbot_enabled": cfg.grokbot_enabled,
