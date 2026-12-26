@@ -1,10 +1,13 @@
 /* Settings › Chief › Gates: the machines a gate may run on.
  *
  * One row per saved host (alias, SSH destination) with a Test button and a
- * kebab to remove it, then a form that adds one. The list is saved whole
+ * kebab to remove it, then a form that adds one. A `mac` host this PC knows
+ * only from its environment is listed too, testable, with no address and no
+ * kebab. The saved list is saved whole
  * through PUT /api/board/chief/settings (passkey-gated) and redrawn from the
  * re-read config. A Test answer stays under its row until the page reloads:
- * reachable, not reachable or unknown, never folded into one another.
+ * passed, failed or unknown from the gate runner's smoke test (reachable or
+ * not reachable from the SSH fallback), never folded into one another.
  */
 
 import { el } from '../widgets/dom-utils.js';
@@ -16,7 +19,7 @@ import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { fetchConfig } from './claude-options.js';
 
-const RESULT_WORDS = { reachable: 'Reachable', unreachable: 'Not reachable', unknown: 'Unknown' };
+const RESULT_WORDS = { passed: 'Passed', failed: 'Failed', reachable: 'Reachable', unreachable: 'Not reachable', unknown: 'Unknown' };
 const menu = createRowMenu({ className: 'project-menu', placement: ACTION_ROW_MENU });
 // alias → {result, detail} of its last Test, or {result: 'testing'}.
 const answers = new Map();
@@ -27,6 +30,10 @@ function field(id) {
 
 function hosts() {
   return ((state.config && state.config.gate_hosts) || []).map(function (h) { return Object.assign({}, h); });
+}
+
+function envHosts() {
+  return (state.config && state.config.gate_env_hosts) || [];
 }
 
 function showError(message) {
@@ -77,7 +84,7 @@ function renderRow(host) {
   const li = el('li');
   const text = el('span', 'outbox-root-path');
   text.append(el('strong', null, host.alias));
-  text.append(el('span', 'muted small skill-source-line', host.destination));
+  text.append(el('span', 'muted small skill-source-line', host.destination || 'from the Mac pre-merge setting'));
   const line = el('span', 'small skill-source-line gate-host-result');
   line.setAttribute('role', 'status');
   const answer = answers.get(host.alias);
@@ -90,6 +97,9 @@ function renderRow(host) {
   button.setAttribute('aria-label', 'Test ' + host.alias);
   button.disabled = !!answer && answer.result === 'testing';
   button.addEventListener('click', function () { test(host.alias); });
+  li.append(text, button);
+  // Nothing to remove: an environment host is not in the saved list.
+  if (!host.destination) return li;
 
   const kebab = el('button', 'icon-button action-row-kebab');
   kebab.dataset.track = 'chief.gate-host-menu';
@@ -105,7 +115,7 @@ function renderRow(host) {
       if (await save(rest, 'Gate host removed.')) answers.delete(host.alias);
     },
   }]).dataset.surface = 'settings.chief-gate-host-menu';
-  li.append(text, button, kebab);
+  li.append(kebab);
   return li;
 }
 
@@ -113,7 +123,7 @@ function renderRow(host) {
 export function renderGateHosts() {
   const list = field('gateHostsList');
   if (!list) return;
-  list.replaceChildren(...hosts().map(renderRow));
+  list.replaceChildren(...hosts().concat(envHosts()).map(renderRow));
   menu.endRender();
 }
 

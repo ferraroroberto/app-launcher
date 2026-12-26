@@ -9,7 +9,7 @@
     GET  /api/board/chief/settings  → chief settings block (also read by the
                                       /chief skill over loopback)
     PUT  /api/board/chief/settings  → persist chief settings
-    POST /api/board/chief/gate-hosts/test → SSH check of one saved gate host
+    POST /api/board/chief/gate-hosts/test → smoke test of one listed gate host
                                       (Tailscale + passkey)
     GET  /api/board/chief-journal   → the chief's journal, new entries flagged
                                       (board token only)
@@ -82,7 +82,7 @@ from app.webapp.routers.board.board_spawn import (
     read_live_sessions,
 )
 from src import audit, board
-from src.chief import gate_probe
+from src.chief import gate_smoke
 from src.chief import identity as chief_identity
 from src.chief import pointer as chief_pointer
 from src.chief.autopilot import autopilot_mode
@@ -96,7 +96,7 @@ from src.subprocess_flags import NO_WINDOW
 from src.usage import origin as usage_origin
 from src.webapp_config import WebappConfig, update_webapp_config
 from src.webapp_settings.chief_admission import chief_admission_payload
-from src.webapp_settings.chief_gates import chief_gates_payload
+from src.webapp_settings.chief_gates import chief_gates_payload, gate_destination
 from src.webapp_settings.chief_timings import chief_timings_payload
 from src.webapp_settings.chief_triggers import chief_triggers_payload
 
@@ -606,16 +606,16 @@ async def put_chief_settings(request: Request) -> Dict[str, Any]:
 
 @router.post("/api/board/chief/gate-hosts/test")
 async def test_gate_host(request: Request) -> Dict[str, Any]:
-    """The Test action on a saved gate host (Settings > Chief > Gates). Takes an
-    alias, so it only ever connects to a destination already saved."""
+    """The Test action on a listed gate host (Settings > Chief > Gates). Takes an
+    alias, so it only ever connects to a destination this PC already holds."""
     body = await maybe_json(request)
     cfg: WebappConfig = request.app.state.webapp_config
     alias = str(body.get("alias") or "")
-    host = next((h for h in cfg.gate_hosts if h["alias"] == alias), None)
-    if host is None:
+    destination = gate_destination(alias, cfg.gate_hosts)
+    if destination is None:
         raise HTTPException(status_code=404, detail="no gate host with that alias")
-    answer = await run_on(OUTBOUND, gate_probe.probe_gate_host, host["destination"])
-    logger.info("ℹ️ gate host %s test: %s (%s)", alias, answer["result"], answer["detail"])
+    answer = await run_on(OUTBOUND, gate_smoke.check_gate_host, alias, destination, cfg.projects_dir)
+    logger.info("ℹ️ gate host %s test: %s", alias, answer["result"])
     return {"alias": alias, **answer}
 
 

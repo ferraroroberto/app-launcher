@@ -246,6 +246,7 @@ def _assert_gate_settings_save_and_test(page: Page) -> None:
     def _config(route):
         body = route.fetch().json()
         body["gate_hosts"] = [host]
+        body["gate_env_hosts"] = [{"alias": "mac", "source": "MAC_PREMERGE_HOST"}]
         route.fulfill(json=body)
 
     def _save(route):
@@ -262,8 +263,11 @@ def _assert_gate_settings_save_and_test(page: Page) -> None:
     page.reload()
     open_settings(page)
     open_settings_sheet(page, "chiefSheet")
-    page.locator("#gateHostsList .gate-host-test").click()
-    expect(page.locator("#gateHostsList .gate-host-result")).to_have_text(
+    rows = page.locator("#gateHostsList li")
+    expect(rows.nth(1)).to_contain_text("from the Mac pre-merge setting")
+    expect(rows.nth(1).locator(".action-row-kebab")).to_have_count(0)
+    rows.nth(0).locator(".gate-host-test").click()
+    expect(rows.nth(0).locator(".gate-host-result")).to_have_text(
         "Not reachable: no SSH connection")
     page.locator("#gateRemoteModeSelect").select_option("when-busy")
     wait_until(page, lambda: {"gate_remote_mode": "when-busy"} in sent, "the gate mode save")

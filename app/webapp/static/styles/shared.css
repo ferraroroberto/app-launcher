@@ -57,7 +57,9 @@
 .outbox-root-add .button-tint { flex: none; width: auto; }
 /* A gate host's Test button and its answer (gate-hosts-settings.js). */
 .gate-host-test { flex: none; width: auto; min-height: var(--hit-min); }
+.gate-host-result[data-result="passed"],
 .gate-host-result[data-result="reachable"] { color: var(--success-text); }
+.gate-host-result[data-result="failed"],
 .gate-host-result[data-result="unreachable"] { color: var(--danger-text); }
 .gate-host-result[data-result="missing"],
 .gate-host-result[data-result="unknown"] { color: var(--attention-text); }
