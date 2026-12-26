@@ -147,6 +147,7 @@ def test_code_row_meta_stays_one_line_and_keeps_its_figures_whole_at_390px(
     authed_page: Page, base_url: str
 ) -> None:
     authed_page.set_viewport_size({"width": 390, "height": 844})
+    crowded = {"chief_lane": True, "kind": "remote"}
     _mock(authed_page, [
         _session("s-short", "demo", "idle", 540),
         _session("s-long", "demo-garden", "working", 540, model="Sonnet"),
@@ -154,6 +155,13 @@ def test_code_row_meta_stays_one_line_and_keeps_its_figures_whole_at_390px(
         # The folder is at its minimum width and the line still runs over by a
         # figure or two: the model goes, a figure is never clipped (LAYOUT-09).
         _session("s-edge", "dem", "idle-finished", 68400, model="Opus"),
+        _session("s-chief", "demo-garden-planner", "working", 540,
+                 model="Sonnet", chief_lane=True),
+        _session("s-model", "demo-garden-planner", "working", 540,
+                 model="Sonnet", **crowded),
+        _session("s-plain", "demo-garden-planner", "working", 540, **crowded),
+        _session("s-wait", "demo-garden-planner", "waiting-on-task", 68400,
+                 model="Sonnet", **crowded),
     ])
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
@@ -195,28 +203,9 @@ def test_code_row_meta_stays_one_line_and_keeps_its_figures_whole_at_390px(
     }""")
     assert head is True, "the folder, not the status or a figure, is what a phone cuts"
 
-
-@pytest.mark.iphone
-def test_code_row_status_is_never_cut_without_an_ellipsis_at_390px(
-    authed_page: Page, base_url: str
-) -> None:
-    """Chips and figures can leave the words almost no room (#3360)."""
-    authed_page.set_viewport_size({"width": 390, "height": 844})
-    crowded = {"chief_lane": True, "kind": "remote"}
-    _mock(authed_page, [
-        _session("s-chief", "demo-garden-planner", "working", 540,
-                 model="Sonnet", chief_lane=True),
-        _session("s-model", "demo-garden-planner", "working", 540,
-                 model="Sonnet", **crowded),
-        _session("s-plain", "demo-garden-planner", "working", 540, **crowded),
-        _session("s-wait", "demo-garden-planner", "waiting-on-task", 68400,
-                 model="Sonnet", **crowded),
-    ])
-    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
-
     # A flex line clips its items with no ellipsis, so an item running past the
     # line's edge is the defect; an item that is cut must ellipsize itself.
-    read = """el => {
+    clipped = """el => {
       if (!el.isConnected) return null;
       const text = el.querySelector('.srow-meta-text');
       if (!el.querySelector('.srow-meta').clientWidth) return null;
@@ -230,10 +219,11 @@ def test_code_row_status_is_never_cut_without_an_ellipsis_at_390px(
           && getComputedStyle(p).textOverflow !== 'ellipsis').map(p => p.textContent),
       };
     }"""
+    # Chips and figures can leave the words almost no room (#3360).
     for sid, chips in (("s-chief", 1), ("s-model", 2), ("s-plain", 2), ("s-wait", 2)):
         row = _code_row(authed_page, sid)
         expect(row.locator(".chip")).to_have_count(chips)
-        got = stable_eval(row, read)
+        got = stable_eval(row, clipped)
         assert got == {"hardCut": [], "silentCut": []}, (sid, got)
     # The short status word is whole, not merely ellipsized.
     for sid in ("s-chief", "s-model", "s-plain"):
