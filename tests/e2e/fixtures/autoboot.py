@@ -24,6 +24,7 @@ import pytest
 
 from src.clients.github import GH_CMD_ENV
 from src.desktop.input import FAKE_INPUT_ENV as _FAKE_INPUT_ENV
+from src.fake_machine import FAKE_MACHINE_ENV as _FAKE_MACHINE_ENV
 from src.life_os.google_calendar import TOKEN_ENV as _CALENDAR_TOKEN_ENV
 from tests._credential_hygiene import count_leaked_credentials, disposable_webapp_config
 from tests.e2e._autoboot_env import runtime_data_env
@@ -304,6 +305,9 @@ def boot_webapp(iso: Isolation, servers: Servers, sh_port: int) -> str:
                 # The Screen view's input is recorded, never sent: the
                 # gate runs on the owner's desktop (#1521).
                 _FAKE_INPUT_ENV: "1",
+                # Listening ports and CPU load are invented, so two runs of one
+                # commit show the same rows, not this machine's.
+                _FAKE_MACHINE_ENV: "1",
                 # Settings asks Google about the Life OS calendar token: a
                 # gate run reads none, never the owner's.
                 _CALENDAR_TOKEN_ENV: str(iso.host_state_dir / "no-google-token.json"),

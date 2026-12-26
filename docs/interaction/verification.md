@@ -76,6 +76,7 @@ fleet-config's `/design-review app-launcher --synthetic` measures the session ov
 
 - **Code:** a `git archive` copy of `HEAD` on free ports, so the checkout is never written and every `PROJECT_ROOT` file is a throwaway one.
 - **Data:** synthetic only. A demo project, one stub PTY session (the e2e gate's `--e2e-stub` child, from `tests/e2e/stub_session.py`) with a synthetic Chat transcript, one Life OS skill, one job and one app. Every config path, `USERPROFILE`/`HOME` and `CLAUDE_CONFIG_DIR` point into the temp tree. The Board's GitHub lists come from a fake `gh` (`scripts/synthetic_gh.py`, run through `LAUNCHER_GH_CMD`) that returns a few synthetic issues and one PR, never the real CLI, so no real issue title reaches a walk's screenshots or report.
+- **Ports and load are invented too.** `LAUNCHER_FAKE_MACHINE=1` (set by this instance and by the gate's disposable webapp) makes the Other ports list, the header's CPU reading and the sheet's private address come from `src/fake_machine.py`, so two captures of one commit never differ by what this machine happens to be listening on or doing.
 - **Role:** `LAUNCHER_SESSION_HOST_PORT` marks the instance disposable, so it never alerts.
 - **Lifecycle:** it prints `URL=` once ready and, when its stdin closes, stops its servers and deletes the temp tree.
 - **Isolation:** the live tray and the `:8446` session-host are never touched. Run it by hand the same way: `.venv\Scripts\python.exe scripts\design_review_synthetic.py`, then press Ctrl+Z, Enter to close stdin.
