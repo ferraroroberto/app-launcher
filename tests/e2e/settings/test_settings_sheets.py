@@ -237,6 +237,39 @@ def _assert_admission_limits_show_and_save(page: Page, cfg: dict) -> None:
     close_settings_sheets(page)
 
 
+def _assert_gate_settings_save_and_test(page: Page) -> None:
+    """Settings > Chief > Gates (#3465): a saved host shows with its Test
+    answer, and the mode saves through the passkey-gated PUT."""
+    sent: list = []
+    host = {"alias": "box-a", "destination": "user@example"}
+
+    def _config(route):
+        body = route.fetch().json()
+        body["gate_hosts"] = [host]
+        route.fulfill(json=body)
+
+    def _save(route):
+        if route.request.method != "PUT":
+            route.continue_()
+            return
+        sent.append(route.request.post_data_json)
+        route.fulfill(json={"settings": {}})
+
+    page.route("**/api/config", _config)
+    page.route("**/api/board/chief/settings", _save)
+    page.route("**/api/board/chief/gate-hosts/test", lambda route: route.fulfill(
+        json={"alias": "box-a", "result": "unreachable", "detail": "no SSH connection"}))
+    page.reload()
+    open_settings(page)
+    open_settings_sheet(page, "chiefSheet")
+    page.locator("#gateHostsList .gate-host-test").click()
+    expect(page.locator("#gateHostsList .gate-host-result")).to_have_text(
+        "Not reachable: no SSH connection")
+    page.locator("#gateRemoteModeSelect").select_option("when-busy")
+    wait_until(page, lambda: {"gate_remote_mode": "when-busy"} in sent, "the gate mode save")
+    close_settings_sheets(page)
+
+
 def _route_password(page: Page) -> list:
     """Answer ``/api/security/password`` from memory (the route itself, set then
     sign in, is ``tests/api/webapp/test_webapp_api_security_password.py``). The
@@ -414,6 +447,7 @@ def test_every_sheet_opens_and_closes(authed_page: Page, base_url: str, auth_tok
 
     _assert_chief_explainer_expands_links_and_follows_a_save(authed_page)
     _assert_admission_limits_show_and_save(authed_page, cfg)
+    _assert_gate_settings_save_and_test(authed_page)
     _assert_password_is_set_from_the_security_group(authed_page, posted)
 
 

@@ -75,6 +75,7 @@ from src.webapp_config import (
     update_webapp_config,
 )
 from src.webapp_settings.chief_admission import CHIEF_ADMISSION, chief_admission_payload
+from src.webapp_settings.chief_gates import chief_gates_payload
 from src.webapp_settings.chief_timings import CHIEF_TIMINGS, chief_timings_payload
 from src.webapp_settings.chief_triggers import checked_schedules, chief_triggers_config
 
@@ -100,6 +101,8 @@ def _chief_automations_payload(cfg: WebappConfig) -> Dict[str, Any]:
         "chief_autopilot_modes": list(AUTOPILOT_MODES),
         # The queue triggers, all off by default; schedules as the lines typed.
         **chief_triggers_config(cfg),
+        # Gate routing, read-only here: saved by PUT /api/board/chief/settings.
+        **chief_gates_payload(cfg),
     }
 
 
