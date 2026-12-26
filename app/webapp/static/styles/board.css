@@ -60,6 +60,7 @@
   box-shadow: var(--shadow);
 }
 .board-repo-list li {
+  color: var(--fg);
   padding: 8px 10px;
   border-radius: var(--radius-sm);
   font-size: var(--font-body-sm);

@@ -440,13 +440,16 @@ html, body {
   gap: 8px;
 }
 /* A date or list group header: sentence case at the label size, told apart by
-   weight and colour, never capitals. */
+   weight and colour. The last two lines undo the spaced capitals the vendored
+   action-row gives this class. */
 .overline {
   margin: 4px 14px 6px;
   font-size: var(--font-label);
   font-weight: 600;
   line-height: 1.1;
   color: var(--muted);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 /* A hairline divider between the card's sections, the same recipe the rest

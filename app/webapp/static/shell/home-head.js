@@ -187,7 +187,7 @@ function renderJobsHead() {
   renderFittedHeadStatus(els.jobsHeadStatus, exceptions, plural(state.jobs.length, 'job', 'jobs'));
 }
 
-// Life: "recap overdue" / "recap due" while the weekly recap wants a
+// Life: "Recap overdue" / "Recap due" while the weekly recap wants a
 // review, else "N skills". Only a recap Life OS can actually read counts.
 function renderLifeHead() {
   const r = state.lifeOsRecap;
@@ -195,7 +195,7 @@ function renderLifeHead() {
   renderFittedHeadStatus(
     els.lifeHeadStatus,
     status === 'due' || status === 'overdue'
-      ? [{ text: 'recap ' + status, tone: 'attention',
+      ? [{ text: 'Recap ' + status, tone: 'attention',
         target: openRecap, track: 'lifeos.head-recap', label: 'Open recap ' + status }] : [],
     plural(state.lifeOsSkills.length, 'skill', 'skills')
   );

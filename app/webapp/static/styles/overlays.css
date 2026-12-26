@@ -190,7 +190,7 @@
 .chg-diff .d-del.d-tint { color: var(--code-fg); }
 .chg-diff .d-add.d-tint .d-pfx { color: var(--diff-add-fg); }
 .chg-diff .d-del.d-tint .d-pfx { color: var(--diff-del-fg); }
-.chg-diff :is(.d-add, .d-del) .fv-cmt { color: var(--code-fg); }
+.chg-diff :is(.d-add, .d-del) :is(.fv-cmt, .d-ln) { color: var(--code-fg); }
 /* Per-step diffs: the same diff inside a Chat step, plus a
    line-number gutter when the harness recorded real numbers. A numbered line
    is a two-track grid, so a wrapped long line stays right of its number and

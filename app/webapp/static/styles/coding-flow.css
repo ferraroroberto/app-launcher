@@ -20,7 +20,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 10px;
+  gap: 10px;
 }
 .flow-controls > * { flex: 1 1 100%; min-width: 0; }
 .flow-controls .segmented-item { min-width: var(--hit-min); padding: 0 12px; }

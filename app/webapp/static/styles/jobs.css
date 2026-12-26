@@ -99,8 +99,7 @@
 }
 
 /* The agenda sheet (a sheet): day groups under the
-   Settings overline headers' type (the one legal caps role), the frequent
-   jobs in the footer. */
+   list group header, the frequent jobs in the footer. */
 .jobs-agenda-sheet { width: min(480px, calc(100vw - 24px)); }
 .jobs-agenda-day { margin: 12px 4px 4px; }
 .jobs-agenda-day:first-child { margin-top: 0; }
