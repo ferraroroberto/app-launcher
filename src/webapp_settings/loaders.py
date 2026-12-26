@@ -17,8 +17,12 @@ from src.launching.model_catalog import (
 )
 from src.launching.presets import load_launch_presets
 from src.life_os.skill_sources import load_skill_sources
-from src.webapp_settings.chief_gates import load_gate_hosts, load_gate_max_local, load_gate_mode
 from src.usage.providers import load_usage_providers
+from src.webapp_settings.chief_gates import (
+    load_gate_hosts,
+    load_gate_max_local,
+    load_gate_mode,
+)
 from src.webapp_settings.values import (
     DEFAULT_CODEX_EFFORT,
     DEFAULT_CODEX_MODEL,

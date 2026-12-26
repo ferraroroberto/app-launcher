@@ -101,6 +101,8 @@ def _chief_automations_payload(cfg: WebappConfig) -> Dict[str, Any]:
         "chief_autopilot_modes": list(AUTOPILOT_MODES),
         # The queue triggers, all off by default; schedules as the lines typed.
         **chief_triggers_config(cfg),
+        # Gate routing, read-only here: saved by PUT /api/board/chief/settings.
+        **chief_gates_payload(cfg),
     }
 
 
@@ -204,8 +206,6 @@ async def get_config(request: Request) -> Dict[str, Any]:
         "chief_fallback_minutes": cfg.chief_fallback_minutes,
         **chief_timings_payload(cfg),
         **chief_admission_payload(cfg),
-        # Gate routing, read-only here like the model and cap below; same PUT.
-        **chief_gates_payload(cfg),
         **_chief_automations_payload(cfg),
         # The Grok Bot on/off switch; on by default.
         "grokbot_enabled": cfg.grokbot_enabled,
