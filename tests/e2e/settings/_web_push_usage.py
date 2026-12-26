@@ -86,6 +86,53 @@ def _json(route: Route, body: dict, status: int = 200) -> None:
     route.fulfill(status=status, content_type="application/json", body=json.dumps(body))
 
 
+def _walk_urgent(page: Page) -> None:
+    """Urgent switches show only while quiet hours are on; each tap saves the
+    device's whole set, and a reload reads it back."""
+    prefs = dict(_PREFS, quiet=dict(_PREFS["quiet"]))
+    saved: list[dict] = []
+
+    def save(route: Route) -> None:
+        body = json.loads(route.request.post_data or "{}")
+        saved.append(body)
+        prefs["quiet"].update(body.get("quiet", {}))
+        prefs["urgent"] = body.get("urgent", prefs["urgent"])
+        _json(route, {"prefs": prefs})
+
+    page.route(re.compile(r".*/api/web-push/device$"), lambda r: _json(r, {"subscribed": True, "prefs": prefs}))
+    page.route(re.compile(r".*/api/web-push/prefs$"), save)
+    rows = page.locator("[data-web-push-urgent] .toggle")
+    quiet = page.locator("#webPushQuietToggle")
+    # The first tap unlocks: it reads the saved switches.
+    if quiet.get_attribute("aria-checked") == "mixed":
+        quiet.click()
+    expect(quiet).to_have_attribute("aria-checked", "false")
+    expect(rows.first).to_be_hidden()
+    quiet.click()
+    expect(rows).to_have_count(4)
+    expect(page.locator("[data-web-push-urgent]:visible")).to_have_count(4)
+    expect(page.locator("[data-web-push-urgent] .toggle[aria-checked='true']")).to_have_count(0)
+
+    chief = page.locator('[data-web-push-urgent="chief_question"] .toggle')
+    failed = page.locator('[data-web-push-urgent="job_failed"] .toggle')
+    chief.click()
+    expect(chief).to_have_attribute("aria-checked", "true")
+    assert saved[-1]["urgent"] == ["chief_question"]
+    failed.click()
+    expect(failed).to_have_attribute("aria-checked", "true")
+    chief.click()
+    expect(chief).to_have_attribute("aria-checked", "false")
+    assert saved[-1]["urgent"] == ["job_failed"]
+
+    page.reload(wait_until="domcontentloaded")
+    open_settings(page)
+    if quiet.get_attribute("aria-checked") == "mixed":
+        quiet.click()
+    expect(failed).to_have_attribute("aria-checked", "true")
+    quiet.click()
+    expect(page.locator("[data-web-push-urgent]:visible")).to_have_count(0)
+
+
 def walk_push_usage(page: Page, base_url: str) -> None:
     """Only what the server confirmed is counted; a notification's address
     counts one open by kind and leaves no marker behind."""
@@ -119,6 +166,7 @@ def walk_push_usage(page: Page, base_url: str) -> None:
     device.click()
     expect(device).to_have_attribute("aria-checked", "true")
     assert sent("push.") == ["push.unsubscribed", "push.subscribed"]
+    _walk_urgent(page)
 
     opened = page.evaluate(_TAP_NOTIFICATION, {"url": "/?board=chief", "kind": "chief_question"})
     assert opened.endswith("/?board=chief&from=push&kind=chief_question"), opened
