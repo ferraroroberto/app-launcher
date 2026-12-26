@@ -53,9 +53,9 @@ from app.webapp.route_pools import (
 )
 from app.webapp.routers._helpers import audit_off_loop, client_ip, maybe_json
 from app.webapp.routers.life_os.life_os_live import (
-    _conversation_sessions,
-    _group_by_conversation,
-    _live_conversations,
+    conversation_groups,
+    conversation_sessions,
+    live_conversations,
     split_system_chats,
 )
 from app.webapp.routers.life_os.life_os_spawn import (
@@ -591,7 +591,7 @@ async def resume_or_open(
     """
     cfg: WebappConfig = request.app.state.webapp_config
     try:
-        live = await _live_conversations(cfg)
+        live = await live_conversations(cfg)
     except session_client.SessionHostError as exc:
         logger.warning("⚠️ Life OS resume: session host unavailable (%s)", exc)
         raise HTTPException(503, "Not resumed: the session host can't be reached, so it isn't "
@@ -691,7 +691,7 @@ async def delete_conversation(skill_id: str, request: Request) -> Dict[str, Any]
                                  f"capture belongs to. {source['reason']}")
     sid = str(source.get("sid", "")).lower()
     try:
-        live = await _live_conversations(cfg)
+        live = await live_conversations(cfg)
     except session_client.SessionHostError as exc:
         logger.warning("⚠️ Life OS delete: session host unavailable (%s)", exc)
         raise HTTPException(503, "Nothing was deleted: the session host can't be reached, so "
@@ -840,7 +840,7 @@ async def sync_title_to_sessions(
     if not conversation:
         return None
     try:
-        owners = (await _conversation_sessions(cfg)).get(conversation, [])
+        owners = (await conversation_sessions(cfg)).get(conversation, [])
     except (session_client.SessionHostError, OSError) as exc:
         logger.warning("⚠️ Life OS rename: the session host could not be asked which sessions "
                        "have this conversation open (%s)", exc)
@@ -912,7 +912,7 @@ async def sync_session_title(
     if not title or not cfg.life_os_dir:
         return None
     try:
-        groups = await _group_by_conversation(cfg, sessions)
+        groups = await conversation_groups(cfg, sessions)
         mine = {sid for sid, owners in groups.items()
                 if any(str(o.get("session_id")) == session_id for o in owners)}
         if not mine:

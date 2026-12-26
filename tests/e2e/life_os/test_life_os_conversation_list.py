@@ -83,17 +83,27 @@ def _subheads(page: Page):
 
 
 @pytest.mark.iphone
-def test_rows_mark_their_session_and_keep_the_opened_one_filled(
+def test_a_phones_rows_mark_fill_and_swipe_under_one_line_of_controls(
     authed_page: Page, base_url: str
 ) -> None:
-    """Each live state has its own named mark, "couldn't check" never passes for
-    "no session", the meta stays one line, and the last-opened row keeps its fill."""
+    """One load of a list with every live state, then each leg below."""
     page = authed_page
     page.set_viewport_size({"width": 390, "height": 844})
-    _serve(page, _rows())
+    rows = _rows()
+    rows[4].update(resumable=False, resume_reason="Capture is missing.")
+    seen = _serve(page, rows)
+    _mock_search(page, rows)
     _open_conversations(page, base_url)
+    expect(_convo_rows(page)).to_have_count(5)
+    _rows_mark_their_session_and_keep_the_opened_one_filled(page)
+    _a_swipe_resumes_or_pins_and_a_mouse_never_does(page, seen)
+    _the_controls_are_one_line(page)
+
+
+def _rows_mark_their_session_and_keep_the_opened_one_filled(page: Page) -> None:
+    """Each live state has its own named mark, "couldn't check" never passes for
+    "no session", the meta stays one line, and the last-opened row keeps its fill."""
     rows = _convo_rows(page)
-    expect(rows).to_have_count(5)
     for index, name in ((0, "Running"), (1, "Waiting for you"),
                         (3, "Couldn’t check for a running session")):
         expect(rows.nth(index).get_by_role("img", name=name)).to_be_visible()
@@ -117,10 +127,7 @@ def test_rows_mark_their_session_and_keep_the_opened_one_filled(
     expect(page.locator("#lifeOsConvoList .is-selected .action-row-title")).to_have_text("compost bin")
 
 
-def test_resume_on_a_running_conversation_opens_its_session(authed_page: Page, base_url: str) -> None:
-    page = authed_page
-    seen = _serve(page, _rows())
-    _open_conversations(page, base_url)
+def _resume_on_a_running_conversation_opens_its_session(page: Page, seen: dict) -> None:
     _open_sheet(page, 0)
     page.locator("#lifeOsConvoSheetResume").click()
     wait_until(page, lambda: len(seen["launches"]) == 1, "the resume POST")
@@ -129,7 +136,9 @@ def test_resume_on_a_running_conversation_opens_its_session(authed_page: Page, b
     expect(page.locator("#lifeOsConvoSheet")).to_be_hidden()
 
 
-def test_a_pin_groups_the_row_on_top_and_survives_a_reload(authed_page: Page, base_url: str) -> None:
+def test_a_pin_groups_its_row_and_a_running_one_resumes_into_its_session(
+    authed_page: Page, base_url: str
+) -> None:
     """Pin from the row's kebab: no refetch, a Pinned group over a rest that names
     its sort, there again after a reload and in a search; Unpin undoes it."""
     page = authed_page
@@ -164,20 +173,17 @@ def test_a_pin_groups_the_row_on_top_and_survives_a_reload(authed_page: Page, ba
     expect(unpin).to_have_text("Unpin")
     unpin.click()
     expect(_subheads(page)).to_have_count(0)
+    _the_handoff_follows_the_toolbar_after_the_menu_was_built(page)
+    _resume_on_a_running_conversation_opens_its_session(page, seen)
 
 
-def test_the_handoff_follows_the_toolbar_after_the_menu_was_built(
-    authed_page: Page, base_url: str
-) -> None:
-    page = authed_page
-    _serve(page, _rows())
-    _open_conversations(page, base_url)
-    expect(_convo_rows(page)).to_have_count(5)
+def _the_handoff_follows_the_toolbar_after_the_menu_was_built(page: Page) -> None:
     _pick_life_model(page, "codex:gpt-6-luna")
     _convo_rows(page).first.locator(".action-row-kebab").click()
     handoff = open_row_menu(page).locator("[data-item=lifeos-convo-handoff]")
     expect(handoff).to_have_text("Continue in Codex")
     expect(handoff).to_have_attribute("data-sub", "New Codex chat, seeded with this one")
+    page.keyboard.press("Escape")
 
 
 # Synthetic pointer events, as the skill rows' swipe test drives them.
@@ -201,15 +207,7 @@ _SWIPE = """async ({ index, dx, type }) => {
 }"""
 
 
-@pytest.mark.iphone
-def test_a_swipe_resumes_or_pins_and_a_mouse_never_does(authed_page: Page, base_url: str) -> None:
-    page = authed_page
-    page.set_viewport_size({"width": 390, "height": 844})
-    rows = _rows()
-    rows[4].update(resumable=False, resume_reason="Capture is missing.")
-    seen = _serve(page, rows)
-    _open_conversations(page, base_url)
-    expect(_convo_rows(page)).to_have_count(5)
+def _a_swipe_resumes_or_pins_and_a_mouse_never_does(page: Page, seen: dict) -> None:
     life_launch_switch(page, "#lifeOsDetached")
 
     def swipe(index: int, dx: int, kind: str = "touch") -> dict:
@@ -242,18 +240,10 @@ _CONTROLS = """bar => {
 }"""
 
 
-@pytest.mark.iphone
-def test_the_controls_are_one_line_of_field_sort_pill_and_model_pill(
-    authed_page: Page, base_url: str
-) -> None:
+def _the_controls_are_one_line(page: Page) -> None:
     """One line at every width with both pills alike; a phone shortens the words
     and never squeezes the box away, even with a scope chip and typed text."""
-    page = authed_page
-    _serve(page, _rows())
-    _mock_search(page, _rows())
     page.set_viewport_size({"width": 1280, "height": 844})
-    _open_conversations(page, base_url)
-    expect(_convo_rows(page)).to_have_count(5)
     bar = page.locator(".lifeos-controls")
     field = page.locator("#lifeOsFilterInput")
     word, agent = page.locator(".lifeos-pill-word"), page.locator(".lifeos-pill-agent")

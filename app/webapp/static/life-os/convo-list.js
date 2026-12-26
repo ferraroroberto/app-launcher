@@ -14,29 +14,31 @@ import {
 } from './convo-sheet.js';
 import { convoId, convoName, convoSummary, convoWhen } from './convo-text.js';
 
-const LIVE_LABEL = {
-  running: 'Running',
-  waiting: 'Waiting for you',
-  unknown: 'Couldn’t check for a running session',
+// A state with no glyph is drawn by its CSS.
+const LIVE_MARK = {
+  running: { label: 'Running' },
+  waiting: { label: 'Waiting for you' },
+  unknown: { label: 'Couldn’t check for a running session', glyph: 'circle-help' },
 };
 
 // The row's live state. Anything the server did not say in its own words is
 // not known, and never reads as "no session".
 export function liveState(r) {
-  return r.live === 'none' || LIVE_LABEL[r.live] ? r.live : 'unknown';
+  return r.live === 'none' || LIVE_MARK[r.live] ? r.live : 'unknown';
 }
 
 // The status mark, or null when no session is attached.
 export function liveMark(r) {
   const state = liveState(r);
   if (state === 'none') return null;
+  const spec = LIVE_MARK[state];
   const mark = document.createElement('span');
   mark.className = 'lifeos-live';
   mark.dataset.live = state;
   mark.setAttribute('role', 'img');
-  mark.setAttribute('aria-label', LIVE_LABEL[state]);
-  mark.title = LIVE_LABEL[state];
-  if (state === 'unknown') mark.innerHTML = icon('circle-help');
+  mark.setAttribute('aria-label', spec.label);
+  mark.title = spec.label;
+  if (spec.glyph) mark.innerHTML = icon(spec.glyph);
   return mark;
 }
 

@@ -164,11 +164,11 @@
   .lifeos-pill-word,
   .lifeos-pill-agent,
   .lifeos-scope-in { display: none; }
-  .lifeos-controls > .launch-toolbar-slot { max-width: 42%; }
+  .lifeos-controls > .launch-toolbar-slot { max-width: 34%; }
   /* The chip gives way before the box does: a long skill name shortens so
      there is always somewhere to type. */
   .lifeos-search input { min-width: 1.75rem; }
-  .lifeos-search .lifeos-convo-scope { flex: 0 1 auto; min-width: 0; }
+  .lifeos-search .lifeos-convo-scope { flex: 0 1 auto; min-width: var(--hit-min); justify-content: flex-end; }
   .lifeos-convo-scope .chip { flex: 0 1 auto; min-width: 0; }
   #lifeOsConvoScopeName { min-width: 0; max-width: 5rem; }
   /* Typing inside one skill: the field's glyph and most of the chip's name

@@ -46,7 +46,7 @@ async def split_system_chats(
     groups: Dict[str, List[Dict[str, Any]]] = {}
     try:
         listed = await run_on(SESSION_HOST, session_client.list_sessions, cfg.session_host_port)
-        groups = await _group_by_conversation(cfg, listed)
+        groups = await conversation_groups(cfg, listed)
         sessions = listed
     except (session_client.SessionHostError, OSError, ValueError) as exc:
         logger.info("ℹ️ Life OS conversations read without live sessions: %s", exc)
@@ -58,7 +58,7 @@ async def split_system_chats(
     return split_system_rows(conversations, bots)
 
 
-async def _conversation_sessions(cfg: WebappConfig) -> Dict[str, List[Dict[str, Any]]]:
+async def conversation_sessions(cfg: WebappConfig) -> Dict[str, List[Dict[str, Any]]]:
     """Claude conversation ids a running launcher session is attached to, each to its sessions.
 
     Two independent signals, either of which makes a conversation live: the
@@ -70,13 +70,13 @@ async def _conversation_sessions(cfg: WebappConfig) -> Dict[str, List[Dict[str, 
     "nothing is running".
     """
     sessions = await run_on(SESSION_HOST, session_client.list_sessions, cfg.session_host_port)
-    return await _group_by_conversation(cfg, sessions)
+    return await conversation_groups(cfg, sessions)
 
 
-async def _group_by_conversation(
+async def conversation_groups(
     cfg: WebappConfig, sessions: List[Dict[str, Any]],
 ) -> Dict[str, List[Dict[str, Any]]]:
-    """:func:`_conversation_sessions` over a session list the caller already has.
+    """:func:`conversation_sessions` over a session list the caller already has.
 
     The grouping itself is ``src.life_os.delete.group_by_conversation`` (shared
     with the zombie cleanup job); it reads the hook-state file, so it
@@ -85,6 +85,6 @@ async def _group_by_conversation(
     return await run_on(LIFE_OS_FILES, group_by_conversation, cfg, sessions)
 
 
-async def _live_conversations(cfg: WebappConfig) -> Dict[str, Dict[str, Any]]:
-    """:func:`_conversation_sessions` with one session per conversation (the last seen)."""
-    return {sid: owners[-1] for sid, owners in (await _conversation_sessions(cfg)).items()}
+async def live_conversations(cfg: WebappConfig) -> Dict[str, Dict[str, Any]]:
+    """:func:`conversation_sessions` with one session per conversation (the last seen)."""
+    return {sid: owners[-1] for sid, owners in (await conversation_sessions(cfg)).items()}
