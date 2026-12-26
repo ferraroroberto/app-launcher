@@ -36,7 +36,7 @@ def _ssh_exe() -> str:
     return str(native) if native and native.is_file() else "ssh"
 
 
-def _result(result: str, detail: str) -> Dict[str, str]:
+def gate_result(result: str, detail: str) -> Dict[str, str]:
     return {"result": result, "detail": detail}
 
 
@@ -50,20 +50,20 @@ def probe_gate_host(destination: str) -> Dict[str, str]:
             stdin=subprocess.DEVNULL, timeout=RUN_TIMEOUT_S, creationflags=NO_WINDOW,
         )
     except subprocess.TimeoutExpired:
-        return _result("unknown", f"no answer within {RUN_TIMEOUT_S} seconds")
+        return gate_result("unknown", f"no answer within {RUN_TIMEOUT_S} seconds")
     except OSError as exc:
         logger.warning("⚠️ gate host test could not start ssh: %s", type(exc).__name__)
-        return _result("unknown", "ssh could not be started on this PC")
+        return gate_result("unknown", "ssh could not be started on this PC")
     if done.returncode == _SSH_FAILED:
         if "Permission denied" in done.stderr:
-            return _result("unreachable", "the host refused the SSH key")
+            return gate_result("unreachable", "the host refused the SSH key")
         if "Host key verification failed" in done.stderr:
-            return _result("unreachable", "the host key is not trusted on this PC yet")
-        return _result("unreachable", "no SSH connection")
+            return gate_result("unreachable", "the host key is not trusted on this PC yet")
+        return gate_result("unreachable", "no SSH connection")
     lines = done.stdout.split()
     if done.returncode != 0 or _DONE not in lines:
-        return _result("unknown", "the host answered, but the check did not finish")
+        return gate_result("unknown", "the host answered, but the check did not finish")
     missing = [line.partition("=")[2] for line in lines if line.startswith("MISSING=")]
     if missing:
-        return _result("reachable", "missing " + " and ".join(missing))
-    return _result("reachable", "git and python3 found")
+        return gate_result("reachable", "missing " + " and ".join(missing))
+    return gate_result("reachable", "git and python3 found")

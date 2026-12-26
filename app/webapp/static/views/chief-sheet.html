@@ -217,7 +217,7 @@
             <button data-track="chief.gate-host-add" id="gateHostAdd" type="button" class="button-tint" aria-describedby="gateHostsHelp">Add host</button>
           </div>
           <p id="gateHostError" class="field-error" role="alert" hidden></p>
-          <p id="gateHostsHelp" class="field-help">Machines this PC reaches over SSH with a key, never a password. The list stays on this PC. Test checks the SSH login, git and python3.</p>
+          <p id="gateHostsHelp" class="field-help">Machines this PC reaches over SSH with a key, never a password. The list stays on this PC. Gates use these hosts once routing is on. Test runs the gate runner's smoke test on the host; a first run can take a few minutes.</p>
           <div class="row">
             <span>How to install a gate host</span>
             <a data-track="chief.gate-guide" class="button-ghost" href="https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/testing/remote-gate-hosts.md" target="_blank" rel="noopener">Open</a>

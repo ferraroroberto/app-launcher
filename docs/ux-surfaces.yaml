@@ -2801,7 +2801,7 @@ surfaces:
       - "Queue triggers, each off by default: Label (with its label name), Red CI and Schedule (with its entries, one per line: daily or a weekday, a time, the issue, an optional brief)"
       - "Timings, one number each: Re-ring after, Re-offer mail after, Hold turn end once per and Stall watchdog"
       - "Admission, one number each: Heavy lanes max, CPU busy above and Free memory needed, then a read-only line on what counts as heavy"
-      - "Gates: Run gates on other machines (Off, When this PC is busy or Always), Max gates at once on this PC, the gate hosts (alias and SSH destination, each with a Test button whose answer is Reachable, Not reachable or Unknown, and a kebab), a form with Add host, and a link to the gate host install guide"
+      - "Gates: Run gates on other machines (Off, When this PC is busy or Always), Max gates at once on this PC, the gate hosts (alias and SSH destination, each with a Test button that runs the gate runner's smoke test and answers Passed, Failed or Unknown, or Reachable, Not reachable or Unknown when the runner is not on this PC, and a kebab; a mac host known only from this PC's Mac pre-merge setting is listed with no address and no kebab), a form with Add host, and a link to the gate host install guide"
       - a one-line explanation under every control
       - "How the chief works, read-only: the loop strip (Lane ends, Doorbell, Inbox, Verify, Stop and plan, Drain next)"
       - "Right now: the live values (worker cap, doorbell, fallback ring, auto-drain, compact and the four timings), each a button to its setting"

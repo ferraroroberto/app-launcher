@@ -4,14 +4,16 @@ fleet-config's gate helper reads all three from
 ``GET /api/board/chief/settings``; the app runs no gate itself. The defaults are
 the helper's own behaviour with nothing stored: every gate runs on this PC, two
 at once. A host's SSH destination lives only in the gitignored
-``config/webapp_config.json``.
+``config/webapp_config.json``, or in this PC's ``MAC_PREMERGE_HOST`` for the
+host ``mac``, whose address is never served.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 import re
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from src.webapp_settings.chief_timings import ChiefTiming
 
@@ -24,6 +26,9 @@ CHIEF_GATES: Dict[str, ChiefTiming] = {
     "gate_max_local": ChiefTiming(2, 1, 10, "gates"),
 }
 MAX_GATE_HOSTS = 8
+# The gate runner reads the same variable for its alias ``mac``.
+MAC_ALIAS = "mac"
+MAC_HOST_ENV = "MAC_PREMERGE_HOST"
 
 _ALIAS = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,31}")
 # ``user@host`` or an ssh config name. No leading "-", so ssh never reads it as an option.
@@ -66,6 +71,24 @@ def load_gate_hosts(raw: dict) -> List[Dict[str, str]]:
     return hosts
 
 
+def env_gate_hosts(hosts: List[Dict[str, str]]) -> List[Dict[str, str]]:
+    """The hosts this PC knows from its environment and no saved row names: alias and source only."""
+    destination = os.environ.get(MAC_HOST_ENV, "").strip()
+    if not _DESTINATION.fullmatch(destination) or any(h["alias"].lower() == MAC_ALIAS for h in hosts):
+        return []
+    return [{"alias": MAC_ALIAS, "source": MAC_HOST_ENV}]
+
+
+def gate_destination(alias: str, hosts: List[Dict[str, str]]) -> Optional[str]:
+    """Where a listed alias points: a saved row, else the environment's ``mac``; None for neither."""
+    for host in hosts:
+        if host["alias"] == alias:
+            return host["destination"]
+    if any(h["alias"] == alias for h in env_gate_hosts(hosts)):
+        return os.environ[MAC_HOST_ENV].strip()
+    return None
+
+
 def load_gate_mode(raw: dict) -> str:
     """``gate_remote_mode``; anything unrecognised is off, so no gate leaves this PC by accident."""
     value = raw.get("gate_remote_mode")
@@ -86,5 +109,6 @@ def chief_gates_payload(cfg: Any) -> Dict[str, Any]:
     return {
         "gate_remote_mode": cfg.gate_remote_mode,
         "gate_hosts": [dict(host) for host in cfg.gate_hosts],
+        "gate_env_hosts": env_gate_hosts(cfg.gate_hosts),
         "gate_max_local": cfg.gate_max_local,
     }
