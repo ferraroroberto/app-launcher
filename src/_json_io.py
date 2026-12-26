@@ -2,9 +2,11 @@
 
 The single place that owns the tempfile-then-``os.replace`` atomic-write
 dance, so a call site under ``src/`` never hand-rolls its own suffix and
-cleanup. It also owns the msvcrt-based file-lock-with-retry pattern that
-both ``src.jobs.run.queue`` and ``src.jobs.history.history`` need for their own
-read-modify-write critical sections.
+cleanup. Both the read and the swap wait out the moment another thread or
+process has the file (:func:`_while_held`). It also owns the msvcrt-based
+file-lock-with-retry pattern that both ``src.jobs.run.queue`` and
+``src.jobs.history.history`` need for their own read-modify-write critical
+sections.
 """
 
 from __future__ import annotations
@@ -12,9 +14,10 @@ from __future__ import annotations
 import json
 import logging
 import os
+import time
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Any, Iterator, Optional, TypeVar
+from typing import Any, Callable, Iterator, Optional, TypeVar
 
 from src import runtime_files
 
@@ -27,6 +30,25 @@ logger = logging.getLogger(__name__)
 
 _T = TypeVar("_T")
 
+# Windows refuses to replace a file any handle has open, and refuses a read that
+# lands on the swap. Either lasts milliseconds, so a quarter second in all covers
+# a loaded machine while a file that is refused for good still fails quickly.
+_HELD_WAITS_S = (0.005, 0.01, 0.02, 0.04, 0.08, 0.1)
+
+
+def _while_held(action: Callable[[], _T]) -> _T:
+    """``action()``, repeated while the file is refused; the last refusal is raised.
+
+    A lock in the owning module cannot do this: several stores are written by
+    one process and read by another.
+    """
+    for wait in _HELD_WAITS_S:
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(wait)
+    return action()
+
 
 def read_json_or(
     path: Path,
@@ -38,7 +60,8 @@ def read_json_or(
     """Read the JSON document at ``path``, or ``default`` when it can't be had.
 
     The tolerant reader for runtime state a restart must survive: a missing
-    file is the normal first-run case and returns ``default`` silently; an
+    file is the normal first-run case and returns ``default`` silently; a read
+    refused because a write is swapping the file is repeated briefly; an
     unreadable or corrupt file logs a warning naming ``label`` (never the
     exception text, which can carry a path) and returns ``default``. With
     ``expect`` (``dict`` or ``list``) a document of any other shape also
@@ -46,7 +69,7 @@ def read_json_or(
     not read it" does not use this.
     """
     try:
-        raw = json.loads(path.read_text(encoding="utf-8"))
+        raw = json.loads(_while_held(lambda: path.read_text(encoding="utf-8")))
     except FileNotFoundError:
         return default
     except (OSError, ValueError) as exc:
@@ -62,7 +85,8 @@ def atomic_write_json(target: Path, payload: Any, *, indent: int = 2) -> None:
 
     Serializes to a sibling ``<name><suffix>.tmp`` file, then ``os.replace``s
     it over ``target`` — the swap is all-or-nothing, so a crash mid-write or
-    a concurrent reader never observes a partially-written file. Caller is
+    a concurrent reader never observes a partially-written file. A swap refused
+    because a reader has ``target`` open is repeated briefly. Caller is
     responsible for ensuring ``target.parent`` exists.
 
     A write that fails *after* the temp file lands — the ``os.replace`` is
@@ -79,7 +103,7 @@ def atomic_write_json(target: Path, payload: Any, *, indent: int = 2) -> None:
     tmp = target.with_suffix(target.suffix + ".tmp")
     try:
         runtime_files.save_text(tmp, json.dumps(payload, indent=indent))
-        os.replace(tmp, target)
+        _while_held(lambda: os.replace(tmp, target))
     finally:
         try:
             tmp.unlink(missing_ok=True)

@@ -19,7 +19,7 @@ from pathlib import Path
 import pytest
 
 from src import _json_io
-from src._json_io import atomic_write_json
+from src._json_io import atomic_write_json, read_json_or
 
 _REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 
@@ -111,3 +111,54 @@ def test_a_locked_write_creates_its_folder_without_msvcrt(tmp_path, monkeypatch)
     write_run_json(run_dir, run_id="20260101T000010", status="queued")
 
     assert json.loads((run_dir / "run.json").read_text(encoding="utf-8"))["status"] == "queued"
+
+
+def _held_reads(monkeypatch, refusals: int) -> None:
+    """The next ``refusals`` reads fail as one that lands on a swap does."""
+    real, calls = Path.read_text, [0]
+
+    def read_text(self, *args, **kwargs):
+        calls[0] += 1
+        if calls[0] <= refusals:
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", read_text)
+
+
+def test_a_read_that_lands_on_a_swap_is_repeated(tmp_path, monkeypatch):
+    """Windows refuses the read for the moment of the swap; that is not "nothing saved"."""
+    target = tmp_path / "state.json"
+    atomic_write_json(target, {"mode": "on"})
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+    _held_reads(monkeypatch, 2)
+    assert read_json_or(target, {}, "state", expect=dict) == {"mode": "on"}
+
+
+def test_a_read_refused_for_good_gives_up_and_warns(tmp_path, monkeypatch, caplog):
+    target = tmp_path / "state.json"
+    atomic_write_json(target, {"mode": "on"})
+    slept: list[float] = []
+    monkeypatch.setattr("time.sleep", slept.append)
+    _held_reads(monkeypatch, 10_000)
+    assert read_json_or(target, {}, "state", expect=dict) == {}
+    assert "state unreadable: PermissionError" in caplog.text
+    assert 0 < sum(slept) < 0.5
+
+
+def test_a_missing_file_is_not_waited_for(tmp_path, monkeypatch):
+    slept: list[float] = []
+    monkeypatch.setattr("time.sleep", slept.append)
+    assert read_json_or(tmp_path / "none.json", {}, "state") == {}
+    assert slept == []
+
+
+def test_a_write_waits_out_a_reader_that_has_the_file_open(tmp_path, monkeypatch):
+    """Windows refuses to replace an open file; the reader closes it a moment later."""
+    target = tmp_path / "state.json"
+    atomic_write_json(target, {"mode": "off"})
+    with target.open("rb") as reader:
+        monkeypatch.setattr("time.sleep", lambda _s: reader.close())
+        atomic_write_json(target, {"mode": "on"})
+    assert json.loads(target.read_text(encoding="utf-8")) == {"mode": "on"}
+    assert _tmp_siblings(tmp_path) == []

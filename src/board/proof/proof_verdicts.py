@@ -91,7 +91,10 @@ def read_all(path: Optional[Path] = None) -> Dict[str, Any]:
         cached = _cache.get(str(target))
         if cached is not None and cached[0] == sig:
             return cached[1]
-    rows = read_json_or(target, {}, "proof verdicts", expect=dict)
+    rows = read_json_or(target, None, "proof verdicts", expect=dict)
+    if rows is None:
+        # Not cached: the file's signature is unchanged once it reads again.
+        return {}
     with _lock:
         _cache[str(target)] = (sig, rows)
     return rows
