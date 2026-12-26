@@ -607,6 +607,10 @@ export function renderRunningApps() {
   });
   host.replaceChildren(rows);
   runningMenu.endRender();
+  // Only a list that was read can be empty. CSS shows the line on the wide
+  // layout alone: below it the Other ports row already fills the card.
+  setAsyncState(els.runningAppsState, state.runningApps.length ? 'ready' : 'empty',
+    { glyph: 'play', message: 'No apps running. Launch one from the Apps list.' });
 }
 
 async function stopAppInstance(r) {
@@ -655,7 +659,6 @@ export async function fetchRunningApps() {
     return;
   }
   runningReadAt = Date.now();
-  setAsyncState(els.runningAppsState, 'ready');
   renderRunningApps();
 }
 
