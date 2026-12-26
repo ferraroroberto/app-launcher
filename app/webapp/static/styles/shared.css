@@ -501,7 +501,11 @@ textarea.input-native { height: auto; }
   white-space: nowrap;
 }
 .srow-meta-text:empty { display: none; }
-/* With a model: the folder ellipsizes and the rest stays whole. pre keeps the
+/* Folder, then the rest: the folder gives way first, and the rest shrinks only
+   once the folder has left the line (any earlier, a sub-pixel share of the
+   shrink would ellipsize the status beside a folder that could still give).
+   A flex line's own
+   ellipsis never reaches its items, so each box carries one. pre keeps the
    " · " spaces a flex item would otherwise collapse. */
 .srow-meta-text--split { display: flex; }
 .srow-meta-head {
@@ -510,7 +514,17 @@ textarea.input-native { height: auto; }
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.srow-meta-rest { flex: none; white-space: pre; }
+/* A name this short is never cut, and takes no padding up to the minimum. */
+.srow-meta-head--short { flex: none; min-width: 0; }
+.srow-meta-head[hidden] { display: none; }
+.srow-meta-head[hidden] + .srow-meta-rest { flex-shrink: 1; }
+.srow-meta-rest {
+  flex: none;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: pre;
+}
 /* ---------- running sessions (tap to open the terminal) ---------- */
 /* The row is one vendored action-row main button (the avatar and text column)
    plus a kebab in its own rail, centred against the row's full height. The

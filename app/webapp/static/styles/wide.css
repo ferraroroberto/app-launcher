@@ -203,10 +203,8 @@
   .other-ports-card { display: block; }
   /* Inline, the sheet's drill row gives way to the card below. */
   .running-apps-card .other-ports-row { display: none; }
-  /* With the row gone, an idle card is its header alone: no empty body
-     strip and no divider over it. A loading, failed or stale line shows. */
-  .running-apps-card:has(#runningAppsState[hidden]):has(#runningAppsList:empty) > .collapse-body { display: none; }
-  .running-apps-card:has(#runningAppsState[hidden]):has(#runningAppsList:empty) > .collapse-summary { border-bottom: 0; }
+  /* With the row gone, the empty line is all an idle card holds. */
+  .running-apps-card .collapse-body > #runningAppsState[data-state="empty"] { display: flex; }
   /* Copy URL and Stop beside the kebab, each the 44px plain verb; the
      group's box matches theirs so its gap is 0 and the targets touch. */
   .running-app-actions { display: flex; --icon-btn-box: var(--row-sm); }

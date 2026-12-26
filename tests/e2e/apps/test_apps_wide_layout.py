@@ -166,7 +166,7 @@ def test_wide_apps_is_two_columns_list_then_pane(
     assert stops[0].endswith("/api/apps/beta-web/instances/4242/stop"), stops
 
 
-def test_wide_idle_running_card_is_its_header_alone(
+def test_wide_idle_running_card_says_nothing_is_running(
     authed_page: Page, base_url: str, browser_name: str
 ) -> None:
     if browser_name != "chromium":
@@ -176,11 +176,12 @@ def test_wide_idle_running_card_is_its_header_alone(
     _mock(page, running={"running": []})
     page.goto(f"{base_url}/", wait_until="domcontentloaded")
     page.locator("#tabApps").click()
-    # Other ports is the inline card below, so nothing is left in the body (#3395).
-    expect(page.locator("#otherPortsCard")).to_be_visible()
-    expect(page.locator("#runningAppsState")).to_be_hidden()
-    expect(page.locator(".running-apps-card .collapse-title")).to_be_visible()
-    expect(page.locator(".running-apps-card > .collapse-body")).to_be_hidden()
+    # Other ports is the inline card below, so the card says it is empty.
+    state = page.locator("#runningAppsState")
+    expect(state).to_have_attribute("data-state", "empty")
+    expect(state.locator(".empty-state-message")).to_have_text(
+        "No apps running. Launch one from the Apps list.")
+    expect(state).to_be_visible()
 
 
 def test_probe_runs_only_on_a_visible_apps_tab(authed_page: Page, base_url: str) -> None:

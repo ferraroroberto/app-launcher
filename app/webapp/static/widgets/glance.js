@@ -135,16 +135,17 @@ export function sessionStatusParts(status, ageSeconds, opts) {
 }
 
 // Hide each part whose `over()` says the line is too tight, in order, so a
-// phone keeps what matters whole instead of cutting "up 1d 4h" to "up 1".
-// Re-measured on every width change (rotation, the keyboard). A hidden part
-// leaves the line's own width alone, so hiding it cannot re-trigger the
-// observer. Without ResizeObserver every part simply stays.
-function fitMetaParts(metaText, steps) {
+// phone keeps what matters whole instead of cutting a word or a figure.
+// Re-measured on every width change (rotation, the keyboard). The observed
+// line is the whole meta line: hiding a part leaves its width alone, so a step
+// cannot re-trigger the observer. Without ResizeObserver every part simply
+// stays.
+function fitMetaParts(line, steps) {
   if (typeof ResizeObserver !== 'function') return;
   new ResizeObserver(function () {
     steps.forEach(function (st) { st.part.hidden = false; });
     steps.forEach(function (st) { if (st.over()) st.part.hidden = true; });
-  }).observe(metaText);
+  }).observe(line);
 }
 
 function metaOverflows(metaText) {
@@ -159,7 +160,9 @@ function metaOverflows(metaText) {
 // opts: agentId, agentLabel, badge, title, meta (text), chips (elements),
 //       iconClass / titleClass / metaClass (the caller's own hooks),
 //       metaHead (optional leading text, the folder) and metaModel (optional,
-//       shown right after it and dropped second when the line is too narrow),
+//       shown right after it). On a line too narrow for the words, in order:
+//       the folder ellipsizes, the model goes, the last of two or more figures
+//       goes, the folder goes, and only then `meta` ends in an ellipsis,
 //       metaTail (optional figures that end the meta line: a string or an
 //       array, e.g. ["9m", "up 1d 4h"]), each in the vendored
 //       `.action-row-meta-tail`, so the line's ellipsis never cuts one.
@@ -195,36 +198,55 @@ export function sessionRowBody(opts) {
     meta.classList.add('action-row-meta');
     metaText.classList.add('action-row-meta-text');
   }
-  if (opts.metaHead && opts.metaModel) {
-    // Folder, model, status: a phone cuts the folder first (it ellipsizes, the
-    // rest stays whole), then drops the model, so a long folder never costs
-    // the status.
+  let fit = null;
+  if (opts.metaHead && (opts.metaModel || opts.meta)) {
+    // Folder, model, status, each its own box so the status is the last to
+    // give way.
     metaText.classList.add('srow-meta-text--split');
     const head = document.createElement('span');
-    head.className = 'srow-meta-head';
+    // The stylesheet's minimum folder width, in characters.
+    head.className = 'srow-meta-head' + (opts.metaHead.length <= 7 ? ' srow-meta-head--short' : '');
     head.textContent = opts.metaHead;
     const rest = document.createElement('span');
     rest.className = 'srow-meta-rest';
     const model = document.createElement('span');
     model.className = 'srow-meta-model';
-    model.textContent = ' · ' + opts.metaModel;
+    model.textContent = opts.metaModel ? ' · ' + opts.metaModel : '';
     rest.appendChild(model);
-    rest.appendChild(document.createTextNode(opts.meta ? ' · ' + opts.meta : ''));
+    // The separator is its own box so it can leave with the folder.
+    const sep = document.createElement('span');
+    sep.textContent = opts.meta ? ' · ' : '';
+    rest.appendChild(sep);
+    rest.appendChild(document.createTextNode(opts.meta || ''));
     metaText.appendChild(head);
     metaText.appendChild(rest);
-    fitMetaParts(metaText, [{ part: model, over: function () { return metaOverflows(metaText); } }]);
+    fit = { head: head, rest: rest, model: model, sep: sep };
   } else {
     metaText.textContent = [opts.metaHead, opts.meta].filter(Boolean).join(' · ');
   }
   meta.appendChild(metaText);
-  tails.forEach(function (t) {
+  const tailEls = tails.map(function (t) {
     const el = document.createElement('span');
     el.className = 'action-row-meta-tail';
     el.textContent = t;
     meta.appendChild(el);
+    return el;
   });
   (opts.chips || []).forEach(function (c) { meta.appendChild(c); });
   text.appendChild(meta);
+
+  if (fit) {
+    const over = function () { return metaOverflows(metaText) || metaOverflows(fit.rest); };
+    const steps = [{ part: fit.model, over: over }];
+    // Only a status word is worth a figure or the folder.
+    if (opts.meta) {
+      if (tailEls.length > 1) steps.push({ part: tailEls[tailEls.length - 1], over: over });
+      steps.push({ part: fit.head, over: over });
+      // Runs after the folder step: no separator without a folder before it.
+      steps.push({ part: fit.sep, over: function () { return fit.head.hidden; } });
+    }
+    fitMetaParts(meta, steps);
+  }
 
   return [lead, text];
 }

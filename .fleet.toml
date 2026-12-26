@@ -1325,13 +1325,13 @@ click = ".lifeos-menu-anchor"
 [[design.review.extra_steps]]
 tab = "lifeos"
 id = "conversations"
-clicks = [".lifeos-menu-anchor", ".lifeos-convo-btn"]
+clicks = [".lifeos-menu-anchor", "[data-item=lifeos-convo-btn]"]
 synthetic = true
 
 [[design.review.extra_steps]]
 tab = "lifeos"
 id = "conversation-sheet"
-clicks = [".lifeos-menu-anchor", ".lifeos-convo-btn", ".lifeos-convo-chevron"]
+clicks = [".lifeos-menu-anchor", "[data-item=lifeos-convo-btn]", ".lifeos-convo-chevron"]
 synthetic = true
 
 [[design.review.extra_steps]]

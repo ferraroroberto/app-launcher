@@ -463,7 +463,7 @@ surfaces:
     reach:
       - the second card of the Code tab
     holds:
-      - one row per running session with the agent's avatar and an alive badge, the title and a line of folder, model, status, age and uptime
+      - one row per running session with the agent's avatar and an alive badge, the title and a line of folder, model, status, age and uptime, where a crowded line drops the model, the uptime and the folder before it cuts the status
       - the chief's row, wearing a crown, with Start while it is stopped
       - a Telegram summary row that counts the hidden channel sessions
     does:
@@ -2090,7 +2090,7 @@ surfaces:
       - a row opens the app at the address the page is on, else the PC's private address
     states:
       - loading and failed lines
-      - "empty: the header and the Other ports row only"
+      - "empty: on the phone the header and the Other ports row only; on the wide layout a line saying no apps are running"
       - a row is greyed out with the reason when no address for this PC is known
       - on another device, a row for an app listening on this PC alone says this PC only, greyed out with no Copy URL
     desktop: Open, Copy URL and Stop are visible buttons on each row

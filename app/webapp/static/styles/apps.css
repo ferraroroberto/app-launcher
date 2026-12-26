@@ -50,6 +50,7 @@
 .card.action-list > .collapse-body > .drill-row { margin-inline: 0; }
 /* With no row above it there is no hairline to draw. */
 .running-apps-card #runningAppsList:empty + .drill-row { border-top: 0; }
+.running-apps-card #runningAppsState[data-state="empty"] { display: none; }
 /* Footnotes under a card's rows (iOS inset-group footers, .group-footer). */
 .listeners-footer { margin: 12px 0; }
 
