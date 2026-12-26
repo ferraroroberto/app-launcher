@@ -12,6 +12,7 @@ from playwright.sync_api import Page, expect
 from tests.e2e.fixtures.ui import life_launch_switch
 from tests.e2e.fixtures.waits import flush_requests, wait_until
 from tests.e2e.life_os._support import (
+    _below_the_split,
     _FAKE_CONVERSATIONS,
     _RESUMABLE_SID,
     _close_sheet,
@@ -226,6 +227,7 @@ def test_life_os_rename_refusal_says_why_and_resume_posts_the_session_id(
     Detached switch like every other Life OS launch, and keeping the
     conversation's own model (#1503) whatever the toolbar's model says. The
     sheet closes as the launch lands."""
+    _below_the_split(authed_page)
     _mock_skills(authed_page)
     _mock_conversations(authed_page)
     authed_page.route(

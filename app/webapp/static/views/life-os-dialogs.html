@@ -23,6 +23,15 @@
         <p id="lifeOsConvoSheetLive" class="lifeos-sheet-line lifeos-sheet-live" hidden></p>
         <p id="lifeOsConvoSheetSummary" class="lifeos-sheet-line lifeos-sheet-summary" hidden></p>
         <p id="lifeOsConvoSheetNote" class="lifeos-sheet-line" hidden></p>
+        <!-- The transcript, in the wide layout's pane only (convo-pane.js):
+             below it the reader sheet shows it. -->
+        <div class="latest-frame lifeos-pane-transcript" data-surface="lifeos.split.selected">
+          <div id="lifeOsPaneBody" class="transcript-body">
+            <ol id="lifeOsPaneList" class="transcript-list tr-hide-groups" aria-label="Conversation transcript"></ol>
+            <div id="lifeOsPaneState" class="empty lifeos-transcript-state" role="status" aria-live="polite" hidden></div>
+          </div>
+          <button data-track="life-os-convo.latest" id="lifeOsPaneLatest" type="button" class="latest-pill" title="Jump to the end of the conversation" aria-label="Jump to the end of the conversation" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-down"></use></svg> Latest</button>
+        </div>
         <div class="detail-actions">
           <div id="lifeOsConvoToast" class="sheet-toast" role="status" aria-live="polite" hidden></div>
           <button data-track="life-os-convo.resume" type="button" id="lifeOsConvoSheetResume" class="button-primary detail-save-btn">Resume</button>
@@ -114,7 +123,7 @@
         <div class="latest-frame">
           <div id="lifeOsViewerBody" class="transcript-body">
             <ol id="lifeOsViewerList" class="transcript-list tr-hide-groups" aria-label="Conversation transcript"></ol>
-            <div id="lifeOsViewerState" class="empty" role="status" aria-live="polite" hidden></div>
+            <div id="lifeOsViewerState" class="empty lifeos-transcript-state" role="status" aria-live="polite" hidden></div>
           </div>
           <button data-track="life-os-convo-viewer.latest" id="lifeOsViewerLatest" type="button" class="latest-pill" title="Jump to the end of the conversation" aria-label="Jump to the end of the conversation" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-arrow-down"></use></svg> Latest</button>
         </div>

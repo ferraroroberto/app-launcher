@@ -12,6 +12,7 @@ from tests.e2e._geometry import assert_min_target, assert_no_overlap
 from tests.e2e.fixtures.ui import life_launch_switch, open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.life_os._support import (
+    _below_the_split,
     _FAKE_CONVERSATIONS,
     _SEARCH_URL,
     _convo_rows,
@@ -36,6 +37,7 @@ def test_life_os_field_searches_conversations_across_every_skill(
     from two characters after the debounce, adds a Conversations group with
     ranked hits from every skill, each naming its skill (#1528) — the case
     the per-skill index cannot answer. One letter searches nothing."""
+    _below_the_split(authed_page)
     _mock_skills(authed_page)
     seen: list = []
     _mock_search(authed_page, [

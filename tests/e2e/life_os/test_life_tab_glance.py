@@ -39,6 +39,7 @@ from tests.e2e.fixtures.waits import (
     stable_eval,
     wait_until,
 )
+from tests.e2e.life_os._support import _below_the_split
 
 pytestmark = pytest.mark.smoke
 
@@ -400,6 +401,7 @@ def test_every_skill_shows_and_the_filter_narrows_and_persists(life) -> None:
     _assert_every_life_sheet_backs_out_the_same_way(page)
     assert page.evaluate(_ROWS) == _GOLDEN
 
+    _below_the_split(page)
     flt = page.locator("#lifeOsFilterInput")
     expect(flt).to_have_attribute("placeholder", "Skills and conversations")
     flt.fill("READ")

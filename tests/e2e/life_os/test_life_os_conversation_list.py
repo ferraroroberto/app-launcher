@@ -13,6 +13,7 @@ from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import life_launch_switch, open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.life_os._support import (
+    _below_the_split,
     _FAKE_CONVERSATIONS,
     _close_sheet,
     _convo_rows,
@@ -141,6 +142,7 @@ def test_a_pin_groups_its_row_and_a_running_one_resumes_into_its_session(
 ) -> None:
     """Pin from the row's kebab: no refetch, a Pinned group over a rest that names
     its sort, there again after a reload and in a search; Unpin undoes it."""
+    _below_the_split(authed_page)
     page = authed_page
     rows = _rows()
     seen = _serve(page, rows)
@@ -243,7 +245,7 @@ _CONTROLS = """bar => {
 def _the_controls_are_one_line(page: Page) -> None:
     """One line at every width with both pills alike; a phone shortens the words
     and never squeezes the box away, even with a scope chip and typed text."""
-    page.set_viewport_size({"width": 1280, "height": 844})
+    page.set_viewport_size({"width": 1920, "height": 844})
     bar = page.locator(".lifeos-controls")
     field = page.locator("#lifeOsFilterInput")
     word, agent = page.locator(".lifeos-pill-word"), page.locator(".lifeos-pill-agent")
@@ -252,7 +254,7 @@ def _the_controls_are_one_line(page: Page) -> None:
     expect(word).to_be_visible()
     expect(agent).to_be_visible()
 
-    for width, typed in ((1280, ""), (390, ""), (360, ""), (360, "bean")):
+    for width, typed in ((1920, ""), (1440, ""), (1100, "bean"), (390, ""), (360, ""), (360, "bean")):
         page.set_viewport_size({"width": width, "height": 844})
         field.fill(typed)
         m = stable_eval(bar, _CONTROLS)

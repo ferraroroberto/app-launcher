@@ -2390,6 +2390,32 @@ surfaces:
       - to: lifeos.start-picker
         via: Start new conversation with no skill in scope
 
+  - id: lifeos.split.empty
+    area: lifeos
+    title: Conversation pane, empty
+    root: data-surface
+    reach:
+      - a wide window on the Life tab with no conversation open
+    holds:
+      - No conversation selected, and how to list and pick one
+    desktop: only on a wide window
+
+  - id: lifeos.split.selected
+    area: lifeos
+    title: Conversation pane
+    root: data-surface
+    reach:
+      - tap a conversation row, or follow a link to a conversation, on a wide window
+    holds:
+      - beside the list, the conversation sheet's title, kebab, lines and Resume, with the transcript between
+      - a Latest button that jumps to the end of the transcript
+    does:
+      - the selected row is tinted in the list, and another row takes the pane
+      - the close button, Escape or leaving the tab empties the pane
+    states:
+      - a state line for loading, a missing file and a reader that is unavailable
+    desktop: only on a wide window
+
   - id: lifeos.convo-menu
     area: lifeos
     title: Conversation row menu
@@ -2399,7 +2425,7 @@ surfaces:
     holds:
       - Resume, with its reason as the header when it can't run
       - Pin to top or Unpin
-      - Read the conversation and Open raw
+      - Read the conversation (not on a wide window, whose pane shows it) and Open raw
       - Continue in Codex or Claude, when the model pill names the other agent
       - Rename and Copy link
       - Delete

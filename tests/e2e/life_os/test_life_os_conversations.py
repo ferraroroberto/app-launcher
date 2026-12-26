@@ -15,6 +15,7 @@ from tests.e2e.fixtures.ui import open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.jobs.test_jobs_log_copy import _CLIPBOARD_MOCK
 from tests.e2e.life_os._support import (
+    _below_the_split,
     _FAKE_CONVERSATIONS,
     _close_sheet,
     _convo_rows,
@@ -357,6 +358,7 @@ def test_life_os_convo_link_opens_the_sheet_and_the_reader(
     that ran ahead of it took 1–7 s on an idle box and timed the link out
     under load, so it is held pending here for the whole test — the reader
     has to open with it still in flight."""
+    _below_the_split(authed_page)
     _mock_skills(authed_page)
     _mock_conversations(authed_page)
     _mock_transcript(authed_page)
@@ -398,6 +400,7 @@ def test_life_os_sheet_delete_confirms_then_returns_to_the_refreshed_list(
     keeps the sheet and says why, and confirming sends one DELETE for that
     capture, closes the sheet and the reader and lands back on the refreshed
     list without the row, with a toast."""
+    _below_the_split(authed_page)
     _mock_skills(authed_page)
     _mock_transcript(authed_page)
     remaining = list(_FAKE_CONVERSATIONS["conversations"])

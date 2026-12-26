@@ -12,6 +12,7 @@ import {
   renameConversationTitle, resumeBlocked, resumeConversation, toggleConvoPin,
 } from './convo-sheet.js';
 import { convoId } from './convo-text.js';
+import { isWideLayout } from '../shell/layout.js';
 
 const rowMenu = createRowMenu({
   className: 'project-menu lifeos-menu', placement: ACTION_ROW_MENU,
@@ -64,6 +65,8 @@ function menuItems(r, inSheet) {
     !!r.path && {
       dataset: { item: 'lifeos-convo-read', track: 'life-os-convo.read' },
       glyph: 'book-open', label: 'Read the conversation',
+      // Beside the list, the pane shows the transcript as soon as a row opens.
+      hidden: isWideLayout,
       onTap: function () { openConvoViewer(r, openCapture); },
     },
     !!r.path && {

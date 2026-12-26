@@ -9,6 +9,7 @@ import pytest
 from playwright.sync_api import Locator, Page, expect
 
 from tests.e2e.life_os._support import (
+    _below_the_split,
     _FAKE_TRANSCRIPT,
     _close_sheet,
     _convo_rows,
@@ -62,6 +63,7 @@ def test_the_reader_renders_a_capture_jumps_to_its_end_and_falls_back_to_raw(
 ) -> None:
     """Three captures read on one load of journal-daily's list: the reader
     is fetched afresh on every open, so the stub's answer changes per leg."""
+    _below_the_split(authed_page)
     _mock_skills(authed_page)
     _mock_conversations(authed_page)
     answer = {"body": _QUESTION_TRANSCRIPT}

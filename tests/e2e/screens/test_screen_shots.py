@@ -329,6 +329,12 @@ def _tier_hit(day: str, slug: str, topic: str, match_tier: str) -> dict:
             "date": f"2026-01-{day}", "slug": slug, "topic": topic, "summary": "", "match_tier": match_tier}
 
 
+#: The open conversation's turns, which the wide window's pane shows inline.
+_LIFE_TRANSCRIPT = {"available": True, "agent": "claude", "truncated": False, "entries": [
+    {"kind": "user", "text": "where do the bean canes go?", "offset": 0, "timestamp": None, "truncated": False},
+    {"kind": "assistant", "text": "Two rows along the south fence, canes over netting.", "offset": 80,
+     "timestamp": None, "truncated": False}]}
+
 #: One skill's list with every status mark, a pinned row and a row that can't resume.
 _LIFE_LIST = [
     {**_LIFE_HIT, "file": f"2026-01-{day}-0900-{slug}.md", "date": f"2026-01-{day}", "slug": slug,
@@ -394,6 +400,7 @@ def test_life_search_shots(browser: Browser, base_url: str) -> None:
             page.route(re.compile(r".*/api/life-os/archived(\?.*)?$"), _life_archived_route)
             page.route(re.compile(r".*/conversations/model(\?.*)?$"),
                        _json_route({"agent": "claude", "model": "claude-sonnet-5-6"}))
+            page.route(re.compile(r".*/api/life-os/file/transcript.*"), _json_route(_LIFE_TRANSCRIPT))
             _goto(page, base_url)
             page.locator("#tabLifeOS").click()
             page.locator("#lifeOsFilterInput").fill("seed")
@@ -413,6 +420,8 @@ def _shoot_life_conversations(page: Page, variant) -> None:
     expect(rows).to_have_count(4)
     rows.nth(1).locator(".action-row-main").click()
     expect(page.locator("#lifeOsConvoSheetMeta")).to_contain_text("Claude Sonnet")
+    if page.locator("#lifeOsPaneList").is_visible():
+        expect(page.locator("#lifeOsPaneList .tr-turn")).to_have_count(2)
     shot(page, SHOTS_DIR / f"life-convo-sheet-{variant.slug}.png")
     page.locator("#lifeOsConvoSheetMenu").click()
     shot(page, SHOTS_DIR / f"life-convo-sheet-menu-{variant.slug}.png")

@@ -215,6 +215,14 @@ def _open_life(page: Page, base_url: str) -> None:
     expect(page.locator("#lifeOsList li.lifeos-item")).to_have_count(2, timeout=5_000)
 
 
+def _below_the_split(page: Page) -> None:
+    """A window under the wide layout's 1100px, where a conversation opens in
+    the modal sheet with the reader over it. At the desktop projection's own
+    width it docks beside the list instead (test_life_os_split.py)."""
+    if page.viewport_size["width"] >= 1100:
+        page.set_viewport_size({"width": 1000, "height": 800})
+
+
 def _open_conversations(page: Page, base_url: str) -> None:
     """Open the Life OS tab and journal-daily's ⋮ Conversations."""
     _open_life(page, base_url)

@@ -54,6 +54,11 @@ function paintSelected(li) {
   else main.removeAttribute('aria-current');
 }
 
+export function clearConvoSelection() {
+  selectedId = '';
+  els.lifeOsConvoList.querySelectorAll('.lifeos-convo-row').forEach(paintSelected);
+}
+
 export function selectConvo(r) {
   selectedId = convoId(r);
   els.lifeOsConvoList.querySelectorAll('.lifeos-convo-row').forEach(paintSelected);

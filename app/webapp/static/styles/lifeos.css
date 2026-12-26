@@ -158,8 +158,10 @@
   white-space: nowrap;
 }
 /* A phone has room for one word: the sort pill is its glyph, the model pill
-   drops the agent, and the chip its "in". */
-@media (max-width: 520px) {
+   drops the agent, and the chip its "in". So does the wide layout's list pane
+   below 1600px, which is that narrow while the window is not; the query is
+   spelled again in life-os-convos.js. */
+@media (max-width: 520px), (min-width: 1100px) and (max-width: 1599px) and (pointer: fine) {
   .lifeos-pill-glyph { display: block; }
   .lifeos-pill-word,
   .lifeos-pill-agent,
@@ -287,6 +289,10 @@
 #lifeOsDocLinks { flex: none; }
 /* The scroller clips at its own edge: room for a bubble's 1px border. */
 .lifeos-reader-sheet .transcript-body { padding-inline: 2px; }
+
+/* The sheet's own transcript shows only in the wide layout's pane
+   (wide.css); below it the reader sheet shows it. */
+.lifeos-pane-transcript { display: none; }
 
 /* Browse's file list. */
 .lifeos-file-list {
@@ -510,14 +516,14 @@
 /* ---------- conversation viewer ---------- */
 /* One capture, read-only, in the Chat pane's own cards, scrolling inside
    the reader sheet. */
-#lifeOsViewerState {
+.lifeos-transcript-state {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 8px;
   align-self: start;
 }
-#lifeOsViewerState .icon { font-size: var(--icon-feature); }
+.lifeos-transcript-state .icon { font-size: var(--icon-feature); }
 /* Adjacent-cluster rule doesn't apply (it stands alone), but it is still a
    pointer target: real 44px geometry. */
 .lifeos-viewer-raw {
