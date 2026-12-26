@@ -2718,7 +2718,7 @@ surfaces:
       - Settings › Notifications
     holds:
       - "a This device switch that subscribes this device to Board notifications"
-      - "once subscribed, a switch each for Chief questions, Your session needs you, Nightly or Job failed and Tunnel switched on (on by default) and Lane merged (off by default)"
+      - "once subscribed, a switch each for Chief questions, Your session needs you, Job or pipeline failed and Tunnel switched on (on by default) and Lane merged (off by default)"
       - "a Quiet hours switch named with its window, on by default from 23:00 to 06:30"
       - "while quiet hours are on, an Urgent switch (off by default) for Chief questions, Session needs you, Job or pipeline failed and Lane merged, that lets that kind be delivered at once during the window"
       - a status line and a footnote

@@ -19,9 +19,8 @@ _PANE = "app/webapp/static/views/settings-pane.html"
 _REPO = Path(__file__).resolve().parents[3]
 _LITE = _REPO.parent / "app-launcher-lite"
 
-# Declared differences. Lite has no tunnels, and only this app pushes a red nightly.
+# The declared difference: Lite has no tunnels.
 _MAIN_ONLY_KINDS = {"tunnel_on"}
-_OWN_WORDING = {("kind", "job_failed")}
 
 
 def _rows(html: str) -> list[tuple[str, str, str, str, str]]:
@@ -35,8 +34,6 @@ def _rows(html: str) -> list[tuple[str, str, str, str, str]]:
         label = re.search(r'class="settings-row-label"[^>]*>([^<]+)<', body).group(1)
         track = re.search(r'data-track="([^"]+)"', body).group(1)
         aria = re.search(r'aria-label="([^"]+)"', body)
-        if (role, key) in _OWN_WORDING:
-            label, aria = "", None
         rows.append((role, key, label, track, aria.group(1) if aria else ""))
     return rows
 

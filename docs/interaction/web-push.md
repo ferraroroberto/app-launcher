@@ -10,10 +10,10 @@ Settings › Notifications › **This device**. The browser asks for permission,
 |---|---|---|---|
 | Chief questions | on | the chief's plan gains a question nobody has answered | the Chief's plan card |
 | Your session needs you | on | a session card lands in Your turn (stalled, awaiting a decision, awaiting input) | that session's card |
-| Nightly or Job failed | on | a Job run fails or is not confirmed, or a nightly CI run turns red | the PRs and Jobs lane |
+| Job or pipeline failed | on | a Job run fails or is not confirmed, or a nightly CI run turns red | the PRs and Jobs lane |
 | Lane merged | off | a chief queue row turns `merged` | the Chief's plan card |
 
-**Quiet hours** (on, 23:00 to 06:30 on the PC's clock) hold every push for this device and deliver it when the window ends. A kind listed in the device's `urgent` set rings through at once. Under the Quiet hours switch, while it is on, Chief questions, Your session needs you, Nightly or Job failed and Lane merged each have an **Urgent** switch (off by default) that adds the kind to that set or removes it; it is saved for this device alone and read back when Settings opens. Tunnel switched on has no Urgent switch, so it is held like any other push.
+**Quiet hours** (on, 23:00 to 06:30 on the PC's clock) hold every push for this device and deliver it when the window ends. A kind listed in the device's `urgent` set rings through at once. Under the Quiet hours switch, while it is on, Chief questions, Your session needs you, Job or pipeline failed and Lane merged each have an **Urgent** switch (off by default) that adds the kind to that set or removes it; it is saved for this device alone and read back when Settings opens. Tunnel switched on has no Urgent switch, so it is held like any other push.
 
 The Lite app has the same notification rows. `tests/unit/repo/test_notification_parity.py` compares both apps' Settings markup and fails on any difference it does not declare.
 
