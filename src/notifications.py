@@ -388,7 +388,7 @@ def _alert_owner(
 
 
 def _push_to_devices(job: Any, run_dir: Path, wording: "_FailureWording") -> None:
-    """The Board app's web push: one per run, to each device with Nightly or Job
+    """The Board app's web push: one per run, to each device with Job or pipeline
     failed on, sent only by the canonical instance (:func:`src.web_push.notify`)."""
     web_push.notify(
         web_push.KIND_FAILED, f"job:{job.id}:{run_dir.name}",
