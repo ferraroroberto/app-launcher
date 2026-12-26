@@ -140,6 +140,10 @@ def test_a_failed_restart_logs_the_error_a_systemerror_wraps(tmp_path, monkeypat
     assert "in _boom" in text and "The above exception was the direct cause" in text
 
 
+def test_the_suite_never_writes_the_checkouts_watchdog_log():
+    assert tray.PROJECT_ROOT not in tray.WATCHDOG_LOG.parents
+
+
 def test_a_long_traceback_keeps_both_ends():
     def _deep(n: int) -> None:
         if n:
