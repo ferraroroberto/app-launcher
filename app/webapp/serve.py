@@ -80,6 +80,7 @@ def load_attr(target: str) -> Any:
     module_name, sep, attr = target.partition(":")
     if not sep or not module_name or not attr:
         raise ValueError(f"❌ {target!r} is not of the form 'package.module:attribute'")
+    # security-exempt: the operator's own --app or --loop argument names the module
     obj: Any = importlib.import_module(module_name)
     for part in attr.split("."):
         obj = getattr(obj, part)
@@ -211,6 +212,10 @@ def send_goaway_before_idle_close() -> None:
     is resent on a new connection. The late bytes still reach a TLS layer that
     has said close_notify, which asyncio raises while closing: expected here, so
     logged at info rather than as an unhandled error.
+
+    A peer that never answers close_notify (a suspended phone, a dropped link)
+    makes the same close raise "SSL shutdown timed out" on either protocol.
+    The connection is gone by then, so it is one debug line, not a traceback.
     """
     from hypercorn.asyncio.tcp_server import TCPServer
     from hypercorn.protocol.h2 import H2Protocol
@@ -242,6 +247,10 @@ def send_goaway_before_idle_close() -> None:
             if not late or not isinstance(self.protocol.protocol, H2Protocol):
                 raise
             logger.info("ℹ️ dropped h2 data that arrived after the connection's TLS close")
+        except TimeoutError as exc:
+            if str(exc) != "SSL shutdown timed out":
+                raise
+            logger.debug("🔌 peer did not answer the TLS shutdown; connection dropped")
 
     goaway_then_close._sends_goaway = True  # type: ignore[attr-defined]
     setattr(TCPServer, "_initiate_server_close", goaway_then_close)
