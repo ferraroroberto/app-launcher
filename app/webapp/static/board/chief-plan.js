@@ -57,6 +57,15 @@ export function chiefRunState(body, liveRead) {
   return liveRead ? 'stopped' : 'unknown';
 }
 
+// The card's one line when there is no plan to draw; '' when there is one.
+function planStateNote(plan) {
+  if (plan.state === 'unreadable') return 'Plan unreadable.';
+  if (plan.state === 'unknown') return 'Plan unknown. ' + (plan.note || '');
+  if (plan.state === 'empty') return 'No plan yet. The chief writes one when it has work.';
+  if (plan.state === 'unavailable') return 'Plan not loaded — the webapp did not answer.';
+  return '';
+}
+
 function planLine(cls, text) {
   const p = document.createElement('p');
   p.className = 'board-plan-line muted small' + (cls ? ' ' + cls : '');
@@ -457,14 +466,9 @@ export function renderChiefPlan(body, liveRead) {
   host.dataset.sig = sig;
   host.dataset.state = plan.state;
   const nodes = sentGroup(sent);
-  if (plan.state === 'unreadable') {
-    nodes.push(planLine('board-plan-note', 'Plan unreadable.'));
-  } else if (plan.state === 'unknown') {
-    nodes.push(planLine('board-plan-note', 'Plan unknown. ' + (plan.note || '')));
-  } else if (plan.state === 'empty') {
-    nodes.push(planLine('board-plan-note', 'No plan yet. The chief writes one when it has work.'));
-  } else if (plan.state === 'unavailable') {
-    nodes.push(planLine('board-plan-note', 'Plan not loaded — the webapp did not answer.'));
+  const note = planStateNote(plan);
+  if (note) {
+    nodes.push(planLine('board-plan-note', note));
   } else if (plan.state === 'ok') {
     if (run === 'stopped') {
       nodes.push(planLine('board-plan-chief', 'Chief not running — this plan may be out of date.'));
