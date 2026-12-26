@@ -221,8 +221,8 @@ def _no_real_restart(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_real_tray_side_effects(tmp_path, monkeypatch):
     """Never install a package or alert the owner's phone from a test that drives
-    the tray's restarts, nor record its made-up incidents in the live list. A test
-    of one of the three replaces its stub."""
+    the tray's restarts, nor record its made-up incidents in the live list or its
+    breadcrumbs in the live watchdog log. A test of one of these replaces its stub."""
     from src.launching import requirements_sync
     from src.monitoring import heal_incidents
 
@@ -234,6 +234,7 @@ def _no_real_tray_side_effects(tmp_path, monkeypatch):
     tray = sys.modules.get("app.tray.tray")
     if tray is not None:
         monkeypatch.setattr(tray, "_alert", lambda title, message: None)
+        monkeypatch.setattr(tray, "WATCHDOG_LOG", tmp_path / "watchdog.log")
 
 
 @pytest.fixture(autouse=True)
