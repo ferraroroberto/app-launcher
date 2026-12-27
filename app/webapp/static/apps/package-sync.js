@@ -58,12 +58,15 @@ function stateWords(row) {
 }
 
 // What the last run did to this row, while that still describes it; else null. A merged move
-// holds while the row sits on its target, any other while its start and target are still the row's.
+// holds while the row sits on its target (or, mid-run, on the start the listing was read at),
+// any other while its start and target are still the row's.
 function lastResult(row) {
   const results = (view.run && view.run.results) || [];
   const x = results.find(function (r) { return r.id === row.id && r.package === row.package; });
   if (!x || x.outcome === 'current') return null;
-  if (x.outcome === 'merged') return row.state === 'current' && row.pinned === x.to ? x : null;
+  if (x.outcome === 'merged') {
+    return (row.state === 'current' && row.pinned === x.to) || (running() && row.pinned === x.from) ? x : null;
+  }
   return row.pinned === x.from && (!x.to || x.to === row.latest) ? x : null;
 }
 
