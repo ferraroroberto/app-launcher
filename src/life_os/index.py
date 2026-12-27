@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Callable, List, Optional, Tuple
 
 from src import runtime_files
-from src._json_io import atomic_write_json
+from src._json_io import atomic_write_json, read_text_held
 from src.subprocess_flags import NO_WINDOW
 from src.webapp_config import WebappConfig
 
@@ -69,7 +69,7 @@ def _patch_conversation_index(
     caller can report what it actually changed.
     """
     try:
-        raw = index_path.read_text(encoding="utf-8")
+        raw = read_text_held(index_path)
     except OSError:
         return False
     try:
@@ -301,7 +301,7 @@ def read_index_entry(resolved: Path) -> dict[str, Any]:
     """
     row: Optional[dict] = None
     try:
-        rows = json.loads((resolved.parent / _CONVERSATIONS_INDEX).read_text(encoding="utf-8"))
+        rows = json.loads(read_text_held(resolved.parent / _CONVERSATIONS_INDEX))
         if isinstance(rows, list):
             row = next((r for r in rows if isinstance(r, dict) and r.get("file") == resolved.name), None)
     except (OSError, ValueError):

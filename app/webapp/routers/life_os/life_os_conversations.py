@@ -64,6 +64,7 @@ from app.webapp.routers.life_os.life_os_spawn import (
     resolve_skill,
 )
 from src import audit
+from src._json_io import read_text_held
 from src.agents import is_installed
 from src.clients import session as session_client
 from src.launching.flags import (
@@ -470,7 +471,7 @@ def _read_conversation_index(path: Path) -> Optional[List[Dict[str, Any]]]:
     pipeline that writes it hasn't caught up.
     """
     try:
-        raw = path.read_text(encoding="utf-8")
+        raw = read_text_held(path)
     except OSError:
         return None
     try:

@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional
 
 from src import runtime_files
-from src._json_io import atomic_write_json, file_lock
+from src._json_io import atomic_write_json, file_lock, read_text_held
 from src.jobs.registry.config import exit_outcomes_for
 from src.jobs.run.adapter_job import adapter_run_for
 from src.jobs.run.outcome import run_outcome
@@ -163,7 +163,7 @@ def _merge_run_json(
         existing: Dict[str, Any] = {}
         if target.exists():
             try:
-                existing = json.loads(target.read_text(encoding="utf-8"))
+                existing = json.loads(read_text_held(target))
             except (OSError, json.JSONDecodeError):
                 existing = {}
         if only_if is not None and not only_if(existing):
@@ -235,7 +235,7 @@ def read_webhook_payload(run_dir: Path) -> Optional[Dict[str, Any]]:
     if not target.is_file():
         return None
     try:
-        return json.loads(target.read_text(encoding="utf-8"))
+        return json.loads(read_text_held(target))
     except (OSError, json.JSONDecodeError):
         return None
 
@@ -276,7 +276,7 @@ def read_run(
     if not target.exists():
         return {}
     try:
-        record = json.loads(target.read_text(encoding="utf-8"))
+        record = json.loads(read_text_held(target))
     except (OSError, json.JSONDecodeError):
         return {}
     if not isinstance(record, dict):

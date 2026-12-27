@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src import runtime_files
-from src._json_io import atomic_write_json
+from src._json_io import atomic_write_json, read_text_held
 from src.life_os.index import restore_index_entry, resync_search_index
 from src.life_os.layout import LifeOsLayout
 from src.life_os.title import run_title_cli
@@ -178,7 +178,7 @@ def list_archived(root: Path, query: str = "", skill: str = "") -> List[Dict[str
                 continue
             folder = root / found_day / found_skill
             try:
-                manifest = json.loads((folder / f"{capture}{MANIFEST_SUFFIX}").read_text(encoding="utf-8"))
+                manifest = json.loads(read_text_held(folder / f"{capture}{MANIFEST_SUFFIX}"))
             except (OSError, ValueError):
                 continue
             if not isinstance(manifest, dict):
@@ -215,7 +215,7 @@ def restore_one(cfg: WebappConfig, root: Path, day: str, skill: str, capture: st
     """Put one backed-up conversation back; refuse, touching nothing, on any conflict."""
     folder = root / day / skill
     try:
-        manifest = json.loads((folder / f"{capture}{MANIFEST_SUFFIX}").read_text(encoding="utf-8"))
+        manifest = json.loads(read_text_held(folder / f"{capture}{MANIFEST_SUFFIX}"))
     except (OSError, ValueError):
         return _refuse(day, skill, capture, "manifest unreadable")
     sid = str(manifest.get("sid", "")) if isinstance(manifest, dict) else ""

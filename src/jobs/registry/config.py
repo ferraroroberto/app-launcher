@@ -66,7 +66,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Iterator, List, Optional, Set, Tuple
 
 from src import runtime_files
-from src._json_io import atomic_write_json, file_lock
+from src._json_io import atomic_write_json, file_lock, read_text_held
 from src.jobs.registry.config_chain import (
     _validate_chain_consistency,
     detect_chain_cycle,
@@ -166,7 +166,7 @@ def load_jobs(path: Optional[Path] = None) -> JobsConfig:
         return JobsConfig()
 
     try:
-        raw = json.loads(target.read_text(encoding="utf-8"))
+        raw = json.loads(read_text_held(target))
     except (OSError, json.JSONDecodeError) as exc:
         logger.warning(f"⚠️  Could not read {target} ({exc}); starting fresh")
         return JobsConfig()

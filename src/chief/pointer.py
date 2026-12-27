@@ -41,7 +41,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 from src import runtime_files
-from src._json_io import atomic_write_json
+from src._json_io import atomic_write_json, read_text_held
 from src.board.live.state import iso_z, parse_iso, utc_now
 
 logger = logging.getLogger(__name__)
@@ -76,7 +76,7 @@ def read_chief_pointer(
     """
     target = path or CHIEF_POINTER_FILE
     try:
-        raw = json.loads(Path(target).read_text(encoding="utf-8"))
+        raw = json.loads(read_text_held(Path(target)))
     except (OSError, ValueError):
         return {}
     if not isinstance(raw, dict):

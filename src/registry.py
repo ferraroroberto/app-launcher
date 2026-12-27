@@ -30,7 +30,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Set
 
 from . import runtime_files
-from ._json_io import atomic_write_json
+from ._json_io import atomic_write_json, read_text_held
 from .scanner import (
     KIND_CLAUDE_CODE,
     KIND_MINI,
@@ -143,7 +143,7 @@ def load_registry(path: Optional[Path] = None, *, strict: bool = False) -> Regis
         return Registry(scan_root="")
 
     try:
-        raw = json.loads(target.read_text(encoding="utf-8"))
+        raw = json.loads(read_text_held(target))
     except (OSError, json.JSONDecodeError) as exc:
         if strict:
             raise RegistryReadError(f"could not read {target}: {exc}") from exc

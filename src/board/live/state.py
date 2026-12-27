@@ -30,6 +30,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Dict, Optional
 
+from src._json_io import read_text_held
 from src.chief.hook_state import missing_note
 
 logger = logging.getLogger(__name__)
@@ -117,7 +118,7 @@ def read_sessions_state(path: Path, *, now: Optional[datetime] = None) -> Dict[s
         "available": False, "stale": False, "updated_at": None, "rows": {}, "ended_rows": {},
     }
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_text_held(path))
     except (OSError, ValueError):
         return _unavailable(empty, path)
     if not isinstance(data, dict):
@@ -152,7 +153,7 @@ def read_active_issues(path: Path, *, now: Optional[datetime] = None) -> Dict[st
     now = now or utc_now()
     empty: Dict[str, Any] = {"available": False, "updated_at": None, "rows": {}}
     try:
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        data = json.loads(read_text_held(path, encoding="utf-8-sig"))
     except (OSError, ValueError):
         return _unavailable(empty, path)
     if not isinstance(data, dict):
@@ -231,7 +232,7 @@ def read_rate_limits(path: Path, *, now: Optional[datetime] = None) -> Dict[str,
         # emitting a BOM — utf-8-sig strips one if present and reads plain
         # utf-8 identically otherwise, so a BOM never masquerades as a
         # corrupt file.
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        data = json.loads(read_text_held(path, encoding="utf-8-sig"))
     except (OSError, ValueError):
         return _unavailable(empty, path)
     if not isinstance(data, dict):

@@ -38,7 +38,7 @@ from typing import ClassVar, Dict, Optional, Tuple
 from urllib.parse import urlencode, urlparse, urlunparse
 
 from src import runtime_files
-from src._json_io import atomic_write_json
+from src._json_io import atomic_write_json, read_text_held
 from src._log_once import log_once
 from src.agents import DEFAULT_AGENT
 from src.data_structure import default_rows
@@ -633,7 +633,7 @@ def _resolve_config_path(path: Optional[Path]) -> Path:
 
 def _read_document(target: Path) -> object:
     """Parse the config file; a Windows editor may have saved it with a BOM."""
-    return json.loads(target.read_text(encoding="utf-8-sig"))
+    return json.loads(read_text_held(target, encoding="utf-8-sig"))
 
 
 def _check_replaceable(target: Path) -> dict:

@@ -44,7 +44,7 @@ from webauthn.helpers.structs import (
 )
 
 from src import runtime_files
-from src._json_io import atomic_write_json
+from src._json_io import atomic_write_json, read_text_held
 
 if TYPE_CHECKING:
     from src.webapp_config import WebappConfig
@@ -113,7 +113,7 @@ class WebAuthnGate:
         if not self._devices_path.exists():
             return []
         try:
-            raw = json.loads(self._devices_path.read_text(encoding="utf-8"))
+            raw = json.loads(read_text_held(self._devices_path))
         except (OSError, json.JSONDecodeError) as exc:
             logger.warning(f"⚠️  Could not read {self._devices_path}: {exc}")
             return []
