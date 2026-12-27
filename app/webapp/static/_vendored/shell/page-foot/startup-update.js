@@ -11,18 +11,22 @@
  * build-watch's shape: "Update available · Pull and restart" for `behind`,
  * "Update downloaded · Restart" for `pulled`. One tap pulls if needed, then
  * runs the declared restart target the server named, then the restart sheet's
- * post-restart build check. Nothing restarts without that tap, and an
+ * post-restart build check. The toast names the packages the restart will
+ * install, and how that went. Nothing restarts without that tap, and an
  * unknown answer is never shown as in sync.
  */
 
 import {
-  defaultFetchJson, defaultPostJson, keptText, pullText, runRestart, RESTART_TIMEOUT_MS, updateText,
+  defaultFetchJson, defaultPostJson, keptText, plannedText, pullText, runRestart, RESTART_TIMEOUT_MS, updateText,
 } from './restart-sheet.js';
 
 // While the server still says `checking`, the page asks again this often, for
 // at most this long: a fetch is bounded at 30 s on the server.
 export const STARTUP_RETRY_MS = 3000;
 export const STARTUP_WAIT_MS = 60 * 1000;
+
+// The toast's text column is narrow on a phone; the restart sheet names more.
+const MAX_TOAST_PACKAGES = 2;
 
 const DISMISS_KEY = 'fleet.startupUpdate.dismissed';
 
@@ -43,16 +47,19 @@ const DISMISS_GLYPH =
 export function startupPrompt(answer) {
   const a = answer || {};
   const pull = a.pull || null;
+  const planned = plannedText(a, MAX_TOAST_PACKAGES);
   if (pull) {
     // state-literal-exempt: the pull endings declared by the server's state machine in src/self_restart.py
     if (pull.state === 'pulled') {
-      const kept = keptText(pull);
-      return { text: kept ? 'Update downloaded. ' + kept : 'Update downloaded', tone: '', action: 'restart' };
+      const more = [keptText(pull), planned].filter(Boolean).join(' ');
+      return { text: more ? 'Update downloaded. ' + more : 'Update downloaded', tone: '', action: 'restart' };
     }
     return { text: 'Not updated automatically. ' + pullText({ status: 200, body: pull }), tone: 'warning', action: null };
   }
   // state-literal-exempt: the check states declared by the server's state machine in src/self_restart.py
-  if (a.state === 'behind') return { text: 'Update available', tone: '', action: 'pull-restart' };
+  if (a.state === 'behind') {
+    return { text: planned ? 'Update available. ' + planned : 'Update available', tone: '', action: 'pull-restart' };
+  }
   if (a.state === 'up-to-date' || a.state === 'checking' || a.state === 'not-started') return null;
   if (a.auto_update !== true) return null;
   const shown = updateText(a);
@@ -129,6 +136,8 @@ async function act(deps, flow, say) {
       return;
     }
     flow.upd.expectedSha = answer.body.sha || null;
+    flow.upd.installed = answer.body.installed || [];
+    flow.upd.steps = answer.body.steps || [];
     flow.phase = 'restart';
   }
   const target = await findTarget(deps, flow.target);
@@ -143,6 +152,7 @@ async function act(deps, flow, say) {
   }
   say('Restarting…', '', null);
   await runRestart(deps, {
+    progress(text) { say(text, '', null); },
     finish(text, tone) { flow.armed = false; say(text, tone, 'Try again'); },
     done(text) { say(text, '', null); deps.reload(); },
   }, target, flow.upd);
@@ -175,7 +185,9 @@ export async function initStartupUpdate(opts) {
   if (readDismissed() === key) return null;
 
   const toast = buildToast();
-  const flow = { phase: prompt.action, target: answer.target, armed: false, busy: false, upd: { expectedSha: null } };
+  const flow = { phase: prompt.action, target: answer.target, armed: false, busy: false,
+    upd: { expectedSha: null, installed: (answer.pull && answer.pull.installed) || [],
+      steps: (answer.pull && answer.pull.steps) || [] } };
   const say = (text, tone, label) => {
     toast.text.textContent = text;
     // toast.css tints only a real error; a warning stays on the neutral glass.

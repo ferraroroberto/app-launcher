@@ -14,12 +14,30 @@
  * also has "Check for update": nothing is fetched until it is tapped, an
  * unknown answer is never shown as in sync, and only a checkout that is just
  * behind is offered a pull (`POST /api/restart/check`, `/api/restart/pull`).
+ *
+ * The restart installs the packages an update added or moved. The sheet lists
+ * them before the pull, says so while pip runs, and reports how it ended: a
+ * failed install refuses the restart, and the app keeps running its old build.
+ *
+ * Each step of an update is a line in the sheet as it happens: the server
+ * reports the pull and the installs, this page the restart. A step nobody
+ * finished reads "result unknown", and a failed one says why and what to do.
  */
 
 import { buildReadoutText } from './page-foot.js';
 
 export const POLL_INTERVAL_MS = 1500;
 export const RESTART_TIMEOUT_MS = 90 * 1000;
+// How often a running pull's steps are read.
+const PULL_POLL_MS = 700;
+// How long the outcome of an update stays up before the page reloads over it.
+export const INSTALL_RESULT_MS = 4000;
+// More names than this flood a phone screen; the rest are counted.
+const MAX_PACKAGE_NAMES = 5;
+
+// The states of one step, as `StepState` in src/self_update.py declares them.
+// state-set-repeat-exempt: the browser's spelling of the server's type, which it cannot import
+const STEP = { RUNNING: 'running', DONE: 'done', FAILED: 'failed', UNKNOWN: 'unknown' };
 
 const FAILED_STATES = ['failed', 'timeout', 'error', 'unknown'];
 
@@ -41,6 +59,64 @@ function commits(n) {
   return n + (n === 1 ? ' commit' : ' commits');
 }
 
+function packageCount(n) {
+  return n + (n === 1 ? ' package' : ' packages');
+}
+
+function packageList(names, max = MAX_PACKAGE_NAMES) {
+  const more = names.length - max;
+  return packageCount(names.length) + ': ' + names.slice(0, max).join(', ') +
+    (more > 0 ? ' and ' + more + ' more' : '');
+}
+
+function sentence(text) {
+  return String(text).replace(/\.+$/, '') + '.';
+}
+
+// The packages an update brings, from one check answer, as a sentence before
+// the tap; '' when it brings none or the server does not say. `max` is how many
+// are named before the rest are counted.
+export function plannedText(check, max) {
+  const c = check || {};
+  if (c.packages === null) {
+    return sentence('Could not tell which packages this update installs: ' + (c.packages_reason || 'no reason given'));
+  }
+  if (!Array.isArray(c.packages) || !c.packages.length) return '';
+  return 'This update also installs ' + packageList(c.packages, max) + '.';
+}
+
+// How the packages of one finished run went, as sentences, or ''. `early`
+// holds what the pull itself installed; `started` is false when the app is not
+// known to be back.
+export function installText(last, early, started) {
+  const install = (last && last.install) || {};
+  // state-literal-exempt: the install states declared by the server in src/self_update.py
+  const done = (early || []).length + (install.state === 'installed' ? install.packages.length : 0);
+  const parts = done ? ['Installed ' + packageCount(done) + '.'] : [];
+  // state-literal-exempt: the install states declared by the server in src/self_update.py
+  if (install.state === 'failed') {
+    const reason = sentence('Package install failed: ' + (install.reason || 'no reason given'));
+    parts.push(started ? reason.slice(0, -1) + '; the app started on the old packages.' : reason);
+  }
+  return parts.join(' ');
+}
+
+// One step of an update as the sheet's line. Only a `done` step reads as done:
+// a state this page does not know is unknown.
+export function stepText(step) {
+  switch (step.state) {
+    case STEP.RUNNING: return step.text + '…';
+    case STEP.DONE: return sentence(step.text);
+    case STEP.FAILED: return step.text + ': ' + sentence(step.reason || 'no reason given') + recoveryText(step);
+    default: return step.text + ': result unknown.';
+  }
+}
+
+// The steps of something that stopped answering: a running one was never confirmed.
+function abandoned(steps) {
+  return steps.map((step) => (step.state === STEP.RUNNING ? { ...step, state: STEP.UNKNOWN } : step));
+}
+
 // What the sheet says about one `POST /api/restart/check` answer. Returns
 // `{ text, tone, offerPull }`; only `behind` offers a pull, and anything the
 // page does not recognise reads as unknown, never as in sync.
@@ -53,7 +129,8 @@ export function updateText(check) {
     case 'up-to-date':
       return { text: 'No new version, in sync.', tone: '', offerPull: false };
     case 'behind':
-      return { text: behind + (behind === 1 ? ' new commit' : ' new commits') + ' on ' + branch + '.', tone: '', offerPull: true };
+      return { text: behind + (behind === 1 ? ' new commit' : ' new commits') + ' on ' + branch + '.' +
+        (plannedText(c) ? ' ' + plannedText(c) : ''), tone: '', offerPull: true };
     case 'ahead':
       return { text: 'This checkout has ' + commits(ahead) + ' the remote does not. No pull offered.',
         tone: 'warning', offerPull: false };
@@ -154,6 +231,10 @@ function buildSheet(targets) {
   const update = buildUpdateBlock();
   card.append(update.block);
 
+  const steps = document.createElement('ol');
+  steps.className = 'restart-sheet-steps';
+  steps.setAttribute('aria-live', 'polite');
+  steps.hidden = true;
   const note = document.createElement('p');
   note.className = 'restart-sheet-note';
   note.setAttribute('aria-live', 'polite');
@@ -168,9 +249,9 @@ function buildSheet(targets) {
   confirm.className = 'button-primary detail-save-btn';
   confirm.dataset.track = 'build.restart-confirm';
   actions.append(confirm);
-  card.append(note, log, actions);
+  card.append(steps, note, log, actions);
   dialog.append(card);
-  return { dialog, close, picker, note, log, confirm, update };
+  return { dialog, close, picker, steps, note, log, confirm, update };
 }
 
 // The on-demand update: a check button, its status line, the incoming
@@ -214,26 +295,65 @@ function liveLine(live) {
 // checkout's commit as the server read it when the recipe ended (null: it could
 // not be read). A server that sends none leaves only the commit this sheet
 // pulled, `upd.expectedSha`, which is dropped once a newer fact replaces it.
-function judgeBuild(ui, live, last, upd) {
+// A failed package install ends the run open and unreloaded, so it is read.
+// `endStep(state, text, reason)` writes the restart's own line.
+async function judgeBuild(deps, ui, live, last, upd, endStep) {
+  const updated = upd.steps.length > 0;
+  const packages = installText(last, upd.installed, true);
+  const tail = packages ? ' ' + packages : '';
+  upd.installed = [];
   const reported = last.head !== undefined;
   const expected = reported ? last.head : upd.expectedSha;
   if (reported && !expected) {
+    endStep(STEP.UNKNOWN, 'Restarting');
     ui.finish('Restarted, but the build is not confirmed: the checkout\'s commit could not be read. ' +
-      liveLine(live), 'warning');
+      liveLine(live) + (tail && '.' + tail), 'warning');
     return;
   }
   if (reported) upd.expectedSha = null;
   if (expected && !shaMatches(live.git_sha, expected)) {
+    endStep(STEP.FAILED, 'Restarting', 'the app serves ' + (live.git_sha || 'an unknown build') + ', not ' + expected);
     ui.finish('Restarted, but the app serves ' + (live.git_sha || 'an unknown build') + ', not the ' +
-      (reported ? 'checkout\'s ' : 'pulled ') + expected + '.', 'warning');
+      (reported ? 'checkout\'s ' : 'pulled ') + expected + '.' + tail, 'warning');
     return;
   }
   upd.expectedSha = null;
-  ui.done('Restarted · ' + liveLine(live));
+  endStep(STEP.DONE, 'Done, now on ' + (live.git_sha || 'an unknown build'));
+  upd.steps = [];
+  const text = 'Restarted · ' + liveLine(live) + (tail && '.' + tail);
+  // state-literal-exempt: the install states declared by the server in src/self_update.py
+  if (last.install && last.install.state === 'failed') {
+    ui.finish(text, 'warning');
+    return;
+  }
+  if (packages || updated) {
+    ui.progress(text);
+    await deps.sleep(INSTALL_RESULT_MS);
+  }
+  ui.done(text);
 }
 
-// Starts one restart and waits for its outcome; `ui.finish(text, tone, lines)`
-// ends a run that leaves the sheet open, `ui.done(text)` one that reloads.
+// The install failed, so the server never ran the restart recipe.
+function isRefused(mine) {
+  // state-literal-exempt: the install states declared by the server in src/self_update.py
+  const installFailed = Boolean(mine && mine.install && mine.install.state === 'failed');
+  // state-literal-exempt: the run's ending, declared by the server in src/self_restart.py
+  return installFailed && mine.state === 'failed' && mine.exit_code == null;
+}
+
+function refusedText(before, live, install, listed) {
+  const kept = before && live && live.built_at === before.built_at
+    ? 'Not restarted: the app still runs its old build, ' + (live.git_sha || 'unknown') + '.'
+    : 'Not restarted, and the app did not answer just now.';
+  if (listed) return kept + ' The failed step above says why.';
+  const blamed = install.package ? install.package + ': ' : '';
+  return kept + ' Package install failed: ' + blamed + sentence(install.reason || 'no reason given') + recoveryText(install);
+}
+
+// Starts one restart and waits for its outcome; `ui.progress(text)` says how it
+// goes, `ui.finish(text, tone, lines)` ends a run that leaves the sheet open,
+// `ui.done(text)` one that reloads. `ui.steps(list)`, when the caller has it,
+// shows the update's steps: the pull's (`upd.steps`), the server's, the restart.
 export async function runRestart(deps, ui, target, upd) {
   let before = null;
   try { before = await deps.fetchJson(deps.versionEndpoint); } catch (_) { before = null; }
@@ -257,25 +377,66 @@ export async function runRestart(deps, ui, target, upd) {
     return;
   }
   const restartId = started.body.restart_id;
-  const t0 = deps.now();
+  let t0 = deps.now();
+  let installing = false;
+  let serverSteps = [];
+  const showSteps = (own) => { if (ui.steps) ui.steps([...upd.steps, ...serverSteps, ...(own ? [own] : [])]); };
+  const endStep = (state, text, reason) => showSteps({ state, text, reason,
+    recovery: state === STEP.FAILED ? 'run tray.bat --restart on the PC' : '' });
   for (;;) {
     await deps.sleep(POLL_INTERVAL_MS);
     let live = null;
     let last = null;
     try { live = await deps.fetchJson(deps.versionEndpoint); } catch (_) { live = null; }
     try { last = (await deps.fetchJson(deps.endpoint)).last; } catch (_) { last = null; }
+    const mine = last && last.id === restartId ? last : null;
+    // While the app is down the last steps read stay up.
+    if (mine && Array.isArray(mine.steps)) serverSteps = mine.steps;
+    const settled = serverSteps.every((step) => step.state === STEP.DONE);
+    showSteps(settled ? { state: STEP.RUNNING, text: 'Restarting' } : null);
+    // state-literal-exempt: the runner's own progress mark, written by src/self_restart.py
+    if (mine && mine.state === 'running' && mine.install && mine.install.state === 'installing') {
+      // The app is still up while pip runs, and the server bounds the install
+      // (a runner that vanished reads `unknown`), so the wait starts after it.
+      t0 = deps.now();
+      installing = true;
+      ui.progress(mine.install.packages.length ? 'Installing ' + packageList(mine.install.packages) + '…'
+        : 'Installing everything in requirements.txt…');
+      continue;
+    }
+    if (installing && (mine || !live)) {
+      installing = false;
+      ui.progress('Restarting…');
+    }
     const result = outcome(before, live, last, restartId, deps.now() - t0, deps.timeoutMs);
     if (result === 'pending') continue;
     if (result === 'restarted') {
-      judgeBuild(ui, live, last, upd);
-    } else if (result === 'failed') {
-      ui.finish(failureText(last), 'error', last && last.log_tail);
+      await judgeBuild(deps, ui, live, last, upd, endStep);
+      return;
+    }
+    if (isRefused(mine)) {
+      ui.finish(refusedText(before, live, mine.install, Boolean(ui.steps && serverSteps.length)), 'error', mine.log_tail);
+      return;
+    }
+    const packages = installText(mine, upd.installed, false);
+    const tail = packages ? ' ' + packages : '';
+    if (!settled) {
+      serverSteps = abandoned(serverSteps);
+      showSteps(null);
+    // state-literal-exempt: `unknown` is derived by the server when its runner vanished
+    } else if (result === 'failed' && last.state !== 'unknown') {
+      endStep(STEP.FAILED, 'Restarting', failureText(last));
+    } else {
+      endStep(STEP.UNKNOWN, 'Restarting');
+    }
+    if (result === 'failed') {
+      ui.finish(failureText(last) + tail, 'error', last && last.log_tail);
     } else if (result === 'unconfirmed') {
-      ui.finish('The app is back, but the restart result is not confirmed.' +
+      ui.finish('The app is back, but the restart result is not confirmed.' + tail +
         (live ? ' ' + liveLine(live) : ''), 'warning');
     } else {
       ui.finish('The app did not come back in ' + Math.round(deps.timeoutMs / 1000) +
-        ' s. Restart it from the PC with tray.bat --restart.', 'error');
+        ' s. Restart it from the PC with tray.bat --restart.' + tail, 'error');
     }
     return;
   }
@@ -353,13 +514,37 @@ export function pullText(answer) {
   return 'Could not pull: the app gave an answer this page does not know.';
 }
 
+// Waits for the pull's answer and shows its steps while it runs. The finished
+// steps are the answer's own; without an answer the running one is unknown.
+async function followPull(deps, posting, showSteps) {
+  let settled = false;
+  let steps = [];
+  const answered = posting.then((answer) => { settled = true; return answer; });
+  for (;;) {
+    await Promise.race([answered, deps.sleep(PULL_POLL_MS)]);
+    if (settled) break;
+    let now = null;
+    try { now = await deps.fetchJson(deps.endpoint); } catch (_) { now = null; }
+    if (settled) break;
+    if (now && Array.isArray(now.pull_steps) && now.pull_steps.length) {
+      steps = now.pull_steps;
+      showSteps(steps);
+    }
+  }
+  const answer = await answered;
+  steps = (answer && answer.body && answer.body.steps) || abandoned(steps);
+  showSteps(steps);
+  return { answer, steps };
+}
+
 // The check and the pull. `isRestarting()` holds them while a restart runs;
 // the returned `state.updating` holds the restart while they run, and
 // `state.expectedSha` is the commit last pulled here, until a check or a
-// restart says where the checkout stands; `onShaChange()` runs when a check or
-// a pull moves it.
-function wireUpdate(u, deps, isRestarting, onShaChange) {
-  const state = { updating: false, expectedSha: null };
+// restart says where the checkout stands; `state.installed` is what that pull
+// installed itself and `state.steps` its steps, shown through `showSteps(list)`;
+// `onShaChange()` runs when a check or a pull moves the SHA.
+function wireUpdate(u, deps, isRestarting, onShaChange, showSteps) {
+  const state = { updating: false, expectedSha: null, installed: [], steps: [] };
   const say = (text, tone) => { u.status.textContent = text; setTone(u.status, tone); };
   const showCommits = (subjects) => {
     u.list.innerHTML = '';
@@ -379,6 +564,7 @@ function wireUpdate(u, deps, isRestarting, onShaChange) {
     if (state.updating || isRestarting()) return;
     u.pull.hidden = true;
     showCommits([]);
+    showSteps([]);
     say('Checking the remote…');
     const answer = await post(deps.checkEndpoint);
     const refused = answer ? refusalText(answer, 'check for an update') : 'Could not check for an update: the app did not answer.';
@@ -388,7 +574,10 @@ function wireUpdate(u, deps, isRestarting, onShaChange) {
     }
     const shown = updateText(answer.body);
     // An answered check supersedes the earlier pull; an unknown one says nothing.
-    if (shown.tone !== 'error') state.expectedSha = null;
+    if (shown.tone !== 'error') {
+      state.expectedSha = null;
+      state.steps = [];
+    }
     onShaChange();
     say(shown.text, shown.tone);
     showCommits(shown.offerPull ? answer.body.subjects : []);
@@ -398,15 +587,17 @@ function wireUpdate(u, deps, isRestarting, onShaChange) {
   u.pull.addEventListener('click', async () => {
     if (state.updating || isRestarting()) return;
     say('Pulling…');
-    const answer = await post(deps.pullEndpoint);
+    const { answer, steps } = await followPull(deps, post(deps.pullEndpoint), showSteps);
+    state.steps = steps;
     u.pull.hidden = true;
     showCommits([]);
     const failure = answer ? pullText(answer) : 'Could not reach the app to pull.';
     if (failure) {
-      say(failure, 'error');
+      say(steps.length ? 'The update did not finish. The steps below say why.' : failure, 'error');
       return;
     }
     state.expectedSha = answer.body.sha || null;
+    state.installed = answer.body.installed || [];
     onShaChange();
     const kept = keptText(answer.body);
     say('Pulled ' + commits(Number(answer.body.pulled) || 0) + ' · now at ' +
@@ -440,6 +631,25 @@ function noteWriter(el, pulledSha) {
   return { say, sayIdle, refreshIdle: () => { if (idle) sayIdle(); } };
 }
 
+// Writes the steps list, only when a line changed: it is a live region, and
+// every write is read out again.
+function stepsWriter(el) {
+  let shown = '';
+  return (steps) => {
+    const key = JSON.stringify(steps);
+    if (key === shown) return;
+    shown = key;
+    el.innerHTML = '';
+    for (const step of steps) {
+      const item = document.createElement('li');
+      item.dataset.step = step.state;
+      item.textContent = stepText(step);
+      el.append(item);
+    }
+    el.hidden = !steps.length;
+  };
+}
+
 // The sheet's state and handlers; returns the function that opens it.
 function wireSheet(sheet, targets, deps, reload, offerUpdate) {
   let armed = false;
@@ -447,7 +657,8 @@ function wireSheet(sheet, targets, deps, reload, offerUpdate) {
   let refreshing = false;
   sheet.update.block.hidden = !offerUpdate;
   const { say, sayIdle, refreshIdle } = noteWriter(sheet.note, () => upd.expectedSha);
-  const upd = wireUpdate(sheet.update, deps, () => busy, refreshIdle);
+  const showSteps = stepsWriter(sheet.steps);
+  const upd = wireUpdate(sheet.update, deps, () => busy, refreshIdle, showSteps);
   const chosen = () => {
     const id = sheet.picker ? sheet.picker.value : targets[0].id;
     return targets.find((t) => t.id === id) || targets[0];
@@ -470,6 +681,8 @@ function wireSheet(sheet, targets, deps, reload, offerUpdate) {
     showLog([]);
   };
   const ui = {
+    steps: showSteps,
+    progress(text) { say(text); },
     finish(text, tone, lines) {
       busy = false;
       armed = false;
@@ -510,6 +723,7 @@ function wireSheet(sheet, targets, deps, reload, offerUpdate) {
     }
     reset();
     upd.reset();
+    if (!upd.updating) showSteps([]);
     sheet.dialog.showModal();
     if (refreshing) return;
     refreshing = true;
