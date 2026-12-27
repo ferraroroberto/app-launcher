@@ -606,9 +606,10 @@ surfaces:
     reach:
       - the card after Projects on the Code tab, closed by default
     holds:
-      - the heading's count of repos behind, or how far an update run is
-      - an Update button with the behind count, and Refresh (check for new versions)
-      - one line per known package with its latest release, why it could not be read, or that no project on this computer uses it
+      - the heading's count of repos behind, or how far an update run is, in package moves
+      - an Update button with the count of package moves it would make, and Refresh (check for new versions)
+      - "a Package sources section: one line per known package with its latest release, why it could not be read, or that no project on this computer uses it"
+      - "the repo rows split into In this update (the moves planned, running or last made) and Not in this update (up to date, skipped or unknown, each saying why), each heading with its count"
       - 'one row per project and package it pins - the version it is on, one chip (up to date, behind with both versions, version unknown, updated or gate failed), the last run''s reason where it did not update, and the update bot''s PR (open with a link, or unknown with why)'
       - on a row whose gate failed, its failing checks folded, Copy fix prompt and Send to chief; on one whose gate gave no result, its cause, the next step and the same two buttons
       - a footer with when GitHub was last read for pull requests
@@ -633,9 +634,10 @@ surfaces:
     reach:
       - Update on the Packages card, or Report on the run's closing toast
     holds:
-      - the plan, one line per repo and package with its versions and what a run will do
-      - during a run, how far it is, the repo and package it is on and what it waits for, and each finished one with its result and reason, naming the update bot's superseded PRs it closed or could not confirm closed
-      - after it, the totals per result naming each repo, package and versions (updated and up to date folded), then one line per move, those that need a person first
+      - "three labelled sections: Package sources, In this update and Not in this update, the last two with their row counts"
+      - the plan, one line per package move with its versions, and every other pin with why it will not move
+      - during a run, how far it is in package moves and what that counts (one per repo and package), the finished, running and waiting moves in run order, naming the update bot's superseded PRs it closed or could not confirm closed
+      - after it, In this update opens with the totals per result naming each repo, package and versions (updated folded), then one line per move, those that need a person first; Not in this update gives the rest with their reasons
       - on a failed repo that kept its branch, its failing checks folded, Copy fix prompt and Send to chief; on an unknown one, its cause, a Next line and the same two buttons
     does:
       - one confirm starts the run; closing the sheet leaves it going

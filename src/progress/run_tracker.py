@@ -41,11 +41,13 @@ class RunProgress:
         started_at: Optional[str] = None,
         results: Iterable[Dict[str, Any]] = (),
         error: Optional[str] = None,
+        items: Optional[Iterable[Dict[str, Any]]] = None,
     ) -> None:
         """Start a run over ``total`` items, replacing the last one.
 
         ``results`` are items settled before the run began (a skip): they are
-        listed from the first moment and not counted in ``done``.
+        listed from the first moment and not counted in ``done``. ``items``, when
+        given, names what the run walks; the snapshot has the key only then.
         """
         with self._lock:
             self._state = {
@@ -57,6 +59,8 @@ class RunProgress:
                 "error": error,
                 "results": [dict(r) for r in results],
             }
+            if items is not None:
+                self._state["items"] = [dict(i) for i in items]
 
     def started(self, name: str, step: str = "") -> None:
         """A worker picked ``name`` up: it is the item shown while it runs.

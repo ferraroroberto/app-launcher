@@ -4,7 +4,8 @@
                                             pinned, latest, state, part, settings_error, source_error,
                                             revert_to, pr: {state, number, url, to, why}}], prs_read_at, run}``
                                             (``?refresh=1`` reads the package sources again)
-``GET  /api/package-sync-progress``      -> the running (or last) run: ``done`` of ``total``, ``current``, ``results``
+``GET  /api/package-sync-progress``      -> the running (or last) run: ``done`` of ``total``, ``current``, ``results``,
+                                            ``items`` (the pins it walks: ``{id, name, package, from, to}``)
 ``POST /api/package-sync/run``           -> starts a run over every listed repo (or ``ids``) to the latest release;
                                             every passing move merges, majors included
 ``POST /api/package-sync/retry-skipped`` -> starts a run over only the repo and package pairs the last run
@@ -102,7 +103,10 @@ def _start(cfg: WebappConfig, items: List[Item], *, carried: Sequence[Dict[str, 
     """
     if _running():
         raise HTTPException(status_code=409, detail="a package sync is already running")
-    _RUN.begin(len(items), results=carried)
+    # What the run walks, so the page can name the moves still waiting; ``to`` is None for the latest release.
+    _RUN.begin(len(items), results=carried, items=[
+        {"id": row.id, "name": row.name, "package": row.package.name, "from": row.pinned, "to": target}
+        for row, target in items])
     ctx = Context(sessions=lambda: _sessions(cfg), run=str(_snapshot()["started_at"]), own_root=repo_root(),
                   github_owner=cfg.github_owner, quiet=until_quiet)
     names = ", ".join(sorted({row.name for row, _ in items}))
