@@ -27,6 +27,8 @@ import pytest
 from app.webapp import hot_poll
 
 _PHONE_HUNG_S = 2.0
+# Read at import: ``webapp_client`` switches the deadline off for every other test.
+_REAL_DEADLINE_S = hot_poll.DEADLINE_S
 # Far longer than any run of these tests: a hung step must still be hung when the
 # answer arrives, however loaded the box. Every test releases it in a ``finally``.
 _HANG_S = 60.0
@@ -40,6 +42,12 @@ _LIVE = [{
 
 def test_the_stale_deadline_is_under_the_phones_hung_threshold():
     assert hot_poll.DEADLINE_S < _PHONE_HUNG_S
+
+
+def test_the_test_clients_polls_have_no_wall_clock_deadline(webapp_client):
+    _, app, _ = webapp_client
+    for poll in (hot_poll.hot_poll(app.state, "x"), hot_poll.session_poll(app.state, "x", "s1")):
+        assert poll.deadline_s == float("inf")
 
 
 def _hang_second_call(release: threading.Event, returned: threading.Event):
@@ -80,6 +88,7 @@ def test_sessions_poll_answers_stale_within_bound_while_a_step_hangs(
     _, app, overrides = webapp_client
     overrides["session"].list_sessions.return_value = _LIVE
     release, returned = threading.Event(), threading.Event()
+    monkeypatch.setattr(hot_poll, "DEADLINE_S", _REAL_DEADLINE_S)
     monkeypatch.setattr(
         sessions_router, "attach_provider_web_urls", _hang_second_call(release, returned)
     )
@@ -105,6 +114,7 @@ def test_board_poll_answers_stale_within_bound_while_a_step_hangs(
     _, app, overrides = webapp_client
     overrides["session"].list_sessions.return_value = _LIVE
     release, returned = threading.Event(), threading.Event()
+    monkeypatch.setattr(hot_poll, "DEADLINE_S", _REAL_DEADLINE_S)
     monkeypatch.setattr(
         board_router, "attach_provider_web_urls", _hang_second_call(release, returned)
     )

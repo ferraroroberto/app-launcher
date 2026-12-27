@@ -796,6 +796,11 @@ def webapp_client(_client_loop, tmp_path: Path, monkeypatch) -> Iterator[tuple]:
     """
     paths = _isolate_webapp_files(tmp_path, monkeypatch)
 
+    # A test that reads a polled route again after a change must get the new
+    # build, however slow the box; past the real deadline it gets the old one.
+    from app.webapp import hot_poll
+    monkeypatch.setattr(hot_poll, "DEADLINE_S", float("inf"))
+
     # Now import the server + routers. Important: import after monkeypatching
     # the config paths, but before patching session_client / audit (which are
     # module-level references inside each router that talks to them).
