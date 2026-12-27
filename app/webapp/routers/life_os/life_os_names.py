@@ -42,8 +42,8 @@ def is_life_os_session(cfg: WebappConfig, session: Dict[str, Any]) -> bool:
     folder = str(session.get("project_dir") or "")
     if not folder or not cfg.life_os_dir:
         return False
-    return os.path.normcase(os.path.normpath(folder)) == os.path.normcase(
-        os.path.normpath(cfg.life_os_dir))
+    return os.path.normcase(os.path.realpath(folder)) == os.path.normcase(
+        os.path.realpath(cfg.life_os_dir))
 
 
 async def remember_session_name(
