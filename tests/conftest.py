@@ -91,6 +91,7 @@ _live_state_guard.install()
 from tests import _progress_log  # noqa: E402
 from tests._credential_hygiene import pytest_runtest_makereport  # noqa: E402,F401
 from tests._fixture_auth import AUTH, FIXTURE_TOKEN  # noqa: E402
+from tests._hot_poll_deadline import _no_hot_poll_deadline, real_hot_poll_deadline  # noqa: E402,F401
 from tests._progress_log import (  # noqa: E402,F401
     pytest_runtest_logreport,
     pytest_runtest_logstart,
@@ -777,15 +778,6 @@ async def _cancel_leftover_tasks(keep: set) -> None:
     for task in leftovers:
         task.cancel()
     await asyncio.gather(*leftovers, return_exceptions=True)
-
-
-@pytest.fixture
-def _no_hot_poll_deadline(monkeypatch) -> None:
-    """A test that reads a polled route again after a change must get the new
-    build, however slow the box; past the real deadline it gets the old one."""
-    from app.webapp import hot_poll
-
-    monkeypatch.setattr(hot_poll, "DEADLINE_S", float("inf"))
 
 
 @pytest.fixture

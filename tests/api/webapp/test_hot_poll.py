@@ -27,8 +27,6 @@ import pytest
 from app.webapp import hot_poll
 
 _PHONE_HUNG_S = 2.0
-# Read at import: ``webapp_client`` switches the deadline off for every other test.
-_REAL_DEADLINE_S = hot_poll.DEADLINE_S
 # Far longer than any run of these tests: a hung step must still be hung when the
 # answer arrives, however loaded the box. Every test releases it in a ``finally``.
 _HANG_S = 60.0
@@ -81,14 +79,13 @@ async def _get_twice(app, path: str, release: threading.Event, returned: threadi
 
 
 def test_sessions_poll_answers_stale_within_bound_while_a_step_hangs(
-    webapp_client, monkeypatch, caplog
+    webapp_client, real_hot_poll_deadline, monkeypatch, caplog
 ):
     from app.webapp.routers.sessions import sessions as sessions_router
 
     _, app, overrides = webapp_client
     overrides["session"].list_sessions.return_value = _LIVE
     release, returned = threading.Event(), threading.Event()
-    monkeypatch.setattr(hot_poll, "DEADLINE_S", _REAL_DEADLINE_S)
     monkeypatch.setattr(
         sessions_router, "attach_provider_web_urls", _hang_second_call(release, returned)
     )
@@ -107,14 +104,13 @@ def test_sessions_poll_answers_stale_within_bound_while_a_step_hangs(
 
 
 def test_board_poll_answers_stale_within_bound_while_a_step_hangs(
-    webapp_client, monkeypatch, caplog
+    webapp_client, real_hot_poll_deadline, monkeypatch, caplog
 ):
     from app.webapp.routers.board import board as board_router
 
     _, app, overrides = webapp_client
     overrides["session"].list_sessions.return_value = _LIVE
     release, returned = threading.Event(), threading.Event()
-    monkeypatch.setattr(hot_poll, "DEADLINE_S", _REAL_DEADLINE_S)
     monkeypatch.setattr(
         board_router, "attach_provider_web_urls", _hang_second_call(release, returned)
     )
