@@ -25,6 +25,7 @@ from tests.e2e.fixtures.ui import (
 )
 from tests.e2e.fixtures.waits import flush_requests, wait_until
 from tests.e2e.life_os._support import (
+    _below_the_split,
     _mock_conversations,
     _mock_skills,
     _open_conversations,
@@ -111,6 +112,7 @@ def test_stop_toasts_at_once_drops_a_second_tap_and_reports_the_outcome(
 def test_life_os_resume_toasts_in_the_sheet_drops_a_second_tap_and_reports_done(
     authed_page: Page, base_url: str
 ) -> None:
+    _below_the_split(authed_page)
     _mock_skills(authed_page)
     _mock_conversations(authed_page)
     launches, waiting = _hold(

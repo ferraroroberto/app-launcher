@@ -10,6 +10,7 @@ from playwright.sync_api import Locator, Page, expect
 
 from tests.e2e.life_os._support import (
     _FAKE_TRANSCRIPT,
+    _below_the_split,
     _close_sheet,
     _convo_rows,
     _mock_conversations,
@@ -18,6 +19,7 @@ from tests.e2e.life_os._support import (
     _open_conversations,
     _open_sheet,
     _open_viewer,
+    _sheet_item,
     _skill_menu_item,
 )
 
@@ -61,6 +63,7 @@ def test_the_reader_renders_a_capture_jumps_to_its_end_and_falls_back_to_raw(
 ) -> None:
     """Three captures read on one load of journal-daily's list: the reader
     is fetched afresh on every open, so the stub's answer changes per leg."""
+    _below_the_split(authed_page)
     _mock_skills(authed_page)
     _mock_conversations(authed_page)
     answer = {"body": _QUESTION_TRANSCRIPT}
@@ -126,7 +129,7 @@ def _capture_opens_in_the_chat_transcript_view(page: Page) -> None:
     expect(page.locator("#lifeOsConvoViewer")).to_be_hidden()
     sheet = page.locator("#lifeOsConvoSheet")
     expect(sheet).to_be_visible()
-    sheet.locator(".lifeos-convo-open-raw").click()
+    _sheet_item(page, "open-raw").click()
     expect(page.locator("#lifeOsDoc")).to_be_visible()
     expect(page.locator("#lifeOsFileContent")).to_contain_text("book the ferry")
     page.locator("#lifeOsDocClose").click()
@@ -234,6 +237,6 @@ def test_reader_covers_the_tab_bar_on_a_phone(
 
 
 def _open_viewer_from_sheet(page: Page) -> Locator:
-    page.locator("#lifeOsConvoSheet .lifeos-convo-read").click()
+    _sheet_item(page, "read").click()
     expect(page.locator("#lifeOsConvoViewer")).to_be_visible(timeout=5_000)
     return page.locator("#lifeOsViewerList")

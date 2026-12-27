@@ -606,22 +606,24 @@ surfaces:
     reach:
       - the card after Projects on the Code tab, closed by default
     holds:
-      - the heading's count of repos behind, or how far an update run is
-      - an Update button with the behind count, and Refresh (check for new versions)
-      - one line per known package with its latest release, why it could not be read, or that no project on this computer uses it
+      - the heading's count of repos behind, or how far an update run is, in package moves
+      - an Update button with the count of package moves it would make, and Refresh (check for new versions)
+      - "a Package sources section: one line per known package with its latest release, why it could not be read, or that no project on this computer uses it"
+      - "the repo rows split into In this update (the moves planned, running or last made) and Not in this update (up to date, skipped or unknown, each saying why), each heading with its count"
       - 'one row per project and package it pins - the version it is on, one chip (up to date, behind with both versions, version unknown, updated or gate failed), the last run''s reason where it did not update, and the update bot''s PR (open with a link, or unknown with why)'
       - on a row whose gate failed, its failing checks folded, Copy fix prompt and Send to chief; on one whose gate gave no result, its cause, the next step and the same two buttons
       - a footer with when GitHub was last read for pull requests
     does:
-      - reads on open and on Refresh, which checks for new versions
+      - reads on open and on Refresh, which checks for new versions; a toast says it is refreshing, then what it found or that it failed
       - Update opens the run sheet for a run that merges every pass, majors included
       - a row's link button opens the bump pull request
       - a row's revert button asks once, then moves that repo back
+      - a behind row's update button asks once, then moves only that package in only that repo and opens the run sheet; during a run it says one is already running
     links:
       - to: code.package-sync-run
         via: Update
       - to: chrome.confirm
-        via: Revert
+        via: Revert, or a row's update
     states:
       - "empty: No repo in the projects folder pins a package"
       - "error: Could not read the pinned packages, with Retry"
@@ -631,11 +633,12 @@ surfaces:
     title: Update packages sheet
     root: data-surface
     reach:
-      - Update on the Packages card, or Report on the run's closing toast
+      - Update on the Packages card, a row's update once confirmed, or Report on the run's closing toast
     holds:
-      - the plan, one line per repo and package with its versions and what a run will do
-      - during a run, how far it is, the repo and package it is on and what it waits for, and each finished one with its result and reason, naming the update bot's superseded PRs it closed or could not confirm closed
-      - after it, the totals per result naming each repo, package and versions (updated and up to date folded), then one line per move, those that need a person first
+      - "three labelled sections: Package sources, In this update and Not in this update, the last two with their row counts"
+      - the plan, one line per package move with its versions, and every other pin with why it will not move
+      - during a run, how far it is in package moves and what that counts (one per repo and package), the finished, running and waiting moves in run order, naming the update bot's superseded PRs it closed or could not confirm closed
+      - after it, In this update opens with the totals per result naming each repo, package and versions (updated folded), then one line per move, those that need a person first; Not in this update gives the rest with their reasons
       - on a failed repo that kept its branch, its failing checks folded, Copy fix prompt and Send to chief; on an unknown one, its cause, a Next line and the same two buttons
     does:
       - one confirm starts the run; closing the sheet leaves it going
@@ -1358,6 +1361,21 @@ surfaces:
       - to: board.issue-menu
         via: row kebab
 
+  - id: board.worktree-menu
+    area: board
+    title: Leftover worktree menu
+    root: data-surface
+    reach:
+      - the kebab on a leftover worktree row
+    holds:
+      - a line saying why the worktree is still there
+      - See changes
+      - Keep
+      - Remove
+    links:
+      - to: chrome.confirm
+        via: Remove
+
   - id: board.model-menu
     area: board
     title: Start with menu
@@ -1614,11 +1632,11 @@ surfaces:
     reach:
       - the card is on the installed launcher's Board; a worktree or gate instance never sweeps and has none
     holds:
-      - a count, and a line saying finished ones are removed automatically when a lane closes
-      - each leftover with its repo and issue, what it holds and why it is still there, an Unknown chip when the sweep could not judge it
-      - See changes, Keep and Remove on each row
+      - a count
+      - each leftover with its repo and issue and what it holds, an Unknown chip when the sweep could not judge it
+      - a kebab on each row
     does:
-      - See changes opens its changed files, read-only
+      - a row opens its changed files, read-only
       - Keep hides the row until the worktree changes
       - Remove asks again, naming what is lost, then removes it through fleet-config's safe helper as a background job; a second tap while it runs starts none
     states:
@@ -2075,7 +2093,7 @@ surfaces:
       - a row opens the app at the address the page is on, else the PC's private address
     states:
       - loading and failed lines
-      - "empty: on the phone the header and the Other ports row only; on the wide layout a line saying no apps are running"
+      - "empty: on the phone the header and the Other ports row only; on the wide layout the header alone, saying No app is running where the arrow was"
       - a row is greyed out with the reason when no address for this PC is known
       - on another device, a row for an app listening on this PC alone says this PC only, greyed out with no Copy URL
     desktop: Open, Copy URL and Stop are visible buttons on each row
@@ -2257,7 +2275,7 @@ surfaces:
       - the Life tab
     holds:
       - the page header
-      - the Skills card with its launch toolbar
+      - the Skills card with its one line of controls
       - the Conversations group, with Archived and System folds
       - the Weekly recap card
       - a card for each skill source saved in Settings, below the recap
@@ -2278,8 +2296,8 @@ surfaces:
     reach:
       - the Skills card of the Life tab
     holds:
-      - a launch toolbar with a model picker, whose menu holds the Detached and Resume switches
-      - a search field for skills and conversations, a clear button and a scope chip for the conversations
+      - one line of controls, the search field, a sort pill while conversations are listed and a model pill whose menu holds the Detached and Resume switches
+      - the search field covers skills and conversations, with a clear button and a scope chip for the conversations
       - one row per skill in the life-os checkout with its avatar, a note for a Telegram binding or a restart that is due, when it was last used and a kebab
     does:
       - a row opens that skill's conversations
@@ -2289,7 +2307,9 @@ surfaces:
       - "search with no match: No skills match the filter, with a Clear filter button"
     links:
       - to: lifeos.model-menu
-        via: model picker
+        via: model pill
+      - to: lifeos.sort-menu
+        via: sort pill
       - to: lifeos.skill-menu
         via: row kebab
       - to: input.swipe-row
@@ -2297,12 +2317,21 @@ surfaces:
       - to: settings.folders
         via: Open Settings
 
+  - id: lifeos.sort-menu
+    area: lifeos
+    title: Conversation sort menu
+    root: data-surface
+    reach:
+      - the sort pill on the Skills card, while conversations are listed
+    holds:
+      - Recent and Created, with Relevance first while searching, and a tick on the one in force
+
   - id: lifeos.model-menu
     area: lifeos
     title: Skill launch model menu
     root: data-surface
     reach:
-      - the model picker on the Skills toolbar
+      - the model pill on the Skills card
     holds:
       - the visible models grouped by agent
       - the Detached and Resume switches, under the list
@@ -2340,23 +2369,76 @@ surfaces:
       - a skill's Conversations, or a search of two characters or more
     holds:
       - a Start new conversation button
-      - a Relevance, Recent and Created switch
-      - the conversations, each with its title and when it ran
+      - the conversations, each with its title, one line of when, which skill and its summary, a status mark and a kebab
+      - a Pinned group above the rest, once a conversation is pinned
       - "in a search, a divider above the partial, similar and closest hits in Relevance order, or a chip on each such row in a date order"
       - Archived and System folds
     does:
-      - a row opens the conversation sheet
+      - a row opens the conversation sheet, and the last-opened one stays filled
+      - on a touch screen a row swipes right to Resume and left to Pin or Unpin
     states:
       - a status line for loading, empty and failed
+      - "a row's mark: a spinner while its session works, a dot while it waits for you, a muted mark when that could not be checked, nothing without a session"
     links:
       - to: lifeos.convo-sheet
         via: a row
+      - to: lifeos.convo-menu
+        via: row kebab
+      - to: input.swipe-row
+        via: swipe a row
       - to: lifeos.archived
         via: Archived
       - to: lifeos.system
         via: System
       - to: lifeos.start-picker
         via: Start new conversation with no skill in scope
+
+  - id: lifeos.split.empty
+    area: lifeos
+    title: Conversation pane, empty
+    root: data-surface
+    reach:
+      - a wide window on the Life tab with no conversation open
+    holds:
+      - No conversation selected, and how to list and pick one
+    desktop: only on a wide window
+
+  - id: lifeos.split.selected
+    area: lifeos
+    title: Conversation pane
+    root: data-surface
+    reach:
+      - tap a conversation row, or follow a link to a conversation, on a wide window
+    holds:
+      - beside the list, the conversation sheet's title, kebab, lines and Resume, with the transcript between
+      - a Latest button that jumps to the end of the transcript
+    does:
+      - the selected row is tinted in the list, and another row takes the pane
+      - the close button, Escape or leaving the tab empties the pane
+    states:
+      - a state line for loading, a missing file and a reader that is unavailable
+    desktop: only on a wide window
+
+  - id: lifeos.convo-menu
+    area: lifeos
+    title: Conversation row menu
+    root: data-surface
+    reach:
+      - the kebab on a conversation row
+    holds:
+      - Resume, with its reason as the header when it can't run
+      - Pin to top or Unpin
+      - Read the conversation (not on a wide window, whose pane shows it) and Open raw
+      - Continue in Codex or Claude, when the model pill names the other agent
+      - Rename and Copy link
+      - Delete
+    links:
+      - to: lifeos.convo-viewer
+        via: Read the conversation
+      - to: lifeos.doc
+        via: Open raw
+      - to: chrome.confirm
+        via: Delete, Rename or Continue in
 
   - id: lifeos.archived
     area: lifeos
@@ -2384,31 +2466,44 @@ surfaces:
       - tap a conversation row
       - a link to a conversation
     holds:
-      - the conversation's title with a Rename button
-      - Read, Start new, Open raw, Copy link and Delete
-      - a model row that opens the resume model sheet
+      - the conversation's title and a kebab
+      - its skill, date, message count, agent and model, then its summary
       - a Resume button and a toast area
     does:
-      - Resume reopens it with the agent's own resume
-      - Delete asks the confirm dialog
+      - Resume reopens it with the agent's own resume, or opens the session that already holds it
     states:
       - a conversation whose file is gone says so
+      - a line while a session holds it, or when that could not be checked
+      - a disabled Resume with its reason
+    links:
+      - to: lifeos.convo-sheet-menu
+        via: header kebab
+
+  - id: lifeos.convo-sheet-menu
+    area: lifeos
+    title: Conversation sheet menu
+    root: data-surface
+    reach:
+      - the kebab in the conversation sheet's header
+    holds:
+      - the row menu's items without Resume
+      - Resume on model, with the model it would run on
     links:
       - to: lifeos.convo-viewer
-        via: Read
+        via: Read the conversation
       - to: lifeos.resume-model-sheet
-        via: model row
+        via: Resume on model
       - to: lifeos.doc
         via: Open raw
       - to: chrome.confirm
-        via: Delete
+        via: Delete, Rename or Continue in
 
   - id: lifeos.resume-model-sheet
     area: lifeos
     title: Model for this resume
     root: data-surface
     reach:
-      - the model row in the conversation sheet
+      - Resume on model in the conversation sheet's menu
     holds:
       - the models the agent can resume with
     does:
@@ -2465,7 +2560,7 @@ surfaces:
     title: Conversation viewer
     root: data-surface
     reach:
-      - Read in the conversation sheet
+      - Read the conversation in a conversation's row or sheet menu
       - a link with a convo parameter, which also selects the Life tab
     holds:
       - the conversation as read-only chat cards
@@ -2494,7 +2589,7 @@ surfaces:
     root: data-surface
     reach:
       - a file in the skill browser
-      - Open raw in the conversation sheet
+      - Open raw in a conversation's row or sheet menu
     holds:
       - the file's contents
       - Rename log and Delete log, for a log
@@ -2703,18 +2798,19 @@ surfaces:
       - Settings › Notifications
     holds:
       - "a This device switch that subscribes this device to Board notifications"
-      - "once subscribed, a switch each for Chief questions, Your session needs you, Nightly or Job failed and Tunnel switched on (on by default) and Lane merged (off by default)"
+      - "once subscribed, a switch each for Chief questions, Your session needs you, Job or pipeline failed and Tunnel switched on (on by default) and Lane merged (off by default)"
       - "a Quiet hours switch named with its window, on by default from 23:00 to 06:30"
+      - "while quiet hours are on, an Urgent switch (off by default) for Chief questions, Session needs you, Job or pipeline failed and Lane merged, that lets that kind be delivered at once during the window"
       - a status line and a footnote
     does:
       - This device asks the browser for permission, subscribes and saves the device; off unsubscribes it
-      - each kind switch and the quiet switch save at once for this device, and the server honours them
+      - each kind switch, the quiet switch and each urgent switch save at once for this device, and the server honours them
       - a notification tap opens the matching Board card (a session's card, the Chief's plan card, or the PRs and Jobs lane)
       - saving takes the passkey; with none at hand the first tap unlocks and shows the saved switches
     states:
       - a device that cannot receive push (no HTTPS, an iPhone outside the Home Screen app, a browser without push, notifications blocked) shows only the reason, never a switch
       - a worktree or test copy of the launcher shows that it sends no notifications, never a switch
-      - Unknown on the kind and quiet switches until the saved switches are read
+      - Unknown on the kind, quiet and urgent switches until the saved switches are read
       - read when Settings opens, never polled
 
   - id: settings.usage-shows
@@ -2785,6 +2881,7 @@ surfaces:
       - "Queue triggers, each off by default: Label (with its label name), Red CI and Schedule (with its entries, one per line: daily or a weekday, a time, the issue, an optional brief)"
       - "Timings, one number each: Re-ring after, Re-offer mail after, Hold turn end once per and Stall watchdog"
       - "Admission, one number each: Heavy lanes max, CPU busy above and Free memory needed, then a read-only line on what counts as heavy"
+      - "Gates: Run gates on other machines (Off, When this PC is busy or Always), Max gates at once on this PC, the gate hosts (alias and SSH destination, each with a Test button that runs the gate runner's smoke test and answers Passed, Failed or Unknown, or Reachable, Not reachable or Unknown when the runner is not on this PC, and a kebab; a mac host known only from this PC's Mac pre-merge setting is listed with no address and no kebab), a form with Add host, and a link to the gate host install guide"
       - a one-line explanation under every control
       - "How the chief works, read-only: the loop strip (Lane ends, Doorbell, Inbox, Verify, Stop and plan, Drain next)"
       - "Right now: the live values (worker cap, doorbell, fallback ring, auto-drain, compact and the four timings), each a button to its setting"
@@ -3064,6 +3161,15 @@ surfaces:
       - the kebab on a skill source
     holds:
       - Edit, which loads the source into the form
+      - Remove
+
+  - id: settings.chief-gate-host-menu
+    area: settings
+    title: Gate host menu
+    root: data-surface
+    reach:
+      - the kebab on a gate host
+    holds:
       - Remove
 
   - id: settings.outbox-menu

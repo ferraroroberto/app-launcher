@@ -34,26 +34,30 @@
           <span class="collapse-chevron" aria-hidden="true">›</span>
         </summary>
         <div class="collapse-body">
-        <!-- Card controls live in the body, never in the <summary> (#1132).
-             The shared launch toolbar (launch-toolbar.js, #1434), the same
-             one Code › Projects mounts: the model combo, then Detached and
-             Resume as vendored switches. -->
-        <div class="card-toolbar lifeos-toolbar">
+        <!-- The card's controls, on one line: the field, the sort pill (only
+             while conversations are listed) and the model pill, which is the
+             shared launch toolbar (launch-toolbar.js) Code › Projects mounts.
+             The one field covers skills and conversations: it filters the
+             skill names as you type and, from two characters, searches the
+             conversations too, grouped below. A skill's ⋮ Conversations
+             narrows it to that skill, shown as the chip inside the field; the
+             chip's ✕ widens to every skill. -->
+        <div class="lifeos-controls">
+          <label class="action-row-filter list-filter lifeos-search">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
+            <input id="lifeOsFilterInput" type="search" autocomplete="off" autocapitalize="none" spellcheck="false"
+                   placeholder="Skills and conversations" aria-label="Search skills and conversations">
+            <button data-track="life-os.filter-clear" id="lifeOsFilterClear" type="button" class="icon-button lifeos-filter-clear"
+                    title="Clear" aria-label="Clear search" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg></button>
+            <button data-track="life-os.convo-scope" id="lifeOsConvoScope" type="button" class="lifeos-convo-scope" hidden><span class="chip"><span class="lifeos-scope-in">in </span><span id="lifeOsConvoScopeName"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg></span></button>
+          </label>
+          <button data-track="life-sort.menu" id="lifeOsConvoSort" type="button" class="lifeos-sort-pill hit-target" hidden>
+            <svg class="icon lifeos-pill-glyph" aria-hidden="true" focusable="false"><use href="#i-arrow-down-up"></use></svg>
+            <span class="lifeos-pill-word"></span>
+            <svg class="icon lifeos-pill-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+          </button>
           <div id="lifeOsLaunchToolbar" class="launch-toolbar-slot"></div>
         </div>
-        <!-- One field for skills and conversations (#1504, decision 9 of
-             #1500): it filters the skill names as you type and, from two
-             characters, searches the conversations too, grouped below. A
-             skill's ⋮ Conversations narrows it to that skill, shown as the
-             chip inside the field; the chip's ✕ widens to every skill. -->
-        <label class="action-row-filter list-filter lifeos-search">
-          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-search"></use></svg>
-          <input id="lifeOsFilterInput" type="search" autocomplete="off" autocapitalize="none" spellcheck="false"
-                 placeholder="Skills and conversations" aria-label="Search skills and conversations">
-          <button data-track="life-os.filter-clear" id="lifeOsFilterClear" type="button" class="icon-button lifeos-filter-clear"
-                  title="Clear" aria-label="Clear search" hidden><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg></button>
-          <button data-track="life-os.convo-scope" id="lifeOsConvoScope" type="button" class="lifeos-convo-scope" hidden><span class="chip"><span id="lifeOsConvoScopeName"></span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg></span></button>
-        </label>
         <div id="lifeOsState" class="empty-state" role="status" hidden></div>
         <h4 id="lifeOsSkillsHead" class="lifeos-group-head overline" hidden>Skills <span id="lifeOsSkillsCount" class="lifeos-group-count"></span></h4>
         <ul id="lifeOsList" class="card-list action-rows" aria-label="Life OS skills"></ul>
@@ -69,9 +73,7 @@
         </div>
         <!-- The field's second group (#1504): the conversations a search
              found, or one skill's own, newest first. A row opens the
-             conversation sheet below. Its sort is the labelled segmented
-             control; Relevance (the server's rank) shows only while
-             searching. -->
+             conversation sheet below. -->
         <section id="lifeOsConvoGroup" class="lifeos-convo-group" data-surface="lifeos.conversations" aria-labelledby="lifeOsConvoHead" hidden>
           <div class="lifeos-group-bar">
             <h4 id="lifeOsConvoHead" class="lifeos-group-head overline">Conversations <span id="lifeOsConvoCount" class="lifeos-group-count"></span></h4>
@@ -82,11 +84,6 @@
             <button type="button" id="lifeOsConvoStartNew" class="icon-button lifeos-start-new" data-track="life-search-start-new" aria-label="Start new conversation" title="Start new conversation" hidden>
               <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
             </button>
-          </div>
-          <div id="lifeOsConvoSort" class="segmented lifeos-convo-sort" role="group" aria-label="Sort conversations">
-            <button type="button" class="segmented-item" data-sort="relevance" data-track="life-sort.relevance" aria-pressed="false">Relevance</button>
-            <button type="button" class="segmented-item" data-sort="interaction" data-track="life-sort.interaction" aria-pressed="false">Recent</button>
-            <button type="button" class="segmented-item" data-sort="created" data-track="life-sort.created" aria-pressed="false">Created</button>
           </div>
           <div id="lifeOsConvoState" role="status" aria-live="polite" hidden></div>
           <ul id="lifeOsConvoList" class="card-list action-rows lifeos-convo-list" aria-label="Conversations"></ul>

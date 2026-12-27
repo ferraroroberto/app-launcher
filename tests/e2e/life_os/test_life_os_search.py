@@ -9,11 +9,12 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e._geometry import assert_min_target, assert_no_overlap
-from tests.e2e.fixtures.ui import life_launch_switch
+from tests.e2e.fixtures.ui import life_launch_switch, open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.life_os._support import (
     _FAKE_CONVERSATIONS,
     _SEARCH_URL,
+    _below_the_split,
     _convo_rows,
     _mock_conversations,
     _mock_search,
@@ -22,6 +23,7 @@ from tests.e2e.life_os._support import (
     _open_conversations,
     _open_life,
     _pick_life_model,
+    _pick_sort,
     _skill_menu_item,
 )
 
@@ -35,6 +37,7 @@ def test_life_os_field_searches_conversations_across_every_skill(
     from two characters after the debounce, adds a Conversations group with
     ranked hits from every skill, each naming its skill (#1528) — the case
     the per-skill index cannot answer. One letter searches nothing."""
+    _below_the_split(authed_page)
     _mock_skills(authed_page)
     seen: list = []
     _mock_search(authed_page, [
@@ -66,7 +69,6 @@ def test_life_os_field_searches_conversations_across_every_skill(
     assert len(seen) == 1 and "q=spar" in seen[0] and "skill=" not in seen[0], seen
     expect(rows.first.locator(".action-row-meta")).to_contain_text("journal-daily")
     expect(rows.nth(1).locator(".action-row-meta")).to_contain_text("sparring-work")
-    expect(rows.nth(1).locator(".lifeos-monogram")).to_have_text("S")
     # The search is the owner's own words: nothing beyond the skills
     # filter's existing value holds them.
     stored = authed_page.evaluate(
@@ -122,7 +124,7 @@ def test_life_os_search_results_keep_server_relevance_order(
 ) -> None:
     """#1074: the client used to push search hits through the #886 date sort,
     so the best match sank below rows that merely mention the word. #1504:
-    while searching, Relevance is the first segment and the default.
+    while searching, Relevance leads the sort menu and is the default.
 
     The fixture makes the top-ranked hit the *oldest* row on both date axes,
     so a list that re-sorted by either date would render it last — and the
@@ -153,39 +155,38 @@ def test_life_os_search_results_keep_server_relevance_order(
     expect(rows).to_have_count(3, timeout=5_000)
     titles = rows.locator(".action-row-title")
     sort = authed_page.locator("#lifeOsConvoSort")
-    tab = lambda mode: sort.locator(f".segmented-item[data-sort='{mode}']")  # noqa: E731
     expect(titles).to_have_text(
         ["the ferry deep dive", "a ferry mention", "ferry in passing"]
     )
     expect(sort).to_have_attribute("data-sort", "relevance")
-    expect(sort.locator(".segmented-item:visible")).to_have_text(["Relevance", "Recent", "Created"])
+    sort.click()
+    expect(open_row_menu(authed_page).locator(".row-menu-label")).to_have_text(
+        ["Relevance", "Recent", "Created"])
+    authed_page.keyboard.press("Escape")
     # No skill is called "ferry": the count says so, and the no-match block
     # stays out of the way of the conversations under it.
     expect(authed_page.locator("#lifeOsSkillsHead")).to_have_text("Skills (0)")
     expect(authed_page.locator("#lifeOsFilterEmpty")).to_be_hidden()
 
-    tab("interaction").click()
-    expect(sort).to_have_attribute("data-sort", "interaction")
+    _pick_sort(authed_page, "interaction")
     expect(titles).to_have_text(
         ["ferry in passing", "a ferry mention", "the ferry deep dive"]
     )
-    tab("created").click()
-    expect(sort).to_have_attribute("data-sort", "created")
+    _pick_sort(authed_page, "created")
     expect(titles).to_have_text(
         ["a ferry mention", "ferry in passing", "the ferry deep dive"]
     )
 
     # …and relevance survives the round trip, because the re-sort runs off
     # the server's array rather than the rendered one.
-    tab("relevance").click()
-    expect(sort).to_have_attribute("data-sort", "relevance")
+    _pick_sort(authed_page, "relevance")
     expect(titles).to_have_text(
         ["the ferry deep dive", "a ferry mention", "ferry in passing"]
     )
 
     # A search's ordering is transient: a skill's list afterwards opens on
     # the browse default, never on the search's date pick.
-    tab("created").click()
+    _pick_sort(authed_page, "created")
     authed_page.locator("#lifeOsFilterInput").fill("")
     expect(authed_page.locator("#lifeOsConvoGroup")).to_be_hidden(timeout=5_000)
     _skill_menu_item(authed_page, "journal-daily", "[data-item=lifeos-convo-btn]").click()
@@ -325,7 +326,7 @@ def test_life_os_search_start_new_across_every_skill_is_a_plain_plus_that_opens_
     """#1588: spanning every skill, Start new opens the skill list instead and
     the owner taps one; the sheet closes and that skill starts fresh. It is
     there for a search with no hits, and ✕ leaves everything unlaunched. The
-    + itself is checked by ``_assert_a_plain_plus_and_a_full_width_sort``."""
+    + itself is checked by ``_assert_a_plain_plus``."""
     page = authed_page
     _mock_skills(page)
     seen: list = []
@@ -343,7 +344,7 @@ def test_life_os_search_start_new_across_every_skill_is_a_plain_plus_that_opens_
     expect(start).to_have_accessible_name("Start new conversation")
     expect(start).to_have_attribute("aria-haspopup", "dialog")
 
-    _assert_a_plain_plus_and_a_full_width_sort(page, start)
+    _assert_a_plain_plus(page, start)
     page.set_viewport_size({"width": 390, "height": 844})
 
     start.click()
@@ -414,11 +415,10 @@ def test_life_os_search_failure_stays_in_its_group(
         expect(authed_page.locator("#lifeOsSkillsHead")).to_have_text("Skills (1)")
 
 
-def _assert_a_plain_plus_and_a_full_width_sort(page: Page, start) -> None:
+def _assert_a_plain_plus(page: Page, start) -> None:
     """#1588 round 2: Start new is an unpainted vendored icon-button (a `+`
     glyph, no fill or border at rest, a 44px invisible target) at the trailing
-    end of the Conversations head, and the sort control spans the content
-    width like the search field, in both themes."""
+    end of the Conversations head, in both themes."""
     expect(start).to_have_class(re.compile(r"(^|\s)icon-button(\s|$)"))
     expect(start).not_to_have_class(re.compile(r"button-tint"))
     expect(start.locator("svg use")).to_have_attribute("href", "#i-plus")
@@ -439,21 +439,3 @@ def _assert_a_plain_plus_and_a_full_width_sort(page: Page, start) -> None:
             " b = g.querySelector('#lifeOsConvoStartNew').getBoundingClientRect();"
             " return b.left >= r.left && b.right <= r.right; }")
         assert fit, "Start new spills out of the Conversations group"
-        # The sort track runs the head's full width on a phone, three equal
-        # segments; a wide card keeps the track at a phone's width (360px).
-        for width in (390, 430, 1280):
-            page.set_viewport_size({"width": width, "height": 844})
-            geo = stable_eval(
-                page.locator("#lifeOsConvoGroup"),
-                "g => { const q = s => g.querySelector(s).getBoundingClientRect(),"
-                " bar = q('.lifeos-group-bar'), sort = q('#lifeOsConvoSort'),"
-                " segs = [...g.querySelectorAll('#lifeOsConvoSort .segmented-item')]"
-                ".map(e => e.getBoundingClientRect().width);"
-                " return {sortL: sort.left, sortR: sort.right, barL: bar.left,"
-                " barR: bar.right, segs}; }")
-            assert abs(geo["sortL"] - geo["barL"]) <= 1, (width, geo)
-            if width <= 430:
-                assert abs(geo["sortR"] - geo["barR"]) <= 1, (width, geo)
-            else:
-                assert geo["sortR"] - geo["sortL"] <= 361, (width, geo)
-            assert max(geo["segs"]) - min(geo["segs"]) <= 1, (width, geo)

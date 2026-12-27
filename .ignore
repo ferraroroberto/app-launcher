@@ -17,6 +17,7 @@
 /app/webapp/static/_vendored/controls/switch
 /app/webapp/static/_vendored/data/data-structure
 /app/webapp/static/_vendored/data/poll
+/app/webapp/static/_vendored/data/safe-link
 /app/webapp/static/_vendored/data/usage-log
 /app/webapp/static/_vendored/shell/auto-update
 /app/webapp/static/_vendored/shell/base
@@ -38,6 +39,7 @@
 /docs/ratchets/code/dead-code-ratchet.md
 /docs/ratchets/code/static-ratchet.md
 /docs/ratchets/code/structure-ratchet.md
+/docs/ratchets/machine/clean-tree-ratchet.md
 /docs/ratchets/machine/install-standard-ratchet.md
 /docs/ratchets/machine/port-host-ratchet.md
 /docs/ratchets/safety/personal-data-ratchet.md

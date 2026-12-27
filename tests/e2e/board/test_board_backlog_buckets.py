@@ -141,12 +141,10 @@ def test_backlog_buckets_count_fold_and_name_the_plan_groups(
 
     expect(_headings(authed_page)).to_have_text([
         "In progress (1)", "Waiting on you (1)", "Queued (1)", "Blocked (2)", "Not planned (2)"])
-    # Every open issue counts, the folded buckets included, and the sum line
-    # adds them up to the lane's count.
+    # Every open issue counts, the folded buckets included; with nothing to
+    # doubt about that total, no line sits above the buckets.
     expect(authed_page.locator(f"{LANE} .board-count")).to_have_text("10")
-    expect(authed_page.locator(f"{LANE} .board-bucket-sum-line")).to_have_text(
-        "10 open issues: 1 in progress · 1 waiting on you · 1 queued · 2 blocked"
-        " · 2 not planned · 1 umbrellas · 1 records · 1 dormant")
+    expect(authed_page.locator(f"{LANE} .board-bucket-sum-line")).to_have_count(0)
     folds = authed_page.locator(f"{LANE} .board-bucket.is-folded summary")
     expect(folds).to_have_text(["Umbrellas (1)", "Records (1)", "Dormant (1)"])
     expect(authed_page.locator(f"{LANE} .board-bucket.is-folded .board-bucket-fold").first).not_to_have_attribute("open", "")
@@ -186,7 +184,6 @@ def test_backlog_buckets_count_fold_and_name_the_plan_groups(
     expect(authed_page.locator("#boardRefresh")).to_be_enabled()
     authed_page.locator("#boardRefresh").click()
     expect(_headings(authed_page)).to_have_text([
-        "Unknown (9) · plan unreadable", "In progress (0)", "Waiting on you (0)",
-        "Queued (0)", "Blocked (0)", "Not planned (0)"])
+        "Unknown (9) · plan unreadable"])
     expect(authed_page.locator(f"{LANE} .board-lane-exception")).to_be_hidden()
 

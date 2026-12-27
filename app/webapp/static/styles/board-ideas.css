@@ -47,10 +47,8 @@
 .idea-sheet-link { color: var(--accent-text); }
 .idea-sheet-overline {
   margin: 10px 0 0;
-  font-size: var(--font-caption);
+  font-size: var(--font-label);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 .idea-sheet-text { margin: 0; font-size: var(--font-body-sm); }

@@ -35,6 +35,15 @@ export function chip(text, tone, extraClass) {
   return el;
 }
 
+// A normal state, said as a plain word at the end of an action-row's meta line:
+// a chip marks an exception, so a row where nothing is wrong wears none.
+export function stateWord(text, extraClass) {
+  const el = document.createElement('span');
+  el.className = 'action-row-meta-tail' + (extraClass ? ' ' + extraClass : '');
+  el.textContent = text;
+  return el;
+}
+
 // badge: 'alive' (green, the process is up), 'down' (red, it should be up
 // but is not), 'crown' (the fleet chief, instead of the alive badge), or
 // anything else for no badge (not running). `glyph` is an element (a brand

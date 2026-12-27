@@ -208,11 +208,10 @@ body.terminal-open {
   width: min(560px, 100%);
   max-height: 80vh;
   overflow-y: auto;
-  background: var(--card-2);
+  background: var(--card);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 18px 20px;
-  box-shadow: var(--shadow);
 }
 .summary-head {
   display: flex;
@@ -258,7 +257,7 @@ body.terminal-open {
   background: transparent;
   color: var(--fg);
   border: 0;
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 .key-btn:active { color: var(--accent-text); }
@@ -506,10 +505,10 @@ body.terminal-open {
    legible despite the disabled dim, and tint it so it reads as "busy". */
 .compose-record.working { color: var(--accent); font-size: var(--font-label); }
 /* Dictation unavailable, on aria-disabled so a tap still lands and says why.
-   Half the glyph's own colour: the hairline colour a disabled icon takes all but
-   vanishes on dark, and an unseen mic reads as a missing one. */
+   The field-boundary grey, a step quieter than a live glyph: the hairline colour a
+   disabled icon takes all but vanishes on dark, and an unseen mic reads as a missing one. */
 .icon-button.compose-record[aria-disabled="true"],
-.icon-button.compose-record[aria-disabled="true"]:hover { color: color-mix(in srgb, var(--muted) 55%, transparent); cursor: default; }
+.icon-button.compose-record[aria-disabled="true"]:hover { color: var(--control-border); cursor: default; }
 /* Arming: the tap landed and the mic is starting — an
    hourglass in the accent, so a second tap is not needed to find out. */
 .compose-record.arming { color: var(--accent-text); cursor: progress; }
@@ -577,7 +576,7 @@ body.terminal-open {
   height: 18px;
   border-radius: 50%;
   border: none;
-  background: var(--danger, #d9534f);
+  background: var(--danger);
   color: var(--accent-fg);
   font-size: var(--font-caption);
   line-height: 18px;

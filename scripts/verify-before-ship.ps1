@@ -203,6 +203,9 @@ $ratchetStages = @(
        NotConfirmed = "git was unusable, or a script or code file could not be read, decoded or parsed"
        Failed = "a file gained a port, host or hub address literal beyond .ratchets/port-host.json; ask src/hub_endpoint.py or the config, see the named line above." }
     # An app whose installer falls behind, or loses its migration table, needs a hand-made move to another PC.
+    @{ Name = "clean tree"; Argv = @("-m", "fleet_ratchets.clean_tree_ratchet")
+       NotConfirmed = "git or the start smoke could not be observed"
+       Failed = "the start smoke wrote a path beyond .ratchets/clean-tree.json; send runtime output to an ignored state dir, see the named path above." }
     @{ Name = "install standard"; Argv = @("-m", "fleet_ratchets.install_standard_ratchet")
        NotConfirmed = "an installer module or docs/install.md could not be read, or src/installer_migrate.py does not load"
        Failed = "an installer module is behind or undeclared, [install.migrate] does not parse, or docs/install.md lost a section, beyond .ratchets/install-standard.json; see the named hit above." }

@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 from src.runtime_data import app_dir_env_var, runtime_db_path
-from tests.e2e._autoboot_env import APP_SLUG, runtime_data_env
+from tests.e2e._autoboot_env import APP_SLUG, runtime_data_env, webapp_isolation_env
 
 _CONFTEST = Path(__file__).resolve().parent.parent.parent / "e2e" / "fixtures" / "autoboot.py"
 
@@ -51,7 +51,15 @@ def _webapp_extra_env_calls() -> list[str]:
 def test_autoboot_webapp_spawn_applies_the_runtime_data_env() -> None:
     envs = _webapp_extra_env_calls()
     assert len(envs) == 1, "expected exactly one extra_env in _spawn_webapp"
-    assert "runtime_data_env(" in envs[0], (
+    assert "webapp_isolation_env(" in envs[0], (
         "the autoboot webapp is spawned without the runtime-data override; "
         "its usage log would land in the owner's real store (#1685)"
     )
+
+
+def test_isolation_env_carries_the_runtime_data_env(tmp_path: Path) -> None:
+    env = webapp_isolation_env(
+        session_host_port=9, config_path=tmp_path / "c.json", startup_dir=tmp_path,
+        audit_dir=tmp_path, runtime_data_dir=tmp_path, host_state_dir=tmp_path,
+    )
+    assert runtime_data_env(tmp_path).items() <= env.items()

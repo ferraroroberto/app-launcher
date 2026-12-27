@@ -333,7 +333,8 @@ def test_every_control_meets_the_44px_floor(
 
         # The card toolbars' toggles carry visible labels (#1176) and wrap: no
         # two expanded targets there may share pixels, on a line or across one.
-        toolbar = page.locator(".pane:not([hidden]) .card-toolbar button:visible")
+        toolbar = page.locator(
+            ".pane:not([hidden]) :is(.card-toolbar, .lifeos-controls) button:visible")
         if toolbar.count() >= 2:
             assert_no_overlap(toolbar)
 

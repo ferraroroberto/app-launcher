@@ -28,7 +28,7 @@
   --accent-text: #0550ae;    /* accent TEXT on an accent-soft tint */
   --success: #1a7f37;
   --attention: #9a6700;
-  --attention-fg: #ffffff;   /* text on an attention fill */
+  --attention-fg: var(--card); /* text on an attention fill, both themes: white here, near-black in dark */
   --danger: #cf222e;
   /* Status TEXT on its own 16% tint (badge, banner, destructive tint): the
      base hue drops under AA there, so text takes these and the base stays
@@ -42,24 +42,30 @@
      filter-pill fill, whose text is --fg (--muted drops under AA on it). */
   --control-border: #818b98;
   --neutral-soft: color-mix(in srgb, var(--muted) 16%, transparent);
-  --star: #bf8700;           /* favorite-star gold (spec tile-yellow) */
-  /* The spec's tile fills: the History sheet's per-agent series, so an
-     agent's mark and its chart segment share one fill. */
+  /* Status tints, the spec's one 16% mix: a badge, a banner, a destructive press. */
+  --success-soft: color-mix(in srgb, var(--success) 16%, transparent);
+  --attention-soft: color-mix(in srgb, var(--attention) 16%, transparent);
+  --danger-soft: color-mix(in srgb, var(--danger) 16%, transparent);
+  --star: var(--tile-yellow); /* favorite-star gold */
+  /* The spec's tile fills. The History sheet's --brand-* tokens point at
+     them, so an agent's mark and its chart segment share one fill. */
   --tile-green: #1f883d;
   --tile-blue: #0969da;
   --tile-purple: #8250df;
   --tile-orange: #bc4c00;
   --tile-yellow: #bf8700;
-  --code-fg: #1f2328;        /* text inside a code/output inset */
-  /* Unified-diff line tints (GitHub's light diff palette): added /
-     removed line background + text, hunk-header text. Status colors stay
-     for state; these are the one legitimately green/red *surface* pair. */
-  --diff-add-bg: #dafbe1;
-  --diff-add-fg: #1a7f37;
-  --diff-del-bg: #ffebe9;
-  --diff-del-fg: #cf222e;
-  --diff-hunk-fg: #0969da;
-  /* Terminal screen: dark in both themes by default (ANSI output is
+  --code-fg: var(--fg);      /* text inside a code/output inset */
+  /* Unified-diff lines: the status tint behind the status text, and the
+     accent for a hunk header. */
+  --diff-add-bg: var(--success-soft);
+  --diff-add-fg: var(--success-text);
+  --diff-del-bg: var(--danger-soft);
+  --diff-del-fg: var(--danger-text);
+  --diff-hunk-fg: var(--accent-text);
+  /* Exception to the palette: a terminal is not an app surface. Its ground is
+     what ANSI output is authored against, and terminal-theme.js holds the
+     sixteen ANSI colours for the same reason.
+     Terminal screen: dark in both themes by default (ANSI output is
      authored against dark), same model as home-automation's --video-matte
 . terminal.js reads these. The opt-in override after the dark
      block flips them light when the user asks the terminal
@@ -72,17 +78,20 @@
      session overlay, fixed outside .app, takes the same value so its top bar
      starts level with the tabs' header card. */
   --standalone-head-offset: 12px;
-  /* A sent HTML document's canvas: white in both themes, as a browser shows
+  /* Exception: a sent HTML document's canvas, white in both themes, as a browser shows
      a page that sets no background of its own. */
   --doc-canvas: #ffffff;
-  /* Over any page, in both themes: the image viewer and the dimmed layer behind a dialog. */
+  /* Exception: these lie over any page, in both themes, so they cannot follow
+     one: the image viewer and the dimmed layer behind a dialog. */
   --lightbox-bg: rgba(0, 0, 0, 0.92);
   --lightbox-fg: #ffffff;
   --dialog-scrim: rgba(0, 0, 0, 0.55);
-  /* elevation — cards lean on surface + hairline; popovers/toasts share one
-     shadow token, the floating bottom bar its own (--tabbar-shadow, the only
-     real shadow). */
+  /* elevation — cards lean on surface + hairline. Only a layer that floats
+     over other content casts a shadow, through one of three tokens: menus,
+     popovers and toasts (--shadow), the bottom bar (--tabbar-shadow) and a
+     segmented control's raised choice (--segment-shadow). */
   --shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
+  --segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); /* the vendored segmented control's value */
   --tabbar-bg: rgba(255, 255, 255, 0.62);
   --tabbar-border: rgba(0, 0, 0, 0.08);
   --tabbar-pill: rgba(0, 0, 0, 0.07);
@@ -100,12 +109,13 @@
      equivalent status color is --danger, so alias rather than fork a second
      red. Lazily re-resolves per theme same as the accent-soft trio above. */
   --deficit: var(--danger);
-  --deficit-soft: rgb(from var(--danger) r g b / 0.12);
-  --deficit-border-soft: rgb(from var(--danger) r g b / 0.30);
+  --deficit-soft: var(--danger-soft);
+  --deficit-border-soft: color-mix(in srgb, var(--danger) 24%, transparent);
   /* radii (rounded scale) — theme-independent */
   --radius-sm: 8px;
   --radius-md: 12px;
   --radius: 16px;            /* rounded.lg — cards */
+  --radius-code: 6px;        /* components.code-inline: a code chip inside a line of text */
   --radius-pill: 9999px;
   --radius-nav: 30px;        /* the floating bottom-tab bar */
   /* spacing scale + the uniform gutter (between cards and from page edges) */
@@ -167,7 +177,7 @@
   --close-bg: transparent;
   /* Vendored switch.css contract; its off-track
      is --control-border and its on-track is --accent-fill. */
-  --toggle-knob: #ffffff;
+  --toggle-knob: var(--accent-fg);
   color-scheme: light;
   /* --bottom-tabs-* geometry (height/margin/pill-height/padding/gap/label)
      is intentionally undefined here — nav-tabs.css's own canonical
@@ -196,24 +206,16 @@
   --accent-text: #58a6ff;
   --success: #3fb950;
   --attention: #d29922;
-  --attention-fg: #181818;   /* the brighter dark amber carries dark text */
   --danger: #f85149;
   --success-text: #56d364;
   --danger-text: #ff7b72;
   --attention-text: #e3b341;
   --control-border: #6e7681;
-  --star: #d29922;           /* spec tile-yellow, dark value */
   --tile-green: #238636;
   --tile-blue: #1f6feb;
   --tile-purple: #8957e5;
   --tile-orange: #bd561d;
   --tile-yellow: #9e6a03;
-  --code-fg: #e6edf3;
-  --diff-add-bg: rgba(46, 160, 67, 0.15);
-  --diff-add-fg: #3fb950;
-  --diff-del-bg: rgba(248, 81, 73, 0.15);
-  --diff-del-fg: #f85149;
-  --diff-hunk-fg: #2f81f7;
   /* Depth on a near-black canvas comes from surface lightness, not shadow. */
   --shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
   --tabbar-bg: rgba(42, 45, 52, 0.55);
@@ -378,7 +380,7 @@ html, body {
   margin: var(--gap) 0;
   padding: 10px 14px;
   border-radius: var(--radius-md);
-  background: rgb(from var(--attention) r g b / 0.16);
+  background: var(--attention-soft);
   color: var(--attention-text);
   font-size: var(--font-body-sm);
   overflow-wrap: anywhere;
@@ -437,15 +439,17 @@ html, body {
   justify-content: center;
   gap: 8px;
 }
-/* The overline role (design.md): date and list group headers, the one caps use. */
+/* A date or list group header: sentence case at the label size, told apart by
+   weight and colour. The last two lines undo the spaced capitals the vendored
+   action-row gives this class. */
 .overline {
   margin: 4px 14px 6px;
-  font-size: var(--font-caption);
+  font-size: var(--font-label);
   font-weight: 600;
   line-height: 1.1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--muted);
+  letter-spacing: normal;
+  text-transform: none;
 }
 
 /* A hairline divider between the card's sections, the same recipe the rest

@@ -59,7 +59,7 @@ def test_everything_else_refused(tree, rel):
 def test_row_for_archived_file_resolves_through_archive(tree):
     layout, skill = tree
     root = layout.engine
-    cfg = SimpleNamespace(life_os_dir=str(root), life_os_packs=[], fleet_config_dir=str(root / "nofleet"))
+    cfg = SimpleNamespace(life_os_dir=str(root), life_os_packs=[], life_os_conversation_pins=[], fleet_config_dir=str(root / "nofleet"))
     rows = _conversation_rows(cfg, [{"file": "2026-01-01-0900-old.md"}], skill=skill)
     assert rows[0]["resume_reason"] not in (
         "Capture path is outside this skill.", "Capture is missing.")
@@ -88,7 +88,7 @@ def test_refusal_reasons_are_all_distinct():
 def test_missing_file_has_its_own_reason(tree):
     layout, skill = tree
     root = layout.engine
-    cfg = SimpleNamespace(life_os_dir=str(root), life_os_packs=[], fleet_config_dir=str(root / "nofleet"))
+    cfg = SimpleNamespace(life_os_dir=str(root), life_os_packs=[], life_os_conversation_pins=[], fleet_config_dir=str(root / "nofleet"))
     rows = _conversation_rows(cfg, [{"file": "2026-01-01-0900-gone.md"}], skill=skill)
     assert rows[0]["resume_reason"] == "Capture is missing."
 

@@ -91,6 +91,7 @@ _live_state_guard.install()
 from tests import _progress_log  # noqa: E402
 from tests._credential_hygiene import pytest_runtest_makereport  # noqa: E402,F401
 from tests._fixture_auth import AUTH, FIXTURE_TOKEN  # noqa: E402
+from tests._hot_poll_deadline import _no_hot_poll_deadline, real_hot_poll_deadline  # noqa: E402,F401
 from tests._progress_log import (  # noqa: E402,F401
     pytest_runtest_logreport,
     pytest_runtest_logstart,
@@ -221,19 +222,20 @@ def _no_real_restart(monkeypatch):
 @pytest.fixture(autouse=True)
 def _no_real_tray_side_effects(tmp_path, monkeypatch):
     """Never install a package or alert the owner's phone from a test that drives
-    the tray's restarts, nor record its made-up incidents in the live list. A test
-    of one of the three replaces its stub."""
-    from src.launching import requirements_sync
+    the tray's restarts, nor record its made-up incidents in the live list or its
+    breadcrumbs in the live watchdog log. A test of one of these replaces its stub."""
+    from src import self_update
     from src.monitoring import heal_incidents
 
     def _refuse(lines):
         raise AssertionError(f"a test tried to install {lines}")
 
-    monkeypatch.setattr(requirements_sync, "run_pip", _refuse)
+    monkeypatch.setattr(self_update, "run_pip", _refuse)
     monkeypatch.setattr(heal_incidents, "STORE", tmp_path / "self-heal-incidents.json")
     tray = sys.modules.get("app.tray.tray")
     if tray is not None:
         monkeypatch.setattr(tray, "_alert", lambda title, message: None)
+        monkeypatch.setattr(tray, "WATCHDOG_LOG", tmp_path / "watchdog.log")
 
 
 @pytest.fixture(autouse=True)
@@ -779,7 +781,7 @@ async def _cancel_leftover_tasks(keep: set) -> None:
 
 
 @pytest.fixture
-def webapp_client(_client_loop, tmp_path: Path, monkeypatch) -> Iterator[tuple]:
+def webapp_client(_client_loop, _no_hot_poll_deadline, tmp_path: Path, monkeypatch) -> Iterator[tuple]:
     """Build a fresh launcher webapp wired to temp dirs + mocked deps.
 
     Yields ``(client, app, overrides)``:

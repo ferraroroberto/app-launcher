@@ -165,13 +165,13 @@ function build(card, g, now) {
   const actions = el('div', 'board-plan-gate-actions');
   actions.setAttribute('role', 'group');
   actions.setAttribute('aria-label', 'Answer the plan');
-  actions.appendChild(gateButton('button-primary board-plan-gate-approve', 'Approve', {
+  actions.appendChild(gateButton('button-tint board-plan-gate-approve', 'Approve', {
     track: 'board.plan-gate-approve', enabled: ready && !!opts.approve,
     onClick: function () {
       send(card, opts.approve, null, 'approve');
     },
   }));
-  actions.appendChild(gateButton('button-tint board-plan-gate-refine', 'Refine…', {
+  actions.appendChild(gateButton('button-ghost board-plan-gate-refine', 'Refine…', {
     track: 'board.plan-gate-refine', enabled: ready && !!opts.feedback,
     onClick: function () {
       openPlanRefineSheet(titles.get(card.session_id) || 'this lane', card.session_id, function (text) {
@@ -179,7 +179,7 @@ function build(card, g, now) {
       });
     },
   }));
-  actions.appendChild(gateButton('button-tint board-plan-gate-stop', 'Stop', {
+  actions.appendChild(gateButton('button-ghost board-plan-gate-stop', 'Stop', {
     track: 'board.plan-gate-stop', enabled: ready && !!opts.feedback,
     onClick: function () {
       send(card, opts.feedback, STOP_NOTE, 'stop');

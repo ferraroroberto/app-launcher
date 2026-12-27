@@ -69,7 +69,7 @@ a.chief-answer-ref::before {
   border-radius: var(--radius) var(--radius) 0 0;
 }
 .chief-answers-defaults { margin: 0 0 8px; }
-.chief-answers-picks { display: block; margin-bottom: 12px; }
+.chief-answers-picks { display: block; margin-bottom: 12px; font-size: var(--font-label); }
 @media (max-width: 520px) {
   .chief-answers-dialog, .idea-sheet-dialog {
     width: 100vw;

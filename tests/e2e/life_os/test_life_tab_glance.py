@@ -14,7 +14,7 @@ pass on #1439 and by #1503 (step 3/6 of #1500):
   what ``actionRow`` produced before they existed (the golden below was
   captured from ``main`` at 2e0227c).
 * The weekly recap is one glance row under Skills, and rises above it while
-  it is the exception; that exception reaches the header ("recap overdue"),
+  it is the exception; that exception reaches the header ("Recap overdue"),
   per the header rule.
 * The Skills list has a persisted filter; rename goes through a vendored
   dialog, never a native ``prompt()``.
@@ -39,6 +39,7 @@ from tests.e2e.fixtures.waits import (
     stable_eval,
     wait_until,
 )
+from tests.e2e.life_os._support import _below_the_split
 
 pytestmark = pytest.mark.smoke
 
@@ -400,6 +401,7 @@ def test_every_skill_shows_and_the_filter_narrows_and_persists(life) -> None:
     _assert_every_life_sheet_backs_out_the_same_way(page)
     assert page.evaluate(_ROWS) == _GOLDEN
 
+    _below_the_split(page)
     flt = page.locator("#lifeOsFilterInput")
     expect(flt).to_have_attribute("placeholder", "Skills and conversations")
     flt.fill("READ")
@@ -425,11 +427,11 @@ def test_every_skill_shows_and_the_filter_narrows_and_persists(life) -> None:
 # on its own render.
 _RECAP_STATES = [
     ({"staleness": "overdue", "age_days": 16.0, "proposal_pending": True},
-     "recap overdue", "attention", "last run 16 days ago",
+     "Recap overdue", "attention", "last run 16 days ago",
      [("overdue", "attention"), ("draft ready", "accent")]),
     ({"staleness": "fresh", "age_days": 0.2}, "3 skills", None,
      "last run today", []),
-    ({"staleness": "due", "age_days": 1.0}, "recap due", "attention",
+    ({"staleness": "due", "age_days": 1.0}, "Recap due", "attention",
      "last run 1 day ago", [("due", "attention")]),
     ({"staleness": "never", "age_days": None}, "3 skills", None, "never run", []),
     ({"available": False, "staleness": "overdue"}, "3 skills", None, None, []),

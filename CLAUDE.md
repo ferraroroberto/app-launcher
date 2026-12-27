@@ -30,6 +30,7 @@ Phone-first launcher hub for the rest of the home stack. Five tabs: **Coding**, 
   - `[windows_only_ratchet]`: `docs/ratchets/testing/windows-only-ratchet.md`.
   - `[probe_fake_ratchet]`: `docs/ratchets/testing/probe-fake-ratchet.md`. A new probe module joins `probes` with its fakes in `tests/unit/probes/`; a `MAC_NIGHTLY: unverified` gate line is reported as such.
   - `[port_host_ratchet]`: `docs/ratchets/machine/port-host-ratchet.md`. A hub client asks `src.clients.hub_url.endpoint(cfg)`, which honours the Settings switch.
+  - `[clean_tree_ratchet]`: `docs/ratchets/machine/clean-tree-ratchet.md`. The start it watches is `scripts/clean_tree_smoke.py`.
   - `[install_standard_ratchet]`: `docs/ratchets/machine/install-standard-ratchet.md`.
   - `[personal_data_ratchet]`: `docs/ratchets/safety/personal-data-ratchet.md`.
   - `[glossary_ratchet]`: `docs/ratchets/writing/glossary-ratchet.md`.

@@ -1,7 +1,6 @@
-/* The Backlog's buckets: a sum line that adds them up to the lane's count,
-   then each bucket a fold on the chief plan card's heading, inset like the
-   owner checks'. Waiting and Unknown take the attention text; an empty
-   bucket is its heading alone. */
+/* The Backlog's buckets: a note on the lane's total when it cannot be
+   trusted, then each bucket a fold on the chief plan card's heading, inset
+   like the owner checks'. Waiting and Unknown take the attention text. */
 .board-bucket-fold > .board-plan-fold-summary,
 .board-bucket-sum > .board-bucket-sum-line { padding-inline: var(--board-card-inset, 14px); }
 .board-bucket-sum > .board-bucket-sum-line { margin: 4px 0 2px; }

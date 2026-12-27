@@ -28,6 +28,21 @@ time.sleep(60)
 """
 
 
+def _read_pid(ready: Path, proc: subprocess.Popen) -> int:
+    """Wait, within a bound, for the worker's pid file to appear and be readable.
+
+    Windows can refuse a read for a moment right after the atomic rename, so a
+    refusal counts as "not ready yet".
+    """
+    deadline = time.monotonic() + 30
+    while True:
+        try:
+            return int(ready.read_text())
+        except (FileNotFoundError, PermissionError) as exc:
+            assert proc.poll() is None and time.monotonic() < deadline, f"worker never came up: {exc!r}"
+            time.sleep(0.05)
+
+
 @contextmanager
 def _worker(script: Path, arg: str) -> Iterator[Tuple[int, int]]:
     """Run ``script`` as ``arg``; yield (started pid, interpreter pid).
@@ -39,12 +54,7 @@ def _worker(script: Path, arg: str) -> Iterator[Tuple[int, int]]:
     script.write_text(_SLEEP_SCRIPT, encoding="utf-8")
     proc = subprocess.Popen([sys.executable, arg], cwd=str(script.parent), creationflags=NO_WINDOW)
     try:
-        ready = script.with_suffix(".pid")
-        deadline = time.monotonic() + 30
-        while not ready.exists():
-            assert proc.poll() is None and time.monotonic() < deadline, "worker never came up"
-            time.sleep(0.05)
-        yield proc.pid, int(ready.read_text())
+        yield proc.pid, _read_pid(script.with_suffix(".pid"), proc)
     finally:
         proc.kill()
         proc.wait(timeout=10)
@@ -115,6 +125,21 @@ def test_finds_a_script_named_relative_to_the_process_cwd(tmp_path: Path, met_fi
         bat = _bat(tmp_path, "python rel_worker.py\r\n")
         first = met_first(pids)
         assert bat_running.find_running_target(bat) == first
+
+
+def test_a_refused_first_read_of_the_pid_file_is_retried(tmp_path: Path, monkeypatch):
+    real = Path.read_text
+    refused: list[Path] = []
+
+    def refuse_once(self, *args, **kwargs):
+        if self.suffix == ".pid" and not refused and self.exists():
+            refused.append(self)
+            raise PermissionError(13, "Permission denied", str(self))
+        return real(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", refuse_once)
+    with _worker(tmp_path / "worker.py", "worker.py") as (started, interpreter):
+        assert refused and started > 0 and interpreter > 0
 
 
 def test_nothing_running_is_none(tmp_path: Path):

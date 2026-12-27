@@ -139,7 +139,7 @@ def test_code_row_reads_the_boards_status_and_age(
     board_meta = authed_page.locator(
         '#boardColumns li.board-item[data-session-id="s-work"] .board-card-meta')
     expect(board_meta.locator(".action-row-meta-text")).to_have_text("demo-garden · working")
-    expect(board_meta.locator(".action-row-meta-tail")).to_have_text("9m")
+    expect(board_meta.locator(".action-row-meta-tail").first).to_have_text("9m")
 
 
 @pytest.mark.iphone

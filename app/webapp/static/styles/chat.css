@@ -80,7 +80,7 @@
 .session-mode-btn[aria-pressed="true"] {
   background: var(--card);
   color: var(--accent);
-  box-shadow: 0 1px 2px rgb(from var(--fg) r g b / 0.12);
+  box-shadow: var(--segment-shadow);
 }
 .session-mode-btn[aria-disabled="true"] {
   background: var(--input-bg);
@@ -419,7 +419,7 @@
 .tr-md code {
   padding: 1px 6px;
   background: var(--neutral-soft);
-  border-radius: 6px;
+  border-radius: var(--radius-code);
   color: var(--fg);
   font-family: var(--font-mono);
   font-size: 0.875em;
@@ -441,11 +441,10 @@
   margin: 0;
   padding: 0 5px;
   border: 1px solid var(--accent-border-soft);
-  border-radius: 6px;
+  border-radius: var(--radius-code);
   background: var(--accent-soft);
   color: var(--accent-text);
   font: inherit;
-  font-family: var(--font-mono);
   font-size: 0.875em;
   line-height: normal;
   vertical-align: baseline;
@@ -455,6 +454,7 @@
 .tr-md .tr-file-chip .icon { align-self: center; }
 .tr-file-chip-name {
   min-width: 0;
+  font-family: var(--font-mono);
   overflow: hidden;
   text-overflow: ellipsis;
 }

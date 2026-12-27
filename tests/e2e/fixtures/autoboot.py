@@ -22,30 +22,18 @@ from typing import IO, Iterator, List, Optional
 
 import pytest
 
-from src.clients.github import GH_CMD_ENV
-from src.desktop.input import FAKE_INPUT_ENV as _FAKE_INPUT_ENV
-from src.life_os.google_calendar import TOKEN_ENV as _CALENDAR_TOKEN_ENV
 from tests._credential_hygiene import count_leaked_credentials, disposable_webapp_config
-from tests.e2e._autoboot_env import runtime_data_env
+from tests.e2e._autoboot_env import webapp_isolation_env
 from tests.e2e._process_teardown import reap_stub_children
 from tests.e2e._process_teardown import terminate_tree as _terminate
 from tests.e2e.fixtures.env import (
     AUDIT_DIR_ENV,
     AUTOBOOT_STATE,
-    GUARD_FAKE_KEY,
-    GUARD_FAKE_TASK,
-    GUARD_KEY_ENV,
-    GUARD_TASK_ENV,
-    LID_ABSENT_ENV,
     REPO_ROOT,
-    SESSION_HOST_PORT_ENV,
     SESSIONS_DIR,
-    STARTUP_DIR_ENV,
-    SYNTHETIC_GH_CMD,
     UPLOAD_ROOT_ENV,
     UPLOADS_DIR,
     WEBAPP_CONFIG,
-    WEBAPP_CONFIG_PATH_ENV,
 )
 from tests.e2e.fixtures.launch_target import (
     launch_target_dir,
@@ -62,7 +50,6 @@ from tests.e2e.fixtures.processes import (
     spawn,
 )
 from tests.e2e.stub_session import write_claude_shim as _write_claude_shim
-from tests.host._synthetic_host import synthetic_host_env
 
 logger = logging.getLogger(__name__)
 
@@ -288,29 +275,14 @@ def boot_webapp(iso: Isolation, servers: Servers, sh_port: int) -> str:
         return spawn(
             wa_cmd,
             wa_log,
-            extra_env={
-                SESSION_HOST_PORT_ENV: str(sh_port),
-                WEBAPP_CONFIG_PATH_ENV: str(iso.cfg_copy),
-                STARTUP_DIR_ENV: str(iso.startup_dir),
-                GUARD_TASK_ENV: GUARD_FAKE_TASK,
-                GUARD_KEY_ENV: GUARD_FAKE_KEY,
-                LID_ABSENT_ENV: "1",
-                AUDIT_DIR_ENV: str(iso.audit_dir),
-                **runtime_data_env(iso.runtime_data_dir),
-                # The Apps tab reads the perf ledger under the hooks state
-                # dir; a gate run must not show this machine's real results.
-                "CLAUDE_HOOKS_STATE_DIR": str(iso.host_state_dir),
-                GH_CMD_ENV: SYNTHETIC_GH_CMD,
-                # The Screen view's input is recorded, never sent: the
-                # gate runs on the owner's desktop (#1521).
-                _FAKE_INPUT_ENV: "1",
-                # Settings asks Google about the Life OS calendar token: a
-                # gate run reads none, never the owner's.
-                _CALENDAR_TOKEN_ENV: str(iso.host_state_dir / "no-google-token.json"),
-                # The app renders under a synthetic account and home, so the
-                # screenshot privacy check also catches the account name.
-                **synthetic_host_env({}, iso.host_state_dir),
-            },
+            extra_env=webapp_isolation_env(
+                session_host_port=sh_port,
+                config_path=iso.cfg_copy,
+                startup_dir=iso.startup_dir,
+                audit_dir=iso.audit_dir,
+                runtime_data_dir=iso.runtime_data_dir,
+                host_state_dir=iso.host_state_dir,
+            ),
         )
 
     servers.wa_proc, port = boot_on_free_port(

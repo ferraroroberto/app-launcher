@@ -103,7 +103,7 @@ def test_open_if_running_answers_with_the_open_session(webapp_client, monkeypatc
 
     seen = {}
 
-    async def fake_resume_or_open(skill, request, body, row):
+    async def fake_resume_or_open(skill, request, body, row, **_kwargs):
         seen.update(skill=skill.id, row=row)
         return {"conversation_action": "open", "session": {"session_id": "abc"}}
 

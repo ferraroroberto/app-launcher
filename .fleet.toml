@@ -88,12 +88,12 @@ single_instance = { src = "app/tray/single_instance.py", sha = "f911e1c5adc679fe
 shot_capture = { src = "tests/e2e/_shot.py", sha = "160b54e2e0bcf76541d0a5f9bb4d6265dd493c31", dest = "tests/e2e/_shot.py" }
 shot_baseline = { src = "scripts/shot_baseline.py", sha = "4a06ca84fc9c5005d4be7fa505c9d0e7c0472dba", dest = "scripts/shot_baseline.py" }
 layout_lint = { src = "tests/e2e/_layout_lint.py", sha = "d650fd33d779c20a27a13456156b87924b6c097c", dest = "tests/e2e/_layout_lint.py" }
-page-foot = { src = "app/webapp/static/_vendored/shell/page-foot", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/page-foot" }
+page-foot = { src = "app/webapp/static/_vendored/shell/page-foot", sha = "4d0e2252ad764dd3ea8aee649dc12c067a23cac0", dest = "app/webapp/static/_vendored/shell/page-foot" }
 security-settings = { src = "app/webapp/static/_vendored/access/security-settings", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/access/security-settings" }
 auto-update = { src = "app/webapp/static/_vendored/shell/auto-update", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/auto-update" }
 settings-group = { src = "app/webapp/static/_vendored/surfaces/settings-group", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/surfaces/settings-group" }
 listing_shuffle = { src = "tests/listing_shuffle/_listing_shuffle.py", sha = "664b8614e3277c6bc93a4bc44dedbf7afe990338", dest = "tests/listing_shuffle/_listing_shuffle.py" }
-webapp_serve = { src = "app/webapp/serve.py", sha = "b2aee10ff3db033495dc535e6993ec6a331b98b6", dest = "app/webapp/serve.py" }
+webapp_serve = { src = "app/webapp/serve.py", sha = "0b042f2c679a234c62b96f005e62dae5d3075a73", dest = "app/webapp/serve.py" }
 tray_watchdog = { src = "app/tray/watchdog.py", sha = "072d7355da45001255c3d53db00f80c3a3393900", dest = "app/tray/watchdog.py" }
 toast = { src = "app/webapp/static/_vendored/surfaces/toast", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/surfaces/toast" }
 build-watch = { src = "app/webapp/static/_vendored/shell/build-watch", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/build-watch" }
@@ -106,6 +106,7 @@ ports_scan = { src = "src/ports_scan.py", sha = "3edf826135cbc9e5fbf37ca25dc97fe
 google-connection = { src = "app/webapp/static/_vendored/access/google-connection", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/access/google-connection" }
 data-structure = { src = "app/webapp/static/_vendored/data/data-structure", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/data/data-structure" }
 tray_lifecycle = { src = "scripts/tray_lifecycle.ps1", sha = "af465ff6e291e033f2f1343fe58c8828e9b17cda", dest = "scripts/tray_lifecycle.ps1" }
+clean_tree_ratchet_doc = { src = "docs/ratchets/machine/clean-tree-ratchet.md", sha = "8720322", dest = "docs/ratchets/machine/clean-tree-ratchet.md" }
 comment_ratchet_doc = { src = "docs/ratchets/code/comment-ratchet.md", sha = "8720322", dest = "docs/ratchets/code/comment-ratchet.md" }
 conventions_ratchet_doc = { src = "docs/ratchets/code/conventions-ratchet.md", sha = "8720322", dest = "docs/ratchets/code/conventions-ratchet.md" }
 dead_code_ratchet_doc = { src = "docs/ratchets/code/dead-code-ratchet.md", sha = "8720322", dest = "docs/ratchets/code/dead-code-ratchet.md" }
@@ -270,6 +271,19 @@ shared = ["app-launcher"]
 enabled  = true
 baseline = ".ratchets/install-standard.json"
 playbook = "docs/install.md"
+
+# ---------------------------------------------------------------------------
+# [clean_tree_ratchet] -- fleet_ratchets.clean_tree_ratchet starts the webapp
+# once through scripts/clean_tree_smoke.py (free port, scratch data dir, the
+# e2e gate's isolation env) and fails when the start adds, changes or deletes a
+# path `git status` lists. Exit 3 (the smoke did not start or become ready) fails
+# the gate. Mechanism: project-scaffolding docs/ratchets/machine/clean-tree-ratchet.md.
+[clean_tree_ratchet]
+enabled    = true
+smoke      = ["{python}", "scripts/clean_tree_smoke.py", "--port", "{port}", "--data-dir", "{data_dir}"]
+ready_path = "/healthz"
+# Long enough for the background JS bundle build to finish writing.
+settle_s   = 15
 
 # ---------------------------------------------------------------------------
 # [verify] --the launch recipe the generated verify-app-launcher skill reads
@@ -871,7 +885,13 @@ time_budget_s         = 1200
 # 2026-12-25 (#3310): 703 -> 704, for tests/e2e/board/test_unchanged_rows_kept.py: one Chromium node proves a poll
 # keeps the unchanged rows and redraws the changed ones. It needs the Jobs and the Board mocks together, which no
 # existing test serves.
-test_budget = 704
+# 2026-12-26 (#3435): 704 -> 707, for tests/e2e/life_os/test_life_os_conversation_list.py: a list holding all four live
+# states, with pin and launch routes that write back, which no existing Life test serves. The marks, fill, swipes and one-line
+# controls ride one test on both projections; pin, search, handoff and resume-into-the-session ride one Chromium node.
+# 2026-12-26 (#3436): 707 -> 708, for tests/e2e/life_os/test_life_os_split.py: the wide window's list and
+# conversation pane, which no existing Life test can serve (they pin the sheet under the breakpoint). One
+# Chromium node holds the pane, the breakpoint crossing and the ?convo= link.
+test_budget = 708
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

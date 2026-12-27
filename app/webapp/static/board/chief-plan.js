@@ -6,7 +6,7 @@
 
 import { els, state } from '../state.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
-import { chip } from '../widgets/glance.js';
+import { chip, stateWord } from '../widgets/glance.js';
 import { actionRow } from '../widgets/action-rows.js';
 import { openChiefAnswers, openOwnerAnswers, syncChiefAnswers } from './board-answers.js';
 import { agoText, newestDateFirst, plural, shortDate } from '../shared/format.js';
@@ -55,6 +55,15 @@ export function chiefRunState(body, liveRead) {
   });
   if (running) return 'running';
   return liveRead ? 'stopped' : 'unknown';
+}
+
+// The card's one line when there is no plan to draw; '' when there is one.
+function planStateNote(plan) {
+  if (plan.state === 'unreadable') return 'Plan unreadable.';
+  if (plan.state === 'unknown') return 'Plan unknown. ' + (plan.note || '');
+  if (plan.state === 'empty') return 'No plan yet. The chief writes one when it has work.';
+  if (plan.state === 'unavailable') return 'Plan not loaded — the webapp did not answer.';
+  return '';
 }
 
 function planLine(cls, text) {
@@ -143,7 +152,6 @@ function bucketedQueue(planned, index, filter) {
       track: 'board.plan-queue-fold',
       heading: bucketName('queued') + ' (' + rows('queued').length + ')',
       rows: rows('queued').map(queueRow),
-      note: 'Only what the chief has scheduled; the Backlog counts every open issue.',
     }));
   }
   const known = ['queued', 'in_progress', 'waiting', 'blocked', 'umbrella', NOT_LOADED, CLOSED];
@@ -282,6 +290,15 @@ function planLaneRow(l) {
 // a link (`url`, resolved by the reader from its `repo#N`) opens it. Either
 // carries the trailing chevron that says so; a row with neither reports and
 // does nothing.
+// A lane building or an item waiting its turn is the normal case, already named
+// by the group it sits in: a plain word. Any other status is a chip.
+const NORMAL_STATUS = ['building', 'queued', 'parked'];
+
+function statusMark(status) {
+  return NORMAL_STATUS.indexOf(status) !== -1 ? stateWord(status, 'board-plan-chip')
+    : chip(status, PLAN_TONES[status] || 'neutral', 'board-plan-chip');
+}
+
 function planRow(o) {
   const pieces = o.meta.slice();
   if (o.model) {
@@ -308,7 +325,7 @@ function planRow(o) {
     className: 'board-item board-plan-row' + (open ? ' is-link' : ''),
     title: o.title,
     meta: pieces.length ? ' ' : '',
-    chips: o.status ? [chip(o.status, PLAN_TONES[o.status] || 'neutral', 'board-plan-chip')] : [],
+    chips: o.status ? [statusMark(o.status)] : [],
     label: hold ? 'Why ' + name + ' is held: ' + (hold.live || hold.reason || hold.clears)
       : o.note ? 'Read the note on ' + name + ': ' + o.note : 'Open ' + name + ' on GitHub',
     onMain: open,
@@ -330,7 +347,8 @@ function planRow(o) {
       glyph.className = 'board-plan-note-glyph';
       glyph.setAttribute('aria-hidden', 'true');
       glyph.innerHTML = icon('file-text');
-      row.meta.insertBefore(glyph, text.nextSibling);
+      // After the words, before a chip: a plain status stays with its reference.
+      row.meta.insertBefore(glyph, row.meta.querySelector('.chip'));
     }
   }
   // The reader's `unknown` leads the text, so the ellipsis never cuts it.
@@ -449,12 +467,9 @@ export function renderChiefPlan(body, liveRead) {
   host.dataset.sig = sig;
   host.dataset.state = plan.state;
   const nodes = sentGroup(sent);
-  if (plan.state === 'unreadable') {
-    nodes.push(planLine('board-plan-note', 'Plan unreadable.'));
-  } else if (plan.state === 'unknown') {
-    nodes.push(planLine('board-plan-note', 'Plan unknown. ' + (plan.note || '')));
-  } else if (plan.state === 'unavailable') {
-    nodes.push(planLine('board-plan-note', 'Plan not loaded — the webapp did not answer.'));
+  const note = planStateNote(plan);
+  if (note) {
+    nodes.push(planLine('board-plan-note', note));
   } else if (plan.state === 'ok') {
     if (run === 'stopped') {
       nodes.push(planLine('board-plan-chief', 'Chief not running — this plan may be out of date.'));

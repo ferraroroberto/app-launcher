@@ -494,13 +494,13 @@ def _assert_calm_header_states(authed_page: Page, head, plan_body, current: dict
     calm = copy.deepcopy(read_empty)
     calm["columns"]["other"] = [c for c in calm["columns"]["other"] if c["kind"] != "job"]
     calm["columns"]["claude_turn"] = copy.deepcopy(_FAKE_BOARD["columns"]["claude_turn"])
-    # No plan file: the card stays blank, no note, no line.
+    # No plan file: the card says so in one line, never a blank body.
     current["body"] = calm
     current["plan"] = {"state": "empty"}
     expect(authed_page.locator("#boardRefresh")).to_be_enabled()
     authed_page.locator("#boardRefresh").click()
     expect(plan_body).to_have_attribute("data-state", "empty")
-    expect(plan_body.locator("> *")).to_have_count(0)
+    expect(plan_body.locator("> *")).to_have_text(["No plan yet. The chief writes one when it has work."])
     expect(head).to_have_text("1 session · 1 issue")
     expect(head.locator(".head-exception")).to_have_count(0)
     # And with the session list unreadable, the count is said to be

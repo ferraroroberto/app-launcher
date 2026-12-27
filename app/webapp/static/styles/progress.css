@@ -5,26 +5,16 @@
    are the app's tokens; an agent's fill is its --brand-* token, shared by its
    legend mark, its chart segment and its share bar. */
 
-/* Each coding agent's own colour, a light and a dark value (the hue is kept
-   across themes; only legibility on the ground moves).
-   claude       #d97757 Anthropic's orange accent (anthropics/skills, brand-guidelines)
-   codex        #10a37f OpenAI documents no accent (black and white); ChatGPT's green
-   copilot      #8534f3 Copilot Purple, dark Purple 2 #b870ff (brand.github.com/brand-identity/copilot)
-   antigravity  #4285f4 Google blue; Antigravity publishes no palette
-   pi           #111111 / #f6f6f6 the logo's own light / dark fill (pi.dev/favicon.svg)
-   grok         xAI documents no colour; a neutral grey so it reads against Pi's ink */
+/* Each coding agent's colour: the palette role nearest its own brand hue, so
+   the six stay apart without a colour the palette does not hold. Each role
+   carries its light, dark and wide-gamut value. */
 :root {
-  --brand-claude: #d97757;
-  --brand-codex: #10a37f;
-  --brand-copilot: #8534f3;
-  --brand-antigravity: #4285f4;
-  --brand-pi: #111111;
-  --brand-grok: #8b949e;
-}
-[data-theme="dark"] {
-  --brand-copilot: #b870ff;
-  --brand-pi: #f6f6f6;
-  --brand-grok: #6e7681;
+  --brand-claude: var(--tile-orange);
+  --brand-codex: var(--tile-green);
+  --brand-copilot: var(--tile-purple);
+  --brand-antigravity: var(--tile-blue);
+  --brand-pi: var(--fg);
+  --brand-grok: var(--control-border);
 }
 
 /* Charts and tables want the room the 440px editor width does not have; the
@@ -300,7 +290,7 @@
   font-weight: 700;
 }
 .progress-agent-mark .agent-icon { width: 16px; height: 16px; }
-.progress-legend-mark { width: 16px; height: 16px; border-radius: 5px; }
+.progress-legend-mark { width: 16px; height: 16px; border-radius: var(--radius-code); }
 .progress-note { margin: 8px 0 0; font-size: var(--font-body-sm); color: var(--muted); }
 
 /* ---------------------------------------------------- data sources */

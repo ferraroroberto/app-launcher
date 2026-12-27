@@ -113,10 +113,10 @@ def test_life_os_tab_renders_skills_and_its_toolbar_drives_the_launch(
         assert payload.get("rows", 0) >= 10 and payload.get("cols", 0) >= 20
 
     # #496 round 2: the separate Life OS options card is gone. The model
-    # dropdown renders in the Skills card's toolbar (#1132 moved it out of
+    # dropdown renders in the Skills card's one line of controls (#1132 moved it out of
     # its <summary>); both toggles live in its menu (#1503).
     expect(authed_page.locator("#lifeOsOptions")).to_have_count(0)
-    toolbar = authed_page.locator("details.lifeos-list-card .card-toolbar")
+    toolbar = authed_page.locator("details.lifeos-list-card .lifeos-controls")
     expect(toolbar.locator("#lifeOsModelCombo")).to_be_visible()
     expect(toolbar.locator(".launch-toolbar-switches")).to_have_count(0)
 

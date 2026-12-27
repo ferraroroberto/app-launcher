@@ -57,9 +57,10 @@
 /* Approve takes the room; Refine… and Stop keep their own width, and in a
    lane too narrow for all three they wrap under it. */
 .board-plan-gate-actions { display: flex; flex-wrap: wrap; gap: var(--space-sm); }
-/* The app's tint buttons are full width by default; in this row each takes
-   its own share. */
-.board-plan-gate-actions > .button-tint { width: auto; }
+/* One answer leads, as a tint: several lanes can wait at once, so a filled
+   button here would put several on one view. Each takes its own share. */
+.board-plan-gate-actions > .button-tint,
+.board-plan-gate-actions > .button-ghost { width: auto; min-height: 48px; font-size: var(--font-label); }
 .board-plan-gate-approve { flex: 1 1 auto; }
 .board-plan-gate-refine,
 .board-plan-gate-stop { flex: none; }
@@ -111,7 +112,7 @@
   max-height: 12em;
   overflow: auto;
   border: 1px solid var(--line-muted);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-md);
   font-family: var(--font-mono);
   font-size: var(--font-body-sm);
   line-height: 1.45;

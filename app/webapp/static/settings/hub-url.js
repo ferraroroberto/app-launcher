@@ -52,7 +52,7 @@ function summary(inUse) {
 function inUseText(inUse) {
   if (inUse.source === 'off') return 'The hub is off. Read aloud uses the on-device voice.';
   if (!inUse.url) return 'Address not confirmed: ' + (inUse.reason || 'no reason given');
-  return 'In use: ' + inUse.url + ' (' + (SOURCE_WORDS[inUse.source] || inUse.source) + ')';
+  return 'In use: '; // its address follows, as code
 }
 
 export function renderHubUrl(body, overFocus) {
@@ -62,7 +62,14 @@ export function renderHubUrl(body, overFocus) {
     el.textContent = el.title = summary(inUse);
   });
   const source = document.getElementById('llmHubSource');
-  if (source) source.textContent = inUseText(inUse);
+  if (source) {
+    source.textContent = inUseText(inUse);
+    if (inUse.source !== 'off' && inUse.url) {
+      const address = document.createElement('code');
+      address.textContent = inUse.url;
+      source.append(address, ' (' + (SOURCE_WORDS[inUse.source] || inUse.source) + ')');
+    }
+  }
   const toggle = document.getElementById('llmHubEnabledToggle');
   if (toggle && body) setSwitch(toggle, body.llm_hub_enabled !== false);
   const input = field();

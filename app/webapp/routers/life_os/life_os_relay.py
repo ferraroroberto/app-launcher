@@ -80,10 +80,10 @@ from app.webapp.routers.life_os.life_os_channels import (
 )
 from app.webapp.routers.life_os.life_os_conversations import (
     _capture_mtime,
-    _group_by_conversation,
     resume_or_open,
     skill_conversations,
 )
+from app.webapp.routers.life_os.life_os_live import conversation_groups
 from app.webapp.routers.life_os.life_os_search import (
     _MAX_QUERY_CHARS,
     SEARCH_LIMIT_MAX,
@@ -282,7 +282,7 @@ async def _target(caller: _Caller, sid: str) -> Tuple[Dict[str, Any], Skill]:
         _refuse(403, RelayState.NOT_THIS_SKILL,
                 "That session is a bot or the fleet chief; the relay only steers "
                 f"{caller.skill.name}'s conversations.")
-    groups = await _group_by_conversation(caller.cfg, caller.sessions)
+    groups = await conversation_groups(caller.cfg, caller.sessions)
     held = {conv for conv, owners in groups.items()
             if any(str(o.get("session_id")) == sid for o in owners)}
     skills = await allowed_skills(caller.cfg, caller.profile, caller.skill)
@@ -372,7 +372,7 @@ async def relay_find(profile_id: str, request: Request) -> Dict[str, Any]:
     limit = _search_limit(request.query_params.get("limit"))
     if len(query) > _MAX_QUERY_CHARS:
         _refuse(400, RelayState.REFUSED, "The search text is too long.")
-    groups = await _group_by_conversation(caller.cfg, caller.sessions)
+    groups = await conversation_groups(caller.cfg, caller.sessions)
     if query:
         reply = await _search_offerable(caller, query, limit, groups)
         if not reply["available"]:
@@ -419,7 +419,7 @@ async def relay_resume(profile_id: str, request: Request) -> Dict[str, Any]:
     if held:
         return held
     everything = await skill_conversations(caller.cfg, caller.skill)
-    rows = _offerable(everything, await _group_by_conversation(caller.cfg, caller.sessions))
+    rows = _offerable(everything, await conversation_groups(caller.cfg, caller.sessions))
     if path:
         row = next((r for r in everything if r["path"] == path), None)
         if row is None:

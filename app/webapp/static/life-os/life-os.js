@@ -46,7 +46,8 @@ import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { openBrowser, refreshFileListIfOpen, wireContentBrowser } from './life-os-content.js';
 import {
-  openConvoByLink, openConvos, refreshConvosIfShowing, syncSkillsHead, wireConvoSearch,
+  openConvoByLink, openConvos, refreshConvosIfShowing, refreshLiveMarks, syncSkillsHead,
+  wireConvoSearch,
 } from './life-os-convos.js';
 import { fetchSkillSources, wireSourceLaunch } from './skill-sources.js'; // term-app-exempt: the module's own path
 
@@ -57,9 +58,9 @@ export { openConvoByLink };
 // The skill rows' kebab menu, on the vendored row-menu.
 const skillMenu = createRowMenu({ className: 'project-menu', placement: ACTION_ROW_MENU });
 
-// The Skills card's launch toolbar: the shared component Code ›
-// Projects mounts, so both launch surfaces look and behave alike,
-// except that here Detached and Resume live in the model combo's menu.
+// The Skills card's model pill: the shared launch toolbar Code › Projects
+// mounts, except that here Detached and Resume live in the model combo's menu,
+// so it is one control on the search field's line.
 // Mounted at load so wireLifeOs finds its model combo by id; every launch
 // reads the switches through it. The ids are the hooks the launch and e2e
 // code have always used.
@@ -106,10 +107,25 @@ export const skillsFilter = listFilter({
 // The launch-model dropdown controller ({setValue, getValue}), wired in the
 // tab's wiring. Read at launch time; no server round-trip — it's
 // per-launch, like the Board dispatch combo. It is also the model a
-// conversation's "Start new in …" hands off to.
+// conversation's "Continue in …" hands off to.
 let lifeOsModelCombo = null;
 export function setLifeOsModelOptions(items) {
   if (lifeOsModelCombo) lifeOsModelCombo.setOptions(items);
+  markPillAgent();
+}
+
+// The pill's "Claude · " in its own span, which the phone's narrower pill
+// leaves out of sight (lifeos.css). The combo rewrites its label as plain text
+// on every change, so each of the three ways it changes ends here.
+function markPillAgent() {
+  const trigger = document.getElementById('lifeOsModelBtn');
+  const label = trigger.textContent;
+  const cut = label.indexOf(' · ');
+  if (cut < 0) return;
+  const agent = document.createElement('span');
+  agent.className = 'lifeos-pill-agent';
+  agent.textContent = label.slice(0, cut + 3);
+  trigger.replaceChildren(agent, label.slice(cut + 3));
 }
 
 // Exported: life-os-convos.js reads it for handoffTarget/resumeConversation
@@ -121,6 +137,7 @@ export function lifeOsModel() {
 // A launch preset's model, set on the dropdown without a pick event.
 export function setLifeOsModel(value) {
   if (lifeOsModelCombo) lifeOsModelCombo.setValue(value);
+  markPillAgent();
 }
 
 // What a launch of `model` adds to its payload and toast for the launch
@@ -358,7 +375,7 @@ export function compareSkills(a, b) {
 
 // The avatar's glyph: the skill's own frontmatter `icon:` when the page's
 // sprite has that glyph, else the name's first letter. Exported:
-// life-os-convos.js's convoAvatar/openStartPicker reuse it.
+// life-os-convos.js's openStartPicker reuses it.
 export function skillAvatar(s, alive) {
   let glyph = null;
   if (s.icon && document.getElementById('i-' + s.icon)) {
@@ -782,7 +799,8 @@ export function wireSheet(d, buttons, onClose) {
     if (b) b.addEventListener('click', function () { d.close(); });
   });
   d.addEventListener('click', function (ev) {
-    if (ev.target === d) d.close();
+    // A docked pane has no backdrop to tap.
+    if (ev.target === d && d.matches(':modal')) d.close();
   });
   if (onClose) d.addEventListener('close', onClose);
 }
@@ -823,7 +841,8 @@ export function wireLifeOs() {
   // server config, read at launch time above). The provider-qualified model
   // dropdown is its first row; wireModelCombo owns its
   // open/close.
-  lifeOsModelCombo = wireModelCombo(document.getElementById('lifeOsModelCombo'));
+  lifeOsModelCombo = wireModelCombo(document.getElementById('lifeOsModelCombo'), markPillAgent);
+  markPillAgent();
   // Boot reads none of this unless the Life tab is on screen: each open
   // (tap, swipe or key) refreshes skills + recap staleness (cheap: a live
   // directory scan + a single ledger stat), and Settings reads the Telegram
@@ -833,6 +852,7 @@ export function wireLifeOs() {
     if (tab === 'lifeos') {
       fetchSkills().catch(function () {});
       fetchRecapStatus().catch(function () {});
+      refreshLiveMarks();
     } else if (tab === 'settings') {
       fetchChannels().catch(function () {});
     }

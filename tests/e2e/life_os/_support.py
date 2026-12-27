@@ -82,6 +82,7 @@ _FAKE_CONVERSATIONS = {
             "topic": "booking the ferry", "decisions": "took the 07:40",
             "open_loops": "confirm the return leg", "resumable": True,
             "revision": "a" * 64, "handoff_available": True, "handoff_truncated": False,
+            "live": "none", "pinned": False,
         },
         {
             "skill": "journal-daily",
@@ -93,6 +94,7 @@ _FAKE_CONVERSATIONS = {
             "topic": "an early trial run", "decisions": "none",
             "open_loops": "none", "resumable": False,
             "resume_reason": "Legacy capture has no source harness; readable only.",
+            "live": "none", "pinned": False,
         },
     ],
 }
@@ -173,6 +175,19 @@ def _open_sheet(page: Page, index: int = 0) -> Locator:
     return sheet
 
 
+def _sheet_item(page: Page, item: str) -> Locator:
+    """Open the conversation sheet's kebab and return its ``item``."""
+    page.locator("#lifeOsConvoSheetMenu").click()
+    return open_row_menu(page).locator(f"[data-item=lifeos-convo-{item}]")
+
+
+def _pick_sort(page: Page, sort: str) -> None:
+    """Pick ``sort`` in the sort pill's menu."""
+    page.locator("#lifeOsConvoSort").click()
+    open_row_menu(page).locator(f"[data-item=lifeos-sort-{sort}]").click()
+    expect(page.locator("#lifeOsConvoSort")).to_have_attribute("data-sort", sort)
+
+
 def _close_sheet(page: Page) -> None:
     page.locator("#lifeOsConvoSheetClose").click()
     expect(page.locator("#lifeOsConvoSheet")).to_be_hidden()
@@ -180,7 +195,8 @@ def _close_sheet(page: Page) -> None:
 
 def _open_viewer(page: Page, index: int = 0) -> Locator:
     """Open row ``index``'s sheet, then its Read: the reader stacks over it."""
-    _open_sheet(page, index).locator(".lifeos-convo-read").click()
+    _open_sheet(page, index)
+    _sheet_item(page, "read").click()
     expect(page.locator("#lifeOsConvoViewer")).to_be_visible(timeout=5_000)
     return page.locator("#lifeOsViewerList")
 
@@ -197,6 +213,14 @@ def _open_life(page: Page, base_url: str) -> None:
     page.locator("#tabLifeOS").click()
     # Attached, not visible: a restored filter may hide the first row.
     expect(page.locator("#lifeOsList li.lifeos-item")).to_have_count(2, timeout=5_000)
+
+
+def _below_the_split(page: Page) -> None:
+    """A window under the wide layout's 1100px, where a conversation opens in
+    the modal sheet with the reader over it. At the desktop projection's own
+    width it docks beside the list instead (test_life_os_split.py)."""
+    if page.viewport_size["width"] >= 1100:
+        page.set_viewport_size({"width": 1000, "height": 800})
 
 
 def _open_conversations(page: Page, base_url: str) -> None:

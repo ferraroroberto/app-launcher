@@ -4,9 +4,11 @@
                                             pinned, latest, state, part, settings_error, source_error,
                                             revert_to, pr: {state, number, url, to, why}}], prs_read_at, run}``
                                             (``?refresh=1`` reads the package sources again)
-``GET  /api/package-sync-progress``      -> the running (or last) run: ``done`` of ``total``, ``current``, ``results``
-``POST /api/package-sync/run``           -> starts a run over every listed repo (or ``ids``) to the latest release;
-                                            every passing move merges, majors included
+``GET  /api/package-sync-progress``      -> the running (or last) run: ``done`` of ``total``, ``current``, ``results``,
+                                            ``items`` (the pins it walks: ``{id, name, package, from, to}``)
+``POST /api/package-sync/run``           -> starts a run over every listed repo (or ``ids``, or only the
+                                            ``pairs`` of ``{id, package}``) to the latest release; every passing
+                                            move merges, majors included
 ``POST /api/package-sync/retry-skipped`` -> starts a run over only the repo and package pairs the last run
                                             skipped, each once its sessions are idle (a bounded wait); the
                                             last run's other results stay in the report
@@ -47,7 +49,7 @@ from src.clients import session as session_client
 from src.package_sync import failure, journal
 from src.package_sync.listing import clear_versions, listing, rows
 from src.package_sync.move import SKIPPED, Context
-from src.package_sync.repos import find
+from src.package_sync.repos import PinnedRepo, find
 from src.package_sync.restart import RestartError, restart
 from src.package_sync.run import Item, run_all
 from src.package_sync.turns import with_turn_status
@@ -65,6 +67,7 @@ _FLIGHT: Set["Future[Any]"] = set()
 _RESTARTING: Set[str] = set()
 # (repo id, package) with a filing in flight, so two taps cannot file two issues.
 _FILING: Set[Tuple[str, str]] = set()
+_BUSY = "an update is already running; wait for it to finish"
 
 
 def _read(cfg: WebappConfig, refresh: bool) -> Dict[str, Any]:
@@ -101,8 +104,11 @@ def _start(cfg: WebappConfig, items: List[Item], *, carried: Sequence[Dict[str, 
     The run is handed to its pool here, not from a task, so it starts whatever the event loop does next.
     """
     if _running():
-        raise HTTPException(status_code=409, detail="a package sync is already running")
-    _RUN.begin(len(items), results=carried)
+        raise HTTPException(status_code=409, detail=_BUSY)
+    # What the run walks, so the page can name the moves still waiting; ``to`` is None for the latest release.
+    _RUN.begin(len(items), results=carried, items=[
+        {"id": row.id, "name": row.name, "package": row.package.name, "from": row.pinned, "to": target}
+        for row, target in items])
     ctx = Context(sessions=lambda: _sessions(cfg), run=str(_snapshot()["started_at"]), own_root=repo_root(),
                   github_owner=cfg.github_owner, quiet=until_quiet)
     names = ", ".join(sorted({row.name for row, _ in items}))
@@ -136,14 +142,31 @@ async def package_sync_progress() -> Dict[str, Any]:
     return _snapshot()
 
 
+def _named_rows(pinned: List[PinnedRepo], pairs: Any) -> List[PinnedRepo]:
+    """The rows the ``pairs`` name, each once; anything else is refused, never widened to more rows."""
+    if not isinstance(pairs, list) or not pairs or not all(
+            isinstance(p, dict) and isinstance(p.get("id"), str) and isinstance(p.get("package"), str)
+            for p in pairs):
+        raise HTTPException(status_code=400, detail="pairs must list at least one {id, package}")
+    named: List[PinnedRepo] = []
+    for repo_id, package in dict.fromkeys((p["id"], p["package"]) for p in pairs):
+        row = find(pinned, repo_id, package)
+        if row is None:
+            raise HTTPException(status_code=404, detail=f"{repo_id} does not pin {package}")
+        named.append(row)
+    return named
+
+
 @router.post("/api/package-sync/run")
 async def package_sync_run(request: Request) -> Dict[str, Any]:
-    """Move every listed repo (or the ``ids`` sent) to its package's latest release, one at a time."""
+    """Move every listed repo (or the ``ids`` or ``pairs`` sent) to the latest release, one at a time."""
     cfg: WebappConfig = request.app.state.webapp_config
     body = await maybe_json(request)
-    ids = body.get("ids") if isinstance(body, dict) else None
+    ids = body.get("ids")
     pinned = await run_on(OUTBOUND, rows, cfg.projects_dir, cfg.projects_ignore)
-    if isinstance(ids, list):
+    if "pairs" in body:
+        pinned = _named_rows(pinned, body["pairs"])
+    elif isinstance(ids, list):
         wanted = {str(i) for i in ids}
         pinned = [r for r in pinned if r.id in wanted]
     if not pinned:
@@ -157,7 +180,7 @@ async def package_sync_retry_skipped(request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
     pinned = await run_on(OUTBOUND, rows, cfg.projects_dir, cfg.projects_ignore)
     if _running():
-        raise HTTPException(status_code=409, detail="a package sync is already running")
+        raise HTTPException(status_code=409, detail=_BUSY)
     items: List[Item] = []
     carried = []
     for result in _snapshot()["results"]:

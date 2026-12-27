@@ -231,6 +231,7 @@ def isolated_env(p: Paths, session_host_port: int) -> Dict[str, str]:
         "LAUNCHER_SESSION_HOST_PORT": str(session_host_port), "LAUNCHER_WEBAPP_CONFIG": str(p.webapp_config),
         "LAUNCHER_AUDIT_DIR": str(p.root / "audit"), "LAUNCHER_UPLOAD_ROOT": str(p.root / "uploads"),
         "LAUNCHER_STARTUP_DIR": str(p.root / "startup"), "PYTHONUTF8": "1",
+        "LAUNCHER_FAKE_MACHINE": "1",  # invented ports and CPU load (src/fake_machine.py)
         # The Board's GitHub refresh runs the fake gh, never the real one: the real CLI's login lives
         # under %APPDATA%, which the HOME redirect above does not reach, so it read the real fleet's backlog.
         # GH_CONFIG_DIR is the second guard: a real gh reached any other way finds no login here.

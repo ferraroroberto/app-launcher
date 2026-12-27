@@ -148,7 +148,7 @@ def test_a_stalled_poll_leaves_the_default_executor_and_sends_free(
 
 
 def test_a_stalled_context_poll_answers_stale_and_a_fresh_one_is_unchanged(
-    chat_app, monkeypatch, tmp_path
+    chat_app, real_hot_poll_deadline, monkeypatch, tmp_path
 ):
     """The first answer is the route's payload exactly; once the read hangs,
     the next poll gets that answer back within the bound, marked stale."""

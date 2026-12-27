@@ -15,3 +15,12 @@
     <h2 id="jobWeekTitle" class="job-week-title"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-calendar-days"></use></svg> This week</h2>
     <div id="jobWeekBody" class="jobs-agenda-body job-week-body"></div>
   </section>
+
+  <!-- Wide layout only: the Life tab's detail pane while no conversation is
+       open in it. CSS shows it at the wide query on the Life tab; everywhere
+       else it is display: none. -->
+  <div id="convoDetailEmpty" class="convo-detail-empty" data-surface="lifeos.split.empty">
+    <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-messages-square"></use></svg>
+    <p class="convo-detail-empty-title">No conversation selected</p>
+    <p class="convo-detail-empty-hint">Search, or open a skill’s Conversations, then pick one to read it here.</p>
+  </div>

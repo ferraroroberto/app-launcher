@@ -4,7 +4,8 @@
  * GET /api/board/worktrees follows a Board read, at most every POLL_MS, and
  * the Board's ↻ asks for a re-read. Only `state: "ok"` makes the
  * count mean anything: an unread, unavailable or failed sweep shows "—" and
- * says why, never zero. Keep and Remove are passkey-gated and send the row's
+ * says why, never zero. A row's tap opens its changes; Keep and Remove sit in
+ * its ⋮ menu, whose header says why the tree is still here. Both are passkey-gated and send the row's
  * `mark`, so a tree that changed since it was drawn is refused, not removed.
  * The card is absent on an instance that never sweeps (`state: "off"`).
  */
@@ -14,6 +15,8 @@ import { terminalJsonApi } from '../shell/webauthn.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { openChanges } from '../changes/changes-overlay.js';
 import { chip } from '../widgets/glance.js';
+import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { el } from '../widgets/dom-utils.js';
 import { plural, shortDate } from '../shared/format.js';
 import { startPoll } from '../_vendored/data/poll/poll.js';
@@ -21,6 +24,8 @@ import { startPoll } from '../_vendored/data/poll/poll.js';
 const POLL_MS = 15 * 1000;
 // A removal ends in seconds; this keeps its "Removing…" current while one runs.
 const JOB_POLL_MS = 2000;
+
+const worktreeMenu = createRowMenu({ className: 'project-menu', placement: ACTION_ROW_MENU });
 
 // The last list read; null before the first.
 let section = null;
@@ -122,58 +127,65 @@ async function confirmRemove(item) {
   if (ok) decide(item, 'remove', 'Couldn’t start the removal', null);
 }
 
-function button(cls, text, onTap) {
-  const b = el('button', cls, text);
-  b.type = 'button';
-  b.addEventListener('click', onTap);
-  return b;
+function menuItems(item, locked) {
+  const items = [];
+  if (item.can_view) {
+    items.push({ label: 'See changes', glyph: 'file-text', disabled: locked,
+      dataset: { item: 'worktree-changes', track: 'board.worktree-changes' }, onTap: function () { view(item); } });
+  }
+  if (item.mark) {
+    items.push({ label: 'Keep', glyph: 'pin', disabled: locked,
+      dataset: { item: 'worktree-keep', track: 'board.worktree-keep' },
+      onTap: function () { decide(item, 'keep', 'Couldn’t keep it', 'Kept. It returns if it changes'); } });
+  }
+  if (item.can_remove) {
+    items.push({ label: 'Remove', glyph: 'trash-2', danger: true, disabled: locked,
+      dataset: { item: 'worktree-remove', track: 'board.worktree-remove' }, onTap: function () { confirmRemove(item); } });
+  }
+  return items;
+}
+
+function view(item) {
+  const base = '/api/board/worktrees/' + encodeURIComponent(item.id) + '/changes';
+  openChanges({ id: item.id, name: label(item), base: base });
 }
 
 function row(item) {
-  const li = el('li', 'board-worktree');
-  li.dataset.id = item.id;
-  const head = el('div', 'board-worktree-head');
-  head.appendChild(el('span', 'board-worktree-title', label(item)));
-  if (item.state === 'unknown') head.appendChild(chip('Unknown', 'attention', 'board-worktree-unknown'));
-  const running = job(item) && job(item).outcome === 'removing';
-  if (running) head.appendChild(chip('Removing…', 'accent', 'board-worktree-removing'));
-  li.appendChild(head);
-  li.appendChild(el('p', 'board-worktree-holds', holds(item)));
-  li.appendChild(el('p', 'board-worktree-why muted small', why(item)));
-  if (item.why) li.appendChild(el('p', 'board-worktree-why muted small', item.why));
-  const ended = job(item);
-  if (ended && ended.outcome !== 'removing') {
-    const outcome = el('p', 'board-worktree-outcome small', ended.message);
-    outcome.setAttribute('role', 'status');
-    li.appendChild(outcome);
+  const ended = job(item) && job(item).outcome !== 'removing' ? job(item) : null;
+  const running = !!job(item) && !ended;
+  const locked = busy.has(item.id) || running;
+  const chips = [];
+  if (item.state === 'unknown') chips.push(chip('Unknown', 'attention', 'board-worktree-unknown'));
+  if (running) chips.push(chip('Removing…', 'accent', 'board-worktree-removing'));
+  const items = menuItems(item, locked);
+  const name = label(item);
+  const r = actionRow({
+    id: item.id,
+    className: 'board-worktree',
+    title: name,
+    meta: ended ? ended.message : holds(item),
+    chips: chips,
+    metaSplit: true,
+    label: 'See the changes in ' + name,
+    onMain: function () { view(item); },
+    inert: !item.can_view || locked,
+    kebabClass: 'board-worktree-kebab',
+    kebabLabel: items.length ? 'Actions for ' + name : null,
+  });
+  if (item.can_view && !locked) r.main.dataset.track = 'board.worktree-changes';
+  if (ended) {
+    const said = r.meta.querySelector('.action-row-meta-text');
+    said.classList.add('board-worktree-outcome');
+    said.setAttribute('role', 'status');
+    said.title = ended.message;
   }
-
-  const actions = el('div', 'board-worktree-actions');
-  if (item.can_view) {
-    const see = button('button-tint', 'See changes', function () {
-      const base = '/api/board/worktrees/' + encodeURIComponent(item.id) + '/changes';
-      openChanges({ id: item.id, name: label(item), base: base });
+  if (r.kebab) {
+    const menu = worktreeMenu.attach('worktree:' + item.id, r.kebab, items, {
+      header: [why(item), item.why].filter(Boolean).join('. '),
     });
-    see.dataset.track = 'board.worktree-changes';
-    actions.appendChild(see);
+    menu.dataset.surface = 'board.worktree-menu';
   }
-  if (item.mark) {
-    const keep = button('button-surface', 'Keep', function () {
-      decide(item, 'keep', 'Couldn’t keep it', 'Kept. It returns if it changes');
-    });
-    keep.dataset.track = 'board.worktree-keep';
-    actions.appendChild(keep);
-  }
-  if (item.can_remove) {
-    const remove = button('button-tint danger', running ? 'Removing…' : 'Remove', function () { confirmRemove(item); });
-    remove.dataset.track = 'board.worktree-remove';
-    actions.appendChild(remove);
-  }
-  if (busy.has(item.id) || running) {
-    actions.querySelectorAll('button').forEach(function (b) { b.disabled = true; });
-  }
-  li.appendChild(actions);
-  return li;
+  return r.li;
 }
 
 // The line under the rows: why the list cannot be trusted, or what it hides.
@@ -201,6 +213,7 @@ function paint() {
   root.querySelector('.board-worktrees-count').textContent = ok ? String(section.items.length) : '—';
   root.querySelector('.board-worktrees-list').replaceChildren.apply(
     root.querySelector('.board-worktrees-list'), ok ? section.items.map(row) : []);
+  worktreeMenu.endRender();
   const line = root.querySelector('.board-worktrees-line');
   line.textContent = footText();
   line.hidden = !line.textContent;

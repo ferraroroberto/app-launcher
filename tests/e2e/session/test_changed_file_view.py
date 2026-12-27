@@ -389,8 +389,8 @@ def _steps_for(lines: list) -> dict:
 # The diff's own colours per theme: plain code on a changed line, and the
 # +/- prefix (--code-fg, --diff-add-fg, --diff-del-fg).
 _DIFF_COLOURS = {
-    "light": {"code": "rgb(31, 35, 40)", "add": "rgb(26, 127, 55)", "del": "rgb(207, 34, 46)"},
-    "dark": {"code": "rgb(230, 237, 243)", "add": "rgb(63, 185, 80)", "del": "rgb(248, 81, 73)"},
+    "light": {"code": "rgb(31, 35, 40)", "add": "rgb(17, 99, 41)", "del": "rgb(164, 14, 38)"},
+    "dark": {"code": "rgb(230, 237, 243)", "add": "rgb(86, 211, 100)", "del": "rgb(255, 123, 114)"},
 }
 
 
@@ -415,13 +415,10 @@ def _assert_diff_tint_and_copy_diff(page: Page, row) -> None:
             expect(line).to_have_css("color", c["code"])
             expect(line.locator(".d-pfx")).to_have_css("color", c[kind])
             expect(line.locator(".fv-kw")).to_have_css("color", _TINT_COLOURS[theme]["fv-kw"])
-        # A comment is italic: the code colour on a changed line in dark (--muted is under AA there).
+        # A comment is italic, in the code colour on a changed line (--muted is under AA on the tint).
         cmt = diff.locator(".d-add .fv-cmt")
         expect(cmt).to_have_css("font-style", "italic")
-        if theme == "dark":
-            expect(cmt).to_have_css("color", c["code"])
-        else:
-            expect(cmt).not_to_have_css("color", c["code"])
+        expect(cmt).to_have_css("color", c["code"])
     page.evaluate("document.documentElement.setAttribute('data-theme', 'light')")
 
     menu = _open_kebab(page, row)

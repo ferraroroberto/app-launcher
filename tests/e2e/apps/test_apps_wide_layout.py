@@ -176,12 +176,17 @@ def test_wide_idle_running_card_says_nothing_is_running(
     _mock(page, running={"running": []})
     page.goto(f"{base_url}/", wait_until="domcontentloaded")
     page.locator("#tabApps").click()
-    # Other ports is the inline card below, so the card says it is empty.
-    state = page.locator("#runningAppsState")
-    expect(state).to_have_attribute("data-state", "empty")
-    expect(state.locator(".empty-state-message")).to_have_text(
-        "No apps running. Launch one from the Apps list.")
-    expect(state).to_be_visible()
+    # Other ports is the inline card below, so the header says it all and
+    # there is no arrow to open nothing.
+    card = page.locator(".running-apps-card")
+    idle = card.locator("#runningIdle")
+    expect(idle).to_be_visible()
+    expect(idle).to_have_text("No app is running")
+    expect(card.locator(".collapse-chevron")).to_be_hidden()
+    expect(card.locator("> .collapse-body")).to_be_hidden()
+    # A click folds nothing unseen, so the next app to start shows its row.
+    card.locator("summary").click()
+    expect(card).to_have_attribute("open", "")
 
 
 def test_probe_runs_only_on_a_visible_apps_tab(authed_page: Page, base_url: str) -> None:
@@ -283,6 +288,8 @@ def test_failed_loads_show_an_error_with_retry(
         expect(page.locator("#otherPortsMeta")).to_have_text("Could not check")
     else:
         expect(page.locator("#listenersState")).to_be_visible()
+    # A failed read is never reported as nothing running.
+    expect(page.locator("#runningIdle")).to_be_hidden()
 
     healthy["on"] = True
     page.locator("#appsState .async-retry").click()

@@ -41,7 +41,7 @@ app-launcher/
 │           ├── changes/       # Show changes and Changed files: the overlay, a diff, a file's view and its token colours
 │           ├── chat/          # the session overlay's Chat pane: session-transcript.js, the entry renderer and its parts, the decision and resume cards
 │           ├── jobs/          # Jobs tab modules beside jobs.js: a job row, a Recent runs row, the agenda, the job dialog
-│           ├── life-os/       # Life OS tab modules beside life-os.js: conversations, the doc browser, the conversation viewer, the skill source cards and their launch sheet (skill-sources.js)
+│           ├── life-os/       # Life OS tab modules beside life-os.js: conversations, the doc browser, the conversation viewer, the wide layout's conversation pane (convo-pane.js), the skill source cards and their launch sheet (skill-sources.js)
 │           ├── snapshot/      # the session ⋮ menus' Download snapshot: the sheet, the transcript read, the one-file HTML page and its pure helpers
 │           ├── screen/        # the Screen view: the socket and lifecycle (screen-view.js), control, keys, quality, and their pure helpers
 │           ├── shared/        # modules several views import: the model picker, session-kind predicates, number/date formatting, the launch-size contract, the Mermaid diagram renderer (mermaid-render.js), the slow period switch's loading toast (load-toast.js), the build readout's restart wiring (build-restart.js)
@@ -53,7 +53,7 @@ app-launcher/
 ├── src/                        # logic layer (no UI imports); flat modules first, then one subpackage per domain
 │   ├── app_config.py           # log level, webapp embed section
 │   ├── webapp_config.py        # host/port/scan-paths/agent settings/secrets/terminal knobs
-│   ├── webapp_settings/        # webapp_config's parts: values.py (defaults and value sets), loaders.py (how each field is read), migrations.py (legacy keys), fleet_folders.py (the fleet-folder defaults, through fleet_paths), chief_timings.py, chief_admission.py
+│   ├── webapp_settings/        # webapp_config's parts: values.py (defaults and value sets), loaders.py (how each field is read), migrations.py (legacy keys), fleet_folders.py (the fleet-folder defaults, through fleet_paths), chief_timings.py, chief_admission.py, chief_gates.py
 │   ├── agents.py               # coding-agent registry (claude/codex/agy/copilot/pi/grok) + PATH detection
 │   ├── registry.py             # apps registry (load/save/scan) + live claude-code rows
 │   ├── scanner.py              # bat classifier + project-dir discovery
@@ -104,7 +104,7 @@ app-launcher/
 │   ├── clients/                # loopback HTTP clients: the shared _loopback_http.py base, the session-host (session.py),
 │   │                           #   local-llm-hub (llm.py, tts.py), photo-ocr, voice-transcriber, folder-explorer's search status (folder_explorer.py), and `gh` (github.py, github_prs.py)
 │   ├── launching/              # coding-agent launch: per-agent CLI flags (flags.py), spawn helpers (launcher.py),
-│   │                           #   the model catalog, Antigravity's read from `agy models` (agy_models.py), Telegram channel profiles, VS Code workspaces, the tray-restart replacement check (restart_check.py), which checkout a running process serves from (process_checkout.py), the stop of a spawned child that never raises for one already gone (child_stop.py), the refusal to start a standalone webapp on a port already in use (port_guard.py, run by scripts/webapp.bat), the Apps row Refresh (app_refresh.py: stop a tracked instance, refuse the launcher's own bat and ports), the AllSigned-safe PowerShell launcher (ps_script.py), setup.bat's app-side checklist probes (install_checks.py), the requirements.txt check before every webapp start (requirements_sync.py)
+│   │                           #   the model catalog, Antigravity's read from `agy models` (agy_models.py), Telegram channel profiles, VS Code workspaces, the tray-restart replacement check (restart_check.py), which checkout a running process serves from (process_checkout.py), the stop of a spawned child that never raises for one already gone (child_stop.py), the refusal to start a standalone webapp on a port already in use (port_guard.py, run by scripts/webapp.bat), the Apps row Refresh (app_refresh.py: stop a tracked instance, refuse the launcher's own bat and ports), the AllSigned-safe PowerShell launcher (ps_script.py), setup.bat's app-side checklist probes (install_checks.py)
 │   ├── ports/                  # listening ports: the cached Other ports list (listeners.py), the address and scheme of every app link (app_links.py)
 │   ├── perf_ledger/            # Apps tab: the read-only reader of fleet-config's perf-review ledger (latest result, cold-ready trend, row mapping)
 │   ├── board/                  # Board backend: kanban assembly (__init__.py), session-state join (state.py),

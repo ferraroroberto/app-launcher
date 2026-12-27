@@ -40,7 +40,7 @@ from concurrent.futures import Executor
 from dataclasses import dataclass
 from typing import Callable, List, Optional, Tuple, Union
 
-from src import diagnostics
+from src import diagnostics, fake_machine
 from src.diagnostics import PortOwner
 from src.ports_scan import ScanUnknown
 from src.request_timing import TimedExecutor
@@ -91,6 +91,8 @@ _Scanned = Union[List[PortOwner], ScanUnknown]
 def _scan_listeners() -> _Scanned:
     # Looked up per call so a test (or a future swap) of the diagnostics
     # function is honoured.
+    if fake_machine.enabled():
+        return fake_machine.port_owners()
     return diagnostics.list_app_listeners()
 
 

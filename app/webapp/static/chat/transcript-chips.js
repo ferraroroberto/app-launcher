@@ -127,6 +127,7 @@ function fileChip(hit, orig, onChip) {
     : (folder ? 'Open folder ' + base : 'Actions for ' + base));
   chip.setAttribute('aria-haspopup', folder ? 'dialog' : 'menu');
   chip.dataset.path = path;
+  chip.dataset.userContent = '';
   chip.innerHTML = icon(folder ? 'folder' : 'file-text');
   const name = document.createElement('span');
   name.className = 'tr-file-chip-name';

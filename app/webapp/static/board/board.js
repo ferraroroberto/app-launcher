@@ -180,7 +180,7 @@ function openUrl(url) {
 
 // The card's chips, in order: its state (or a remembered Pause), then the
 // exceptions, then where the lane runs. A card with a summary, or a Pause, says
-// its state as a chip instead of a meta word, so `parts.status` is emptied.
+// its state here instead of in the meta text, so `parts.status` is emptied.
 function sessionChips(card, parts, chief, agentId, agentLabel) {
   const chips = [stateChip(card, parts.status, chief), steerChip(card)].filter(Boolean);
   if (chips.length) parts.status = '';

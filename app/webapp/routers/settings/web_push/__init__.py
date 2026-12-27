@@ -30,7 +30,7 @@ SERVICE_WORKER = STATIC_DIR / "push" / "push-sw.js"
 KIND_LABELS = {
     web_push.KIND_CHIEF_QUESTION: "Chief questions",
     web_push.KIND_NEEDS_YOU: "Your session needs you",
-    web_push.KIND_FAILED: "Nightly or Job failed",
+    web_push.KIND_FAILED: "Job or pipeline failed",
     web_push.KIND_LANE_MERGED: "Lane merged",
 }
 
