@@ -1340,8 +1340,8 @@ id = "skill-menu"
 click = ".lifeos-menu-anchor"
 
 # A skill's conversations (#1504) read its private index, so these two run on
-# the synthetic instance only; the chevron opens the conversation sheet
-# (a row's main tap stays in no_go).
+# the synthetic instance only; a conversation row's main tap opens the
+# conversation sheet, so the synthetic no_go spares it.
 [[design.review.extra_steps]]
 tab = "lifeos"
 id = "conversations"
@@ -1351,7 +1351,7 @@ synthetic = true
 [[design.review.extra_steps]]
 tab = "lifeos"
 id = "conversation-sheet"
-clicks = [".lifeos-menu-anchor", "[data-item=lifeos-convo-btn]", ".lifeos-convo-chevron"]
+clicks = [".lifeos-menu-anchor", "[data-item=lifeos-convo-btn]", ".lifeos-convo-row .action-row-main"]
 synthetic = true
 
 [[design.review.extra_steps]]
@@ -1372,15 +1372,16 @@ click = "#jobsSearchInput"
 # the stub session while Stop, Issue and Rename stay
 # vetoed; `.session-open` stays vetoed because a desktop row tap mirrors the
 # session into a window on the PC. `.action-row-main` is vetoed except on a Board
-# session card, whose main tap only toggles the drawer (#1433, #1502): with the
-# whole class vetoed the Chat and Terminal steps were refused NO_GO and COMP-18
+# session card, whose main tap only toggles the drawer (#1433, #1502), and a
+# conversation row, whose tap only opens its sheet or reader: with the whole
+# class vetoed the Chat and Terminal steps were refused NO_GO and COMP-18
 # read unmeasured (#1633).
 [design.review.synthetic]
 command = ["scripts/design_review_synthetic.py"]
 startup_timeout_s = 180
 no_go = [
     ".row-menu-danger",
-    ".action-row-main:not(.board-card-session)",
+    ".action-row-main:not(.board-card-session):not(.lifeos-convo-row .action-row-main)",
     ".session-open",
     ".job-run-btn",
     ".board-rename-btn",
