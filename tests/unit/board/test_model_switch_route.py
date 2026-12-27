@@ -34,7 +34,7 @@ def _set_model(name: str) -> str:
 
 @pytest.fixture
 def switch_client(picker_client, monkeypatch, tmp_path):
-    """picker_client with short waits, a Claude transcript on Sonnet, and a
+    """picker_client with a clock only the waits move, a Claude transcript on Sonnet, and a
     terminal that answers ``/model`` with ``state["picker"]``. A pick there
     shows the "Switch model?" dialog when ``state["history"]`` (a
     conversation the switch must re-read) and applies at once otherwise."""
@@ -45,8 +45,13 @@ def switch_client(picker_client, monkeypatch, tmp_path):
     # The test client ends each request's loop with the request, which would
     # cancel the worker wherever it got to: the test runs it, in _switch.
     monkeypatch.setattr(router, "_start_model_switch", lambda *args: _HELD.append(args))
-    monkeypatch.setattr(router, "_MODEL_CONFIRM_S", 0.6)
-    monkeypatch.setattr(router, "_MODEL_POLL_S", 0.02)
+    now = [0.0]
+
+    async def tick(seconds):
+        now[0] += seconds
+
+    monkeypatch.setattr(router, "_clock", lambda: now[0])
+    monkeypatch.setattr(router, "_sleep", tick)
     capture = tmp_path / "s1.transcript"
     transcript = tmp_path / "convo.jsonl"
     transcript.write_text(_answer("claude-sonnet-5-5"), encoding="utf-8")
