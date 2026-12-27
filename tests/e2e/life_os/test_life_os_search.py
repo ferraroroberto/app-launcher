@@ -14,6 +14,7 @@ from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.life_os._support import (
     _FAKE_CONVERSATIONS,
     _SEARCH_URL,
+    _below_the_split,
     _convo_rows,
     _mock_conversations,
     _mock_search,
@@ -36,6 +37,7 @@ def test_life_os_field_searches_conversations_across_every_skill(
     from two characters after the debounce, adds a Conversations group with
     ranked hits from every skill, each naming its skill (#1528) — the case
     the per-skill index cannot answer. One letter searches nothing."""
+    _below_the_split(authed_page)
     _mock_skills(authed_page)
     seen: list = []
     _mock_search(authed_page, [

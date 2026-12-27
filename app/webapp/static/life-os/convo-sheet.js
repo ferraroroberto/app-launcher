@@ -5,7 +5,8 @@
  * Every other action is in the header's kebab (convo-menu.js), which
  * the row's own kebab shares; the actions themselves live here. Opened from a
  * row and from a ?convo= link; the reader, a raw capture, the rename and the
- * confirms all stack over it.
+ * confirms all stack over it. On the wide layout it is the pane beside the
+ * list instead (convo-pane.js).
  */
 
 import { els } from '../state.js';
@@ -25,11 +26,13 @@ import {
   wireConvoModel,
 } from './life-os-convo-model.js';
 import { askName, closeDoc, loadFile, RENAME_TITLE_SHEET } from './life-os-content.js';
-import { liveMark, liveState, selectConvo } from './convo-list.js';
+import { clearConvoSelection, liveMark, liveState, selectConvo } from './convo-list.js';
+import { isDocked, resetPane, showSheet, wirePane } from './convo-pane.js';
 import { attachSheetMenu, closeSheetMenu } from './convo-menu.js';
-import { convoName, convoSummary, convoWhen } from './convo-text.js';
+import { convoId, convoName, convoSummary, convoWhen } from './convo-text.js';
 import { refreshLiveMarks, rerenderConvos } from './life-os-convos.js';
 import { syncFailed } from './title-sync.js';
+import { isWideLayout } from '../shell/layout.js';
 
 // The conversation the sheet shows, or null while it is closed.
 let sheetRow = null;
@@ -120,7 +123,24 @@ export function openConvoSheet(r) {
   sheetRow = r;
   selectConvo(r);
   fillConvoSheet();
-  if (!d.open) d.showModal();
+  showSheet(r, openCapture);
+}
+
+// A re-read of the list hands back new row objects. The one the sheet shows
+// keeps its identity (a model pick hangs on it) and takes the new fields.
+export function adoptShownRow(rows) {
+  if (!sheetRow) return rows;
+  const id = convoId(sheetRow);
+  return rows.map(function (r) {
+    if (r === sheetRow || convoId(r) !== id) return r;
+    Object.keys(sheetRow).forEach(function (k) { delete sheetRow[k]; });
+    return Object.assign(sheetRow, r);
+  });
+}
+
+// The pane stays beside a list that changes, so it is repainted with it.
+export function repaintDockedSheet() {
+  if (isDocked()) fillConvoSheet();
 }
 
 function closeConvoSheet() {
@@ -274,12 +294,12 @@ export async function resumeConversation(r, action) {
   const handoff = action === 'handoff';
   // The sheet is a modal: the page's toast would sit under it, so the pending
   // and failure toasts ride the sheet's own.
-  const sheetOpen = !!(els.lifeOsConvoSheet && els.lifeOsConvoSheet.open);
+  const sheetModal = !!(els.lifeOsConvoSheet && els.lifeOsConvoSheet.matches(':modal'));
   const verdict = await runSensitiveAction({
     key: 'convo-launch:' + r.path,
     pending: (handoff ? 'Starting a new conversation from ' : 'Resuming ') + name + '…',
     icon: handoff ? 'messages-square' : 'rotate-ccw',
-    host: sheetOpen ? els.lifeOsConvoToast : undefined,
+    host: sheetModal ? els.lifeOsConvoToast : undefined,
     doneOnPage: true,
     run: function () {
       return jsonApi(
@@ -299,9 +319,14 @@ export async function resumeConversation(r, action) {
       ' not confirmed — check the session list before trying again.',
   });
   if (verdict.outcome !== SensitiveOutcome.DONE) return;
-  // The terminal opens over the page, not in the top layer: the sheets
-  // must go first.
-  closeConvoLayers();
+  // The terminal opens over the page, not in the top layer: the modal sheets
+  // must go first. The docked pane is part of the page and keeps its place.
+  if (isDocked()) {
+    closeDoc();
+    closeConvoViewer();
+  } else {
+    closeConvoLayers();
+  }
   handleLaunchResponse(verdict.result.session);
   refreshLiveMarks();
 }
@@ -334,9 +359,21 @@ export function wireConvoSheet() {
   const d = els.lifeOsConvoSheet;
   if (!d) return;
   wireSheet(d, [els.lifeOsConvoSheetClose], function () {
+    // The close event is queued: a sheet reshown in its other form since
+    // (convo-pane.js) has not closed.
+    if (d.open) return;
     sheetRow = null;
     closeSheetMenu();
     resetConvoModel();
+    resetPane();
+    // Beside the list, the filled row means "shown in the pane".
+    if (isWideLayout()) clearConvoSelection();
+  });
+  wirePane({
+    row: function () { return sheetRow; },
+    openRaw: openCapture,
+    // A reader left open would sit under the modal sheet.
+    onRehome: closeConvoViewer,
   });
   wireConvoModel();
   els.lifeOsConvoSheetResume.addEventListener('click', function () {

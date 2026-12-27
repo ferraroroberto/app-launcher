@@ -23,7 +23,10 @@ import {
   hideArchived, hideSystem, loadArchived, renderSystem, systemRowFor,
 } from './convo-folds.js';
 import { renderConvoList } from './convo-list.js';
-import { openCapture, openConvoSheet, wireConvoSheet } from './convo-sheet.js';
+import {
+  adoptShownRow, openCapture, openConvoSheet, repaintDockedSheet, wireConvoSheet,
+} from './convo-sheet.js';
+import { isDocked } from './convo-pane.js';
 import { convoId } from './convo-text.js';
 
 // The group's mode: 'off' (hidden), 'browse' (one skill's index, nothing
@@ -416,8 +419,8 @@ function setConvoSort(mode) {
 
 function renderConvoRows(rows) {
   setAsyncState(els.lifeOsConvoState, 'ready');
-  convoSourceRows = rows.slice();
-  convoRows = sortedConvoRows(rows);
+  convoSourceRows = adoptShownRow(rows.slice());
+  convoRows = sortedConvoRows(convoSourceRows);
   syncConvoSort();
   if (!convoRows.length) {
     showConvoState('empty', 'No conversations yet.');
@@ -429,6 +432,7 @@ function renderConvoRows(rows) {
     scoped: !!convoScope, created: convoDateSort() === 'created',
     byRank: mode === 'relevance', sortName: SORT_NAMES[mode],
   });
+  repaintDockedSheet();
 }
 
 // Redraw the rows on screen after one of them changed (a pin).
@@ -486,14 +490,17 @@ export async function openConvoByLink(skillId, file) {
     return;
   }
   openConvoSheet(row);
-  if (row.path) openConvoViewer(row, openCapture);
+  // The docked pane already shows the transcript.
+  if (row.path && !isDocked()) openConvoViewer(row, openCapture);
 }
 
-// The phone's field is too short for the full placeholder.
+// A phone's field, and the narrow list pane's (lifeos.css has the same
+// query), is too short for the full placeholder.
 function wirePlaceholder() {
   const field = els.lifeOsFilterInput;
   const full = field.placeholder;
-  const narrow = window.matchMedia('(max-width: 520px)');
+  const narrow = window.matchMedia(
+    '(max-width: 520px), (min-width: 1100px) and (max-width: 1599px) and (pointer: fine)');
   const sync = function () { field.placeholder = narrow.matches ? 'Search' : full; };
   narrow.addEventListener('change', sync);
   sync();

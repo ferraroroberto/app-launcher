@@ -37,6 +37,7 @@ from tests.e2e import _fake_clock
 from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, stable_eval
 from tests.e2e.life_os._support import (
     _FAKE_TRANSCRIPT,
+    _below_the_split,
     _mock_conversations,
     _mock_skills,
     _mock_transcript,
@@ -373,6 +374,7 @@ def test_the_life_os_viewer_has_no_edited_card_and_no_file_chips(authed_page: Pa
     _mock_skills(authed_page)
     _mock_conversations(authed_page)
     _mock_transcript(authed_page, capture)
+    _below_the_split(authed_page)
     _open_conversations(authed_page, base_url)
     viewer = _open_viewer(authed_page, 0)
     expect(viewer.locator(".tr-turn")).to_have_count(2)

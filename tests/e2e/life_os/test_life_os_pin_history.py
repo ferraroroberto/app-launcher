@@ -13,6 +13,7 @@ from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.life_os._support import (
     _FAKE_CONVERSATIONS,
     _FAKE_SKILLS,
+    _below_the_split,
     _close_sheet,
     _mock_conversations,
     _mock_skills,
@@ -35,6 +36,7 @@ def test_history_source_resume_and_explicit_new_handoff(authed_page: Page, base_
     conversation's own model). "Continue in <other>" is a menu item that
     shows only while the toolbar names the other harness and the capture can
     seed one, and it takes the toolbar's model."""
+    _below_the_split(authed_page)
     page = authed_page
     _mock_skills(page)
     row = dict(_FAKE_CONVERSATIONS["conversations"][0], agent=source,

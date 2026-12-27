@@ -215,3 +215,95 @@
   .running-app-actions { display: flex; --icon-btn-box: var(--row-sm); }
 }
 
+/* ---------- wide layout: Life tab list-and-detail ---------- */
+/* The same master-detail as Code and Jobs: the list, then the conversation
+   sheet opened non-modal by convo-pane.js as the detail pane, list : detail =
+   1 : 1.5 right of the rail. With none open, the pane says so. */
+.convo-detail-empty { display: none; }
+@media (min-width: 1100px) and (pointer: fine) {
+  body:has(nav.tabs[data-active-tab="lifeos"]) .app {
+    position: fixed;
+    top: 0;
+    bottom: 0;
+    left: var(--layout-rail);
+    width: calc((100% - var(--layout-rail)) / 2.5);
+    max-width: none;
+    margin: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    box-sizing: border-box;
+  }
+  body:has(nav.tabs[data-active-tab="lifeos"]) #lifeOsConvoSheet[open]:not(:modal),
+  body:has(nav.tabs[data-active-tab="lifeos"]):not(:has(#lifeOsConvoSheet[open])) .convo-detail-empty {
+    position: fixed;
+    inset: 0 0 0 calc(var(--layout-rail) + (100% - var(--layout-rail)) / 2.5);
+    width: auto;
+    height: auto;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    border-left: 1px solid var(--line);
+    border-radius: 0;
+    box-sizing: border-box;
+  }
+  /* The pane is part of the page, not a sheet over it: the canvas, which the
+     scrollbar gutter beside it shows too. */
+  body:has(nav.tabs[data-active-tab="lifeos"]) #lifeOsConvoSheet[open]:not(:modal),
+  #lifeOsConvoSheet[open]:not(:modal) .detail-card { background: var(--bg); }
+  /* The footer is a sheet's own card band with rounded foot: here it is flat
+     on the pane. */
+  #lifeOsConvoSheet[open]:not(:modal) .detail-actions {
+    background: var(--bg);
+    border-radius: 0;
+  }
+  /* The header and lines keep their height, the transcript takes the rest and
+     scrolls, Resume stays at the foot; all of it on the centred measure. */
+  #lifeOsConvoSheet[open]:not(:modal) .detail-card {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    box-sizing: border-box;
+    border-radius: 0;
+  }
+  #lifeOsConvoSheet[open]:not(:modal) .detail-card > * {
+    flex: none;
+    width: 100%;
+    max-width: var(--layout-measure);
+    margin-inline: auto;
+    box-sizing: border-box;
+  }
+  #lifeOsConvoSheet[open]:not(:modal) .lifeos-pane-transcript {
+    display: flex;
+    flex: 1;
+  }
+  /* A loading or failed read sits across the pane, not against its left edge. */
+  #lifeOsPaneState { align-self: stretch; }
+  body:has(nav.tabs[data-active-tab="lifeos"]):not(:has(#lifeOsConvoSheet[open])) .convo-detail-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-sm);
+    padding: var(--space-xl);
+    text-align: center;
+    color: var(--muted);
+  }
+  .convo-detail-empty .icon {
+    width: var(--icon-feature);
+    height: var(--icon-feature);
+  }
+  .convo-detail-empty-title {
+    margin: 0;
+    color: var(--fg);
+    font-weight: 600;
+  }
+  .convo-detail-empty-hint {
+    margin: 0;
+    max-width: 36ch;
+    font-size: var(--font-body-sm);
+  }
+  /* The row whose conversation is in the pane keeps the accent-soft tint. */
+  .lifeos-convo-list .lifeos-convo-row.is-selected .swipe-surface { background: var(--accent-soft); }
+  .lifeos-convo-list .lifeos-convo-row.is-selected .action-row-meta { color: var(--accent-text); }
+}

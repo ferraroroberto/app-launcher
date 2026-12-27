@@ -799,7 +799,8 @@ export function wireSheet(d, buttons, onClose) {
     if (b) b.addEventListener('click', function () { d.close(); });
   });
   d.addEventListener('click', function (ev) {
-    if (ev.target === d) d.close();
+    // A docked pane has no backdrop to tap.
+    if (ev.target === d && d.matches(':modal')) d.close();
   });
   if (onClose) d.addEventListener('close', onClose);
 }
