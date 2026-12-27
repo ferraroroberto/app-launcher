@@ -58,7 +58,12 @@ from app.webapp.routers import misc
 from app.webapp.routers._helpers import PROJECT_ROOT, STATIC_DIR
 from app.webapp.routers.board import board, board_owner, inspiration
 from app.webapp.routers.jobs import jobs
-from app.webapp.routers.life_os import life_os, life_os_calendar, life_os_channels, life_os_names
+from app.webapp.routers.life_os import (
+    life_os,
+    life_os_calendar,
+    life_os_channels,
+    life_os_names,
+)
 from app.webapp.routers.machine import (
     apps,
     apps_perf,
