@@ -164,7 +164,9 @@ def _index_entry(tmp: Path, mp: pytest.MonkeyPatch) -> Any:
 
 
 def _index_route(tmp: Path, mp: pytest.MonkeyPatch) -> Any:
-    from app.webapp.routers.life_os.life_os_conversations import _read_conversation_index
+    from app.webapp.routers.life_os.life_os_conversations import (
+        _read_conversation_index,
+    )
 
     return _read_conversation_index(_seed(tmp / "index.json", [{"file": "a.md"}]))
 
