@@ -13,7 +13,14 @@ from src.package_sync import listing as listing_mod
 from src.package_sync import move as move_mod
 from src.webapp_config import update_webapp_config
 from tests._git_helper import GIT_HEAVY
-from tests._package_sync_repos import add_helpers, gate_line, isolate_git, make_repo, make_source, row_of
+from tests._package_sync_repos import (
+    add_helpers,
+    gate_line,
+    isolate_git,
+    make_repo,
+    make_source,
+    row_of,
+)
 from tests._pc_trust import treat_testclient_as_pc
 
 pytestmark = GIT_HEAVY
