@@ -2693,6 +2693,7 @@ surfaces:
     title: Live now group
     root: data-surface
     walk:
+      state: session-live
       from: lifeos.tab
     reach:
       - above the skills on the Life tab, while a session is running in the life-os checkout

@@ -71,11 +71,11 @@ async def live_now(request: Request) -> Dict[str, Any]:
     # Merged over every session: the claim walk needs the whole set.
     cards = await run_on(LIFE_OS_FILES, _cards, cfg, sessions)
     rows = []
-    for session in mine:
-        session_id = str(session.get("session_id"))
+    for sess in mine:
+        session_id = str(sess.get("session_id"))
         card = cards.get(session_id) or {}
         rows.append({
-            **{key: card.get(key, session.get(key)) for key in _CARD_KEYS},
+            **{key: card.get(key, sess.get(key)) for key in _CARD_KEYS},
             "state": state_of([card.get("status")]).value,
             "age_seconds": card.get("age_seconds"),
             "conversations": sorted(
