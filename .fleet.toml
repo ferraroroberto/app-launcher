@@ -106,6 +106,7 @@ ports_scan = { src = "src/ports_scan.py", sha = "3edf826135cbc9e5fbf37ca25dc97fe
 google-connection = { src = "app/webapp/static/_vendored/access/google-connection", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/access/google-connection" }
 data-structure = { src = "app/webapp/static/_vendored/data/data-structure", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/data/data-structure" }
 tray_lifecycle = { src = "scripts/tray_lifecycle.ps1", sha = "af465ff6e291e033f2f1343fe58c8828e9b17cda", dest = "scripts/tray_lifecycle.ps1" }
+clean_tree_ratchet_doc = { src = "docs/ratchets/machine/clean-tree-ratchet.md", sha = "8720322", dest = "docs/ratchets/machine/clean-tree-ratchet.md" }
 comment_ratchet_doc = { src = "docs/ratchets/code/comment-ratchet.md", sha = "8720322", dest = "docs/ratchets/code/comment-ratchet.md" }
 conventions_ratchet_doc = { src = "docs/ratchets/code/conventions-ratchet.md", sha = "8720322", dest = "docs/ratchets/code/conventions-ratchet.md" }
 dead_code_ratchet_doc = { src = "docs/ratchets/code/dead-code-ratchet.md", sha = "8720322", dest = "docs/ratchets/code/dead-code-ratchet.md" }
@@ -270,6 +271,19 @@ shared = ["app-launcher"]
 enabled  = true
 baseline = ".ratchets/install-standard.json"
 playbook = "docs/install.md"
+
+# ---------------------------------------------------------------------------
+# [clean_tree_ratchet] -- fleet_ratchets.clean_tree_ratchet starts the webapp
+# once through scripts/clean_tree_smoke.py (free port, scratch data dir, the
+# e2e gate's isolation env) and fails when the start adds, changes or deletes a
+# path `git status` lists. Exit 3 (the smoke did not start or become ready) fails
+# the gate. Mechanism: project-scaffolding docs/ratchets/machine/clean-tree-ratchet.md.
+[clean_tree_ratchet]
+enabled    = true
+smoke      = ["{python}", "scripts/clean_tree_smoke.py", "--port", "{port}", "--data-dir", "{data_dir}"]
+ready_path = "/healthz"
+# Long enough for the background JS bundle build to finish writing.
+settle_s   = 15
 
 # ---------------------------------------------------------------------------
 # [verify] --the launch recipe the generated verify-app-launcher skill reads
