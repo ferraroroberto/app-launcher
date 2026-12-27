@@ -223,13 +223,13 @@ def _no_real_tray_side_effects(tmp_path, monkeypatch):
     """Never install a package or alert the owner's phone from a test that drives
     the tray's restarts, nor record its made-up incidents in the live list or its
     breadcrumbs in the live watchdog log. A test of one of these replaces its stub."""
-    from src.launching import requirements_sync
+    from src import self_update
     from src.monitoring import heal_incidents
 
     def _refuse(lines):
         raise AssertionError(f"a test tried to install {lines}")
 
-    monkeypatch.setattr(requirements_sync, "run_pip", _refuse)
+    monkeypatch.setattr(self_update, "run_pip", _refuse)
     monkeypatch.setattr(heal_incidents, "STORE", tmp_path / "self-heal-incidents.json")
     tray = sys.modules.get("app.tray.tray")
     if tray is not None:

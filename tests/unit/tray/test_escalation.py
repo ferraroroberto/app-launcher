@@ -28,8 +28,8 @@ from app.webapp.manager import (
     WebappManager,
     WebappManagerConfig,
 )
+from src import self_update
 from src.desktop import prevent_lock
-from src.launching import requirements_sync
 from src.monitoring import (
     failure_evidence,
     heal_incidents,
@@ -37,6 +37,7 @@ from src.monitoring import (
     network_check,
     webapp_stderr,
 )
+from src.self_update import SYNC_FAILED, SYNC_INSTALLED, SyncResult
 from src.subprocess_flags import NO_WINDOW
 from src.webapp_config import load_webapp_config
 from tests.unit.core.test_self_heal import _FakeManager, _ProcessTable, _tray
@@ -485,15 +486,16 @@ def test_prevent_lock_keeps_its_setting_and_runs_again_after_a_restart(monkeypat
 
 
 @pytest.mark.parametrize("path", ["manual", "boot", "self-heal", "forced"])
-@pytest.mark.parametrize("state", [requirements_sync.INSTALLED, requirements_sync.FAILED])
+@pytest.mark.parametrize("state", [SYNC_INSTALLED, SYNC_FAILED])
 def test_every_restart_path_syncs_the_packages_before_the_webapp_starts(monkeypatch, tmp_path, path, state):
     rig = _Rig(monkeypatch, tmp_path, HEALTH_DOWN)
 
-    def sync():
+    def sync(requirements):
+        assert requirements == tray.REQUIREMENTS
         rig.manager.calls.append("sync")
-        return requirements_sync.SyncResult(state, "example==2.0")
+        return SyncResult(state, "example 1.0 → 2.0")
 
-    monkeypatch.setattr(requirements_sync, "sync", sync)
+    monkeypatch.setattr(self_update, "sync_requirements", sync)
     run = {
         "manual": lambda: rig.app._start_webapp(restart=True),
         "boot": lambda: rig.app._start_webapp(restart=False),
@@ -503,10 +505,23 @@ def test_every_restart_path_syncs_the_packages_before_the_webapp_starts(monkeypa
     run()
     calls = rig.manager.calls
     assert calls.index("sync") < calls.index("start")
-    assert f"REQUIREMENTS {state}: example==2.0" in rig.log
-    assert len(rig.alerts) == (1 if state == requirements_sync.FAILED else 0)
+    assert f"REQUIREMENTS {state}: example 1.0 → 2.0" in rig.log
+    assert len(rig.alerts) == (1 if state == SYNC_FAILED else 0)
     rig.app._sync_requirements()
     assert len(rig.alerts) <= 1
+
+
+def test_helpers_too_old_to_check_the_packages_still_start_the_webapp(monkeypatch, tmp_path):
+    rig = _Rig(monkeypatch, tmp_path, HEALTH_DOWN)
+    monkeypatch.delattr(self_update, "sync_requirements")
+    rig.app._start_webapp(restart=True)
+    assert "start" in rig.manager.calls and rig.app._preparing is False
+    assert "REQUIREMENTS failed: The installed fleet-helpers is too old" in rig.log
+    assert len(rig.alerts) == 1
+
+
+def test_this_repos_own_requirements_can_all_be_compared():
+    self_update.packages_to_install(tray.REQUIREMENTS.read_text(encoding="utf-8"))
 
 
 def test_a_package_install_is_neither_a_wedge_nor_a_reason_to_restart(monkeypatch, tmp_path):

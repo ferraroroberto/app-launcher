@@ -64,7 +64,7 @@ from app.webapp.manager import (
 )
 from src import AppConfig, runtime_files
 from src._tunnel_config import read_tunnel_hostname
-from src.launching import ps_script, requirements_sync, tray_helper
+from src.launching import ps_script, tray_helper
 from src.launching.child_stop import stop_child
 from src.launching.process_checkout import FOREIGN, OURS, port_owner
 from src.monitoring import failure_evidence, log_window
@@ -78,6 +78,7 @@ logger = logging.getLogger(__name__)
 KNOWN_HOST = "github.com"
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
+REQUIREMENTS = PROJECT_ROOT / "requirements.txt"
 TUNNEL_URL_FILE = PROJECT_ROOT / "webapp" / "last_tunnel_url.txt"
 TUNNEL_CONFIG_PATH = PROJECT_ROOT / "webapp" / "cloudflared.yml"
 # The tray runs windowless (pythonw) with no console to log to, so the
@@ -441,15 +442,28 @@ class TrayApp:
         """Bring the packages in line with requirements.txt; the webapp starts whatever comes of it."""
         self._preparing = True
         try:
-            result = requirements_sync.sync()
+            # Imported here: a `git pull` typed by hand can leave a .venv whose fleet-helpers has no
+            # `sync_requirements`, and that must cost the install, never the tray.
+            from src.self_update import SYNC_FAILED, SYNC_OK, sync_requirements
+
+            result = sync_requirements(REQUIREMENTS)
+        except ImportError as exc:
+            self._install_failed(f"The installed fleet-helpers is too old to check them ({exc}). "
+                                 "Run: .venv\\Scripts\\python.exe -m pip install -r requirements.txt")
+            return
         finally:
             self._preparing = False
-        if result.state == requirements_sync.OK:
-            return
-        _wd_log(f"REQUIREMENTS {result.state}: {result.detail}")
-        if result.state == requirements_sync.FAILED and result.detail != self._alerted_install:
-            self._alerted_install = result.detail
-            _alert("Launcher packages not updated", f"The webapp starts on what is installed. {result.detail}")
+        if result.state == SYNC_FAILED:
+            self._install_failed(result.detail)
+        elif result.state != SYNC_OK:
+            _wd_log(f"REQUIREMENTS {result.state}: {result.detail}")
+
+    def _install_failed(self, detail: str) -> None:
+        """Log a failed package check every time, alert the owner once per cause."""
+        _wd_log(f"REQUIREMENTS failed: {detail}")
+        if detail != self._alerted_install:
+            self._alerted_install = detail
+            _alert("Launcher packages not updated", f"The webapp starts on what is installed. {detail}")
 
     def _spawn_webapp(self) -> int:
         """The guard's spawn: start the child and return its pid before readiness."""
