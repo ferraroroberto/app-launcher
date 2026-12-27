@@ -30,12 +30,12 @@ def _session(sid: str, skill: str, **extra) -> dict:
     }
 
 
-def _mock_live(page: Page, sessions: list, available: bool = True) -> None:
+def _mock_live(page: Page, sessions: list) -> None:
     page.route(
         re.compile(r".*/api/life-os/live$"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
-            body=_json.dumps({"available": available, "sessions": sessions}),
+            body=_json.dumps({"available": True, "sessions": sessions}),
         ),
     )
 
@@ -66,20 +66,19 @@ def test_live_sessions_lead_the_tab_and_leave_the_list(authed_page: Page, base_u
         ["an early trial run"])
 
 
-def test_a_live_row_opens_its_session_on_code(authed_page: Page, base_url: str) -> None:
-    _mock_skills(authed_page)
-    _mock_live(authed_page, [_session("s-named", "journal-daily", kind="remote")])
-    _open_life(authed_page, base_url)
-
-    authed_page.locator("#lifeOsLiveList .action-row-main").click()
-    expect(authed_page.locator("#tabClaude")).to_have_attribute("aria-selected", "true")
-    expect(authed_page.locator("#chatPane")).to_be_visible()
-
-
-def test_a_live_row_renames_its_session(authed_page: Page, base_url: str) -> None:
+def test_the_group_says_what_it_knows_then_renames_and_opens(
+    authed_page: Page, base_url: str
+) -> None:
+    """An unreadable host is said, nothing live hides the group, and a row's
+    kebab renames its session while a tap opens it on Code."""
+    live: dict = {"available": False, "sessions": []}
     sent: list = []
     _mock_skills(authed_page)
-    _mock_live(authed_page, [_session("s-named", "journal-daily")])
+    authed_page.route(
+        re.compile(r".*/api/life-os/live$"),
+        lambda route: route.fulfill(
+            status=200, content_type="application/json", body=_json.dumps(live)),
+    )
 
     def _rename(route):
         sent.append(_json.loads(route.request.post_data))
@@ -87,7 +86,21 @@ def test_a_live_row_renames_its_session(authed_page: Page, base_url: str) -> Non
 
     authed_page.route(re.compile(r".*/api/claude-code/sessions/s-named/rename$"), _rename)
     _open_life(authed_page, base_url)
+    group = authed_page.locator("#lifeOsLiveGroup")
+    expect(group).to_be_visible()
+    expect(authed_page.locator("#lifeOsLiveUnknown")).to_have_text(
+        "Couldn\u2019t check for running sessions.")
 
+    # Coming back to the tab reads at once.
+    live["available"] = True
+    authed_page.locator("#tabClaude").click()
+    authed_page.locator("#tabLifeOS").click()
+    expect(group).to_be_hidden()
+    expect(authed_page.locator("#lifeOsSkillsHead")).to_be_hidden()
+
+    live["sessions"] = [_session("s-named", "journal-daily", kind="remote")]
+    authed_page.locator("#tabClaude").click()
+    authed_page.locator("#tabLifeOS").click()
     authed_page.locator("#lifeOsLiveList .action-row-kebab").click()
     surface(authed_page, "lifeos.live-menu")
     open_row_menu(authed_page).locator("[data-item=lifeos-live-rename]").click()
@@ -98,23 +111,6 @@ def test_a_live_row_renames_its_session(authed_page: Page, base_url: str) -> Non
     expect(authed_page.locator("#sessionRenameDialog")).to_be_hidden()
     assert sent == [{"title": "LinkedIn announcement"}]
 
-
-def test_an_unreadable_host_is_said_not_shown_as_nothing_live(
-    authed_page: Page, base_url: str
-) -> None:
-    _mock_skills(authed_page)
-    _mock_live(authed_page, [], available=False)
-    _open_life(authed_page, base_url)
-
-    expect(authed_page.locator("#lifeOsLiveGroup")).to_be_visible()
-    expect(authed_page.locator("#lifeOsLiveUnknown")).to_have_text(
-        "Couldn\u2019t check for running sessions.")
-
-
-def test_the_group_is_absent_with_nothing_live(authed_page: Page, base_url: str) -> None:
-    _mock_skills(authed_page)
-    _mock_live(authed_page, [])
-    with authed_page.expect_response(re.compile(r".*/api/life-os/live$")):
-        _open_life(authed_page, base_url)
-    expect(authed_page.locator("#lifeOsLiveGroup")).to_be_hidden()
-    expect(authed_page.locator("#lifeOsSkillsHead")).to_be_hidden()
+    authed_page.locator("#lifeOsLiveList .action-row-main").click()
+    expect(authed_page.locator("#tabClaude")).to_have_attribute("aria-selected", "true")
+    expect(authed_page.locator("#chatPane")).to_be_visible()

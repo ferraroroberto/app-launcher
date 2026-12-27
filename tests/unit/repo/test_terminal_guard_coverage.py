@@ -60,6 +60,11 @@ DELIBERATELY_TOKEN_ONLY: Dict[str, str] = {
         "poll. No brief text: reading or changing one is under /api/board/playbooks/, "
         "which is passkey-gated."
     ),
+    "/api/life-os/live": (
+        "The Life tab's Live now rows: what the session list below already returns "
+        "for the sessions in that one folder, plus conversation ids. No conversation "
+        "title or text, so the tab can poll it without raising a passkey prompt."
+    ),
     "/api/claude-code/sessions": (
         "Session *list* — ids, titles, agent, cwd. No conversation text, and "
         "the Coding tab must render off-tailnet to explain why the terminal "

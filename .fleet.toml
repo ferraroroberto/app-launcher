@@ -245,6 +245,7 @@ copy = [
   "webapp/worktree-keeps.json",
   "webapp/board-answer-jobs.json",
   "webapp/life-os-skill-hashes.json",
+  "webapp/life-os-pending-names.json",
   "webapp/progress-totals.json",
   "webapp/lid-keep-awake.json",
   "webapp/spawned-apps.json",
@@ -891,7 +892,11 @@ time_budget_s         = 1200
 # 2026-12-26 (#3436): 707 -> 708, for tests/e2e/life_os/test_life_os_split.py: the wide window's list and
 # conversation pane, which no existing Life test can serve (they pin the sheet under the breakpoint). One
 # Chromium node holds the pane, the breakpoint crossing and the ?convo= link.
-test_budget = 708
+# 2026-12-27 (#3491): 708 -> 711, for tests/e2e/life_os/test_life_os_live_now.py: the Live now group,
+# which no existing Life test serves (each needs its own live-sessions mock). One test on both
+# projections for the rows and the de-duplicated list; one Chromium node for empty, unreadable,
+# rename and the jump to Code.
+test_budget = 711
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

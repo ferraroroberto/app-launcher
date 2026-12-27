@@ -181,7 +181,8 @@ class TestLifespanGate:
                     "src.process_auto_restart", "src.chief.events.machine_critical",
                     "src.board.live.state_reconcile", "src.desktop.prevent_lock",
                     "app.webapp.web_push_watch", "app.webapp.tunnel_expiry",
-                    "app.webapp.coding_flow_tick"):
+                    "app.webapp.coding_flow_tick",
+                    "app.webapp.routers.life_os.life_os_names"):
                 self.doorbell_ticks.append(task)
                 self.canonical_modules.append(module)
             elif coro.__qualname__ == "resume_answer_jobs":
@@ -313,9 +314,12 @@ class TestLifespanGate:
         await self._run_lifespan(_app(), monkeypatch)
         assert state_ticks() == []
 
-    @pytest.mark.parametrize("loop", ["src.desktop.prevent_lock", "app.webapp.coding_flow_tick"])
+    @pytest.mark.parametrize("loop", [
+        "src.desktop.prevent_lock", "app.webapp.coding_flow_tick",
+        "app.webapp.routers.life_os.life_os_names",
+    ])
     async def test_a_loop_that_acts_on_the_real_box_is_canonical_only(self, monkeypatch, loop):
-        """One moves the real pointer, one reads GitHub, so a gate webapp runs neither."""
+        """One moves the real pointer, one reads GitHub, one writes into Life OS: a gate webapp runs none."""
         monkeypatch.delenv(SESSION_HOST_PORT_ENV, raising=False)
 
         def loop_ticks():
