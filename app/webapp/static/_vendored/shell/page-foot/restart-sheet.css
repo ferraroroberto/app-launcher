@@ -46,6 +46,37 @@
   color: var(--danger-text);
 }
 
+/* The steps of an update, one line each. The words say how each one ended;
+   the marker repeats it for a quick look. */
+.restart-sheet-steps {
+  margin: var(--space-sm, 8px) 0;
+  padding-left: 1.5em;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.restart-sheet-steps[hidden] {
+  display: none;
+}
+
+.restart-sheet-steps > li {
+  list-style-type: "…  ";
+}
+
+.restart-sheet-steps > li[data-step="done"] {
+  list-style-type: "✓  ";
+}
+
+.restart-sheet-steps > li[data-step="failed"] {
+  list-style-type: "✕  ";
+  color: var(--danger-text);
+}
+
+.restart-sheet-steps > li[data-step="unknown"] {
+  list-style-type: "?  ";
+  color: var(--danger-text);
+}
+
 .restart-sheet-log {
   margin: 0 0 var(--space-sm, 8px);
   max-height: 10rem;
