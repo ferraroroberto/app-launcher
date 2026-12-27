@@ -124,6 +124,24 @@ def _check_refresh_toast(page: Page, card, answer) -> None:
     page.unroute(url)
 
 
+def _check_one_row(page: Page, card) -> None:
+    # One row's update asks once, then posts only its own pair; a refusal is said out loud.
+    sent = []
+
+    def refuse(route):
+        sent.append(route.request.post_data_json)
+        route.fulfill(status=409, content_type="application/json", body='{"detail": "an update is already running"}')
+
+    page.route("**/api/package-sync/run", refuse)
+    card.get_by_role("button", name="Update fleet-ratchets in beta-tools to 1.1.0").click()
+    assert sent == []
+    page.get_by_role("button", name="Update", exact=True).click()
+    expect(page.locator("#toast")).to_contain_text("Update did not start: an update is already running")
+    assert sent == [{"pairs": [{"id": "beta-tools", "package": "fleet-ratchets"}]}]
+    # Only this mock: dropping every handler would send the full run to the server for real.
+    page.unroute("**/api/package-sync/run", refuse)
+
+
 def _check_closed_run(page: Page, card, sheet, progress, running) -> None:
     # Closed, the run goes on and the card's heading counts it.
     sheet.locator(".detail-close").click()
@@ -141,6 +159,9 @@ def _check_closed_run(page: Page, card, sheet, progress, running) -> None:
     expect(skipped).to_contain_text("skipped: busy")
     # Its reason wraps; cut to one line it would not say why.
     expect(skipped.locator(".action-row-meta-text")).to_have_css("white-space", "normal")
+    # Another row's update is refused while this run goes on, never queued.
+    card.get_by_role("button", name="Update fleet-ratchets in delta-kit to 1.1.0").click()
+    expect(page.locator("#toast")).to_have_text("An update is already running; wait for it to finish")
 
 
 def _check_offers(page: Page, sheet, answer) -> None:
@@ -193,6 +214,7 @@ def check_package_sync(page: Page) -> None:
     expect(card.locator("#packageSyncMeta")).to_have_text("5")
     expect(card.get_by_role("button", name="Revert to 0.8.0")).to_be_visible()
     _check_refresh_toast(page, card, answer)
+    _check_one_row(page, card)
 
     card.locator("#packageSyncGo").click()
     sheet = page.locator("#packageSyncSheet")
