@@ -16,6 +16,8 @@ notes: |
 
   **Ids.** `<area>.<surface>`, lowercase words joined by `.` or `-`, the same form the e2e `surface(page, "<id>")` hook takes. An id never changes when a title is reworded. The vendored row menu builds its own element, so its call sites stamp the id on what `attach` returns; the vendored sign-in sheet and update banner stamp their own fixed ids.
 
+  **Walks.** Each entry's `walk` is written for the throwaway instance `scripts/design_review_synthetic.py` starts, never for the live app: some triggers act on what they are pointed at. `initial` is that instance as it opens at phone width with a touch pointer; `wide-window` is the same instance at 1280px with a mouse. Every other state names a condition that instance does not hold yet, which the walk has to set up first; the entry's `reach` or `states` says when it is true in use.
+
   ## Ground rules
 
   **Five tabs, one gear.** The nav is Board · Code · Life · Apps · Jobs. Settings is the gear in every page header and is not a tab. Every tab opens with the same page header: the tab's name, one context line, the CPU reading, the theme toggle and the gear.
@@ -70,6 +72,8 @@ surfaces:
     area: chrome
     title: Nav
     root: data-surface
+    walk:
+      state: initial
     reach:
       - always on screen except while a session view is open on a phone
     holds:
@@ -97,6 +101,8 @@ surfaces:
     title: Page header
     root:
       none: the header card is repeated at the top of every pane's own markup, so each pane's entry carries it.
+    walk:
+      state: initial
     holds:
       - the tab's name and icon
       - one context line that names only the exceptions in their tone colour, in a compact form when the full one does not fit
@@ -132,6 +138,8 @@ surfaces:
     area: chrome
     title: Launcher health sheet
     root: data-surface
+    walk:
+      trigger: "#paneClaude .health-light"
     reach:
       - the health light in any page header
     holds:
@@ -154,6 +162,8 @@ surfaces:
     area: chrome
     title: PC load sheet
     root: data-surface
+    walk:
+      trigger: "#paneClaude .cpu-reading"
     reach:
       - the CPU reading in any page header
       - Settings › This PC › PC load is a different sheet and holds only the night restart
@@ -187,6 +197,10 @@ surfaces:
     area: chrome
     title: Confirm dialog
     root: data-surface
+    walk:
+      state: job-asks-first
+      from: jobs.job-menu
+      trigger: '.row-menu [data-item="job-run-item"]'
     reach:
       - "a destructive or sensitive action asks through it: removing an app, a job, a passkey or an inspiration entry, stopping a running app or a listener, killing a stuck run, deleting a conversation or a log, restarting a process, a bot or the chief, running a job that requires confirmation, pulling before launching on a repo that is behind, sending a message that is already queued, discarding a project's changes (the sheet names the files and any live session in that folder), removing a leftover worktree (the sheet names what is lost)"
       - stopping an ordinary session does not ask; only the chief and a Telegram session do
@@ -202,6 +216,9 @@ surfaces:
     area: chrome
     title: Toast
     root: data-surface
+    walk:
+      from: apps.app-menu
+      trigger: '.row-menu [data-item="app-copy-path-btn"]'
     reach:
       - any action that has a result to report
       - a long-press on an icon-only control shows its title as a toast
@@ -213,6 +230,8 @@ surfaces:
     area: chrome
     title: Settings file banner
     root: data-surface
+    walk:
+      state: settings-file-unreadable
     reach:
       - appears by itself above every tab while the settings file cannot be read, or its session retention value is unusable
     holds:
@@ -226,6 +245,8 @@ surfaces:
     area: chrome
     title: New version banner
     root: data-surface
+    walk:
+      state: update-deployed
     reach:
       - appears when the server reports a build newer than the one this page booted with
     holds:
@@ -240,6 +261,8 @@ surfaces:
     area: chrome
     title: Sign-in sheet
     root: data-surface
+    walk:
+      state: signed-out
     reach:
       - opens by itself on the first request a device makes without a valid token
     holds:
@@ -253,6 +276,9 @@ surfaces:
     area: settings
     title: Security group
     root: data-surface
+    walk:
+      state: initial
+      from: settings.pane
     reach:
       - Settings › Security
     holds:
@@ -277,6 +303,9 @@ surfaces:
     area: settings
     title: Set password sheet
     root: data-surface
+    walk:
+      from: shared.security
+      trigger: "#securityPasswordRow"
     reach:
       - Settings › Security › Password
     holds:
@@ -292,6 +321,8 @@ surfaces:
     title: Build readout
     root:
       none: the page foot, one line at the end of the column outside every tab panel.
+    walk:
+      state: initial
     holds:
       - the running build and when it started
     does:
@@ -301,6 +332,8 @@ surfaces:
     area: chrome
     title: Update available toast
     root: data-surface
+    walk:
+      state: checkout-behind
     reach:
       - appears at page load when the once-per-start update check found the checkout behind, or the Update automatically setting already pulled it
     holds:
@@ -322,6 +355,8 @@ surfaces:
     area: chrome
     title: Restart sheet
     root: data-surface
+    walk:
+      trigger: "#buildReadout"
     reach:
       - a tap on the build readout
     holds:
@@ -341,6 +376,8 @@ surfaces:
     area: code
     title: Code tab
     root: data-surface
+    walk:
+      state: initial
     reach:
       - the Code tab, the app's default landing tab
     holds:
@@ -366,6 +403,9 @@ surfaces:
     area: code
     title: Usage card
     root: data-surface
+    walk:
+      state: initial
+      from: code.tab
     reach:
       - the first card of the Code tab
     holds:
@@ -388,6 +428,9 @@ surfaces:
     area: code
     title: Usage menu
     root: data-surface
+    walk:
+      from: code.usage
+      trigger: "#codingUsageKebab"
     reach:
       - the kebab on the Usage card
     holds:
@@ -406,6 +449,9 @@ surfaces:
     area: code
     title: Coding page
     root: data-surface
+    walk:
+      from: code.usage-menu
+      trigger: '.row-menu [data-item="usage-flow-btn"]'
     reach:
       - Usage menu › Coding page
       - the address /?page=coding
@@ -428,6 +474,9 @@ surfaces:
     area: code
     title: Usage sheet
     root: data-surface
+    walk:
+      from: code.usage-menu
+      trigger: '.row-menu [data-item="usage-details-btn"]'
     reach:
       - tap the Usage meters
       - Usage menu › Usage details
@@ -440,6 +489,9 @@ surfaces:
     area: code
     title: History sheet
     root: data-surface
+    walk:
+      from: code.usage-menu
+      trigger: '.row-menu [data-item="usage-history-btn"]'
     reach:
       - Usage menu › History
     holds:
@@ -460,6 +512,9 @@ surfaces:
     area: code
     title: Sessions card
     root: data-surface
+    walk:
+      state: initial
+      from: code.tab
     reach:
       - the second card of the Code tab
     holds:
@@ -488,6 +543,9 @@ surfaces:
     area: code
     title: Session row menu
     root: data-surface
+    walk:
+      from: code.sessions
+      trigger: "#sessionsList .session-item[data-session-id] .session-kebab"
     reach:
       - the kebab on a session row
     holds:
@@ -527,6 +585,10 @@ surfaces:
     area: code
     title: Hand to chief
     root: data-surface
+    walk:
+      state: session-without-issue
+      from: code.session-menu
+      trigger: '.row-menu [data-item="session-hand-chief-btn"]'
     reach:
       - Hand to chief in either session menu, when the session's branch or worktree names no issue
     holds:
@@ -540,6 +602,9 @@ surfaces:
     area: code
     title: Chief row menu
     root: data-surface
+    walk:
+      from: code.sessions
+      trigger: "#sessionsList .session-item-chief .session-kebab"
     reach:
       - the kebab on the chief's row
     holds:
@@ -559,6 +624,10 @@ surfaces:
     area: code
     title: Telegram sessions list
     root: data-surface
+    walk:
+      state: telegram-session
+      from: code.sessions
+      trigger: "#sessionsChannelSummary"
     reach:
       - the Telegram summary row in the Sessions card
     holds:
@@ -573,6 +642,9 @@ surfaces:
     area: code
     title: Projects card
     root: data-surface
+    walk:
+      from: code.tab
+      trigger: ".projects-card > summary"
     reach:
       - the third card of the Code tab
     holds:
@@ -603,6 +675,9 @@ surfaces:
     area: code
     title: Packages card
     root: data-surface
+    walk:
+      from: code.tab
+      trigger: "#packageSyncCard > summary"
     reach:
       - the card after Projects on the Code tab, closed by default
     holds:
@@ -632,6 +707,10 @@ surfaces:
     area: code
     title: Update packages sheet
     root: data-surface
+    walk:
+      state: package-behind
+      from: code.package-sync
+      trigger: "#packageSyncGo"
     reach:
       - Update on the Packages card, a row's update once confirmed, or Report on the run's closing toast
     holds:
@@ -656,6 +735,9 @@ surfaces:
     area: code
     title: Launch model menu
     root: data-surface
+    walk:
+      from: code.projects
+      trigger: "#codingModelBtn"
     reach:
       - the model picker on the Projects card's toolbar
     holds:
@@ -673,6 +755,10 @@ surfaces:
     area: code
     title: Launch preset menu
     root: data-surface
+    walk:
+      state: saved-preset
+      from: code.projects
+      trigger: "#codingPresetBtn"
     reach:
       - the preset picker beside the model picker
     holds:
@@ -682,6 +768,9 @@ surfaces:
     area: code
     title: Project row menu
     root: data-surface
+    walk:
+      from: code.projects
+      trigger: ".coding-item .project-menu-anchor"
     reach:
       - the kebab on a project row
     holds:
@@ -699,6 +788,9 @@ surfaces:
     area: code
     title: Sync all sheet
     root: data-surface
+    walk:
+      from: code.projects
+      trigger: "#gitSyncAllBtn"
     reach:
       - the Sync all button on the Projects toolbar
     holds:
@@ -716,6 +808,10 @@ surfaces:
     area: code
     title: Changed files overlay
     root: data-surface
+    walk:
+      state: dirty-project
+      from: code.project-menu
+      trigger: '.row-menu [data-item="project-changes-btn"]'
     reach:
       - Project menu › Show diff
       - Session menu › Changed files
@@ -746,6 +842,9 @@ surfaces:
     area: code
     title: Project changed file menu
     root: data-surface
+    walk:
+      from: code.changes-overlay
+      trigger: ".chg-row-kebab"
     reach:
       - the kebab at the end of a file row in a project's Show diff
     holds:
@@ -759,6 +858,9 @@ surfaces:
     area: code
     title: Changed files bar menu
     root: data-surface
+    walk:
+      from: code.changes-overlay
+      trigger: "#changesMore"
     reach:
       - the kebab in the bar of the Changed files overlay, on a session or a project
     holds:
@@ -777,6 +879,10 @@ surfaces:
     title: Changed files, nothing to show
     root:
       none: a state line drawn inside the Changed files overlay.
+    walk:
+      state: clean-project
+      from: code.project-menu
+      trigger: '.row-menu [data-item="project-changes-btn"]'
     states:
       - a clean tree says so; a project that is not a git repo says so
 
@@ -784,6 +890,9 @@ surfaces:
     area: code
     title: Changed file menu
     root: data-surface
+    walk:
+      from: code.changes-overlay
+      trigger: ['[data-track="changes.file-fold"]', '[data-track="changes.file-menu"]']
     reach:
       - the kebab on a changed file
     holds:
@@ -797,6 +906,9 @@ surfaces:
     area: code
     title: Session detail, empty
     root: data-surface
+    walk:
+      state: wide-window
+      from: code.tab
     reach:
       - a wide window on the Code tab with no session open
     holds:
@@ -808,6 +920,9 @@ surfaces:
     area: terminal
     title: Session view
     root: data-surface
+    walk:
+      from: code.session-menu
+      trigger: '.row-menu [data-item="session-terminal-btn"]'
     reach:
       - tap a session row in Code › Sessions
       - the session menu's Terminal and Chat items
@@ -845,6 +960,9 @@ surfaces:
     area: terminal
     title: Chat mode
     root: data-surface
+    walk:
+      from: code.session-menu
+      trigger: '.row-menu [data-item="session-chat-btn"]'
     reach:
       - the Chat side of the switch in the session view
       - a session opened with Open a session in Chat on in Settings
@@ -889,6 +1007,9 @@ surfaces:
     area: terminal
     title: Session actions menu
     root: data-surface
+    walk:
+      from: terminal.overlay
+      trigger: "#terminalMenu"
     reach:
       - the actions button in the session view's bar
     holds:
@@ -931,6 +1052,9 @@ surfaces:
     area: terminal
     title: Rename session
     root: data-surface
+    walk:
+      from: terminal.session-menu
+      trigger: '.row-menu [data-track="terminal.session-menu.rename"]'
     reach:
       - Rename in either session menu
     holds:
@@ -945,6 +1069,10 @@ surfaces:
     area: terminal
     title: Switch model sheet
     root: data-surface
+    walk:
+      state: switchable-model
+      from: terminal.overlay
+      trigger: "#terminalModel"
     reach:
       - the model chip in the session view's bar, shown for an agent that has an in-session switch
     holds:
@@ -962,6 +1090,9 @@ surfaces:
     area: terminal
     title: Background tasks sheet
     root: data-surface
+    walk:
+      from: terminal.session-menu
+      trigger: '.row-menu [data-item="overlay-tasks-btn"]'
     reach:
       - Background tasks in the session menus
     holds:
@@ -974,6 +1105,9 @@ surfaces:
     area: terminal
     title: Links sheet
     root: data-surface
+    walk:
+      from: terminal.session-menu
+      trigger: '.row-menu [data-item="overlay-links-btn"]'
     reach:
       - Links in the session menus
     holds:
@@ -985,6 +1119,9 @@ surfaces:
     area: terminal
     title: Snapshot sheet
     root: data-surface
+    walk:
+      from: terminal.session-menu
+      trigger: '.row-menu [data-item="overlay-snapshot-btn"]'
     reach:
       - Download snapshot in the session menu, in both modes
     holds:
@@ -999,6 +1136,9 @@ surfaces:
     area: terminal
     title: Attach menu
     root: data-surface
+    walk:
+      from: terminal.overlay
+      trigger: "#terminalComposeBar .composer-image"
     reach:
       - the attach button in any composer
     holds:
@@ -1014,6 +1154,9 @@ surfaces:
     area: terminal
     title: On-screen keys
     root: data-surface
+    walk:
+      from: terminal.overlay
+      trigger: "#terminalComposeBar .composer-keys"
     reach:
       - the keys button in the terminal composer
     holds:
@@ -1026,6 +1169,8 @@ surfaces:
     area: terminal
     title: Microphone menu
     root: data-surface
+    walk:
+      none: "it opens on a half-second hold of a mic button, and a walk only clicks"
     reach:
       - hold the mic button of any dictation (composer, Board answer fields, idea sheet) for half a second
     holds:
@@ -1043,6 +1188,9 @@ surfaces:
     area: terminal
     title: Agent question card
     root: data-surface
+    walk:
+      state: agent-question
+      from: chat.overlay
     reach:
       - the agent called AskUserQuestion (Claude Code), ask_question (Antigravity) or ask_user (Copilot CLI)
     holds:
@@ -1064,6 +1212,9 @@ surfaces:
     area: terminal
     title: Plan card
     root: data-surface
+    walk:
+      state: agent-plan
+      from: chat.overlay
     reach:
       - the agent called ExitPlanMode
     holds:
@@ -1077,6 +1228,9 @@ surfaces:
     area: terminal
     title: Waiting plan panel
     root: data-surface
+    walk:
+      state: plan-picker-showing
+      from: chat.overlay
     reach:
       - a full-control session whose terminal shows the plan picker
     holds:
@@ -1092,6 +1246,9 @@ surfaces:
     area: terminal
     title: Resume a session card
     root: data-surface
+    walk:
+      state: resume-picker-showing
+      from: chat.overlay
     reach:
       - the terminal shows the agent's own /resume picker
       - typing /resume in the Chat composer, which then sends nothing to the terminal
@@ -1105,6 +1262,10 @@ surfaces:
     area: terminal
     title: Queued messages sheet
     root: data-surface
+    walk:
+      state: queued-messages
+      from: chat.overlay
+      trigger: "#chatQueuedChip"
     reach:
       - the queued chip above the Chat composer
     holds:
@@ -1116,6 +1277,10 @@ surfaces:
     area: terminal
     title: File chip menu
     root: data-surface
+    walk:
+      state: reply-names-files
+      from: chat.overlay
+      trigger: '#chatPane .tr-file-chip[aria-haspopup="menu"]'
     reach:
       - tap a file chip in a reply, for a file the session edited or a path under the session's folder, a worktree of it, a scratch folder or the machine's temp folder
     holds:
@@ -1143,6 +1308,10 @@ surfaces:
     area: terminal
     title: Folder view
     root: data-surface
+    walk:
+      state: reply-names-folder
+      from: chat.overlay
+      trigger: '#chatPane .tr-file-chip[aria-haspopup="dialog"]'
     reach:
       - tap a folder chip in a reply, for a folder under the session's folder, a worktree of it, a scratch folder or the machine's temp folder
     holds:
@@ -1168,6 +1337,10 @@ surfaces:
     area: terminal
     title: Image lightbox
     root: data-surface
+    walk:
+      state: reply-with-image
+      from: chat.overlay
+      trigger: "#chatPane .tr-file-image"
     reach:
       - tap an image in the transcript or in a composer's staged attachment
     holds:
@@ -1177,6 +1350,9 @@ surfaces:
     area: terminal
     title: HTML viewer
     root: data-surface
+    walk:
+      from: chat.file-menu
+      trigger: '.row-menu [data-item="chat-file-open"]'
     reach:
       - tap an HTML or Markdown file chip in Chat or a Life document
       - tap a viewable file or image in the folder view
@@ -1194,6 +1370,10 @@ surfaces:
     area: terminal
     title: Reply summary
     root: data-surface
+    walk:
+      state: summary-stub
+      from: terminal.session-menu
+      trigger: '.row-menu [data-item="overlay-summarize-read-btn"]'
     reach:
       - Summarize and read in the session menu
     holds:
@@ -1209,6 +1389,10 @@ surfaces:
     area: screen
     title: Screen view
     root: data-surface
+    walk:
+      state: screen-stub
+      from: chrome.cpu-sheet
+      trigger: "#cpuSheetScreen"
     reach:
       - the Screen button in the PC load sheet
     holds:
@@ -1235,6 +1419,9 @@ surfaces:
     area: screen
     title: Screen keys
     root: data-surface
+    walk:
+      from: screen.view
+      trigger: ['#screenMode [data-mode="control"]', "#screenKeyboard"]
     reach:
       - the keyboard button in Control
     holds:
@@ -1248,6 +1435,10 @@ surfaces:
     area: screen
     title: Paste to PC sheet
     root: data-surface
+    walk:
+      state: clipboard-refused
+      from: screen.keys
+      trigger: '#screenKeys [data-clip="set"]'
     reach:
       - Paste to PC when the phone does not let the page read its clipboard
     holds:
@@ -1259,6 +1450,9 @@ surfaces:
     area: screen
     title: Quality sheet
     root: data-surface
+    walk:
+      from: screen.view
+      trigger: "#screenQuality"
     reach:
       - the quality button in the Screen view
     holds:
@@ -1274,6 +1468,9 @@ surfaces:
     area: screen
     title: Readout
     root: data-surface
+    walk:
+      from: screen.quality-sheet
+      trigger: ["#screenReadoutToggle", "#screenQualityDone"]
     reach:
       - the Readout switch in the quality sheet
     holds:
@@ -1286,6 +1483,8 @@ surfaces:
     area: board
     title: Board tab
     root: data-surface
+    walk:
+      trigger: "#tabBoard"
     reach:
       - the Board tab
     holds:
@@ -1332,6 +1531,9 @@ surfaces:
     area: board
     title: Project filter suggestions
     root: data-surface
+    walk:
+      from: board.tab
+      trigger: "#boardDispatchRepoInput"
     reach:
       - typing in the Board's project filter
     holds:
@@ -1343,6 +1545,9 @@ surfaces:
     area: board
     title: Backlog card
     root: data-surface
+    walk:
+      from: board.tab
+      trigger: "#boardColBacklog > summary"
     reach:
       - the Backlog card on the Board
     holds:
@@ -1365,6 +1570,9 @@ surfaces:
     area: board
     title: Leftover worktree menu
     root: data-surface
+    walk:
+      from: board.worktrees
+      trigger: ".board-worktree-kebab"
     reach:
       - the kebab on a leftover worktree row
     holds:
@@ -1380,6 +1588,9 @@ surfaces:
     area: board
     title: Start with menu
     root: data-surface
+    walk:
+      from: board.backlog
+      trigger: '[data-track="board.start-model"]'
     reach:
       - the Start with picker on the Backlog card
     holds:
@@ -1389,6 +1600,9 @@ surfaces:
     area: board
     title: Issue row menu
     root: data-surface
+    walk:
+      from: board.backlog
+      trigger: "#boardColBacklog .board-issue-kebab"
     reach:
       - the kebab on a Backlog row
     holds:
@@ -1405,6 +1619,9 @@ surfaces:
     area: board
     title: Overnight since 22:00
     root: data-surface
+    walk:
+      state: overnight-activity
+      from: board.tab
     reach:
       - the card at the top of the Board, from 05:00 local after a night with something in it, until it is read
     holds:
@@ -1432,6 +1649,9 @@ surfaces:
     area: board
     title: Since you last looked
     root: data-surface
+    walk:
+      state: events-since-last-look
+      from: board.tab
     reach:
       - the card appears when something happened since the Board was last looked at
     holds:
@@ -1449,6 +1669,9 @@ surfaces:
     title: Since you last looked, autopilot entry
     root:
       none: a chip drawn inside a Since you last looked row.
+    walk:
+      state: autopilot-event-since-last-look
+      from: board.tab
     states:
       - an entry the autopilot wrote wears an auto chip beside its kind chip; the chief's own entries wear none
       - "a note starting with would: is a dry run and its chip says so"
@@ -1457,6 +1680,9 @@ surfaces:
     area: board
     title: Chief's plan card
     root: data-surface
+    walk:
+      state: initial
+      from: board.tab
     reach:
       - the Chief's plan card on the Board
     holds:
@@ -1490,6 +1716,9 @@ surfaces:
     area: board
     title: Plan note sheet
     root: data-surface
+    walk:
+      from: board.chief-plan
+      trigger: ".board-plan-row:has(.board-plan-note-glyph) .action-row-main"
     reach:
       - a plan row with the note glyph, one that carries a note or is held
     holds:
@@ -1501,6 +1730,9 @@ surfaces:
     area: board
     title: Plan card
     root: data-surface
+    walk:
+      state: session-waits-on-plan
+      from: board.tab
     reach:
       - under a Claude session's row on the Board while it waits on its plan picker, a chief lane or one you started
     holds:
@@ -1524,6 +1756,9 @@ surfaces:
     area: board
     title: Permission card
     root: data-surface
+    walk:
+      state: session-waits-on-permission
+      from: board.tab
     reach:
       - under the row of a Claude session you started, or of a channel session, on the Board, while it is stopped on a permission prompt; never a chief lane or the chief
     holds:
@@ -1547,6 +1782,9 @@ surfaces:
     area: board
     title: Refine plan sheet
     root: data-surface
+    walk:
+      from: board.plan-gate
+      trigger: '[data-track="board.plan-gate-refine"]'
     reach:
       - the Refine… button of a plan card
     holds:
@@ -1559,6 +1797,9 @@ surfaces:
     area: board
     title: Chief answer sheet
     root: data-surface
+    walk:
+      from: board.chief-plan
+      trigger: '[data-track="board.plan-answer"]'
     reach:
       - tap a question in Chief's plan or in Your turn
       - the Answer button of the Overnight since 22:00 card
@@ -1588,6 +1829,9 @@ surfaces:
     area: board
     title: Claude's turn card
     root: data-surface
+    walk:
+      state: initial
+      from: board.tab
     reach:
       - the Claude's turn card on the Board
     holds:
@@ -1612,6 +1856,10 @@ surfaces:
     area: board
     title: Finished sessions
     root: data-surface
+    walk:
+      state: session-finished
+      from: board.claude-turn
+      trigger: '[data-surface="board.finished-group"] > summary'
     reach:
       - the Finished fold at the bottom of Claude's turn, shown only while a session is finished
     holds:
@@ -1629,6 +1877,10 @@ surfaces:
     area: board
     title: Leftover worktrees card
     root: data-surface
+    walk:
+      state: leftover-worktree
+      from: board.tab
+      trigger: "#boardWorktrees > summary"
     reach:
       - the card is on the installed launcher's Board; a worktree or gate instance never sweeps and has none
     holds:
@@ -1654,6 +1906,9 @@ surfaces:
     area: board
     title: Ideas card
     root: data-surface
+    walk:
+      state: ideas-to-triage
+      from: board.tab
     reach:
       - the card appears when there are ideas to triage
     holds:
@@ -1669,6 +1924,9 @@ surfaces:
     area: board
     title: Idea sheet
     root: data-surface
+    walk:
+      from: board.ideas
+      trigger: '[data-track="board.idea-open"]'
     reach:
       - tap an idea in the Ideas card
     holds:
@@ -1683,6 +1941,9 @@ surfaces:
     area: board
     title: Playbooks card
     root: data-surface
+    walk:
+      state: saved-playbook
+      from: board.tab
     reach:
       - the card appears once a playbook is saved from a Done row
     holds:
@@ -1697,6 +1958,9 @@ surfaces:
     area: board
     title: Playbook row menu
     root: data-surface
+    walk:
+      from: board.playbooks
+      trigger: ".board-playbook-kebab"
     reach:
       - the kebab on a playbook in the Playbooks card
     holds:
@@ -1710,6 +1974,10 @@ surfaces:
     area: board
     title: Start with a playbook sheet
     root: data-surface
+    walk:
+      state: saved-playbook
+      from: board.issue-menu
+      trigger: '.row-menu [data-item="board-issue-playbook"]'
     reach:
       - Start with playbook in a Backlog row's menu, once a playbook exists
     holds:
@@ -1723,6 +1991,9 @@ surfaces:
     area: board
     title: Your turn card
     root: data-surface
+    walk:
+      state: initial
+      from: board.tab
     reach:
       - the Your turn card on the Board
     holds:
@@ -1752,6 +2023,9 @@ surfaces:
     area: board
     title: PRs and jobs card
     root: data-surface
+    walk:
+      from: board.tab
+      trigger: "#boardColOther > summary"
     reach:
       - the PRs and jobs card on the Board
     holds:
@@ -1768,6 +2042,9 @@ surfaces:
     area: board
     title: Done today card
     root: data-surface
+    walk:
+      from: board.tab
+      trigger: "#boardColDone > summary"
     reach:
       - the Done today card on the Board
     holds:
@@ -1795,6 +2072,10 @@ surfaces:
     area: board
     title: File a fix sheet
     root: data-surface
+    walk:
+      state: done-row-with-doubt
+      from: board.done
+      trigger: '[data-track="board.verdict-file-fix"]'
     reach:
       - File a fix on a Done row's judged doubt
     holds:
@@ -1810,6 +2091,9 @@ surfaces:
     area: board
     title: Session drawer
     root: data-surface
+    walk:
+      from: board.claude-turn
+      trigger: ".board-item[data-session-id] .board-card"
     reach:
       - tap a live session on the Board
     holds:
@@ -1833,6 +2117,9 @@ surfaces:
     area: board
     title: Drawer steer row
     root: data-surface
+    walk:
+      state: initial
+      from: board.drawer
     reach:
       - the row under the composer in a session drawer
     holds:
@@ -1855,6 +2142,9 @@ surfaces:
     area: board
     title: Drawer menu
     root: data-surface
+    walk:
+      from: board.drawer
+      trigger: ".board-drawer-kebab"
     reach:
       - the kebab in a session drawer
     holds:
@@ -1869,6 +2159,8 @@ surfaces:
     area: jobs
     title: Jobs tab
     root: data-surface
+    walk:
+      trigger: "#tabJobs"
     reach:
       - the Jobs tab
     holds:
@@ -1890,6 +2182,9 @@ surfaces:
     area: jobs
     title: Next up card
     root: data-surface
+    walk:
+      state: initial
+      from: jobs.tab
     reach:
       - the first card of the Jobs tab
     holds:
@@ -1910,6 +2205,9 @@ surfaces:
     area: jobs
     title: Schedule sheet
     root: data-surface
+    walk:
+      from: jobs.next-up
+      trigger: "#jobsAgendaOpen"
     reach:
       - the Next up card's header
     holds:
@@ -1925,6 +2223,9 @@ surfaces:
     area: jobs
     title: This week pane
     root: data-surface
+    walk:
+      state: wide-window
+      from: jobs.tab
     reach:
       - a wide window on the Jobs tab with no job open
     holds:
@@ -1935,6 +2236,9 @@ surfaces:
     area: jobs
     title: Jobs card
     root: data-surface
+    walk:
+      state: initial
+      from: jobs.tab
     reach:
       - the second card of the Jobs tab
     holds:
@@ -1964,6 +2268,9 @@ surfaces:
     area: jobs
     title: Sort and filter sheet
     root: data-surface
+    walk:
+      from: jobs.list
+      trigger: "#jobsFilters"
     reach:
       - the sort button in the Jobs card
     holds:
@@ -1976,6 +2283,9 @@ surfaces:
     area: jobs
     title: Job row menu
     root: data-surface
+    walk:
+      from: jobs.list
+      trigger: ".job-row .job-menu-anchor"
     reach:
       - the kebab on a job row
     holds:
@@ -1996,6 +2306,10 @@ surfaces:
     title: Confirm a job run
     root:
       none: the shared confirm dialog, worded to name the job and its next step.
+    walk:
+      state: job-asks-first
+      from: jobs.job-menu
+      trigger: '.row-menu [data-item="job-run-item"]'
     reach:
       - Run now on a job saved with Require confirmation before running
     states:
@@ -2005,6 +2319,9 @@ surfaces:
     area: jobs
     title: Job sheet
     root: data-surface
+    walk:
+      from: jobs.list
+      trigger: ".job-row .action-row-main"
     reach:
       - tap a job row, a Next up row, a Schedule fire or a Board job run
     holds:
@@ -2028,6 +2345,10 @@ surfaces:
     area: jobs
     title: Run job dialog
     root: data-surface
+    walk:
+      state: job-with-parameters
+      from: jobs.job-menu
+      trigger: '.row-menu [data-item="job-run-item"]'
     reach:
       - Run now on a job with parameters
     holds:
@@ -2040,6 +2361,9 @@ surfaces:
     area: jobs
     title: Add or edit job
     root: data-surface
+    walk:
+      from: jobs.list
+      trigger: "#jobsAddBtn"
     reach:
       - Add job
       - Edit in the job menu
@@ -2060,6 +2384,8 @@ surfaces:
     area: apps
     title: Apps tab
     root: data-surface
+    walk:
+      trigger: "#tabApps"
     reach:
       - the Apps tab
     holds:
@@ -2084,6 +2410,9 @@ surfaces:
     area: apps
     title: Running card
     root: data-surface
+    walk:
+      state: initial
+      from: apps.tab
     reach:
       - the first card of the Apps tab
     holds:
@@ -2107,6 +2436,10 @@ surfaces:
     area: apps
     title: Running app menu
     root: data-surface
+    walk:
+      state: app-running
+      from: apps.running
+      trigger: ".running-apps-card .running-app-menu-anchor"
     reach:
       - the kebab on a running app
     holds:
@@ -2121,6 +2454,9 @@ surfaces:
     area: apps
     title: Other ports card
     root: data-surface
+    walk:
+      state: wide-window
+      from: apps.tab
     reach:
       - the Other ports card, shown inline on a wide window
     holds:
@@ -2131,6 +2467,9 @@ surfaces:
     area: apps
     title: Other ports sheet
     root: data-surface
+    walk:
+      from: apps.running
+      trigger: "#otherPortsRow"
     reach:
       - the Other ports row in the Running card
     holds:
@@ -2149,6 +2488,9 @@ surfaces:
     area: apps
     title: Listener menu
     root: data-surface
+    walk:
+      from: apps.other-ports-sheet
+      trigger: ".listener-row .listener-menu-anchor"
     reach:
       - the kebab on a listener
     holds:
@@ -2163,6 +2505,9 @@ surfaces:
     area: apps
     title: Apps card
     root: data-surface
+    walk:
+      state: initial
+      from: apps.tab
     reach:
       - the Apps card of the Apps tab
     holds:
@@ -2185,6 +2530,9 @@ surfaces:
     area: apps
     title: App row menu
     root: data-surface
+    walk:
+      from: apps.apps
+      trigger: ".apps-list-card .app-menu-anchor"
     reach:
       - the kebab on an app or tray row
     holds:
@@ -2205,6 +2553,9 @@ surfaces:
     area: apps
     title: Rename app
     root: data-surface
+    walk:
+      from: apps.app-menu
+      trigger: '.row-menu [data-item="app-rename-btn"]'
     reach:
       - Rename in the app menu
     holds:
@@ -2214,6 +2565,9 @@ surfaces:
     area: apps
     title: New entries sheet
     root: data-surface
+    walk:
+      from: apps.apps
+      trigger: "#appsScanRow"
     reach:
       - Scan for new apps in the Apps card
       - the empty-state scan buttons of Trays and Mini apps
@@ -2227,6 +2581,9 @@ surfaces:
     area: apps
     title: Trays card
     root: data-surface
+    walk:
+      from: apps.tab
+      trigger: ".registered-trays-card > summary"
     reach:
       - the Trays card of the Apps tab
     holds:
@@ -2244,6 +2601,9 @@ surfaces:
     area: apps
     title: Mini apps card
     root: data-surface
+    walk:
+      state: mini-app-found
+      from: apps.tab
     reach:
       - the Mini apps card, shown only when the scan folder has mini apps or after a scan
     holds:
@@ -2258,6 +2618,9 @@ surfaces:
     area: apps
     title: Performance card
     root: data-surface
+    walk:
+      from: apps.tab
+      trigger: ".apps-perf-card > summary"
     reach:
       - the last card of the Apps tab, folded by default
     holds:
@@ -2271,6 +2634,8 @@ surfaces:
     area: lifeos
     title: Life tab
     root: data-surface
+    walk:
+      trigger: "#tabLifeOS"
     reach:
       - the Life tab
     holds:
@@ -2293,6 +2658,9 @@ surfaces:
     area: lifeos
     title: Skills card
     root: data-surface
+    walk:
+      state: initial
+      from: lifeos.tab
     reach:
       - the Skills card of the Life tab
     holds:
@@ -2321,6 +2689,9 @@ surfaces:
     area: lifeos
     title: Conversation sort menu
     root: data-surface
+    walk:
+      from: lifeos.conversations
+      trigger: "#lifeOsConvoSort"
     reach:
       - the sort pill on the Skills card, while conversations are listed
     holds:
@@ -2330,6 +2701,9 @@ surfaces:
     area: lifeos
     title: Skill launch model menu
     root: data-surface
+    walk:
+      from: lifeos.skills
+      trigger: "#lifeOsModelBtn"
     reach:
       - the model pill on the Skills card
     holds:
@@ -2343,6 +2717,9 @@ surfaces:
     area: lifeos
     title: Skill row menu
     root: data-surface
+    walk:
+      from: lifeos.skills
+      trigger: ".lifeos-menu-anchor"
     reach:
       - the kebab on a skill row
     holds:
@@ -2365,6 +2742,9 @@ surfaces:
     area: lifeos
     title: Conversations group
     root: data-surface
+    walk:
+      from: lifeos.skill-menu
+      trigger: '.row-menu [data-item="lifeos-convo-btn"]'
     reach:
       - a skill's Conversations, or a search of two characters or more
     holds:
@@ -2397,6 +2777,9 @@ surfaces:
     area: lifeos
     title: Conversation pane, empty
     root: data-surface
+    walk:
+      state: wide-window
+      from: lifeos.tab
     reach:
       - a wide window on the Life tab with no conversation open
     holds:
@@ -2407,6 +2790,10 @@ surfaces:
     area: lifeos
     title: Conversation pane
     root: data-surface
+    walk:
+      state: wide-window
+      from: lifeos.conversations
+      trigger: ".lifeos-convo-row .action-row-main"
     reach:
       - tap a conversation row, or follow a link to a conversation, on a wide window
     holds:
@@ -2423,6 +2810,9 @@ surfaces:
     area: lifeos
     title: Conversation row menu
     root: data-surface
+    walk:
+      from: lifeos.conversations
+      trigger: ".lifeos-convo-row .action-row-kebab"
     reach:
       - the kebab on a conversation row
     holds:
@@ -2444,6 +2834,10 @@ surfaces:
     area: lifeos
     title: Archived conversations
     root: data-surface
+    walk:
+      state: archived-conversation
+      from: lifeos.conversations
+      trigger: "#lifeOsArchived > summary"
     reach:
       - the Archived fold in the Conversations group
     holds:
@@ -2453,6 +2847,10 @@ surfaces:
     area: lifeos
     title: System conversations
     root: data-surface
+    walk:
+      state: system-conversation
+      from: lifeos.conversations
+      trigger: "#lifeOsSystem > summary"
     reach:
       - the System fold in the Conversations group
     holds:
@@ -2462,6 +2860,9 @@ surfaces:
     area: lifeos
     title: Conversation sheet
     root: data-surface
+    walk:
+      from: lifeos.conversations
+      trigger: ".lifeos-convo-row .action-row-main"
     reach:
       - tap a conversation row
       - a link to a conversation
@@ -2483,6 +2884,9 @@ surfaces:
     area: lifeos
     title: Conversation sheet menu
     root: data-surface
+    walk:
+      from: lifeos.convo-sheet
+      trigger: "#lifeOsConvoSheetMenu"
     reach:
       - the kebab in the conversation sheet's header
     holds:
@@ -2502,6 +2906,10 @@ surfaces:
     area: lifeos
     title: Model for this resume
     root: data-surface
+    walk:
+      state: resumable-conversation
+      from: lifeos.convo-sheet-menu
+      trigger: '.row-menu [data-item="lifeos-convo-model"]'
     reach:
       - Resume on model in the conversation sheet's menu
     holds:
@@ -2513,6 +2921,10 @@ surfaces:
     area: lifeos
     title: Start new in
     root: data-surface
+    walk:
+      state: search-across-skills
+      from: lifeos.tab
+      trigger: "#lifeOsConvoStartNew"
     reach:
       - Start new conversation in the Conversations group when no skill is in scope
     holds:
@@ -2525,6 +2937,9 @@ surfaces:
     area: lifeos
     title: Skill source cards
     root: data-surface
+    walk:
+      state: skill-source
+      from: lifeos.tab
     reach:
       - the Life tab, below the Weekly recap, once Settings has a skill source
     holds:
@@ -2545,6 +2960,9 @@ surfaces:
     area: lifeos
     title: Start a source skill
     root: data-surface
+    walk:
+      from: lifeos.sources
+      trigger: ".lifeos-source-item .action-row-main"
     reach:
       - a skill row in a skill source's card
     holds:
@@ -2559,6 +2977,9 @@ surfaces:
     area: lifeos
     title: Conversation viewer
     root: data-surface
+    walk:
+      from: lifeos.convo-sheet-menu
+      trigger: '.row-menu [data-item="lifeos-convo-read"]'
     reach:
       - Read the conversation in a conversation's row or sheet menu
       - a link with a convo parameter, which also selects the Life tab
@@ -2575,6 +2996,9 @@ surfaces:
     area: lifeos
     title: Skill browser
     root: data-surface
+    walk:
+      from: lifeos.skill-menu
+      trigger: '.row-menu [data-item="lifeos-browse-btn"]'
     reach:
       - Read in the skill menu
     holds:
@@ -2587,6 +3011,9 @@ surfaces:
     area: lifeos
     title: File viewer
     root: data-surface
+    walk:
+      from: lifeos.browser
+      trigger: "#lifeOsFileList .lifeos-file-row .action-row-main"
     reach:
       - a file in the skill browser
       - Open raw in a conversation's row or sheet menu
@@ -2603,6 +3030,9 @@ surfaces:
     area: lifeos
     title: Weekly recap card
     root: data-surface
+    walk:
+      state: initial
+      from: lifeos.tab
     reach:
       - the card under the skills; it rises above them while it is the exception, due, overdue or a draft ready
     holds:
@@ -2615,6 +3045,8 @@ surfaces:
     area: settings
     title: Settings page
     root: data-surface
+    walk:
+      trigger: "#settingsOpen"
     reach:
       - the gear in any page header
     holds:
@@ -2693,6 +3125,9 @@ surfaces:
     area: settings
     title: Screen time sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="screenTimeSheet"]'
     reach:
       - Settings › Diagnostics › Screen time
     holds:
@@ -2709,6 +3144,9 @@ surfaces:
     area: settings
     title: Usage sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="activityUsageSheet"]'
     reach:
       - Settings › Diagnostics › Usage
     holds:
@@ -2728,6 +3166,9 @@ surfaces:
     area: settings
     title: Document sheet
     root: data-surface
+    walk:
+      from: settings.chief
+      trigger: '#chiefSheet [data-open-document="chief-prompt"]'
     reach:
       - a document in Settings › Documents
       - Open on Grok Bot directive or Chief prompt in the Chief sheet
@@ -2744,6 +3185,9 @@ surfaces:
     area: settings
     title: Data structure group
     root: data-surface
+    walk:
+      state: initial
+      from: settings.pane
     reach:
       - Settings › Data structure
     holds:
@@ -2762,6 +3206,9 @@ surfaces:
     area: settings
     title: Data structure sheet
     root: data-surface
+    walk:
+      from: settings.data-structure
+      trigger: "#dataStructure .data-structure-row"
     reach:
       - Settings › Data structure › a database
     holds:
@@ -2779,6 +3226,9 @@ surfaces:
     area: settings
     title: Update automatically row
     root: data-surface
+    walk:
+      state: initial
+      from: settings.pane
     reach:
       - Settings › Updates
     holds:
@@ -2794,6 +3244,9 @@ surfaces:
     area: settings
     title: Notifications group
     root: data-surface
+    walk:
+      state: push-capable-device
+      from: settings.pane
     reach:
       - Settings › Notifications
     holds:
@@ -2817,6 +3270,9 @@ surfaces:
     area: settings
     title: Usage meter sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="usageShowsSheet"]'
     reach:
       - Settings › Display › Usage meter
     holds:
@@ -2830,6 +3286,9 @@ surfaces:
     area: settings
     title: Launch defaults sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="launchDefaultsSheet"]'
     reach:
       - Settings › Agents › Launch defaults
     holds:
@@ -2848,6 +3307,10 @@ surfaces:
     area: settings
     title: Launch preset menu
     root: data-surface
+    walk:
+      state: saved-preset
+      from: settings.launch-defaults
+      trigger: '[data-track="launch-presets.menu"]'
     reach:
       - the kebab on a saved launch preset
     holds:
@@ -2857,6 +3320,9 @@ surfaces:
     area: settings
     title: Agent sheet
     root: data-surface
+    walk:
+      from: settings.launch-defaults
+      trigger: '.settings-row[data-agent-sheet="claude"]'
     reach:
       - an agent in Launch defaults
     holds:
@@ -2869,6 +3335,9 @@ surfaces:
     area: settings
     title: Chief sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="chiefSheet"]'
     reach:
       - Settings › Agents › Chief
       - Chief settings in the chief's row menu
@@ -2909,6 +3378,9 @@ surfaces:
     area: settings
     title: Telegram sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="channelsSheet"]'
     reach:
       - Settings › Connections › Telegram
     holds:
@@ -2925,6 +3397,10 @@ surfaces:
     area: settings
     title: Bot sheet
     root: data-surface
+    walk:
+      state: telegram-bot
+      from: settings.channels
+      trigger: ".bot-row"
     reach:
       - a bot in the Telegram sheet
     holds:
@@ -2940,6 +3416,9 @@ surfaces:
     area: settings
     title: Context filter sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="contextFilterSheet"]'
     reach:
       - Settings › Connections › Context filter
     holds:
@@ -2953,6 +3432,9 @@ surfaces:
     area: settings
     title: Google connection group
     root: data-surface
+    walk:
+      state: initial
+      from: settings.pane
     reach:
       - Settings › Google Calendar
     holds:
@@ -2971,6 +3453,9 @@ surfaces:
     area: settings
     title: Google connection sheet
     root: data-surface
+    walk:
+      from: settings.google
+      trigger: "#googleConnection .google-connection-row"
     reach:
       - Settings › Google Calendar › the connection row
     holds:
@@ -2983,6 +3468,9 @@ surfaces:
     area: settings
     title: Writable calendars sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="calendarsSheet"]'
     reach:
       - Settings › Google Calendar › Writable calendars
       - the list needs the passkey, over Tailscale
@@ -2999,6 +3487,9 @@ surfaces:
     area: settings
     title: Fleet scope sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="fleetScopeSheet"]'
     reach:
       - Settings › Connections › Fleet scope
     holds:
@@ -3012,6 +3503,9 @@ surfaces:
     area: settings
     title: Inspiration sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="inspirationSheet"]'
     reach:
       - Settings › Connections › Inspiration
     holds:
@@ -3029,6 +3523,10 @@ surfaces:
     area: settings
     title: Inspiration entry menu
     root: data-surface
+    walk:
+      state: inspiration-entry
+      from: settings.inspiration
+      trigger: "#inspirationSheet .action-row-kebab"
     reach:
       - the kebab on a newsletter, channel or account
     holds:
@@ -3042,6 +3540,9 @@ surfaces:
     area: settings
     title: API tokens sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="tokensSheet"]'
     reach:
       - Settings › Security › API tokens
     holds:
@@ -3057,6 +3558,9 @@ surfaces:
     area: settings
     title: Tunnels sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="tunnelsSheet"]'
     reach:
       - Settings › Security › Tunnels
     holds:
@@ -3082,6 +3586,10 @@ surfaces:
     area: settings
     title: Switch on sheet
     root: data-surface
+    walk:
+      state: registered-tunnel
+      from: settings.tunnels
+      trigger: '[data-track="tunnels.switch"]'
     reach:
       - Settings › Security › Tunnels, a switch turned on
     holds:
@@ -3095,6 +3603,10 @@ surfaces:
     area: settings
     title: cloudflared log sheet
     root: data-surface
+    walk:
+      state: registered-tunnel
+      from: settings.tunnels
+      trigger: '[data-track="tunnels.cloudflared-log"]'
     reach:
       - Settings › Security › Tunnels, a row's Log
     holds:
@@ -3106,6 +3618,9 @@ surfaces:
     area: settings
     title: Voice connector sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="voiceConnectorSheet"]'
     reach:
       - Settings › Security › Voice connector
     holds:
@@ -3143,6 +3658,9 @@ surfaces:
     area: settings
     title: Folders sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="foldersSheet"]'
     reach:
       - Settings › This PC › Folders
       - an empty Code or Life tab's Open Settings button
@@ -3157,6 +3675,10 @@ surfaces:
     area: settings
     title: Skill source menu
     root: data-surface
+    walk:
+      state: skill-source
+      from: settings.folders
+      trigger: '[data-track="folders.skill-source-menu"]'
     reach:
       - the kebab on a skill source
     holds:
@@ -3167,6 +3689,10 @@ surfaces:
     area: settings
     title: Gate host menu
     root: data-surface
+    walk:
+      state: gate-host
+      from: settings.chief
+      trigger: '[data-track="chief.gate-host-menu"]'
     reach:
       - the kebab on a gate host
     holds:
@@ -3176,6 +3702,9 @@ surfaces:
     area: settings
     title: Chat file folder menu
     root: data-surface
+    walk:
+      from: settings.folders
+      trigger: '[data-track="folders.outbox-menu"]'
     reach:
       - the kebab on a chat file folder
     holds:
@@ -3185,6 +3714,9 @@ surfaces:
     area: settings
     title: Passkeys sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="passkeysSheet"]'
     reach:
       - Settings › Security › Passkeys
     holds:
@@ -3197,6 +3729,9 @@ surfaces:
     area: settings
     title: Terminal sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="terminalSheet"]'
     reach:
       - Settings › This PC › Terminal
     holds:
@@ -3209,6 +3744,9 @@ surfaces:
     area: settings
     title: PC load sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="pcLoadSheet"]'
     reach:
       - Settings › This PC › PC load
     holds:
@@ -3224,6 +3762,9 @@ surfaces:
     title: PC load, night restart on
     root:
       none: the same sheet with the switch on and the window shown.
+    walk:
+      state: night-restart-on
+      from: settings.pc-load
     states:
       - the row in Settings reads Night restart with the window, 21:00 to 06:30 by default
 
@@ -3231,6 +3772,9 @@ surfaces:
     area: settings
     title: Local hub sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="hubSheet"]'
     reach:
       - Settings › This PC › Local hub
     holds:
@@ -3248,6 +3792,9 @@ surfaces:
     area: settings
     title: Diagnostics sheet
     root: data-surface
+    walk:
+      from: settings.pane
+      trigger: '.settings-row[data-sheet="diagnosticsSheet"]'
     reach:
       - Settings › This PC › Diagnostics
     holds:
@@ -3269,6 +3816,10 @@ surfaces:
     area: settings
     title: Admin rights needed sheet
     root: data-surface
+    walk:
+      state: power-guard-needs-admin
+      from: settings.pane
+      trigger: "#remotePowerGuardToggle"
     reach:
       - the Hide shut down remotely switch, when Windows only lets an administrator change it
     holds:
@@ -3283,6 +3834,8 @@ surfaces:
     title: Skill row swipe
     root:
       none: a gesture on a Life skill row, drawn inside the row.
+    walk:
+      none: "a swipe, and a walk only clicks"
     reach:
       - swipe a skill row on a touch screen
     holds:
@@ -3298,6 +3851,8 @@ surfaces:
     title: Long-press hint
     root:
       none: a gesture that shows the existing toast.
+    walk:
+      none: "a half-second hold, and a walk only clicks"
     reach:
       - hold an icon-only control for half a second on a touch screen
     does:
@@ -3309,6 +3864,8 @@ surfaces:
     title: Screen control gestures
     root:
       none: gestures on the Screen view's stage.
+    walk:
+      none: "touches on the Screen stage draw nothing of their own for a walk to open"
     reach:
       - touch the stage in Control
     holds:
@@ -3323,6 +3880,8 @@ surfaces:
     title: Hardware keyboard in Control
     root:
       none: keys typed on a hardware keyboard while the Screen view is open.
+    walk:
+      none: "typed keys draw nothing of their own for a walk to open"
     reach:
       - type with a keyboard attached while Control is on
     does:
@@ -3333,6 +3892,8 @@ surfaces:
     title: Escape and arrow keys
     root:
       none: keyboard paths on menus, pickers and overlays.
+    walk:
+      none: "a key path draws nothing of its own for a walk to open"
     reach:
       - a keyboard on a desktop browser
     does:
@@ -3345,6 +3906,8 @@ surfaces:
     title: Composer send key
     root:
       none: a keyboard path on the composer's text box.
+    walk:
+      none: "a key path draws nothing of its own for a walk to open"
     reach:
       - Ctrl or Command with Enter in a composer that enables it
     does:
