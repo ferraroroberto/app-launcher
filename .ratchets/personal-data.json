@@ -1,7 +1,7 @@
 {
   "version": 1,
   "entries": [
-    {"key": ".fleet.toml", "counts": {"term-name": 2, "term-app": 16}},
+    {"key": ".fleet.toml", "counts": {"term-name": 2, "term-app": 17}},
     {"key": ".gitignore", "counts": {"term-app": 2}},
     {"key": "CLAUDE.md", "counts": {"term-app": 1}},
     {"key": "README.md", "counts": {"term-app": 7}},
@@ -268,7 +268,7 @@
     {"key": "tests/unit/repo/test_e2e_hermetic_config.py", "counts": {"term-app": 1}},
     {"key": "tests/unit/repo/test_e2e_process_teardown.py", "counts": {"user-path": 2}},
     {"key": "tests/unit/repo/test_no_reinvented_date_helpers.py", "counts": {"term-app": 1}},
-    {"key": "tests/unit/repo/test_terminal_guard_coverage.py", "counts": {"term-app": 6}},
+    {"key": "tests/unit/repo/test_terminal_guard_coverage.py", "counts": {"term-app": 7}},
     {"key": "tests/unit/session_host/test_session_host_composer.py", "counts": {"user-path": 1}},
     {"key": "tests/unit/session_host/test_session_host_manual_title.py", "counts": {"user-path": 1}},
     {"key": "tests/unit/session_host/test_session_host_pool_isolation.py", "counts": {"user-path": 1}},
