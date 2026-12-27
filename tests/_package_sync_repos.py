@@ -11,6 +11,8 @@ import sys
 from pathlib import Path
 from typing import Optional, Sequence, Tuple
 
+from fleet_ratchets.update_bot.bump import HELPERS, RATCHETS
+
 from src.package_sync.pins import PACKAGES
 from src.package_sync.repos import pinned_repos
 from src.scanner import ProjectDir
@@ -30,11 +32,21 @@ def isolate_git(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
 
 
-def make_source(root: Path, versions: Sequence[str] = ("1.0.0", "1.0.1", "1.1.0", "2.0.0")) -> Path:
+def _write_changelog(src: Path, release, versions: Sequence[str]) -> None:
+    log = src / release.changelog
+    log.parent.mkdir(parents=True, exist_ok=True)
+    log.write_text("".join(f"## {v} (patch)\n\nwhat changed\n\n" for v in versions), encoding="utf-8")
+
+
+def make_source(root: Path, versions: Sequence[str] = ("1.0.0", "1.0.1", "1.1.0", "2.0.0"),
+                entries: Optional[Sequence[str]] = None) -> Path:
+    """A release source tagged ``versions``; its changelog has an entry for each of ``entries`` (default all)."""
     src = root / "release-source"
     src.mkdir(parents=True)
     git(src, "init", "-q", "-b", "main")
     (src / "README.md").write_text("source\n", encoding="utf-8")
+    _write_changelog(src, RATCHETS, versions if entries is None else entries)
+    _write_changelog(src, HELPERS, ("1.0.0", "1.0.1"))
     git(src, "add", "-A")
     git(src, "commit", "-q", "-m", "init")
     for v in versions:

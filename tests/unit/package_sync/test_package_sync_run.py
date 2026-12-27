@@ -87,6 +87,20 @@ def test_a_passing_move_merges_and_leaves_no_branch(tmp_path, installs):
     assert git(repo, "branch", "--show-current") == "main" and not git(repo, "branch", "--list", "package-sync/*")
 
 
+def test_a_passing_release_with_no_changelog_entry_stays_on_its_branch(tmp_path, installs):
+    repo = make_repo(tmp_path, make_source(tmp_path, entries=("1.0.0",)))
+    result = move(row_of(repo), "1.1.0", ["1.0.0", "1.1.0"], _ctx(tmp_path))
+    assert result.outcome == "open" and "the release has no changelog entry" in result.reason
+    assert _pin_on(repo, "main") == "1.0.0" and _pin_on(repo, result.branch) == "1.1.0"
+
+
+def test_a_changelog_entry_that_cannot_be_read_is_unknown_and_merges_nothing(tmp_path, installs):
+    repo = make_repo(tmp_path, make_source(tmp_path, ("1.0.0",)))  # 1.1.0 has no tag to fetch
+    result = move(row_of(repo), "1.1.0", ["1.0.0", "1.1.0"], _ctx(tmp_path))
+    assert result.outcome == "unknown" and "could not be read" in result.reason and result.next_step
+    assert _pin_on(repo, "main") == "1.0.0" and _pin_on(repo, result.branch) == "1.1.0"
+
+
 def test_a_failed_move_puts_the_venv_back(tmp_path, installs):
     repo = make_repo(tmp_path, make_source(tmp_path), gate=gate_line(1))
     res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))

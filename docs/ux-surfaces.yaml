@@ -690,7 +690,7 @@ surfaces:
       - a footer with when GitHub was last read for pull requests
     does:
       - reads on open and on Refresh, which checks for new versions; a toast says it is refreshing, then what it found or that it failed
-      - Update opens the run sheet for a run that merges every pass, majors included
+      - Update opens the run sheet for a run that merges every pass whose release has a changelog entry, majors included
       - a row's link button opens the bump pull request
       - a row's revert button asks once, then moves that repo back
       - a behind row's update button asks once, then moves only that package in only that repo and opens the run sheet; during a run it says one is already running
