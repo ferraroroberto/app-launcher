@@ -239,7 +239,7 @@
 .package-sync-scroll .git-sync-body { max-height: none; overflow: visible; }
 .package-sync-source { display: flex; align-items: center; gap: var(--space-xs); }
 /* Section headings line up with their rows, with room above each. */
-#packageSyncBody .overline,
+#packageSyncBody .overline { margin: var(--space-md) 14px var(--space-xs); }
 .package-sync-scroll .overline { margin: var(--space-md) 0 var(--space-xs); }
 .package-sync-source span { overflow: hidden; text-overflow: ellipsis; }
 #packageSyncSheet .git-sync-reasons { font-size: var(--font-body-sm); }

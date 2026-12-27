@@ -134,7 +134,10 @@ def _check_closed_run(page: Page, card, sheet, progress, running) -> None:
     _fake_clock.jump_interval(page, 1000, "package-sync-progress")
     expect(card.locator("#packageSyncMeta")).to_have_text("Updating 2 of 4 moves")
     expect(card.locator("#packageSyncList > li")).to_have_count(4)
-    expect(card.locator("#packageSyncOut > li").filter(has_text="epsilon-box")).to_contain_text("skipped: busy")
+    skipped = card.locator("#packageSyncOut > li").filter(has_text="epsilon-box")
+    expect(skipped).to_contain_text("skipped: busy")
+    # Its reason wraps; cut to one line it would not say why.
+    expect(skipped.locator(".action-row-meta-text")).to_have_css("white-space", "normal")
 
 
 def _check_offers(page: Page, sheet, answer) -> None:
