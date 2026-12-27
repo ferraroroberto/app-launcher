@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Set, Tuple
 
@@ -54,6 +55,10 @@ router = APIRouter()
 # it looks. Claude re-reading a long conversation takes a few seconds.
 _MODEL_CONFIRM_S = 10.0
 _MODEL_POLL_S = 0.5
+# The clock and wait both confirm loops run on, replaced together by the tests:
+# a window measured in real time expires on a loaded box before the agent answers.
+_clock = time.monotonic
+_sleep = asyncio.sleep
 
 
 def _claude_label(transcript: Any) -> Optional[str]:
@@ -122,9 +127,8 @@ async def _switch_claude(
         return "switched", False, None
     await _type_switch(cfg, sid, keys, "claude")
     picked = answered = False
-    loop = asyncio.get_running_loop()
-    end = loop.time() + _MODEL_CONFIRM_S
-    while loop.time() < end:
+    end = _clock() + _MODEL_CONFIRM_S
+    while _clock() < end:
         if transcript is not None and await run_on(SESSION_FILES, _claude_label, transcript) == label:
             return "switched", answered, None
         if transcript is None or not answered:
@@ -150,7 +154,7 @@ async def _switch_claude(
                 if confirm:
                     await _type_switch(cfg, sid, confirm, "claude")
                     answered = True
-        await asyncio.sleep(_MODEL_POLL_S)
+        await _sleep(_MODEL_POLL_S)
     if not picked:
         # The picker never opened: don't leave the typed command in the prompt.
         _r, _s, lines = await _read_screen(cfg, sid)
@@ -190,14 +194,13 @@ async def _switch_codex(
     if session_model_label(session) == label:
         return "switched", False, None
     await _type_switch(cfg, sid, keys, "codex")
-    loop = asyncio.get_running_loop()
-    end = loop.time() + _MODEL_CONFIRM_S
-    while loop.time() < end:
+    end = _clock() + _MODEL_CONFIRM_S
+    while _clock() < end:
         live, _error = await run_on(SESSION_HOST, read_live_sessions, cfg.session_host_port)
         now = next((s for s in live if str(s.get("session_id")) == str(sid)), None)
         if now is not None and session_model_label(now) == label:
             return "switched", False, None
-        await asyncio.sleep(_MODEL_POLL_S)
+        await _sleep(_MODEL_POLL_S)
     return "unconfirmed", False, f"Codex didn't report the switch to {label}: check the terminal"
 
 
