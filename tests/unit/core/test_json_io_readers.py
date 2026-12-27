@@ -9,6 +9,7 @@ refusal is injected rather than raced, so the overlap happens every time.
 from __future__ import annotations
 
 import json
+import os
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
@@ -179,6 +180,20 @@ def _archived(tmp: Path, mp: pytest.MonkeyPatch) -> Any:
     return [row["title"] for row in list_archived(tmp)]
 
 
+def _session_end_paths(tmp: Path, mp: pytest.MonkeyPatch) -> Any:
+    from src.chief_session_end import CONFIG_PATH_ENV, resolve_paths
+
+    path = _seed(tmp / "webapp_config.json", {"chief_inbox_dir": (tmp / "inbox").as_posix()})
+    mp.setenv(CONFIG_PATH_ENV, str(path))
+    return resolve_paths()[1] == tmp / "inbox"
+
+
+def _chief_registry(tmp: Path, mp: pytest.MonkeyPatch) -> Any:
+    from src.chief_session_end import _read_registry
+
+    return _read_registry(_seed(tmp / "chief-managed.json", {"sid": {}}))
+
+
 @pytest.mark.parametrize(
     ("reader", "expected"),
     [
@@ -203,6 +218,8 @@ def _archived(tmp: Path, mp: pytest.MonkeyPatch) -> Any:
         (_index_entry, {"file": "a.md"}),
         (_index_route, [{"file": "a.md"}]),
         (_archived, ["kept"]),
+        (_session_end_paths, True),
+        (_chief_registry, {"sid": {}}),
     ],
     ids=lambda value: value.__name__.lstrip("_") if callable(value) else "",
 )
@@ -225,3 +242,30 @@ def test_a_refused_read_is_repeated(
 
     assert reader(tmp_path, monkeypatch) == expected
     assert refused, "the reader never read its store, so nothing was proven"
+
+
+def test_the_profile_swap_waits_out_a_reader(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from src.launching.channel_profiles import update_channel_profile
+
+    (tmp_path / "tg").mkdir()
+    path = _seed(tmp_path / "channel_profiles.json", {"profiles": [{
+        "id": "health", "label": "Health", "skill": "journal-daily",
+        "state_dir": (tmp_path / "tg").as_posix(),
+    }]})
+    real, refused = os.replace, []
+
+    def replace(src: Any, dst: Any) -> None:
+        if Path(dst) == path.resolve() and not refused:
+            refused.append(dst)
+            raise PermissionError(13, "Permission denied", str(dst))
+        real(src, dst)
+
+    monkeypatch.setattr("os.replace", replace)
+    monkeypatch.setattr("time.sleep", lambda _s: None)
+
+    profile, changed = update_channel_profile("health", {"label": "New"}, path=path)
+
+    assert (profile.label, changed) == ("New", ["label"])
+    assert refused, "the swap was never refused, so nothing was proven"

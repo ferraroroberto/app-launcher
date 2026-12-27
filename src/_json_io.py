@@ -59,6 +59,15 @@ def read_text_held(path: Path, *, encoding: str = "utf-8") -> str:
     return _while_held(lambda: path.read_text(encoding=encoding))
 
 
+def replace_held(src: Path, dst: Path) -> None:
+    """:func:`src.runtime_files.replace`, repeated while a reader holds ``dst``.
+
+    For a writer with a step between the write and the swap, which
+    :func:`atomic_write_json` has no room for.
+    """
+    _while_held(lambda: runtime_files.replace(src, dst))
+
+
 def read_json_or(
     path: Path,
     default: _T,

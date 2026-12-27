@@ -490,9 +490,9 @@ call   = "sqlite3.connect"
 helper = ["src/runtime_files.py"]
 why    = "a database opens through src/runtime_files.py, which refuses a path under a code folder"
 
-# A swap that must follow a validation step (the channel profile edit, the chief
-# mailbox) calls src/runtime_files.py replace(); a plain atomic JSON write uses
-# src/_json_io.py.
+# A swap that must follow a validation step calls src/runtime_files.py replace()
+# (the chief mailbox) or src/_json_io.py replace_held(), which waits out a reader
+# (the channel profile edit); a plain atomic JSON write uses src/_json_io.py.
 [[conventions_ratchet.must_use]]
 call   = "os.replace"
 helper = ["src/_json_io.py", "src/runtime_files.py"]
@@ -956,6 +956,10 @@ label = "session-host/launcher"
 [[e2e.rule]]
 tier = "full"
 path = "src/__init__.py"
+label = "session-host/launcher"
+[[e2e.rule]]
+tier = "full"
+path = "src/_json_io.py"
 label = "session-host/launcher"
 [[e2e.rule]]
 tier = "full"

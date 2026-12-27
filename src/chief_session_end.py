@@ -46,6 +46,7 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from src import runtime_files
+from src._json_io import read_text_held
 
 logger = logging.getLogger(__name__)
 
@@ -79,7 +80,7 @@ def resolve_paths() -> Tuple[Path, Path]:
     config_path = Path(os.environ.get(CONFIG_PATH_ENV, "").strip() or DEFAULT_CONFIG_PATH)
     raw: Any = {}
     try:
-        raw = json.loads(config_path.read_text(encoding="utf-8-sig"))
+        raw = json.loads(read_text_held(config_path, encoding="utf-8-sig"))
     except FileNotFoundError:
         pass
     except (OSError, ValueError) as exc:
@@ -105,7 +106,7 @@ def _read_registry(registry: Path) -> Optional[Dict[str, Any]]:
     object.
     """
     try:
-        raw = registry.read_text(encoding="utf-8-sig")
+        raw = read_text_held(registry, encoding="utf-8-sig")
     except FileNotFoundError:
         return {}
     except OSError as exc:

@@ -65,7 +65,7 @@ from pathlib import Path
 from typing import Any, Collection, Dict, List, Optional, Tuple
 
 from src import runtime_files
-from src._json_io import read_text_held
+from src._json_io import read_text_held, replace_held
 from src.launching.model_catalog import CLAUDE_MODEL_SPECS, available_values
 from src.runtime_data import runtime_data_dir
 from src.session_hosting.kinds import CHANNEL_LABEL_PREFIX
@@ -382,7 +382,7 @@ def _replace_checked(
         added = [p for p in load_channel_profiles(temp)[1] if p not in before_problems]
         if added:
             raise ProfileEditError("; ".join(added))
-        runtime_files.replace(temp, target)
+        replace_held(temp, target)
     except OSError as exc:
         raise ProfileEditError(
             f"{target.name} could not be written ({type(exc).__name__})", 500
