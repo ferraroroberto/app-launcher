@@ -42,6 +42,12 @@ def test_the_stale_deadline_is_under_the_phones_hung_threshold():
     assert hot_poll.DEADLINE_S < _PHONE_HUNG_S
 
 
+def test_the_test_clients_polls_have_no_wall_clock_deadline(webapp_client):
+    _, app, _ = webapp_client
+    for poll in (hot_poll.hot_poll(app.state, "x"), hot_poll.session_poll(app.state, "x", "s1")):
+        assert poll.deadline_s == float("inf")
+
+
 def _hang_second_call(release: threading.Event, returned: threading.Event):
     """A step that answers at once the first time and hangs from then on.
 
@@ -73,7 +79,7 @@ async def _get_twice(app, path: str, release: threading.Event, returned: threadi
 
 
 def test_sessions_poll_answers_stale_within_bound_while_a_step_hangs(
-    webapp_client, monkeypatch, caplog
+    webapp_client, real_hot_poll_deadline, monkeypatch, caplog
 ):
     from app.webapp.routers.sessions import sessions as sessions_router
 
@@ -98,7 +104,7 @@ def test_sessions_poll_answers_stale_within_bound_while_a_step_hangs(
 
 
 def test_board_poll_answers_stale_within_bound_while_a_step_hangs(
-    webapp_client, monkeypatch, caplog
+    webapp_client, real_hot_poll_deadline, monkeypatch, caplog
 ):
     from app.webapp.routers.board import board as board_router
 

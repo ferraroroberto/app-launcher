@@ -91,6 +91,7 @@ _live_state_guard.install()
 from tests import _progress_log  # noqa: E402
 from tests._credential_hygiene import pytest_runtest_makereport  # noqa: E402,F401
 from tests._fixture_auth import AUTH, FIXTURE_TOKEN  # noqa: E402
+from tests._hot_poll_deadline import _no_hot_poll_deadline, real_hot_poll_deadline  # noqa: E402,F401
 from tests._progress_log import (  # noqa: E402,F401
     pytest_runtest_logreport,
     pytest_runtest_logstart,
@@ -780,7 +781,7 @@ async def _cancel_leftover_tasks(keep: set) -> None:
 
 
 @pytest.fixture
-def webapp_client(_client_loop, tmp_path: Path, monkeypatch) -> Iterator[tuple]:
+def webapp_client(_client_loop, _no_hot_poll_deadline, tmp_path: Path, monkeypatch) -> Iterator[tuple]:
     """Build a fresh launcher webapp wired to temp dirs + mocked deps.
 
     Yields ``(client, app, overrides)``:
