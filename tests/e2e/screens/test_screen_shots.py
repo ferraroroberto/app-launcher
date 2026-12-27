@@ -236,14 +236,14 @@ _PACKAGES = {
 
 
 def _shoot_packages_card(page: Page, variant) -> None:
-    """The Code tab's Packages card opened: a PR waiting, an up-to-date repo and an unknown PR."""
+    """The Code tab's Packages card opened: a PR waiting, an unknown PR and an up-to-date repo."""
     page.route(re.compile(r".*/api/package-sync(\?.*)?$"), _json_route(_PACKAGES))
     card = page.locator("#packageSyncCard")
     card.locator("summary").click()
     expect(card.locator("li.action-row")).to_have_count(3)
     expect(card.locator("#packageSyncMeta")).to_have_text("2")
     expect(card.locator("li.action-row").nth(0)).to_contain_text("PR #41")
-    expect(card.locator("li.action-row").nth(2)).to_contain_text("pull request unknown: no GitHub remote")
+    expect(card.locator("li.action-row").nth(1)).to_contain_text("pull request unknown: no GitHub remote")
     card.evaluate("el => el.scrollIntoView()")
     shot(page, SHOTS_DIR / f"code-packages-{variant.slug}.png")
 

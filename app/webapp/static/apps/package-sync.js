@@ -21,21 +21,21 @@ import { hideToast } from '../_vendored/surfaces/toast/toast.js';
 import { openRestartSheet } from '../_vendored/shell/page-foot/restart-sheet.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
+import { SEP, keyOf, movable, planSections, runSections, tried } from './package-sync-sections.js';
 
 const LIST_PATH = '/api/package-sync';
 // A run's count moves once a repo's gate ends, minutes apart; a second keeps the step current.
 const POLL_MS = 1000;
-const SEP = '\u00a0· ';
 const OUTCOME = {
   merged: ['updated', 'accent'], open: ['not merged', 'attention'], failed: ['failed', 'danger'],
   skipped: ['skipped', 'attention'], unknown: ['unknown', 'attention'], current: ['up to date', 'neutral'],
-  waiting: ['waiting', 'neutral'], running: ['running', 'accent'],
+  waiting: ['waiting', 'neutral'], running: ['running', 'accent'], out: ['not in this run', 'neutral'],
 };
 // The report's order: what needs a person first, then what needs nothing.
 const RANK = ['failed', 'unknown', 'open', 'skipped', 'merged', 'current'];
 const SETTLED = ['merged', 'current'];
 
-const view = { repos: [], packages: [], prsReadAt: null, run: null, listed: false, planned: false,
+const view = { repos: [], packages: [], prsReadAt: null, run: null, listed: false, planned: false, drawn: '',
   // Kept across the sheet's re-renders, by repo and package: open check lists and filed issues.
   openChecks: new Set(), filed: {} };
 let card = null;
@@ -79,13 +79,6 @@ function versions(from, to) {
 // Every line of the sheet names a move the same way: repo, package, versions.
 function moveName(name, pkg, from, to) {
   return [name, pkg, versions(from, to)].join(SEP);
-}
-
-// What a run will do with the row, in the plan's words; a move's versions are in its name.
-function planWords(row) {
-  if (row.settings_error) return 'will be skipped: ' + row.settings_error;
-  if (row.state === 'unknown') return 'version unknown: ' + (row.source_error || 'it is newer than every release');
-  return '';
 }
 
 function running() {
@@ -145,7 +138,7 @@ function verbs(row) {
   return span;
 }
 
-function rowItem(row) {
+function rowItem(row, note) {
   const x = lastResult(row);
   const state = stateChip(row, x);
   const chips = state ? [state] : [];
@@ -160,7 +153,7 @@ function rowItem(row) {
     userTitle: true,
     // A no-break space before each dot, so a wrapped line never starts with one.
     meta: [said, state ? '' : stateWords(row), row.pinned, row.package, row.state === 'current' ? '' : prWords(row.pr),
-      row.settings_error].filter(Boolean).join(SEP),
+      row.settings_error, note].filter(Boolean).join(SEP),
     chips: chips,
     inert: true,
     trailing: verbs(row),
@@ -171,13 +164,22 @@ function rowItem(row) {
   return li;
 }
 
-// One line per package: its latest release, or why it could not be read, or that nothing here uses it.
+// One line per package source: its latest release, why it could not be read, or that nothing here uses it.
+// An icon and no chips set it apart from the repo rows.
 function sourceLine(pkg) {
   const p = document.createElement('p');
-  p.className = 'group-footer';
-  p.textContent = pkg.name + ': ' + (pkg.repos === 0 ? 'no project here uses it'
+  p.className = 'group-footer package-sync-source';
+  p.innerHTML = icon('package');
+  const text = document.createElement('span');
+  text.textContent = pkg.name + ': ' + (pkg.repos === 0 ? 'no project here uses it'
     : pkg.error || 'latest ' + pkg.latest);
+  p.append(text);
   return p;
+}
+
+// What a run's count is counting, short for the card's heading.
+function progressWords(s) {
+  return s.total ? 'Updating ' + s.step + ' of ' + s.total + ' moves' : 'Updating…';
 }
 
 // The card's count: how far a run is, else how many repos are behind.
@@ -185,24 +187,58 @@ function renderMeta() {
   const meta = el('packageSyncMeta');
   const go = el('packageSyncGo');
   const count = view.repos.filter(behind).length;
-  const r = view.run;
-  meta.textContent = running() ? 'Updating ' + Math.min(r.done + 1, r.total || 0) + ' of ' + (r.total || '…') : count ? String(count) : '';
+  const moves = view.repos.filter(movable).length;
+  meta.textContent = running() ? progressWords(runSections(view.repos, view.run)) : count ? String(count) : '';
   meta.hidden = !meta.textContent;
   if (go) {
     go.disabled = !view.listed;
-    go.textContent = running() ? 'Updating…' : count ? 'Update ' + count : 'Update';
+    go.textContent = running() ? 'Updating…' : moves ? 'Update ' + moves : 'Update';
   }
 }
 
+// A section's heading says how many rows it holds; an empty section without `keep` is left out.
+function section(head, list, title, unit, lines, keep) {
+  head.textContent = title + SEP + countWords(lines.length, unit);
+  head.hidden = !lines.length && !keep;
+  list.replaceChildren(...lines);
+  list.hidden = !lines.length;
+}
+
+// The card's rows, split as the run (or, with none running, the last result and the next plan) has them.
+function cardSections() {
+  const s = running() ? runSections(view.repos, view.run) : null;
+  const planned = s && new Set([...s.moves, ...s.waiting, ...(s.current ? [s.current] : [])].map(keyOf));
+  const outside = s && new Set(s.out.filter(function (e) { return e.outcome === 'out'; })
+    .map(function (e) { return keyOf(e.row); }));
+  const lists = { moves: [], out: [] };
+  view.repos.forEach(function (row) {
+    const x = lastResult(row);
+    const inUpdate = planned ? planned.has(keyOf(row)) : x ? tried(x) : movable(row);
+    const note = outside && outside.has(keyOf(row)) && !x ? 'not part of this run' : '';
+    lists[inUpdate ? 'moves' : 'out'].push(rowItem(row, note));
+  });
+  return lists;
+}
+
 function renderList() {
+  el('packageSyncSourcesHead').hidden = !view.packages.length;
   el('packageSyncSources').replaceChildren(...view.packages.map(sourceLine));
-  el('packageSyncList').replaceChildren(...view.repos.map(rowItem));
+  const lists = cardSections();
+  section(el('packageSyncInHead'), el('packageSyncList'), 'In this update', 'package move', lists.moves,
+    !!view.repos.length);
+  section(el('packageSyncOutHead'), el('packageSyncOut'), 'Not in this update', 'repo row', lists.out);
+  view.drawn = drawnKey();
   const footer = el('packageSyncFooter');
   footer.hidden = !view.listed;
   footer.textContent = view.prsReadAt
     ? 'Pull requests as GitHub was read at ' +
       new Date(view.prsReadAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '.'
     : 'Pull requests are not read yet; Refresh in a minute.';
+}
+
+// What moves a row between sections during a run; the card is redrawn only when it changes.
+function drawnKey() {
+  return running() ? view.run.results.length + '|' + view.run.current : '';
 }
 
 async function load(refresh) {
@@ -259,8 +295,13 @@ const SHEET = '<div class="detail-card"><div class="detail-header">' +
   '<h2 id="packageSyncTitle" tabindex="-1" autofocus>' + icon('package') + ' <span id="packageSyncName"></span></h2>' +
   '<button data-track="package-sync.close" type="button" class="icon-button detail-close" aria-label="Close">' + icon('x') + '</button></div>' +
   '<p id="packageSyncIntro" class="dialog-section-hint" role="status" aria-live="polite"></p>' +
-  '<ul id="packageSyncSummary" class="git-sync-body git-sync-summary" hidden></ul>' +
-  '<ul id="packageSyncSteps" class="git-sync-body package-sync-steps" aria-label="Repos to move"></ul>' +
+  '<div id="packageSyncSteps" class="package-sync-scroll">' +
+  '<h3 id="packageSyncSheetSourcesHead" class="overline">Package sources</h3><div id="packageSyncSheetSources"></div>' +
+  '<h3 id="packageSyncSheetInHead" class="overline"></h3>' +
+  '<ul id="packageSyncSummary" class="git-sync-body git-sync-summary" aria-label="Totals by result" hidden></ul>' +
+  '<ul id="packageSyncSheetIn" class="git-sync-body package-sync-steps" aria-labelledby="packageSyncSheetInHead"></ul>' +
+  '<h3 id="packageSyncSheetOutHead" class="overline"></h3>' +
+  '<ul id="packageSyncSheetOut" class="git-sync-body package-sync-steps" aria-labelledby="packageSyncSheetOutHead"></ul></div>' +
   '<div class="detail-actions"><button data-track="package-sync.confirm" type="button" id="packageSyncConfirm" class="button-primary detail-save-btn">Update</button></div></div>';
 
 function buildSheet() {
@@ -462,37 +503,63 @@ function countWords(n, one) {
   return n + ' ' + one + (n === 1 ? '' : 's');
 }
 
+// A row that is not in the update: a result that changed nothing keeps its own line.
+function outLine(entry) {
+  if (entry.result) return resultLine(entry.result);
+  const item = entry.item || { name: entry.row.name, package: entry.row.package, from: entry.row.pinned };
+  return stepLine(moveName(item.name, item.package, item.from, null), entry.outcome, entry.why);
+}
+
+// A move not settled yet: the versions it goes between.
+function pendingLine(name, pkg, from, to) {
+  return stepLine(moveName(name, pkg, from, to), 'waiting', '');
+}
+
+// The release a waiting move goes to; unnamed where the listing has none.
+function targetOf(item) {
+  const row = view.repos.find(function (r) { return keyOf(r) === keyOf(item); });
+  return item.to || (row && row.latest);
+}
+
+const COUNTED = 'A move is one package in one repo, so a repo pinning both counts twice.';
+
 function renderSheet() {
   if (!sheet) return;
   const intro = el('packageSyncIntro');
   const btn = el('packageSyncConfirm');
   const r = view.run;
-  let lines;
+  let moveLines;
+  let outLines;
   el('packageSyncName').textContent = 'Update';
   if (view.planned) {
-    intro.textContent = 'Each project is updated on a side branch and tested, one at a time. ' +
-      'A pass goes into main; a failure changes nothing on main.';
-    lines = view.repos.map(function (row) {
-      const key = row.settings_error ? 'skipped' : row.state === 'current' ? 'current' : row.state === 'behind' ? 'waiting' : 'unknown';
-      return stepLine(moveName(row.name, row.package, row.pinned, row.latest), key, planWords(row));
-    });
+    const s = planSections(view.repos);
+    intro.textContent = countWords(s.moves.length, 'package move') + ' to make. ' + COUNTED +
+      ' Each is updated on a side branch and tested, one at a time. A pass goes into main; a failure changes nothing on main.';
+    moveLines = s.moves.map(function (row) { return pendingLine(row.name, row.package, row.pinned, row.latest); });
+    outLines = s.out.map(outLine);
     el('packageSyncSummary').hidden = true;
   } else {
-    const results = (r && r.results) || [];
-    lines = (running() ? results : byNeed(results)).map(resultLine);
+    const s = runSections(view.repos, r);
+    outLines = s.out.map(outLine);
     if (running()) {
-      intro.textContent = 'Updating ' + Math.min(r.done + 1, r.total || 0) + ' of ' + (r.total || '…') +
-        '. You can close this sheet; the run goes on.';
-      if (r.current) lines.push(stepLine(r.current, 'running', r.step));
+      intro.textContent = (s.total ? 'Updating ' + s.step + ' of ' + s.total + ' package moves. ' + COUNTED
+        : 'Checking the pins; no package move to make.') + ' You can close this sheet; the run goes on.';
+      moveLines = s.moves.map(resultLine);
+      if (s.current) moveLines.push(stepLine(r.current, 'running', r.step));
+      moveLines.push(...s.waiting.map(function (w) { return pendingLine(w.name, w.package, w.from, targetOf(w)); }));
       el('packageSyncSummary').hidden = true;
     } else {
+      moveLines = byNeed(s.moves).map(resultLine);
       intro.textContent = r && r.error ? 'Stopped early: ' + r.error : 'Done: ' +
-        countWords(results.length, 'package') + ' in ' +
-        countWords(new Set(results.map(function (x) { return x.id; })).size, 'repo') + '.';
-      renderSummary(results);
+        countWords(s.moves.length, 'package move') + ' in ' +
+        countWords(new Set(s.moves.map(function (x) { return x.id; })).size, 'repo') + '. ' + COUNTED;
+      renderSummary(s.moves);
     }
   }
-  el('packageSyncSteps').replaceChildren(...lines);
+  el('packageSyncSheetSourcesHead').hidden = !view.packages.length;
+  el('packageSyncSheetSources').replaceChildren(...view.packages.map(sourceLine));
+  section(el('packageSyncSheetInHead'), el('packageSyncSheetIn'), 'In this update', 'package move', moveLines, true);
+  section(el('packageSyncSheetOutHead'), el('packageSyncSheetOut'), 'Not in this update', 'repo row', outLines);
   const again = !view.planned && !running() && skipped().length;
   if (view.planned) btn.dataset.track = 'package-sync.confirm';
   else if (again) btn.dataset.track = 'package-sync.retry-skipped';
@@ -522,6 +589,7 @@ async function tick() {
   const was = running();
   view.run = await jsonApi('/api/package-sync-progress');
   renderMeta();
+  if (running() && drawnKey() !== view.drawn) renderList();
   renderSheet();
   if (was && !running()) {
     follow.stop();
@@ -588,8 +656,11 @@ export function wirePackageSync(host) {
     '<button id="packageSyncRefresh" data-track="package-sync.refresh" type="button" class="button-surface git-refresh-btn" ' +
     'title="Check for new versions" aria-label="Refresh: check for new versions">' + icon('refresh-cw') + ' Refresh</button></div>' +
     '<div id="packageSyncState" class="empty-state" role="status" aria-live="polite" hidden></div>' +
-    '<div id="packageSyncSources"></div>' +
-    '<ul id="packageSyncList" class="card-list action-rows" aria-label="Repos that pin a package"></ul>' +
+    '<h3 id="packageSyncSourcesHead" class="overline" hidden>Package sources</h3><div id="packageSyncSources"></div>' +
+    '<h3 id="packageSyncInHead" class="overline" hidden></h3>' +
+    '<ul id="packageSyncList" class="card-list action-rows" aria-labelledby="packageSyncInHead"></ul>' +
+    '<h3 id="packageSyncOutHead" class="overline" hidden></h3>' +
+    '<ul id="packageSyncOut" class="card-list action-rows" aria-labelledby="packageSyncOutHead"></ul>' +
     '<p id="packageSyncFooter" class="group-footer" hidden></p>';
   el('packageSyncGo').addEventListener('click', onTap);
   el('packageSyncRefresh').addEventListener('click', refresh);

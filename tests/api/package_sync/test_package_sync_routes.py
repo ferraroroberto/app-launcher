@@ -133,6 +133,7 @@ def test_retry_skipped_runs_only_the_skipped_pairs_and_keeps_the_other_results(s
     live.clear()
     again = sync_env.post(url).json()
     assert again["total"] == 1 and again["results"] == [first["pins-it"]]
+    assert [i["name"] for i in again["items"]] == ["was-busy"]
     last = {r["name"]: r for r in _wait(sync_env, again["started_at"])["results"]}
     assert last["was-busy"]["outcome"] == "merged" and last["pins-it"] == first["pins-it"]
     assert terminal_guard_level(url) == "passkey"
