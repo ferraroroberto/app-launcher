@@ -13,7 +13,14 @@ from src.package_sync import listing as listing_mod
 from src.package_sync import move as move_mod
 from src.webapp_config import update_webapp_config
 from tests._git_helper import GIT_HEAVY
-from tests._package_sync_repos import isolate_git, make_repo, make_source
+from tests._package_sync_repos import (
+    add_helpers,
+    gate_line,
+    isolate_git,
+    make_repo,
+    make_source,
+    row_of,
+)
 from tests._pc_trust import treat_testclient_as_pc
 
 pytestmark = GIT_HEAVY
@@ -73,6 +80,33 @@ def test_a_run_goes_on_in_the_background_and_a_second_start_is_refused(sync_env,
     back = sync_env.post("/api/package-sync/revert/pins-it")
     assert back.status_code == 200
     assert _wait(sync_env, back.json()["started_at"])["results"][0]["to"] == "1.0.0"
+
+
+def test_a_pair_moves_only_that_package_in_only_that_repo(sync_env, tmp_path, monkeypatch):
+    src, url = tmp_path / "release-source", "/api/package-sync/run"
+    repos = [tmp_path / "projects" / "pins-it", make_repo(tmp_path, src, name="left-alone")]
+    for repo in repos:
+        add_helpers(repo, src, gate=gate_line(0))
+
+    def pins():
+        return [row_of(r, p).pinned for r in repos for p in ("fleet-helpers", "fleet-ratchets")]
+
+    monkeypatch.setattr(router_mod, "_RUN", router_mod.RunProgress())
+    # A request that does not name listed pairs is refused, never widened to every repo.
+    for bad, code in (([], 400), ("pins-it", 400), ([{"id": "pins-it"}], 400),
+                      ([{"id": "pins-it", "package": "nothing"}], 404)):
+        assert sync_env.post(url, json={"pairs": bad}).status_code == code
+    release = threading.Event()
+    real = move_mod.move
+    monkeypatch.setattr("src.package_sync.run.move", lambda *a, **k: release.wait(30) and real(*a, **k))
+    one = {"pairs": [{"id": "pins-it", "package": "fleet-helpers"}]}
+    started = sync_env.post(url, json=one).json()
+    refused = sync_env.post(url, json=one)
+    assert (refused.status_code, refused.json()["detail"]) == (409, router_mod._BUSY)
+    release.set()
+    results = _wait(sync_env, started["started_at"])["results"]
+    assert [(r["name"], r["package"], r["outcome"]) for r in results] == [("pins-it", "fleet-helpers", "merged")]
+    assert pins() == ["1.0.1", "1.0.0", "1.0.0", "1.0.0"]
 
 
 def test_starting_a_run_is_passkey_gated_and_the_reads_are_not():

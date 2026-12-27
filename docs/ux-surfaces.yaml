@@ -618,11 +618,12 @@ surfaces:
       - Update opens the run sheet for a run that merges every pass, majors included
       - a row's link button opens the bump pull request
       - a row's revert button asks once, then moves that repo back
+      - a behind row's update button asks once, then moves only that package in only that repo and opens the run sheet; during a run it says one is already running
     links:
       - to: code.package-sync-run
         via: Update
       - to: chrome.confirm
-        via: Revert
+        via: Revert, or a row's update
     states:
       - "empty: No repo in the projects folder pins a package"
       - "error: Could not read the pinned packages, with Retry"
@@ -632,7 +633,7 @@ surfaces:
     title: Update packages sheet
     root: data-surface
     reach:
-      - Update on the Packages card, or Report on the run's closing toast
+      - Update on the Packages card, a row's update once confirmed, or Report on the run's closing toast
     holds:
       - "three labelled sections: Package sources, In this update and Not in this update, the last two with their row counts"
       - the plan, one line per package move with its versions, and every other pin with why it will not move
