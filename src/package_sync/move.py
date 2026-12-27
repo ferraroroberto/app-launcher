@@ -10,7 +10,8 @@ The steps, in order (docs/jobs/package-sync.md has the table of outcomes):
 5. Run the repo's gate: exit 0 passes, exit 3 or a timeout is unknown, anything else fails,
    naming the stage that printed the failure. An unknown gate runs once more on the same branch
    when the computer is quiet and the checkout is still free; a failed gate never does.
-6. Every pass merges into the base, majors included. A merge pushes the base to the repo's
+6. ``fleet_ratchets``' ``merge_decision``, the fleet's one merge rule, says whether the move merges, from
+   the gate's result and whether the release has its changelog entry. A merge pushes the base to the repo's
    ``origin`` when it has one. No deploy. A merged move of a runtime package whose app is
    running says how it can be restarted (:mod:`src.package_sync.restart`); nothing restarts here.
    A checkout someone else moved while the gate ran, or a session gone mid-turn, is never merged.
@@ -28,9 +29,12 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from fleet_ratchets.update_bot import bump
 
 from src import runtime_files
 from src.git_utils import run_git_proc
@@ -60,6 +64,8 @@ GATE_UNKNOWN_EXIT = 3
 _STAGE_LINE = re.compile(r"\bFAIL(ED)?\b|\bCONFIG ERROR\b")
 _RESULT_LINE = re.compile(r"GATE-RESULT")
 _STAGE_CHARS = 200
+#: The same packages as :mod:`src.package_sync.pins`, as the shared release reader describes them.
+_RELEASES = {p.name: p for p in (bump.RATCHETS, bump.HELPERS)}
 
 
 @dataclass
@@ -307,8 +313,11 @@ def _retry_refusal(row: PinnedRepo, cut_at: Tuple[str, str], code: Optional[int]
 
 
 def _run_gate(row: PinnedRepo, gate: Tuple[List[str], Dict[str, str], str], cut_at: Tuple[str, str], res: Result,
-              ctx: Context) -> bool:
-    """Run the repo's gate on the branch, an unknown one twice; False, with ``res`` saying why, unless it passed."""
+              ctx: Context) -> str:
+    """Run the repo's gate on the branch, an unknown one twice: ``pass``, ``fail`` or ``unknown``.
+
+    ``res`` says why for the last two.
+    """
     argv, gate_env, gate_name = gate
     branch = res.branch
     log = (ctx.log_dir or journal.log_dir()) / f"{row.name}-{row.package.name}-{res.target}.log"
@@ -329,15 +338,52 @@ def _run_gate(row: PinnedRepo, gate: Tuple[List[str], Dict[str, str], str], cut_
         res.cause = failure.unknown_cause(code, out, row.settings.gate_timeout, row.path)
         res.next_step = failure.unknown_next_step(code, out, branch, log.name)
         res.reason = f"{gate_name} gave no result: {res.cause} ({again}); branch {branch} is kept"
-        return False
+        return "unknown"
     if code != 0:
         res.stage = failing_stage(out)
         res.checks = failure.failing_checks(out, row.path) or ([failure.redact(res.stage, row.path)] if res.stage else [])
         res.outcome, res.gate_failed = FAILED, True
         res.reason = f"{gate_name} failed" + (f" at: {res.stage}" if res.stage else f" (exit {code})") + \
             f"; branch {branch} is kept"
+        return "fail"
+    return "pass"
+
+
+def _has_entry(row: PinnedRepo, target: str) -> Optional[bool]:
+    """Whether release ``target`` has its changelog entry; None when the release could not be read."""
+    try:
+        work = Path(tempfile.mkdtemp(prefix="package-sync-release-"))
+        try:
+            return bump.fetch_release(row.source, target, work / "source", _RELEASES[row.package.name]) is not None
+        finally:
+            bump.remove_tree(work)
+    except (bump.StepError, OSError, UnicodeDecodeError) as exc:
+        logger.warning("⚠️ package sync: %s: the changelog of %s %s could not be read (%s)",
+                       row.name, row.package.name, target, exc)
+        return None
+
+
+def _may_merge(row: PinnedRepo, gate: Tuple[List[str], Dict[str, str], str], cut_at: Tuple[str, str], res: Result,
+               ctx: Context) -> bool:
+    """Run the gate and ask the fleet's merge rule; False, with ``res`` saying why, when the branch stays."""
+    branch, gate_name = res.branch, gate[2]
+    result = _run_gate(row, gate, cut_at, res, ctx)
+    has_entry = _has_entry(row, res.target) if result == "pass" else False
+    if result == "pass" and (not all(cut_at) or checkout_head(row.path) != cut_at):
+        res.outcome = UNKNOWN
+        res.cause = f"the checkout changed while {gate_name} ran"
+        res.reason = f"{res.cause}, so nothing was merged; branch {branch} is kept"
+        res.next_step = f"look at what changed in the checkout, then run the gate on {branch} and merge it once it passes"
         return False
-    return True
+    if has_entry is None:
+        res.outcome = UNKNOWN
+        res.reason = f"passed, but the release's changelog entry could not be read; branch {branch} is kept"
+        res.next_step = "check that this computer can reach the package source, then press Update again"
+        return False
+    merge, why = bump.merge_decision(result, has_entry)
+    if not merge and result == "pass":  # any other result has already said its own reason
+        res.outcome, res.reason = OPEN, f"passed, but {why}; branch {branch} is kept"
+    return merge
 
 
 def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) -> Result:
@@ -395,13 +441,7 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
             res.outcome, res.reason = FAILED, f"the install failed: {error}; branch {branch} is kept"
             res.checks = [failure.redact(f"install failed: {error}", row.path)]
             return res
-        if not _run_gate(row, (argv, gate_env, gate_name), cut_at, res, ctx):
-            return res
-        if not all(cut_at) or checkout_head(row.path) != cut_at:
-            res.outcome = UNKNOWN
-            res.cause = f"the checkout changed while {gate_name} ran"
-            res.reason = f"{res.cause}, so nothing was merged; branch {branch} is kept"
-            res.next_step = f"look at what changed in the checkout, then run the gate on {branch} and merge it once it passes"
+        if not _may_merge(row, (argv, gate_env, gate_name), cut_at, res, ctx):
             return res
         mid_turn = preflight.busy(row.path, ctx.sessions())
         if mid_turn:
