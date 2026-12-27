@@ -780,7 +780,16 @@ async def _cancel_leftover_tasks(keep: set) -> None:
 
 
 @pytest.fixture
-def webapp_client(_client_loop, tmp_path: Path, monkeypatch) -> Iterator[tuple]:
+def _no_hot_poll_deadline(monkeypatch) -> None:
+    """A test that reads a polled route again after a change must get the new
+    build, however slow the box; past the real deadline it gets the old one."""
+    from app.webapp import hot_poll
+
+    monkeypatch.setattr(hot_poll, "DEADLINE_S", float("inf"))
+
+
+@pytest.fixture
+def webapp_client(_client_loop, _no_hot_poll_deadline, tmp_path: Path, monkeypatch) -> Iterator[tuple]:
     """Build a fresh launcher webapp wired to temp dirs + mocked deps.
 
     Yields ``(client, app, overrides)``:
@@ -795,11 +804,6 @@ def webapp_client(_client_loop, tmp_path: Path, monkeypatch) -> Iterator[tuple]:
     fixture's header then no longer matches) or send their own header.
     """
     paths = _isolate_webapp_files(tmp_path, monkeypatch)
-
-    # A test that reads a polled route again after a change must get the new
-    # build, however slow the box; past the real deadline it gets the old one.
-    from app.webapp import hot_poll
-    monkeypatch.setattr(hot_poll, "DEADLINE_S", float("inf"))
 
     # Now import the server + routers. Important: import after monkeypatching
     # the config paths, but before patching session_client / audit (which are
