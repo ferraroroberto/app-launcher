@@ -2,6 +2,10 @@
 
 Renaming a Life OS conversation renames every live session that has it open, and renaming a session renames the Life OS conversation it has open. The mirror is best effort: the rename the owner made always stands, and the reply carries a verdict saying whether the other side followed. The verdict's values are declared once, in `src/life_os/title_sync.py`, as the `life-os-title-sync` state machine in `.fleet.toml`, so the conventions ratchet's state rules report any other module that spells them as raw strings.
 
+## A name given before the conversation is recorded
+
+A conversation's title is written beside its capture, which Life OS records only once the conversation has turns. A session renamed before then, in the Life OS checkout, keeps its name in `webapp/life-os-pending-names.json` (`src/life_os/pending_names.py`). A webapp loop (`app/webapp/routers/life_os/life_os_names.py`, the canonical instance only) finds the conversation the session is on, from the session host and the hook state (ended rows included, so a finished session still gets its title), and writes the name as soon as the capture is indexed. A failed write keeps the name and is retried. A later rename replaces it, a cleared session name or a rename of the conversation drops it, and a name whose conversation is never recorded is dropped (after an hour for a dead session no conversation was seen for, after 14 days otherwise). The session host is not involved, so it needs no restart.
+
 ## Verdicts
 
 | Verdict | Meaning |

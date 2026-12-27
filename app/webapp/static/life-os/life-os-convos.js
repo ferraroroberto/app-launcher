@@ -23,6 +23,7 @@ import {
   hideArchived, hideSystem, loadArchived, renderSystem, systemRowFor,
 } from './convo-folds.js';
 import { renderConvoList } from './convo-list.js';
+import { liveConversationIds, setLiveNowView } from './live-now.js';
 import {
   adoptShownRow, openCapture, openConvoSheet, repaintDockedSheet, wireConvoSheet,
 } from './convo-sheet.js';
@@ -120,6 +121,7 @@ function syncConvoGroup() {
     els.lifeOsConvoScope.setAttribute('aria-label',
       'Showing ' + convoScope.name + ' only. Remove to search every skill');
   }
+  setLiveNowView(convoScope, convoMode === 'search');
   syncSkillsHead();
   syncConvoSort();
   syncStartNew();
@@ -180,14 +182,15 @@ function openStartPicker() {
   if (!d.open) d.showModal();
 }
 
-// "Skills (n)" heads the skill rows only while the Conversations group shows
-// under them, so the two groups read as one result. Exported: life-os.js's
+// "Skills (n)" heads the skill rows only while another group shows beside them
+// (Live now above, Conversations under), so each reads as its own. Exported: life-os.js's
 // skills-name filter re-syncs the count on every keystroke, since filtering
 // the list changes how many rows are shown.
 export function syncSkillsHead() {
   const head = els.lifeOsSkillsHead;
   if (!head) return;
-  head.hidden = convoMode === 'off' || !!convoScope;
+  const alone = convoMode === 'off' && (!els.lifeOsLiveGroup || els.lifeOsLiveGroup.hidden);
+  head.hidden = alone || !!convoScope;
   if (head.hidden) return;
   const shown = els.lifeOsList.querySelectorAll(':scope > li.lifeos-item:not([hidden])').length;
   els.lifeOsSkillsCount.textContent = '(' + shown + ')';
@@ -426,9 +429,12 @@ function renderConvoRows(rows) {
     showConvoState('empty', 'No conversations yet.');
     return;
   }
-  els.lifeOsConvoCount.textContent = '(' + convoRows.length + ')';
+  // A conversation that is running is under Live now, not down here again.
+  const live = liveConversationIds();
+  const listed = convoRows.filter(function (r) { return !live.has(String(r.sid || '').toLowerCase()); });
+  els.lifeOsConvoCount.textContent = '(' + listed.length + ')';
   const mode = activeConvoSort();
-  renderConvoList(convoRows, {
+  renderConvoList(listed, {
     scoped: !!convoScope, created: convoDateSort() === 'created',
     byRank: mode === 'relevance', sortName: SORT_NAMES[mode],
   });
@@ -459,6 +465,24 @@ export async function refreshLiveMarks() {
   const live = new Map((rows || []).map(function (r) { return [convoId(r), r.live]; }));
   convoSourceRows.forEach(function (r) { r.live = live.get(convoId(r)) || 'unknown'; });
   rerenderConvos();
+}
+
+// Read the list on screen again and redraw it whole, with no loading line: a
+// session started, ended or was renamed, so a conversation may be new, back
+// from Live now or retitled. A failed read keeps what is there.
+export async function reloadConvosQuietly() {
+  if (convoMode !== 'browse' && convoMode !== 'search') return;
+  if (!convoSourceRows.length) return;
+  const mine = convoSeq;
+  const query = convoMode === 'search' ? fieldQuery() : '';
+  rerenderConvos();
+  try {
+    const body = await jsonApi(convoListUrl(convoScope, query));
+    const rows = body.available ? (body.conversations || body.results) : null;
+    if (rows && mine === convoSeq) renderConvoRows(rows);
+  } catch (exc) {
+    logPollFailure('life-os conversations refresh failed', exc);
+  }
 }
 
 // Open one capture from a ?convo= link: the field narrowed to its

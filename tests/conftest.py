@@ -397,6 +397,11 @@ def _isolated_jobs_registry(request, tmp_path, monkeypatch):
     monkeypatch.setattr(
         skill_refresh_mod, "SKILL_HASHES_FILE", tmp_path / "isolated-life-os-skill-hashes.json"
     )
+    # Nor the session names waiting for their Life OS conversation.
+    from src.life_os import pending_names as pending_names_mod
+    monkeypatch.setattr(
+        pending_names_mod, "PENDING_NAMES_FILE", tmp_path / "isolated-life-os-pending-names.json"
+    )
 
 
 @pytest.fixture(autouse=True)
