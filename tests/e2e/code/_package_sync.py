@@ -124,6 +124,44 @@ def _check_refresh_toast(page: Page, card, answer) -> None:
     page.unroute(url)
 
 
+def _check_closed_run(page: Page, card, sheet, progress, running) -> None:
+    # Closed, the run goes on and the card's heading counts it.
+    sheet.locator(".detail-close").click()
+    # A skip leaves the update, so the count and its section drop together.
+    skip = next(r for r in _RESULTS if r["outcome"] == "skipped")
+    progress["now"] = {**running, "done": 2, "current": _label("beta-tools", "fleet-ratchets", "0.9.0"),
+                       "results": [_RESULTS[0], skip]}
+    _fake_clock.jump_interval(page, 1000, "package-sync-progress")
+    expect(card.locator("#packageSyncMeta")).to_have_text("Updating 2 of 4 moves")
+    expect(card.locator("#packageSyncList > li")).to_have_count(4)
+    expect(card.locator("#packageSyncOut > li").filter(has_text="epsilon-box")).to_contain_text("skipped: busy")
+
+
+def _check_offers(page: Page, sheet, answer) -> None:
+    # A failed row folds its checks and hands the fix off; it stays sent once sent.
+    failed = sheet.locator('#packageSyncSheetIn > li[data-step="failed"]').filter(has_text="beta-tools")
+    expect(sheet.locator('#packageSyncSheetIn > li').filter(has_text="delta-kit")).to_contain_text("failure detail unknown")
+    failed.locator("summary").click()
+    expect(failed.locator("pre")).to_contain_text("src/app.py:12 [secret]")
+    if page.context.browser.browser_type.name == "chromium":
+        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    failed.get_by_role("button", name="Copy fix prompt").click()
+    expect(page.locator("#toast")).to_contain_text("Fix prompt copied")
+    page.route("**/api/package-sync/fix/beta-tools?package=fleet-ratchets", answer(
+        {"repo": "beta-tools", "number": 7, "url": "u", "existed": False, "chief": "sent"}))
+    failed.get_by_role("button", name="Send to chief").click()
+    expect(failed.get_by_role("button", name="Sent beta-tools#7")).to_be_disabled()
+    # Nothing restarts until asked: the offer opens a confirm, and only its action posts.
+    restarts = []
+    page.route("**/api/package-sync/restart/alpha-site?package=fleet-helpers",
+               lambda route: restarts.append(route.request.url) or answer({"restarted": "alpha-site"})(route))
+    sheet.get_by_role("button", name="Restart…").click()
+    assert restarts == []
+    page.get_by_role("button", name="Restart app", exact=True).click()
+    expect(sheet.get_by_role("button", name="Restarted")).to_be_disabled()
+    assert len(restarts) == 1
+
+
 def check_package_sync(page: Page) -> None:
     running = {**_IDLE, "total": 6, "current": _label("alpha-site", "fleet-helpers"), "started_at": "s",
                "items": _ITEMS}
@@ -165,16 +203,7 @@ def check_package_sync(page: Page) -> None:
     expect(sheet.locator("#packageSyncSheetIn > li").first).to_contain_text("alpha-site · fleet-helpers · 1.0.0 → 1.1.0")
     expect(sheet.locator("#packageSyncConfirm")).to_be_disabled()
 
-    # Closed, the run goes on and the card's heading counts it.
-    sheet.locator(".detail-close").click()
-    # A skip leaves the update, so the count and its section drop together.
-    skip = next(r for r in _RESULTS if r["outcome"] == "skipped")
-    progress["now"] = {**running, "done": 2, "current": _label("beta-tools", "fleet-ratchets", "0.9.0"),
-                       "results": [_RESULTS[0], skip]}
-    _fake_clock.jump_interval(page, 1000, "package-sync-progress")
-    expect(card.locator("#packageSyncMeta")).to_have_text("Updating 2 of 4 moves")
-    expect(card.locator("#packageSyncList > li")).to_have_count(4)
-    expect(card.locator("#packageSyncOut > li").filter(has_text="epsilon-box")).to_contain_text("skipped: busy")
+    _check_closed_run(page, card, sheet, progress, running)
 
     # The end: a totals toast, and Report reopens the summary.
     progress["now"] = {**running, "done": 2, "current": None, "results": _RESULTS, "finished_at": "f"}
@@ -184,28 +213,7 @@ def check_package_sync(page: Page) -> None:
     expect(sheet.locator('#packageSyncSummary li[data-step="failed"]')).to_contain_text("beta-tools (fleet-ratchets 0.9.0 → 1.1.0)")
     _check_report(sheet)
     expect(sheet.locator('#packageSyncSheetIn > li[data-step="failed"]').first).to_contain_text("security ratchet: FAIL")
-    # A failed row folds its checks and hands the fix off; it stays sent once sent.
-    failed = sheet.locator('#packageSyncSheetIn > li[data-step="failed"]').filter(has_text="beta-tools")
-    expect(sheet.locator('#packageSyncSheetIn > li').filter(has_text="delta-kit")).to_contain_text("failure detail unknown")
-    failed.locator("summary").click()
-    expect(failed.locator("pre")).to_contain_text("src/app.py:12 [secret]")
-    if page.context.browser.browser_type.name == "chromium":
-        page.context.grant_permissions(["clipboard-read", "clipboard-write"])
-    failed.get_by_role("button", name="Copy fix prompt").click()
-    expect(page.locator("#toast")).to_contain_text("Fix prompt copied")
-    page.route("**/api/package-sync/fix/beta-tools?package=fleet-ratchets", answer(
-        {"repo": "beta-tools", "number": 7, "url": "u", "existed": False, "chief": "sent"}))
-    failed.get_by_role("button", name="Send to chief").click()
-    expect(failed.get_by_role("button", name="Sent beta-tools#7")).to_be_disabled()
-    # Nothing restarts until asked: the offer opens a confirm, and only its action posts.
-    restarts = []
-    page.route("**/api/package-sync/restart/alpha-site?package=fleet-helpers",
-               lambda route: restarts.append(route.request.url) or answer({"restarted": "alpha-site"})(route))
-    sheet.get_by_role("button", name="Restart…").click()
-    assert restarts == []
-    page.get_by_role("button", name="Restart app", exact=True).click()
-    expect(sheet.get_by_role("button", name="Restarted")).to_be_disabled()
-    assert len(restarts) == 1
+    _check_offers(page, sheet, answer)
 
     _check_retry_skipped(page, sheet, progress, running, answer)
 
