@@ -363,6 +363,29 @@ def _has_entry(row: PinnedRepo, target: str) -> Optional[bool]:
         return None
 
 
+def _may_merge(row: PinnedRepo, gate: Tuple[List[str], Dict[str, str], str], cut_at: Tuple[str, str], res: Result,
+               ctx: Context) -> bool:
+    """Run the gate and ask the fleet's merge rule; False, with ``res`` saying why, when the branch stays."""
+    branch, gate_name = res.branch, gate[2]
+    result = _run_gate(row, gate, cut_at, res, ctx)
+    has_entry = _has_entry(row, res.target) if result == "pass" else False
+    if result == "pass" and (not all(cut_at) or checkout_head(row.path) != cut_at):
+        res.outcome = UNKNOWN
+        res.cause = f"the checkout changed while {gate_name} ran"
+        res.reason = f"{res.cause}, so nothing was merged; branch {branch} is kept"
+        res.next_step = f"look at what changed in the checkout, then run the gate on {branch} and merge it once it passes"
+        return False
+    if has_entry is None:
+        res.outcome = UNKNOWN
+        res.reason = f"passed, but the release's changelog entry could not be read; branch {branch} is kept"
+        res.next_step = "check that this computer can reach the package source, then press Update again"
+        return False
+    merge, why = bump.merge_decision(result, has_entry)
+    if not merge and result == "pass":  # any other result has already said its own reason
+        res.outcome, res.reason = OPEN, f"passed, but {why}; branch {branch} is kept"
+    return merge
+
+
 def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) -> Result:
     """Move ``row`` to ``target``; every outcome is a :class:`Result`, never an exception."""
     res = Result(row.id, row.name, row.package.name, row.pinned, target, UNKNOWN)
@@ -418,23 +441,7 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
             res.outcome, res.reason = FAILED, f"the install failed: {error}; branch {branch} is kept"
             res.checks = [failure.redact(f"install failed: {error}", row.path)]
             return res
-        gate = _run_gate(row, (argv, gate_env, gate_name), cut_at, res, ctx)
-        has_entry = _has_entry(row, target) if gate == "pass" else False
-        if has_entry is None:
-            res.outcome = UNKNOWN
-            res.reason = f"passed, but the release's changelog entry could not be read; branch {branch} is kept"
-            res.next_step = "check that this computer can reach the package source, then press Update again"
-            return res
-        merge, why = bump.merge_decision(gate, has_entry)
-        if not merge:
-            if gate == "pass":  # any other result has already said its own reason
-                res.outcome, res.reason = OPEN, f"passed, but {why}; branch {branch} is kept"
-            return res
-        if not all(cut_at) or checkout_head(row.path) != cut_at:
-            res.outcome = UNKNOWN
-            res.cause = f"the checkout changed while {gate_name} ran"
-            res.reason = f"{res.cause}, so nothing was merged; branch {branch} is kept"
-            res.next_step = f"look at what changed in the checkout, then run the gate on {branch} and merge it once it passes"
+        if not _may_merge(row, (argv, gate_env, gate_name), cut_at, res, ctx):
             return res
         mid_turn = preflight.busy(row.path, ctx.sessions())
         if mid_turn:
