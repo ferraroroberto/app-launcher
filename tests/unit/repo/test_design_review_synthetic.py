@@ -13,6 +13,7 @@ servers and deletes the temp tree.
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import sys
 import urllib.request
@@ -107,11 +108,23 @@ def test_synthetic_no_go_lets_the_walk_open_a_board_session_card() -> None:
     review = fleet["design"]["review"]
     no_go = review["synthetic"]["no_go"]
     assert ".action-row-main" not in no_go
-    assert ".action-row-main:not(.board-card-session)" in no_go
+    assert ".action-row-main:not(.board-card-session):not(.lifeos-convo-row .action-row-main)" in no_go
     # The live list keeps the bare veto: a live walk never opens a session's drawer.
     assert ".action-row-main" in review["no_go"]
     chat = next(s for s in review["extra_steps"] if s["id"] == "session-chat")
     assert chat["synthetic"] is True and chat["clicks"][0] == ".board-item[data-session-id] .board-card"
+
+
+def test_walk_step_selectors_name_classes_and_ids_the_app_still_has() -> None:
+    """#3495: a step clicking a removed control silently stops measuring its surface."""
+    import tomllib
+
+    review = tomllib.loads((REPO_ROOT / ".fleet.toml").read_text(encoding="utf-8"))["design"]["review"]
+    static = REPO_ROOT / "app" / "webapp" / "static"
+    source = "".join(f.read_text(encoding="utf-8") for f in static.rglob("*") if f.suffix in (".js", ".html"))
+    selectors = [c for s in review["extra_steps"] for c in s.get("clicks", [s.get("click", "")])]
+    names = {n for c in selectors for n in re.findall(r"[.#]([A-Za-z][\w-]*)", c)}
+    assert not sorted(n for n in names if not re.search(rf"(?<![\w-]){n}(?![\w-])", source))
 
 
 @pytest.mark.windows_only
