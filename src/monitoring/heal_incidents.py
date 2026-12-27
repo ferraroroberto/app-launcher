@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from src import runtime_files
-from src._json_io import atomic_write_json
+from src._json_io import atomic_write_json, read_text_held
 from src.monitoring import webapp_stderr
 
 STORE = Path(__file__).resolve().parents[2] / "webapp" / "self-heal-incidents.json"
@@ -66,7 +66,7 @@ def load() -> List[Incident]:
     if not STORE.exists():
         return []
     try:
-        rows = json.loads(STORE.read_text(encoding="utf-8"))
+        rows = json.loads(read_text_held(STORE))
         return [Incident(**row) for row in rows]
     except (OSError, ValueError, TypeError) as exc:
         raise UnreadableStore(f"{STORE.name}: {type(exc).__name__}") from exc

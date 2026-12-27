@@ -50,6 +50,15 @@ def _while_held(action: Callable[[], _T]) -> _T:
     return action()
 
 
+def read_text_held(path: Path, *, encoding: str = "utf-8") -> str:
+    """``path``'s text, repeating a refused read; the last refusal is raised.
+
+    For a reader that must tell "missing" from "unreadable": it keeps its own
+    error handling, which :func:`read_json_or` would fold into one default.
+    """
+    return _while_held(lambda: path.read_text(encoding=encoding))
+
+
 def read_json_or(
     path: Path,
     default: _T,
@@ -69,7 +78,7 @@ def read_json_or(
     not read it" does not use this.
     """
     try:
-        raw = json.loads(_while_held(lambda: path.read_text(encoding="utf-8")))
+        raw = json.loads(read_text_held(path))
     except FileNotFoundError:
         return default
     except (OSError, ValueError) as exc:

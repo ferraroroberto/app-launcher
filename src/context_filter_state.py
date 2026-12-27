@@ -37,7 +37,7 @@ from threading import Lock
 from typing import Any, Dict, List, NamedTuple, Optional, Tuple
 
 from src import runtime_files
-from src._json_io import atomic_write_json
+from src._json_io import atomic_write_json, read_text_held
 
 logger = logging.getLogger(__name__)
 
@@ -188,7 +188,7 @@ def read_mode(path: Path) -> Dict[str, Any]:
     try:
         # utf-8-sig: tolerate a BOM from a non-Python writer, same reasoning
         # as src.board.live.state.read_rate_limits.
-        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        data = json.loads(read_text_held(path, encoding="utf-8-sig"))
     except (OSError, ValueError):
         return unavailable
     if not isinstance(data, dict):

@@ -32,7 +32,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src import fleet_scope
-from src._json_io import atomic_write_json
+from src._json_io import atomic_write_json, read_text_held
 from src.clients import github as github_client
 from src.git_utils import run_git
 from src.progress.run_tracker import RunProgress
@@ -90,7 +90,7 @@ def _load(path: Path) -> Tuple[Dict[str, Any], Optional[str]]:
     if not path.is_file():
         return _empty_store(), None
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_text_held(path))
     except (OSError, ValueError) as exc:
         logger.warning("⚠️ progress totals: cannot read %s: %s", path, exc)
         return _empty_store(), f"The saved totals could not be read: {exc}"

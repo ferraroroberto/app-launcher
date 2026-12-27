@@ -34,7 +34,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from src._json_io import atomic_write_json
+from src._json_io import atomic_write_json, read_text_held
 from src.board.live.state import STATUS_ENDED, iso_z, parse_iso, utc_now
 from src.clients import session as session_client
 from src.diagnostics import is_pid_alive
@@ -96,7 +96,7 @@ def classify_row(
 def _read_raw(path: Path) -> Optional[Dict[str, Any]]:
     """The file's rows, or ``None`` when it cannot be read as a JSON object."""
     try:
-        data = json.loads(path.read_text(encoding="utf-8"))
+        data = json.loads(read_text_held(path))
     except (OSError, ValueError):
         return None
     return data if isinstance(data, dict) else None

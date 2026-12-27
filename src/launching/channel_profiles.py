@@ -65,6 +65,7 @@ from pathlib import Path
 from typing import Any, Collection, Dict, List, Optional, Tuple
 
 from src import runtime_files
+from src._json_io import read_text_held
 from src.launching.model_catalog import CLAUDE_MODEL_SPECS, available_values
 from src.runtime_data import runtime_data_dir
 from src.session_hosting.kinds import CHANNEL_LABEL_PREFIX
@@ -151,7 +152,7 @@ def load_channel_profiles(
     if not target.exists():
         return [], []
     try:
-        raw = json.loads(target.read_text(encoding="utf-8"))
+        raw = json.loads(read_text_held(target))
     except (OSError, json.JSONDecodeError) as exc:
         logger.warning(f"⚠️ Could not read {target.name} ({exc})")
         return [], [f"{target.name} is unreadable: {exc}"]

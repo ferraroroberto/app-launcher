@@ -28,7 +28,7 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional
 
-from src._json_io import atomic_write_json
+from src._json_io import atomic_write_json, read_text_held
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.guard.guards import refusal
 
@@ -66,7 +66,7 @@ def notes(path: Optional[Path] = None) -> List[Dict[str, Any]]:
     exists but is not a list of notes."""
     target = _path(path)
     try:
-        raw = json.loads(target.read_text(encoding="utf-8"))
+        raw = json.loads(read_text_held(target))
     except FileNotFoundError:
         return []
     except (OSError, ValueError) as exc:
