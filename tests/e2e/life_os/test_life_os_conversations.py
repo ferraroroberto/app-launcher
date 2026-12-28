@@ -10,6 +10,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e._geometry import assert_min_target, assert_no_overlap
+from tests.e2e._layout_lint import lint_layout
 from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
@@ -196,15 +197,24 @@ _MEASURE_SHEET = """d => {
 }"""
 
 
+_LONG_SUMMARY = (
+    "Booked the early sailing for both of us and paid the deposit; the return leg, "
+    "the cabin and the parking at the harbour are still open, and the insurance has "
+    "to be renewed before the first of the month.")
+
+
 @pytest.mark.iphone
 def test_life_os_conversation_sheet_offers_resume_links_and_fits_the_phone(
     authed_page: Page, base_url: str
 ) -> None:
     """One load of journal-daily's list at 390px, then each leg below:
-    full targets, the unresumable note, the sheet's actions and the fit."""
+    full targets, the unresumable note, the sheet's actions, the fit and a
+    cut summary line."""
     authed_page.set_viewport_size({"width": 390, "height": 844})
     _mock_skills(authed_page)
-    _mock_conversations(authed_page)
+    first, *others = _FAKE_CONVERSATIONS["conversations"]
+    _mock_conversations(authed_page, dict(
+        _FAKE_CONVERSATIONS, conversations=[dict(first, summary=_LONG_SUMMARY)] + others))
     authed_page.add_init_script(_CLIPBOARD_MOCK)
     _open_conversations(authed_page, base_url)
     expect(_convo_rows(authed_page)).to_have_count(2)
@@ -212,6 +222,7 @@ def test_life_os_conversation_sheet_offers_resume_links_and_fits_the_phone(
     _unresumable_conversation_says_so(authed_page)
     _sheet_has_resume_primary_and_a_kebab(authed_page, base_url)
     _conversation_rows_and_sheet_fit_the_phone(authed_page)
+    _cut_summary_line_is_reachable(authed_page)
 
 
 def _conversation_controls_are_full_targets(page: Page) -> None:
@@ -306,6 +317,23 @@ def _conversation_rows_and_sheet_fit_the_phone(page: Page) -> None:
         assert m["left"] >= 0 and m["right"] <= m["vw"] + 0.5, (theme, m)
         assert m["overflow"] <= 0, (theme, m)
         assert m["resumeWidth"] >= m["cardWidth"] - 2 * 18 - 1, (theme, m)
+
+
+def _cut_summary_line_is_reachable(page: Page) -> None:
+    """#3512: a row's second line stays one line (design.md's list row), and a
+    summary the ellipsis cuts is still reachable whole, so the layout lint
+    reads nothing clipped in the list, on phone and desktop, light and dark."""
+    words = _convo_rows(page).first.locator(".action-row-meta-text")
+    expect(words).to_have_attribute("title", re.compile(re.escape(_LONG_SUMMARY)))
+    expect(words).to_have_css("white-space", "nowrap")
+    for width in (390, 1280):
+        page.set_viewport_size({"width": width, "height": 844})
+        for theme in ("light", "dark"):
+            page.evaluate("t => document.documentElement.dataset.theme = t", theme)
+            assert stable_eval(words, "e => e.scrollWidth > e.clientWidth"), (width, theme)
+            clipped = [f.line() for f in lint_layout(page)
+                       if f.kind == "clipped" and "action-row" in f.element]
+            assert not clipped, (width, theme, clipped)
 
 
 def test_life_os_sheet_summary_is_one_paragraph_for_both_index_shapes(

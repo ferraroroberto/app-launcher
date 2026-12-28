@@ -2791,7 +2791,7 @@ surfaces:
       - a skill's Conversations, or a search of two characters or more
     holds:
       - a Start new conversation button
-      - the conversations, each with its title, one line of when, which skill and its summary, a status mark and a kebab
+      - the conversations, each with its title, one line of when, which skill and its summary (cut to the width, whole in the line's hover text and in the sheet), a status mark and a kebab
       - a Pinned group above the rest, once a conversation is pinned
       - "in a search, a divider above the partial, similar and closest hits in Relevance order, or a chip on each such row in a date order"
       - Archived and System folds
