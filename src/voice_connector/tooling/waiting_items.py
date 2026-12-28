@@ -193,26 +193,58 @@ def question_answered(entries: List[Dict[str, Any]], call: Dict[str, Any]) -> bo
     return any(e.get("kind") == "tool_result" and e.get("tool_use_id") == call.get("call_id") for e in entries)
 
 
-def pending_question(entries: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """The question call a session waits on, or ``None``. Pending means the
-    newest thing the agent wrote is that call, with no result yet."""
+def pending_questions(entries: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """The question calls a session waits on, oldest first: the order its
+    terminal asks them in (the Chat pane's ``pendingDecisions``). One turn can
+    hold several, since a call takes at most four questions and a longer round
+    arrives as parallel calls. Another tool call between them is the same
+    message's; a turn, or thinking, after them means the agent moved on."""
+    waiting: List[Dict[str, Any]] = []
     for e in reversed(entries):
         if e.get("sidechain") or e.get("kind") in ("system", "tool_result"):
             continue
-        is_question = (e.get("kind") == "tool_call" and e.get("name") in QUESTION_TOOLS
-                       and isinstance(e.get("questions"), list) and e["questions"] and e.get("call_id"))
-        return e if is_question and not question_answered(entries, e) else None
-    return None
+        if e.get("kind") != "tool_call":
+            break
+        is_question = (e.get("name") in QUESTION_TOOLS and isinstance(e.get("questions"), list)
+                       and e["questions"] and e.get("call_id"))
+        if is_question and not question_answered(entries, e):
+            waiting.insert(0, e)
+    return waiting
+
+
+def round_questions(calls: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Every question of the calls, numbered across them from 1 in the order
+    asked, each with its call's place (``group``) and its call id."""
+    out: List[Dict[str, Any]] = []
+    for group, call in enumerate(calls, start=1):
+        for question in call["questions"]:
+            if isinstance(question, dict):
+                out.append({"number": len(out) + 1, "group": group, "call_id": str(call["call_id"]),
+                            "question": question})
+    return out
+
+
+def recommended_index(question: Dict[str, Any]) -> Optional[int]:
+    """The one option the asker marks as recommended (a ``recommended`` flag or
+    a "(Recommended)" in its label), or ``None`` when none or several are."""
+    found = [i for i, o in enumerate(question.get("options") or [])
+             if isinstance(o, dict) and (o.get("recommended") is True
+                                         or "(recommended)" in str(o.get("label") or "").lower())]
+    return found[0] if len(found) == 1 else None
 
 
 def session_question(question: Dict[str, Any]) -> Dict[str, Any]:
     """One question a session asks, as its Chat card shows it."""
     options = question.get("options")
-    return {
+    out = {
         "question": text_field(question, "question"),
         "options": _options(options) if isinstance(options, list) else UNKNOWN,
         "several_may_apply": bool(question.get("multiSelect")),
     }
+    pick = recommended_index(question)
+    if pick is not None:
+        out["recommended"] = str(question["options"][pick].get("label") or "")
+    return out
 
 
 # --------------------------------------------------------------- a queue row

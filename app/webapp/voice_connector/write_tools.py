@@ -280,6 +280,7 @@ def _confirm_batch(ctx: WriteContext) -> Dict[str, Any]:
 # What confirm_action runs for each answer tool's held answer.
 _ANSWER_SENDS = {
     "answer_question": prompt_answers.question_send,
+    "answer_questions": prompt_answers.questions_send,
     "answer_plan": prompt_answers.plan_send,
     "answer_permission": prompt_answers.permission_send,
     "answer_chief": chief_answers.chief_send,
@@ -488,7 +489,7 @@ def register_batch_writes(server: MCPServer, ctx: WriteContext) -> None:
 
 
 def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
-    """The four answer tools. Each reads the prompt and holds the exact
+    """The five answer tools. Each reads the prompt and holds the exact
     answer for read-back; ``confirm_action`` sends it."""
     readback = ("Nothing is sent yet: read the summary back to the owner and call confirm_action only if "
                 "they say yes.")
@@ -501,6 +502,19 @@ def register_answer_writes(server: MCPServer, ctx: WriteContext) -> None:
         return await logged_write(ctx, "answer_question", lambda: _hold_answer(
             ctx, "answer_question", prompt_answers.question_hold(ctx.fetch, session, choice, text)),
             text_length=len(text or ""), request={"session": session, "choice": choice, "text": text})
+
+    @server.tool(description=("Answer a round of several questions a session waits on (list_pending_prompts counts "
+                              "them across its groups). answers is a list of {question: the number, choice: an "
+                              "option's number or label, or 'recommended', text: the owner's words}; "
+                              "rest_recommended true takes each question not listed at its recommended option. "
+                              "The groups are sent in order. " + readback),
+                 annotations=_WRITE)
+    async def answer_questions(session: str, answers: Optional[List[Dict[str, Any]]] = None,
+                               rest_recommended: bool = False) -> Dict[str, Any]:
+        return await logged_write(ctx, "answer_questions", lambda: _hold_answer(
+            ctx, "answer_questions", prompt_answers.questions_hold(ctx.fetch, session, answers, rest_recommended)),
+            text_length=sum(len(str(a.get("text") or "")) for a in answers or [] if isinstance(a, dict)),
+            request={"session": session, "answers": answers, "rest_recommended": rest_recommended})
 
     @server.tool(description=("Answer a session's plan prompt: option is the option's number or label; "
                               "feedback sends the plan back with what to change. " + readback),

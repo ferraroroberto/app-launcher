@@ -1,5 +1,5 @@
 """The answer tools for a prompt a session waits on: ``answer_question``,
-``answer_plan`` and ``answer_permission``.
+``answer_questions`` (a round of several), ``answer_plan`` and ``answer_permission``.
 
 Each runs in two halves. The ``*_hold`` half reads the prompt as the launcher
 sees it now and works out the exact answer; it sends nothing, and its summary
@@ -16,7 +16,8 @@ send time themselves; the re-read here only tells "already answered" from
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional
+import time
+from typing import Any, Dict, List
 
 from src.voice_connector.answers import (
     SESSION_ENDED,
@@ -35,8 +36,10 @@ from src.voice_connector.launcher import Fetch, LauncherError, Post
 from src.voice_connector.tooling import sessions
 from src.voice_connector.tooling.sessions import QUESTION_TURNS, Session
 from src.voice_connector.tooling.waiting_items import (
-    pending_question,
+    pending_questions,
     question_answered,
+    recommended_index,
+    round_questions,
 )
 
 SESSIONS = "/api/claude-code/sessions"
@@ -45,6 +48,12 @@ SESSIONS = "/api/claude-code/sessions"
 PERMISSION_TEXT_CAP = 240
 
 UNCONFIRMED = "unconfirmed"
+
+#: How long a round's next call is given to come up on the terminal once the
+#: one before it is answered: the agent writes the result, then the terminal
+#: asks the next. Polls of :data:`SETTLE_S` seconds.
+SETTLE_POLLS = 20
+SETTLE_S = 0.5
 
 
 def _changed(name: str) -> VoiceToolError:
@@ -84,6 +93,9 @@ def _send_refused(exc: LauncherError, name: str) -> VoiceToolError:
     """An answer route's error status, spoken."""
     if exc.status == 409 and "no longer running" in exc.detail.lower():
         return VoiceToolError(SESSION_ENDED)
+    if exc.status == 409 and "another question first" in exc.detail.lower():
+        return VoiceToolError(f"{name}'s terminal is showing another question first, so this one cannot be "
+                              "answered yet. Nothing was sent.")
     if exc.status == 409:
         return _changed(name)
     return refused(exc)
@@ -101,9 +113,9 @@ def _label(option: Any) -> str:
     return str((option.get("label") if isinstance(option, dict) else option) or "")
 
 
-def _questions(fetch: Fetch, target: Session) -> tuple[List[Dict[str, Any]], Optional[Dict[str, Any]]]:
-    """``(entries, pending)``: the transcript's newest entries and the
-    question call waiting for its answer, or ``None``."""
+def _questions(fetch: Fetch, target: Session) -> tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
+    """``(entries, waiting)``: the transcript's newest entries and the question
+    calls waiting for their answers, oldest first (the terminal's order)."""
     body = read(fetch, f"{SESSIONS}/{target.session_id}/transcript", {"limit": QUESTION_TURNS})
     if not body.get("available"):
         reason = body.get("reason")
@@ -113,7 +125,7 @@ def _questions(fetch: Fetch, target: Session) -> tuple[List[Dict[str, Any]], Opt
             raise VoiceToolError(SESSIONS_UNREADABLE)
         raise VoiceToolError(f"The launcher cannot read {target.name}'s questions, so nothing was sent.")
     entries = [e for e in body.get("entries") or [] if isinstance(e, dict)]
-    return entries, pending_question(entries)
+    return entries, pending_questions(entries)
 
 
 def _question_answer(question: Dict[str, Any], choice: Any, text: str) -> tuple[Dict[str, Any], str]:
@@ -138,15 +150,23 @@ def _question_answer(question: Dict[str, Any], choice: Any, text: str) -> tuple[
     return answer, " and ".join(said)
 
 
+def _several_waiting(target: Session, calls: List[Dict[str, Any]]) -> VoiceToolError:
+    questions = round_questions(calls)
+    groups = len(calls)
+    return VoiceToolError(f"{target.name} asks {len(questions)} questions"
+                          + (f", in {groups} groups," if groups > 1 else "")
+                          + " at once: answer them with answer_questions. Nothing was sent.")
+
+
 def question_hold(fetch: Fetch, session: str, choice: Any, text: Any) -> Dict[str, Any]:
     target = sessions.find(fetch, session)
     words = _free_text(text)
-    _entries, call = _questions(fetch, target)
-    if call is None:
+    _entries, calls = _questions(fetch, target)
+    if not calls:
         raise _nothing(target.name, "a question")
-    if len(call["questions"]) != 1:
-        raise VoiceToolError(f"{target.name} asks {len(call['questions'])} questions at once; answer them on "
-                             "screen. Nothing was sent.")
+    if len(calls) != 1 or len(calls[0]["questions"]) != 1:
+        raise _several_waiting(target, calls)
+    call = calls[0]
     question = call["questions"][0]
     answer, said = _question_answer(question, choice, words)
     summary = (f"Answer {target.name}, short id {target.short}. It asks: "
@@ -157,8 +177,8 @@ def question_hold(fetch: Fetch, session: str, choice: Any, text: Any) -> Dict[st
 
 def question_send(fetch: Fetch, post: Post, args: Dict[str, Any]) -> Dict[str, Any]:
     target = sessions.find(fetch, args["session_id"])
-    entries, call = _questions(fetch, target)
-    if call is None or call.get("call_id") != args["tool_use_id"]:
+    entries, calls = _questions(fetch, target)
+    if not calls or calls[0].get("call_id") != args["tool_use_id"]:
         asked = next((e for e in entries if e.get("call_id") == args["tool_use_id"]), None)
         raise _answered(target.name) if asked is not None and question_answered(entries, asked) else _changed(target.name)
     try:
@@ -167,6 +187,119 @@ def question_send(fetch: Fetch, post: Post, args: Dict[str, Any]) -> Dict[str, A
     except LauncherError as exc:
         raise _send_refused(exc, target.name) from exc
     return _sent(target, "answer")
+
+
+# ------------------------------------------------------ a round of questions
+
+#: The word that takes a question's recommended option, said in place of a choice.
+RECOMMENDED_WORDS = {"recommended", "the recommended", "the recommended one", "recommended one", "recommendation"}
+
+
+def _round_answer(item: Dict[str, Any], entry: Dict[str, Any], by_default: bool) -> tuple[Dict[str, Any], str]:
+    """``(answer, said)`` for one question of a round: the owner's choice or
+    words, or the question's recommended option."""
+    question = entry["question"]
+    number = entry["number"]
+    labels = [_label(o) for o in question.get("options") or []]
+    choice = item.get("choice")
+    text = _free_text(item.get("text"))
+    wants_recommended = by_default or " ".join(str(choice or "").lower().split()) in RECOMMENDED_WORDS
+    if wants_recommended:
+        pick = recommended_index(question)
+        if pick is None:
+            raise VoiceToolError(f"Question {number} marks no single recommended option, so say its answer. "
+                                 f"The options are: {options_list(labels)}. Nothing was sent.")
+        choice, text = str(pick + 1), ""
+    try:
+        answer, said = _question_answer(question, choice, text)
+    except VoiceToolError as exc:
+        raise VoiceToolError(f"Question {number}: {exc}") from exc
+    return answer, f"{number}: {clip(question.get('question'), 60)} {said}"
+
+
+def _round_items(answers: Any, count: int) -> Dict[int, Dict[str, Any]]:
+    """The owner's answers by question number; each names a question of the
+    round once, and none is left to a guess."""
+    if not isinstance(answers, list) or not all(isinstance(a, dict) for a in answers):
+        raise VoiceToolError("Give the answers as a list, each with its question number and a choice or text. "
+                             "Nothing was sent.")
+    by_number: Dict[int, Dict[str, Any]] = {}
+    for position, item in enumerate(answers, start=1):
+        try:
+            number = int(item.get("question", position))
+        except (TypeError, ValueError):
+            raise VoiceToolError(f"Answer {position} names no question number. Nothing was sent.") from None
+        if not 1 <= number <= count:
+            raise VoiceToolError(f"There is no question {number}; there are {count}. Nothing was sent.")
+        if number in by_number:
+            raise VoiceToolError(f"Question {number} is answered twice. Nothing was sent.")
+        by_number[number] = item
+    return by_number
+
+
+def questions_hold(fetch: Fetch, session: str, answers: Any, rest_recommended: Any) -> Dict[str, Any]:
+    target = sessions.find(fetch, session)
+    _entries, calls = _questions(fetch, target)
+    if not calls:
+        raise _nothing(target.name, "a question")
+    if len(calls) > 1 and calls[0].get("name") == "ask_user":
+        raise VoiceToolError(f"{target.name} asks several questions at once and the launcher cannot tell which "
+                             "one its terminal shows; answer them on screen. Nothing was sent.")
+    questions = round_questions(calls)
+    by_number = _round_items(answers or [], len(questions))
+    missing = [q["number"] for q in questions if q["number"] not in by_number]
+    if missing and rest_recommended is not True:
+        raise VoiceToolError(f"There are {len(questions)} questions and {len(missing)} have no answer yet: "
+                             f"{', '.join(str(n) for n in missing)}. Ask for them, or for the recommended ones. "
+                             "Nothing was sent.")
+    chosen: Dict[str, List[Dict[str, Any]]] = {}
+    said: List[str] = []
+    for entry in questions:
+        answer, line = _round_answer(by_number.get(entry["number"], {}), entry, entry["number"] not in by_number)
+        chosen.setdefault(entry["call_id"], []).append(answer)
+        said.append(line)
+    groups = len(calls)
+    summary = (f"Answer {target.name}, short id {target.short}: {len(questions)} questions"
+               + (f", in {groups} groups, sent in order" if groups > 1 else "") + ". " + "; ".join(said) + ".")
+    return _hold(target, summary, short=target.short, name=target.name,
+                 calls=[{"tool_use_id": str(c["call_id"]), "answers": chosen[str(c["call_id"])]} for c in calls])
+
+
+def _next_comes_up(fetch: Fetch, target: Session, call_id: str) -> bool:
+    """Whether the terminal now asks ``call_id`` first: the call before it has
+    its result and the next question is up. Polled, bounded."""
+    for _ in range(SETTLE_POLLS):
+        _entries, calls = _questions(fetch, target)
+        if calls and calls[0].get("call_id") == call_id:
+            return True
+        time.sleep(SETTLE_S)
+    return False
+
+
+def questions_send(fetch: Fetch, post: Post, args: Dict[str, Any]) -> Dict[str, Any]:
+    target = sessions.find(fetch, args["session_id"])
+    held = args["calls"]
+    entries, calls = _questions(fetch, target)
+    if [c.get("call_id") for c in calls] != [h["tool_use_id"] for h in held]:
+        asked = [e for e in entries if e.get("call_id") in {h["tool_use_id"] for h in held}]
+        gone = not calls and len(asked) == len(held) and all(question_answered(entries, e) for e in asked)
+        raise _answered(target.name) if gone else _changed(target.name)
+    for done, call in enumerate(held):
+        if done and not _next_comes_up(fetch, target, call["tool_use_id"]):
+            raise VoiceToolError(f"Sent {done} of {len(held)} groups to {target.name}; the next question did not "
+                                 "come up on its terminal in time, so the rest was not sent. Ask what is "
+                                 "waiting, then answer the rest.")
+        try:
+            write(post, f"{SESSIONS}/{target.session_id}/answer",
+                  {"tool_use_id": call["tool_use_id"], "answers": call["answers"]})
+        except LauncherError as exc:
+            problem = _send_refused(exc, target.name)
+            if done:
+                raise VoiceToolError(f"Sent {done} of {len(held)} groups to {target.name}, then it stopped: "
+                                     f"{problem}") from exc
+            raise problem from exc
+    return _sent(target, f"{sum(len(c['answers']) for c in held)} answers"
+                 + (f", in {len(held)} groups, in order," if len(held) > 1 else ""))
 
 
 # ------------------------------------------------------ plan and permission

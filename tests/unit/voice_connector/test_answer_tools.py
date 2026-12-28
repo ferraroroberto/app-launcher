@@ -8,7 +8,7 @@ import pytest
 
 from src.voice_connector.answers import VoiceToolError, choose, cut_middle
 from src.voice_connector.launcher import LauncherError
-from src.voice_connector.tooling import chief_answers, prompt_answers
+from src.voice_connector.tooling import chief_answers, prompt_answers, sessions
 from tests._voice_launcher import (
     CHIEF_SID,
     LANE_SID,
@@ -111,6 +111,111 @@ def test_nothing_waiting_and_a_secret_are_refused(launcher):
     _ask(launcher)
     assert "credentials" in _spoken(prompt_answers.question_hold, launcher.get, "lane", None,
                                     "the password is hunter22")
+
+
+# ------------------------------------------------------- a round of questions
+
+def _q(n, recommended=2):
+    """A question of a round: three options, the recommended one marked as the asker does."""
+    labels = [f"Alpha {n}", f"Beta {n}", f"Gamma {n}"]
+    labels[recommended - 1] += " (Recommended)"
+    return {"question": f"Question {n}?", "header": f"Q{n}", "multiSelect": False,
+            "options": [{"label": label, "description": ""} for label in labels]}
+
+
+def _round(f, sizes=(4, 3)):
+    """A turn that asks 7 questions as two parallel calls; the second shows once the first has its result."""
+    t = f.transcripts.setdefault(LANE_SID, Transcript())
+    t.add("assistant", "Seven decisions:")
+    n = 0
+    for index, size in enumerate(sizes, start=1):
+        t.add("tool_call", "", name="AskUserQuestion", call_id=f"toolu_{index}", result=None,
+              questions=[_q(n + k + 1) for k in range(size)])
+        n += size
+
+    def answered(path, body):
+        for e in t.entries:
+            if e.get("call_id") == body["tool_use_id"]:
+                e["result"] = "answered"
+    f.on_write = answered
+
+
+def test_a_round_of_seven_in_two_calls_is_held_as_one_counted_batch_then_sent_in_order(launcher):
+    _round(launcher)
+    launcher.cards = [card(LANE_SID, "awaiting-decision", decision="question")]
+    prompts = sessions.list_pending_prompts(launcher.get, "lane")
+    row_ = next(p for p in prompts["prompts"] if p["session"] == LANE_SID[:8])
+    assert [q["number"] for q in row_["questions"]] == [1, 2, 3, 4, 5, 6, 7]
+    assert [q["group"] for q in row_["questions"]] == [1, 1, 1, 1, 2, 2, 2]
+    assert row_["text"].startswith("7 questions, in 2 groups are waiting")
+    assert row_["questions"][0]["recommended"] == "Beta 1 (Recommended)"
+
+    held = prompt_answers.questions_hold(launcher.get, "lane", [
+        {"question": 1, "choice": "Alpha 1"}, {"question": 2, "choice": "recommended"},
+        {"question": 3, "text": "something else"}], True)
+    assert launcher.writes == []
+    assert "7 questions, in 2 groups" in held["summary"] and "something else" in held["summary"]
+    sent = prompt_answers.questions_send(launcher.get, launcher.post, held["arguments"])
+    assert [(w[1]["tool_use_id"], len(w[1]["answers"])) for w in launcher.writes] == [("toolu_1", 4), ("toolu_2", 3)]
+    first = launcher.writes[0][1]["answers"]
+    assert first == [{"option": 1}, {"option": 2}, {"text": "something else"}, {"option": 2}]
+    assert launcher.writes[1][1]["answers"] == [{"option": 2}] * 3
+    assert sent["delivery"] == "unconfirmed" and "7 answers" in sent["message"]
+
+
+def test_an_answer_left_out_is_asked_for_unless_the_rest_is_recommended(launcher):
+    _round(launcher)
+    message = _spoken(prompt_answers.questions_hold, launcher.get, "lane", [{"question": 1, "choice": "1"}], False)
+    assert "7 questions and 6 have no answer yet: 2, 3, 4, 5, 6, 7" in message and launcher.writes == []
+    none_marked = _q(1)
+    none_marked["options"][1]["label"] = "Beta 1"
+    launcher.transcripts[LANE_SID].entries[-2]["questions"][0] = none_marked
+    assert "Question 1 marks no single recommended" in _spoken(
+        prompt_answers.questions_hold, launcher.get, "lane", [], True)
+
+
+def test_a_wrong_number_or_a_double_answer_sends_nothing(launcher):
+    _round(launcher)
+    assert "no question 8" in _spoken(prompt_answers.questions_hold, launcher.get, "lane", [{"question": 8, "choice": "1"}], True)
+    assert "answered twice" in _spoken(prompt_answers.questions_hold, launcher.get, "lane",
+                                       [{"question": 1, "choice": "1"}, {"question": 1, "choice": "2"}], True)
+    assert "Question 1: " in _spoken(prompt_answers.questions_hold, launcher.get, "lane",
+                                     [{"question": 1, "choice": "Delta"}], True)
+
+
+def test_a_single_answer_tool_points_at_the_round(launcher):
+    _round(launcher)
+    assert "7 questions, in 2 groups, at once: answer them with answer_questions" in _spoken(
+        prompt_answers.question_hold, launcher.get, "lane", "1", None)
+
+
+def test_a_round_that_changed_before_the_confirm_sends_nothing(launcher):
+    _round(launcher)
+    held = prompt_answers.questions_hold(launcher.get, "lane", [], True)
+    launcher.transcripts[LANE_SID].entries[-1]["result"] = "answered"
+    assert "changed" in _spoken(prompt_answers.questions_send, launcher.get, launcher.post, held["arguments"])
+    launcher.transcripts[LANE_SID].entries[-2]["result"] = "answered"
+    assert "already answered" in _spoken(prompt_answers.questions_send, launcher.get, launcher.post, held["arguments"])
+    assert launcher.writes == []
+
+
+def test_a_call_behind_another_is_said_not_to_be_answerable_yet(launcher):
+    _round(launcher)
+    held = prompt_answers.questions_hold(launcher.get, "lane", [], True)
+    launcher.on_write = None
+    launcher.answers["answer"] = LauncherError(409, "The terminal is showing another question first: answer that one, then this")
+    assert "showing another question first" in _spoken(prompt_answers.questions_send, launcher.get,
+                                                       launcher.post, held["arguments"])
+
+
+def test_a_second_call_that_never_comes_up_says_how_far_it_got(launcher, monkeypatch):
+    monkeypatch.setattr(prompt_answers, "SETTLE_POLLS", 2)
+    monkeypatch.setattr(prompt_answers, "SETTLE_S", 0)
+    _round(launcher)
+    held = prompt_answers.questions_hold(launcher.get, "lane", [], True)
+    launcher.on_write = None
+    message = _spoken(prompt_answers.questions_send, launcher.get, launcher.post, held["arguments"])
+    assert message.startswith("Sent 1 of 2 groups") and len(launcher.writes) == 1
 
 
 # ---------------------------------------------------------------------- plan
