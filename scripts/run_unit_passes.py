@@ -25,7 +25,15 @@ import time
 from pathlib import Path
 from typing import Any
 
-from scripts.unit_ledger import FAIL, PASS, SKIP, UNITS_FILE, record_run, tree_hash, unit_env
+from scripts.unit_ledger import (
+    FAIL,
+    PASS,
+    SKIP,
+    UNITS_FILE,
+    record_run,
+    tree_hash,
+    unit_env,
+)
 
 SEPARATOR = "--then"
 NOTHING_COLLECTED = 5
