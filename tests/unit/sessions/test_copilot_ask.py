@@ -15,7 +15,8 @@ from typing import Any, Dict, List
 
 import pytest
 
-from src.board.live.transcript import _ExchangeTail, pending_decision_in
+from src.board.live.pending_decision import pending_decision_in
+from src.board.live.transcript import ExchangeTail
 from src.session_view.reading import transcript as st
 from src.session_view.screen import copilot_ask as ask
 from src.session_view.screen import copilot_ask_screen as ask_form
@@ -128,7 +129,7 @@ def test_only_one_unanswered_call_of_the_session_itself_is_pending(tmp_path):
     def pending(*events):
         path = tmp_path / "events.jsonl"
         path.write_text(_tail(*events), encoding="utf-8")
-        return pending_decision_in(_ExchangeTail(path))
+        return pending_decision_in(ExchangeTail(path))
 
     assert pending(start, response)["id"] == "call_1"
     assert pending(start, response)["name"] == "ask_user"

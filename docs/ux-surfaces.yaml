@@ -1206,6 +1206,7 @@ surfaces:
       - the paperclip or a pasted image stores the file on the session and adds its path to that question's field
       - the card locks until the agent's answer lands in the transcript, then shows what was picked
     states:
+      - with several question calls waiting in one turn, only the one the terminal is showing takes an answer; each later card says it is next and opens once the ones before it are answered
       - an older question is plain history with nothing to tap, as is every card in the Life conversation viewer
 
   - id: chat.plan-card

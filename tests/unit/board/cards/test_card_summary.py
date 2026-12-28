@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 
 from src.board.cards import card_summary
-from src.board.live.transcript import _ExchangeTail
+from src.board.live.transcript import ExchangeTail
 
 
 def _prompt(text: str) -> dict:
@@ -24,10 +24,10 @@ def _pr(number: int) -> dict:
             "prUrl": f"https://github.com/o/r/pull/{number}"}
 
 
-def _tail(tmp_path: Path, objects: list) -> _ExchangeTail:
+def _tail(tmp_path: Path, objects: list) -> ExchangeTail:
     path = tmp_path / "t.jsonl"
     path.write_text("\n".join(json.dumps(o) for o in objects) + "\n", encoding="utf-8")
-    return _ExchangeTail(path)
+    return ExchangeTail(path)
 
 
 @pytest.fixture(autouse=True)
@@ -81,7 +81,7 @@ def test_working_card_needs_nobody_and_unknown_or_unreadable_has_no_line(tmp_pat
     tail = _tail(tmp_path, [_prompt("go"), _reply("Reading the code.")])
     assert card_summary.card_summary("working", None, tail, None)["needs"] is None
     assert card_summary.card_summary("unknown", None, tail, "claude")["text"] is None
-    missing = _ExchangeTail(tmp_path / "gone.jsonl")
+    missing = ExchangeTail(tmp_path / "gone.jsonl")
     assert card_summary.card_summary("idle", None, missing, "claude")["text"] is None
 
 
@@ -94,10 +94,10 @@ def test_doing_phase_rereads_only_after_the_refresh_window(tmp_path: Path):
     assert card_summary.cached_scan(tail, "doing", now=100.0)[0] == "Step one."
     Path(tail.path).write_text(
         "\n".join(json.dumps(o) for o in [_prompt("go"), _reply("Step two now.")]), encoding="utf-8")
-    assert card_summary.cached_scan(_ExchangeTail(tail.path), "doing", now=105.0)[0] == "Step one."
-    assert card_summary.cached_scan(_ExchangeTail(tail.path), "doing", now=130.0)[0] == "Step two now."
+    assert card_summary.cached_scan(ExchangeTail(tail.path), "doing", now=105.0)[0] == "Step one."
+    assert card_summary.cached_scan(ExchangeTail(tail.path), "doing", now=130.0)[0] == "Step two now."
     # A change of phase never reuses the other phase's line.
-    assert card_summary.cached_scan(_ExchangeTail(tail.path), "stopped", now=131.0)[0] == "Step two now."
+    assert card_summary.cached_scan(ExchangeTail(tail.path), "stopped", now=131.0)[0] == "Step two now."
 
 
 def test_lane_issues_maps_owner_sessions_and_drops_dead_claims():

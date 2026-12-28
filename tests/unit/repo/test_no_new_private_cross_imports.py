@@ -13,7 +13,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[3]
 
 # Existing private cross-module imports. Lower it when one is renamed.
-PRIVATE_IMPORT_CEILING = 144
+PRIVATE_IMPORT_CEILING = 141
 
 
 def _is_submodule(module: str, name: str) -> bool:

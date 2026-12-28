@@ -2,7 +2,7 @@
 is doing or why it stopped, what it needs from the owner, its issue and PR.
 
 Every fact comes from what the launcher already reads: the transcript tail the
-card's status derivation shares (:class:`src.board.live.transcript._ExchangeTail`),
+card's status derivation shares (:class:`src.board.live.transcript.ExchangeTail`),
 Claude Code's own ``pr-link`` records in that tail, and the active-issue
 markers the Board poll reads anyway. No model call.
 
@@ -26,7 +26,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from src.board.cards import card_status
 from src.board.live.active_issue_claims import CLAIM_DEAD
-from src.board.live.transcript import _ExchangeTail, pending_decision_in
+from src.board.live.pending_decision import pending_decision_in
+from src.board.live.transcript import ExchangeTail
 from src.board.live.transcript_exchange import _assistant_text, typed_user_kind
 
 SUMMARY_DOING = "doing"
@@ -133,7 +134,7 @@ def scan_tail(objects: List[Dict[str, Any]]) -> Tuple[Optional[str], Optional[Di
 
 
 def cached_scan(
-    tail: _ExchangeTail, phase: str, *, now: Optional[float] = None,
+    tail: ExchangeTail, phase: str, *, now: Optional[float] = None,
 ) -> Optional[Tuple[Optional[str], Optional[Dict[str, Any]]]]:
     """:func:`scan_tail` for one card, from the cache while its transcript is
     unchanged; ``None`` when the transcript cannot be read."""
@@ -170,7 +171,7 @@ def prune_to_rows(state_rows: Dict[str, Any]) -> None:
         _CACHE.pop(gone, None)
 
 
-def owner_need(status: str, decision: Optional[str], tail: _ExchangeTail) -> Optional[str]:
+def owner_need(status: str, decision: Optional[str], tail: ExchangeTail) -> Optional[str]:
     """What a Your-turn card needs from the owner, from its declared status
     and decision; ``None`` for a card that needs nobody."""
     if status not in card_status.NEEDS_HUMAN:
@@ -195,7 +196,7 @@ def owner_need(status: str, decision: Optional[str], tail: _ExchangeTail) -> Opt
 
 
 def card_summary(
-    status: str, decision: Optional[str], tail: _ExchangeTail, agent: Any,
+    status: str, decision: Optional[str], tail: ExchangeTail, agent: Any,
 ) -> Optional[Dict[str, Any]]:
     """The card's ``summary`` block, or ``None`` for an agent whose
     conversation the launcher cannot read (the card keeps today's row).
