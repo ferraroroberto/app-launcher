@@ -231,13 +231,15 @@
   margin-bottom: 6px;
 }
 .lifeos-group-bar > .lifeos-group-head { margin: 0; min-width: 0; }
-/* A plain + at the head's trailing end (the vendored icon-button): the 44px row-sm box is the
-   whole target, and the end margin pulls the
-   16px glyph to the content edge, as the rows' kebabs sit. */
-.lifeos-start-new {
-  --icon-btn-box: var(--row-sm);
-  margin-inline-end: calc((var(--icon-inline) - var(--row-sm)) / 2);
+/* The Conversations bar ends past the group's 14px text inset by the +'s own
+   padding, so the 16px glyph sits on the content edge, as the rows' kebabs do,
+   with the whole 44px target inside the bar. */
+.lifeos-convo-group > .lifeos-group-bar {
+  margin-inline-end: calc(14px + (var(--icon-inline) - var(--row-sm)) / 2);
 }
+/* A plain + at the head's trailing end (the vendored icon-button): the 44px row-sm box is the
+   whole target. */
+.lifeos-start-new { --icon-btn-box: var(--row-sm); }
 .lifeos-start-new[hidden] { display: none; }
 /* Every skill, so a long list scrolls inside the sheet and the Close stays. */
 #lifeOsStartPickerList { max-height: 55vh; overflow-y: auto; }
