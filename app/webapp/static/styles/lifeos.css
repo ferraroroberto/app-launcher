@@ -63,7 +63,8 @@
 .action-row[data-swipe="leading"] .swipe-pane--leading,
 .action-row[data-swipe="trailing"] .swipe-pane--trailing { visibility: visible; }
 .swipe-pane[data-tone="accent"] { background: var(--accent-fill); color: var(--accent-fg); }
-.swipe-pane[data-tone="danger"] { background: var(--danger); color: var(--accent-fg); }
+/* Not --accent-fg: white on the dark theme's --danger is under 4.5:1. */
+.swipe-pane[data-tone="danger"] { background: var(--danger); color: var(--attention-fg); }
 /* The segmented control's raised grey, not the translucent neutral-soft, which
    all but vanishes against a dark row. */
 .swipe-pane[data-tone="neutral"] {
