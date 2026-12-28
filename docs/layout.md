@@ -164,7 +164,7 @@ app-launcher/
 │   ├── run-e2e.ps1             # dev-loop e2e runner (dual-projection, or --browser chromium)
 │   ├── restart-session-host.ps1 # confirmation-gated `:8446` restart — see CLAUDE.md `## session-host`
 │   ├── unit_ledger.py, unit_ledger_pytest.py, spawn_probe/, weekly_burst.py  # vendored: the unit run ledger and weekly burst (docs/ratchets/testing/test-value-ratchet.md)
-│   ├── run_unit_passes.py      # the gate's two unit passes as one recorded run, one ledger row per module
+│   ├── run_unit_passes.py      # runs the gate's two unit passes and records them as one run, one ledger row per module
 │   ├── run-weekly-burst.bat    # the weekly test value burst, run by a scheduled job
 │   └── verify-before-ship.ps1  # the pre-ship gate — disposable webapp + session-host, no tray needed
 │

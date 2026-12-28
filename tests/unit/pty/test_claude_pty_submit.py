@@ -132,6 +132,13 @@ async def _wait_for_any(
     return any(m in frame for m in markers)
 
 
+def _skip_if_untrusted(session: PtySession) -> None:
+    """Claude asks before it works in a folder it has not been told to trust (a
+    fresh clone), so there is no composer to test there."""
+    if "trust this folder" in _rendered(session.snapshot_frame() or ""):
+        pytest.skip("Claude does not trust this checkout, so it shows the trust prompt, not the composer")
+
+
 async def _await_output_quiet(session) -> None:
     """Wait until the PTY output has been quiet for 350 ms, capped at 5 s."""
     quiet_since = asyncio.get_running_loop().time()
@@ -205,6 +212,7 @@ async def test_bracketed_bulk_paste_plus_one_enter_semantically_submits_to_claud
         # Let the composer finish settling after the banner paints (same
         # settle the Codex sibling needs on a loaded host).
         await asyncio.sleep(1.0)
+        _skip_if_untrusted(session)
 
         session.write("\x1b[200~" + _PAYLOAD + "\x1b[201~")
         # Only send the CR once the composer has visibly rendered the paste

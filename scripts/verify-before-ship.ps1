@@ -266,7 +266,7 @@ try {
     Phase "runtime write probe (snapshot)..."
     & $python -m fleet_ratchets.runtime_write_ratchet --snapshot $runtimeSnapshot
     if ($LASTEXITCODE -ne 0) { Fail "runtime write probe could not take its snapshot (exit $LASTEXITCODE)." }
-    # The unit run is recorded in the run ledger, which the test value ratchet reads right
+    # scripts/run_unit_passes.py records the unit passes in the run ledger, which the test value ratchet reads right
     # after. The ledger is this machine's history, shared by every worktree, so it sits
     # outside the tree. The browser suite is left out: it is diff-routed, so its modules
     # would drop out of the baseline on a run that skipped it.
@@ -281,7 +281,7 @@ try {
         $unitPasses += @("--then") + $unitBase + @($unitPlan.SerialArgs)
     }
     Phase "pytest (non-e2e, $unitLabel)..."
-    & $python scripts/unit_ledger.py run --ledger $tvLedger --label gate --run-id $tvRun -- $python -m scripts.run_unit_passes @unitPasses
+    & $python -m scripts.run_unit_passes $tvLedger $tvRun @unitPasses
     if ($LASTEXITCODE -ne 0) { Fail "non-e2e pytest suite failed." }
 
     # A test module new in the diff shows its value or fails here. Only that rule gates:
