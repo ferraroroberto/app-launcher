@@ -327,6 +327,7 @@
     "tests/unit/life_os/test_life_os_relay_new.py": 0,
     "tests/unit/life_os/test_life_os_relay_route.py": 6,
     "tests/unit/life_os/test_life_os_relay_stop.py": 18,
+    "tests/unit/life_os/test_life_os_stoppable.py": 0,
     "tests/unit/life_os/test_life_os_zombies.py": 0,
     "tests/unit/life_os/test_relay_state.py": 0,
     "tests/unit/life_os/test_skill_refresh.py": 0,

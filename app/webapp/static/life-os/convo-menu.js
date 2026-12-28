@@ -1,6 +1,6 @@
 /* The two conversation menus: a row's kebab and the sheet's. One list builds
- * both, so they cannot drift apart: the row's leads with Resume, the sheet's
- * (whose primary is Resume) has "Resume on" instead, which swaps the menu's
+ * both, so they cannot drift apart: the row's leads with Resume (Stop while the
+ * conversation runs), the sheet's (whose primary is Resume) has "Resume on" instead, which swaps the menu's
  * items for the model list and back.
  */
 
@@ -10,7 +10,8 @@ import { openConvoViewer } from './life-os-viewer.js';
 import { resumeModels, resumeModelValue } from './life-os-convo-model.js';
 import {
   canResume, copyConvoLink, deleteConversation, handoffTarget, openCapture,
-  renameConversationTitle, resumeBlocked, resumeConversation, toggleConvoPin,
+  renameConversationTitle, resumeBlocked, resumeConversation, stopConversation, stopTargets,
+  toggleConvoPin,
 } from './convo-sheet.js';
 import { convoId } from './convo-text.js';
 import { isWideLayout } from '../shell/layout.js';
@@ -92,7 +93,8 @@ function menuItems(r, inSheet, showModels) {
   // A row with no readable capture has nothing to read, open or change.
   const editable = !!(r.path && r.skill);
   const linkable = !!(r.skill && r.file);
-  const model = inSheet ? resumeModelValue(r) : '';
+  const running = stopTargets(r).length > 0;
+  const model = inSheet && !running ? resumeModelValue(r) : '';
   const manage = [
     editable && {
       dataset: { item: 'lifeos-convo-rename', track: 'life-os-convo.rename' },
@@ -107,7 +109,13 @@ function menuItems(r, inSheet, showModels) {
   ].filter(Boolean);
   if (manage.length) manage[0].dataset.group = 'start';
   return [
-    !inSheet && {
+    !inSheet && running && {
+      dataset: { item: 'lifeos-convo-stop', track: 'life-os-convo.stop' }, // term-app-exempt: the control's own ids
+      // Not `danger`: the menu would sink it below the others, and it leads.
+      glyph: 'octagon-x', label: 'Stop',
+      onTap: function () { stopConversation(r); },
+    },
+    !inSheet && !running && {
       dataset: { item: 'lifeos-convo-resume', track: 'life-os-convo.resume' },
       glyph: 'rotate-ccw', label: 'Resume',
       disabled: !canResume(r), hint: resumeBlocked(r),
@@ -150,7 +158,8 @@ function menuItems(r, inSheet, showModels) {
 // A phone has no hover to explain a disabled Resume, so its reason is the
 // menu's first line, as on the skill rows.
 export function attachRowMenu(kebab, r) {
-  rowMenu.attach(convoId(r), kebab, menuItems(r, false), { header: resumeBlocked(r) })
+  const header = stopTargets(r).length ? '' : resumeBlocked(r);
+  rowMenu.attach(convoId(r), kebab, menuItems(r, false), { header: header })
     .dataset.surface = 'lifeos.convo-menu';
 }
 

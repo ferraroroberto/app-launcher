@@ -16,6 +16,7 @@ from typing import Any, Dict, List, Optional
 
 from src import board
 from src.board.cards import card_status
+from src.life_os.delete import stoppable_sessions
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
@@ -68,6 +69,9 @@ def mark_live(
 ) -> None:
     """Set ``live`` on every row, from one already-made session-host read.
 
+    A ``running`` row also gets ``live_sessions``, the ids Stop may end
+    (:func:`src.life_os.delete.stoppable_sessions`).
+
     ``sessions`` is ``None`` when the host could not be asked: every row is then
     ``unknown``. The card statuses are read only when some row has a session
     attached. Blocking file IO: callers run it on a named pool.
@@ -86,5 +90,14 @@ def mark_live(
                         if card.get("session_id")}
         except (OSError, ValueError) as exc:
             logger.warning("⚠️ Life OS list: the live sessions' status is not readable (%s)", exc)
+    stoppable: Dict[str, List[str]] = {}
+    if any(owners):
+        try:
+            stoppable = stoppable_sessions(cfg, sessions, groups)
+        except (OSError, ValueError) as exc:
+            logger.warning("⚠️ Life OS list: no session can be offered to stop (%s)", exc)
     for row, attached in zip(rows, owners):
-        row["live"] = state_of([statuses.get(str(s.get("session_id"))) for s in attached]).value
+        live = state_of([statuses.get(str(s.get("session_id"))) for s in attached])
+        row["live"] = live.value
+        if live is LiveState.RUNNING:
+            row["live_sessions"] = stoppable.get(str(row["sid"]).lower(), [])

@@ -462,8 +462,12 @@ export async function refreshLiveMarks() {
   }
   if (mine !== convoSeq) return;
   // Only the marks are taken: a pin or a rename made meanwhile stands.
-  const live = new Map((rows || []).map(function (r) { return [convoId(r), r.live]; }));
-  convoSourceRows.forEach(function (r) { r.live = live.get(convoId(r)) || 'unknown'; });
+  const read = new Map((rows || []).map(function (r) { return [convoId(r), r]; }));
+  convoSourceRows.forEach(function (r) {
+    const now = read.get(convoId(r)) || {};
+    r.live = now.live || 'unknown';
+    r.live_sessions = now.live_sessions;
+  });
   rerenderConvos();
 }
 

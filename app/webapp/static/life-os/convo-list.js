@@ -1,7 +1,7 @@
 /* The conversation rows: a title over one meta line, a status mark and a
  * kebab, the pinned ones grouped above the rest, and the last-opened one
- * filled. On a touch screen a row swipes right to Resume and left to Pin; both
- * are also the kebab's first two items.
+ * filled. On a touch screen a row swipes right to Resume (Stop while it runs) and
+ * left to Pin; both are also the kebab's first two items.
  */
 
 import { els } from '../state.js';
@@ -10,7 +10,8 @@ import { actionRow } from '../widgets/action-rows.js';
 import { tieredItems } from './convo-match-tier.js';
 import { attachRowMenu, endRowMenus } from './convo-menu.js';
 import {
-  canResume, openConvoSheet, resumeBlocked, resumeConversation, toggleConvoPin,
+  canResume, openConvoSheet, resumeBlocked, resumeConversation, stopConversation, stopTargets,
+  toggleConvoPin,
 } from './convo-sheet.js';
 import { convoId, convoName, convoSummary, convoWhen } from './convo-text.js';
 
@@ -64,6 +65,21 @@ export function selectConvo(r) {
   els.lifeOsConvoList.querySelectorAll('.lifeos-convo-row').forEach(paintSelected);
 }
 
+// Swipe right: Stop for a running conversation, else Resume.
+function leadingSwipe(r) {
+  if (stopTargets(r).length) {
+    return {
+      label: 'Stop', glyph: 'octagon-x', tone: 'danger',
+      onCommit: function () { stopConversation(r); },
+    };
+  }
+  return {
+    label: 'Resume', glyph: 'rotate-ccw', tone: 'accent',
+    disabled: !canResume(r), reason: resumeBlocked(r),
+    onCommit: function () { resumeConversation(r, 'resume'); },
+  };
+}
+
 function convoRow(r, chips, opts) {
   const name = convoName(r);
   const open = function () { openConvoSheet(r); };
@@ -88,11 +104,7 @@ function convoRow(r, chips, opts) {
     kebabClass: 'lifeos-menu-anchor',
     kebabLabel: 'Conversation actions',
     swipe: {
-      leading: {
-        label: 'Resume', glyph: 'rotate-ccw', tone: 'accent',
-        disabled: !canResume(r), reason: resumeBlocked(r),
-        onCommit: function () { resumeConversation(r, 'resume'); },
-      },
+      leading: leadingSwipe(r),
       trailing: {
         label: r.pinned ? 'Unpin' : 'Pin', glyph: 'pin', tone: 'neutral',
         onCommit: function () { toggleConvoPin(r); },
