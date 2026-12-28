@@ -66,14 +66,17 @@ def test_refuses_a_route_that_changes_a_session(webapp):
     assert seen == []
 
 
-def _closed_port() -> int:
-    with socket.socket() as s:
-        s.bind(("127.0.0.1", 0))
-        return s.getsockname()[1]
+@pytest.fixture
+def refused_port():
+    """A port that refuses every connection for the whole test: bound so no
+    other process can take it, never listening."""
+    with socket.socket() as held:
+        held.bind(("127.0.0.1", 0))
+        yield held.getsockname()[1]
 
 
-def test_an_unreachable_webapp_is_its_own_error():
-    client = LauncherClient(0, base_url=f"http://127.0.0.1:{_closed_port()}")
+def test_an_unreachable_webapp_is_its_own_error(refused_port):
+    client = LauncherClient(0, base_url=f"http://127.0.0.1:{refused_port}")
     with pytest.raises(LauncherUnreachable):
         client.get("/api/board")
     with pytest.raises(VoiceToolError) as raised:
