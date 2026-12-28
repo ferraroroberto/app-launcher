@@ -2027,7 +2027,10 @@ gate       = ["{python}", "-m", "pytest", "-q", "-n", "4", "tests", "--ignore=te
 # Procedure: docs/ratchets/testing/test-value-ratchet.md.
 [test_value_ratchet]
 enabled     = true
-unit_runner = ["-m", "pytest", "-q", "-p", "scripts.unit_ledger_pytest"]
+# The spawn probe is left out of the coverage evidence: the lines it runs while handing a unit's
+# lines over reach no weekly map, so every new module would count them as lines only it covers.
+unit_roots  = ["tests", "scripts/spawn_probe"]
+unit_runner = ["-m", "pytest", "-q", "-p", "scripts.unit_ledger_pytest", "--ignore=tests/e2e"]
 
 [test_value_burst]
 enabled = true
