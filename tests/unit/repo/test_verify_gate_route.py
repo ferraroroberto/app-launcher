@@ -238,8 +238,9 @@ def test_gate_runs_the_helper_verdict() -> None:
     assert "@($workerPlan.Args)" in gate
     assert "@($workerPlan.SerialArgs)" in gate
     assert "Get-UnitWorkerArgs -Setting $env:UNIT_WORKERS" in gate
-    assert "--ignore=tests/e2e @($unitPlan.Args)" in gate
-    assert "--ignore=tests/e2e @($unitPlan.SerialArgs)" in gate
+    assert '"--ignore=tests/e2e")' in gate
+    assert "$unitBase + @($unitPlan.Args)" in gate
+    assert "$unitBase + @($unitPlan.SerialArgs)" in gate
 
 
 def test_the_tree_kill_launch_test_runs_alone_after_the_unit_workers() -> None:

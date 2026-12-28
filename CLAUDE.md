@@ -35,6 +35,7 @@ Phone-first launcher hub for the rest of the home stack. Five tabs: **Coding**, 
   - `[personal_data_ratchet]`: `docs/ratchets/safety/personal-data-ratchet.md`.
   - `[glossary_ratchet]`: `docs/ratchets/writing/glossary-ratchet.md`.
   - `[start_here_ratchet]`: `docs/ratchets/writing/start-here-ratchet.md`.
+  - `[test_value_ratchet]`: `docs/ratchets/testing/test-value-ratchet.md`. Runs after the unit tests; a new test module also adds its `.ratchets/test-value.json` entry (`--update-baseline --allow-additions`).
 - **Test-to-code ratchet (#1753).** The gate fails when code lines under `tests/` over `src/` + `app/` rise above `.fleet.toml` `[test_weight] ratio_ceiling`; exit 3 (count not established) is a failure. After a trim, `python -m scripts.suite_weight_ratchet --update` lowers it; `--raise-ceiling` is the only way up, and its PR says why. Detail: `docs/interaction/verification.md`.
 - **Docs links resolve (#1752).** `tests/unit/repo/test_docs_links.py` fails the build on a relative link or `#anchor` in `README.md`, `CLAUDE.md` or `docs/*.md` that does not resolve; fix a moved section's inbound links in the same PR.
 - **Verification — the pre-ship gate is `C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1`** (boots its own disposable webapp + session-host, no tray needed); run it before declaring any webapp/launcher/session-host change done. Detail: [`docs/interaction/verification.md`](docs/interaction/verification.md).

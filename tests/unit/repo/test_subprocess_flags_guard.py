@@ -33,6 +33,10 @@ _SPAWN_ATTRS = {"run", "Popen", "call", "check_output", "check_call"}
 #: interactive terminal)". Keyed by ``path::function`` rather than line so it
 #: survives edits above it; adding an entry is a deliberate, reviewable act.
 _VISIBLE_CONSOLE_EXEMPT: Dict[str, str] = {
+    "scripts/run_unit_passes.py::run_passes": (
+        "The gate's unit passes stream into the gate's own console or redirected file, which a "
+        "windowless child would not share. Nothing in the tray reaches it."
+    ),
     "scripts/tools/webkit_budget_check.py::run": (
         "The scaffold's WebKit budget stage, vendored byte-for-byte; the gate runs it and "
         "its pytest child streams into the gate's own console, which a windowless child "
@@ -49,6 +53,14 @@ _VISIBLE_CONSOLE_EXEMPT: Dict[str, str] = {
 #: under this name; ``test_vendored_verbatim_spawns_still_suppress_the_console``
 #: holds each to that, so the exemption can't hide a real regression.
 _VENDORED_VERBATIM_EXEMPT = {
+    "scripts/unit_ledger.py": (
+        "The scaffold's unit run ledger, vendored byte-for-byte and declared in "
+        ".fleet.toml [vendored]; it spawns git and the gate command with a locally derived _NO_WINDOW."
+    ),
+    "scripts/weekly_burst.py": (
+        "The scaffold's weekly burst, vendored byte-for-byte and declared in "
+        ".fleet.toml [vendored]; it spawns git and its legs with a locally derived _NO_WINDOW."
+    ),
     "scripts/classify_e2e.py": (
         "The scaffold's e2e classifier (#955), hash-verified by fleet-config's "
         "e2e_route.py bootstrap; it spawns git with creationflags=_NO_WINDOW."

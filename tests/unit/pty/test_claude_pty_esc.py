@@ -33,6 +33,7 @@ from tests.unit.pty.test_claude_pty_submit import (
     _COMPOSER_MARKERS,
     _RULE_MIN_DASHES,
     _live_rows,
+    _settle_composer,
     _wait_for_any,
 )
 
@@ -106,7 +107,7 @@ async def test_bare_escape_reaches_claude_through_the_pty() -> None:
         assert await _wait_for_any(session, _COMPOSER_MARKERS, 30.0), (
             "Claude Code composer never became ready within 30 s"
         )
-        await asyncio.sleep(1.0)
+        await _settle_composer(session)
 
         for ch in _PARTIAL_COMMAND:
             session.write(ch)
