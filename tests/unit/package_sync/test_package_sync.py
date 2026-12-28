@@ -10,6 +10,8 @@ import pytest
 
 from src.package_sync import listing as listing_mod
 from src.package_sync.pins import SourceError
+from tests._git_helper import git
+from tests._package_sync_repos import PIN, isolate_git, make_repo
 
 PIN = "fleet-ratchets @ https://example.invalid/ratchets-v{v}/fleet_ratchets-{v}-py3-none-any.whl"
 
@@ -68,6 +70,22 @@ def test_rows_state_each_pin_and_its_bump_pr(tmp_path, monkeypatch):
     assert body["packages"] == [
         {"name": "fleet-helpers", "latest": None, "error": None, "repos": 0},  # known, pinned by nothing here
         {"name": "fleet-ratchets", "latest": "1.1.0", "error": None, "repos": 3}]
+
+
+def test_a_checkout_behind_origin_is_listed_at_origins_pin(tmp_path, monkeypatch):
+    """Origin already on the latest release is ``stale``, never ``behind``; short of it, behind from its pin."""
+    isolate_git(tmp_path, monkeypatch)
+    repo = make_repo(tmp_path, tmp_path / "unused-source")
+    other = tmp_path / "other-clone"
+    git(tmp_path, "clone", "-q", str(tmp_path / "origins" / "sample-app.git"), str(other))
+    monkeypatch.setattr(listing_mod, "released_versions", lambda *a: ["1.0.0", "1.0.1", "1.1.0"])
+    for there, state in (("1.0.1", "behind"), ("1.1.0", "stale")):
+        (other / "requirements.txt").write_text(PIN.format(v=there) + "\n", encoding="utf-8")
+        git(other, "commit", "-q", "-am", there)
+        git(other, "push", "-q", "origin", "main")
+        git(repo, "fetch", "-q", "origin")
+        row = _listing(tmp_path / "projects", _github())["repos"][0]
+        assert (row["pinned"], row["local_pinned"], row["state"]) == (there, "1.0.0", state)
 
 
 def test_a_bump_pr_at_or_below_the_pin_is_superseded_and_not_shown(tmp_path, monkeypatch):
