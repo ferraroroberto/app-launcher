@@ -20,9 +20,18 @@ from src import chief_session_end, instance_role
 from src.chief.events import cap_raised
 
 
-def _cfg(inbox: Path, cap: int = 2, scope: str = "chief") -> SimpleNamespace:
+def _cfg(
+    inbox: Path, cap: int = 2, scope: str = "chief", **limits: int
+) -> SimpleNamespace:
+    admission = {
+        "admission_heavy_max": 4,
+        "admission_cpu_max_pct": 75,
+        "admission_free_mem_min_gb": 4,
+        **limits,
+    }
     return SimpleNamespace(
-        chief_worker_cap=cap, chief_worker_cap_scope=scope, chief_inbox_dir=str(inbox)
+        chief_worker_cap=cap, chief_worker_cap_scope=scope,
+        chief_inbox_dir=str(inbox), **admission,
     )
 
 
@@ -44,12 +53,12 @@ class TestPublish:
         self, tmp_path, canonical
     ):
         inbox = tmp_path / "chief-inbox"
-        path = cap_raised.publish_cap_raised(_cfg(inbox, 2), _cfg(inbox, 3))
+        (path,) = cap_raised.publish_cap_raised(_cfg(inbox, 2), _cfg(inbox, 3))
 
         (event,) = _events(inbox)
         stamp = event.pop("ts")
         assert datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-        assert path is not None and path.name == f"{path.name.split('-')[0]}-{event['id']}.json"
+        assert path.name == f"{path.name.split('-')[0]}-{event['id']}.json"
         assert len(event["id"]) == 32
         assert {k: v for k, v in event.items() if k != "id"} == {
             "v": 2, "kind": "cap-raised", "event": "CapRaised", "old": 2, "new": 3,
@@ -74,7 +83,48 @@ class TestPublish:
         inbox = tmp_path / "chief-inbox"
         assert cap_raised.publish_cap_raised(
             _cfg(inbox, 0, "all"), _cfg(inbox, 0, "chief")
-        ) is None
+        ) == []
+        assert _events(inbox) == []
+
+    @pytest.mark.parametrize("limit,old,new", [
+        ("admission_heavy_max", 4, 6),
+        ("admission_cpu_max_pct", 75, 90),
+        ("admission_free_mem_min_gb", 4, 2),
+    ])
+    def test_a_loosened_admission_limit_writes_one_event_naming_it(
+        self, tmp_path, canonical, limit, old, new
+    ):
+        inbox = tmp_path / "chief-inbox"
+        cap_raised.publish_cap_raised(
+            _cfg(inbox, **{limit: old}), _cfg(inbox, **{limit: new})
+        )
+        (event,) = _events(inbox)
+        assert (event["kind"], event["limit"], event["old"], event["new"]) == (
+            "cap-raised", limit, old, new,
+        )
+
+    @pytest.mark.parametrize("limit,old,new", [
+        ("admission_heavy_max", 4, 3),
+        ("admission_cpu_max_pct", 75, 60),
+        ("admission_free_mem_min_gb", 4, 8),
+        ("admission_heavy_max", 4, 4),
+    ])
+    def test_a_tightened_or_unchanged_admission_limit_writes_nothing(
+        self, tmp_path, canonical, limit, old, new
+    ):
+        inbox = tmp_path / "chief-inbox"
+        cap_raised.publish_cap_raised(
+            _cfg(inbox, **{limit: old}), _cfg(inbox, **{limit: new})
+        )
+        assert _events(inbox) == []
+
+    def test_an_admission_limit_at_worker_cap_zero_writes_nothing(
+        self, tmp_path, canonical
+    ):
+        inbox = tmp_path / "chief-inbox"
+        cap_raised.publish_cap_raised(
+            _cfg(inbox, 0), _cfg(inbox, 0, admission_heavy_max=6)
+        )
         assert _events(inbox) == []
 
     @pytest.mark.parametrize("old,new", [(3, 2), (3, 3), (3, 0)])
@@ -82,7 +132,7 @@ class TestPublish:
         self, tmp_path, canonical, old, new
     ):
         inbox = tmp_path / "chief-inbox"
-        assert cap_raised.publish_cap_raised(_cfg(inbox, old), _cfg(inbox, new)) is None
+        assert cap_raised.publish_cap_raised(_cfg(inbox, old), _cfg(inbox, new)) == []
         assert _events(inbox) == []
 
     def test_a_scope_switch_all_to_chief_writes_old_equal_new(self, tmp_path, canonical):
@@ -102,14 +152,14 @@ class TestPublish:
 
         monkeypatch.setattr(cap_raised, "publish_event", boom)
         inbox = tmp_path / "chief-inbox"
-        assert cap_raised.publish_cap_raised(_cfg(inbox, 2), _cfg(inbox, 4)) is None
+        assert cap_raised.publish_cap_raised(_cfg(inbox, 2), _cfg(inbox, 4)) == []
 
     def test_a_non_canonical_instance_never_writes(self, tmp_path, monkeypatch):
         monkeypatch.setattr(
             instance_role, "canonical_instance", lambda *a, **k: (False, "linked-worktree")
         )
         inbox = tmp_path / "chief-inbox"
-        assert cap_raised.publish_cap_raised(_cfg(inbox, 2), _cfg(inbox, 4)) is None
+        assert cap_raised.publish_cap_raised(_cfg(inbox, 2), _cfg(inbox, 4)) == []
         assert _events(inbox) == []
 
 
