@@ -41,6 +41,10 @@ depends_on = ["local-llm-hub", "voice-transcriber", "photo-ocr", "task-os", "lif
 # (fleet-config#847).
 [worktree]
 extra_junctions = ["webapp/certificates"]
+# Browser-run output every e2e run rewrites: one autoboot log per worker, the pid
+# ledger and the failed-node list. A finished worktree holding only these can be
+# removed; name files here, never a blanket `*.log`, since a log can be real output.
+disposable = ["webapp/e2e-autoboot-*", "webapp/e2e-failures.jsonl"]
 
 [vendored]
 security_ratchet_doc = { src = "docs/ratchets/safety/security-ratchet.md", sha = "895aa122f45cb7655427b0e9890beee7d8db6140", dest = "docs/ratchets/safety/security-ratchet.md" }
