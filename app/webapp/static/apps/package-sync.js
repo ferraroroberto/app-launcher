@@ -171,8 +171,8 @@ function rowItem(row, note) {
     title: row.name,
     userTitle: true,
     // A no-break space before each dot, so a wrapped line never starts with one.
-    meta: [said, state ? '' : stateWords(row), row.pinned,
-      row.local_pinned ? 'this checkout still pins ' + row.local_pinned : '', row.package, row.state === 'current' ? '' : prWords(row.pr),
+    meta: [said, state ? '' : stateWords(row), row.pinned, row.package,
+      row.local_pinned ? 'this checkout still pins ' + row.local_pinned : '', row.state === 'current' ? '' : prWords(row.pr),
       row.settings_error, note].filter(Boolean).join(SEP),
     chips: chips,
     inert: true,
