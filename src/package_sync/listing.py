@@ -1,6 +1,7 @@
 """The Packages card's payload: each pin against the latest release and the update bot's open PR.
 
-Every fact that could not be established is ``unknown`` with its reason: a source that does
+A repo whose base is behind ``origin`` is read at ``origin``'s pin (:mod:`src.package_sync.origin`);
+one already on the latest release there is ``stale``, not behind. Every fact that could not be established is ``unknown`` with its reason: a source that does
 not answer never leaves a row "current", and a repo's pull request is "none" only when the
 Board's GitHub cache is fresh, complete and covers that repo's owner.
 """
@@ -10,11 +11,13 @@ from __future__ import annotations
 import logging
 import re
 import time
+from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from src.package_sync import journal
+from src.package_sync.origin import listed_pin
 from src.package_sync.pins import (
     PACKAGES,
     Package,
@@ -140,10 +143,14 @@ def listing(
         line = packages.setdefault((row.package.name, row.source),
                                    {"name": row.package.name, "latest": latest, "error": error or None, "repos": 0})
         line["repos"] += 1
-        state, part = state_of(row.pinned, latest)
+        pin, local_pin = listed_pin(row)
+        row = replace(row, pinned=pin)
+        state, part = state_of(pin, latest)
+        if local_pin and state == "current":
+            state = "stale"  # nothing to move: only this checkout is behind
         repos.append({
             "id": row.id, "name": row.name, "package": row.package.name, "pinned": row.pinned,
-            "latest": latest, "state": state, "part": part,
+            "local_pinned": local_pin, "latest": latest, "state": state, "part": part,
             "settings_error": row.settings.error or None,
             "pr": bump_pr(row, github, owner, pr_limit), "source_error": error or None,
             "revert_to": journal.revert_target(entries, row.id, row.package.name, row.pinned),

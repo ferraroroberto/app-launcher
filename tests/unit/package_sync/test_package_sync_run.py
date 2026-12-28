@@ -353,16 +353,65 @@ def test_an_unread_load_is_not_a_quiet_computer():
     assert "could not be read" in waits.until_quiet(lambda: "unknown", lambda s: None)
 
 
-def test_a_refused_push_leaves_the_move_open(tmp_path, installs):
-    repo = make_repo(tmp_path, make_source(tmp_path))
+def _origin_moves_on(tmp_path: Path, pin: str = "") -> None:
+    """Another checkout pushes to ``origin``: an unrelated file, or the pin moved to ``pin``."""
     other = tmp_path / "other-clone"
     git(tmp_path, "clone", "-q", str(tmp_path / "origins" / "sample-app.git"), str(other))
-    (other / "x.txt").write_text("moved on", encoding="utf-8")
+    if pin:
+        (other / "requirements.txt").write_text("requests>=2\n" + PIN.format(v=pin) + "\n", encoding="utf-8")
+    else:
+        (other / "x.txt").write_text("moved on", encoding="utf-8")
     git(other, "add", "-A")
     git(other, "commit", "-q", "-m", "elsewhere")
     git(other, "push", "-q", "origin", "main")
+
+
+def test_a_refused_push_leaves_the_move_open(tmp_path, installs):
+    repo = make_repo(tmp_path, make_source(tmp_path))
+    hook = tmp_path / "origins" / "sample-app.git" / "hooks" / "pre-receive"
+    hook.write_text("#!/bin/sh\necho blocked >&2\nexit 1\n", encoding="utf-8", newline="\n")
+    hook.chmod(0o755)
     res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
     assert res.outcome == "open" and "refused" in res.reason and _pin_on(repo, "main") == "1.0.0"
+
+
+def test_a_base_only_behind_origin_is_fast_forwarded_and_the_move_merges(tmp_path, installs):
+    repo = make_repo(tmp_path, make_source(tmp_path))
+    _origin_moves_on(tmp_path)
+    res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
+    assert res.outcome == "merged", res.reason
+    assert (repo / "x.txt").is_file() and _pin_on(repo, "origin/main") == "1.0.1"
+    assert git(repo, "rev-parse", "main") == git(repo, "rev-parse", "origin/main")
+
+
+@pytest.mark.parametrize("there", ["1.0.1", "1.1.0"])
+def test_a_target_origin_already_has_is_current_and_cuts_no_branch(tmp_path, installs, there):
+    repo = make_repo(tmp_path, make_source(tmp_path))
+    _origin_moves_on(tmp_path, there)
+    before = git(repo, "rev-parse", "main")
+    res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
+    assert res.outcome == "current" and res.reason == f"already on {there} at origin; the local main is behind"
+    assert git(repo, "rev-parse", "main") == before and installs == []
+    assert git(repo, "branch", "--list", "package-sync/*") == "" and not res.branch
+
+
+def test_a_diverged_base_is_skipped_and_nothing_is_cut(tmp_path, installs):
+    repo = make_repo(tmp_path, make_source(tmp_path))
+    _origin_moves_on(tmp_path)
+    (repo / "mine.txt").write_text("local work", encoding="utf-8")
+    git(repo, "add", "-A")
+    git(repo, "commit", "-q", "-m", "mine")
+    res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
+    assert res.outcome == "skipped" and "behind origin" in res.reason and "fast-forwarded" in res.reason
+    assert git(repo, "branch", "--list", "package-sync/*") == "" and installs == []
+
+
+def test_an_origin_that_cannot_be_fetched_skips_the_repo_as_unknown(tmp_path, installs):
+    repo = make_repo(tmp_path, make_source(tmp_path))
+    git(repo, "remote", "set-url", "origin", str(tmp_path / "gone.git"))
+    res = move(row_of(repo), "1.0.1", VERSIONS, _ctx(tmp_path))
+    assert res.outcome == "skipped" and "could not be fetched" in res.reason and "unknown" in res.reason
+    assert installs == []
 
 
 def test_a_refused_commit_leaves_the_checkout_as_it_was(tmp_path, installs):

@@ -4,6 +4,7 @@ The steps, in order (docs/jobs/package-sync.md has the table of outcomes):
 
 1. Preflight (:mod:`src.package_sync.preflight`): anything off skips the repo.
 2. Skip a repo whose ``.fleet.toml`` table cannot be read: its gate and base branch would be guesses.
+   Fetch ``origin`` and fast-forward a base that is only behind it (:mod:`src.package_sync.origin`).
 3. Cut ``package-sync/<package>-v<version>`` off the base, move the one pin line and commit it. A
    branch of that name from an earlier run is cut again only when it holds nothing but that run's pin commit.
 4. Install the pin into the repo's own ``.venv``.
@@ -41,9 +42,9 @@ from src.git_utils import run_git_proc
 from src.installer import venv_python
 from src.launching import ps_script
 from src.package_sync import failure, journal, preflight
+from src.package_sync.origin import base_of, catch_up
 from src.package_sync.pins import bump_kind, pin_spec, repin
 from src.package_sync.repos import PinnedRepo
-from src.scanner import git_status
 from src.subprocess_flags import NO_WINDOW
 
 try:
@@ -225,7 +226,7 @@ def _origin(repo: Path) -> str:
     return proc.stdout.strip() if proc is not None and proc.returncode == 0 else ""
 
 
-def _catch_up(repo: Path, base: str, ref: str) -> str:
+def _advance(repo: Path, base: str, ref: str) -> str:
     """Move the local base to ``ref``; empty, or the reason it did not move."""
     try:
         _git(repo, ["checkout", base], "return to the base")
@@ -242,9 +243,9 @@ def _merge(row: PinnedRepo, branch: str, base: str) -> Tuple[str, str]:
             _git(row.path, ["push", "origin", f"{branch}:{base}"], "push to the base", network=True)
         except _StepError as exc:
             return OPEN, f"passed, but its origin refused the merge: {exc}; branch {branch} is kept"
-        lag = _catch_up(row.path, base, branch)
+        lag = _advance(row.path, base, branch)
         return MERGED, "merged and pushed to its origin" + (f"; the local {base} was not moved ({lag})" if lag else "")
-    lag = _catch_up(row.path, base, branch)
+    lag = _advance(row.path, base, branch)
     if lag:
         return OPEN, f"passed, but the local merge was refused ({lag}); branch {branch} is kept"
     return MERGED, "merged locally (the repo has no origin)"
@@ -404,12 +405,21 @@ def move(row: PinnedRepo, target: str, versions: Sequence[str], ctx: Context) ->
     if verdict.skip:
         res.outcome, res.reason = SKIPPED, verdict.skip
         return res
+    base = base_of(row)
+    caught = catch_up(row, base, target)
+    if caught.current or caught.refused:
+        res.outcome, res.reason = (CURRENT, caught.current) if caught.current else (SKIPPED, caught.refused)
+        return res
+    row = caught.row  # read again: a fast-forwarded base may pin, and configure, differently
+    res.pinned, res.kind = row.pinned, bump_kind(row.pinned, target)
+    if row.settings.error:
+        res.outcome, res.reason = SKIPPED, row.settings.error
+        return res
     argv, gate_env, gate_name = gate_argv(row)
     if not argv:
         res.outcome = SKIPPED
         res.reason = f"no test covers it: set a gate in its [{row.package.table}] settings"
         return res
-    base = row.settings.base or git_status(row.path).default_branch or "main"
     branch = f"{BRANCH_PREFIX}{row.package.name}-v{target}"
     res.branch = branch
     exists = run_git_proc(row.path, ["rev-parse", "--verify", "--quiet", f"refs/heads/{branch}"])

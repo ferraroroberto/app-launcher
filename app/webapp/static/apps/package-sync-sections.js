@@ -28,6 +28,9 @@ export function movable(row) {
 export function idleWhy(row) {
   if (row.settings_error) return { outcome: 'skipped', why: 'will be skipped: ' + row.settings_error };
   if (row.state === 'current') return { outcome: 'current', why: 'already on ' + row.pinned };
+  if (row.state === 'stale') {
+    return { outcome: 'current', why: 'already on ' + row.pinned + ' at origin; this checkout is behind' };
+  }
   if (row.state === 'unknown') {
     return { outcome: 'unknown', why: 'version unknown: ' + (row.source_error || 'it is newer than every release') };
   }
@@ -38,7 +41,7 @@ export function idleWhy(row) {
 // has already written the new pin into the checkout.
 function isMove(item, row) {
   if (item.to || !row) return true;
-  return !row.settings_error && row.state !== 'unknown' && !!row.latest && item.from !== row.latest;
+  return !row.settings_error && row.state !== 'unknown' && row.state !== 'stale' && !!row.latest && item.from !== row.latest;
 }
 
 // Before a run: what pressing Update would move, and what it would not.
