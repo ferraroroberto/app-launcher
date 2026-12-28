@@ -9,6 +9,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e._geometry import assert_min_target, assert_no_overlap
+from tests.e2e._layout_lint import lint_layout
 from tests.e2e.fixtures.ui import life_launch_switch, open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.life_os._support import (
@@ -317,6 +318,9 @@ def _browse_mode_plus_keeps_its_geometry_in_both_themes(page: Page, start) -> No
                 " b = g.querySelector('#lifeOsConvoStartNew').getBoundingClientRect();"
                 " return b.left >= r.left && b.right <= r.right; }")
             assert fit, (theme, width, "the + spills out of the Conversations group")
+            spilling = [f.line() for f in lint_layout(page)
+                        if f.kind == "overflow" and "lifeos-group-bar" in f.element]
+            assert not spilling, (theme, width, spilling)
 
 
 @pytest.mark.iphone
