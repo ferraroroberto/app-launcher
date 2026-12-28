@@ -33,6 +33,10 @@ _SPAWN_ATTRS = {"run", "Popen", "call", "check_output", "check_call"}
 #: interactive terminal)". Keyed by ``path::function`` rather than line so it
 #: survives edits above it; adding an entry is a deliberate, reviewable act.
 _VISIBLE_CONSOLE_EXEMPT: Dict[str, str] = {
+    "scripts/run_unit_passes.py::run_passes": (
+        "The gate's unit passes stream into the gate's own console or redirected file, which a "
+        "windowless child would not share. Nothing in the tray reaches it."
+    ),
     "scripts/tools/webkit_budget_check.py::run": (
         "The scaffold's WebKit budget stage, vendored byte-for-byte; the gate runs it and "
         "its pytest child streams into the gate's own console, which a windowless child "
