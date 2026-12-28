@@ -108,11 +108,11 @@ def test_header_exceptions_and_a_stopped_chief_row_fit_at_390px(
     sessions[:] = [_WORKING]
     authed_page.reload(wait_until="domcontentloaded")
     row = authed_page.locator("#sessionsList .chief-stopped-row")
-    expect(row.locator(".srow-title")).to_have_text("Chief")
+    expect(row.locator(".action-row-title")).to_have_text("Chief")
     expect(row.locator(".srow-meta-text")).to_have_text("stopped")
     cut = stable_eval(row, """el => {
       if (!el.isConnected) return null;
-      const parts = [el.querySelector('.srow-title'), el.querySelector('.srow-meta-text')];
+      const parts = [el.querySelector('.action-row-title'), el.querySelector('.srow-meta-text')];
       if (parts.some(p => !p || !p.clientWidth)) return null;
       return parts.filter(p => p.scrollWidth > p.clientWidth).map(p => p.textContent);
     }""")

@@ -97,7 +97,7 @@ def test_docked_view_does_not_keep_an_ended_sessions_card(
     # It ends: first still listed but down (the host keeps it a moment), then gone.
     knobs["sessions"] = [_row_data(_KEEP, "Keeps running"), _row_data(_END, "Ends soon", alive=False)]
     _fake_clock.advance(page, 5_000)
-    expect(_row(page, _END).locator('.avatar-badge[data-badge="down"]')).to_be_attached()
+    expect(_row(page, _END).locator(".chip.session-down")).to_be_attached()
     knobs["sessions"] = [_row_data(_KEEP, "Keeps running")]
     _fake_clock.advance(page, 5_000)
     flush_requests(page)

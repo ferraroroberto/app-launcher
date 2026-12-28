@@ -213,9 +213,9 @@ def test_row_carries_a_centred_kebab_and_no_chevron(
     assert abs(row_mid - keb_mid) <= 1, (
         f"kebab centre {keb_mid} is not the row centre {row_mid}"
     )
-    # Pinned to the row's right edge, in the rail the gear occupied.
+    # At the row's right edge, on the 4px inset every action-row has.
     right_gap = (row_box["x"] + row_box["width"]) - (keb_box["x"] + keb_box["width"])
-    assert 0 <= right_gap <= 1, f"kebab is not flush right (gap {right_gap})"
+    assert 3 <= right_gap <= 5, f"kebab is not on the row's right inset (gap {right_gap})"
     # The row's own tap target stays a full-size row.
     assert open_box["height"] >= 44, open_box["height"]
 
@@ -265,8 +265,9 @@ def test_row_tap_opens_the_session_and_kebab_tap_does_not(
     # Stop keeps the hook that tints it danger-red on press.
     expect(menu.locator("[data-item=action-stop-close]")).to_have_count(1)
 
-    # Close the menu (tap the anchor again), then tap the row itself.
-    row.locator(".session-kebab").click()
+    # Close the menu, then tap the row itself. Escape, not the anchor: a menu
+    # this long may be clamped over its own kebab.
+    authed_page.keyboard.press("Escape")
     expect(authed_page.locator(".session-menu")).to_be_hidden()
     row.locator(".session-open").click()
     authed_page.wait_for_selector(

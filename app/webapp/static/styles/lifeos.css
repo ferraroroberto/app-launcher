@@ -386,6 +386,13 @@
   border-radius: 50%;
   background: var(--accent);
 }
+.lifeos-live[data-live="stopping"]::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--danger);
+}
 .lifeos-live[data-live="unknown"] { color: var(--muted); }
 @media (prefers-reduced-motion: reduce) {
   .lifeos-live[data-live="running"]::before { animation: none; }
@@ -416,6 +423,19 @@
   line-clamp: 4;
   overflow: hidden;
   line-height: 1.1;
+}
+/* Whole-row hover, pointer devices only: task-os's row hover (--card-2), on
+   the conversation rows and the Code tab's session rows. The last-opened and
+   docked rows keep their own fill. */
+@media (hover: hover) and (pointer: fine) {
+  .lifeos-convo-row:not(.is-selected):hover .swipe-surface,
+  .session-item:not([aria-current="true"]):hover .swipe-surface,
+  .chief-stopped-row:hover,
+  .sessions-card .channel-row:hover { background: var(--card-2); }
+  /* Dark only: muted text falls under 4.5:1 on --card-2, so it steps toward
+     the full text colour there. */
+  /* tint-mix-exempt: a text colour, not a tinted fill */
+  :root[data-theme="dark"] :is(.lifeos-convo-row:not(.is-selected), .session-item:not([aria-current="true"]), .chief-stopped-row, .channel-row):hover :is(.action-row-meta, .srow-meta) { color: color-mix(in srgb, var(--fg) 12%, var(--muted)); }
 }
 /* "Pinned" and the sort's name over the two halves of the list. */
 .lifeos-convo-subhead {

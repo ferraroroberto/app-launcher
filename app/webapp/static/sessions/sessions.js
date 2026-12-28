@@ -1,8 +1,9 @@
 /* Running Claude Code sessions panel: list, stop, refresh.
  *
- * A row is one tap into the session overlay, plus a kebab (⋮) pinned right
- * and centred against the full row height, which opens the row's floating
- * action menu (Terminal · Chat · Rename · Restart · Stop).
+ * A row is the Life tab's conversation row (actionRow): one tap into the
+ * session overlay, a title over one meta line, a status mark, then a kebab (⋮)
+ * opening the row's floating action menu (Terminal · Chat · Rename · Restart ·
+ * Stop). On a touch screen it swipes right to Stop and left to Copy link.
  *
  * The kebab replaces the gear, not the action set: the gear becomes a
  * kebab (⋮) in the same 52px slot, carrying the same menu — contents,
@@ -41,7 +42,10 @@ import { projectFolder, sessionTitle } from '../shared/session-title.js';
 import { SubmitState, submitState } from '../chat/submit-state.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
-import { attentionChip, chip, sessionRowBody, sessionStatusParts } from '../widgets/glance.js';
+import { attentionChip, chip, sessionMarkState, sessionRowMeta, sessionStatusParts } from '../widgets/glance.js';
+import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
+import { statusMark } from '../widgets/status-mark.js';
+import { swipeInProgress } from '../widgets/swipe-row.js';
 import { renderUsage } from '../widgets/usage-meter.js';
 import { confirmAndRestart } from '../shared/session-restart.js';
 import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
@@ -73,15 +77,14 @@ export { projectFolder, sessionTitle };
 // no room for four separate icons on the phone without crowding the title,
 // so they live behind one anchor. The menu machinery (open/close, outside
 // tap, Escape, surviving the 4s poll re-render) is the vendored row-menu
-// It floats left of the row's button column, top-aligned and
-// overlapping it by 4px, so a long menu grows down over the rows below.
+// It opens under the kebab, where every action-row's menu does.
 const sessionMenu = createRowMenu({
   className: 'session-menu',
-  placement: {
-    against: function (kebab) { return kebab.parentElement; },
-    side: 'left', align: 'start', offset: -4,
-  },
+  placement: ACTION_ROW_MENU,
 });
+
+// Sessions whose Stop was sent and whose row has not left yet: the red mark.
+const stopping = new Set();
 
 // A chief verb on the Code tab: the Board view's chief lifecycle, loaded on
 // the first tap. The button is held while it loads, so a second tap cannot
@@ -138,27 +141,11 @@ function chiefMenuItems(kebab, alive) {
 }
 
 // The chief's row while no chief runs (replacing a separate
-// "chief: not running" line): the crown avatar, and Start as the one plain
-// icon-button verb on the row itself, through the same ensure endpoint as
+// "chief: not running" line): Start as the one plain icon-button verb where
+// a session row has its status mark, through the same ensure endpoint as
 // the Board's chat mode. Resume sits in the kebab: no glyph a reader knows
 // names it.
 function stoppedChiefRow() {
-  const li = document.createElement('li');
-  li.className = 'app-item chief-stopped-row session-item-chief';
-
-  const main = document.createElement('div');
-  main.className = 'app-main';
-  const body = document.createElement('div');
-  body.className = 'chief-stopped-body';
-  sessionRowBody({
-    agentId: 'claude', agentLabel: 'Claude Code', badge: 'crown',
-    title: 'Chief', meta: 'stopped', titleClass: 'name',
-  }).forEach(function (node) { body.appendChild(node); });
-  main.appendChild(body);
-  li.appendChild(main);
-
-  const actions = document.createElement('div');
-  actions.className = 'row-actions session-actions';
   const start = document.createElement('button');
   start.dataset.track = 'sessions.chief-verb';
   start.type = 'button';
@@ -173,18 +160,20 @@ function stoppedChiefRow() {
       restart: false, onDone: fetchSessions.fresh,
     });
   });
-  actions.appendChild(start);
-  const kebab = document.createElement('button');
-  kebab.dataset.track = 'sessions.chief-menu';
-  kebab.type = 'button';
-  kebab.className = 'icon-button session-kebab';
-  kebab.innerHTML = icon('ellipsis-vertical');
-  kebab.title = 'Chief actions';
-  kebab.setAttribute('aria-label', 'Chief actions');
-  actions.appendChild(kebab);
-  sessionMenu.attach('chief:stopped', kebab, chiefMenuItems(kebab, false)).dataset.surface = 'code.chief-menu';
-  li.appendChild(actions);
-  return li;
+  const row = actionRow({
+    className: 'chief-stopped-row session-item-chief',
+    title: 'Chief',
+    metaNode: sessionRowMeta({ meta: 'stopped' }),
+    inert: true,
+    trailing: start,
+    kebabClass: 'session-kebab',
+    kebabLabel: 'Chief actions',
+  });
+  row.title.classList.add('name');
+  row.kebab.dataset.track = 'sessions.chief-menu';
+  sessionMenu.attach('chief:stopped', row.kebab, chiefMenuItems(row.kebab, false))
+    .dataset.surface = 'code.chief-menu';
+  return row.li;
 }
 
 // Like every polled list here, the new rows are built off the page and
@@ -209,112 +198,104 @@ export function renderSessions() {
   if (!chief) rows.appendChild(stoppedChiefRow());
 
   ordered.forEach(function (s) { rows.appendChild(sessionRow(s)); });
+  // A row under a finger, or resting open, stays; the next poll draws.
+  if (swipeInProgress(host)) return;
   host.replaceChildren(rows);
   // The open menu's row is gone (session ended) — drop the stale state.
   sessionMenu.endRender();
 }
 
-// One Running-sessions row: the open button, then its kebab rail.
+// One Running-sessions row. Every row opens the session overlay in the mode
+// it was last viewed in: a full-control row has a terminal, a detached row of
+// an agent with a transcript reader opens in Chat, and a detached row of one
+// with no reader opens Chat showing the reader's own reason line, so no row is
+// inert. The kebab's menu holds, in order:
+//   · Terminal — full-control rows only: the session overlay in
+//     Terminal mode (the PC mirror window instead, with that setting on
+//     for a desktop browser, as a row tap does).
+//   · Chat — every row whose agent has a transcript reader
+//     (Claude and Codex; hasTranscriptReader mirrors the
+//     endpoint's flavour map): the same overlay in Chat mode. The reader
+//     uses the agent's native history, never the PTY capture a detached
+//     row lacks.
+//   · Background tasks — Claude rows: the sheet of what the session launched
+//     with run_in_background or Monitor (running and finished).
+//   · Open in new window — full-control rows on a desktop browser only:
+//     the PC Edge window, whatever the "Open sessions in a new window"
+//     setting says.
+//   · Copy path — the full project path the row's context
+//     line now shortens to its folder name; the toast shows it on a phone.
+//   · Rename — a launcher-native override that always wins
+//     in sessionTitle()'s precedence, for both kinds. Submitting a blank
+//     title clears it, reverting to the automatic precedence.
+//   · Copy link — the session bar's own action (copySessionLink), so a
+//     link can be taken without opening the session.
+//   · Restart — Claude rows the server says can resume (`restart` is null):
+//     quit, then the same conversation in a new session in the same folder.
+//   · Hand to chief / Release from chief — whichever applies (`chief_lane`,
+//     the server's verdict); the chief's own row has neither.
+//   · Stop-and-kill, both kinds: the session-host quits
+//     gracefully then force-falls-back; the window always closes. Keeps
+//     the `action-stop-close` hook (data-item; danger text, a danger
+//     tint on press).
 function sessionRow(s) {
-  const li = document.createElement('li');
-  li.className = 'app-item session-item';
-  // The crown avatar marks the chief; the class is the hook.
+  // The chief's row is the first one; the class is the hook.
   const isChief = isChiefSession(s);
-  if (isChief) li.classList.add('session-item-chief');
+  const remote = s.kind === 'remote';
+  const title = sessionTitle(s);
+  const row = actionRow({
+    className: 'session-item' + (isChief ? ' session-item-chief' : ''),
+    title: title,
+    userTitle: true,
+    metaNode: sessionMeta(s, isChief, remote),
+    label: 'Open ' + title,
+    onMain: function () { openSession(s); },
+    trailing: sessionMark(s, isChief, remote),
+    kebabClass: 'session-kebab',
+    kebabLabel: 'Session actions',
+    swipe: {
+      leading: {
+        label: 'Stop', glyph: 'octagon-x', tone: 'danger',
+        onCommit: function () { stopSession(s); },
+      },
+      trailing: {
+        label: 'Copy link', glyph: 'link', tone: 'neutral',
+        onCommit: function () { copySessionLink(s); },
+      },
+    },
+  });
   // Stable hook so a test (or any consumer) can target a specific
   // session's row by id rather than position — e.g. the kill regression
   // must act on the session it launched, never ".first".
-  li.dataset.sessionId = s.session_id;
+  row.li.dataset.sessionId = s.session_id;
   // The session in the wide layout's docked view.
   if (state.sessionView && state.sessionView.session.session_id === s.session_id) {
-    li.setAttribute('aria-current', 'true');
+    row.li.setAttribute('aria-current', 'true');
   }
-
-  const main = document.createElement('div');
-  main.className = 'app-main';
-
-  const remote = s.kind === 'remote';
-  main.appendChild(sessionOpenButton(s, isChief, remote));
-  li.appendChild(main);
-
-  const actions = document.createElement('div');
-  actions.className = 'row-actions session-actions';
-
-  // One kebab, vertically centred against the full row height, opens the
-  // row's floating action menu — a vertical icon + label list
-  // It sits in its own rail *outside* the row button, so tapping
-  // it opens the menu and never the session, while the row's own 60px tap
-  // target still opens the session. The menu holds, in order:
-  //   · Terminal — full-control rows only: the session overlay in
-  //     Terminal mode (the PC mirror window instead, with that setting on
-  //     for a desktop browser, as a row tap does).
-  //   · Chat — every row whose agent has a transcript reader
-  //     (Claude and Codex; hasTranscriptReader mirrors the
-  //     endpoint's flavour map): the same overlay in Chat mode. The reader
-  //     uses the agent's native history, never the PTY capture a detached
-  //     row lacks.
-  //   · Background tasks — Claude rows: the sheet of what the session launched
-  //     with run_in_background or Monitor (running and finished).
-  //   · Open in new window — full-control rows on a desktop browser only:
-  //     the PC Edge window, whatever the "Open sessions in a new window"
-  //     setting says.
-  //   · Copy path — the full project path the row's context
-  //     line now shortens to its folder name; the toast shows it on a phone.
-  //   · Rename — a launcher-native override that always wins
-  //     in sessionTitle()'s precedence, for both kinds. Submitting a blank
-  //     title clears it, reverting to the automatic precedence.
-  //   · Copy link — the session bar's own action (copySessionLink), so a
-  //     link can be taken without opening the session.
-  //   · Restart — Claude rows the server says can resume (`restart` is null):
-  //     quit, then the same conversation in a new session in the same folder.
-  //   · Hand to chief / Release from chief — whichever applies (`chief_lane`,
-  //     the server's verdict); the chief's own row has neither.
-  //   · Stop-and-kill, both kinds: the session-host quits
-  //     gracefully then force-falls-back; the window always closes. Keeps
-  //     the `action-stop-close` hook (data-item; danger text, a danger
-  //     tint on press).
-  // The glyph is the kebab the Coding tile's project menu already uses;
-  // the contents are the gear's, unchanged (second attempt).
-  const kebab = document.createElement('button');
-  kebab.dataset.track = 'sessions.menu';
-  kebab.type = 'button';
-  kebab.className = 'icon-button session-kebab';
-  kebab.innerHTML = icon('ellipsis-vertical');
-  kebab.title = 'Session actions';
-  kebab.setAttribute('aria-label', 'Session actions');
-  const items = sessionMenuItems(s, kebab, isChief, remote);
-  actions.appendChild(kebab);
-  sessionMenu.attach(s.session_id, kebab, items).dataset.surface = 'code.session-menu';
-
-  li.appendChild(actions);
-
-  return li;
+  row.title.classList.add('name');
+  row.main.classList.add('session-open');
+  row.main.dataset.track = 'sessions.open';
+  row.main.dataset.kind = remote ? 'remote' : 'pty';
+  if (s.project_dir) row.main.title = s.project_dir;
+  row.kebab.dataset.track = 'sessions.menu';
+  const items = sessionMenuItems(s, row.kebab, isChief, remote);
+  sessionMenu.attach(s.session_id, row.kebab, items).dataset.surface = 'code.session-menu';
+  return row.li;
 }
 
-// The row's one tap target: it opens the session overlay.
-function sessionOpenButton(s, isChief, remote) {
-  // Every row opens the session overlay in the mode it was last viewed in
-  // a full-control row has a terminal, a detached row of an agent
-  // with a transcript reader opens in Chat. A detached row of an agent
-  // with *no* reader is tappable too — it opens Chat showing the reader's
-  // own reason line. That shape is reachable today (`ssh` is registered in
-  // SESSION_HOST_AGENTS and will never have a harness history), so no row
-  // is inert and none is stranded. Kept deliberately from the first
-  // attempt: restoring the kebab must not restore the dead row.
-  const open = document.createElement('button');
-  open.dataset.track = 'sessions.open';
-  // The vendored action-row's main button, `session-open` the hook every row
-  // test reads it through; `has-avatar` lays the avatar beside the text.
-  open.className = 'action-row-main has-avatar session-open';
-  open.type = 'button';
+// The mark before the kebab; a tap on it is a tap on the row. A sent Stop
+// outranks the status, and a detached or idle row has no mark.
+function sessionMark(s, isChief, remote) {
+  const mark = statusMark(stopping.has(s.session_id) ? 'stopping'
+    : remote ? '' : sessionMarkState(s.board_status, isChief));
+  if (mark) mark.addEventListener('click', function () { openSession(s); });
+  return mark;
+}
 
-  // The shared session row: the agent's mark in an avatar whose
-  // badge says it is alive (the chief's says crown), a one-line title, and
-  // one meta line, "folder · status · age", then "up uptime". Chips only for exceptions: a detached
-  // row says so; a full-control row is the normal case and says nothing.
-  // The agent resolves against the registry (state.agents) so a new
-  // agent's mark flows through untouched, falling back to Claude Code.
-  const known = state.agents.find(function (a) { return a.id === s.agent; });
+// The meta line, "folder · model · status · age · up uptime". Chips only for
+// exceptions: a detached row says so; a full-control row is the normal case
+// and says nothing. Which agent runs the session is not shown.
+function sessionMeta(s, isChief, remote) {
   const chips = [];
   // What the Board says it needs from you: "needs you" or
   // "stalled", from the Board's own routing on this poll. No chip when
@@ -322,6 +303,9 @@ function sessionOpenButton(s, isChief, remote) {
   // The chief is out of the Board's lanes, so its row never claims it needs you.
   const attention = isOffBoard(s) ? null : attentionChip(s);
   if (attention) chips.push(attention);
+  if (s.alive === false && !stopping.has(s.session_id)) {
+    chips.push(chip('down', 'danger', 'session-down'));
+  }
   if (isChannelSession(s)) chips.push(chip(channelSessionName(s), 'neutral', 'session-channel-tag'));
   if (remote) chips.push(chip('detached', 'neutral', 'session-detached'));
   if (s.chief_lane === true) chips.push(chip('chief', 'neutral', 'session-chief-lane'));
@@ -337,11 +321,7 @@ function sessionOpenButton(s, isChief, remote) {
   // The folder name, not the full Windows path that wrapped to four lines
   // on a phone. The full path is the row's hover hint and the
   // row menu's Copy path.
-  const body = sessionRowBody({
-    agentId: known ? known.id : 'claude',
-    agentLabel: known ? known.label : 'Claude Code',
-    badge: isChief ? 'crown' : (s.alive === false ? 'down' : 'alive'),
-    title: sessionTitle(s),
+  return sessionRowMeta({
     // The model follows the folder; `model` is the transcript's live answer
     // over the launch flag (src/session_model.py), absent when unknown.
     metaHead: projectFolder(s),
@@ -349,14 +329,7 @@ function sessionOpenButton(s, isChief, remote) {
     meta: status.status,
     metaTail: [status.age, ago ? 'up ' + ago : ''],
     chips: chips,
-    // `.name`: the hook every row test reads the title through.
-    titleClass: 'name',
   });
-  body.forEach(function (node) { open.appendChild(node); });
-  open.dataset.kind = remote ? 'remote' : 'pty';
-  if (s.project_dir) open.title = s.project_dir;
-  open.addEventListener('click', function () { openSession(s); });
-  return open;
 }
 
 // The row menu's items, in order, Stop last.
@@ -531,6 +504,8 @@ export async function stopSession(s) {
     return false;
   }
   if (isChannelSession(s) && !(await confirmDialog(channelKillConfirm(s)))) return false;
+  stopping.add(s.session_id);
+  redrawSessions();
   const verdict = await runSensitiveAction({
     key: 'stop:' + s.session_id,
     pending: 'Stopping ' + s.name + '…',
@@ -549,7 +524,15 @@ export async function stopSession(s) {
     failPrefix: 'Stop failed',
     unconfirmed: 'Stop of ' + s.name + ' not confirmed — check the session list before trying again.',
   });
-  if (verdict.outcome !== SensitiveOutcome.DONE) return false;
+  if (verdict.outcome !== SensitiveOutcome.DONE) {
+    // A dropped second tap leaves the first Stop's mark; a failed or
+    // unconfirmed one must not claim the session is closing.
+    if (verdict.outcome !== SensitiveOutcome.DROPPED) {
+      stopping.delete(s.session_id);
+      redrawSessions();
+    }
+    return false;
+  }
   // The overlay showing this session closes whichever pane is up —
   // a detached session viewed in Chat has no state.terminal to key on.
   if (state.sessionView &&
@@ -563,6 +546,10 @@ export async function stopSession(s) {
 function applySessions(body) {
   sessionsApplied = true;
   state.sessions = body.sessions || [];
+  // A stopped row has left: forget its mark.
+  stopping.forEach(function (id) {
+    if (!state.sessions.some(function (x) { return x.session_id === id; })) stopping.delete(id);
+  });
   // Unknown (null) unless the server said a number: never read as zero.
   state.chiefQuestions = typeof body.chief_questions === 'number' ? body.chief_questions : null;
   state.ownerChecks = typeof body.owner_checks === 'number' ? body.owner_checks : null;

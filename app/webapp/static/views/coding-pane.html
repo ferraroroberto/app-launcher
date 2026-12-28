@@ -83,7 +83,7 @@
       <!-- Sessions (#1434): "what is running?". The chief's row first, then
            the shared session rows (#1433), then the Telegram row. Card
            controls never sit in the <summary> (#1132). -->
-      <details data-surface="code.sessions" class="card card--collapsible sessions-card" open>
+      <details data-surface="code.sessions" class="card card--collapsible action-list sessions-card" open>
         <summary data-track="coding.fold-sessions" class="collapse-summary">
           <span class="collapse-main">
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-terminal"></use></svg>
@@ -92,7 +92,7 @@
           <span class="collapse-chevron" aria-hidden="true">›</span>
         </summary>
         <div class="collapse-body">
-        <ul id="sessionsList" class="card-list" aria-label="Running sessions"></ul>
+        <ul id="sessionsList" class="card-list action-rows" aria-label="Running sessions"></ul>
         <!-- Telegram channel sessions hidden from the list above (#1384): one
              flat row that opens the read-only list. channel-sessions.js. -->
         <button type="button" id="sessionsChannelSummary" data-track="channel-summary" class="channel-row" aria-haspopup="dialog" hidden>
