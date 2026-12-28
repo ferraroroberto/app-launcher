@@ -262,7 +262,7 @@
   color: var(--muted);
   line-height: 1.45;
 }
-.tr-ask-typed { color: var(--fg); overflow-wrap: anywhere; }
+.tr-ask-typed { color: var(--fg); overflow-wrap: anywhere; white-space: pre-wrap; }
 .tr-ask-status:empty { display: none; }
 .tr-ask-options { display: flex; flex-direction: column; margin-top: 8px; }
 .tr-ask-opt {
@@ -337,6 +337,14 @@
   color: var(--fg);
   font: inherit;
   font-size: var(--font-body);
+}
+/* The multi-line field rests at the input's 44px and grows with its text. */
+textarea.tr-ask-input {
+  height: auto;
+  min-height: 44px;
+  padding: 10px 12px;
+  line-height: 22px;
+  resize: none;
 }
 /* An Other field's dictation mic: the vendored icon-button at the 44px
    floor beside the field, which keeps the rest of the row. */

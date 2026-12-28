@@ -22,7 +22,7 @@ import { detachedSendRefused } from '../sessions/sessions.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { askOption } from './ask-option.js';
-import { dictationMics, otherRow } from '../board/answer-item.js';
+import { ANSWER_TEXT_MAX, dictationMics, otherRow } from '../board/answer-item.js';
 import { mountFieldFiles } from '../board/answer-files.js';
 import { uploadSessionFile } from '../terminal/terminal-compose.js';
 import { SENT_REFRESH_MS, scheduleLive, view } from './session-transcript.js';
@@ -48,10 +48,6 @@ import { linkify, meta } from './transcript-text.js';
 // renders, is history: no live control at all.
 
 const ASK_NOT_WAITING = 'This question is no longer waiting for an answer';
-// The longest typed answer the answer routes take (src/ask_user_question.py and
-// src/session_view/copilot_ask.py FREE_TEXT_MAX, pinned equal).
-const FREE_TEXT_MAX = 500;
-
 // Each card's mics (board/answer-item.js dictationMics) and paperclips, by
 // card: the Board answer sheet's, one of each per question. A live-refresh
 // rebuild or a closed pane drops the card, and they go with it, so no
@@ -93,9 +89,10 @@ export function chatFieldFiles(label) {
   });
 }
 
-// A dictated take can pass the field's typed limit, which stops keystrokes only.
+// The field takes any length; past the answer routes' ceiling the count line
+// says so and nothing is sent.
 function fits(text) {
-  return text.length <= FREE_TEXT_MAX;
+  return text.length <= ANSWER_TEXT_MAX;
 }
 
 // Set a field's text from the card (a pick clears it, a draft restores it),
@@ -244,7 +241,8 @@ function addRowButtons(li, qi, row, simple, canSkip) {
     });
     input.addEventListener('keydown', function (ev) {
       const t = input.value.trim();
-      if (ev.key === 'Enter' && t) {
+      // Return adds a line, as in the composer.
+      if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && t) {
         ev.preventDefault();
         if (fits(t)) submitAnswer(li, [{ text: t }]);
       }
@@ -311,7 +309,7 @@ function questionSection(li, q, qi, simple, canSkip) {
     ariaLabel: 'Type an answer to: ' + (q.question || 'the question'),
     mic: set.mics.mic,
     files: files,
-    maxLength: FREE_TEXT_MAX,
+    multiline: true,
     onInput: function (field) { onTextInput(li, qi, field.value); },
   });
   const other = row.row;

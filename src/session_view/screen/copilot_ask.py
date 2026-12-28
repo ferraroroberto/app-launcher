@@ -25,19 +25,16 @@ import re
 from dataclasses import dataclass
 from typing import Any, Dict, FrozenSet, Iterable, List, Optional, Tuple
 
+from src.ask_user_question import ANSWER_CAP, FREE_TEXT_MAX, clean_typed
+
 TOOL_NAME = "ask_user"
 
 MESSAGE_CAP = 4_000
 TITLE_CAP = 200
 DESCRIPTION_CAP = 600
 LABEL_CAP = 300
-ANSWER_CAP = 1_000
 MAX_FIELDS = 12
 MAX_OPTIONS = 20
-# A typed answer goes to the agent as keystrokes: long enough for a real
-# answer, short enough to stay one write.
-FREE_TEXT_MAX = 500
-
 SINGLE, MULTI, TEXT, NUMBER = "single", "multi", "text", "number"
 _NUMBER_RE = re.compile(r"[+-]?\d+(\.\d+)?")
 
@@ -268,10 +265,8 @@ def pending_call(objects: Iterable[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
 # --- Checking an answer ------------------------------------------------------
 
 def _typed(raw: Any, i: int, *, blank_ok: bool = False) -> str:
-    """Field ``i``'s typed text as one line of printable characters: a control
-    character would reach the form as a key."""
-    joined = " ".join(str(raw or "").split())
-    text = "".join(c for c in joined if c.isprintable()).strip()
+    """Field ``i``'s typed text, cleaned and length-checked."""
+    text = clean_typed(raw)
     if not text and not blank_ok:
         raise AnswerError(f"the typed answer for question {i} is empty")
     if len(text) > FREE_TEXT_MAX:

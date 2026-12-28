@@ -1195,6 +1195,8 @@ surfaces:
       - the agent called AskUserQuestion (Claude Code), ask_question (Antigravity) or ask_user (Copilot CLI)
     holds:
       - the question with its numbered options and a typed answer field, with a dictation mic and a paperclip on each question's field
+      - the typed answer field grows with its text; return adds a line and Ctrl/Cmd+Enter sends a lone question's answer
+      - past 20,000 characters a line under the field says how far over it is, and nothing is sent
       - a Recommended tag on the option the agent recommends
       - a Skip button on each Antigravity question
       - a Submit answers button for a multi-choice or several-question call
@@ -1236,7 +1238,7 @@ surfaces:
       - a full-control session whose terminal shows the plan picker
     holds:
       - the picker's options exactly as the terminal lists them, with the plan itself when the transcript does not show it yet
-      - a field to say what should change, with a mic and a paperclip, and a Send back button
+      - a field to say what should change, with a mic and a paperclip, and a Send back button; it grows with its text, return adds a line, Ctrl/Cmd+Enter sends, and past 20,000 characters it says so and Send back stays off
     does:
       - a Yes option approves
       - it re-reads the screen before typing and sends nothing if the option number no longer carries the label you tapped
@@ -1793,6 +1795,7 @@ surfaces:
       - a Send back button
     does:
       - Send back closes the sheet and sends the note to the lane through the plan picker's feedback option; the card shows how it goes
+      - a note past 20,000 characters is not sent, and a toast says how far over it is
 
   - id: board.answer-sheet
     area: board
