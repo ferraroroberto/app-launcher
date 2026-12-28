@@ -39,6 +39,14 @@ def test_chief_standing_by_is_the_chief_resting_property():
     assert members == card_status.CHIEF_RESTING
 
 
+def test_the_code_tabs_spinner_statuses_are_life_os_working_set():
+    from src.life_os import live_state
+
+    found = re.search(r"const IN_TURN_STATUSES = new Set\(\[(.*?)\]\)", _glance())
+    assert found, "IN_TURN_STATUSES not found in glance.js"
+    assert set(re.findall(r"'([a-z-]+)'", found.group(1))) == set(live_state._WORKING)
+
+
 def test_a_raw_idle_stamp_is_resting_for_the_chief_and_idle_for_the_doorbell():
     """A raw ``idle`` stamp passes through the derivation as the ``idle`` card
     value; both chief groupings must hold it, or the chief reads as busy."""

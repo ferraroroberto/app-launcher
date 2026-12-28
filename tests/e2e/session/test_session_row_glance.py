@@ -1,11 +1,13 @@
 """The shared session row (issue #1433, step 1/7 of #1432), on both tabs.
 
 The Code tab's session rows and the Board's session cards render one
-anatomy: an avatar holding the agent's mark with a green alive badge (a
-crown for the chief), a one-line title and a one-line meta line, chips only
-for exceptions (a Board card also names where it runs). "full control" is gone, "detached" is a neutral chip, a
-stalled Board session carries a danger "stalled" chip, and nothing draws a
-left-edge status border or dims an idle card. A session carrying the shared
+anatomy of a one-line title and a one-line meta line, chips only for
+exceptions. A Board card leads with the agent's avatar; a Code row (#3517)
+shows no agent and is the Life conversation row: a status mark before the
+kebab, swipe right to Stop and left to Copy link. "full control" is gone,
+"detached" is a neutral chip, a stalled Board session carries a danger
+"stalled" chip, and nothing draws a left-edge status border or dims an idle
+card. A session carrying the shared
 cross-tab title shows that same title on both tabs.
 
 Hermetic: the session list and the Board payload are route-mocked before
@@ -21,7 +23,7 @@ import time
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.fixtures.waits import stable_eval
+from tests.e2e.fixtures.waits import stable_eval, wait_until
 
 pytestmark = pytest.mark.smoke
 
@@ -107,12 +109,12 @@ def _mock(page: Page) -> None:
 # rebuild between reads can never mix two renders.
 _ROW_GEOMETRY = """el => {
   if (!el.isConnected) return null;
-  // Code's tap target is the row; the Board's action-row (#1502) is the
-  // <li>, whose 60px include the hairline above it.
-  const tap = el.querySelector('.session-open') || el;
+  // Both tabs' rows are action-rows (#1502, #3517): the <li>, whose 60px
+  // include the hairline above it.
+  const tap = el;
   const r = tap.getBoundingClientRect();
-  // Code's session row, or the Board's action-row (#1502): same anatomy.
-  const title = el.querySelector('.srow-title, .action-row-title');
+  // The same anatomy on both tabs.
+  const title = el.querySelector('.action-row-title');
   const meta = el.querySelector('.srow-meta, .action-row-meta');
   const line = (n) => parseFloat(getComputedStyle(n).lineHeight);
   const chips = Array.from(el.querySelectorAll('.srow-meta .chip, .action-row-meta .chip')).map(c => {
@@ -125,7 +127,7 @@ _ROW_GEOMETRY = """el => {
     height: r.height,
     titleOneLine: title.getBoundingClientRect().height <= line(title) + 1,
     metaOneLine: meta.getBoundingClientRect().height <= line(meta) + 1,
-    avatar: el.querySelector('.avatar').getBoundingClientRect().width,
+    avatar: el.querySelector('.avatar') ? el.querySelector('.avatar').getBoundingClientRect().width : 0,
     chips,
     borderLeft: parseFloat(style.borderLeftWidth),
     opacity: parseFloat(style.opacity),
@@ -133,11 +135,11 @@ _ROW_GEOMETRY = """el => {
 }"""
 
 
-def _assert_two_line_row(geom: dict, what: str) -> None:
+def _assert_two_line_row(geom: dict, what: str, avatar: int) -> None:
     assert 60 <= geom["height"] <= 64, f"{what}: row is {geom['height']}px, not two lines"
     assert geom["titleOneLine"], f"{what}: title wraps"
     assert geom["metaOneLine"], f"{what}: meta wraps"
-    assert geom["avatar"] == 36, f"{what}: avatar is {geom['avatar']}px"
+    assert geom["avatar"] == avatar, f"{what}: avatar is {geom['avatar']}px"
     assert geom["borderLeft"] == 0, f"{what}: left-edge status border is back"
     assert geom["opacity"] == 1, f"{what}: the card is dimmed"
     for c in geom["chips"]:
@@ -157,11 +159,8 @@ def test_code_rows_and_board_cards_share_the_session_row(
 
     expect(row("s-pty")).to_be_visible(timeout=10_000)
     expect(authed_page.locator("#sessionsList")).not_to_contain_text("full control")
-    # Alive badge on a worker; the chief wears the crown instead.
-    expect(row("s-pty").locator('.avatar-badge[data-badge="alive"]')).to_have_count(1)
-    expect(row("s-pty").locator('.avatar .session-agent-icon use[href="#b-claude"]')).to_have_count(1)
-    expect(row("s-chief").locator('.avatar-badge[data-badge="crown"].board-chief-crown')).to_have_count(1)
-    expect(row("s-chief").locator('.avatar-badge[data-badge="alive"]')).to_have_count(0)
+    # No avatar and no agent anywhere on a Code row (#3517).
+    expect(authed_page.locator("#sessionsList :is(.avatar, .agent-icon)")).to_have_count(0)
     # The normal case gets no chip; a detached row says so, neutrally.
     expect(row("s-pty").locator(".chip")).to_have_count(0)
     detached = row("s-remote").locator(".chip.session-detached")
@@ -172,7 +171,7 @@ def test_code_rows_and_board_cards_share_the_session_row(
     expect(row("s-pty").locator(".action-row-meta-tail")).to_have_text(
         re.compile(r"^up \d+m"))
     for sid in ("s-chief", "s-pty", "s-remote"):
-        _assert_two_line_row(stable_eval(row(sid), _ROW_GEOMETRY), sid)
+        _assert_two_line_row(stable_eval(row(sid), _ROW_GEOMETRY), sid, 0)
     # Both tabs call the same sessionTitle(), so the shared title is the one
     # name the Code row and the Board card show for that session.
     expect(row(_SHARED_SID).locator(".name")).to_have_text(_SHARED_NAME)
@@ -202,7 +201,7 @@ def test_code_rows_and_board_cards_share_the_session_row(
     expect(card("b-idle").locator('.avatar-badge[data-badge="alive"]')).to_have_count(1)
     expect(card("b-chief").locator('.avatar-badge[data-badge="crown"]')).to_have_count(1)
     for sid in ("b-chief", "b-idle", "b-stalled", "b-wait"):
-        _assert_two_line_row(stable_eval(card(sid), _ROW_GEOMETRY), sid)
+        _assert_two_line_row(stable_eval(card(sid), _ROW_GEOMETRY), sid, 36)
     expect(card(_SHARED_SID).locator(".board-card-title")).to_have_text(_SHARED_NAME)
     # The brand mark is a sprite <svg>, so its accessible name is aria-label.
     expect(card(_SHARED_SID).locator(".board-agent-icon")).to_have_attribute(
@@ -211,3 +210,89 @@ def test_code_rows_and_board_cards_share_the_session_row(
     # Tap behaviour is unchanged: the card still toggles its drawer.
     card("b-wait").locator("button.board-card").click()
     expect(card("b-wait").locator(".board-drawer")).to_be_visible()
+
+
+# Each row's status, and the mark it must draw (None: no mark).
+_MARKS = [
+    ("m-work", {"board_status": "working"}, "running"),
+    ("m-wait", {"board_status": "awaiting-input"}, "waiting"),
+    ("m-idle", {"board_status": "idle"}, None),
+    ("m-remote", {"board_status": "working", "kind": "remote"}, None),
+    ("m-unread", {"board_status": None}, "unknown"),
+]
+
+# Synthetic touch pointer events through the real handlers (swipe-row.js);
+# Playwright's touch emulation only taps.
+_SWIPE = """async (el, dx) => {
+  const surface = el.querySelector('.swipe-surface');
+  const r = surface.getBoundingClientRect();
+  const x0 = r.left + r.width / 2;
+  const y = r.top + r.height / 2;
+  const fire = (kind, x) => surface.dispatchEvent(new PointerEvent(kind, {
+    pointerId: 7, pointerType: 'touch', isPrimary: true,
+    clientX: x, clientY: y, bubbles: true, cancelable: true,
+  }));
+  fire('pointerdown', x0);
+  for (let i = 1; i <= 8; i++) {
+    await new Promise((done) => setTimeout(done, 16));
+    fire('pointermove', x0 + dx * i / 8);
+  }
+  fire('pointerup', x0 + dx);
+}"""
+
+
+@pytest.mark.iphone
+def test_code_row_marks_swipes_and_hover(authed_page: Page, base_url: str) -> None:
+    authed_page.set_viewport_size({"width": 390, "height": 844})
+    sessions = [
+        {**_SESSIONS[1], "session_id": sid, "name": sid, "prompt_title": sid,
+         "board_column": "claude_turn", **extra}
+        for sid, extra, _ in _MARKS
+    ]
+    _mock(authed_page)
+    authed_page.route(re.compile(r".*/api/claude-code/sessions$"), lambda route: route.fulfill(
+        status=200, content_type="application/json", body=_json.dumps({"sessions": sessions})))
+    stops: list = []
+    authed_page.route(re.compile(r".*/api/claude-code/sessions/[^/]+/stop$"), lambda route: (
+        stops.append(route.request.url),
+        route.fulfill(status=200, content_type="application/json", body="{}")))
+    authed_page.add_init_script(
+        "window.__copied = []; Object.defineProperty(navigator, 'clipboard', {value: "
+        "{writeText: (t) => { window.__copied.push(t); return Promise.resolve(); }}})")
+    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+
+    def row(sid: str):
+        return authed_page.locator(f'#sessionsList li[data-session-id="{sid}"]')
+
+    for sid, _, mark in _MARKS:
+        expect(row(sid)).to_be_visible(timeout=10_000)
+        if mark is None:
+            expect(row(sid).locator(".lifeos-live")).to_have_count(0)
+        else:
+            expect(row(sid).locator(f'.lifeos-live[data-live="{mark}"]')).to_have_attribute(
+                "aria-label", re.compile(r"\S"))
+    # The kebabs share one column, marked row or not, running chief or not.
+    edges = stable_eval(authed_page.locator("#sessionsList"), """el => Array.from(
+        el.querySelectorAll('.session-kebab'), k => Math.round(k.getBoundingClientRect().right))""")
+    assert len(set(edges)) == 1 and len(edges) == len(_MARKS) + 1, edges
+
+    # Swipe left copies the link and stops nothing.
+    row("m-idle").evaluate(_SWIPE, -330)
+    expect(authed_page.locator("#toast")).to_contain_text("link copied")
+    assert authed_page.evaluate("window.__copied")[0].endswith("?session=m-idle")
+    assert stops == []
+
+    # Swipe right stops; the red mark stays for as long as the row does.
+    row("m-work").evaluate(_SWIPE, 330)
+    wait_until(authed_page, lambda: len(stops) == 1, "the stop POST")
+    assert stops[0].endswith("/m-work/stop")
+    expect(row("m-work").locator('.lifeos-live[data-live="stopping"]')).to_have_attribute(
+        "aria-label", "Stopping")
+
+    # A pointer device highlights the whole row; a touch screen has no hover.
+    if authed_page.evaluate("matchMedia('(hover: hover) and (pointer: fine)').matches"):
+        surface_of = row("m-wait").locator(".swipe-surface")
+        fill = "el => getComputedStyle(el).backgroundColor"
+        resting = surface_of.evaluate(fill)
+        row("m-wait").locator(".session-kebab").hover()
+        wait_until(authed_page, lambda: surface_of.evaluate(fill) != resting, "the row hover fill")

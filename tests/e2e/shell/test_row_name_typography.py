@@ -170,7 +170,7 @@ def _assert_app_owned_markup(page: Page) -> None:
     expect(project.locator(".action-row-meta-text")).to_have_attribute("title", "on " + _BRANCH)
     expect(page.locator('#appsList .app-row[data-id="longapp"] .action-row-title')
            ).to_have_attribute("data-user-content", "")
-    expect(page.locator('#sessionsList li[data-session-id="s-snake"] .srow-title code')
+    expect(page.locator('#sessionsList li[data-session-id="s-snake"] .action-row-title code')
            ).to_have_text("demo_module")
     expect(page.locator('[data-settings-value="hub"]')).to_have_text("This PC")
 

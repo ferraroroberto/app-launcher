@@ -473,10 +473,8 @@ textarea.input-native { height: auto; }
 }
 .avatar-badge[data-badge="crown"] .icon { width: var(--icon-inline); height: var(--icon-inline); }
 
-/* Session row (Code rows): the avatar, then a text
-   column of one title line (body, 600) and one meta line (body-sm, muted)
-   on the action-row's typography. Two lines tall = rows.lg. The meta text
-   ellipsizes; the chips after it never do. */
+/* The Telegram row's avatar and text column, and the session row's meta line
+   (an action-row meta): the text ellipsizes; the chips after it never do. */
 .srow-text {
   flex: 1;
   min-width: 0;
@@ -534,28 +532,11 @@ textarea.input-native { height: auto; }
   text-overflow: ellipsis;
   white-space: pre;
 }
-/* ---------- running sessions (tap to open the terminal) ---------- */
-/* The row is one vendored action-row main button (the avatar and text column)
-   plus a kebab in its own rail, centred against the row's full height. The
-   kebab sits outside the row button, so tapping it opens the menu and never
-   the session. This is the row's own geometry over the vendored button's. */
-.session-item .session-open {
-  flex-direction: row;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 12px;
-  min-height: var(--row-lg);
-  padding: 8px 4px 8px 14px;
-}
 /* ---------- row action menus: session kebab + project ⋯ ---------- */
 /* The floating menu is the vendored row-menu (_vendored/controls/row-menu/):
    row-menu.js mounts the open menu on <body> and places it against the
    element each caller names, and row-menu.css owns its look. What stays
-   here is this app's side of it. The session rail centres its kebab
-   against the row's full height, the alignment the owner asked for. */
-.app-item .row-actions.session-actions {
-  justify-content: center;
-}
+   here is this app's side of it. */
 /* The vendored menu stacks at 200, but this app's layers sit higher: the
    terminal overlay at 300, and on the wide Code tab the fixed list column
    at 310, which covered every menu opened from it. One step over that

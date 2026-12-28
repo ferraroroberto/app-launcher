@@ -1,8 +1,8 @@
 /* Swipe actions on a list row, iOS Mail style: drag a row sideways
  * to uncover one action on each edge. A partial swipe rests open on the
  * action's pane (a tap on it commits); a full swipe, or a fast flick, commits
- * the action as it is released. Life's skill rows are the one consumer:
- * Resume on the leading edge (swipe right), New on the trailing one.
+ * the action as it is released. Life's skill and conversation rows and the
+ * Code tab's session rows use it.
  *
  * Touch and pen only: a mouse never swipes, so on a desktop the row's kebab
  * is the route, and it is also the single-pointer alternative WCAG 2.5.1
@@ -71,6 +71,16 @@ export function release(offset, velocity, width, disabled) {
 }
 
 // ---------------------------------------------------------------- the DOM
+// The row a finger is on, from pointerdown to release.
+let heldRow = null;
+
+// Whether `host` has a row mid-gesture or resting open: a polled list holds
+// its rebuild then, or the row would vanish from under the finger.
+export function swipeInProgress(host) {
+  return !!((heldRow && host.contains(heldRow)) ||
+    (openRow && host.contains(openRow.li)));
+}
+
 // The row currently resting open; opening another closes it.
 let openRow = null;
 
@@ -185,7 +195,7 @@ function finishSwipe(row, sides, velocity, cancelled) {
   }
 }
 
-function wirePointer(surface, sides, row) {
+function wirePointer(li, surface, sides, row) {
   surface.addEventListener('pointerdown', function (ev) {
     if (ev.pointerType === 'mouse' || !ev.isPrimary) return;
     if (row.offset) {
@@ -196,6 +206,7 @@ function wirePointer(surface, sides, row) {
     }
     if (startsInEdge(ev.clientX)) return;
     if (openRow && openRow !== row.ctl) closeOpenRow();
+    heldRow = li;
     row.drag = { id: ev.pointerId, x: ev.clientX, y: ev.clientY, axis: null,
                  lastX: ev.clientX, lastT: ev.timeStamp, velocity: 0 };
   });
@@ -207,7 +218,7 @@ function wirePointer(surface, sides, row) {
     const dy = ev.clientY - drag.y;
     if (!drag.axis) {
       drag.axis = lockAxis(dx, dy);
-      if (drag.axis === 'y') { row.drag = null; return; }
+      if (drag.axis === 'y') { row.drag = null; heldRow = null; return; }
       if (drag.axis !== 'x') return;
       try { surface.setPointerCapture(ev.pointerId); } catch (exc) { /* gone */ }
     }
@@ -222,6 +233,7 @@ function wirePointer(surface, sides, row) {
     const drag = row.drag;
     if (!drag || ev.pointerId !== drag.id) return;
     row.drag = null;
+    heldRow = null;
     if (drag.axis === 'x') finishSwipe(row, sides, drag.velocity, cancelled);
   }
 
@@ -260,7 +272,7 @@ export function attachSwipe(li, surface, spec, icon) {
   mountPanes(surface, sides, icon, row);
   li.classList.add('has-swipe');
   surface.classList.add('swipe-surface');
-  wirePointer(surface, sides, row);
+  wirePointer(li, surface, sides, row);
   wireClickSwallow(li, surface, row);
   return row.ctl;
 }

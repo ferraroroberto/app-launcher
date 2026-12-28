@@ -94,14 +94,14 @@ def _restart_chief(page: Page, captured: dict, toast: str) -> None:
     expect(page.locator("#toast")).to_contain_text(toast)
 
 
-def test_a_running_chief_is_crowned_its_kebab_restarts_it_and_a_worker_has_neither(
+def test_a_running_chiefs_kebab_restarts_it_and_a_worker_has_neither_item(
     authed_page: Page, base_url: str
 ) -> None:
-    """A running chief's row is crowned and carries no Start or Resume; Restart
+    """A running chief's row carries no Start or Resume; Restart
     and Chief settings sit in its kebab, before Stop, which stays last (#1434).
     Restart is a graceful stop-then-resume of the same conversation, never the
     session-host restart; with nothing resumable it degrades to a fresh spawn
-    and the toast says so. The worker's row has no crown and neither item."""
+    and the toast says so. The worker's row has neither item."""
     _mock_sessions(authed_page, [_CHIEF_SESSION, _WORKER_SESSION])
     captured: dict = {}
     outcome = {"resumed": True, "resume_fallback_reason": ""}
@@ -119,9 +119,7 @@ def test_a_running_chief_is_crowned_its_kebab_restarts_it_and_a_worker_has_neith
     chief_row = authed_page.locator('#sessionsList li[data-session-id="s-chief"]')
     worker_row = authed_page.locator('#sessionsList li[data-session-id="s-work"]')
     expect(chief_row).to_have_class(re.compile(r"session-item-chief"))
-    expect(chief_row.locator(".board-chief-crown")).to_have_count(1)
     expect(worker_row).not_to_have_class(re.compile(r"session-item-chief"))
-    expect(worker_row.locator(".board-chief-crown")).to_have_count(0)
     expect(authed_page.locator("#codingChiefStart")).to_have_count(0)
 
     chief_row.locator(".session-kebab").click()
@@ -291,7 +289,7 @@ def test_a_stopped_chief_row_offers_start_and_resume_in_its_menu(
 
     first = authed_page.locator("#sessionsList > li").first
     expect(first).to_have_class(re.compile(r"session-item-chief"))
-    expect(first.locator(".board-chief-crown")).to_have_count(1)
+    expect(first.locator(".avatar")).to_have_count(0)
     expect(first.locator(".srow-meta-text")).to_have_text("stopped")
     start_btn = authed_page.locator("#codingChiefStart")
     expect(start_btn).to_be_visible()

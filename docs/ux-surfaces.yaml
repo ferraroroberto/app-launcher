@@ -518,12 +518,15 @@ surfaces:
     reach:
       - the second card of the Code tab
     holds:
-      - one row per running session with the agent's avatar and an alive badge, the title and a line of folder, model, status, age and uptime, where a crowded line drops the model, the uptime and the folder before it cuts the status
-      - the chief's row, wearing a crown, with Start while it is stopped
+      - one row per running session with the title, a line of folder, model, status, age and uptime, a status mark and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
+      - the mark is a spinner while the agent works, a blue dot while it waits for you, a red dot after a Stop until the row leaves, a question mark when the status cannot be read, and nothing when idle or detached
+      - the chief's row first, with Start while it is stopped
       - a Telegram summary row that counts the hidden channel sessions
     does:
       - tap a row opens that session's view
       - each row's kebab opens its menu
+      - on a touch screen a row swipes right to Stop and left to Copy link
+      - with a mouse, hovering highlights the whole row
     states:
       - "empty: No sessions launched from here yet, with a Show projects button"
       - the Telegram row shows only while a Telegram session runs and the hide setting is on
@@ -3858,6 +3861,20 @@ surfaces:
       - Done closes
 
   # ------------------------------------------------------------------- input
+  - id: input.swipe-session
+    area: input
+    title: Session row swipe
+    root:
+      none: a gesture on a Code session row, drawn inside the row.
+    walk:
+      none: "a swipe, and a walk only clicks"
+    reach:
+      - swipe a session row on a touch screen
+    holds:
+      - a swipe right stops the session, a swipe left copies its link
+    does:
+      - past the full-swipe line a release commits the action; short of it the row rests open on its pane
+
   - id: input.swipe-row
     area: input
     title: Skill row swipe

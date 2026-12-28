@@ -43,6 +43,8 @@ export function appendTitleText(host, text) {
 //                 vendored `.action-row-meta-tail` after the words, so an
 //                 ellipsis never cuts it. A tail splits the meta like `metaSplit`
 //   label      -> the main button's accessible name (what a tap does)
+//   metaNode   -> a ready-built `.action-row-meta` element, for a caller whose
+//                 meta line fits itself (the Code tab's session rows)
 //   onMain     -> the primary action; `disabled` + `hint` grey it out
 //   favorite   -> { on, onToggle } adds the leading star
 //   avatar     -> an avatar element (glance.js avatar()) leading the
@@ -90,7 +92,8 @@ export function actionRow(opts) {
   title.title = opts.title;
   if (opts.userTitle) title.dataset.userContent = '';
   column.appendChild(title);
-  const meta = metaLine(opts.meta, opts.chips || [], opts.metaSplit, opts.tail);
+  const meta = opts.metaNode ||
+    metaLine(opts.meta, opts.chips || [], opts.metaSplit, opts.tail);
   if (meta) column.appendChild(meta);
   if (opts.inert) {
     // Nothing to name: the row's own text is what a reader hears.

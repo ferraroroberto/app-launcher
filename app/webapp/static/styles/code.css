@@ -134,22 +134,6 @@ html[data-usage-shows=""] .usage-card { display: none; }
 }
 .usage-card-footer[hidden] { display: none; }
 
-/* The chief's row while no chief runs: the row body is not a tap target
-   (there is nothing to open), and Start sits as a plain icon-button verb
-   beside the kebab, their 44px targets touching. */
-.chief-stopped-row .chief-stopped-body {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: var(--row-lg);
-  padding: 8px 4px 8px 14px;
-}
-.app-item .row-actions.session-actions:has(.chief-verb) {
-  flex-direction: row;
-  align-items: center;
-  gap: 0;
-}
-
 /* The Telegram row: a flat session-shaped row on the list's hairline, not
    a filled button inside the card (round 1's "nested surfaces"). */
 .channel-row {
@@ -167,6 +151,8 @@ html[data-usage-shows=""] .usage-card { display: none; }
   text-align: left;
   cursor: pointer;
 }
+/* The list card is full-bleed, so the row takes no body inset of its own. */
+.card.action-list > .collapse-body > .channel-row { margin-inline: 0; }
 .channel-row[hidden] { display: none; }
 .channel-row:active { background: var(--card-2); }
 .channel-row .avatar-glyph { color: var(--accent); }

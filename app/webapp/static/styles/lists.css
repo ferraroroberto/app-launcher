@@ -350,5 +350,7 @@
 }
 
 /* ---------- running sessions ---------- */
-.sessions-card .card-list { margin-top: 4px; }
+/* The list is the body's first child, so the rows start under the summary
+   (disclosure.bodyPadding). */
+.sessions-card > .collapse-body { padding-top: 0; }
 

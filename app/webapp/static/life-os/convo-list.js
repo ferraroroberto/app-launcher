@@ -7,6 +7,7 @@
 import { els } from '../state.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { actionRow } from '../widgets/action-rows.js';
+import { isMarkState, statusMark } from '../widgets/status-mark.js';
 import { tieredItems } from './convo-match-tier.js';
 import { attachRowMenu, endRowMenus } from './convo-menu.js';
 import {
@@ -15,32 +16,15 @@ import {
 } from './convo-sheet.js';
 import { convoId, convoName, convoSummary, convoWhen } from './convo-text.js';
 
-// A state with no glyph is drawn by its CSS.
-const LIVE_MARK = {
-  running: { label: 'Running' },
-  waiting: { label: 'Waiting for you' },
-  unknown: { label: 'Couldn’t check for a running session', glyph: 'circle-help' },
-};
-
 // The row's live state. Anything the server did not say in its own words is
 // not known, and never reads as "no session".
 export function liveState(r) {
-  return r.live === 'none' || LIVE_MARK[r.live] ? r.live : 'unknown';
+  return r.live === 'none' || isMarkState(r.live) ? r.live : 'unknown';
 }
 
 // The status mark, or null when no session is attached.
 export function liveMark(r) {
-  const state = liveState(r);
-  if (state === 'none') return null;
-  const spec = LIVE_MARK[state];
-  const mark = document.createElement('span');
-  mark.className = 'lifeos-live';
-  mark.dataset.live = state;
-  mark.setAttribute('role', 'img');
-  mark.setAttribute('aria-label', spec.label);
-  mark.title = spec.label;
-  if (spec.glyph) mark.innerHTML = icon(spec.glyph);
-  return mark;
+  return statusMark(liveState(r));
 }
 
 // The conversation whose sheet was last opened; its row keeps the fill until
