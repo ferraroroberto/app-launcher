@@ -149,7 +149,7 @@ def test_only_one_unanswered_call_of_the_session_itself_is_pending(tmp_path):
     ("Pick a fruit", [{"option": 4}], "out of range"),
     ("Pick a fruit", [{"option": True}], "out of range"),
     ("Pick a fruit", [{"text": " \x1b "}], "empty"),
-    ("Pick a fruit", [{"text": "x" * 501}], "over 500"),
+    ("Pick a fruit", [{"text": "x" * 20_001}], "over 20000"),
     ("Pick sides", [{}], "at least one"),
     ("Pick sides", [{"options": [1, 1]}], "out of range"),
     ("Plan lunch", [{"option": 1}, {"options": [1]}, {"option": 1}, {}, {"text": "many"}], "a number"),
@@ -227,6 +227,12 @@ def test_a_screen_that_does_not_plainly_show_the_field_is_none(screen, form, ind
 # --- the route, against a fake of Copilot's form -----------------------------
 
 
+def _box_rows(text: str) -> List[str]:
+    """The box shows the end of its text: four rows."""
+    rows = [line[-120:] for line in text.split("\n")][-4:]
+    return [f"❯ {rows[0]}", *(f"  {row}" for row in rows[1:])]
+
+
 class _Terminal:
     """Copilot's form as probed: keys in, screen out. ``accepted`` is what it
     would hand the agent, by field key, once the last Enter lands."""
@@ -256,7 +262,7 @@ class _Terminal:
         if len(self.form.fields) > 1:
             out.append("".join(f"[{x.title}]" if x is f else f" {x.title} " for x in self.form.fields))
         if not f.labels:
-            return out + [f" {f.title}", f" {rule}", f" ❯ {self.box[self.at][-120:]}", f" {rule}",
+            return out + [f" {f.title}", f" {rule}", *_box_rows(self.box[self.at]), f" {rule}",
                           " enter accept · ctrl+d decline · esc cancel", rule]
         out.append(f" {f.title}:")
         every = (*f.labels, "Other (type your answer)")
@@ -269,7 +275,7 @@ class _Terminal:
             out.append(f" {mark} {tick}{label}")
         out += [" ↑/↓ select · enter accept · ctrl+d decline · esc cancel", rule]
         if self.cursor[self.at] == len(f.labels):
-            out += [rule, f"❯ {self.box[self.at] or 'Type your answer...'}", rule]
+            out += [rule, *_box_rows(self.box[self.at] or "Type your answer..."), rule]
         return out[-self.rows:] if self.rows else out
 
     def type(self, data: str) -> None:
@@ -392,6 +398,18 @@ def test_an_answer_reaches_the_form(answer, message, answers, accepted):
     assert res.status_code == 200, res.text
     assert res.json()["delivered"] == "unconfirmed"
     assert answer.terminal.accepted == accepted
+
+
+@pytest.mark.parametrize("message, answers, key", [
+    ("Pick a fruit", [{"text": "a line of an answer\n" * 150 + "a\nb\nc\nd\nEND"}], "fruit"),
+    ("Pick sides", [{"options": [1], "text": "a line of an answer\n" * 150 + "END"}], "s"),
+])
+def test_a_long_answer_of_several_lines_reaches_the_form(answer, message, answers, key):
+    """Only the box's last rows are on screen, and short ones at that."""
+    res = answer(message, answers)
+    assert res.status_code == 200, res.text
+    got = answer.terminal.accepted[key]
+    assert (got[-1] if isinstance(got, list) else got) == answers[0]["text"]
 
 
 @pytest.mark.parametrize("answers, picked", [

@@ -19,7 +19,7 @@ import {
   view,
 } from './session-transcript.js';
 import { chatFieldFiles, currentDecisionId, isPlan, syncDecisionCards } from './transcript-decisions.js';
-import { dictationMics, otherRow } from '../board/answer-item.js';
+import { ANSWER_TEXT_MAX, dictationMics, otherRow } from '../board/answer-item.js';
 import { truncControl } from './transcript-render.js';
 import { linkify, meta, pre } from './transcript-text.js';
 
@@ -42,8 +42,6 @@ import { linkify, meta, pre } from './transcript-text.js';
 // panel offers the options again (the server re-checks every tap anyway).
 const PICKER_SENT_HOLD_MS = 10000;
 
-// The longest feedback the route takes (src/ask_user_question.py FREE_TEXT_MAX).
-const FEEDBACK_MAX = 500;
 
 // The feedback field's mic and paperclip. They end when the panel is rebuilt,
 // locked by a send or cleared, so no take or upload outlives the field.
@@ -197,7 +195,7 @@ function renderPickerFeedback(p, o) {
   const files = chatFieldFiles('the plan feedback');
   feedbackFiles = files;
   const sendable = function (text) {
-    return p.answerable && !!text.trim() && text.trim().length <= FEEDBACK_MAX;
+    return p.answerable && !!text.trim() && text.trim().length <= ANSWER_TEXT_MAX;
   };
   const other = otherRow({
     value: '',
@@ -206,7 +204,7 @@ function renderPickerFeedback(p, o) {
     mic: feedbackMics.mic,
     files: files,
     trailing: send,
-    maxLength: FEEDBACK_MAX,
+    multiline: true,
     onInput: function (field) { send.disabled = !sendable(field.value); },
   });
   const input = other.input;
@@ -224,7 +222,7 @@ function renderPickerFeedback(p, o) {
     sendPlanAnswer(o, input.value.trim());
   };
   input.addEventListener('keydown', function (ev) {
-    if (ev.key === 'Enter' && input.value.trim()) {
+    if (ev.key === 'Enter' && (ev.ctrlKey || ev.metaKey) && input.value.trim()) {
       ev.preventDefault();
       go();
     }

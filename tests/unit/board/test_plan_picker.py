@@ -198,7 +198,7 @@ def test_a_yes_is_its_digit_and_a_send_back_is_digit_text_enter():
     p = _picker()
     assert pp.answer_keys(p, 2, "Yes, manually approve edits") == [("2", False)]
     assert pp.answer_keys(p, 3, "Tell Claude what to change", "  use\nhello  ") == [
-        ("3", False), ("use hello", True),
+        ("3", False), ("use\nhello", True),
     ]
 
 
@@ -225,7 +225,7 @@ def test_a_tap_the_screen_no_longer_backs_types_nothing(picker, option, label, w
     (True, "Yes, auto-accept edits", None),
     ("1", "Yes, auto-accept edits", None),
     (3, "Tell Claude what to change", "   "),
-    (3, "Tell Claude what to change", "x" * 501),
+    (3, "Tell Claude what to change", "x" * 20_001),
 ])
 def test_a_malformed_tap_is_a_bad_request(option, label, feedback):
     with pytest.raises(ValueError):
@@ -345,6 +345,10 @@ def test_a_tap_types_the_keys_the_screen_still_backs(picker_client):
     r = _post(client, {"option": 3, "label": "Tell Claude what to change", "feedback": "smaller"})
     assert r.status_code == 200 and r.json()["answer"] == "feedback"
     assert typed == [("s1", [("1", False)]), ("s1", [("3", False), ("smaller", True)])]
+    long = "make it smaller\n" * 200 + "END"
+    r = _post(client, {"option": 3, "label": "Tell Claude what to change", "feedback": long})
+    assert r.status_code == 200, r.text
+    assert typed[-1] == ("s1", [("3", False), (long, True)])
 
 
 def test_a_tap_for_a_label_the_screen_no_longer_shows_types_nothing(picker_client):

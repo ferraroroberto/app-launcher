@@ -75,9 +75,10 @@ def test_keystrokes_match_the_probed_picker(questions, answers, keys):
     assert answer_keystrokes(questions, answers) == keys
 
 
-def test_typed_answer_is_one_line():
-    """A newline would be an Enter mid-answer; whitespace runs collapse."""
-    assert answer_keystrokes([COLOUR], [{"text": "  two\nlines  "}]) == [("4", False), ("two lines", True)]
+def test_typed_answer_keeps_line_breaks_and_drops_other_control_keys():
+    """``\\n`` is a new line in the picker; a tab or Esc would be a key."""
+    raw = "  two\r\nlines\twith\x1b tabs  "
+    assert answer_keystrokes([COLOUR], [{"text": raw}]) == [("4", False), ("two\nlines with tabs", True)]
 
 
 @pytest.mark.parametrize("questions,answers,why", [
@@ -87,12 +88,12 @@ def test_typed_answer_is_one_line():
     ([COLOUR], [{"option": True}], "out of range"),     # a bool is not an index
     ([COLOUR], [{"option": "2"}], "out of range"),
     ([COLOUR], [{"text": "   "}], "empty"),
-    ([COLOUR], [{"text": "x" * 501}], "over 500"),
+    ([COLOUR], [{"text": "x" * 20_001}], "over 20000"),
     ([FRUIT], [{"options": []}], "at least one"),
     ([FRUIT], [{"options": [1, 1]}], "out of range"),
     ([FRUIT], [{}], "at least one option or type"),
     ([FRUIT], [{"options": [1], "text": "   "}], "empty"),
-    ([FRUIT], [{"text": "x" * 501}], "over 500"),
+    ([FRUIT], [{"text": "x" * 20_001}], "over 20000"),
     ([COLOUR], ["2"], "not an object"),
     ([], [], "no options"),
     ([_q("Too many", [str(i) for i in range(9)])], [{"option": 1}], "too many options"),
@@ -468,15 +469,23 @@ def test_agy_answer_route_types_the_agy_keys(answer_client):
     assert r.status_code == 409
 
 
-def test_the_chat_card_field_limit_is_the_answer_routes_limit() -> None:
-    """The Chat card's typed-answer bound is the answer routes' (Claude Code
-    and Copilot), so a dictated take the field shows can always be sent."""
+def test_the_field_limit_is_the_answer_routes_limit() -> None:
+    """The fields name the answer routes' ceiling, so what a field takes can
+    always be sent."""
     import re
 
     from src import ask_user_question
-    from src.session_view.screen import copilot_ask
 
-    js = Path(__file__).resolve().parents[3] / "app" / "webapp" / "static" / "chat" / "transcript-decisions.js"
-    found = re.search(r"const FREE_TEXT_MAX = (\d+);", js.read_text(encoding="utf-8"))
-    assert found, "transcript-decisions.js lost its FREE_TEXT_MAX"
-    assert int(found.group(1)) == ask_user_question.FREE_TEXT_MAX == copilot_ask.FREE_TEXT_MAX
+    js = Path(__file__).resolve().parents[3] / "app" / "webapp" / "static" / "board" / "answer-item.js"
+    found = re.search(r"export const ANSWER_TEXT_MAX = (\d+);", js.read_text(encoding="utf-8"))
+    assert found and int(found.group(1)) == ask_user_question.FREE_TEXT_MAX
+
+
+@pytest.mark.parametrize("length", [3_000, 20_000])
+def test_a_long_answer_is_typed_whole_through_the_route(answer_client, length):
+    client, _, path, typed = answer_client
+    _jsonl(path, [_ask("t1", [COLOUR])])
+    text = ("a line of an answer\n" * 1_200)[: length - 3] + "END"
+    r = _post(client, {"tool_use_id": "t1", "answers": [{"text": text}]})
+    assert r.status_code == 200, r.text
+    assert typed == [("s1", [("4", False), (text, True)])]

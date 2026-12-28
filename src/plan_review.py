@@ -26,11 +26,13 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, Optional, Tuple
 
+from src.ask_user_question import FREE_TEXT_MAX
+
 TOOL_NAME = "ExitPlanMode"
 
 # Same budget as an assistant reply: a plan is the agent's prose.
 PLAN_CAP = 12_000
-FEEDBACK_CAP = 2_000
+FEEDBACK_CAP = FREE_TEXT_MAX + 2_000
 
 APPROVED = "approved"
 SENT_BACK = "sent_back"

@@ -179,6 +179,10 @@ def _check_multi_select_takes_typed_text(page: Page, tr, answers: list) -> None:
     expect(submit).to_be_disabled()
     surface(page, "chat.question-card")
     field = card.locator(".tr-ask-input")
+    # Past the routes' ceiling the field says so rather than stopping silently.
+    field.fill("x" * 20001)
+    expect(card.locator(".tr-ask-count")).to_contain_text("1 characters over the 20000 limit")
+    expect(submit).to_be_disabled()
     field.fill("Teal blue")
     expect(submit).to_be_enabled()        # typed text alone is an answer
     card.locator(".tr-ask-opt").nth(1).click()
@@ -368,11 +372,16 @@ def _check_plan_panel_sends_feedback(page: Page, tr, picker, panel) -> None:
     expect(panel.locator(".tr-ask-other > .tr-ask-attach")).to_be_visible()
     field_w, send_w = stable_read(widths)
     assert field_w > send_w and field_w >= 180, (field_w, send_w)
-    panel.locator(".tr-ask-input").fill("keep it smaller")
+    # A long note of several lines goes whole; return adds a line, not a send.
+    note = panel.locator(".tr-ask-input")
+    note.fill("keep it smaller\n" * 100 + "and")
+    note.press("Enter")
+    note.press_sequentially("quicker")
     send_back.click()
     expect(panel.locator(".tr-ask-status")).to_have_text("Sent back: waiting for Claude to revise the plan")
     assert picker.answers[-1] == {
-        "option": 3, "label": "Tell Claude what to change", "feedback": "keep it smaller",
+        "option": 3, "label": "Tell Claude what to change",
+        "feedback": "keep it smaller\n" * 100 + "and\nquicker",
     }, picker.answers
 
 

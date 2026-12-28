@@ -32,6 +32,9 @@ Two halves, both pure:
     "2"). Hence a route of its own rather than ``/input``.
   - Each key in its own write: the picker reads one keystroke per input
     event, so ``"13"`` in one write is not "1 then 3".
+  - A focused text field takes a whole text in one write, ``\\n`` as a line
+    break (probed on 2.1.358 at 20,000 characters, PTY and detached console;
+    the plan picker's feedback field the same at 3,000).
 
   Typed text on a **multi-select** question, probed against Claude Code
   2.1.316 over a PTY and a detached console (evidence on the issue):
@@ -66,10 +69,12 @@ QUESTION_CAP = 1_000
 HEADER_CAP = 60
 LABEL_CAP = 200
 DESCRIPTION_CAP = 600
-ANSWER_CAP = 1_000
-# A typed answer goes to the agent as keystrokes: long enough for a real
-# answer, short enough that a stuck key loop cannot flood the picker.
-FREE_TEXT_MAX = 500
+# A sanity ceiling far above a real typed answer, so a runaway client cannot
+# flood a picker. The session-host paces a long write in small chunks, and every
+# picker takes this much whole.
+FREE_TEXT_MAX = 20_000
+# A recorded answer shows the typed text in full, beside any ticked labels.
+ANSWER_CAP = FREE_TEXT_MAX + 2_000
 # Ctrl+N: the picker's cursor-down that survives a detached console's
 # per-character key typing (see the module docstring).
 CURSOR_DOWN = "\x0e"
@@ -192,13 +197,21 @@ def answer_keystrokes(questions: Any, answers: Any) -> List[Keystroke]:
 
 
 def typed_answer(answer: Dict[str, Any], i: int) -> str:
-    """Question ``i``'s typed answer, whitespace-collapsed and length-checked."""
-    text = " ".join(str(answer.get("text") or "").split())
+    """Question ``i``'s typed answer, cleaned and length-checked."""
+    text = clean_typed(answer.get("text"))
     if not text:
         raise ValueError(f"the typed answer for question {i} is empty")
     if len(text) > FREE_TEXT_MAX:
         raise ValueError(f"the typed answer for question {i} is over {FREE_TEXT_MAX} characters")
     return text
+
+
+def clean_typed(raw: Any) -> str:
+    """Typed text safe to send as keys: line breaks kept (every picker takes a
+    ``\\n`` as a new line, not a submit), a tab as a space, and no other
+    control character, which the picker would read as a key."""
+    text = str(raw or "").replace("\r\n", "\n").replace("\r", "\n").replace("\t", " ")
+    return "".join(c for c in text if c == "\n" or c.isprintable()).strip()
 
 
 def valid_option(n: Any, count: int) -> bool:

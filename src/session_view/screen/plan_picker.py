@@ -49,7 +49,7 @@ from collections import OrderedDict
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from src.ask_user_question import FREE_TEXT_MAX, Keystroke
+from src.ask_user_question import FREE_TEXT_MAX, Keystroke, clean_typed
 from src.vt_snapshot import MirrorStream, MutedScreen
 
 logger = logging.getLogger(__name__)
@@ -334,7 +334,7 @@ def answer_keys(picker: Optional[Dict[str, Any]], option: Any, label: Any,
         return [(str(option), False)]
     if chosen["kind"] != FEEDBACK:
         raise PickerChanged("That option can only be answered in the terminal")
-    text = " ".join(str(feedback or "").split())
+    text = clean_typed(feedback)
     if not text:
         raise ValueError("say what to change before sending the plan back")
     if len(text) > FREE_TEXT_MAX:

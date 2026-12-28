@@ -10,13 +10,12 @@
  */
 
 import { toast } from '../api.js';
+import { ANSWER_TEXT_MAX } from './answer-item.js';
 import { mountComposer } from '../composer/composer.js';
 import { el } from '../widgets/dom-utils.js';
 import { recheckDictation } from '../shared/voice-gate.js';
 import { uploadSessionFile } from '../terminal/terminal-compose.js';
 
-// The longest note the route takes (src/ask_user_question.py FREE_TEXT_MAX).
-const NOTE_MAX = 500;
 
 let wired = false;
 let onSend = null;
@@ -35,11 +34,10 @@ function send() {
     toast('Still uploading — wait for the files, then send', 'error', { icon: 'paperclip' });
     return;
   }
-  // The terminal takes the note as one line, so the limit is on that line.
-  const text = box.textarea.value.split(/\s+/).filter(Boolean).join(' ');
+  const text = box.textarea.value.trim();
   if (!text) return;
-  if (text.length > NOTE_MAX) {
-    toast('The note is ' + (text.length - NOTE_MAX) + ' characters over the ' + NOTE_MAX + ' limit: shorten it', 'error');
+  if (text.length > ANSWER_TEXT_MAX) {
+    toast('The note is ' + (text.length - ANSWER_TEXT_MAX) + ' characters over the ' + ANSWER_TEXT_MAX + ' limit: shorten it', 'error');
     return;
   }
   const go = onSend;
@@ -72,7 +70,6 @@ function mountNote(sid) {
     onChange: function () { byId('planRefineSend').disabled = !note.textarea.value.trim(); },
   });
   note.setPlaceholder('What should change?');
-  note.textarea.maxLength = NOTE_MAX;
   box = note;
   recheckDictation();
 }

@@ -25,6 +25,8 @@ several)::
 - Enter accepts the field and moves to the next; on the last it submits.
 - Ctrl+U empties a text box. ``@``, ``/`` and ``!`` are plain text in it. A box
   shows four rows, so of a long answer only the end is on screen.
+- ``\\n`` in the box is a new line, not Enter, and a 3,000-character write
+  arrives whole (1.0.129).
 
 Probed on 1.0.121:
 
@@ -235,11 +237,13 @@ def _read_rows(f: AskField, top: List[str], bottom: List[str]) -> Optional[Scree
 
 
 def _holds(box: Optional[str], text: str) -> bool:
-    """Whether the box shows ``text``; of a long one only the end is visible."""
+    """Whether the box shows ``text``; of a long one only the end is visible,
+    which after short last lines is only a few characters."""
     if box is None:
         return False
     want = squash(text)
-    return box == want or (len(box) >= _TAIL_MIN and want.endswith(box))
+    end = squash("".join(text.split("\n")[-3:]))
+    return box == want or (bool(box) and len(box) >= min(_TAIL_MIN, len(end)) and want.endswith(box))
 
 
 def _walk(at: int, to: int) -> str:
