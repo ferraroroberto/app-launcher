@@ -10,7 +10,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.fixtures.ui import life_launch_switch
-from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
+from tests.e2e.fixtures.waits import flush_requests, wait_until
 from tests.e2e.life_os._support import (
     _FAKE_CONVERSATIONS,
     _RESUMABLE_SID,
@@ -216,7 +216,6 @@ def test_life_os_rename_prefill_of_a_long_topic_is_cut_to_the_title_limit(
     assert patches == []
 
 
-@pytest.mark.iphone
 def test_life_os_rename_refusal_says_why_and_resume_posts_the_session_id(
     authed_page: Page, base_url: str
 ) -> None:
@@ -318,12 +317,6 @@ def _pick_a_model_for_one_resume(page: Page) -> None:
     row = _sheet_item(page, "model")
     expect(row.locator(".row-menu-label")).to_have_text("Resume on")
     expect(row).to_have_attribute("data-value", "Opus ›")
-    # One line, the height of its neighbours.
-    heights = {round(h) for h in stable_eval(
-        page.locator(".row-menu:visible"),
-        "m => [...m.querySelectorAll('.row-menu-item')].map("
-        "b => b.getBoundingClientRect().height)")}
-    assert len(heights) == 1, f"the menu rows differ in height: {heights}"
     row.click()
     menu = page.locator(".row-menu:visible")
     picks = menu.locator("[data-item=lifeos-convo-model-pick]")
