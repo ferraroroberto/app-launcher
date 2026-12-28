@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 import os
 import subprocess
@@ -9,6 +10,7 @@ from datetime import datetime
 
 import pytest
 
+from src.life_os import pending_names
 from src.life_os import title as life_os_title
 from tests._pc_trust import treat_testclient_as_pc, treat_testclient_as_remote
 from tests.api.life_os._life_os_support import RESUMABLE_SID
@@ -720,6 +722,77 @@ class TestConversationNameSync:
         assert self._rename_session(self.LIVE, "Once").status_code == 200
         assert self.renamed == [(self.LIVE, "Once")]
         assert len(self.calls) == 1
+
+    # ---- a name given before the conversation is recorded
+    def _in_life_os(self, session_id="s-fresh", **extra):
+        folder = self.client.app.state.webapp_config.life_os_dir
+        self.sessions.append(
+            {"session_id": session_id, "alive": True, "flags": "", "project_dir": folder, **extra})
+
+    def _apply_pending(self):
+        from app.webapp.routers.life_os import life_os_names
+        asyncio.run(life_os_names.apply_pending_names(self.client.app.state.webapp_config))
+
+    def test_an_early_name_becomes_the_title_once_the_conversation_is_recorded(self):
+        self._in_life_os()
+        assert self._rename_session("s-fresh", "Skills gap").status_code == 200
+        self._apply_pending()
+        assert self.calls == [] and "s-fresh" in pending_names.read()
+        self.sessions[-1]["flags"] = f"--resume {RESUMABLE_SID}"
+        self._apply_pending()
+        assert self._conversation_title() == "Skills gap"
+        assert pending_names.read() == {}
+
+    def test_an_early_name_is_applied_after_the_session_ended(self):
+        self._in_life_os()
+        assert self._rename_session("s-fresh", "Skills gap").status_code == 200
+        state = self.tmp_path / "sessions-state.json"
+        state.write_text(json.dumps({RESUMABLE_SID: {
+            "status": "ended", "launcher_session_id": "s-fresh"}}), encoding="utf-8")
+        self.client.app.state.webapp_config.sessions_state_file = str(state)
+        self.sessions.clear()
+        self._apply_pending()
+        assert self._conversation_title() == "Skills gap"
+        assert pending_names.read() == {}
+
+    def test_a_failed_write_keeps_the_early_name(self):
+        self._in_life_os()
+        assert self._rename_session("s-fresh", "Skills gap").status_code == 200
+        self.sessions[-1]["flags"] = f"--resume {RESUMABLE_SID}"
+        self.monkeypatch.setenv("STUB_EXIT", "4")
+        self._apply_pending()
+        assert pending_names.read()["s-fresh"]["title"] == "Skills gap"
+
+    @pytest.mark.parametrize("undo", ["clear", "outside"])
+    def test_no_early_name_waits_after_a_clear_or_outside_life_os(self, undo):
+        self._in_life_os()
+        if undo == "outside":
+            self.sessions[-1]["project_dir"] = str(self.tmp_path)
+        assert self._rename_session("s-fresh", "Skills gap").status_code == 200
+        if undo == "clear":
+            assert self._rename_session("s-fresh", "").status_code == 200
+        assert pending_names.read() == {}
+
+    def test_a_conversation_rename_drops_the_older_waiting_name(self):
+        pending_names.remember(self.LIVE, "Older")
+        assert self._rename_conversation("Newer").status_code == 200
+        assert pending_names.read() == {}
+
+    # ---- Live now
+    def test_live_lists_the_life_os_sessions_with_their_conversations(self):
+        self._in_life_os("s-first", name="journal-daily", started_at="2026-01-01T09:00:00Z")
+        self._in_life_os("s-second", name="journal-daily", started_at="2026-01-01T10:00:00Z",
+                         flags=f"--resume {RESUMABLE_SID}")
+        self._in_life_os("s-bot", label="telegram:sparring")
+        self._in_life_os("s-gone", alive=False)
+        body = self.client.get("/api/life-os/live").json()
+        assert body["available"] is True
+        assert [(r["session_id"], r["conversations"]) for r in body["sessions"]] == [
+            ("s-second", [RESUMABLE_SID]), ("s-first", [])]
+
+    def test_live_with_the_host_down_is_unknown_not_empty(self):
+        self.host_down = True
+        assert self.client.get("/api/life-os/live").json() == {"available": False, "sessions": []}
 
     # ---- resume
     def test_resume_opens_the_session_under_the_life_os_title(self):

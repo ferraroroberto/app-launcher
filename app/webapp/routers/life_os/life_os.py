@@ -62,6 +62,7 @@ from app.webapp.routers.life_os import (
     life_os_conversation_model,
     life_os_conversations,
     life_os_files,
+    life_os_now,
     life_os_pins,
     life_os_relay,
     life_os_relay_route,
@@ -95,6 +96,7 @@ router.include_router(life_os_channels.router)
 router.include_router(life_os_conversation_model.router)
 router.include_router(life_os_conversations.router)
 router.include_router(life_os_files.router)
+router.include_router(life_os_now.router)
 router.include_router(life_os_pins.router)
 router.include_router(life_os_relay.router)
 router.include_router(life_os_relay_route.router)

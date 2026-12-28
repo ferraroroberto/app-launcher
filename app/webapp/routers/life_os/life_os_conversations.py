@@ -72,6 +72,7 @@ from src.launching.flags import (
     build_codex_flags,
     build_resume_flags,
 )
+from src.life_os import pending_names
 from src.life_os.delete import ConversationDeleteError
 from src.life_os.delete import delete_conversation as delete_conversation_files
 from src.life_os.history import (
@@ -849,6 +850,8 @@ async def sync_title_to_sessions(
                 "error": "Renamed, but the session host can't be reached, so an open session keeps its old name."}
     name = session_name_for(title)
     for sess in owners:
+        # This title is newer than any name still waiting to be written.
+        await run_on(LIFE_OS_FILES, pending_names.forget, str(sess.get("session_id")))
         try:
             await run_on(
                 SESSION_HOST, session_client.rename, cfg.session_host_port, str(sess.get("session_id")), name)
@@ -898,6 +901,28 @@ def _captures_with_sessions(
             if str(source.get("sid", "")).lower() in conversations]
 
 
+async def title_from_session(
+    cfg: WebappConfig, skill: Skill, path: Path, title: str, client: str,
+) -> bool:
+    """Write a session's name as one conversation's title; whether it was saved."""
+    try:
+        proc = await run_on(OUTBOUND, _run_title_cli, cfg, skill.id, path.name, title)
+    except (OSError, subprocess.SubprocessError) as exc:
+        proc, reason = None, str(exc)
+    else:
+        reason = f"exit {proc.returncode}: {(proc.stderr or '').strip()[:300]}"
+    if proc is None or proc.returncode != 0:
+        logger.warning("⚠️ Session rename: the Life OS conversation title was not updated "
+                       "(skill=%s file=%s, %s)", skill.id, path.name, reason)
+        return False
+    await audit_off_loop(
+        audit.audit_event, "lifeos_conversation_rename", skill=skill.id,
+        path=_capture_rel(LifeOsLayout.from_config(cfg), path), cleared=False, via="session",
+        client=client,
+    )
+    return True
+
+
 async def sync_session_title(
     cfg: WebappConfig, sessions: List[Dict[str, Any]], session_id: str, title: str, client: str,
 ) -> Optional[Dict[str, Any]]:
@@ -926,25 +951,8 @@ async def sync_session_title(
                 "error": "Renamed, but the Life OS conversation couldn't be looked up."}
     if not found:
         return None
-    titled, untitled = 0, 0
-    for skill, path in found:
-        try:
-            proc = await run_on(OUTBOUND, _run_title_cli, cfg, skill.id, path.name, title)
-        except (OSError, subprocess.SubprocessError) as exc:
-            proc, reason = None, str(exc)
-        else:
-            reason = f"exit {proc.returncode}: {(proc.stderr or '').strip()[:300]}"
-        if proc is not None and proc.returncode == 0:
-            titled += 1
-            await audit_off_loop(
-                audit.audit_event, "lifeos_conversation_rename", skill=skill.id,
-                path=_capture_rel(LifeOsLayout.from_config(cfg), path), cleared=False, via="session",
-                client=client,
-            )
-            continue
-        untitled += 1
-        logger.warning("⚠️ Session rename: the Life OS conversation title was not updated "
-                       "(skill=%s file=%s, %s)", skill.id, path.name, reason)
+    written = [await title_from_session(cfg, skill, path, title, client) for skill, path in found]
+    titled, untitled = sum(written), len(written) - sum(written)
     if title_sync(titled, untitled) is TitleSync.FAILED:
         return {"status": TitleSync.FAILED, "conversations": titled,
                 "error": "Renamed, but the Life OS conversation title couldn't be saved."}

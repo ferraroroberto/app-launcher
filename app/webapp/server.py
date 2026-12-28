@@ -58,7 +58,12 @@ from app.webapp.routers import misc
 from app.webapp.routers._helpers import PROJECT_ROOT, STATIC_DIR
 from app.webapp.routers.board import board, board_owner, inspiration
 from app.webapp.routers.jobs import jobs
-from app.webapp.routers.life_os import life_os, life_os_calendar, life_os_channels
+from app.webapp.routers.life_os import (
+    life_os,
+    life_os_calendar,
+    life_os_channels,
+    life_os_names,
+)
 from app.webapp.routers.machine import (
     apps,
     apps_perf,
@@ -650,6 +655,9 @@ def _canonical_loops(app: FastAPI) -> List[asyncio.Task]:
     # The Coding page's event store: an hourly read of GitHub and the lane
     # files. Canonical only, so a gate webapp never calls GitHub.
     tasks.append(asyncio.create_task(coding_flow_tick.tick_forever(app)))
+    # A name given to a session before its conversation was recorded becomes
+    # that conversation's title. Canonical only: it writes into Life OS.
+    tasks.append(asyncio.create_task(life_os_names.tick_forever(app)))
     return tasks
 
 

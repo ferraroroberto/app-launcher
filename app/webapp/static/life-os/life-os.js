@@ -46,9 +46,11 @@ import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { openBrowser, refreshFileListIfOpen, wireContentBrowser } from './life-os-content.js';
 import {
-  openConvoByLink, openConvos, refreshConvosIfShowing, refreshLiveMarks, syncSkillsHead,
+  openConvoByLink, openConvos, refreshConvosIfShowing, refreshLiveMarks, reloadConvosQuietly,
+  syncSkillsHead,
   wireConvoSearch,
 } from './life-os-convos.js';
+import { refreshLiveNow, wireLiveNow } from './live-now.js';
 import { fetchSkillSources, wireSourceLaunch } from './skill-sources.js'; // term-app-exempt: the module's own path
 
 // main.js's boot (?convo= links) imports this from here; life-os-convos.js
@@ -837,6 +839,7 @@ export function wireLifeOs() {
   // search, the scope chip that widens to every skill, the sort, the start
   // picker and the sheet a row opens.
   wireConvoSearch();
+  wireLiveNow(reloadConvosQuietly, syncSkillsHead);
   // Detached/Resume are the launch toolbar's own switches (no
   // server config, read at launch time above). The provider-qualified model
   // dropdown is its first row; wireModelCombo owns its
@@ -853,6 +856,7 @@ export function wireLifeOs() {
       fetchSkills().catch(function () {});
       fetchRecapStatus().catch(function () {});
       refreshLiveMarks();
+      refreshLiveNow();
     } else if (tab === 'settings') {
       fetchChannels().catch(function () {});
     }

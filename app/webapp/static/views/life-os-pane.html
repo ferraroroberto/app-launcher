@@ -59,6 +59,15 @@
           <div id="lifeOsLaunchToolbar" class="launch-toolbar-slot"></div>
         </div>
         <div id="lifeOsState" class="empty-state" role="status" hidden></div>
+        <!-- The sessions running in the Life OS checkout, hidden while there are
+             none (live-now.js). -->
+        <section id="lifeOsLiveGroup" class="lifeos-convo-group lifeos-live-group" data-surface="lifeos.live" aria-labelledby="lifeOsLiveHead" hidden>
+          <div class="lifeos-group-bar">
+            <h4 id="lifeOsLiveHead" class="lifeos-group-head overline">Live now <span id="lifeOsLiveCount" class="lifeos-group-count"></span></h4>
+          </div>
+          <p id="lifeOsLiveUnknown" class="lifeos-live-unknown" role="status" hidden>Couldn’t check for running sessions.</p>
+          <ul id="lifeOsLiveList" class="card-list action-rows lifeos-convo-list" aria-label="Live sessions"></ul>
+        </section>
         <h4 id="lifeOsSkillsHead" class="lifeos-group-head overline" hidden>Skills <span id="lifeOsSkillsCount" class="lifeos-group-count"></span></h4>
         <ul id="lifeOsList" class="card-list action-rows" aria-label="Life OS skills"></ul>
         <div id="lifeOsFilterEmpty" class="empty-state" hidden>

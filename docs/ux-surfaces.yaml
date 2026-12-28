@@ -2641,6 +2641,7 @@ surfaces:
     holds:
       - the page header
       - the Skills card with its one line of controls
+      - the Live now group, while a Life OS session is running
       - the Conversations group, with Archived and System folds
       - the Weekly recap card
       - a card for each skill source saved in Settings, below the recap
@@ -2649,6 +2650,8 @@ surfaces:
         via: Skills
       - to: lifeos.sources
         via: a skill source's card
+      - to: lifeos.live
+        via: Live now
       - to: lifeos.conversations
         via: Conversations
       - to: lifeos.recap
@@ -2684,6 +2687,41 @@ surfaces:
         via: swipe a row
       - to: settings.folders
         via: Open Settings
+
+  - id: lifeos.live
+    area: lifeos
+    title: Live now group
+    root: data-surface
+    walk:
+      state: session-live
+      from: lifeos.tab
+    reach:
+      - above the skills on the Life tab, while a session is running in the life-os checkout
+    holds:
+      - one row per live session, newest first, with its name (the skill's until it has one), running or waiting, the age of that state and a kebab
+    does:
+      - a row opens that session on the Code tab
+    states:
+      - "hidden with nothing running, and during a search"
+      - "session host unreadable: Couldn’t check for running sessions"
+    links:
+      - to: lifeos.live-menu
+        via: row kebab
+
+  - id: lifeos.live-menu
+    area: lifeos
+    title: Live session row menu
+    root: data-surface
+    walk:
+      from: lifeos.live
+      trigger: ".lifeos-live-row .action-row-kebab"
+    reach:
+      - the kebab of a row under Live now
+    holds:
+      - Open on Code and Rename
+    links:
+      - to: terminal.rename-dialog
+        via: Rename
 
   - id: lifeos.sort-menu
     area: lifeos

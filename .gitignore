@@ -137,3 +137,5 @@ webapp/voice-connector-memory.json
 # Settings > Security > Voice connector: what the tray's supervisor last did (src/voice_connector/supervisor_status.py)
 webapp/voice-connector-status.json
 webapp/voice-connector-status.json.tmp
+# Session names waiting for their Life OS conversation — machine-written state
+webapp/life-os-pending-names.json

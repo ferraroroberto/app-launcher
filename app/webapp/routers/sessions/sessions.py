@@ -49,7 +49,7 @@ from app.webapp.routers._helpers import (
     maybe_json,
     mirror_url,
 )
-from app.webapp.routers.life_os import life_os_conversations
+from app.webapp.routers.life_os import life_os_conversations, life_os_names
 from app.webapp.routers.machine import voice_ocr_tts
 from app.webapp.terminal_input import KeystrokeTimer, audit_after_pending, audit_later
 from src import audit, board, instance_role
@@ -330,6 +330,10 @@ async def rename_claude_session(sid: str, request: Request) -> Dict[str, Any]:
                 cfg, sessions, sid, title, client_ip(request))
             if life_os_sync:
                 result = {**result, "life_os_sync": life_os_sync}
+            # Not recorded yet: the name waits for its conversation.
+            await life_os_names.remember_session_name(cfg, sessions, sid, title, life_os_sync)
+    else:
+        await life_os_names.remember_session_name(cfg, [], sid, "", None)
     return result
 
 
