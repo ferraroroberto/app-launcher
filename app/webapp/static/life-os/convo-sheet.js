@@ -23,7 +23,6 @@ import {
 } from './life-os.js';
 import {
   ownModelLabel, pickedModelLabel, resetConvoModel, resumeModelFields, showConvoModel,
-  wireConvoModel,
 } from './life-os-convo-model.js';
 import { askName, closeDoc, loadFile, RENAME_TITLE_SHEET } from './life-os-content.js';
 import { clearConvoSelection, liveMark, liveState, selectConvo } from './convo-list.js';
@@ -38,7 +37,7 @@ import { isWideLayout } from '../shell/layout.js';
 let sheetRow = null;
 
 // Resume reattaches the stored session on the conversation's own model unless
-// "Resume on model" picked another, so the toolbar's provider does not have to
+// "Resume on" picked another, so the toolbar's provider does not have to
 // match it: there is no "select a Claude model" lockout.
 export function canResume(r) {
   return !!(r.resumable && r.skill);
@@ -375,7 +374,6 @@ export function wireConvoSheet() {
     // A reader left open would sit under the modal sheet.
     onRehome: closeConvoViewer,
   });
-  wireConvoModel();
   els.lifeOsConvoSheetResume.addEventListener('click', function () {
     if (sheetRow && canResume(sheetRow)) resumeConversation(sheetRow, 'resume');
   });

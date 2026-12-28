@@ -10,7 +10,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.fixtures.ui import life_launch_switch
-from tests.e2e.fixtures.waits import flush_requests, wait_until
+from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.life_os._support import (
     _FAKE_CONVERSATIONS,
     _RESUMABLE_SID,
@@ -216,6 +216,7 @@ def test_life_os_rename_prefill_of_a_long_topic_is_cut_to_the_title_limit(
     assert patches == []
 
 
+@pytest.mark.iphone
 def test_life_os_rename_refusal_says_why_and_resume_posts_the_session_id(
     authed_page: Page, base_url: str
 ) -> None:
@@ -282,15 +283,16 @@ def test_life_os_rename_refusal_says_why_and_resume_posts_the_session_id(
     }, launches
     expect(authed_page.locator("#lifeOsConvoSheet")).to_be_hidden()
     expect(authed_page.locator("#toast")).to_contain_text("Resumed booking the ferry (Opus)")
-    # The same sheet's Resume on model (one-resume model pick), over the same mocks.
+    # The same sheet's Resume on (one-resume model pick), over the same mocks.
     _pick_a_model_for_one_resume(authed_page)
     _unknown_model_says_so(authed_page)
 
 
 def _pick_a_model_for_one_resume(page: Page) -> None:
-    """The sheet's meta and its menu's "Resume on model" name the conversation's
-    own model; a pick sends that `model` with no `keep_model` for this resume only,
-    closing the sheet puts the own model back, and no settings request is made."""
+    """The sheet's meta and its menu's one-line "Resume on" row name the
+    conversation's own model; the row swaps the same menu to the model list; a pick sends that `model` with no `keep_model` for this resume only,
+    closing the
+    sheet puts the own model back, and no settings request is made."""
     page.route(
         re.compile(r".*/api/life-os/skills/journal-daily/conversations/model\?.*"),
         lambda route: route.fulfill(
@@ -314,17 +316,33 @@ def _pick_a_model_for_one_resume(page: Page) -> None:
     meta = page.locator("#lifeOsConvoSheetMeta")
     expect(meta).to_contain_text("Claude Opus")
     row = _sheet_item(page, "model")
-    expect(row).to_have_attribute("data-sub", "This resume only")
+    expect(row.locator(".row-menu-label")).to_have_text("Resume on")
     expect(row).to_have_attribute("data-value", "Opus ›")
+    # One line, the height of its neighbours.
+    heights = {round(h) for h in stable_eval(
+        page.locator(".row-menu:visible"),
+        "m => [...m.querySelectorAll('.row-menu-item')].map("
+        "b => b.getBoundingClientRect().height)")}
+    assert len(heights) == 1, f"the menu rows differ in height: {heights}"
     row.click()
-    picks = page.locator("#lifeOsConvoModelList .model-switch-pick")
-    expect(picks.locator(".settings-row-label")).to_have_text(["Haiku", "Sonnet", "Opus", "Fable"])
-    # Marked like the chat's Switch model sheet: "Its own" and the check.
-    own = picks.filter(has_text="Opus")
-    expect(own.locator(".settings-row-value")).to_have_text("Its own")
-    expect(own).to_have_attribute("aria-current", "true")
+    menu = page.locator(".row-menu:visible")
+    picks = menu.locator("[data-item=lifeos-convo-model-pick]")
+    expect(menu.locator(".row-menu-label")).to_have_text(
+        ["Back", "Haiku", "Sonnet", "Opus", "Fable"])
+    expect(menu.locator(".row-menu-head")).to_have_text("This resume only")
+    expect(page.locator("dialog[open]")).to_have_count(1)   # no second modal
+    expect(picks.filter(has_text="Opus")).to_have_attribute("data-current", "true")
+    # Back shows the actions again; so does the kebab's next open.
+    menu.locator("[data-item=lifeos-convo-model-back]").click()
+    expect(row).to_be_visible()
+    expect(picks).to_have_count(0)
+    row.click()
+    page.keyboard.press("Escape")
+    expect(menu).to_have_count(0)
+    _sheet_item(page, "model").click()
+    expect(picks.filter(has_text="Opus")).to_have_attribute("data-current", "true")
     picks.filter(has_text="Haiku").click()
-    expect(page.locator("#lifeOsConvoModelSheet")).to_be_hidden()
+    expect(menu).to_have_count(0)
     expect(meta).to_contain_text("Claude Opus · resumes on Haiku")
 
     _close_sheet(page)
@@ -333,6 +351,11 @@ def _pick_a_model_for_one_resume(page: Page) -> None:
     expect(meta).not_to_contain_text("resumes on")
     _sheet_item(page, "model").click()
     picks.filter(has_text="Haiku").click()
+    # A second open marks the pick, and names the way back to its own.
+    _sheet_item(page, "model").click()
+    expect(picks.filter(has_text="Haiku")).to_have_attribute("data-current", "true")
+    expect(picks.filter(has_text="Opus")).to_have_attribute("data-value", "Its own")
+    page.keyboard.press("Escape")
     page.locator("#lifeOsConvoSheetResume").click()
     wait_until(page, lambda: len(launches) == 1, "the resume POST")
     assert launches[0]["model"] == "claude:haiku" and "keep_model" not in launches[0], launches
@@ -342,8 +365,8 @@ def _pick_a_model_for_one_resume(page: Page) -> None:
 
 
 def _unknown_model_says_so(page: Page) -> None:
-    """A conversation whose transcript names no model still offers Resume on
-    model, whose value says it keeps its own."""
+    """A conversation whose transcript names no model still offers Resume on,
+    whose value says it keeps its own."""
     page.route(
         re.compile(r".*/api/life-os/skills/journal-daily/conversations/model\?.*"),
         lambda route: route.fulfill(

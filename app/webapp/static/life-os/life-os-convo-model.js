@@ -1,17 +1,17 @@
 /* The model one resume runs on.
  *
  * The sheet's meta names the model the conversation last ran on (read from its
- * own transcript when the sheet opens), and its menu's "Resume on model" opens
- * a picker for this resume only. Resuming on the conversation's own model sends
+ * own transcript when the sheet opens), and its menu's "Resume on" row swaps
+ * the menu to a model list for this resume only. Resuming on the conversation's own model sends
  * `keep_model`; any other pick sends that `model` and no `keep_model`, so the
  * server resumes the same session with `--model` for that one session. The pick
  * lives in this module and nowhere else: it is cleared when the sheet closes,
  * and nothing here calls a settings route.
  */
 
-import { els, state } from '../state.js';
+import { state } from '../state.js';
 import { jsonApi } from '../api.js';
-import { modelChoices, modelPickRow } from '../shared/model-choices.js';
+import { modelChoices } from '../shared/model-choices.js';
 
 const AGENTS = ['claude', 'codex'];
 
@@ -91,38 +91,22 @@ export function resumeModelFields(row) {
   return mine && mine.pick ? { model: mine.pick.value } : { keep_model: true };
 }
 
-export function openModelPicker() {
-  const sheet = els.lifeOsConvoModelSheet;
-  if (!sheet || !shown || !offered(shown.row)) return;
+// The models the menu's list offers for the shown conversation: `own` marks the
+// one it runs, `current` the one this resume will use, `pick` chooses it.
+export function resumeModels() {
+  if (!shown || !offered(shown.row)) return [];
   const own = ownValue(shown.row.agent, shown.own);
   const current = shown.pick ? shown.pick.value : own;
-  els.lifeOsConvoModelList.replaceChildren.apply(
-    els.lifeOsConvoModelList,
-    modelChoices(shown.row.agent, state.config, own).map(function (c) {
-      return modelPickRow(c, {
-        own: own,
-        current: current,
-        track: 'life-os-convo.model-pick',
-        onPick: function (choice) {
-          if (shown) {
-            shown.pick = choice.value === own ? null : choice;
-            shown.onChange();
-          }
-          sheet.close();
-        },
-      });
-    }),
-  );
-  if (!sheet.open) sheet.showModal();
-}
-
-export function wireConvoModel() {
-  const sheet = els.lifeOsConvoModelSheet;
-  if (!sheet) return;
-  [els.lifeOsConvoModelClose, els.lifeOsConvoModelDone].forEach(function (b) {
-    if (b) b.addEventListener('click', function () { sheet.close(); });
-  });
-  sheet.addEventListener('click', function (ev) {
-    if (ev.target === sheet) sheet.close();
+  return modelChoices(shown.row.agent, state.config, own).map(function (c) {
+    return {
+      label: c.label,
+      own: c.value === own,
+      current: c.value === current,
+      pick: function () {
+        if (!shown) return;
+        shown.pick = c.value === own ? null : c;
+        shown.onChange();
+      },
+    };
   });
 }

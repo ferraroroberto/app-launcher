@@ -270,7 +270,7 @@ def _sheet_has_resume_primary_and_a_kebab(page: Page, base_url: str) -> None:
     surface(page, "lifeos.convo-sheet-menu")
     menu = open_row_menu(page)
     expect(menu.locator(".row-menu-label")).to_have_text([
-        "Pin to top", "Read the conversation", "Open raw", "Resume on model",
+        "Pin to top", "Read the conversation", "Open raw", "Resume on",
         "Rename", "Copy link", "Delete"])
     expect(menu.locator(".row-menu-item").last).to_have_class(re.compile(r"\brow-menu-danger\b"))
     copy.click()

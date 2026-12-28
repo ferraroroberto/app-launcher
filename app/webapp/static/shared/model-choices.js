@@ -1,7 +1,7 @@
 /* The one model list behind both model pickers: the chat's "Switch model"
- * sheet and the Life OS conversation's resume Model row. Both show the same
- * models, in the same order, with the same labels and the same marks, so they
- * cannot drift apart.
+ * sheet and the Life OS conversation menu's "Resume on" list. Both show the
+ * same models, in the same order and with the same labels, so they cannot
+ * drift apart.
  */
 
 import { icon } from '../_vendored/shell/icons/icons.js';

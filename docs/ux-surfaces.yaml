@@ -2929,31 +2929,17 @@ surfaces:
       - the kebab in the conversation sheet's header
     holds:
       - the row menu's items without Resume
-      - Resume on model, with the model it would run on
+      - Resume on, with the model it would run on
+      - the model list that row swaps in, under a This resume only line, with a Back row
+    does:
+      - a model is picked for this resume only and the menu closes
     links:
       - to: lifeos.convo-viewer
         via: Read the conversation
-      - to: lifeos.resume-model-sheet
-        via: Resume on model
       - to: lifeos.doc
         via: Open raw
       - to: chrome.confirm
         via: Delete, Rename or Continue in
-
-  - id: lifeos.resume-model-sheet
-    area: lifeos
-    title: Model for this resume
-    root: data-surface
-    walk:
-      state: resumable-conversation
-      from: lifeos.convo-sheet-menu
-      trigger: '.row-menu [data-item="lifeos-convo-model"]'
-    reach:
-      - Resume on model in the conversation sheet's menu
-    holds:
-      - the models the agent can resume with
-    does:
-      - Done closes
 
   - id: lifeos.start-picker
     area: lifeos
