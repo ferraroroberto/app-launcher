@@ -57,13 +57,13 @@ function shownWhen(models, item) {
 
 function modelItems(kebab) {
   const back = {
-    dataset: { item: 'lifeos-convo-model-back', track: 'life-os-convo.model-back' },
+    dataset: { item: 'lifeos-convo-model-back', track: 'life-os-convo.model-back' }, // term-app-exempt: the control's own ids
     glyph: 'chevron-left', label: 'Back',
     ariaLabel: 'Back to the conversation menu',
     onTap: function () { reopenSheetMenu(kebab, false); },
   };
   return [back].concat(resumeModels().map(function (m) {
-    const dataset = { item: 'lifeos-convo-model-pick', track: 'life-os-convo.model-pick' };
+    const dataset = { item: 'lifeos-convo-model-pick', track: 'life-os-convo.model-pick' }; // term-app-exempt: the control's own ids
     // One mark per row: the tick is the pick, "Its own" the way back to it.
     if (m.current) dataset.current = 'true';
     else if (m.own) dataset.value = 'Its own';
