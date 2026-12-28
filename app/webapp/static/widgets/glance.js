@@ -109,6 +109,8 @@ const CHIEF_STANDING_BY_META = { text: 'standing by', cls: 'is-idle' };
 // The statuses that mean the agent still holds the turn
 // (src/life_os/live_state.py's set, so Code and Life never disagree).
 const IN_TURN_STATUSES = new Set(['working', 'tool-pending', 'waiting-on-task']);
+// At the prompt with nothing pending: no mark.
+const UNMARKED_STATUSES = new Set(['idle']);
 
 // The status mark (widgets/status-mark.js) a session's Board status asks for:
 // 'running', 'waiting' (the turn ended and it waits for the owner), '' when
@@ -116,7 +118,7 @@ const IN_TURN_STATUSES = new Set(['working', 'tool-pending', 'waiting-on-task'])
 // drawn as idle. The chief's "standing by" is idle.
 export function sessionMarkState(status, chief) {
   if (IN_TURN_STATUSES.has(status)) return 'running';
-  if (status === 'idle' || (chief && CHIEF_STANDING_BY_STATUSES.has(status))) return '';
+  if (UNMARKED_STATUSES.has(status) || (chief && CHIEF_STANDING_BY_STATUSES.has(status))) return '';
   return status !== 'unknown' && Object.prototype.hasOwnProperty.call(STATUS_META, status)
     ? 'waiting' : 'unknown';
 }
