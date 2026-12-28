@@ -26,6 +26,7 @@ from src import boot_autostart, hub_endpoint, password, remote_power_guard, syst
 from src.agents import AGENTS, DEFAULT_AGENT, is_installed
 from src.chief.autopilot import MODES as AUTOPILOT_MODES
 from src.chief.autopilot import autopilot_mode, checked_mode
+from src.chief.events.cap_raised import publish_cap_raised
 from src.clients import hub_health, hub_url
 from src.desktop import lid_keep_awake, prevent_lock
 from src.launching import agy_models
@@ -751,6 +752,9 @@ async def patch_config(request: Request) -> Dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     request.app.state.webapp_config = new_cfg
+    # A looser admission limit wakes the chief through its mailbox; the writer
+    # logs and swallows its own failure, so the save never depends on it.
+    await run_on(BOARD_FILES, publish_cap_raised, cfg, new_cfg)
     if "llm_hub_url" in patch or "llm_hub_enabled" in patch:
         # The cached verdict belongs to the old address (or to none).
         hub_health.invalidate()

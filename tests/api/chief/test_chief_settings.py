@@ -426,6 +426,16 @@ class TestChiefCapRaisedEvent:
         (event,) = self._events(inbox)
         assert (event["old"], event["new"]) == (3, 3)
 
+    def test_a_raised_admission_limit_writes_one_event_naming_it(
+        self, webapp_client, inbox
+    ):
+        client, _, _ = webapp_client
+        assert client.post("/api/config", json={"admission_heavy_max": 6}).status_code == 200
+        (event,) = self._events(inbox)
+        assert (event["kind"], event["limit"], event["old"], event["new"]) == (
+            "cap-raised", "admission_heavy_max", 3, 6,
+        )
+
     def test_a_failed_mailbox_write_does_not_fail_the_save(
         self, webapp_client, inbox, monkeypatch
     ):
