@@ -110,7 +110,7 @@ function menuItems(r, inSheet, showModels) {
   if (manage.length) manage[0].dataset.group = 'start';
   return [
     !inSheet && running && {
-      dataset: { item: 'lifeos-convo-stop', track: 'life-os-convo.stop' },
+      dataset: { item: 'lifeos-convo-stop', track: 'life-os-convo.stop' }, // term-app-exempt: the control's own ids
       // Not `danger`: the menu would sink it below the others, and it leads.
       glyph: 'octagon-x', label: 'Stop',
       onTap: function () { stopConversation(r); },
