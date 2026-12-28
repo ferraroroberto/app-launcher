@@ -65,6 +65,31 @@ def group_by_conversation(
     return live
 
 
+def stoppable_sessions(
+    cfg: WebappConfig, sessions: List[Dict[str, Any]], groups: Dict[str, List[Dict[str, Any]]],
+) -> Dict[str, List[str]]:
+    """Per conversation, the ids of the sessions on it now: the ones Stop may end.
+
+    Narrower than :func:`group_by_conversation`: a session launched to resume
+    one conversation and since claimed for another still counts as attached to
+    both, but stopping it for the first would end the work in the second.
+    """
+    alive = [s for s in sessions if s.get("alive", True)]
+    state = board.read_sessions_state(Path(cfg.sessions_state_file))
+    on_now: Dict[str, str] = {}
+    for sess in alive:
+        session_id = str(sess.get("session_id"))
+        claimed = board.state_sid_for_session(alive, state["rows"], session_id)
+        conversation = claimed or claude_resume_id(sess)
+        if conversation:
+            on_now[session_id] = str(conversation).lower()
+    owned: Dict[str, List[str]] = {}
+    for conversation, attached in groups.items():
+        ids = [str(s.get("session_id")) for s in attached]
+        owned[conversation] = [i for i in ids if on_now.get(i) == conversation]
+    return owned
+
+
 def live_conversations(cfg: WebappConfig) -> Dict[str, Dict[str, Any]]:
     """One session per live conversation id (the last seen).
 

@@ -2797,7 +2797,7 @@ surfaces:
       - Archived and System folds
     does:
       - a row opens the conversation sheet, and the last-opened one stays filled
-      - on a touch screen a row swipes right to Resume and left to Pin or Unpin
+      - "on a touch screen a row swipes right to Resume (Stop while its session works) and left to Pin or Unpin"
     states:
       - a status line for loading, empty and failed
       - "a row's mark: a spinner while its session works, a dot while it waits for you, a muted mark when that could not be checked, nothing without a session"
@@ -2858,7 +2858,7 @@ surfaces:
     reach:
       - the kebab on a conversation row
     holds:
-      - Resume, with its reason as the header when it can't run
+      - "Resume, with its reason as the header when it can't run; Stop instead while the conversation's session works"
       - Pin to top or Unpin
       - Read the conversation (not on a wide window, whose pane shows it) and Open raw
       - Continue in Codex or Claude, when the model pill names the other agent
@@ -2933,7 +2933,7 @@ surfaces:
       - the kebab in the conversation sheet's header
     holds:
       - the row menu's items without Resume
-      - Resume on, with the model it would run on
+      - Resume on, with the model it would run on, not while the conversation's session works
       - the model list that row swaps in, under a This resume only line, with a Back row
     does:
       - a model is picked for this resume only and the menu closes

@@ -38,7 +38,7 @@ def _row(day: int, topic: str, **fields) -> dict:
 
 def _rows() -> list:
     return [
-        _row(9, "bean rows", live="running"),
+        _row(9, "bean rows", live="running", live_sessions=["s-run"]),
         _row(8, "shed beam", live="waiting"),
         _row(7, "compost bin", live="none"),
         _row(6, "pruning plan", live="unknown"),
@@ -47,8 +47,8 @@ def _rows() -> list:
 
 
 def _serve(page: Page, rows: list) -> dict:
-    """The list from ``rows`` (pins written back into it) and every POST the page makes."""
-    seen: dict = {"pins": [], "launches": [], "lists": 0}
+    """The list from ``rows`` (pins and stops written back into it) and every POST the page makes."""
+    seen: dict = {"pins": [], "launches": [], "stops": [], "lists": 0}
 
     def _list(route):
         seen["lists"] += 1
@@ -67,6 +67,17 @@ def _serve(page: Page, rows: list) -> dict:
             "conversation_action": "open", "model": "", "model_kept": None,
             "session": {"session_id": "s-live", "kind": "remote"}}))
 
+    def _sessions(route):
+        route.fulfill(status=200, content_type="application/json", body=_json.dumps({"sessions": [
+            {"session_id": "s-run", "name": "bean chat", "kind": "remote", "alive": True}]}))
+
+    def _stop(route):
+        seen["stops"].append(route.request.url.rsplit("/", 2)[1])
+        rows[0].update(live="none", live_sessions=[])
+        route.fulfill(status=200, content_type="application/json", body=_json.dumps({"ok": True}))
+
+    page.route(re.compile(r".*/api/claude-code/sessions$"), _sessions)
+    page.route(re.compile(r".*/api/claude-code/sessions/[^/]+/stop$"), _stop)
     base = r".*/api/life-os/skills/journal-daily/conversations"
     _mock_skills(page)
     page.route(re.compile(base + "$"), _list)
@@ -177,6 +188,31 @@ def test_a_pin_groups_its_row_and_a_running_one_resumes_into_its_session(
     expect(_subheads(page)).to_have_count(0)
     _the_handoff_follows_the_toolbar_after_the_menu_was_built(page)
     _resume_on_a_running_conversation_opens_its_session(page, seen)
+    _a_running_rows_kebab_stops_its_session(page, seen)
+
+
+def _a_running_rows_kebab_stops_its_session(page: Page, seen: dict) -> None:
+    """Stop leads the running row's kebab and the live mark clears in place; the
+    sheet offers no model pick while it runs, and Resume is back afterwards."""
+    model = page.locator(".lifeos-menu [data-item=lifeos-convo-model]")
+    _open_sheet(page, 0)
+    page.locator("#lifeOsConvoSheetMenu").click()
+    expect(open_row_menu(page).locator("[data-item=lifeos-convo-pin]")).to_be_visible()
+    expect(model).to_be_hidden()
+    page.keyboard.press("Escape")
+    _close_sheet(page)
+
+    first = _convo_rows(page).first
+    first.locator(".action-row-kebab").click()
+    menu = open_row_menu(page)
+    expect(menu.locator(".row-menu-label").first).to_have_text("Stop")
+    expect(menu.locator("[data-item=lifeos-convo-resume]")).to_have_count(0)
+    menu.locator("[data-item=lifeos-convo-stop]").click()
+    wait_until(page, lambda: seen["stops"] == ["s-run"], "the stop POST")
+    expect(first.locator(".lifeos-live")).to_have_count(0)
+    first.locator(".action-row-kebab").click()
+    expect(open_row_menu(page).locator(".row-menu-label").first).to_have_text("Resume")
+    assert len(seen["launches"]) == 1, seen
 
 
 def _the_handoff_follows_the_toolbar_after_the_menu_was_built(page: Page) -> None:
@@ -216,8 +252,8 @@ def _a_swipe_resumes_or_pins_and_a_mouse_never_does(page: Page, seen: dict) -> N
         return page.evaluate(_SWIPE, {"index": index, "dx": dx, "type": kind})
 
     assert swipe(0, 330, "mouse")["side"] == ""
-    # Resume by name on a running conversation too.
-    assert swipe(0, 330) == {"side": "leading", "label": "Resume", "after": ""}
+    # Not running (here: waiting for the owner): the swipe still resumes.
+    assert swipe(1, 330) == {"side": "leading", "label": "Resume", "after": ""}
     wait_until(page, lambda: len(seen["launches"]) == 1, "the swiped resume")
     assert swipe(1, -330)["label"] == "Pin"
     wait_until(page, lambda: len(seen["pins"]) == 1, "the swiped pin")
@@ -228,6 +264,11 @@ def _a_swipe_resumes_or_pins_and_a_mouse_never_does(page: Page, seen: dict) -> N
     # One that can't resume rests open on its reason.
     assert swipe(4, 330) == {"side": "leading", "label": "Capture is missing.", "after": "leading"}
     flush_requests(page)
+    assert len(seen["launches"]) == 1, seen
+    # A running one stops instead, and its live mark clears without a reload.
+    assert swipe(0, 330) == {"side": "leading", "label": "Stop", "after": ""}
+    wait_until(page, lambda: seen["stops"] == ["s-run"], "the swiped stop")
+    expect(_convo_rows(page).first.locator(".lifeos-live")).to_have_count(0)
     assert len(seen["launches"]) == 1, seen
 
 

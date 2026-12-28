@@ -9,7 +9,7 @@
  * list instead (convo-pane.js).
  */
 
-import { els } from '../state.js';
+import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, toast, writeClipboard } from '../api.js';
 import { applyLaunchSizePayload } from '../shared/launch-size.js';
 import { fitTitle, nameLabel } from '../shared/format.js';
@@ -30,6 +30,8 @@ import { isDocked, resetPane, showSheet, wirePane } from './convo-pane.js';
 import { attachSheetMenu, closeSheetMenu } from './convo-menu.js';
 import { convoId, convoName, convoSummary, convoWhen } from './convo-text.js';
 import { refreshLiveMarks, rerenderConvos } from './life-os-convos.js';
+import { refreshLiveNow } from './live-now.js';
+import { fetchSessions, stopSession } from '../sessions/sessions.js';
 import { syncFailed } from './title-sync.js';
 import { isWideLayout } from '../shell/layout.js';
 
@@ -41,6 +43,34 @@ let sheetRow = null;
 // match it: there is no "select a Claude model" lockout.
 export function canResume(r) {
   return !!(r.resumable && r.skill);
+}
+
+// The sessions a running conversation's Stop ends. Empty for any other state,
+// which keeps Resume.
+export function stopTargets(r) {
+  return liveState(r) === 'running' ? (r.live_sessions || []) : [];
+}
+
+// Stop them the way the Code tab does. The full records are read first: the
+// chief and Telegram guards are decided from a session's name and label.
+export async function stopConversation(r) {
+  const ids = stopTargets(r);
+  if (!(await fetchSessions.fresh())) {
+    toast('Stop failed: couldn’t read the session list', 'error');
+    return;
+  }
+  const found = (state.sessions || []).filter(function (s) {
+    return ids.indexOf(s.session_id) !== -1;
+  });
+  if (!found.length) toast('That session has already ended', 'good');
+  for (const session of found) {
+    if (!(await stopSession(session))) return;
+  }
+  // The host takes a moment to end it, as the Code tab's own list allows.
+  setTimeout(function () {
+    refreshLiveNow();
+    refreshLiveMarks();
+  }, 1500);
 }
 
 // The harness a "Continue in …" would hand off to: the toolbar's, when it

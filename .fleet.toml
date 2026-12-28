@@ -1319,6 +1319,7 @@ theme_storage_key = "app-launcher.theme"
 # real bot), and card taps that open a URL.
 no_go = [
     ".row-menu-danger",
+    "[data-item=lifeos-convo-stop]",
     ".action-row-main",
     ".session-open",
     ".job-run-btn",
@@ -1400,6 +1401,7 @@ command = ["scripts/design_review_synthetic.py"]
 startup_timeout_s = 180
 no_go = [
     ".row-menu-danger",
+    "[data-item=lifeos-convo-stop]",
     ".action-row-main:not(.board-card-session):not(.lifeos-convo-row .action-row-main)",
     ".session-open",
     ".job-run-btn",
