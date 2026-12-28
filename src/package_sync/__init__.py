@@ -6,3 +6,7 @@ own gate decides and every pass whose release has a changelog entry merges, majo
 nothing restarts unasked.
 Reference: docs/jobs/package-sync.md.
 """
+
+#: Set to ``1``, the package sync routes only read. The disposable test webapp sets it: its
+#: pinned scan root lists a real checkout, which a run would cut, merge and push.
+READ_ONLY_ENV = "LAUNCHER_PACKAGE_SYNC_READ_ONLY"

@@ -14,6 +14,7 @@ from src.clients.github import GH_CMD_ENV
 from src.desktop.input import FAKE_INPUT_ENV
 from src.fake_machine import FAKE_MACHINE_ENV
 from src.life_os.google_calendar import TOKEN_ENV as CALENDAR_TOKEN_ENV
+from src.package_sync import READ_ONLY_ENV as PACKAGE_SYNC_READ_ONLY_ENV
 from src.runtime_data import app_dir_env_var
 from tests.e2e.fixtures.env import (
     AUDIT_DIR_ENV,
@@ -69,6 +70,9 @@ def webapp_isolation_env(
         # Listening ports and CPU load are invented, so two runs of one commit
         # show the same rows, not this machine's.
         FAKE_MACHINE_ENV: "1",
+        # The pinned scan root lists a real checkout; a package sync write that
+        # reaches the server must not move it.
+        PACKAGE_SYNC_READ_ONLY_ENV: "1",
         # Settings asks Google about the Life OS calendar token: a disposable
         # run reads none, never the owner's.
         CALENDAR_TOKEN_ENV: str(host_state_dir / "no-google-token.json"),

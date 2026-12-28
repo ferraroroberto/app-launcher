@@ -27,16 +27,19 @@ A run goes on on its own thread and survives a closed sheet. One run at a time: 
 start answers 409. The list and the progress are token-gated; starting a run and restarting
 an app are passkey-gated, as is filing a fix (``src/middleware/routes.py``), because a run commits, installs,
 runs each repo's gate and pushes with this computer's git sign-in.
+
+A disposable test instance sets ``LAUNCHER_PACKAGE_SYNC_READ_ONLY=1``: every ``POST`` answers 403.
 """
 
 from __future__ import annotations
 
 import logging
+import os
 from concurrent.futures import Future
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 
 from app.webapp.route_pools import OUTBOUND, PACKAGE_SYNC, run_on
 from app.webapp.routers._helpers import maybe_json
@@ -46,7 +49,7 @@ from src.chief.events import fix_filed
 from src.clients import github as github_client
 from src.clients import github_issues
 from src.clients import session as session_client
-from src.package_sync import failure, journal
+from src.package_sync import READ_ONLY_ENV, failure, journal
 from src.package_sync.listing import clear_versions, listing, rows
 from src.package_sync.move import SKIPPED, Context
 from src.package_sync.repos import PinnedRepo, find
@@ -58,7 +61,15 @@ from src.progress.run_tracker import RunProgress, idle_snapshot
 from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
+
+
+def _refuse_writes_when_read_only(request: Request) -> None:
+    """403 every write on this router while ``READ_ONLY_ENV`` is ``1``, one added later included."""
+    if request.method != "GET" and os.environ.get(READ_ONLY_ENV) == "1":
+        raise HTTPException(status_code=403, detail=f"package sync is read-only here ({READ_ONLY_ENV}=1)")
+
+
+router = APIRouter(dependencies=[Depends(_refuse_writes_when_read_only)])
 
 _RUN = RunProgress()
 # The run in flight, held so it is not collected while its thread works.
