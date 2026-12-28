@@ -70,16 +70,17 @@ function convoRow(r, chips, opts) {
   const mark = liveMark(r);
   // The mark sits between the two buttons: a tap on it is a tap on the row.
   if (mark) mark.addEventListener('click', open);
+  const words = [
+    convoWhen(opts.created ? r.date : (r.last_interaction || r.date)),
+    opts.scoped ? '' : r.skill,
+    convoSummary(r),
+  ].filter(Boolean).join(' · ');
   const row = actionRow({
     id: convoId(r),
     className: 'lifeos-convo-row',
     title: name,
     metaSplit: true,
-    meta: [
-      convoWhen(opts.created ? r.date : (r.last_interaction || r.date)),
-      opts.scoped ? '' : r.skill,
-      convoSummary(r),
-    ].filter(Boolean).join(' · '),
+    meta: words,
     chips: chips,
     label: 'Open ' + name,
     onMain: open,
@@ -98,6 +99,9 @@ function convoRow(r, chips, opts) {
       },
     },
   });
+  // The line stays one line and a long summary runs past it: the title keeps
+  // the whole line reachable, and the row's sheet shows the summary in full.
+  if (words) row.meta.querySelector('.action-row-meta-text').title = words;
   attachRowMenu(row.kebab, r);
   paintSelected(row.li);
   return row.li;
