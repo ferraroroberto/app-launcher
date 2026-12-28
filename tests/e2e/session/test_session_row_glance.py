@@ -211,6 +211,9 @@ def test_code_rows_and_board_cards_share_the_session_row(
     card("b-wait").locator("button.board-card").click()
     expect(card("b-wait").locator(".board-drawer")).to_be_visible()
 
+    authed_page.locator("#tabClaude").click()
+    _check_marks_swipes_and_hover(authed_page, base_url)
+
 
 # Each row's status, and the mark it must draw (None: no mark).
 _MARKS = [
@@ -241,15 +244,14 @@ _SWIPE = """async (el, dx) => {
 }"""
 
 
-@pytest.mark.iphone
-def test_code_row_marks_swipes_and_hover(authed_page: Page, base_url: str) -> None:
+def _check_marks_swipes_and_hover(authed_page: Page, base_url: str) -> None:
+    """The Code rows' marks, swipes and hover, on a second session list."""
     authed_page.set_viewport_size({"width": 390, "height": 844})
     sessions = [
         {**_SESSIONS[1], "session_id": sid, "name": sid, "prompt_title": sid,
          "board_column": "claude_turn", **extra}
         for sid, extra, _ in _MARKS
     ]
-    _mock(authed_page)
     authed_page.route(re.compile(r".*/api/claude-code/sessions$"), lambda route: route.fulfill(
         status=200, content_type="application/json", body=_json.dumps({"sessions": sessions})))
     stops: list = []

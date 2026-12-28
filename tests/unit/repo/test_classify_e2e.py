@@ -290,6 +290,7 @@ _LIFEOS_TARGETS = (
     " tests/e2e/settings/test_data_structure.py"
     " tests/e2e/settings/test_life_os_calendar.py"
     " tests/e2e/shell/test_async_list_states.py tests/e2e/screens/test_screen_shots.py"
+    " tests/e2e/session/test_session_row_glance.py"
 )
 
 # What an e2e test says when it exercises a surface's modules: the module file,
