@@ -44,6 +44,12 @@ extra_junctions = ["webapp/certificates"]
 
 [vendored]
 security_ratchet_doc = { src = "docs/ratchets/safety/security-ratchet.md", sha = "895aa122f45cb7655427b0e9890beee7d8db6140", dest = "docs/ratchets/safety/security-ratchet.md" }
+# The test value ratchet's run ledger, unit reporter, spawn probe and weekly burst.
+unit_ledger = { src = "scripts/ledger/unit_ledger.py", sha = "318888f4b3f14526e3416ceb18368c07aacd422e", dest = "scripts/unit_ledger.py" }
+spawn_probe = { src = "scripts/ledger/spawn_probe", sha = "318888f4b3f14526e3416ceb18368c07aacd422e", dest = "scripts/spawn_probe" }
+unit_ledger_pytest = { src = "scripts/ledger/unit_ledger_pytest.py", sha = "318888f4b3f14526e3416ceb18368c07aacd422e", dest = "scripts/unit_ledger_pytest.py" }
+weekly_burst = { src = "scripts/ledger/weekly_burst.py", sha = "318888f4b3f14526e3416ceb18368c07aacd422e", dest = "scripts/weekly_burst.py" }
+test_value_ratchet_doc = { src = "docs/ratchets/testing/test-value-ratchet.md", sha = "b100d2c2ef0bed16b736f4487b62cb5c6c2776ba", dest = "docs/ratchets/testing/test-value-ratchet.md" }
 design_lint_ratchet_doc = { src = "docs/ratchets/web/design-lint-ratchet.md", sha = "8720322", dest = "docs/ratchets/web/design-lint-ratchet.md" }
 installer = { src = "src/installer.py", sha = "1dfb7afd31a2e7e536c91729c559438037b99ef0", dest = "src/installer.py" }
 installer_migrate = { src = "src/installer_migrate.py", sha = "895aa122f45cb7655427b0e9890beee7d8db6140", dest = "src/installer_migrate.py" }
@@ -2009,3 +2015,20 @@ remote     = "origin"
 base       = "main"
 # The one deselected test starts a script through ./.venv, which the bot's temporary checkout does not have.
 gate       = ["{python}", "-m", "pytest", "-q", "-n", "4", "tests", "--ignore=tests/e2e", "--deselect", "tests/unit/launching/test_ps_script.py::TestUnderAllSigned::test_the_session_host_restart_starts_under_allsigned"]
+
+# ---------------------------------------------------------------------------
+# [test_value_ratchet] / [test_value_burst] -- a test module new in a diff shows its
+# value. scripts/verify-before-ship.ps1 records the non-e2e unit run in a ledger and runs
+# `new-test-value` alone on it: spawn and flake counts measure cost and noise, so the
+# weekly job reports them. The ledger, coverage map and burst results sit in
+# runtime_data_dir("app-launcher")/test-value, never in the tree.
+# scripts/run-weekly-burst.bat is the weekly job. A new test module records its entry in
+# .ratchets/test-value.json in the same change (tests/unit/repo/test_test_value_baseline.py).
+# Procedure: docs/ratchets/testing/test-value-ratchet.md.
+[test_value_ratchet]
+enabled     = true
+unit_runner = ["-m", "pytest", "-q", "-p", "scripts.unit_ledger_pytest"]
+
+[test_value_burst]
+enabled = true
+gate    = ["-m", "pytest", "-q", "-p", "scripts.unit_ledger_pytest", "--ignore=tests/e2e"]

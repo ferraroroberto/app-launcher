@@ -266,15 +266,31 @@ try {
     Phase "runtime write probe (snapshot)..."
     & $python -m fleet_ratchets.runtime_write_ratchet --snapshot $runtimeSnapshot
     if ($LASTEXITCODE -ne 0) { Fail "runtime write probe could not take its snapshot (exit $LASTEXITCODE)." }
-    Phase "pytest (non-e2e, $unitLabel)..."
-    & $python -m pytest -q --ignore=tests/e2e @($unitPlan.Args)
-    if ($LASTEXITCODE -ne 0) { Fail "non-e2e pytest suite failed." }
+    # The unit run is recorded in the run ledger, which the test value ratchet reads right
+    # after. The ledger is this machine's history, shared by every worktree, so it sits
+    # outside the tree. The browser suite is left out: it is diff-routed, so its modules
+    # would drop out of the baseline on a run that skipped it.
+    $tvState = & $python -c "from src.runtime_data import runtime_data_dir; print(runtime_data_dir('app-launcher') / 'test-value')"
+    if ($LASTEXITCODE -ne 0 -or -not $tvState) { Fail "the test value state folder could not be resolved (src.runtime_data)." }
+    $tvLedger = Join-Path $tvState "gate-unit-ledger.jsonl"
+    $tvMap = Join-Path $tvState "test-value-coverage-map.json"
+    $tvRun = [guid]::NewGuid().ToString("N")
+    $unitBase = @("-q", "-p", "scripts.unit_ledger_pytest", "--ignore=tests/e2e")
+    $unitPasses = $unitBase + @($unitPlan.Args)
     if (@($unitPlan.SerialArgs).Count -gt 0) {
-        Phase "pytest (non-e2e serial pass, tests marked serial, after the workers)..."
-        & $python -m pytest -q --ignore=tests/e2e @($unitPlan.SerialArgs)
-        # Exit 5 is "collected nothing": no serial test is not a failure.
-        if ($LASTEXITCODE -ne 0 -and $LASTEXITCODE -ne 5) { Fail "non-e2e pytest serial pass failed." }
+        $unitPasses += @("--then") + $unitBase + @($unitPlan.SerialArgs)
     }
+    Phase "pytest (non-e2e, $unitLabel)..."
+    & $python scripts/unit_ledger.py run --ledger $tvLedger --label gate --run-id $tvRun -- $python -m scripts.run_unit_passes @unitPasses
+    if ($LASTEXITCODE -ne 0) { Fail "non-e2e pytest suite failed." }
+
+    # A test module new in the diff shows its value or fails here. Only that rule gates:
+    # spawn and flake counts are read weekly (scripts/run-weekly-burst.bat).
+    Phase "test value ratchet..."
+    & $python -m fleet_ratchets.test_value_ratchet --rules new-test-value --ledger $tvLedger --run-id $tvRun --coverage-map $tvMap --probe-dir "scripts/spawn_probe"
+    $tvExit = $LASTEXITCODE
+    if ($tvExit -eq 3) { Fail "test value ratchet NOT CONFIRMED (see the reason above)." }
+    if ($tvExit -ne 0) { Fail "test value ratchet failed: a new test module shows no value; see docs/ratchets/testing/test-value-ratchet.md." }
 
     # Diff-proportionate e2e routing. Classify the branch's
     # changed files vs main and run an e2e slice proportionate to the diff:
