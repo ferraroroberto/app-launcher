@@ -12,7 +12,7 @@ from src.middleware.routes import terminal_guard_level
 from src.package_sync import listing as listing_mod
 from src.package_sync import move as move_mod
 from src.webapp_config import update_webapp_config
-from tests._git_helper import GIT_HEAVY
+from tests._git_helper import GIT_HEAVY, git
 from tests._package_sync_repos import (
     add_helpers,
     gate_line,
@@ -22,6 +22,7 @@ from tests._package_sync_repos import (
     row_of,
 )
 from tests._pc_trust import treat_testclient_as_pc
+from tests.e2e._autoboot_env import webapp_isolation_env
 
 pytestmark = GIT_HEAVY
 
@@ -171,3 +172,26 @@ def test_retry_skipped_runs_only_the_skipped_pairs_and_keeps_the_other_results(s
     last = {r["name"]: r for r in _wait(sync_env, again["started_at"])["results"]}
     assert last["was-busy"]["outcome"] == "merged" and last["pins-it"] == first["pins-it"]
     assert terminal_guard_level(url) == "passkey"
+
+
+def test_the_disposable_webapps_env_refuses_every_write_and_moves_no_repo(sync_env, tmp_path, monkeypatch):
+    env = webapp_isolation_env(session_host_port=1, config_path=tmp_path, startup_dir=tmp_path,
+                               audit_dir=tmp_path, runtime_data_dir=tmp_path, host_state_dir=tmp_path)
+    for name, value in env.items():
+        monkeypatch.setenv(name, value)
+    repo = tmp_path / "projects" / "pins-it"
+
+    def state():
+        return [git(repo, *args) for args in (("rev-parse", "HEAD"), ("for-each-ref",), ("status", "--porcelain"))]
+
+    before = state()
+    # The run first: it is the write that moves a repo.
+    writes = sorted((r.path for r in router_mod.router.routes if "POST" in r.methods),
+                    key=lambda path: path != "/api/package-sync/run")
+    assert writes[0] == "/api/package-sync/run" and len(writes) > 1
+    for path in writes:
+        refused = sync_env.post(path.replace("{project_id}", "pins-it"), json={})
+        assert refused.status_code == 403, path
+    assert state() == before
+    assert sync_env.get("/api/package-sync").json()["repos"][0]["pinned"] == "1.0.0"
+
