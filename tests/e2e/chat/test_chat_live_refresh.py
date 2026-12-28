@@ -156,6 +156,7 @@ def _check_question_cards_arrive_and_answer(page: Page, tr):
     expect(live).to_have_attribute("data-mode", "answered", timeout=OVERLAY_OPEN_MS)
     expect(live.locator(".tr-ask-opt--picked .tr-ask-label")).to_have_text("Await it")
     expect(live.locator(".tr-ask-opt:enabled")).to_have_count(0)
+    _check_two_waiting_calls_answer_in_order(page, tr, answers)
     _check_multi_select_takes_typed_text(page, tr, answers)
     return live
 
@@ -199,6 +200,43 @@ def _check_multi_select_takes_typed_text(page: Page, tr, answers: list) -> None:
     expect(card.locator(".tr-ask-opt--picked .tr-ask-label")).to_have_text("Banana")
     expect(card.locator(".tr-ask-typed")).to_have_text("Typed answer: “Teal blue”")
     _check_copilot_form_card(page, tr, answers)
+
+
+def _check_two_waiting_calls_answer_in_order(page: Page, tr, answers: list) -> None:
+    """Cover two question calls in one turn: the first is answerable, the second becomes so by itself."""
+    # The terminal shows the oldest call of the turn, so only that card is live;
+    # a tool call the agent made beside them does not close either.
+    tr.append(_question("toolu_first", 701), _question("toolu_second", 702),
+              _tool("Read", "conftest.py", "ok", 703))
+    _tick(page, tr)
+    first = page.locator('#transcriptList .tr-ask-item[data-call-id="toolu_first"]')
+    second = page.locator('#transcriptList .tr-ask-item[data-call-id="toolu_second"]')
+    expect(first).to_have_attribute("data-mode", "live", timeout=OVERLAY_OPEN_MS)
+    expect(second).to_have_attribute("data-mode", "next")
+    expect(second.locator(".tr-ask-status")).to_have_text("Next: answer the question above first")
+    expect(second.locator(".tr-ask-opt:enabled")).to_have_count(0)
+    first.locator(".tr-ask-opt").first.click()
+    expect(first).to_have_attribute("data-mode", "sent")
+    # Sent is not taken: the terminal still shows the first until its result.
+    expect(second).to_have_attribute("data-mode", "next")
+    tr.append(_result("toolu_first", 704))
+    _tick(page, tr)
+    expect(first).to_have_attribute("data-mode", "answered", timeout=OVERLAY_OPEN_MS)
+    expect(second).to_have_attribute("data-mode", "live")
+    second.locator(".tr-ask-opt").first.click()
+    assert [a["tool_use_id"] for a in answers[-2:]] == ["toolu_first", "toolu_second"], answers
+    tr.append(_result("toolu_second", 706), _turn("assistant", "both taken", 710))
+    _tick(page, tr)
+    expect(second).to_have_attribute("data-mode", "answered", timeout=OVERLAY_OPEN_MS)
+
+
+def _result(call_id: str, offset: int) -> dict:
+    """The answer to a :func:`_question`, as a result line of its own."""
+    return {
+        "kind": "tool_result", "timestamp": "2026-09-19T10:01:09Z", "text": "answered",
+        "truncated": False, "tool_use_id": call_id, "answers": {"Which fix?": "Await it"},
+        "sidechain": False, "offset": offset,
+    }
 
 
 def _check_copilot_form_card(page: Page, tr, answers: list) -> None:

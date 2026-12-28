@@ -45,7 +45,7 @@ from src.board.cards.dispatch_ids import (
 from src.board.live.agy_tasks import agy_turn_ended_clean, outstanding_agy_task_stamps
 from src.board.live.state import parse_iso, utc_now
 from src.session_view.conversation.model_switch import set_model_id
-from src.session_view.screen import agy_question, copilot_ask
+from src.session_view.screen import agy_question
 
 logger = logging.getLogger(__name__)
 
@@ -300,7 +300,7 @@ def _tail_lines(path: Any, n_bytes: int) -> Tuple[List[str], bool]:
     return raw.decode("utf-8", errors="replace").splitlines(), size > n_bytes
 
 
-class _ExchangeTail:
+class ExchangeTail:
     """One card's :data:`_EXCHANGE_TAIL_BYTES` transcript tail, read and
     parsed at most once.
 
@@ -492,7 +492,7 @@ def _transcript_overlay(
     now: Optional[datetime] = None,
     live_title: Optional[str] = None,
     last_output_at: Optional[float] = None,
-    tail: Optional[_ExchangeTail] = None,
+    tail: Optional[ExchangeTail] = None,
     process_confirmed: bool = True,
 ) -> tuple:
     """Override a waiting status with ``working`` (or, for a long-stuck
@@ -546,7 +546,7 @@ def _transcript_overlay(
     split is scoped to ``needs-you``, and :func:`_refine_waiting_status` does
     the rest of that split once this function is done overriding.
 
-    ``tail`` is the card's shared :class:`_ExchangeTail` — pass the
+    ``tail`` is the card's shared :class:`ExchangeTail` — pass the
     same one on to :func:`_refine_waiting_status` so the two scans share one
     read. Omitted, a private one is built for this path.
 
@@ -572,7 +572,7 @@ def _transcript_overlay(
         if activity is not None and activity - updated > _RESUME_EPSILON:
             return cs.WORKING, activity
     pending_since = _pending_background_dispatch_launched_at(
-        tail if tail is not None else _ExchangeTail(transcript), now,
+        tail if tail is not None else ExchangeTail(transcript), now,
     )
     if pending_since is not None:
         if (
@@ -586,7 +586,7 @@ def _transcript_overlay(
 
 
 def _outstanding_dispatch_stamps(
-    tail: _ExchangeTail, now: Optional[datetime] = None,
+    tail: ExchangeTail, now: Optional[datetime] = None,
 ) -> Tuple[List[Optional[datetime]], Optional[int]]:
     """Launch stamps of every dispatch the tail never saw end, plus the last
     ``turn_duration`` line's ``pendingBackgroundAgentCount``.
@@ -665,7 +665,7 @@ def _outstanding_dispatch_stamps(
 
 
 def _pending_background_dispatch_launched_at(
-    tail: _ExchangeTail, now: Optional[datetime] = None,
+    tail: ExchangeTail, now: Optional[datetime] = None,
 ) -> Optional[datetime]:
     """The earliest still-outstanding background dispatch's own launch
     timestamp, or ``None`` if nothing is pending (the ``stalled`` status
@@ -713,7 +713,7 @@ def _pending_background_dispatch_launched_at(
     large intervening tool result (e.g. a file ``Read``) by the time the turn
     ends, and the 8 KB window sized for the cheap mtime pre-filter was
     empirically too small to still reach it. The read, torn-first-line drop
-    and parse are :class:`_ExchangeTail`'s, shared with
+    and parse are :class:`ExchangeTail`'s, shared with
     :func:`_tail_tool_use_pairs`.
 
     Even :data:`_EXCHANGE_TAIL_BYTES` is just a window: a long turn can push
@@ -747,17 +747,17 @@ def _pending_background_dispatch_launched_at(
 # The tool_use names that block on a human decision, not just an async
 # result — a caller must be able to tell "blocked on a human" apart from
 # "finished, nothing wanted" without fetching the exchange.
-_PENDING_DECISION_TOOL_NAMES = frozenset({"AskUserQuestion", "ExitPlanMode"})
+PENDING_DECISION_TOOL_NAMES = frozenset({"AskUserQuestion", "ExitPlanMode"})
 
 
-def _tail_tool_use_pairs(tail: _ExchangeTail) -> Tuple[Dict[str, str], "set[str]", bool]:
+def _tail_tool_use_pairs(tail: ExchangeTail) -> Tuple[Dict[str, str], "set[str]", bool]:
     """Every assistant ``tool_use`` in the tail (id -> tool name), every
     ``tool_use_id`` a later ``tool_result`` block resolves, and whether the
     tail held at least one genuine, parseable conversation line at all
     .
 
     Same tail-scan shape as :func:`_pending_background_dispatch_launched_at`
-    — over the same :class:`_ExchangeTail`, so a card pays for one read
+    — over the same :class:`ExchangeTail`, so a card pays for one read
     between them — generalized from "any backgrounded dispatch" to
     "any tool call at all" —
     :func:`_refine_waiting_status` needs to know whether *anything* is still
@@ -811,7 +811,7 @@ def _tail_tool_use_pairs(tail: _ExchangeTail) -> Tuple[Dict[str, str], "set[str]
     return launched, completed, saw_message
 
 
-def _pending_tool_use_names(tail: _ExchangeTail) -> Optional["set[str]"]:
+def _pending_tool_use_names(tail: ExchangeTail) -> Optional["set[str]"]:
     """Tool names of every ``tool_use`` still unresolved at the tail's end
     — empty set when the tail was read and genuinely has nothing
     pending; ``None`` when there was no usable signal at all (no path,
@@ -827,55 +827,7 @@ def _pending_tool_use_names(tail: _ExchangeTail) -> Optional["set[str]"]:
     return {name for tid, name in launched.items() if tid not in completed}
 
 
-def pending_decision_call(transcript_path: Any) -> Optional[Dict[str, Any]]:
-    """The newest :data:`_PENDING_DECISION_TOOL_NAMES` ``tool_use`` still
-    unresolved at the tail's end, as ``{"id", "name", "input"}`` — the same
-    "pending decision" :func:`_refine_waiting_status` sorts a card into
-    ``awaiting-decision`` by, handed back whole so the Chat pane can answer
-    it.
-
-    ``None`` means *not established*, and covers both "nothing pending" and
-    "couldn't read the tail" on purpose: the one caller is a send-time gate
-    that types keystrokes into a live agent, where either answer must stop
-    the send. Sub-agent (sidechain) traffic is skipped — a question the user
-    is being asked is always the main thread's.
-    """
-    if not transcript_path:
-        return None
-    return pending_decision_in(_ExchangeTail(transcript_path))
-
-
-def pending_decision_in(tail: _ExchangeTail) -> Optional[Dict[str, Any]]:
-    """:func:`pending_decision_call` over a tail already in hand, so a Board
-    card that read its tail for its status pays no second read."""
-    launched: List[Dict[str, Any]] = []
-    completed: "set[str]" = set()
-    for obj in tail.objects():
-        if obj.get("isSidechain") or obj.get("type") not in ("assistant", "user"):
-            continue
-        msg = obj.get("message")
-        content = msg.get("content") if isinstance(msg, dict) else None
-        if not isinstance(content, list):
-            continue
-        for block in content:
-            if not isinstance(block, dict):
-                continue
-            if block.get("type") == "tool_use" and isinstance(block.get("id"), str):
-                launched.append(block)
-            elif block.get("type") == "tool_result" and isinstance(block.get("tool_use_id"), str):
-                completed.add(block["tool_use_id"])
-    for block in reversed(launched):
-        name = str(block.get("name") or "")
-        if name in _PENDING_DECISION_TOOL_NAMES and block["id"] not in completed:
-            raw = block.get("input")
-            return {"id": block["id"], "name": name, "input": raw if isinstance(raw, dict) else {}}
-    # An Antigravity log has no Claude lines, a Claude one no agy steps, and
-    # neither holds Copilot events.
-    objects = tail.objects()
-    return agy_question.pending_call(objects) or copilot_ask.pending_call(objects)
-
-
-def lift_agy_question(status: str, tail: _ExchangeTail, agent: Any) -> str:
+def lift_agy_question(status: str, tail: ExchangeTail, agent: Any) -> str:
     """``awaiting-decision`` while an Antigravity ``ask_question`` waits.
 
     ``agy``'s hooks stamp ``working`` at turn start and nothing more until
@@ -896,12 +848,12 @@ def lift_agy_question(status: str, tail: _ExchangeTail, agent: Any) -> str:
 _AGY_QUESTION_LIFTS = frozenset({cs.WORKING, cs.TOOL_PENDING, cs.AWAITING_INPUT, cs.IDLE_FINISHED})
 
 
-def _refine_waiting_status(status: str, tail: _ExchangeTail) -> str:
+def _refine_waiting_status(status: str, tail: ExchangeTail) -> str:
     """Split the generic ``needs-you`` into a caller-actionable value,
     sharpened by the tail's tool state, without a caller ever needing to fetch the exchange to
     tell them apart:
 
-    * ``awaiting-decision`` -- blocked on :data:`_PENDING_DECISION_TOOL_NAMES`
+    * ``awaiting-decision`` -- blocked on :data:`PENDING_DECISION_TOOL_NAMES`
       (``AskUserQuestion``/``ExitPlanMode``) — a human must pick an option.
     * ``idle-finished`` -- the turn ended clean, nothing pending at all — the
       session doesn't actually need anyone, it's just holding a workspace.
@@ -941,7 +893,7 @@ def _refine_waiting_status(status: str, tail: _ExchangeTail) -> str:
     pending_names = _pending_tool_use_names(tail)
     if pending_names is None:
         return cs.AWAITING_INPUT
-    if pending_names & _PENDING_DECISION_TOOL_NAMES:
+    if pending_names & PENDING_DECISION_TOOL_NAMES:
         return cs.AWAITING_DECISION
     if pending_names:
         return cs.TOOL_PENDING

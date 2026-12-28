@@ -40,9 +40,10 @@ import { linkify, meta } from './transcript-text.js';
 // src/ask_user_question.py.
 //
 // The card is interactive only in the Chat pane (`answering` passed to
-// renderEntries), only for the session's current pending question — the
-// newest one with no result and nothing after it but plumbing — and only
-// while that holds at the moment of the tap. The server checks again before
+// renderEntries), only for the question the terminal is showing — the oldest
+// one of the current turn with no result (pendingDecisions) — and only
+// while that holds at the moment of the tap. A later one of that turn says it
+// is next, and goes live once the ones before it have their results. The server checks again before
 // it types a key. Every other card, and every card the Life OS viewer
 // renders, is history: no live control at all.
 
@@ -444,6 +445,8 @@ const ASK_STATUS = {
   sent: 'Answer sent: waiting for the agent to take it',
   closed: 'Not answered: the question was dismissed',
   stale: ASK_NOT_WAITING,
+  next: 'Next: answer the question above first',
+  unordered: 'Several questions are waiting: answer them in the terminal',
   history: 'No answer recorded here',
   console: 'Answer it in the PC console: sending is off for this agent',
 };
@@ -500,21 +503,41 @@ function paintQuestion(li, mode, out, statusText) {
   if (live) paintDraft(li);
 }
 
-// The call id of the session's pending decision (a question or a
-// plan), or null: the newest such call in what is loaded, still
-// without a result, with no turn, tool call or thinking after it (a later
-// one means the agent moved on). Results and harness plumbing after it don't
-// count — they are not the agent continuing.
-export function currentDecisionId() {
-  if (!view || view.ended || !view.entries) return null;
+// The current turn's decision calls (questions and plans) still without a
+// result, oldest first: the order the terminal asks them in. A turn or
+// thinking after a call means the agent moved on. Another tool call does not:
+// the agent makes no new one while a decision waits, so it is a parallel call
+// of the same message. Results and harness plumbing don't count either.
+function pendingDecisions() {
+  const waiting = [];
+  if (!view || view.ended || !view.entries) return waiting;
   const list = view.entries;
   for (let i = list.length - 1; i >= 0; i--) {
     const e = list[i];
     if (e.sidechain || e.kind === 'system' || e.kind === 'tool_result') continue;
-    if (isDecisionCard(e)) return questionOutcome(e, list) ? null : (e.call_id || null);
-    return null;
+    if (e.kind !== 'tool_call') break;
+    if (isDecisionCard(e) && e.call_id && !questionOutcome(e, list)) waiting.unshift(e);
   }
-  return null;
+  return waiting;
+}
+
+// The call id of the decision the terminal is showing, or null.
+export function currentDecisionId() {
+  const waiting = pendingDecisions();
+  return waiting.length && !unordered(waiting) ? waiting[0].call_id : null;
+}
+
+// Copilot's log does not say which of several open forms the terminal shows,
+// and the server refuses them all (src/session_view/screen/copilot_ask.py).
+function unordered(waiting) {
+  return waiting.length > 1 && waiting[0].name === 'ask_user';
+}
+
+// How a waiting call that is not the one on screen reads, or null for a call
+// that is not waiting.
+function queuedMode(e, waiting) {
+  if (!waiting.some(function (w) { return w.call_id === e.call_id; })) return null;
+  return unordered(waiting) ? 'unordered' : 'next';
 }
 
 // Re-derive every card's mode from what is loaded — after a page load, a
@@ -522,6 +545,7 @@ export function currentDecisionId() {
 export function syncDecisionCards() {
   disposeQuestionInputs();
   if (!view) return;
+  const waiting = pendingDecisions();
   const liveId = currentDecisionId();
   const s = view.session;
   els.transcriptList.querySelectorAll('.tr-ask-item').forEach(function (li) {
@@ -539,7 +563,7 @@ export function syncDecisionCards() {
     }
     const refused = view.askRefused && view.askRefused[e.call_id];
     if (!li._trAnswering || !e.call_id || e.call_id !== liveId || refused) {
-      paintQuestion(li, li._trAnswering ? 'stale' : 'history', null);
+      paintQuestion(li, li._trAnswering ? ((!refused && queuedMode(e, waiting)) || 'stale') : 'history', null);
       return;
     }
     paintQuestion(li, detachedSendRefused(s) ? 'console' : 'live', null);
@@ -550,7 +574,7 @@ export function syncDecisionCards() {
     if (out) paintPlan(li, out.outcome, out);
     else if (li._trAnswering && e.call_id && e.call_id === liveId) {
       paintPlan(li, 'waiting', null, planWhere(s));
-    } else paintPlan(li, li._trAnswering ? 'stale' : 'history', null);
+    } else paintPlan(li, li._trAnswering ? (queuedMode(e, waiting) || 'stale') : 'history', null);
   });
 }
 
@@ -595,8 +619,11 @@ async function submitAnswer(li, answers) {
       delete target.askSent[e.call_id];
       if (exc && exc.status === 409) {
         toast(exc.message || ASK_NOT_WAITING, 'error');
-        target.askRefused = target.askRefused || {};
-        target.askRefused[e.call_id] = true;
+        // Behind another question it is still waiting, so the card stays.
+        if (!/another question first/.test(exc.message || '')) {
+          target.askRefused = target.askRefused || {};
+          target.askRefused[e.call_id] = true;
+        }
       } else {
         apiFailToast('Answer failed', exc);
       }
@@ -663,6 +690,8 @@ const PLAN_STATUS = {
   not_shown: 'Never shown: the agent was not in plan mode',
   answered: 'Answered',
   stale: 'No longer waiting for an answer',
+  next: 'Next: answer the question above first',
+  unordered: 'Several decisions are waiting: answer them in the terminal',
   history: 'No answer recorded here',
 };
 

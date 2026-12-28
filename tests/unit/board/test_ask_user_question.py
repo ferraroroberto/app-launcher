@@ -24,7 +24,7 @@ from src.ask_user_question import (
     answers_from_result,
     questions_from_input,
 )
-from src.board.live import transcript as board_transcript
+from src.board.live.pending_decision import pending_decision_calls
 from src.session_view.reading import transcript as st
 from src.session_view.screen import agy_question
 from tests._pc_trust import treat_testclient_as_pc
@@ -146,6 +146,11 @@ def _answer(tid: str, answers: Any, error: bool = False) -> Dict[str, Any]:
             "message": {"role": "user", "content": [block]}}
 
 
+def _pending(path: Any) -> Any:
+    """The call the terminal is showing, or ``None``."""
+    return next(iter(pending_decision_calls(path)), None)
+
+
 def _lines(path: Path):
     raw, pos, out = path.read_bytes(), 0, []
     for chunk in raw.split(b"\n"):
@@ -201,16 +206,29 @@ def test_pending_call_is_the_newest_unanswered_question(tmp_path: Path):
         # Newer, but a sub-agent's: never the question the user is asked.
         _ask("sub", [COLOUR], mid="m3", isSidechain=True),
     ])
-    pending = board_transcript.pending_decision_call(path)
+    pending = _pending(path)
     assert pending["id"] == "live" and pending["name"] == "AskUserQuestion"
     assert pending["input"]["questions"][0]["question"] == "Pick a size"
 
 
+def test_two_calls_in_one_turn_wait_oldest_first(tmp_path: Path):
+    """Seven decisions arrive as two parallel calls (four questions each at
+    most); the terminal shows the first, then the second once it is answered
+    (probed on Claude Code 2.1.358)."""
+    abandoned = _ask("abandoned", [FRUIT], mid="m0")
+    asks = [_ask("first", [COLOUR], mid="m1"), _ask("second", [SIZE], mid="m1")]
+    # A question an earlier, interrupted turn left open is not on screen.
+    path = _jsonl(tmp_path / "t.jsonl", [abandoned, *asks])
+    assert [call["id"] for call in pending_decision_calls(path)] == ["first", "second"]
+    _jsonl(path, [abandoned, *asks, _answer("first", {"answers": {"Pick a colour": "Red"}})])
+    assert _pending(path)["id"] == "second"
+
+
 def test_nothing_pending_once_answered_or_unreadable(tmp_path: Path):
     path = _jsonl(tmp_path / "t.jsonl", [_ask("t1", [COLOUR]), _answer("t1", {"answers": {}})])
-    assert board_transcript.pending_decision_call(path) is None
-    assert board_transcript.pending_decision_call(tmp_path / "missing.jsonl") is None
-    assert board_transcript.pending_decision_call(None) is None
+    assert _pending(path) is None
+    assert _pending(tmp_path / "missing.jsonl") is None
+    assert _pending(None) is None
 
 
 # ------------------------------------------------------------------ route
@@ -274,6 +292,19 @@ def test_a_question_no_longer_waiting_types_nothing(answer_client):
         r = _post(client, {"tool_use_id": call_id, "answers": [{"option": 1}]})
         assert r.status_code == 409 and "no longer waiting" in r.json()["detail"]
     assert typed == []
+
+
+def test_of_two_waiting_calls_only_the_one_on_screen_takes_keys(answer_client):
+    client, _, path, typed = answer_client
+    asks = [_ask("first", [COLOUR, SIZE]), _ask("second", [SIZE])]
+    _jsonl(path, asks)
+    r = _post(client, {"tool_use_id": "second", "answers": [{"option": 1}]})
+    assert r.status_code == 409 and "another question first" in r.json()["detail"]
+    assert typed == []
+    assert _post(client, {"tool_use_id": "first", "answers": [{"option": 1}, {"option": 2}]}).status_code == 200
+    _jsonl(path, [*asks, _answer("first", {"answers": {"Pick a colour": "Red", "Pick a size": "Large"}})])
+    assert _post(client, {"tool_use_id": "second", "answers": [{"option": 2}]}).status_code == 200
+    assert typed == [("s1", [("1", False), ("2", False), ("1", False)]), ("s1", [("2", False)])]
 
 
 def test_an_ended_session_and_a_bad_answer_are_refused(answer_client):
@@ -396,16 +427,16 @@ def test_agy_flat_file_double_encoded_questions_still_read():
 
 def test_agy_pending_only_while_its_own_call_is_unanswered(tmp_path: Path):
     path = _jsonl(tmp_path / "t.jsonl", [_agy_ask(step=1)])
-    assert board_transcript.pending_decision_call(path) == {
+    assert _pending(path) == {
         "id": "agy-1-0", "name": "ask_question", "input": AGY_ARGS}
     _jsonl(path, [_agy_ask(step=1), _agy_result(2, "A1: Red\nA2: Pear")])
-    assert board_transcript.pending_decision_call(path) is None
+    assert _pending(path) is None
     # An earlier call in the same step still running: not asked yet.
     _jsonl(path, [_agy_ask(step=1, before=["run_command"])])
-    assert board_transcript.pending_decision_call(path) is None
+    assert _pending(path) is None
     _jsonl(path, [_agy_ask(step=1, before=["run_command"]), _agy_result(2, "ok"),
                   _agy_step(3, "EPHEMERAL_MESSAGE", source="SYSTEM", content="reminder")])
-    assert board_transcript.pending_decision_call(path)["id"] == "agy-1-1"
+    assert _pending(path)["id"] == "agy-1-1"
 
 
 def test_agy_open_question_reads_awaiting_decision_on_the_board(tmp_path: Path):

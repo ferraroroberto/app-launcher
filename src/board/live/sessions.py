@@ -30,16 +30,16 @@ from src._log_once import log_once
 from src.board.cards import card_status, card_summary
 from src.board.live import pty_status
 from src.board.live.active_issue_claims import CLAIM_DEAD
+from src.board.live.pending_decision import pending_decision_in
 from src.board.live.state import STATE_STALE_AFTER, age_seconds, parse_iso, utc_now
 from src.board.live.transcript import (
-    _ExchangeTail,
+    ExchangeTail,
     _external_row_liveness,
     _last_activity,
     _refine_waiting_status,
     _transcript_overlay,
     last_transcript_model,
     lift_agy_question,
-    pending_decision_in,
 )
 from src.session_model import on_neon, session_model_label
 from src.session_view.screen import permission_prompt, plan_picker
@@ -520,7 +520,7 @@ def merge_sessions(
 
     Blocking file IO (a transcript stat plus up to two bounded tail reads per
     waiting card — the activity window and one shared
-    :class:`src.board.live.transcript._ExchangeTail` — and, for a screen-checked
+    :class:`src.board.live.transcript.ExchangeTail` — and, for a screen-checked
     card, a capture stat plus a render when the capture changed) — callers run it
     on a named pool.
     """
@@ -564,7 +564,7 @@ def derive_card_status(
     live_title: Optional[str] = None,
     last_output_at: Optional[float] = None,
     picker_on_screen: Optional[Callable[[], bool]] = None,
-    tail: Optional[_ExchangeTail] = None,
+    tail: Optional[ExchangeTail] = None,
 ) -> Tuple[str, Optional[datetime]]:
     """A card's ``(status, age-anchor)`` from its claimed state row, if any.
 
@@ -590,7 +590,7 @@ def derive_card_status(
     raw_status = (row or {}).get("status")
     status = raw_status if raw_status in card_status.HOOK_STAMPS else card_status.UNKNOWN
     if tail is None:
-        tail = _ExchangeTail((row or {}).get("transcript_path"))
+        tail = ExchangeTail((row or {}).get("transcript_path"))
     status, anchor = _transcript_overlay(
         row, status, anchor, now=now, live_title=live_title,
         last_output_at=last_output_at, tail=tail, process_confirmed=process_confirmed,
@@ -624,7 +624,7 @@ def _live_card(
     anchor = (parse_iso(row.get("updated_at")) if row else None) or (
         pty_status.session_started_at(sess)
     )
-    tail = _ExchangeTail((row or {}).get("transcript_path"))
+    tail = ExchangeTail((row or {}).get("transcript_path"))
     status, anchor = derive_card_status(
         row, anchor, now=now, project=project, active_repos=active_repos,
         live_title=sess.get("live_title"),
@@ -664,7 +664,7 @@ def _live_card(
     }
 
 
-def _decision_kind(sess: Dict[str, Any], status: str, tail: _ExchangeTail) -> Optional[str]:
+def _decision_kind(sess: Dict[str, Any], status: str, tail: ExchangeTail) -> Optional[str]:
     """What an ``awaiting-decision`` Claude card waits on: ``"plan"`` (the
     plan picker, offered on the Board as a plan card), ``"permission"`` (a
     permission prompt on screen, offered as a permission card to the owner's
@@ -701,7 +701,7 @@ def _external_card(
         return None  # cold leftovers: not worth a card
     cwd = row.get("cwd")
     project = row.get("project") or Path(str(cwd or "")).name
-    tail = _ExchangeTail(row.get("transcript_path"))
+    tail = ExchangeTail(row.get("transcript_path"))
     status, anchor = derive_card_status(
         row, stamp, now=now, project=project, active_repos=active_repos,
         process_confirmed=False, tail=tail,

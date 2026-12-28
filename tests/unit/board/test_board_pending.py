@@ -340,7 +340,7 @@ def test_waiting_card_reads_its_exchange_tail_once(tmp_path: Path, monkeypatch):
     """#881: the overlay's pending-dispatch scan and the refine step's
     pending-tool scan walk the same 256 KB window of the same transcript.
     They used to read and parse it once each, on every 5s poll, for every
-    ``needs-you`` card; now they share one :class:`_ExchangeTail`."""
+    ``needs-you`` card; now they share one :class:`ExchangeTail`."""
     reads = _count_exchange_tail_reads(monkeypatch)
     stamp_time = NOW - timedelta(minutes=10)
     content = _tool_use_line(stamp_time, "toolu_q1", "AskUserQuestion") + "\n"

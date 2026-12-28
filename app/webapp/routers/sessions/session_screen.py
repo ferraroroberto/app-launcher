@@ -55,9 +55,7 @@ from app.webapp.routers.sessions.session_transcript import resolve_source
 from src import audit
 from src.ask_user_question import TOOL_NAME as ASK_TOOL_NAME
 from src.ask_user_question import answer_keystrokes
-from src.board.live.transcript import (
-    pending_decision_call,
-)
+from src.board.live.pending_decision import pending_decision_calls
 from src.clients import session as session_client
 from src.registry import AppEntry, live_claude_code_entries
 from src.session_view.screen import (
@@ -97,6 +95,8 @@ _ANSWER_KEYS = {
 
 # The card shows the refusal as-is, so it is worded for the reader.
 _NOT_WAITING = "This question is no longer waiting for an answer"
+# The Chat pane matches "another question first" to keep the card.
+_NOT_FIRST = "The terminal is showing another question first: answer that one, then this"
 
 
 def _refuse_if_host_unreachable(reason: Optional[str]) -> None:
@@ -170,10 +170,10 @@ async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
     :mod:`app.webapp.routers.sessions.session_answer_copilot` types).
 
     Checked **at send time**, not trusted from the card: the call named must
-    be the newest decision call still unresolved in the transcript
-    (:func:`src.board.live.transcript.pending_decision_call`, the definition the
-    Board's ``awaiting-decision`` status uses), or it is a 409 and nothing
-    is typed. The keys are built from the transcript's own copy of the
+    be the one the terminal is showing, the oldest decision call still
+    waiting in the transcript
+    (:func:`src.board.live.pending_decision.pending_decision_calls`), or it is
+    a 409 and nothing is typed. The keys are built from the transcript's own copy of the
     questions, never the client's.
 
     ``delivered`` is ``"unconfirmed"`` on success: nothing here can see the
@@ -199,10 +199,12 @@ async def session_answer(sid: str, request: Request) -> Dict[str, Any]:
         # stop the send all the same.
         raise HTTPException(status_code=409, detail=_NOT_WAITING)
     tool_name = copilot_ask.TOOL_NAME if copilot else keys_for[0]
-    pending = await run_on(SESSION_FILES, pending_decision_call, path)
+    waiting = await run_on(SESSION_FILES, pending_decision_calls, path)
+    pending = waiting[0] if waiting else None
     if not pending or pending["name"] != tool_name or pending["id"] != call_id:
         logger.info("ℹ️ answer %s refused: question ...%s is not the pending one", sid[:8], call_id[-8:])
-        raise HTTPException(status_code=409, detail=_NOT_WAITING)
+        behind = any(call["id"] == call_id for call in waiting[1:])
+        raise HTTPException(status_code=409, detail=_NOT_FIRST if behind else _NOT_WAITING)
     if copilot:
         return await session_answer_copilot.answer(
             cfg, session, path, pending, body.get("answers"), _type_into_pty, _PartialAnswer,

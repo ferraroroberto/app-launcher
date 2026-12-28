@@ -32,7 +32,7 @@ from src import runtime_files
 from src._json_io import atomic_write_json, read_json_or
 from src.board.cards import card_status
 from src.board.live.state import parse_iso
-from src.board.live.transcript import _ExchangeTail
+from src.board.live.transcript import ExchangeTail
 from src.board.owner.owner_sessions import CHANNEL_LABEL_PREFIX
 
 logger = logging.getLogger(__name__)
@@ -223,7 +223,7 @@ def steer_taken(transcript_path: Any, text: str, sent_at: float) -> bool:
     """
     if not transcript_path:
         return False
-    for obj in reversed(_ExchangeTail(transcript_path).objects()):
+    for obj in reversed(ExchangeTail(transcript_path).objects()):
         if obj.get("type") == "last-prompt":
             return text in str(obj.get("lastPrompt") or "")
         if text not in _user_text(obj):
