@@ -116,6 +116,8 @@ def test_plan_card_answers_a_lane_and_waits_for_the_pickup(
     expect(card).to_contain_text("+ 2 more steps")
     expect(card).to_contain_text("Yes, and switch to bypass permissions")
 
+    expect(card.locator('[data-row-action="decision"]')).to_have_text(["Approve", "Refine…", "Stop"])
+
     # A detached lane: the card, its buttons off, and why.
     detached = lanes.locator('li[data-session-id="s-det"] [data-surface="board.plan-gate"]')
     expect(detached).to_contain_text("PC console")

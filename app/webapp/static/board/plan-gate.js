@@ -105,11 +105,13 @@ function retry(card) {
 
 // ------------------------------------------------------------- drawing
 
-// `opts`: { track, onClick, enabled }.
+// `opts`: { track, onClick, enabled, decision }. `decision` marks a button that
+// answers the gate, which keeps its label on a row (design.md action-row).
 function gateButton(cls, text, opts) {
   const b = el('button', cls, text);
   b.type = 'button';
   b.dataset.track = opts.track;
+  if (opts.decision) b.dataset.rowAction = 'decision';
   b.disabled = !opts.enabled;
   b.addEventListener('click', opts.onClick);
   return b;
@@ -166,13 +168,13 @@ function build(card, g, now) {
   actions.setAttribute('role', 'group');
   actions.setAttribute('aria-label', 'Answer the plan');
   actions.appendChild(gateButton('button-tint board-plan-gate-approve', 'Approve', {
-    track: 'board.plan-gate-approve', enabled: ready && !!opts.approve,
+    track: 'board.plan-gate-approve', enabled: ready && !!opts.approve, decision: true,
     onClick: function () {
       send(card, opts.approve, null, 'approve');
     },
   }));
   actions.appendChild(gateButton('button-ghost board-plan-gate-refine', 'Refine…', {
-    track: 'board.plan-gate-refine', enabled: ready && !!opts.feedback,
+    track: 'board.plan-gate-refine', enabled: ready && !!opts.feedback, decision: true,
     onClick: function () {
       openPlanRefineSheet(titles.get(card.session_id) || 'this lane', card.session_id, function (text) {
         send(card, opts.feedback, text, 'refine');
@@ -180,7 +182,7 @@ function build(card, g, now) {
     },
   }));
   actions.appendChild(gateButton('button-ghost board-plan-gate-stop', 'Stop', {
-    track: 'board.plan-gate-stop', enabled: ready && !!opts.feedback,
+    track: 'board.plan-gate-stop', enabled: ready && !!opts.feedback, decision: true,
     onClick: function () {
       send(card, opts.feedback, STOP_NOTE, 'stop');
     },

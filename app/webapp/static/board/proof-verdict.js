@@ -58,6 +58,7 @@ function quote(text) {
 function verdictButton(label, cls, onClick, opts) {
   const btn = document.createElement('button');
   btn.dataset.track = opts.track;
+  if (opts.decision) btn.dataset.rowAction = 'decision';
   btn.type = 'button';
   btn.className = 'board-verdict-btn ' + cls;
   btn.textContent = label;
@@ -113,9 +114,9 @@ export function verdictBlock(card) {
       verdictButton('Open proof', 'button-tint',
         function (btn) { openProof(card, btn); }, { track: 'board.verdict-open-proof' }),
       verdictButton('Looks fine', 'button-tint',
-        function (btn) { looksFine(card, btn, block); }, { track: 'board.verdict-looks-fine' }),
+        function (btn) { looksFine(card, btn, block); }, { track: 'board.verdict-looks-fine', decision: true }),
       verdictButton('File a fix', 'button-ghost',
-        function () { openFixSheet(card, block); }, { track: 'board.verdict-file-fix' }),
+        function () { openFixSheet(card, block); }, { track: 'board.verdict-file-fix', decision: true }),
     );
     block.appendChild(actions);
   }
