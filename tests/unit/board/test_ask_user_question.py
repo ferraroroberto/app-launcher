@@ -53,19 +53,20 @@ FRUIT = _q("Pick fruits", ["Apple", "Banana", "Cherry"], multi=True)
     ([COLOUR], [{"text": "Purple haze"}], [("4", False), ("Purple haze", True)]),
     # Two questions: a digit each, then the review tab's "Submit answers".
     ([COLOUR, SIZE], [{"option": 3}, {"option": 2}], [("3", False), ("2", False), ("1", False)]),
-    # Multi-select: toggles, Tab to move on, then submit — in pick order
-    # regardless of the order they were tapped.
-    ([FRUIT], [{"options": [3, 1]}], [("1", False), ("3", False), ("\t", False), ("1", False)]),
+    # A lone multi-select has no review tab: Tab lands on its Submit row and
+    # Enter records the answer. A "1" would untick option 1 or stay in the
+    # composer. Toggles go in pick order, however they were tapped.
+    ([FRUIT], [{"options": [3, 1]}], [("1", False), ("3", False), ("\t", True)]),
     # The mixed call probed end to end through the route in both kinds.
     ([FRUIT, COLOUR], [{"options": [2, 3]}, {"text": "Teal blue"}],
      [("2", False), ("3", False), ("\t", False), ("4", False), ("Teal blue", True), ("1", False)]),
     # Multi-select typed text (2.1.316): Ctrl+N once per option walks the
     # cursor to "Type something", the text fills it, Tab + Enter moves on.
     ([FRUIT], [{"text": "Teal blue"}],
-     [("\x0e", False)] * 3 + [("Teal blue", False), ("\t", True), ("1", False)]),
+     [("\x0e", False)] * 3 + [("Teal blue", False), ("\t", True)]),
     ([FRUIT], [{"options": [3, 1], "text": "Teal blue"}],
      [("1", False), ("3", False)] + [("\x0e", False)] * 3
-     + [("Teal blue", False), ("\t", True), ("1", False)]),
+     + [("Teal blue", False), ("\t", True)]),
     # Enter on the multi-select's "Next" row leads into the next question.
     ([FRUIT, SIZE], [{"options": [2], "text": "Teal blue"}, {"option": 2}],
      [("2", False)] + [("\x0e", False)] * 3

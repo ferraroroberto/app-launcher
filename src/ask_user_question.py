@@ -20,11 +20,15 @@ Two halves, both pure:
 
   - A digit is a **jump-select**: on a single-select question it picks that
     option *and* moves on — no Enter. On a multi-select one it toggles that
-    option; Tab moves to the next question (or the Submit tab).
+    option; Tab moves to the next question (or the Submit tab), and on a
+    lone question to the in-list Submit row.
   - Option ``n + 1`` is "Type something": its digit focuses an inline text
     field, the text follows as ordinary keys, Enter confirms it.
-  - More than one question, or any multi-select, ends on a "Review your
-    answers" tab whose option ``1`` is "Submit answers".
+  - More than one question ends on a "Review your answers" tab whose
+    option ``1`` is "Submit answers".
+  - A lone multi-select has no such tab (probed on 2.1.358, PTY): Enter on
+    its Submit row records the answer at once. A digit there toggles that
+    option, and after the Enter it lands in the composer.
   - The keys must arrive as **raw keystrokes**. The ``/input`` route frames
     text as a bracketed paste whenever the TUI has that mode on, and the
     picker ignores a pasted digit — the Enter ``/input`` sends after it then
@@ -49,7 +53,8 @@ Two halves, both pure:
     a key, so the arrow's ``ESC [ B`` would land as an Esc that cancels the
     picker. Ctrl+N moves the cursor the same on both paths.
   - Tab from the field moves to the in-list Submit/Next row, and Enter there
-    goes on to the next question or the review tab. The agent receives the
+    goes on to the next question or the review tab, or records a lone
+    question's answer. The agent receives the
     ticked labels and the typed text joined by ``", "``, exactly as a
     terminal answer.
 """
@@ -153,6 +158,7 @@ def answer_keystrokes(questions: Any, answers: Any) -> List[Keystroke]:
         raise ValueError(f"expected {len(questions)} answer(s), got "
                          f"{len(answers) if isinstance(answers, list) else 0}")
     keys: List[Keystroke] = []
+    # Only a several-question call ends on a review tab to submit from.
     review = len(questions) > 1
     for i, (q, a) in enumerate(zip(questions, answers), start=1):
         options = q.get("options") if isinstance(q, dict) else None
@@ -165,7 +171,6 @@ def answer_keystrokes(questions: Any, answers: Any) -> List[Keystroke]:
         if count + 1 > 9:
             raise ValueError(f"question {i} has too many options to pick by number")
         if q.get("multiSelect"):
-            review = True
             picks = a.get("options", [])
             text = typed_answer(a, i) if "text" in a else None
             if not isinstance(picks, list) or (not picks and text is None):
@@ -174,7 +179,9 @@ def answer_keystrokes(questions: Any, answers: Any) -> List[Keystroke]:
                 raise ValueError(f"question {i} has an option out of range")
             keys.extend((str(n), False) for n in sorted(picks))
             if text is None:
-                keys.append(("\t", False))
+                # Tab moves on to the next question; a lone one only reaches
+                # its Submit row, which needs the Enter.
+                keys.append(("\t", not review))
                 continue
             # Walk the cursor from row 1 to "Type something", type, then Tab
             # to the Submit/Next row and Enter it.
