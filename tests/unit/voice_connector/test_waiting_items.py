@@ -126,5 +126,5 @@ def test_a_sessions_question_carries_its_options(launcher):
          "options": [{"label": "Postgres", "description": "Runs apart"}, {"label": "SQLite", "description": ""}]}])
     (prompt,) = sessions.list_pending_prompts(launcher.get)["prompts"]
     assert prompt["questions"] == [{
-        "question": "Which database?", "several_may_apply": True,
+        "number": 1, "group": 1, "question": "Which database?", "several_may_apply": True,
         "options": [{"label": "Postgres", "description": "Runs apart"}, {"label": "SQLite", "description": None}]}]

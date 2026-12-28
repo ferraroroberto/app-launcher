@@ -42,6 +42,7 @@ WRITE_CALLS = {
     "file_issue": {"repo": "app-launcher", "title": "A title", "body": "A body"},
     "confirm_action": {"confirm_id": "deadbeef"},
     "answer_question": {"session": "lane", "choice": "1"},
+    "answer_questions": {"session": "lane", "answers": [{"question": 1, "choice": "1"}]},
     "answer_plan": {"session": "lane", "option": "1"},
     "answer_permission": {"session": "lane", "answer": "allow"},
     "answer_chief": {"item": "1", "choice": "1"},

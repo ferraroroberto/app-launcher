@@ -38,8 +38,9 @@ from src.voice_connector.tooling.waiting_items import (
     capped,
     chief_question,
     owner_check,
-    pending_question,
+    pending_questions,
     queue_row,
+    round_questions,
     session_question,
 )
 
@@ -252,16 +253,25 @@ def _option_labels(options: Any) -> List[str]:
 
 
 def _asked(fetch: Fetch, s: Session) -> Any:
-    """The questions a session waits on, in full; unknown when its transcript
-    could not be read or does not show them."""
+    """The questions a session waits on, in full and numbered across its
+    calls; unknown when its transcript could not be read or does not show them."""
     try:
         body = read(fetch, f"{SESSIONS}/{s.session_id}/transcript", {"limit": QUESTION_TURNS})
     except VoiceToolError:
         return UNKNOWN
-    call = pending_question([e for e in body.get("entries") or [] if isinstance(e, dict)])
-    if not body.get("available") or call is None:
+    calls = pending_questions([e for e in body.get("entries") or [] if isinstance(e, dict)])
+    if not body.get("available") or not calls:
         return UNKNOWN
-    return [session_question(q) for q in call["questions"] if isinstance(q, dict)]
+    return [{"number": q["number"], "group": q["group"], **session_question(q["question"])}
+            for q in round_questions(calls)]
+
+
+def _round_words(questions: List[Dict[str, Any]]) -> str:
+    """How a round of several questions is announced: the count first, then
+    the groups, which is how many calls the terminal asks them in."""
+    groups = max(q["group"] for q in questions)
+    count = f"{len(questions)} questions"
+    return count + (f", in {groups} groups" if groups > 1 else "")
 
 
 def _session_prompt(fetch: Fetch, s: Session, card: Dict[str, Any]) -> Dict[str, Any]:
@@ -287,6 +297,9 @@ def _session_prompt(fetch: Fetch, s: Session, card: Dict[str, Any]) -> Dict[str,
         prompt["kind"] = "question"
         prompt["text"] = _summary_line(card, True) or "It asked a question."
         prompt["questions"] = _asked(fetch, s)
+        if isinstance(prompt["questions"], list) and len(prompt["questions"]) > 1:
+            prompt["text"] = (f"{_round_words(prompt['questions'])} are waiting: read them one at a time with their "
+                              "options and the recommended one, then answer with answer_questions.")
     elif status == card_status.AWAITING_INPUT:
         prompt["kind"] = "reply"
         prompt["text"] = _summary_line(card, False) or "It is waiting for your reply."
