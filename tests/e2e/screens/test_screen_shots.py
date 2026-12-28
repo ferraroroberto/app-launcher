@@ -124,6 +124,8 @@ _JOBS = {"jobs": [
 
 #: endpoint pattern -> body; every fetch the five tabs make that is not static.
 _MOCKS = {
+    # The host may be in a Remote Desktop session, which adds a Settings line.
+    "/api/desktop-session": {"state": "local", "this_pc": True},
     r"/api/version": {"git_sha": "0000000", "built_at": "2026-01-15 08:00"},
     r"/api/system/load": {"level": "normal", "reason": None, "cpu_percent": 12.0, "cores": 8, "top": [],
                           "memory": {"used_bytes": 8 * 1024**3, "total_bytes": 32 * 1024**3, "percent": 25.0},

@@ -39,26 +39,6 @@
       </div>
     </dialog>
 
-    <!-- The model for one resume: opened from the conversation sheet's
-         menu, over it. A pick lives only while that sheet is open. Vendored
-         modal: header ✕, one full-width primary. life-os-convo-model.js
-         fills the list. -->
-    <dialog id="lifeOsConvoModelSheet" class="detail-dialog model-switch-sheet" data-surface="lifeos.resume-model-sheet" data-track-view="sheet.life-os-convo-model" aria-labelledby="lifeOsConvoModelTitle">
-      <div class="detail-card">
-        <div class="detail-header">
-          <h2 id="lifeOsConvoModelTitle" class="lifeos-sheet-title" tabindex="-1" autofocus>Model for this resume</h2>
-          <button data-track="life-os-convo-model.close" type="button" id="lifeOsConvoModelClose" class="icon-button detail-close" aria-label="Close">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
-          </button>
-        </div>
-        <p class="model-switch-note">Applies to this resume only; nothing is saved as a default. The whole conversation is read again on the model you pick.</p>
-        <div id="lifeOsConvoModelList" class="settings-group settings-group--nested" role="list"></div>
-        <div class="detail-actions">
-          <button data-track="life-os-convo-model.done" type="button" id="lifeOsConvoModelDone" class="button-primary detail-save-btn">Done</button>
-        </div>
-      </div>
-    </dialog>
-
     <!-- The skill picker behind the search's Start new (#1588), shown when the
          search spans every skill: a tap on a skill starts a fresh conversation
          in it (the kebab's path) and closes the sheet. Vendored modal: header

@@ -1,12 +1,13 @@
 /* The two conversation menus: a row's kebab and the sheet's. One list builds
  * both, so they cannot drift apart: the row's leads with Resume, the sheet's
- * (whose primary is Resume) has "Resume on model" instead.
+ * (whose primary is Resume) has "Resume on" instead, which swaps the menu's
+ * items for the model list and back.
  */
 
 import { ACTION_ROW_MENU } from '../widgets/action-rows.js';
 import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { openConvoViewer } from './life-os-viewer.js';
-import { openModelPicker, resumeModelValue } from './life-os-convo-model.js';
+import { resumeModels, resumeModelValue } from './life-os-convo-model.js';
 import {
   canResume, copyConvoLink, deleteConversation, handoffTarget, openCapture,
   renameConversationTitle, resumeBlocked, resumeConversation, toggleConvoPin,
@@ -18,6 +19,61 @@ const rowMenu = createRowMenu({
   className: 'project-menu lifeos-menu', placement: ACTION_ROW_MENU,
 });
 const sheetMenu = createRowMenu({ className: 'project-menu lifeos-menu' });
+
+// The sheet's one menu holds both its actions and the model list; this says
+// which of the two the next open shows.
+let listingModels = false;
+let swapping = false;
+const watchedKebabs = new WeakSet();
+
+// Choosing an item closes the menu, so a swap reopens it. The arrow key is the
+// component's own opener that sends no click to be counted as a kebab tap.
+function reopenSheetMenu(kebab, models) {
+  listingModels = models;
+  swapping = true;
+  kebab.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown' }));
+  swapping = false;
+}
+
+// Any open the user makes starts on the actions. Watched before the first
+// attach, so this runs ahead of the component's own opener.
+function watchKebab(kebab) {
+  if (watchedKebabs.has(kebab)) return;
+  watchedKebabs.add(kebab);
+  const reset = function () { if (!swapping) listingModels = false; };
+  kebab.addEventListener('click', reset, true);
+  kebab.addEventListener('keydown', function (ev) {
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') reset();
+  }, true);
+}
+
+// The item, left out while the menu shows the other set.
+function shownWhen(models, item) {
+  const hidden = item.hidden;
+  return Object.assign({}, item, {
+    hidden: function () { return listingModels !== models || !!(hidden && hidden()); },
+  });
+}
+
+function modelItems(kebab) {
+  const back = {
+    dataset: { item: 'lifeos-convo-model-back', track: 'life-os-convo.model-back' }, // term-app-exempt: the control's own ids
+    glyph: 'chevron-left', label: 'Back',
+    ariaLabel: 'Back to the conversation menu',
+    onTap: function () { reopenSheetMenu(kebab, false); },
+  };
+  return [back].concat(resumeModels().map(function (m) {
+    const dataset = { item: 'lifeos-convo-model-pick', track: 'life-os-convo.model-pick' }; // term-app-exempt: the control's own ids
+    // One mark per row: the tick is the pick, "Its own" the way back to it.
+    if (m.current) dataset.current = 'true';
+    else if (m.own) dataset.value = 'Its own';
+    return {
+      dataset: dataset, label: m.label,
+      ariaLabel: m.label + (m.own ? ', its own model' : '') + (m.current ? ', current model' : ''),
+      onTap: m.pick,
+    };
+  }));
+}
 
 // One item per harness, each shown only while it is the one a handoff would
 // go to: the toolbar's model can change after the menu was built.
@@ -32,7 +88,7 @@ function handoffItem(r, name) {
   };
 }
 
-function menuItems(r, inSheet) {
+function menuItems(r, inSheet, showModels) {
   // A row with no readable capture has nothing to read, open or change.
   const editable = !!(r.path && r.skill);
   const linkable = !!(r.skill && r.file);
@@ -75,13 +131,10 @@ function menuItems(r, inSheet) {
       onTap: function () { openCapture(r); },
     },
     !!model && {
-      dataset: {
-        item: 'lifeos-convo-model', track: 'life-os-convo.model',
-        sub: 'This resume only', value: model + ' ›',
-      },
-      glyph: 'sliders-horizontal', label: 'Resume on model',
+      dataset: { item: 'lifeos-convo-model', track: 'life-os-convo.model', value: model + ' ›' },
+      glyph: 'sliders-horizontal', label: 'Resume on',
       ariaLabel: 'Resume on model, this resume only: ' + model,
-      onTap: openModelPicker,
+      onTap: showModels,
     },
     handoffItem(r, 'Codex'),
     handoffItem(r, 'Claude'),
@@ -107,7 +160,13 @@ export function endRowMenus() {
 }
 
 export function attachSheetMenu(kebab, r) {
-  sheetMenu.attach('sheet', kebab, menuItems(r, true)).dataset.surface = 'lifeos.convo-sheet-menu';
+  watchKebab(kebab);
+  const actions = menuItems(r, true, function () { reopenSheetMenu(kebab, true); });
+  const items = actions.map(function (item) { return shownWhen(false, item); })
+    .concat(modelItems(kebab).map(function (item) { return shownWhen(true, item); }));
+  sheetMenu.attach('sheet', kebab, items, {
+    header: function () { return listingModels ? 'This resume only' : ''; },
+  }).dataset.surface = 'lifeos.convo-sheet-menu';
 }
 
 export function closeSheetMenu() {
