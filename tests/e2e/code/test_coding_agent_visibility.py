@@ -54,13 +54,13 @@ def _install_routes(page: Page) -> None:
             content_type="application/json",
             body=json.dumps(
                 {
-                    "scan_root": "E:/automation",
+                    "scan_root": "E:/sample",
                     "apps": [
                         {
                             "id": "alpha",
                             "name": "alpha",
                             "kind": "claude-code",
-                            "project_dir": "E:/automation/alpha",
+                            "project_dir": "E:/sample/alpha",
                             "added_at": "",
                             "is_favorite": False,
                             "repo_url": "https://github.com/ferraroroberto/alpha",

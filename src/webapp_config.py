@@ -12,7 +12,7 @@ Holds:
   registered coding agents (claude, codex, antigravity, copilot, pi, grok),
   together with the ``VALID_*`` / ``PI_MODEL_SPECS`` value sets each field
   validates against
-- sibling-app loopback URLs (voice-transcriber, photo-ocr, local-llm-hub)
+- sibling-app loopback URLs (voice-transcriber, the OCR app, local-llm-hub)
 - Life OS tab settings
 - terminal display and passkey / WebAuthn config
 - Pushover failure-notification credentials
@@ -261,7 +261,7 @@ class WebappConfig:
     # reset time. Read defensively like sessions_state_file: absent/corrupt/stale hides the
     # Board's usage badges, never an error.
     rate_limits_file: str = field(default_factory=_default_rate_limits_file)
-    # The fleet chief's plan: lanes, queue, what waits on Roberto.
+    # The fleet chief's plan: lanes, queue, what waits on the owner.
     # Read defensively like sessions_state_file: absent/corrupt/unsupported
     # leaves the Board's "Chief's plan" card blank, never an error.
     chief_plan_file: str = field(default_factory=_default_chief_plan_file)
@@ -282,6 +282,7 @@ class WebappConfig:
     context_filter_log_file: str = field(default_factory=_default_context_filter_log_file)
     # GitHub owner whose repos the Board's gh searches span (backlog / PRs /
     # done-today). One owner covers the whole fleet.
+    # handle-default-exempt: the default until config names another owner
     github_owner: str = "ferraroroberto"
     # Persisted Claude Code launch flag defaults.
     claude_model: str = DEFAULT_CLAUDE_MODEL
@@ -487,13 +488,13 @@ class WebappConfig:
     # loopback HTTPS port.
     voice_transcriber_url: str = "https://127.0.0.1:8443"
     # --- screenshot OCR ------------------------------------
-    # Base URL of the sibling photo-ocr webapp, whose consumable single-shot
+    # Base URL of the sibling OCR app webapp, whose consumable single-shot
     # API (POST /api/extract) returns clean text for a screenshot captured
     # from the Coding terminal's compose bar. The webapp proxies to it over
     # loopback (verify=False on the self-signed cert), so the phone never
     # talks to it directly — the pixel counterpart to voice_transcriber_url.
     # Empty string disables the feature (the 📷 OCR button hides). Defaults
-    # to the photo-ocr loopback HTTPS port.
+    # to the OCR app loopback HTTPS port.
     photo_ocr_url: str = "https://127.0.0.1:8444"
     # --- local-llm-hub -------------------------------------
     # The hub behind read-aloud (POST /v1/audio/speech, proxied so the phone

@@ -137,9 +137,9 @@ _PATCH = [{"oldStart": 40, "oldLines": 3, "newStart": 40, "newLines": 4,
 def test_claude_edit_takes_the_recorded_patch_with_real_line_numbers(tmp_path):
     path = _write_jsonl(tmp_path / "t.jsonl", [
         _prompt("go"),
-        _call("Edit", {"file_path": "E:/repo/src/a.py", "old_string": "b", "new_string": "c\nd"}, "t1"),
+        _call("Edit", {"file_path": "E:/sample/src/a.py", "old_string": "b", "new_string": "c\nd"}, "t1"),
         _result("t1", "The file has been updated successfully.",
-                {"filePath": "E:\\repo\\src\\a.py", "structuredPatch": _PATCH,
+                {"filePath": "E:\\sample\\src\\a.py", "structuredPatch": _PATCH,
                  "oldString": "b", "newString": "c\nd", "originalFile": None}),
         _reply(),
     ])
@@ -289,7 +289,7 @@ def _bypass_gate(monkeypatch):
 def _serve(overrides, monkeypatch, path: Path) -> None:
     overrides["session"].list_sessions.return_value = [{
         "session_id": "s1", "kind": "pty", "agent": "claude", "alive": True,
-        "project_dir": "E:/work/proj", "started_at": 1_789_000_000,
+        "project_dir": "E:/sample/proj", "started_at": 1_789_000_000,
     }]
     monkeypatch.setattr(board, "state_row_for_session",
                         lambda live, rows, sid: {"transcript_path": str(path)})

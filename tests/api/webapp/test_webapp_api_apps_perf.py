@@ -37,27 +37,27 @@ def _record(app: str, run_id: str, overall: str, cold: float, budget: float = 25
 class TestAppsPerf:
     def test_no_ledger_file_is_missing_with_no_rows_green(self, webapp_client):
         client, _, overrides = webapp_client
-        _seed(overrides["tmp_registry_path"], [_app("a-tray", "tray", "C:\\x\\photo-ocr\\tray.bat")])
+        _seed(overrides["tmp_registry_path"], [_app("a-tray", "tray", "C:\\x\\demo-app\\tray.bat")])
         body = client.get("/api/apps/perf").json()
         assert body["ledger"] == "missing" and body["apps"] == {} and body["rows"] == {}
 
     def test_rows_map_to_the_ledger_app_of_their_folder(self, webapp_client):
         client, _, overrides = webapp_client
         _seed(overrides["tmp_registry_path"], [
-            _app("ocr-tray", "tray", "C:\\x\\photo-ocr\\tray.bat"),
-            _app("ocr-nested", "streamlit", "C:\\x\\photo-ocr\\scripts\\run.bat"),
-            _app("ocr-tunnel", "tunnel", "C:\\x\\photo-ocr\\webapp_tunnel.bat"),
+            _app("ocr-tray", "tray", "C:\\x\\demo-app\\tray.bat"),
+            _app("ocr-nested", "streamlit", "C:\\x\\demo-app\\scripts\\run.bat"),
+            _app("ocr-tunnel", "tunnel", "C:\\x\\demo-app\\webapp_tunnel.bat"),
             _app("other", "webapp", "C:\\x\\unmeasured\\webapp.bat"),
         ])
         _ledger(
-            _record("photo-ocr", "20261106T030000Z", "pass", 2000),
-            _record("photo-ocr", "20261107T030000Z", "over-budget", 3100),
+            _record("demo-app", "20261106T030000Z", "pass", 2000),
+            _record("demo-app", "20261107T030000Z", "over-budget", 3100),
         )
         body = client.get("/api/apps/perf").json()
         assert body["ledger"] == "ok"
         # The tunnel row and the row with no ledger app carry no entry.
-        assert body["rows"] == {"ocr-tray": "photo-ocr", "ocr-nested": "photo-ocr"}
-        entry = body["apps"]["photo-ocr"]
+        assert body["rows"] == {"ocr-tray": "demo-app", "ocr-nested": "demo-app"}
+        entry = body["apps"]["demo-app"]
         assert entry["state"] == "over-budget" and entry["trend"] == [2000, 3100]
         assert entry["cold_ready_ms"]["measured"] == 3100
         assert "label%3Aperf-review" in entry["issues_url"]

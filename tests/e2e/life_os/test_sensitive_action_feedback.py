@@ -40,7 +40,7 @@ _TOAST_MS = 500
 
 _WORKER = {
     "session_id": "s-work", "kind": "pty", "agent": "claude",
-    "label": "", "project_dir": "E:/automation/life-os",
+    "label": "", "project_dir": "E:/sample/life-os",
     "name": "life-os", "flags": "", "started_at": "2026-07-19T06:30:00Z",
     "alive": True, "rows": 40, "cols": 120,
     "live_title": "weekly recap", "prompt_title": "", "manual_title": "",

@@ -192,7 +192,7 @@ def test_anything_else_reads_as_not_showing(screen):
 
 # --- the session list ------------------------------------------------------
 
-_CWD = "E:\\work\\my-project"
+_CWD = "E:\\sample\\my-project"
 
 
 def _write(folder: Path, sid: str, rows: list, mtime: float) -> Path:
@@ -210,7 +210,7 @@ def _user(text, entrypoint="cli", **extra):
 @pytest.fixture
 def projects(tmp_path, monkeypatch):
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
-    folder = tmp_path / "E--work-my-project"
+    folder = tmp_path / "E--sample-my-project"
     folder.mkdir()
     return folder
 
@@ -322,7 +322,7 @@ def test_the_outcome_is_read_off_the_line_under_the_echoed_command():
 
 from tests.unit.board.test_plan_picker import PLAN_MODE, _live, _screen, picker_client  # noqa: E402,F401
 
-_PROJ_SLUG = "E--automation-proj"  # _live()'s project_dir, as Claude files it
+_PROJ_SLUG = "E--sample-proj"  # _live()'s project_dir, as Claude files it
 
 
 def _picker_screen(rows: list, cursor: int) -> list:

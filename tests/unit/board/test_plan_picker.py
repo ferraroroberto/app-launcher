@@ -237,7 +237,7 @@ def test_a_malformed_tap_is_a_bad_request(option, label, feedback):
 
 def _live(kind: str = "pty", agent: str = "claude") -> Dict[str, Any]:
     return {"session_id": "s1", "kind": kind, "agent": agent, "alive": True,
-            "rows": 40, "cols": 60, "project_dir": "E:/automation/proj"}
+            "rows": 40, "cols": 60, "project_dir": "E:/sample/proj"}
 
 
 @pytest.fixture

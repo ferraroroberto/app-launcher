@@ -20,7 +20,7 @@ class TestReconcileChiefLabel:
     own persisted conversation identity, which survives a Resume into a new
     PTY after a session-host restart — the case actually observed live
     against real session 1c8e6dde…, where the first line submitted into the
-    new PTY was Roberto's own chat message, not ``/chief``), or ``live_title``
+    new PTY was the owner's own chat message, not ``/chief``), or ``live_title``
     (#628, the OSC title session_host parses straight off the PTY's own
     output — available before either of the other two, since it needs no
     hook and no submitted prompt at all)."""
@@ -31,7 +31,7 @@ class TestReconcileChiefLabel:
             "kind": "pty",
             "label": "",
             "prompt_title": "",
-            "project_dir": "E:/automation/fleet-config",
+            "project_dir": "E:/sample/fleet-config",
             "alive": True,
         }
         row.update(extra)
@@ -61,7 +61,7 @@ class TestReconcileChiefLabel:
 
     def test_wrong_project_dir_is_not_healed(self):
         row = self._unlabelled_row(
-            prompt_title="/chief", project_dir="E:/automation/app-launcher"
+            prompt_title="/chief", project_dir="E:/sample/app-launcher"
         )
         healed = chief_router._reconcile_chief_label(row, shared_name="chief")
         assert healed["label"] == ""
@@ -116,7 +116,7 @@ class TestReconcileChiefLabels:
         live = [{
             "session_id": "manual-chief", "kind": "pty", "label": "",
             "prompt_title": "ok restarted, check all is good",
-            "project_dir": "E:/automation/fleet-config", "alive": True,
+            "project_dir": "E:/sample/fleet-config", "alive": True,
             "started_at": "2026-07-27T07:14:00Z",
         }]
         state_rows = {
@@ -131,7 +131,7 @@ class TestReconcileChiefLabels:
     def test_no_matching_state_row_leaves_label_empty(self):
         live = [{
             "session_id": "manual-chief", "kind": "pty", "label": "",
-            "prompt_title": "hi", "project_dir": "E:/automation/fleet-config",
+            "prompt_title": "hi", "project_dir": "E:/sample/fleet-config",
             "alive": True, "started_at": "2026-07-27T07:14:00Z",
         }]
         healed = chief_router._reconcile_chief_labels(live, {})
@@ -156,7 +156,7 @@ class TestReconcileChiefLabels:
         chief_router._reconcile_chief_labels(
             [_chief_row(
                 label="", name="fleet-config", live_title="✳ chief",
-                project_dir="E:/automation/fleet-config",
+                project_dir="E:/sample/fleet-config",
             )],
             rows,
         )

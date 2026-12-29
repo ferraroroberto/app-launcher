@@ -23,7 +23,7 @@ pytestmark = pytest.mark.smoke
 
 _SNAPSHOT_SESSION = {
     "session_id": "s-snapshot", "kind": "pty", "agent": "claude",
-    "project_dir": "E:/automation/demo", "name": "demo", "alive": True,
+    "project_dir": "E:/sample/demo", "name": "demo", "alive": True,
     "started_at": "2026-07-02T11:56:00Z", "live_title": "",
     "prompt_title": "", "manual_title": "Last known session",
 }

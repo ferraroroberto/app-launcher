@@ -212,7 +212,7 @@ class TestConversationSearch:
         monkeypatch.setattr(
             stub_cli.subprocess, "run",
             lambda *a, **k: _completed(
-                "", 2, "Traceback: C:/Users/rober/.venv/db.sqlite is locked"
+                "", 2, "Traceback: C:/Users/sample/.venv/db.sqlite is locked"
             ),
         )
         body = client.get("/api/life-os/conversations/search?q=ferry").json()

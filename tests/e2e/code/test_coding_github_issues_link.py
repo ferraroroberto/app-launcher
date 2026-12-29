@@ -27,7 +27,7 @@ def _row(slug: str, repo_url: str | None) -> dict:
         "id": slug,
         "name": slug,
         "kind": "claude-code",
-        "project_dir": f"E:/automation/{slug}",
+        "project_dir": f"E:/sample/{slug}",
         "added_at": "",
         "is_favorite": False,
         "repo_url": repo_url,
@@ -42,7 +42,7 @@ def _install_routes(page: Page, repo: dict) -> None:
             status=200,
             content_type="application/json",
             body=json.dumps(
-                {"scan_root": "E:/automation", "apps": [_row("alpha", repo["url"])]}
+                {"scan_root": "E:/sample", "apps": [_row("alpha", repo["url"])]}
             ),
         )
 

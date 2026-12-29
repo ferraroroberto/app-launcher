@@ -237,7 +237,7 @@ def test_api_board_marks_active_backlog_issue(
     client, app, _overrides = webapp_client
     fake = _FakeGh()
     monkeypatch.setattr(github_client.subprocess, "run", fake)
-    github_client.refresh("ferraroroberto")
+    github_client.refresh("sample-owner")
 
     active_file = Path(app.state.webapp_config.sessions_state_file).with_name(
         "active-issues.json"
@@ -265,7 +265,7 @@ def test_api_board_exposes_claim_state_per_backlog_card(
     client, app, overrides = webapp_client
     fake = _FakeGh()
     monkeypatch.setattr(github_client.subprocess, "run", fake)
-    github_client.refresh("ferraroroberto")
+    github_client.refresh("sample-owner")
     app.state.webapp_config.fleet_config_dir = str(_claim_contract(tmp_path))
 
     active_file = Path(app.state.webapp_config.sessions_state_file).with_name(
@@ -431,12 +431,12 @@ def test_coding_and_board_codex_polls_coalesce_one_native_refresh(
 def test_api_board_merges_live_sessions_and_state(webapp_client):
     client, app, overrides = webapp_client
     overrides["session"].list_sessions.return_value = [
-        _live("live-1", "E:/automation/photo-ocr", 20),
+        _live("live-1", "E:/sample/demo-app", 20),
     ]
     state_file = Path(app.state.webapp_config.sessions_state_file)
     state_file.write_text(json.dumps({
-        "t-uuid": {"project": "photo-ocr", "status": "needs-you",
-                   "cwd": "E:/automation/photo-ocr",
+        "t-uuid": {"project": "demo-app", "status": "needs-you",
+                   "cwd": "E:/sample/demo-app",
                    "updated_at": _iso(datetime.now(timezone.utc) - timedelta(minutes=3))},
     }), encoding="utf-8")
 
@@ -456,12 +456,12 @@ def test_api_board_chief_never_lands_in_your_turn(webapp_client):
     between dispatches, not a transient alert like a worker session's."""
     client, app, overrides = webapp_client
     overrides["session"].list_sessions.return_value = [
-        _live("chief-1", "E:/automation/fleet-config", 20, label="chief"),
+        _live("chief-1", "E:/sample/fleet-config", 20, label="chief"),
     ]
     state_file = Path(app.state.webapp_config.sessions_state_file)
     state_file.write_text(json.dumps({
         "t-uuid": {"project": "fleet-config", "status": "needs-you",
-                   "cwd": "E:/automation/fleet-config",
+                   "cwd": "E:/sample/fleet-config",
                    "updated_at": _iso(datetime.now(timezone.utc) - timedelta(minutes=3))},
     }), encoding="utf-8")
 

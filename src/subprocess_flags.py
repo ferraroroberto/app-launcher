@@ -10,7 +10,7 @@ module-level constant or inlining ``subprocess.CREATE_NO_WINDOW`` /
 convention in the global CLAUDE.md "Subprocess spawns must suppress the
 console window" gotcha, with sibling implementations in
 ``local-llm-hub/scripts/_lib.py`` and
-``whatsapp-radar/src/subprocess_flags.py``.
+``whatsapp-radar/src/subprocess_flags.py``.  # term-app-exempt: the sister app this launcher works with
 
 Safe to pass even when the parent *does* have a console, as long as the
 child's output is captured (piped/redirected) rather than read from a console

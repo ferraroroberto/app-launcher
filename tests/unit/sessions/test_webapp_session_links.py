@@ -297,7 +297,7 @@ def _copilot_folder(root, folder, task_id=_COPILOT_TASK_ID):
     ``events.jsonl`` yet, since that only appears at the first prompt.
     ``task_id`` None is a session that was never shared remotely."""
     (root / folder).mkdir(exist_ok=True)
-    lines = [f"id: {folder}", "cwd: E:/work/project", "created_at: 2026-09-17T21:57:34Z"]
+    lines = [f"id: {folder}", "cwd: E:/sample/project", "created_at: 2026-09-17T21:57:34Z"]
     if task_id:
         lines.append(f"mc_task_id: {task_id}")
     (root / folder / "workspace.yaml").write_text(
@@ -307,7 +307,7 @@ def _copilot_folder(root, folder, task_id=_COPILOT_TASK_ID):
 
 def _copilot_row(sid="s-cop"):
     return {"session_id": sid, "kind": "pty", "agent": "copilot",
-            "project_dir": r"E:\work\project", "started_at": _COPILOT_STARTED}
+            "project_dir": r"E:\sample\project", "started_at": _COPILOT_STARTED}
 
 
 def _cfg(override):
@@ -380,7 +380,7 @@ def test_a_copilot_miss_is_retried_only_while_the_launch_window_is_open(
     attach_provider_web_urls(rows)
     assert rows[0]["web_url"] == _COPILOT_PREFIX + _COPILOT_TASK_ID
 
-    late = [{**_copilot_row("s-late"), "project_dir": r"E:\work\other"}]
+    late = [{**_copilot_row("s-late"), "project_dir": r"E:\sample\other"}]
     clock["now"] = _COPILOT_STARTED + 600
     attach_provider_web_urls(late)
     assert _helpers._COPILOT_FOLDERS["s-late"] is None

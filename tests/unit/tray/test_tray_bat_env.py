@@ -4,7 +4,7 @@ cmd's ``setlocal`` only scopes a variable away from the *calling* console;
 every process tray.bat launches still inherits it. The tray -> webapp ->
 session-host chain then handed ``APP_NAME=AppLauncher`` to every Coding
 session and launched app, where other projects legitimately read
-``APP_NAME`` as their own config key (website-analytics'
+``APP_NAME`` as their own config key (other-app'
 ``os.getenv("APP_NAME", "Website Analytics")``).
 
 The test runs a throwaway copy of the real tray.bat with ``USERPROFILE``

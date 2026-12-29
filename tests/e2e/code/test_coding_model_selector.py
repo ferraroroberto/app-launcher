@@ -46,7 +46,7 @@ def _config(model: str, choice: str) -> dict:
     render* returns early when its key is absent). ``models_available``
     includes Haiku so the test proves it's filtered out of both controls."""
     return {
-        "projects_dir": "E:/automation",
+        "projects_dir": "E:/sample",
         "projects_ignore": [],
         "apps_scan_root": "",
         "life_os_dir": "",

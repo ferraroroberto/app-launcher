@@ -238,7 +238,7 @@ def test_nothing_pending_once_answered_or_unreadable(tmp_path: Path):
 
 def _live(kind: str = "pty", agent: str = "claude") -> Dict[str, Any]:
     return {"session_id": "s1", "kind": kind, "agent": agent, "alive": True,
-            "project_dir": "E:/automation/proj", "started_at": 1_789_000_000}
+            "project_dir": "E:/sample/proj", "started_at": 1_789_000_000}
 
 
 @pytest.fixture

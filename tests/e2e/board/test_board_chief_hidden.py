@@ -32,7 +32,7 @@ _NOW = int(time.time())
 
 def _session(sid: str, label: str, name: str, column: str, status: str) -> dict:
     return {"session_id": sid, "kind": "pty", "agent": "claude", "label": label,
-            "project_dir": "E:/work/" + name, "name": name, "flags": "",
+            "project_dir": "E:/sample/" + name, "name": name, "flags": "",
             "started_at": _NOW - 600, "alive": True, "rows": 40, "cols": 120,
             "live_title": "", "prompt_title": name + " title", "manual_title": "",
             "output_chars": 10, "board_column": column, "board_status": status}
@@ -100,7 +100,7 @@ def _assert_lanes_name_their_agent_and_neon(authed_page: Page, base_url: str) ->
 
 def _external_card(name: str, *, job_run: bool) -> dict:
     return {"session_id": None, "kind": "external", "agent": "claude",
-            "project_dir": "E:/work/" + name, "name": name, "alive": None,
+            "project_dir": "E:/sample/" + name, "name": name, "alive": None,
             "started_at": None, "live_title": "", "prompt_title": "", "manual_title": "",
             "project": name, "status": "awaiting-input", "age_seconds": 120,
             "job_run": job_run}

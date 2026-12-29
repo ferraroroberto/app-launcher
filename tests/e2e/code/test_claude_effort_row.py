@@ -29,7 +29,7 @@ def _config(state: dict) -> dict:
     model = state["model"]
     overrides = state["overrides"]
     return {
-        "projects_dir": "E:/automation",
+        "projects_dir": "E:/sample",
         "projects_ignore": [],
         "apps_scan_root": "",
         "life_os_dir": "",

@@ -43,7 +43,7 @@ def _mock_sessions_list(page: Page, *, kind: str = "pty", agent: str = "claude")
                 "session_id": _SID,
                 "kind": kind,
                 "agent": agent,
-                "project_dir": "E:/automation/readaloudproj",
+                "project_dir": "E:/sample/readaloudproj",
                 "name": "readaloudproj",
                 "alive": True,
                 "started_at": "2026-09-17T10:00:00Z",

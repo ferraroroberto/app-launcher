@@ -3,6 +3,7 @@
 #   python -m venv .venv
 #   .venv\Scripts\python.exe -m pip install -r requirements.txt
 #
+# term-app-exempt: the sister app this launcher works with
 # Sister project to photo-ocr and voice-transcriber — same FastAPI + pystray
 # stack so the auth, tunnel, and cert plumbing is shared.
 

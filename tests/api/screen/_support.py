@@ -39,7 +39,7 @@ def encoded(image: Image.Image, width: int, quality: int = desktop_capture.JPEG_
 PRIMARY = Monitor(id=0, left=0, top=0, width=64, height=36, primary=True)
 
 
-# The tower's layout in miniature: a second monitor above the primary, so its
+# This PC's layout in miniature: a second monitor above the primary, so its
 # origin is negative on the virtual desktop.
 ABOVE = Monitor(id=1, left=0, top=-36, width=64, height=36, primary=False)
 

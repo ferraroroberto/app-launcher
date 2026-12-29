@@ -198,7 +198,7 @@ def map_point(
     ``x``/``y`` in 0-1 pick a physical pixel on the monitor (1.0 is its last
     pixel, never the next monitor's first); that pixel is then scaled over
     the virtual desktop ``desktop`` (from :func:`virtual_desktop`) the way
-    the tower probe proved lands on the intended pixel.
+    this PC probe proved lands on the intended pixel.
     """
     px = monitor.left + min(monitor.width - 1, int(x * monitor.width))
     py = monitor.top + min(monitor.height - 1, int(y * monitor.height))

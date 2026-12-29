@@ -7,7 +7,7 @@ Phone-first launcher hub. One tap on your phone → the home PC either:
 - fires a one-shot Python script or scheduled job (**Jobs** tab — same trigger surface the Stream Deck and Task Scheduler use), or
 - invokes a [`life-os`](https://github.com/ferraroroberto/life-os) productivity skill and browses what it knows about you (**Life OS** tab).
 
-Sister project to [`photo-ocr`](https://github.com/ferraroroberto/photo-ocr) and [`voice-transcriber`](https://github.com/ferraroroberto/voice-transcriber) — same FastAPI + SPA + PWA + Cloudflare-tunnel stack, but for kicking off other processes instead of doing work itself.
+Sister project to [`photo-ocr`](https://github.com/ferraroroberto/photo-ocr) and [`voice-transcriber`](https://github.com/ferraroroberto/voice-transcriber) — same FastAPI + SPA + PWA + Cloudflare-tunnel stack, but for kicking off other processes instead of doing work itself. <!-- term-app-exempt: the sister app this launcher works with -->
 
 > Three ways to reach it from your phone:
 > - **Local** (same Wi-Fi): `https://<pc-hostname>:8445`

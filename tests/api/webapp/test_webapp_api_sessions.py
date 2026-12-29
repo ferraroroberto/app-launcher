@@ -93,8 +93,8 @@ class TestSharedSessionName:
             {
                 "session_id": "abc-123",
                 "kind": "pty",
-                "name": "photo-ocr",
-                "project_dir": "E:/automation/photo-ocr",
+                "name": "demo-app",
+                "project_dir": "E:/sample/demo-app",
                 "live_title": "",
                 "prompt_title": "",
                 "started_at": "2026-07-08T10:00:00Z",
@@ -103,8 +103,8 @@ class TestSharedSessionName:
         state_file = Path(app.state.webapp_config.sessions_state_file)
         state_file.write_text(json.dumps({
             "t-uuid": {
-                "project": "photo-ocr", "status": "needs-you",
-                "cwd": "E:/automation/photo-ocr",
+                "project": "demo-app", "status": "needs-you",
+                "cwd": "E:/sample/demo-app",
                 "name": "Fixing the chunk merge bug",
                 "name_source": None,
                 "updated_at": (
@@ -131,8 +131,8 @@ class TestSharedSessionName:
             {
                 "session_id": "abc-123",
                 "kind": "pty",
-                "name": "photo-ocr",
-                "project_dir": "E:/automation/photo-ocr",
+                "name": "demo-app",
+                "project_dir": "E:/sample/demo-app",
             }
         ]
         resp = client.get("/api/claude-code/sessions")

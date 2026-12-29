@@ -7,7 +7,7 @@ Speech voice. The hub exposes an OpenAI-shape ``POST /v1/audio/speech``
 ``"audio"`` — the webapp proxies to it over loopback so the phone never talks
 to the hub directly.
 
-Unlike the sibling voice-transcriber / photo-ocr clients, the hub binds
+Unlike the sibling voice-transcriber / the OCR app clients, the hub binds
 loopback only and serves **plain HTTP** (no self-signed TLS), so calls use
 ``verify=True`` (the default) and a plain ``http://`` base.
 
