@@ -1,7 +1,7 @@
 /* Settings › Security › Voice connector: the master switch, the armed
  * window, one switch and URL per assistant, one switch per app that publishes
- * voice actions, one switch per proactive update kind, the memory
- * (./voice-memory.js), the setup fields and the last 20 calls.
+ * voice actions, one switch per proactive update kind, the Telegram chats
+ * (./voice-telegram.js), the memory (./voice-memory.js), the setup fields and the last 20 calls.
  *
  * GET /api/voice-connector reads the switches from the config, whether the
  * connector is listening from its port, what the tray's supervisor last did
@@ -22,6 +22,7 @@ import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';
 import { setSwitch, switchEl } from '../_vendored/controls/switch/switch.js';
 import { renderSettingsValues } from './settings-sheets.js';
 import { refreshVoiceMemory, wireVoiceMemory } from './voice-memory.js';
+import { renderVoiceTelegram } from './voice-telegram.js';
 
 const SHEET = 'voiceConnectorSheet';
 const STATE_WORDS = { on: 'On', off: 'Off', unknown: 'Unknown' };
@@ -307,6 +308,7 @@ function render(s) {
   }
   renderDomains(s);
   renderNotify(s);
+  renderVoiceTelegram(s.telegram, send);
   renderCalls(s);
   const status = byId('voiceConnectorStatus');
   if (status) {

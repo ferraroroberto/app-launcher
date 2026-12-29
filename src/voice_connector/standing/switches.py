@@ -3,7 +3,8 @@
 The switches are the ``enabled`` flag, the per-vendor flags, the
 per-app-domain flags (``domains``, one per app that publishes a capability
 manifest, :mod:`.app_capabilities`) and the proactive update kinds
-(``notify``, :mod:`.notices`) of the
+(``notify``, :mod:`.notices`) and Send to Telegram's
+(``telegram``, :mod:`.telegram_chats`) of the
 ``voice_connector`` block in ``config/webapp_config.json``; the setup fields
 (:data:`FIELDS`) are the block's other keys. The tray follows that block
 (``app/tray/voice_connector.py``), so a switch or an edit is a config write,
@@ -26,7 +27,7 @@ import yaml
 
 from src.voice_connector.guard.call_log import CallLog, summary
 from src.voice_connector.standing import config as vc_config
-from src.voice_connector.standing import pacing, supervisor_status
+from src.voice_connector.standing import pacing, supervisor_status, telegram_chats
 from src.voice_connector.standing.config import (
     NOTIFY_KINDS,
     VENDORS,
@@ -46,6 +47,9 @@ MASTER = "master"
 DOMAIN_PREFIX = "domain:"
 #: A proactive update kind's switch target: ``notify:turn_ended``.
 NOTIFY_PREFIX = "notify:"
+#: The Send to Telegram master switch, and one chat's: ``telegram:coding-alerts``.
+TELEGRAM = "telegram"
+TELEGRAM_PREFIX = "telegram:"
 #: How Settings names each update kind.
 NOTIFY_LABELS = {
     "turn_ended": "A session finished",
@@ -212,6 +216,13 @@ def switched(block: Any, target: str, on: bool) -> Dict[str, Any]:
         flags = patched.get("notify")
         patched["notify"] = {**(flags if isinstance(flags, dict) else {}), kind: on}
         return patched
+    if target == TELEGRAM:
+        return telegram_chats.switched(patched, None, on)
+    if target.startswith(TELEGRAM_PREFIX):
+        key = target[len(TELEGRAM_PREFIX):]
+        if not key or len(key) > _TEXT_CAP or telegram_chats.chat_key(key) != key:
+            raise SwitchError(404, f"no voice connector switch {target!r}")
+        return telegram_chats.switched(patched, key, on)
     if target.startswith(DOMAIN_PREFIX):
         name = target[len(DOMAIN_PREFIX):]
         if not vc_config.DOMAIN_NAME.match(name):
@@ -291,8 +302,9 @@ def apply(
     wait: Optional[Callable[[Dict[str, Any]], bool]] = None,
 ) -> Dict[str, Any]:
     """Move one switch, save it, and for the master switch wait for the
-    listener to follow. ``confirmed`` is ``None`` for a vendor, domain or update switch: the
-    connector restarts on its own beat and the sheet's next read shows it."""
+    listener to follow. ``confirmed`` is ``None`` for any other switch: a
+    vendor, domain or update switch restarts the connector on its own beat and
+    the sheet's next read shows it; a Telegram one applies to the next send."""
     patched = switched(block, target, on)
     save(patched)
     logger.info(f"ℹ️ voice connector switch {target} set {'on' if on else 'off'}")
