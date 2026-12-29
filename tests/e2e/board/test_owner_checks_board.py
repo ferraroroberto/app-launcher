@@ -122,6 +122,7 @@ def test_owner_checks_show_in_your_turn_and_answer_through_the_sheet(
     box = detail.locator(".board-owner-link").first.bounding_box()
     assert box and box["height"] >= 44, box
 
+    expect(detail.locator('[data-row-action="decision"]')).to_have_text("Answer")
     detail.locator(".board-owner-answer").click()
     dialog = authed_page.locator("#chiefAnswersDialog")
     expect(dialog).to_be_visible()

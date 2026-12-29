@@ -248,6 +248,7 @@ function itemRow(item, onAnswer, sent) {
   detail.appendChild(links(item));
   const answer = el('button', 'button-tint board-owner-answer', 'Answer');
   answer.type = 'button';
+  answer.dataset.rowAction = 'decision';
   if (askable([item], sent).length) {
     answer.addEventListener('click', function () { onAnswer(item.ref, ownerGroup(item)); });
   } else {

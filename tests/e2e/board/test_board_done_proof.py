@@ -80,6 +80,7 @@ def _check_verdicts(page: Page, payload: dict) -> None:
     expect(ok.locator(".board-verdict-btn")).to_have_count(0)
     expect(doubt.locator(".board-verdict-head")).to_have_text("Judge: 1 doubt")
     expect(doubt.locator(".board-verdict-btn")).to_have_text(["Open proof", "Looks fine", "File a fix"])
+    expect(doubt.locator('[data-row-action="decision"]')).to_have_text(["Looks fine", "File a fix"])
     merged = rows.filter(has_text="merged over a doubt")
     expect(merged.locator(".board-verdict-head")).to_have_text("Merged with 1 open doubt")
     expect(merged.locator(".board-verdict-btn")).to_have_text(["Open proof", "Looks fine", "File a fix"])

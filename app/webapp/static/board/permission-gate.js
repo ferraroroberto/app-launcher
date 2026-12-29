@@ -114,11 +114,13 @@ function openSession(card) {
 
 // ------------------------------------------------------------- drawing
 
-// `opts`: { track, onClick, enabled }.
+// `opts`: { track, onClick, enabled, decision }. `decision` marks a button that
+// answers the gate, which keeps its label on a row (design.md action-row).
 function permissionButton(cls, text, opts) {
   const b = el('button', cls, text);
   b.type = 'button';
   b.dataset.track = opts.track;
+  if (opts.decision) b.dataset.rowAction = 'decision';
   b.disabled = !opts.enabled;
   b.addEventListener('click', opts.onClick);
   return b;
@@ -164,13 +166,13 @@ function build(card, title, g, now) {
   actions.setAttribute('aria-label', 'Answer the permission prompt');
   if (readable || card.kind === 'remote' || !g.body || !g.body.showing) {
     actions.appendChild(permissionButton('button-tint board-permission-gate-allow', 'Allow once', {
-      track: 'board.permission-gate-allow', enabled: ready,
+      track: 'board.permission-gate-allow', enabled: ready, decision: true,
       onClick: function () {
         send(card, 'allow');
       },
     }));
     actions.appendChild(permissionButton('button-ghost board-permission-gate-deny', 'Deny', {
-      track: 'board.permission-gate-deny', enabled: ready,
+      track: 'board.permission-gate-deny', enabled: ready, decision: true,
       onClick: function () {
         send(card, 'deny');
       },
