@@ -277,8 +277,13 @@ _CONTROLS = """bar => {
                      return { l: r.left, r: r.right, y: r.top + r.height / 2, h: r.height }; };
   const look = s => { const c = getComputedStyle(bar.querySelector(s));
                       return [c.height, c.backgroundColor, c.borderTopColor, c.borderRadius].join('|'); };
+  const hint = i => { const ctx = document.createElement('canvas').getContext('2d');
+                      ctx.font = getComputedStyle(i).font;
+                      return { painted: getComputedStyle(i, '::placeholder').color !== 'rgba(0, 0, 0, 0)',
+                               need: ctx.measureText(i.placeholder).width, room: i.clientWidth }; };
   return { field: box('.lifeos-search'), sort: box('#lifeOsConvoSort'), model: box('#lifeOsModelBtn'),
            input: box('#lifeOsFilterInput'), chip: box('.lifeos-convo-scope .chip'),
+           placeholder: hint(bar.querySelector('#lifeOsFilterInput')),
            looks: [look('#lifeOsConvoSort'), look('#lifeOsModelBtn')], bar: bar.getBoundingClientRect().right };
 }"""
 
@@ -305,6 +310,9 @@ def _the_controls_are_one_line(page: Page) -> None:
         assert m["looks"][0] == m["looks"][1] and m["sort"]["h"] == 36, (width, m)
         assert m["input"]["r"] - m["input"]["l"] >= 24, (width, typed, m)
         assert m["chip"]["r"] <= m["field"]["r"], (width, typed, m)
+        # Beside the chip the placeholder is whole or absent, never cut.
+        hint = m["placeholder"]
+        assert typed or not hint["painted"] or hint["need"] <= hint["room"], (width, hint)
     expect(field).to_have_attribute("placeholder", "Search")
     expect(word).to_be_hidden()
     expect(agent).to_be_hidden()

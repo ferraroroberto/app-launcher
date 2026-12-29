@@ -2675,7 +2675,7 @@ surfaces:
       - the Skills card of the Life tab
     holds:
       - one line of controls, the search field, a sort pill while conversations are listed and a model pill whose menu holds the Detached and Resume switches
-      - the search field covers skills and conversations, with a clear button and a scope chip for the conversations
+      - the search field covers skills and conversations, with a clear button and a scope chip for the conversations; no placeholder while the chip shows
       - one row per skill in the life-os checkout with its avatar, a note for a Telegram binding or a restart that is due, when it was last used and a kebab
     does:
       - a row opens that skill's conversations
