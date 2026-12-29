@@ -3,14 +3,14 @@
 Mounted from ``life_os.py`` via ``include_router``, like
 ``life_os_channels.py``.
 
-    GET  /api/life-os/channels/{id}/relay/conversations?q=  → find
-    POST /api/life-os/channels/{id}/relay/resume            → resume (or the
+    GET  /api/skill-repo/channels/{id}/relay/conversations?q=  → find
+    POST /api/skill-repo/channels/{id}/relay/resume            → resume (or the
                                                                session that has it open)
-    POST /api/life-os/channels/{id}/relay/new               → start a fresh saved conversation
-    POST /api/life-os/channels/{id}/relay/steer             → type a message into one
-    GET  /api/life-os/channels/{id}/relay/read?session_id=  → its last reply
-    POST /api/life-os/channels/{id}/relay/stop              → quit one it reopened
-    GET  /api/life-os/channels/{id}/relay/status?chat=      → what it has open, and closed
+    POST /api/skill-repo/channels/{id}/relay/new               → start a fresh saved conversation
+    POST /api/skill-repo/channels/{id}/relay/steer             → type a message into one
+    GET  /api/skill-repo/channels/{id}/relay/read?session_id=  → its last reply
+    POST /api/skill-repo/channels/{id}/relay/stop              → quit one it reopened
+    GET  /api/skill-repo/channels/{id}/relay/status?chat=      → what it has open, and closed
 
 A relay-enabled profile's bot (``"relay": true`` in ``channel_profiles.json``)
 calls these through ``scripts/telegram_relay.py``. The bot stays the only
@@ -43,7 +43,7 @@ adds the identity and scope checks, and names every outcome.
 happened and never fold a failure into "ok"; the closed set is
 :class:`src.life_os.relay_state.RelayState`. Refusals are HTTP errors whose
 ``detail`` is ``{"state", "message"}``. The bot's own wording for each state
-is life-os's to write.
+is Life OS's to write.
 
 **What it may close.** Only a session in this profile's
 :mod:`src.life_os.relay_registry`, the conversations ``resume`` or ``new``
@@ -120,7 +120,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 TOKEN_HEADER = "x-relay-token"
-_PREFIX = "/api/life-os/channels/{profile_id}/relay"
+_PREFIX = "/api/skill-repo/channels/{profile_id}/relay"
 # Fields a found conversation carries back to the bot: what it needs to pick
 # one and say which, nothing about where the files live.
 _FOUND_FIELDS = ("path", "title", "topic", "summary", "date", "last_interaction",

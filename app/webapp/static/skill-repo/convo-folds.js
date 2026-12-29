@@ -6,8 +6,8 @@
 import { els } from '../state.js';
 import { apiFailToast, jsonApi, toast } from '../api.js';
 import { actionRow } from '../widgets/action-rows.js';
-import { closeConvoViewer, openConvoViewer } from './life-os-viewer.js';
-import { refreshAfterLogChange } from './life-os.js';
+import { closeConvoViewer, openConvoViewer } from './skill-repo-viewer.js';
+import { refreshAfterLogChange } from './skill-repo.js';
 import { openCapture } from './convo-sheet.js';
 import { convoName, convoWhen } from './convo-text.js';
 
@@ -25,7 +25,7 @@ import { convoName, convoWhen } from './convo-text.js';
 let archivedSeq = 0;
 
 function entryUrl(r) {
-  return '/api/life-os/archived/' + [r.day, r.skill, r.capture].map(encodeURIComponent).join('/');
+  return '/api/skill-repo/archived/' + [r.day, r.skill, r.capture].map(encodeURIComponent).join('/');
 }
 
 // The owner's title when the conversation had one, else the file name's
@@ -93,7 +93,7 @@ export function hideArchived() {
 export async function loadArchived(query, skillId) {
   if (!els.lifeOsArchived || (!query && !skillId)) { hideArchived(); return; }
   const mine = ++archivedSeq;
-  let url = '/api/life-os/archived?q=' + encodeURIComponent(query || '');
+  let url = '/api/skill-repo/archived?q=' + encodeURIComponent(query || '');
   if (skillId) url += '&skill=' + encodeURIComponent(skillId);
   let rows;
   try {

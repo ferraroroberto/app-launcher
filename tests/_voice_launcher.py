@@ -23,7 +23,7 @@ from src.voice_connector.launcher import (
 
 _SESSION_ROUTE = re.compile(r"^/api/(?:claude-code|board)/sessions/([^/]+)/(transcript|exchange|plan-picker|permission-prompt)$")
 _PAST = re.compile(r"^/api/claude-code/projects/([^/]+)/resume-sessions$")
-_CONVERSATIONS = re.compile(r"^/api/life-os/skills/([^/]+)/conversations$")  # term-app-exempt: the Life OS API path
+_CONVERSATIONS = re.compile(r"^/api/skill-repo/skills/([^/]+)/conversations$")
 
 CHIEF_SID = "c41ef000-1111-2222-3333-444455556666"
 LANE_SID = "1a2b3c4d-aaaa-bbbb-cccc-ddddeeeeffff"
@@ -182,7 +182,7 @@ class FakeLauncher:
             if what == "plan-picker":
                 return self.pickers.get(sid, {"available": True, "showing": False})
             return self.permissions.get(sid, {"available": True, "showing": False})
-        if path == "/api/life-os/skills":  # term-app-exempt: the Life OS API path
+        if path == "/api/skill-repo/skills":
             return {"skills": self.skills, "available": self.life_os_available}
         found = _CONVERSATIONS.match(path)
         if found:
@@ -191,7 +191,7 @@ class FakeLauncher:
                 raise LauncherError(404, "no such skill")
             rows = self.conversations[skill]
             return {"skill": skill, "available": True, "conversations": rows}
-        if path == "/api/life-os/conversations/search":  # term-app-exempt: the Life OS API path
+        if path == "/api/skill-repo/conversations/search":
             return {"available": True, "query": params.get("q"), "results": self.search_results}
         if path == "/api/apps":
             return {"apps": [dict(a) for a in self.apps]}

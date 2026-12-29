@@ -79,9 +79,9 @@ class TestDecision:
 
 
 class TestBotChatRow:
-    """GET /api/life-os/skills/{id}/conversations over a live ``telegram:*`` session."""
+    """GET /api/skill-repo/skills/{id}/conversations over a live ``telegram:*`` session."""
 
-    ENDPOINT = "/api/life-os/skills/journal-daily/conversations"
+    ENDPOINT = "/api/skill-repo/skills/journal-daily/conversations"
     CAPTURE = "2026-08-01-0900-ferry-booking.md"
     OTHER_CAPTURE = "2026-07-02-1030-notion-schema.md"
     REL = f".claude/skills/journal-daily/conversations/{CAPTURE}"

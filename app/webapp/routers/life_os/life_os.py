@@ -1,24 +1,24 @@
 """Life OS tab — one-tap skill launch + read-only private-content browser.
 
 The Life OS tab is ~80% a clone of the Coding tab,
-specialised to the skills in the sibling ``life-os`` repo:
+specialised to the skills in the sibling Life OS repo:
 
-    GET  /api/life-os/skills                  → list skills, with when each was last
+    GET  /api/skill-repo/skills                  → list skills, with when each was last
                                                  used (public, token-gated)
-    POST /api/life-os/skills/{id}/launch      → spawn a skill session (token)
-    GET  /api/life-os/channels                → Telegram channel profiles
-    POST /api/life-os/channels/{id}/launch    → start/resume a profile's skill session
+    POST /api/skill-repo/skills/{id}/launch      → spawn a skill session (token)
+    GET  /api/skill-repo/channels                → Telegram channel profiles
+    POST /api/skill-repo/channels/{id}/launch    → start/resume a profile's skill session
                                                  with its Telegram bot (Tailscale + passkey)
-    POST /api/life-os/skills/{id}/conversations/launch → verified source resume
+    POST /api/skill-repo/skills/{id}/conversations/launch → verified source resume
                                                  or new handoff (Tailscale + passkey)
-    POST /api/life-os/skills/{id}/conversations/resume-latest → the newest
+    POST /api/skill-repo/skills/{id}/conversations/resume-latest → the newest
                                                  conversation, on its own model (Tailscale + passkey)
-    GET  /api/life-os/skills/{id}/files       → file tree   (Tailscale + passkey)
-    GET  /api/life-os/skills/{id}/conversations → digested conversation index
+    GET  /api/skill-repo/skills/{id}/files       → file tree   (Tailscale + passkey)
+    GET  /api/skill-repo/skills/{id}/conversations → digested conversation index
                                                  (Tailscale + passkey)
-    GET  /api/life-os/conversations/search     → ranked cross-skill search
+    GET  /api/skill-repo/conversations/search     → ranked cross-skill search
                                                  (Tailscale + passkey)
-    GET  /api/life-os/file?path=…              → file content (Tailscale + passkey)
+    GET  /api/skill-repo/file?path=…              → file content (Tailscale + passkey)
 
 Launch reuses the Coding tab's session-host / ConPTY machinery wholesale
 (:func:`src.launching.launcher.spawn_claude_session`). The cwd is always ``life_os_dir``
@@ -168,12 +168,12 @@ def _skill_to_api(
 # ----------------------------------------------------------------- routes
 
 
-@router.get("/api/life-os/skills")
+@router.get("/api/skill-repo/skills")
 async def list_skills(request: Request) -> Dict[str, Any]:
-    """List the life-os skills, live and alphabetical (public, token-gated).
+    """List the Life OS skills, live and alphabetical (public, token-gated).
 
     ``available`` is ``False`` when neither the engine's skills dir nor a
-    usable skill pack exists (life-os not checked out, or ``life_os_dir``
+    usable skill pack exists (Life OS not checked out, or ``life_os_dir``
     mis-set) — the tab then shows disabled, the same way the Coding tab
     handles a missing projects_dir. ``packs`` reports each configured
     ``life_os_packs`` folder as ``ok`` or ``unknown`` with its reason.
@@ -204,7 +204,7 @@ def _skills_payload(cfg: WebappConfig) -> Dict[str, Any]:
     }
 
 
-@router.post("/api/life-os/favorites")
+@router.post("/api/skill-repo/favorites")
 async def toggle_skill_favorite(request: Request) -> Dict[str, Any]:
     """Star/unstar a Life OS skill.
 
@@ -236,7 +236,7 @@ async def toggle_skill_favorite(request: Request) -> Dict[str, Any]:
     return {"ok": True, "life_os_favorites": new_cfg.life_os_favorites}
 
 
-@router.get("/api/life-os/recap-status")
+@router.get("/api/skill-repo/recap-status")
 async def recap_status(request: Request) -> Dict[str, Any]:
     """Weekly-recap staleness for the Life OS tab tile (public, token-gated).
 
@@ -244,15 +244,15 @@ async def recap_status(request: Request) -> Dict[str, Any]:
     recent promotion in review) as a badge ``staleness`` state, plus whether a
     headless draft is pending review. Read-only: one ``stat`` of the ledger + a
     glob of the proposals dir, both inside ``life_os_dir`` — no new file-read
-    surface. ``available`` is ``False`` when life-os isn't checked out, so the
+    surface. ``available`` is ``False`` when Life OS isn't checked out, so the
     tile hides, exactly like the skills list.
     """
     return read_recap_status(LifeOsLayout.from_config(request.app.state.webapp_config))
 
 
-@router.post("/api/life-os/recap/launch")
+@router.post("/api/skill-repo/recap/launch")
 async def launch_recap(request: Request) -> Dict[str, Any]:
-    """Launch a Claude or Codex session for weekly-recap review in life-os.
+    """Launch a Claude or Codex session for weekly-recap review in Life OS.
 
     The Weekly-recap tile's 🚀 — the interactive **review** half of the recap
     Body: ``{"mode": "pty"|"remote", "model": str}``
@@ -289,9 +289,9 @@ async def launch_recap(request: Request) -> Dict[str, Any]:
     return {"launched": _RECAP_COMMAND, **result}
 
 
-@router.post("/api/life-os/skills/{skill_id}/launch")
+@router.post("/api/skill-repo/skills/{skill_id}/launch")
 async def launch_skill(skill_id: str, request: Request) -> Dict[str, Any]:
-    """Launch a Claude or Codex session that invokes a skill in life-os.
+    """Launch a Claude or Codex session that invokes a skill in Life OS.
 
     Body: ``{"mode": "pty"|"remote", "model": str, "resume": bool}``, where
     ``model`` is a provider-qualified catalog value (legacy Claude
@@ -372,7 +372,7 @@ async def launch_skill(skill_id: str, request: Request) -> Dict[str, Any]:
     return {"launched": skill.id, **result}
 
 
-@router.get("/api/life-os/skills/{skill_id}/files")
+@router.get("/api/skill-repo/skills/{skill_id}/files")
 async def list_skill_files(skill_id: str, request: Request) -> Dict[str, Any]:
     """File tree for a skill's content (Tailscale + passkey, gated upstream).
 

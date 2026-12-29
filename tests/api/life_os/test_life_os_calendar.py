@@ -1,4 +1,4 @@
-"""Settings > Life OS > Google Calendar: the three keys the life-os helper reads,
+"""Settings > Life OS > Google Calendar: the three keys the Life OS helper reads,
 the connection row's route and the writable-calendar list. Google is faked
 throughout: no test reads a real token or reaches the network."""
 
@@ -65,9 +65,9 @@ def test_connection_row_reads_the_life_os_token_and_leaks_nothing(
 ):
     client, app, _overrides = webapp_client
     monkeypatch.delenv(google_calendar.TOKEN_ENV, raising=False)
-    app.state.webapp_config.life_os_dir = str(tmp_path / "life-os")
+    app.state.webapp_config.life_os_dir = str(tmp_path / "skill-repo")
     if content is not None:
-        token = tmp_path / "life-os" / google_calendar.TOKEN_REL
+        token = tmp_path / "skill-repo" / google_calendar.TOKEN_REL
         token.parent.mkdir(parents=True)
         token.write_text(content, encoding="utf-8")
 

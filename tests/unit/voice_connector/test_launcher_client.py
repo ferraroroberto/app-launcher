@@ -60,7 +60,7 @@ def test_refuses_a_route_that_changes_a_session(webapp):
     base, seen = webapp
     client = LauncherClient(0, base_url=base)
     for path in ("/api/claude-code/sessions/abc/input", "/api/board/issues/start",
-                 "/api/claude-code/sessions/abc/stop", "/api/life-os/skills/x/launch"):  # term-app-exempt: the Life OS API path
+                 "/api/claude-code/sessions/abc/stop", "/api/skill-repo/skills/x/launch"):
         with pytest.raises(ValueError):
             client.get(path)
     assert seen == []

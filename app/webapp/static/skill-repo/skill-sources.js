@@ -14,7 +14,7 @@ import { applyLaunchSizePayload } from '../shared/launch-size.js';
 import { handleLaunchResponse } from '../terminal/terminal.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
-import { launchDetached, lifeOsModel, modelTag, presetLaunch, skillAvatar, wireSheet } from './life-os.js'; // term-app-exempt: the module's own path
+import { launchDetached, lifeOsModel, modelTag, presetLaunch, skillAvatar, wireSheet } from './skill-repo.js';
 
 function byId(id) {
   return document.getElementById(id);

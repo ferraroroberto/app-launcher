@@ -1,6 +1,6 @@
 """Deleting one Life OS conversation everywhere it lives.
 
-The body of ``DELETE /api/life-os/skills/{id}/conversations`` lives here so the
+The body of ``DELETE /api/skill-repo/skills/{id}/conversations`` lives here so the
 route and the zombie cleanup job run **one** deletion routine. The route keeps
 the HTTP shell (path jail, auth, audit, response shape) and maps
 :class:`ConversationDeleteError` to ``HTTPException``; the job calls

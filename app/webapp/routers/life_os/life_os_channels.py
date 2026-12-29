@@ -4,19 +4,19 @@ Split off ``life_os.py`` the way ``life_os_conversations.py`` and
 ``life_os_files.py`` were: mounted from there via ``include_router``, so
 ``app/webapp/server.py`` still registers one ``life_os.router``.
 
-    GET  /api/life-os/channels                    → the profiles + which are running,
+    GET  /api/skill-repo/channels                    → the profiles + which are running,
                                                      and the setup checks
-    PATCH /api/life-os/channels/{id}              → edit a profile's settings
+    PATCH /api/skill-repo/channels/{id}              → edit a profile's settings
                                                      (Tailscale + passkey)
-    POST /api/life-os/channels/{id}/launch        → start (or resume) a profile's
+    POST /api/skill-repo/channels/{id}/launch        → start (or resume) a profile's
                                                      Claude session with the
                                                      Telegram channel attached
                                                      (Tailscale + passkey)
-    POST /api/life-os/channels/{id}/restart       → quit the running session,
+    POST /api/skill-repo/channels/{id}/restart       → quit the running session,
                                                      confirm it is gone, start
                                                      it fresh
 
-A profile (:mod:`src.launching.channel_profiles`) binds one life-os skill to one Telegram
+A profile (:mod:`src.launching.channel_profiles`) binds one Life OS skill to one Telegram
 bot. The launch opens that skill exactly as the skill tile does, plus
 ``--channels`` and a per-profile settings file that hands the bot's state
 directory to that one session. Claude only, and never detached: a detached
@@ -159,7 +159,7 @@ async def _live_profile_sessions(cfg: WebappConfig) -> Dict[str, Dict[str, Any]]
     return live
 
 
-@router.get("/api/life-os/channels")
+@router.get("/api/skill-repo/channels")
 async def list_channels(request: Request) -> Dict[str, Any]:
     """The configured profiles, each with the session it is running in, plus the
     setup checks the Settings card shows.
@@ -190,7 +190,7 @@ def channels_cache(app: Any) -> DemandCache[Dict[str, Any]]:
     cache = getattr(app.state, "channels_cache", None)
     if cache is None:
         cache = app.state.channels_cache = DemandCache(
-            "GET /api/life-os/channels", lambda: _build_channels(app), tick_s=CHANNELS_TICK_S,
+            "GET /api/skill-repo/channels", lambda: _build_channels(app), tick_s=CHANNELS_TICK_S,
             max_age_s=3 * CHANNELS_TICK_S,
         )
     return cache
@@ -296,7 +296,7 @@ def _restart_due(
     session started, so a Restart would pick up something new.
 
     The files that count are the ones a session reads only at its start: the
-    skill's ``SKILL.md`` and life-os's ``.claude/settings.json`` /
+    skill's ``SKILL.md`` and Life OS's ``.claude/settings.json`` /
     ``settings.local.json`` (a missing settings file is skipped). The global
     ``~/.claude/settings.json`` doesn't count: it changes often across the
     fleet, so every bot would always look due. ``started_at`` is the
@@ -331,7 +331,7 @@ def _restart_due(
     return newest > float(started)
 
 
-@router.post("/api/life-os/channels/{profile_id}/launch")
+@router.post("/api/skill-repo/channels/{profile_id}/launch")
 async def launch_channel(profile_id: str, request: Request) -> Dict[str, Any]:
     """Launch (or, with ``resume``, resume into) a profile's channel session.
 
@@ -405,7 +405,7 @@ async def start_channel_session(
 
 
 def _profile_skill(cfg: WebappConfig, profile: ChannelProfile) -> tuple[Path, Skill]:
-    """The life-os folder and the profile's skill, or the 400/404 refusal."""
+    """The Life OS folder and the profile's skill, or the 400/404 refusal."""
     life_os_dir = Path(cfg.life_os_dir)
     if not life_os_dir.is_dir():
         raise HTTPException(
@@ -487,11 +487,11 @@ async def _spawn_channel(
 
 
 # --- edit ----------------------------------------------------------
-@router.patch("/api/life-os/channels/{profile_id}")
+@router.patch("/api/skill-repo/channels/{profile_id}")
 async def update_channel(profile_id: str, request: Request) -> Dict[str, Any]:
     """Change a profile's settings in ``config/channel_profiles.json``.
 
-    Body: any of ``label``, ``skill`` (a scanned life-os skill), ``relay``,
+    Body: any of ``label``, ``skill`` (a scanned Life OS skill), ``relay``,
     ``resume_offer``, ``idle_close_minutes`` (0, 30, 60 or 120) and ``model``
     (empty = the shared channel model). Any other key is a 400 and the file is
     left as it was, as is an edit whose result would not load cleanly. Returns
@@ -531,7 +531,7 @@ async def update_channel(profile_id: str, request: Request) -> Dict[str, Any]:
 
 
 # --- restart -------------------------------------------------------
-@router.post("/api/life-os/channels/{profile_id}/restart")
+@router.post("/api/skill-repo/channels/{profile_id}/restart")
 async def restart_channel(profile_id: str, request: Request) -> Dict[str, Any]:
     """Quit a profile's running session and start it fresh with its skill, so
     it picks up the current SKILL.md, settings, hooks and model.
@@ -732,14 +732,14 @@ def _autostart_blocker(
     launcher could not confirm would only fail inside the session."""
     life_os_dir = Path(cfg.life_os_dir)
     if not life_os_dir.is_dir():
-        return "the life-os folder was not found"
+        return "the Life OS folder was not found"
     if not bun_available():
         return "Bun is not on PATH"
     plugin = plugin_installed_for(life_os_dir, installed_plugins_path)
     if plugin is None:
         return "the Telegram plugin's install record could not be read"
     if not plugin:
-        return "the Telegram plugin is not installed for life-os"
+        return "the Telegram plugin is not installed for Life OS"
     return None
 
 

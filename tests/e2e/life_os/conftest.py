@@ -12,8 +12,8 @@ from tests.e2e.life_os._support import _ARCHIVED_URL, _SEARCH_URL, _mock_recap
 
 @pytest.fixture(autouse=True)
 def _default_recap(authed_page: Page) -> None:
-    """Stub /api/life-os/recap-status for every test so opening the Life OS tab
-    is hermetic — without this the live endpoint answers (life-os is checked
+    """Stub /api/skill-repo/recap-status for every test so opening the Life OS tab
+    is hermetic — without this the live endpoint answers (skill-repo is checked
     out beside the repo), unhiding the recap tile asynchronously and reflowing
     the list mid-measurement, which jitters the #124 tile-geometry assertion.
     Default is ``available:false`` → the recap tile stays hidden, so tests that

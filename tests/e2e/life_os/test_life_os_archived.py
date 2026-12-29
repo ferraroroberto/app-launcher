@@ -25,7 +25,7 @@ _ENTRY = {
     "capture": "2026-09-13-0800-ferry-plans.md", "title": "",
     "agent": "claude", "moved_at": "2026-09-14T04:00:00+02:00",
 }
-_ENTRY_URL = "/api/life-os/archived/2026-09-14/journal-daily/2026-09-13-0800-ferry-plans.md"
+_ENTRY_URL = "/api/skill-repo/archived/2026-09-14/journal-daily/2026-09-13-0800-ferry-plans.md"
 _TRANSCRIPT = {
     "name": _ENTRY["capture"], "agent": "claude", "available": True, "truncated": False,
     "entries": [{"kind": "assistant", "text": "Hello, shall we plan the island ferry?",

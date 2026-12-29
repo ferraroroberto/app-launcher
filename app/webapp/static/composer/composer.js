@@ -13,7 +13,7 @@
  * opens a menu — the same row-menu component
  * as the session ⚙️ gear — of everything that puts something into the
  * message: Photo, Extract text (OCR), Attach file (to context) and Attach
- * large file (not read). The OCR row hides with photo-ocr unconfigured; the
+ * large file (not read). The OCR row hides with the OCR app unconfigured; the
  * rest always show, so the button always opens the menu. Keys took the slot
  * OCR freed; the D-pad anchors above the composer where the thumb reaches it
  * (terminal-keys.js).
@@ -87,9 +87,9 @@
  * mid-permission-prompt.
  *
  * Screenshot OCR: the option *stages* screenshots into the tray;
- * Extract sends ALL of them to photo-ocr in one /api/ocr call so it collates
+ * Extract sends ALL of them to the OCR app in one /api/ocr call so it collates
  * them into one deduplicated text (overlapping shots merged), which lands in
- * the textarea for review. photo-ocr may hold that call for ~15 min on a slow
+ * the textarea for review. The OCR app may hold that call for ~15 min on a slow
  * hub, so a tap on the busy Extract button cancels it (as uploads do); the staged shots stay for a retry.
  *
  * Large file: a file for the agent to move, archive or process by
@@ -263,11 +263,11 @@ function newComposerState(host, opts, el) {
     imageMenu: null,
     ocrStaged: [],      // File objects awaiting a collated extraction
     ocrThumbUrls: [],   // object URLs to revoke when the tray re-renders
-    // The in-flight extraction's AbortController, or null at rest. photo-ocr may
+    // The in-flight extraction's AbortController, or null at rest. The OCR app may
     // hold one call for ~15 min on a slow hub, so the busy Extract button
     // stays tappable and a second tap cancels it, like the upload.
     ocrCtrl: null,
-    // OCR is offered only while photo-ocr is configured (setAvailability).
+    // OCR is offered only while the OCR app is configured (setAvailability).
     ocrOffered: true,
   };
 }
@@ -319,7 +319,7 @@ function clearOcrStaging(c) {
   renderOcrTray(c);
 }
 
-// Run OCR over EVERY staged image in one call so photo-ocr deduplicates
+// Run OCR over EVERY staged image in one call so the OCR app deduplicates
 // the overlap. Same bearer + passkey terminal token as an upload. A tap while
 // one is running cancels it instead: staged images are kept for a retry.
 async function runOcrExtraction(c) {

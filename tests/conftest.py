@@ -395,12 +395,12 @@ def _isolated_jobs_registry(request, tmp_path, monkeypatch):
     # Nor the skill fingerprints a Life OS resume records.
     from src.life_os import skill_refresh as skill_refresh_mod
     monkeypatch.setattr(
-        skill_refresh_mod, "SKILL_HASHES_FILE", tmp_path / "isolated-life-os-skill-hashes.json"
+        skill_refresh_mod, "SKILL_HASHES_FILE", tmp_path / "isolated-skill-hashes.json"
     )
     # Nor the session names waiting for their Life OS conversation.
     from src.life_os import pending_names as pending_names_mod
     monkeypatch.setattr(
-        pending_names_mod, "PENDING_NAMES_FILE", tmp_path / "isolated-life-os-pending-names.json"
+        pending_names_mod, "PENDING_NAMES_FILE", tmp_path / "isolated-pending-names.json"
     )
 
 
@@ -889,7 +889,7 @@ def webapp_client(_client_loop, _no_hot_poll_deadline, tmp_path: Path, monkeypat
 
 
 def _make_life_os(root: Path) -> Path:
-    """Build a minimal life-os layout with one skill + identity."""
+    """Build a minimal Life OS layout with one skill + identity."""
     from tests.api.life_os._life_os_support import RESUMABLE_SID
 
     skill = root / ".claude" / "skills" / "journal-daily"
@@ -959,9 +959,9 @@ def _make_life_os(root: Path) -> Path:
 
 @pytest.fixture
 def life_os_client(webapp_client, tmp_path, monkeypatch):
-    """webapp_client with life_os_dir pointed at a temp life-os checkout."""
+    """webapp_client with life_os_dir pointed at a temp Life OS checkout."""
     client, app, overrides = webapp_client
-    life_os = _make_life_os(tmp_path / "life-os")
+    life_os = _make_life_os(tmp_path / "skill-repo")
     app.state.webapp_config.life_os_dir = str(life_os)
     from app.webapp.routers.life_os import life_os_conversations
     monkeypatch.setattr(life_os_conversations, "is_installed", lambda agent: True)

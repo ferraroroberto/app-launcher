@@ -240,8 +240,8 @@ def test_channel_list_is_read_from_the_snapshot(webapp_client, monkeypatch):
         return real(path, *rest)
 
     monkeypatch.setattr(life_os_layout, "scan_skills", counting)
-    first = client.get("/api/life-os/channels").json()
-    second = client.get("/api/life-os/channels").json()
+    first = client.get("/api/skill-repo/channels").json()
+    second = client.get("/api/skill-repo/channels").json()
     assert scans["n"] <= 1
     assert "age_seconds" in second and first["profiles"] == second["profiles"]
 

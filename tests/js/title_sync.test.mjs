@@ -1,4 +1,4 @@
-// Pin for the Life OS title-sync module (static/life-os/title-sync.js): only
+// Pin for the Life OS title-sync module (static/skill-repo/title-sync.js): only
 // a `failed` verdict reads as failed, so the phone never toasts a stale name
 // for a synced, missing or unknown verdict. Prints the declared values for the
 // Python side to compare with TitleSync.
@@ -6,7 +6,7 @@
 
 import assert from 'node:assert/strict';
 
-const { TitleSync, titleSync, syncFailed } = await import('../../app/webapp/static/life-os/title-sync.js');
+const { TitleSync, titleSync, syncFailed } = await import('../../app/webapp/static/skill-repo/title-sync.js');
 
 assert.ok(Object.isFrozen(TitleSync));
 

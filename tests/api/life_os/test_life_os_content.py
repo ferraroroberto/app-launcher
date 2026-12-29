@@ -24,7 +24,7 @@ class TestContentBrowser:
 
     def test_files_lists_public_and_private(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/skills/journal-daily/files")
+        resp = client.get("/api/skill-repo/skills/journal-daily/files")
         assert resp.status_code == 200, resp.text
         files = resp.json()["files"]
         cats = {f["category"] for f in files}
@@ -53,7 +53,7 @@ class TestContentBrowser:
         # not in date order on disk (#863) — the endpoint must reorder them
         # itself, newest-first, unlike every other A-Z category.
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/skills/journal-daily/files")
+        resp = client.get("/api/skill-repo/skills/journal-daily/files")
         assert resp.status_code == 200, resp.text
         files = resp.json()["files"]
         convo_dates = [
@@ -65,7 +65,7 @@ class TestContentBrowser:
 
     def test_file_content_returned(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/file?path=identity/who-i-am.md")
+        resp = client.get("/api/skill-repo/file?path=identity/who-i-am.md")
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert "me" in body["content"]
@@ -73,7 +73,7 @@ class TestContentBrowser:
 
     def test_file_path_jail_rejects_traversal(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/file?path=../../../../etc/hosts")
+        resp = client.get("/api/skill-repo/file?path=../../../../etc/hosts")
         assert resp.status_code == 400
         assert "escape" in resp.json()["detail"].lower()
 
@@ -91,7 +91,7 @@ class TestContentBrowser:
         rel = self._conv_path(life_os)
         target = life_os / rel
         assert target.is_file()
-        resp = client.request("DELETE", f"/api/life-os/file?path={rel}")
+        resp = client.request("DELETE", f"/api/skill-repo/file?path={rel}")
         assert resp.status_code == 200, resp.text
         assert resp.json()["deleted"] == rel
         assert not target.exists()
@@ -109,11 +109,11 @@ class TestContentBrowser:
         client, _, overrides = life_os_client
         life_os = overrides["life_os_dir"]
         rel = self._conv_path(life_os)
-        resp = client.request("DELETE", f"/api/life-os/file?path={rel}")
+        resp = client.request("DELETE", f"/api/skill-repo/file?path={rel}")
         assert resp.status_code == 200, resp.text
         rows = json.loads(self._index_path(life_os).read_text(encoding="utf-8"))
         assert "2026-06-01-1917-trial.md" not in [r["file"] for r in rows]
-        conv = client.get("/api/life-os/skills/journal-daily/conversations").json()
+        conv = client.get("/api/skill-repo/skills/journal-daily/conversations").json()
         assert "2026-06-01-1917-trial.md" not in [c["file"] for c in conv["conversations"]]
 
     def test_delete_survives_missing_index(self, life_os_client):
@@ -123,7 +123,7 @@ class TestContentBrowser:
         life_os = overrides["life_os_dir"]
         self._index_path(life_os).unlink()
         rel = self._conv_path(life_os)
-        resp = client.request("DELETE", f"/api/life-os/file?path={rel}")
+        resp = client.request("DELETE", f"/api/skill-repo/file?path={rel}")
         assert resp.status_code == 200, resp.text
         assert not (life_os / rel).exists()
 
@@ -132,7 +132,7 @@ class TestContentBrowser:
         life_os = overrides["life_os_dir"]
         self._index_path(life_os).write_text("{not json", encoding="utf-8")
         rel = self._conv_path(life_os)
-        resp = client.request("DELETE", f"/api/life-os/file?path={rel}")
+        resp = client.request("DELETE", f"/api/skill-repo/file?path={rel}")
         assert resp.status_code == 200, resp.text
         assert not (life_os / rel).exists()
 
@@ -140,7 +140,7 @@ class TestContentBrowser:
         client, _, overrides = life_os_client
         life_os = overrides["life_os_dir"]
         rel = ".claude/skills/journal-daily/SKILL.md"
-        resp = client.request("DELETE", f"/api/life-os/file?path={rel}")
+        resp = client.request("DELETE", f"/api/skill-repo/file?path={rel}")
         assert resp.status_code == 403
         assert (life_os / rel).is_file()  # untouched
 
@@ -148,14 +148,14 @@ class TestContentBrowser:
         client, _, overrides = life_os_client
         life_os = overrides["life_os_dir"]
         rel = ".claude/skills/journal-daily/memory/observations.md"
-        resp = client.request("DELETE", f"/api/life-os/file?path={rel}")
+        resp = client.request("DELETE", f"/api/skill-repo/file?path={rel}")
         assert resp.status_code == 403
         assert (life_os / rel).is_file()
 
     def test_delete_traversal_rejected(self, life_os_client):
         client, _, _ = life_os_client
         resp = client.request(
-            "DELETE", "/api/life-os/file?path=../../../../etc/hosts"
+            "DELETE", "/api/skill-repo/file?path=../../../../etc/hosts"
         )
         assert resp.status_code == 400
 
@@ -163,7 +163,7 @@ class TestContentBrowser:
         client, _, overrides = life_os_client
         life_os = overrides["life_os_dir"]
         rel = ".claude/skills/journal-daily/conversations/.gitkeep"
-        resp = client.request("DELETE", f"/api/life-os/file?path={rel}")
+        resp = client.request("DELETE", f"/api/skill-repo/file?path={rel}")
         assert resp.status_code == 403
         assert (life_os / rel).is_file()  # untouched
 
@@ -173,7 +173,7 @@ class TestContentBrowser:
         life_os = overrides["life_os_dir"]
         rel = self._conv_path(life_os)
         resp = client.post(
-            "/api/life-os/file/rename",
+            "/api/skill-repo/file/rename",
             json={"path": rel, "slug": "Use Personal Journal"},
         )
         assert resp.status_code == 200, resp.text
@@ -191,7 +191,7 @@ class TestContentBrowser:
         life_os = overrides["life_os_dir"]
         rel = self._conv_path(life_os)
         resp = client.post(
-            "/api/life-os/file/rename",
+            "/api/skill-repo/file/rename",
             json={"path": rel, "slug": "Use Personal Journal"},
         )
         assert resp.status_code == 200, resp.text
@@ -199,7 +199,7 @@ class TestContentBrowser:
         files = [r["file"] for r in rows]
         assert "2026-06-01-1917-trial.md" not in files
         assert "2026-06-01-1917-use-personal-journal.md" in files
-        conv = client.get("/api/life-os/skills/journal-daily/conversations").json()
+        conv = client.get("/api/skill-repo/skills/journal-daily/conversations").json()
         assert "2026-06-01-1917-use-personal-journal.md" in [c["file"] for c in conv["conversations"]]
 
     def test_rename_sanitizes_slug(self, life_os_client):
@@ -207,7 +207,7 @@ class TestContentBrowser:
         life_os = overrides["life_os_dir"]
         rel = self._conv_path(life_os)
         resp = client.post(
-            "/api/life-os/file/rename",
+            "/api/skill-repo/file/rename",
             json={"path": rel, "slug": "  Foo / Bar!! "},
         )
         assert resp.status_code == 200, resp.text
@@ -218,7 +218,7 @@ class TestContentBrowser:
         life_os = overrides["life_os_dir"]
         rel = self._conv_path(life_os)
         resp = client.post(
-            "/api/life-os/file/rename", json={"path": rel, "slug": "!!!"}
+            "/api/skill-repo/file/rename", json={"path": rel, "slug": "!!!"}
         )
         assert resp.status_code == 400
         assert (life_os / rel).is_file()  # untouched
@@ -232,7 +232,7 @@ class TestContentBrowser:
         (conv / "2026-06-01-1917-taken.md").write_text("x", encoding="utf-8")
         rel = self._conv_path(life_os)
         resp = client.post(
-            "/api/life-os/file/rename", json={"path": rel, "slug": "taken"}
+            "/api/skill-repo/file/rename", json={"path": rel, "slug": "taken"}
         )
         assert resp.status_code == 409
         assert (life_os / rel).is_file()  # original untouched
@@ -242,7 +242,7 @@ class TestContentBrowser:
         life_os = overrides["life_os_dir"]
         rel = ".claude/skills/journal-daily/SKILL.md"
         resp = client.post(
-            "/api/life-os/file/rename", json={"path": rel, "slug": "evil"}
+            "/api/skill-repo/file/rename", json={"path": rel, "slug": "evil"}
         )
         assert resp.status_code == 403
         assert (life_os / rel).is_file()
@@ -252,7 +252,7 @@ class TestContentBrowser:
         life_os = overrides["life_os_dir"]
         rel = ".claude/skills/journal-daily/conversations/.gitkeep"
         resp = client.post(
-            "/api/life-os/file/rename", json={"path": rel, "slug": "nope"}
+            "/api/skill-repo/file/rename", json={"path": rel, "slug": "nope"}
         )
         assert resp.status_code == 403
         assert (life_os / rel).is_file()
@@ -293,7 +293,7 @@ class TestContentBrowser:
         )
         rel = self._conv_path(life_os)
         resp = client.post(
-            "/api/life-os/file/rename",
+            "/api/skill-repo/file/rename",
             json={"path": rel, "slug": "Use Personal Journal"},
         )
         assert resp.status_code == 200, resp.text
@@ -309,7 +309,7 @@ class TestContentBrowser:
         assert not self._index_md_path(life_os).exists()
         rel = self._conv_path(life_os)
         resp = client.post(
-            "/api/life-os/file/rename",
+            "/api/skill-repo/file/rename",
             json={"path": rel, "slug": "Use Personal Journal"},
         )
         assert resp.status_code == 200, resp.text
@@ -336,7 +336,7 @@ class TestContentBrowser:
             encoding="utf-8",
         )
         rel = self._conv_path(life_os)
-        resp = client.request("DELETE", f"/api/life-os/file?path={rel}")
+        resp = client.request("DELETE", f"/api/skill-repo/file?path={rel}")
         assert resp.status_code == 200, resp.text
         text = self._index_md_path(life_os).read_text(encoding="utf-8")
         assert 'file="2026-06-01-1917-trial.md"' not in text
@@ -350,7 +350,7 @@ class TestContentBrowser:
         life_os = overrides["life_os_dir"]
         assert not self._index_md_path(life_os).exists()
         rel = self._conv_path(life_os)
-        resp = client.request("DELETE", f"/api/life-os/file?path={rel}")
+        resp = client.request("DELETE", f"/api/skill-repo/file?path={rel}")
         assert resp.status_code == 200, resp.text
 
     def test_rename_triggers_search_resync(self, life_os_client, monkeypatch):
@@ -364,7 +364,7 @@ class TestContentBrowser:
         )
         rel = self._conv_path(life_os)
         resp = client.post(
-            "/api/life-os/file/rename",
+            "/api/skill-repo/file/rename",
             json={"path": rel, "slug": "Use Personal Journal"},
         )
         assert resp.status_code == 200, resp.text
@@ -384,7 +384,7 @@ class TestContentBrowser:
             lambda argv, **kwargs: calls.append(argv) or _completed(),
         )
         rel = self._conv_path(life_os)
-        resp = client.request("DELETE", f"/api/life-os/file?path={rel}")
+        resp = client.request("DELETE", f"/api/skill-repo/file?path={rel}")
         assert resp.status_code == 200, resp.text
         assert len(calls) == 1
         assert "--rebuild" in calls[0]
@@ -402,7 +402,7 @@ class TestContentBrowser:
         )
         rel = self._conv_path(life_os)
         resp = client.post(
-            "/api/life-os/file/rename",
+            "/api/skill-repo/file/rename",
             json={"path": rel, "slug": "Use Personal Journal"},
         )
         assert resp.status_code == 200, resp.text
@@ -419,7 +419,7 @@ class TestContentBrowser:
         monkeypatch.setattr(life_os_index.subprocess, "run", raising_run)
         rel = self._conv_path(life_os)
         resp = client.post(
-            "/api/life-os/file/rename",
+            "/api/skill-repo/file/rename",
             json={"path": rel, "slug": "Use Personal Journal"},
         )
         assert resp.status_code == 200, resp.text
@@ -431,7 +431,7 @@ class TestContentBrowser:
         life_os = overrides["life_os_dir"]
         rel = self._conv_path(life_os)
         resp = client.post(
-            "/api/life-os/file/rename",
+            "/api/skill-repo/file/rename",
             json={"path": rel, "slug": "Use Personal Journal"},
         )
         assert resp.status_code == 200, resp.text

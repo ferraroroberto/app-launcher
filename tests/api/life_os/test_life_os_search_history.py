@@ -67,7 +67,7 @@ class TestConversationSearch:
         monkeypatch.setattr(
             stub_cli.subprocess, "run", lambda *a, **k: _completed(json.dumps(hits)),
         )
-        url = "/api/life-os/conversations/search?q=ferry"  # term-app-exempt: the Life OS API path
+        url = "/api/skill-repo/conversations/search?q=ferry"
         rows = client.get(url).json()["results"]
         assert [row.get("match_tier") for row in rows] == sent[:4] + [None] * 3
 
@@ -82,7 +82,7 @@ class TestConversationSearch:
             stub_cli.subprocess, "run",
             lambda *a, **k: _completed(json.dumps([hit])),
         )
-        resp = client.get("/api/life-os/conversations/search?q=ferry")
+        resp = client.get("/api/skill-repo/conversations/search?q=ferry")
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["available"] is True
@@ -90,7 +90,7 @@ class TestConversationSearch:
         assert row["topic"] == "booking the ferry"
         assert row["resumable"] is True
         # The CLI hands back an absolute path; the phone gets the jailed,
-        # life_os-relative shape /api/life-os/file accepts.
+        # life_os-relative shape /api/skill-repo/file accepts.
         assert row["path"].replace("\\", "/") == (
             ".claude/skills/journal-daily/conversations/"
             "2026-08-01-0900-ferry-booking.md"
@@ -111,7 +111,7 @@ class TestConversationSearch:
         monkeypatch.setattr(
             stub_cli.subprocess, "run", lambda *a, **k: _completed(json.dumps(hits)),
         )
-        body = client.get("/api/life-os/conversations/search?q=ferry").json()
+        body = client.get("/api/skill-repo/conversations/search?q=ferry").json()
         assert [r["file"] for r in body["results"]] == ["2026-08-01-0900-ferry-booking.md"]
         assert [r["file"] for r in body["system"]] == ["2026-07-02-1030-notion-schema.md"]
 
@@ -128,7 +128,7 @@ class TestConversationSearch:
 
         monkeypatch.setattr(stub_cli.subprocess, "run", fake_run)
         resp = client.get(
-            "/api/life-os/conversations/search?q=ferry&skill=geek-out"
+            "/api/skill-repo/conversations/search?q=ferry&skill=geek-out"
         )
         assert resp.status_code == 200, resp.text
         argv = seen["argv"]
@@ -150,7 +150,7 @@ class TestConversationSearch:
             raise AssertionError("empty query should not spawn the CLI")
 
         monkeypatch.setattr(stub_cli.subprocess, "run", boom)
-        resp = client.get("/api/life-os/conversations/search?q=%20%20")
+        resp = client.get("/api/skill-repo/conversations/search?q=%20%20")
         assert resp.status_code == 200, resp.text
         assert resp.json() == {
             "available": True, "query": "", "skill": "", "results": []
@@ -158,14 +158,14 @@ class TestConversationSearch:
 
     def test_overlong_query_refused(self, life_os_client, stub_cli):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/conversations/search?q=" + ("x" * 500))
+        resp = client.get("/api/skill-repo/conversations/search?q=" + ("x" * 500))
         assert resp.status_code == 400
 
     def test_unavailable_when_cli_not_installed(self, life_os_client, tmp_path):
         """A machine without fleet-config keeps a working tab, minus search."""
         client, app, _ = life_os_client
         app.state.webapp_config.fleet_config_dir = str(tmp_path / "nowhere")
-        resp = client.get("/api/life-os/conversations/search?q=ferry")
+        resp = client.get("/api/skill-repo/conversations/search?q=ferry")
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["available"] is False
@@ -188,7 +188,7 @@ class TestConversationSearch:
     ):
         client, _, _ = life_os_client
         monkeypatch.setattr(stub_cli.subprocess, "run", outcome)
-        resp = client.get("/api/life-os/conversations/search?q=ferry")
+        resp = client.get("/api/skill-repo/conversations/search?q=ferry")
         assert resp.status_code == 200, resp.text
         assert resp.json()["available"] is False
 
@@ -200,7 +200,7 @@ class TestConversationSearch:
 
         client, _, _ = life_os_client
         monkeypatch.setattr(stub_cli.subprocess, "run", hang)
-        resp = client.get("/api/life-os/conversations/search?q=ferry")
+        resp = client.get("/api/skill-repo/conversations/search?q=ferry")
         assert resp.status_code == 200, resp.text
         assert resp.json()["available"] is False
 
@@ -215,7 +215,7 @@ class TestConversationSearch:
                 "", 2, "Traceback: C:/Users/sample/.venv/db.sqlite is locked"
             ),
         )
-        body = client.get("/api/life-os/conversations/search?q=ferry").json()
+        body = client.get("/api/skill-repo/conversations/search?q=ferry").json()
         assert body["available"] is False
         assert "Traceback" not in body["reason"]
         assert "Users" not in body["reason"]
@@ -295,7 +295,7 @@ class TestSourceHistoryRegression:
         treat_testclient_as_pc(monkeypatch)
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", lambda *a, **k: {"session_id": "synthetic"})
         client, _, _ = life_os_client
-        response = client.post("/api/life-os/skills/journal-daily/launch", json={
+        response = client.post("/api/skill-repo/skills/journal-daily/launch", json={
             "resume_sid": "12345678-1234-1234-1234-123456789abc",
         })
         assert response.status_code == 409, response.text
@@ -304,7 +304,7 @@ class TestSourceHistoryRegression:
         from app.webapp.routers.life_os import life_os_spawn
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", lambda *a, **k: {"session_id": "synthetic"})
         client, _, _ = life_os_client
-        response = client.post("/api/life-os/skills/journal-daily/launch",
+        response = client.post("/api/skill-repo/skills/journal-daily/launch",
             headers={"Cf-Ray": "synthetic"}, json={"resume_sid": RESUMABLE_SID})
         assert response.status_code == 403, response.text
 
@@ -323,14 +323,14 @@ class TestSourceHistory:
         root = overrides["life_os_dir"]
         path = root / ".claude/skills/journal-daily/conversations/2026-08-01-0900-ferry-booking.md"
         path.write_text(f'<!-- capture sid="{sid}" agent="{agent}" updated="synthetic" schema="2" -->\n{content}', encoding="utf-8")
-        row = client.get("/api/life-os/skills/journal-daily/conversations").json()["conversations"][0]
+        row = client.get("/api/skill-repo/skills/journal-daily/conversations").json()["conversations"][0]
         return path, row
 
     def _launch(self, client, row, **overrides):
         payload = {"action": "resume", "model": "claude:sonnet", "capture": {
             key: row[key] for key in ("path", "revision", "agent", "sid")}}
         payload.update(overrides)
-        return client.post("/api/life-os/skills/journal-daily/conversations/launch", json=payload)
+        return client.post("/api/skill-repo/skills/journal-daily/conversations/launch", json=payload)
 
     @pytest.mark.parametrize("agent,model,token", [
         ("claude", "claude:opus", "--resume"),
@@ -399,7 +399,7 @@ class TestSourceHistory:
         assert not row["resumable"]
         assert reason in row["resume_reason"]
         assert row["path"]
-        assert client.get("/api/life-os/file", params={"path": row["path"]}).status_code == 200
+        assert client.get("/api/skill-repo/file", params={"path": row["path"]}).status_code == 200
         assert self._launch(client, row).status_code == 409
 
     def test_unavailable_cli_model_and_reader(self, life_os_client, monkeypatch):
@@ -411,7 +411,7 @@ class TestSourceHistory:
         monkeypatch.setattr(life_os_conversations, "is_installed", lambda agent: False)
         assert "CLI is unavailable" in self._launch(client, row).json()["detail"]
         app.state.webapp_config.fleet_config_dir = str(path.parent / "absent-fleet")
-        unavailable = client.get("/api/life-os/skills/journal-daily/conversations").json()["conversations"][0]
+        unavailable = client.get("/api/skill-repo/skills/journal-daily/conversations").json()["conversations"][0]
         assert unavailable["path"] and not unavailable["resumable"]
         assert "reader is unavailable" in unavailable["resume_reason"]
         assert not unavailable["handoff_available"]
@@ -459,7 +459,7 @@ class TestSourceHistory:
         assert response.status_code == 409, response.text
         assert "handed off" in response.json()["detail"]
         assert captured == {}
-        assert not (tmp_path / "life-os-handoffs").exists()
+        assert not (tmp_path / "life-os-handoffs").exists()  # term-app-exempt: a live data folder's name
 
     def test_oversized_capture_revision_follows_the_whole_file(self, life_os_client, monkeypatch):
         client, _, _ = life_os_client
@@ -483,7 +483,7 @@ class TestSourceHistory:
         assert response.json()["handoff_truncated"] is True
         assert "resume" not in captured["flags"]
         assert "Selected marker" not in captured["flags"]
-        artifacts = list((tmp_path / "life-os-handoffs").glob("*.json"))
+        artifacts = list((tmp_path / "life-os-handoffs").glob("*.json"))  # term-app-exempt: a live data folder's name
         assert len(artifacts) == 1
         payload = json.loads(artifacts[0].read_text(encoding="utf-8"))
         assert payload["transcript"] == content[:24000]
@@ -501,18 +501,18 @@ class TestSourceHistory:
         client, _, _ = life_os_client
         _, row = self._capture(life_os_client)
         assert self._launch(client, row, action="handoff", model="codex:gpt-6-astra").status_code == 400
-        assert not (tmp_path / "life-os-handoffs").exists()
+        assert not (tmp_path / "life-os-handoffs").exists()  # term-app-exempt: a live data folder's name
         async def fail(*a, **k):
             raise HTTPException(503, "Synthetic spawn failure")
         monkeypatch.setattr(life_os_conversations, "_spawn_skill_session", fail)
         response = self._launch(client, row, action="handoff", model="codex:gpt-6-astra", confirm_new=True)
         assert response.status_code == 503
-        assert not list((tmp_path / "life-os-handoffs").glob("*.json"))
+        assert not list((tmp_path / "life-os-handoffs").glob("*.json"))  # term-app-exempt: a live data folder's name
 
     def test_handoff_expiration_preserves_fresh_artifact(self, life_os_client, monkeypatch, tmp_path):
         client, _, _ = life_os_client
         _, row = self._capture(life_os_client)
-        directory = tmp_path / "life-os-handoffs"
+        directory = tmp_path / "life-os-handoffs"  # term-app-exempt: a live data folder's name
         directory.mkdir()
         old, fresh = directory / ("a" * 32 + ".json"), directory / ("b" * 32 + ".json")
         old.write_text("expired synthetic", encoding="utf-8")
@@ -537,7 +537,7 @@ class TestSourceHistory:
             original.symlink_to(outside, target_is_directory=True)
         try:
             assert self._launch(client, row).status_code == 409
-            result = client.get("/api/life-os/skills/journal-daily/conversations").json()
+            result = client.get("/api/skill-repo/skills/journal-daily/conversations").json()
             assert result["available"] is False
             assert captured == {}
         finally:
@@ -552,7 +552,7 @@ def test_history_launch_private_gate(life_os_client, monkeypatch, action):
     from src import middleware
     from src.auth.webauthn_gate import WebAuthnGate
     client, app, _ = life_os_client
-    endpoint = "/api/life-os/skills/journal-daily/conversations/launch"
+    endpoint = "/api/skill-repo/skills/journal-daily/conversations/launch"
     assert client.post(endpoint, json={"action": action}, headers={"Cf-Ray": "synthetic"}).status_code == 403
     assert client.post(endpoint, json={"action": action}).status_code == 403
     monkeypatch.setattr(middleware.trust, "client_in_tailnet", lambda *a: True)
@@ -563,8 +563,8 @@ def test_history_launch_private_gate(life_os_client, monkeypatch, action):
 
 
 @pytest.mark.parametrize("endpoint,past_gate", [
-    ("/api/life-os/skills/does-not-exist/launch", 404),
-    ("/api/life-os/recap/launch", 400),
+    ("/api/skill-repo/skills/does-not-exist/launch", 404),
+    ("/api/skill-repo/recap/launch", 400),
 ])
 def test_launch_routes_are_passkey_gated(life_os_client, monkeypatch, tmp_path, endpoint, past_gate):
     """#1036: both Life OS launches spawn a coding session, so they carry the

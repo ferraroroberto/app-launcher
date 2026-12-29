@@ -23,7 +23,7 @@ def test_steer_state_table(deferred, confirmed, state):
 def test_a_held_message_is_never_delivered() -> None:
     """A message the host held mid-turn stays ``queued`` even when the submit reads confirmed.
 
-    state-machine-proof: life-os-relay-state
+    state-machine-proof: skill-repo-relay-state
     """
     assert steer_state(deferred=True, confirmed=True) is RelayState.QUEUED
 
@@ -38,7 +38,7 @@ def test_cli_copy_matches_the_launcher() -> None:
 def test_cli_never_exits_0_on_a_refusal_or_unread_reply(state) -> None:
     """A refusal, an unread reply or no reply yet exits 1, never as an outcome.
 
-    state-machine-proof: life-os-relay-state-cli
+    state-machine-proof: skill-repo-relay-state-cli
     """
     assert cli.exit_code(state) == 1
     assert cli.exit_code(str(state)) == 1

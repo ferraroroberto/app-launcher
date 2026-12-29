@@ -138,7 +138,7 @@ export const state = {
   // renderBoard() keeps this drawer's node so a reply being typed survives
   // 
   boardExpanded: null,
-  // Life OS tab: skills from /api/life-os/skills, plus the
+  // Life OS tab: skills from /api/skill-repo/skills, plus the
   // read-only content browser's current skill + loaded files.
   lifeOsSkills: [],
   lifeOsChannels: { profiles: [], problems: [], setup: null },
@@ -147,7 +147,7 @@ export const state = {
   lifeOsChannelsFailed: false,
   // The short git sha /api/version reports, for the Settings header.
   buildSha: null,
-  lifeOsRecap: null,   // /api/life-os/recap-status, once the tab has read it
+  lifeOsRecap: null,   // /api/skill-repo/recap-status, once the tab has read it
   // How many API tokens exist (Settings › API tokens' value); null
   // until Settings first loads the list.
   apiTokenCount: null,

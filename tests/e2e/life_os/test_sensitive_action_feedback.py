@@ -40,8 +40,8 @@ _TOAST_MS = 500
 
 _WORKER = {
     "session_id": "s-work", "kind": "pty", "agent": "claude",
-    "label": "", "project_dir": "E:/sample/life-os",
-    "name": "life-os", "flags": "", "started_at": "2026-07-19T06:30:00Z",
+    "label": "", "project_dir": "E:/sample/skill-repo",
+    "name": "skill-repo", "flags": "", "started_at": "2026-07-19T06:30:00Z",
     "alive": True, "rows": 40, "cols": 120,
     "live_title": "weekly recap", "prompt_title": "", "manual_title": "",
     "output_chars": 900,
@@ -87,7 +87,7 @@ def test_stop_toasts_at_once_drops_a_second_tap_and_reports_the_outcome(
 
     _menu_stop()
     toast = authed_page.locator("#toast")
-    expect(toast).to_contain_text("Stopping life-os…", timeout=_TOAST_MS)
+    expect(toast).to_contain_text("Stopping skill-repo…", timeout=_TOAST_MS)
     wait_until(authed_page, lambda: len(stops) == 1, "the first stop POST")
 
     # The first request is still unanswered: a second tap sends nothing.
@@ -105,7 +105,7 @@ def test_stop_toasts_at_once_drops_a_second_tap_and_reports_the_outcome(
     _menu_stop()
     wait_until(authed_page, lambda: len(stops) == 2, "the retried stop POST")
     _answer(waiting[1], {"ok": True})
-    expect(toast).to_contain_text("Stop sent to life-os")
+    expect(toast).to_contain_text("Stop sent to skill-repo")
     expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
 
 
@@ -116,7 +116,7 @@ def test_life_os_resume_toasts_in_the_sheet_drops_a_second_tap_and_reports_done(
     _mock_skills(authed_page)
     _mock_conversations(authed_page)
     launches, waiting = _hold(
-        authed_page, r".*/api/life-os/skills/journal-daily/conversations/launch$")
+        authed_page, r".*/api/skill-repo/skills/journal-daily/conversations/launch$")
     _open_conversations(authed_page, base_url)
     # Detached, so the resume lands in a console and no terminal overlay opens.
     life_launch_switch(authed_page, "#lifeOsDetached")

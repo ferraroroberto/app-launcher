@@ -1,8 +1,8 @@
 """Life OS tab e2e (issue #102).
 
 Browser-side coverage: the tab renders skill tiles from
-``/api/life-os/skills``, the model combo + ``☁️ Detached`` toggle are wired,
-and a kebab Start new conversation POSTs ``/api/life-os/skills/<id>/launch`` with the
+``/api/skill-repo/skills``, the model combo + ``☁️ Detached`` toggle are wired,
+and a kebab Start new conversation POSTs ``/api/skill-repo/skills/<id>/launch`` with the
 combo/toggle state — proving the bare ``/skill`` launch path is reached with
 the right model/mode. Hermetic via route-mocks, like the Jobs e2e tests.
 
@@ -55,7 +55,7 @@ def _capture_journal_daily_launches(page: Page) -> list:
         )
 
     page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/launch$"),
+        re.compile(r".*/api/skill-repo/skills/journal-daily/launch$"),
         _capture_launch,
     )
     return posted
@@ -73,7 +73,7 @@ def _start_new_journal_daily(page: Page, posted: list) -> dict:
 def test_life_os_tab_renders_skills_and_its_toolbar_drives_the_launch(
     authed_page: Page, base_url: str
 ) -> None:
-    """The tab renders skill tiles from ``/api/life-os/skills`` with the model
+    """The tab renders skill tiles from ``/api/skill-repo/skills`` with the model
     combo and Detached switch in the Skills card's toolbar (#496; provider
     parity in #845; out of the summary since #1132), a streamed launch sizes
     its PTY (#374), neither control collapses the panel (#540), and a launch
@@ -291,7 +291,7 @@ def test_life_os_browser_sheet_opens_a_file_over_the_list(
     /files + /file are route-mocked."""
     _mock_skills(authed_page)
     authed_page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/files$"),
+        re.compile(r".*/api/skill-repo/skills/journal-daily/files$"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=_json.dumps({
@@ -306,7 +306,7 @@ def test_life_os_browser_sheet_opens_a_file_over_the_list(
         ),
     )
     authed_page.route(
-        re.compile(r".*/api/life-os/file\?.*$"),
+        re.compile(r".*/api/skill-repo/file\?.*$"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=_json.dumps({
@@ -386,10 +386,10 @@ def test_life_os_delete_conversation_log_from_the_document_sheet(
                                             "truncated": False}))
 
     authed_page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/files$"), _files
+        re.compile(r".*/api/skill-repo/skills/journal-daily/files$"), _files
     )
     authed_page.route(
-        re.compile(r".*/api/life-os/file\?.*$"), _file
+        re.compile(r".*/api/skill-repo/file\?.*$"), _file
     )
     native: list = []
     authed_page.on("dialog", lambda d: (native.append(d.message), d.dismiss()))
@@ -440,7 +440,7 @@ def test_life_os_browser_folds_sub_folders_below_the_top_level_files(
     prefix = ".claude/skills/journal-daily/context/"
     names = ["_history/a.md", "_history/b.md", "corpus/c.md", "style-guide.md"]
     authed_page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/files$"),
+        re.compile(r".*/api/skill-repo/skills/journal-daily/files$"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=_json.dumps({"skill": {"id": "journal-daily",

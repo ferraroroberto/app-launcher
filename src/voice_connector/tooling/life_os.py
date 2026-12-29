@@ -14,8 +14,8 @@ from typing import Any, Dict, List, Optional
 from src.voice_connector.answers import VoiceToolError, clip, paged, read
 from src.voice_connector.launcher import Fetch
 
-SKILLS = "/api/life-os/skills"  # term-app-exempt: the Life OS API path
-SEARCH = "/api/life-os/conversations/search"  # term-app-exempt: the Life OS API path
+SKILLS = "/api/skill-repo/skills"
+SEARCH = "/api/skill-repo/conversations/search"
 
 SEARCH_LIMIT = 10
 _SUMMARY_CAP = 200

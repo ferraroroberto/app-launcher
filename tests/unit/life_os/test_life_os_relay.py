@@ -18,7 +18,7 @@ from src.launching import channel_profiles
 from tests._pc_trust import treat_testclient_as_pc
 from tests.api.life_os._life_os_support import OTHER_SID, RESUMABLE_SID
 
-PREFIX = "/api/life-os/channels/health/relay"
+PREFIX = "/api/skill-repo/channels/health/relay"
 BOT = {"session_id": "bot-1", "alive": True, "kind": "pty", "label": "telegram:health",
        "name": "Telegram · Health"}
 
@@ -123,7 +123,7 @@ class TestWhoMayCall:
         assert relay.client.get(f"{PREFIX}/conversations", headers=relay.headers).status_code == 401
 
     def test_relay_off_profile_is_refused_even_with_a_token(self, relay):
-        resp = relay.client.get("/api/life-os/channels/plain/relay/conversations",
+        resp = relay.client.get("/api/skill-repo/channels/plain/relay/conversations",
                                 headers=relay.headers)
         assert resp.status_code == 403
         assert resp.json()["detail"]["state"] == "relay_off"

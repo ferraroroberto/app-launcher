@@ -2,7 +2,7 @@
  * sessions, as the phone reads it.
  *
  * The server declares the closed set once, in src/life_os/title_sync.py
- * (docs/life-os-title-sync.md has the table); a rename reply's `session_sync`
+ * (docs/skill-repo-title-sync.md has the table); a rename reply's `session_sync`
  * and `life_os_sync` verdicts carry these values. This module is the
  * browser's copy, so a reader asks syncFailed() instead of re-spelling the
  * strings. tests/unit/life_os/test_title_sync_ui.py fails when the two sets

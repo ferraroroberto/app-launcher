@@ -55,7 +55,7 @@ _SHEETS = [
 _SURFACE_NAMES = {
     "screenTimeSheet": "screen-time", "activityUsageSheet": "usage", "usageShowsSheet": "usage-shows",
     "launchDefaultsSheet": "launch-defaults", "chiefSheet": "chief",
-    "channelsSheet": "channels", "contextFilterSheet": "context-filter", "calendarsSheet": "life-os-calendars",  # term-app-exempt: the map's surface id
+    "channelsSheet": "channels", "contextFilterSheet": "context-filter", "calendarsSheet": "skill-repo-calendars",
     "fleetScopeSheet": "fleet-scope", "inspirationSheet": "inspiration",
     "tokensSheet": "tokens", "tunnelsSheet": "tunnels", "voiceConnectorSheet": "voice-connector",
     "foldersSheet": "folders",
@@ -557,7 +557,7 @@ def _route_channels(page: Page) -> dict:
         "setup": {"file_present": True, "life_os_found": True, "bun": True,
                   "plugin": True, "skills": []},
     }
-    page.route(re.compile(r".*/api/life-os/channels$"),
+    page.route(re.compile(r".*/api/skill-repo/channels$"),
                lambda route: route.fulfill(json=channels))
     return channels
 

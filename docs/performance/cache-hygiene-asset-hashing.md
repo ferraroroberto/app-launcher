@@ -39,7 +39,7 @@ state.
   rebuilds every 5 s while the route is polled (`age_seconds` is its age;
   one older than 15 s is rebuilt before it answers). Pythonw-safe subprocess
   (`stdin=DEVNULL`, `CREATE_NO_WINDOW`, `git -C <root>`).
-  `GET /api/life-os/channels` and `GET /api/context-filter` are served the same
+  `GET /api/skill-repo/channels` and `GET /api/context-filter` are served the same
   way (`app/webapp/demand_cache.py`): a write through their own routes marks the
   snapshot stale, anything else shows within one tick. The SPA fetches it via `jsonApi`
   (auth-gated like every other API) and renders `Build: <sha> · <ts>` at the

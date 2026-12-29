@@ -45,7 +45,7 @@ pytestmark = pytest.mark.smoke
 
 _SKILLS = {
     "available": True,
-    "life_os_dir": "E:/synthetic/life-os",
+    "life_os_dir": "E:/synthetic/skill-repo",
     "skills": [
         {"id": "garden-notes", "name": "garden-notes", "command": "garden-notes",
          "description": "A fictional skill.", "skill_md": "x"},
@@ -91,7 +91,7 @@ def _recap(page: Page, **overrides) -> None:
         "staleness": "fresh", "proposal_pending": False, "proposal_name": None,
     }
     body.update(overrides)
-    _json_route(page, r".*/api/life-os/recap-status$", body)
+    _json_route(page, r".*/api/skill-repo/recap-status$", body)
 
 
 def _channel_launches(page: Page) -> list:
@@ -108,7 +108,7 @@ def _channel_launches(page: Page) -> list:
             body=_json.dumps({"session": {"session_id": "s-new", "kind": "remote"}}),
         )
 
-    page.route(re.compile(r".*/api/life-os/channels/[^/]+/launch$"), _launch)
+    page.route(re.compile(r".*/api/skill-repo/channels/[^/]+/launch$"), _launch)
     return launches
 
 
@@ -119,11 +119,11 @@ def _ago(days: int) -> str:
 @pytest.fixture
 def life(authed_page: Page, base_url: str):
     """The Life tab over fictional skills, profiles and a fresh recap."""
-    _json_route(authed_page, r".*/api/life-os/skills(\?.*)?$", _SKILLS)
-    _json_route(authed_page, r".*/api/life-os/channels$", _CHANNELS)
+    _json_route(authed_page, r".*/api/skill-repo/skills(\?.*)?$", _SKILLS)
+    _json_route(authed_page, r".*/api/skill-repo/channels$", _CHANNELS)
     # The skills field searches conversations from two letters (#1504): a
     # stub, so a typed filter never reaches a real conversation index.
-    _json_route(authed_page, r".*/api/life-os/conversations/search.*",
+    _json_route(authed_page, r".*/api/skill-repo/conversations/search.*",
                 {"available": True, "query": "", "skill": "", "results": []})
     _recap(authed_page)
 
@@ -269,7 +269,7 @@ def test_the_kebab_starts_restarts_or_opens_the_linked_bot(life) -> None:
     expect(items.nth(4)).to_have_attribute("data-item", "lifeos-channel-start-btn")
     items.nth(4).click()
     wait_until(page, lambda: len(launches) == 1, "the channel launch POST")
-    assert launches[0]["url"].endswith("/api/life-os/channels/allotment/launch")
+    assert launches[0]["url"].endswith("/api/skill-repo/channels/allotment/launch")
     assert launches[0]["body"]["mode"] == "pty"
     assert launches[0]["body"]["resume"] is False
     # No model: the server's channel_model applies, whatever the toolbar
@@ -321,7 +321,7 @@ def _restart_the_running_bot_after_a_confirm(page: Page) -> None:
                               "session": {"session_id": "s-new", "kind": "remote"}}),
         )
 
-    page.route(re.compile(r".*/api/life-os/channels/[^/]+/restart$"), _restart)
+    page.route(re.compile(r".*/api/skill-repo/channels/[^/]+/restart$"), _restart)
 
     # A stopped bot has no Restart.
     _row(page, "garden-notes").locator(".action-row-kebab").click()
@@ -354,7 +354,7 @@ def _restart_the_running_bot_after_a_confirm(page: Page) -> None:
     open_row_menu(page).locator("[data-item=lifeos-channel-restart-btn]").click()
     confirm.locator("#confirmDialogOk").click()
     wait_until(page, lambda: len(restarts) == 1, "the channel restart POST")
-    assert restarts[0]["url"].endswith("/api/life-os/channels/bookclub/restart")
+    assert restarts[0]["url"].endswith("/api/skill-repo/channels/bookclub/restart")
     assert "model" not in restarts[0]["body"]
     expect(page.locator("#toast")).to_contain_text("Restarted Book club on Telegram")
 
@@ -367,7 +367,7 @@ def test_a_bot_whose_skill_changed_says_restart_due(authed_page: Page, life) -> 
     rows["bookclub"]["restart_due"] = True
     rows["allotment"]["restart_due"] = None
     # Registered after the fixture's route, so it answers first.
-    _json_route(authed_page, r".*/api/life-os/channels$", channels)
+    _json_route(authed_page, r".*/api/skill-repo/channels$", channels)
     page = life()
     expect(_row(page, "reading-list").locator(".action-row-meta-text")).to_have_text(
         "Telegram · restart due"
@@ -504,7 +504,7 @@ def test_the_recap_verb_launches_and_rename_goes_through_the_dialog(life) -> Non
             body=_json.dumps({"session": {"session_id": "r", "kind": "remote"}}),
         )
 
-    page.route(re.compile(r".*/api/life-os/recap/launch$"), _launch)
+    page.route(re.compile(r".*/api/skill-repo/recap/launch$"), _launch)
     life_launch_switch(page, "#lifeOsDetached")
     page.locator("#lifeOsRecapLaunch").click()
     wait_until(page, lambda: len(posted) == 1, "the recap launch POST")
@@ -522,9 +522,9 @@ def _rename_through_the_dialog(page: Page) -> None:
         "path": ".claude/skills/garden-notes/conversations/2026-03-02-0815-seed-order.md",
         "name": "2026-03-02-0815-seed-order.md", "category": "conversations",
     }
-    _json_route(page, r".*/api/life-os/skills/garden-notes/files$",
+    _json_route(page, r".*/api/skill-repo/skills/garden-notes/files$",
                 {"skill": {"id": "garden-notes", "name": "garden-notes"}, "files": [log]})
-    _json_route(page, r".*/api/life-os/file\?.*$",
+    _json_route(page, r".*/api/skill-repo/file\?.*$",
                 {"path": log["path"], "name": log["name"], "content": "fictional", "truncated": False})
     renames: list = []
 
@@ -533,7 +533,7 @@ def _rename_through_the_dialog(page: Page) -> None:
         route.fulfill(status=200, content_type="application/json",
                       body=_json.dumps({"name": "2026-03-02-0815-bulb-order.md"}))
 
-    page.route(re.compile(r".*/api/life-os/file/rename$"), _rename)
+    page.route(re.compile(r".*/api/skill-repo/file/rename$"), _rename)
 
     garden = _row(page, "garden-notes")
     garden.locator(".action-row-kebab").click()
@@ -624,7 +624,7 @@ def _used() -> dict:
     payload frozen at import time is a day off once a run crosses midnight (#1656)."""
     return {
         "available": True,
-        "life_os_dir": "E:/synthetic/life-os",
+        "life_os_dir": "E:/synthetic/skill-repo",
         "skills": [
             _skill("bird-count", last_used=_ago(90), has_conversations=True),
             _skill("garden-notes", icon="sprout", last_used=_ago(0), has_conversations=True),
@@ -647,7 +647,7 @@ def test_rows_say_when_last_used_then_sort_pinned_recent_and_fold(
 ) -> None:
     """Each row's meta and glyph, then pinned, recent and the fold, then a
     skill with no conversation yet offers Resume last disabled."""
-    _json_route(authed_page, r".*/api/life-os/skills(\?.*)?$", _used())
+    _json_route(authed_page, r".*/api/skill-repo/skills(\?.*)?$", _used())
     page = life()
     for skill_id, words, tail in (
         ("garden-notes", "Telegram", "used today"), ("trip-planner", "", "used yesterday"),
@@ -712,7 +712,7 @@ def _resume_latest_route(page: Page, reply: dict) -> list:
                        "body": _json.loads(route.request.post_data or "{}")})
         route.fulfill(status=200, content_type="application/json", body=_json.dumps(reply))
 
-    page.route(re.compile(r".*/api/life-os/skills/[^/]+/conversations/resume-latest$"), _handle)
+    page.route(re.compile(r".*/api/skill-repo/skills/[^/]+/conversations/resume-latest$"), _handle)
     return posted
 
 
@@ -721,7 +721,7 @@ def test_the_kebab_pins_resumes_starts_new_and_picks_a_session(
 ) -> None:
     """The kebab's launch items in their order, then each one on one load:
     Pin to top, Pick a session, Resume last and Start new."""
-    _json_route(authed_page, r".*/api/life-os/skills(\?.*)?$", _used())
+    _json_route(authed_page, r".*/api/skill-repo/skills(\?.*)?$", _used())
     page = life()
     _kebab_lists_pick_a_session_after_start_new(page)
     _pin_to_top_posts_the_pin_and_unpin_is_offered_back(page)
@@ -749,7 +749,7 @@ def _pin_to_top_posts_the_pin_and_unpin_is_offered_back(page: Page) -> None:
         route.fulfill(status=200, content_type="application/json",
                       body=_json.dumps({"ok": True, "life_os_favorites": []}))
 
-    page.route(re.compile(r".*/api/life-os/favorites$"), _pin)
+    page.route(re.compile(r".*/api/skill-repo/favorites$"), _pin)
     garden = _row(page, "garden-notes")
     garden.locator(".action-row-kebab").click()
     expect(open_row_menu(page).locator("[data-item=lifeos-pin-btn]")).to_have_text("Pin to top")
@@ -798,7 +798,7 @@ def _resume_last_keeps_the_conversations_own_model(page: Page) -> None:
     garden.locator(".action-row-kebab").click()
     open_row_menu(page).locator("[data-item=lifeos-resume-last-btn]").click()
     wait_until(page, lambda: len(posted) == 1, "the resume-latest POST")
-    assert posted[0]["url"].endswith("/api/life-os/skills/garden-notes/conversations/resume-latest")
+    assert posted[0]["url"].endswith("/api/skill-repo/skills/garden-notes/conversations/resume-latest")
     # No model: the conversation keeps its own.
     assert posted[0]["body"] == {"mode": "remote"}, posted
     expect(page.locator("#toast")).to_contain_text("Resumed garden-notes (Opus) (detached)")
@@ -860,7 +860,7 @@ def _launch_route(page: Page) -> list:
         route.fulfill(status=200, content_type="application/json",
                       body=_json.dumps({"session": {"session_id": "s-n", "kind": "remote"}}))
 
-    page.route(re.compile(r".*/api/life-os/skills/[^/]+/launch$"), _launch)
+    page.route(re.compile(r".*/api/skill-repo/skills/[^/]+/launch$"), _launch)
     return posted
 
 
@@ -868,7 +868,7 @@ def _launch_route(page: Page) -> list:
 def test_a_swipe_resumes_or_rests_on_new_and_never_starts_from_a_scroll_a_mouse_or_the_edge(
     authed_page: Page, life
 ) -> None:
-    _json_route(authed_page, r".*/api/life-os/skills(\?.*)?$", _used())
+    _json_route(authed_page, r".*/api/skill-repo/skills(\?.*)?$", _used())
     _phone(authed_page)
     page = life()
     resumed = _resume_latest_route(page, {

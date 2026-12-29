@@ -93,11 +93,11 @@ def _mock(page: Page) -> None:
         {"id": "longproj", "is_git": True, "branch": _BRANCH, "default_branch": "main",
          "on_default_branch": False, "dirty": False},
     ]})
-    _json_route(page, re.compile(r".*/api/life-os/recap-status$"), {
+    _json_route(page, re.compile(r".*/api/skill-repo/recap-status$"), {
         "available": False, "ledger_exists": False, "age_days": None,
         "staleness": "fresh", "proposal_pending": False, "proposal_name": None,
     })
-    _json_route(page, re.compile(r".*/api/life-os/skills(\?.*)?$"), {
+    _json_route(page, re.compile(r".*/api/skill-repo/skills(\?.*)?$"), {
         "available": True, "life_os_dir": "", "skills": [{
             "id": "longskill", "name": _SKILL, "command": "longskill",
             "description": "Synthetic.", "skill_md": ".claude/skills/longskill/SKILL.md",

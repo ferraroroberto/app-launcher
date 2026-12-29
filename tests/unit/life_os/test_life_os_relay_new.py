@@ -76,7 +76,7 @@ class TestNew:
         assert _new(new_host, chat="chat-b").json()["session_id"] == "new-2"
 
     def test_relay_off_and_a_wrong_token_start_nothing(self, new_host):
-        off = new_host.client.post("/api/life-os/channels/plain/relay/new",
+        off = new_host.client.post("/api/skill-repo/channels/plain/relay/new",
                                    headers=new_host.headers, json={})
         assert off.status_code == 403 and off.json()["detail"]["state"] == "relay_off"
         wrong = new_host.client.post(f"{PREFIX}/new", headers={"X-Relay-Token": "nope"}, json={})
@@ -95,7 +95,7 @@ class TestNew:
         assert new_host.stops == [("new-1", "quit")]
 
     def test_a_skill_launched_from_the_app_is_never_registered(self, new_host):
-        resp = new_host.client.post("/api/life-os/skills/journal-daily/launch", json={})
+        resp = new_host.client.post("/api/skill-repo/skills/journal-daily/launch", json={})
         assert resp.status_code == 200, resp.text
         assert relay_registry.entries("health", ["new-1"]) == []
 

@@ -17,7 +17,7 @@ import { icon } from '../_vendored/shell/icons/icons.js';
 import { ACTION_ROW_MENU } from '../widgets/action-rows.js';
 import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { fetchConfig } from './claude-options.js';
-import { fetchSkillSources } from '../life-os/skill-sources.js'; // term-app-exempt: the module's own path
+import { fetchSkillSources } from '../skill-repo/skill-sources.js';
 
 const FIELDS = { label: 'skillSourceLabel', skills_dir: 'skillSourceSkillsDir', cwd: 'skillSourceCwd' };
 const menu = createRowMenu({ className: 'project-menu', placement: ACTION_ROW_MENU });

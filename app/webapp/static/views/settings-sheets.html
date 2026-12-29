@@ -367,7 +367,7 @@
     <!-- Telegram channels (#1369): read-only status + setup guide for the
          Telegram profiles (#1366), and since #1439 the one place a broken
          profile or a profile problem is reported. telegram-setup.js renders
-         it from GET /api/life-os/channels; it only reports booleans and
+         it from GET /api/skill-repo/channels; it only reports booleans and
          names — never a path, a token or a file's content. -->
     <dialog id="channelsSheet" class="detail-dialog settings-sheet" data-surface="settings.channels" data-track-view="sheet.channels" aria-labelledby="channelsSheetTitle">
       <div class="detail-card">
@@ -403,7 +403,7 @@
             </select>
           </label>
           <p id="channelModelHelp" class="field-help">The Claude model a bot starts on when it has none of its own. Applies the next time a bot starts.</p>
-          <p class="muted small">Give a life-os skill its own Telegram bot, so a chat can talk to that skill. Each bot needs its own profile; on the Life tab its skill then wears a send glyph, green while the bot runs, and the skill's menu starts or opens it. A bot's settings change above; adding or removing a bot stays a file edit (step 4 below).</p>
+          <p class="muted small">Give a Life OS skill its own Telegram bot, so a chat can talk to that skill. Each bot needs its own profile; on the Life tab its skill then wears a send glyph, green while the bot runs, and the skill's menu starts or opens it. A bot's settings change above; adding or removing a bot stays a file edit (step 4 below).</p>
           <h4 class="context-filter-subhead">Checks</h4>
           <ul id="channelChecks" class="card-list channel-check-list" aria-label="Telegram setup checks"></ul>
           <h4 class="context-filter-subhead">Profiles</h4>
@@ -411,15 +411,15 @@
           <p id="channelProfilesEmpty" class="empty muted small">No profiles yet — step 4 below adds them.</p>
           <p id="channelProfileProblems" class="field-help" role="status" hidden></p>
           <h4 class="context-filter-subhead">Skills you can bind</h4>
-          <p class="muted small">A profile's <code>skill</code> is one of these life-os skill folders.</p>
+          <p class="muted small">A profile's <code>skill</code> is one of these Life OS skill folders.</p>
           <p id="channelSkills" class="channel-skill-chips"></p>
           <h4 class="context-filter-subhead">Setup, in order</h4>
           <ol class="channel-steps">
             <li>In <strong>@BotFather</strong> send <code>/newbot</code> to create <strong>one bot per profile</strong> and copy each token (for a group chat also send <code>/setprivacy</code> and choose Disable). A bot token allows only one listener, so two sessions on one bot fight — never share one.</li>
-            <li>Install the plugin once in the life-os project: <code>/plugin install telegram@claude-plugins-official</code>. It needs <strong>Bun</strong> on your PATH (<code>bun --version</code> should print a number); the checks above show both.</li>
+            <li>Install the plugin once in the Life OS project: <code>/plugin install telegram@claude-plugins-official</code>. It needs <strong>Bun</strong> on your PATH (<code>bun --version</code> should print a number); the checks above show both.</li>
             <li>Give each bot its own folder — <code>~/.claude/channels/telegram-&lt;id&gt;</code> — and put its token there yourself: create a file named exactly <code>.env</code> in it with one line, <code>TELEGRAM_BOT_TOKEN=&lt;token&gt;</code>. Edit it in an editor, not in a chat — the launcher never reads it. In Notepad pick <em>Save as type: All files</em>, or it saves <code>.env.txt</code> and the plugin never sees it.</li>
             <li>Copy <code>config/channel_profiles.sample.json</code> to <code>config/channel_profiles.json</code> (machine-local, gitignored) and list each profile: <code>id</code> (a lowercase slug), <code>label</code>, <code>skill</code> (lowercase, exactly one of the chips above) and <code>state_dir</code> (the folder from step 3 as an absolute path that exists, with forward slashes; two profiles may not share one). It holds names and paths only, never a token. <strong>Re-check</strong> below says what each row still needs.</li>
-            <li>Make sure nothing else claims the token. <strong>An ambient <code>TELEGRAM_BOT_TOKEN</code> beats every profile's <code>.env</code></strong>: if one is set in Claude's <code>env</code> block (<code>~/.claude/settings.json</code>) or in the system environment, every profile listens on that one bot and yours never answers. Remove it there and keep it where its own tool reads it (fleet hooks read fleet-config's gitignored <code>.env</code>). Then give the plugin's default folder, <code>~/.claude/channels/telegram/.env</code>, a token of a bot no profile uses: an ordinary life-os session starts the plugin too, and a failed start is remembered for about 15 minutes, during which profile sessions skip the plugin.</li>
+            <li>Make sure nothing else claims the token. <strong>An ambient <code>TELEGRAM_BOT_TOKEN</code> beats every profile's <code>.env</code></strong>: if one is set in Claude's <code>env</code> block (<code>~/.claude/settings.json</code>) or in the system environment, every profile listens on that one bot and yours never answers. Remove it there and keep it where its own tool reads it (fleet hooks read fleet-config's gitignored <code>.env</code>). Then give the plugin's default folder, <code>~/.claude/channels/telegram/.env</code>, a token of a bot no profile uses: an ordinary Life OS session starts the plugin too, and a failed start is remembered for about 15 minutes, during which profile sessions skip the plugin.</li>
             <li>Tap <strong>Re-check</strong> (every row should read Ready), then on the Life tab open the menu of the profile's skill and tap <strong>Start on Telegram</strong>. Then <strong>DM the bot itself</strong>, not a group: it replies with a 6-character code, good for 1 hour. In that profile's terminal run <code>/telegram:access pair &lt;code&gt;</code>; the bot answers “Paired!”. Pairing is per person, not per chat: each extra person (say, your wife) DMs the bot themselves and you pair their code in the same terminal. Everyone paired shares that one session and its context. The policy stays <code>pairing</code>, so a stranger only ever gets a code you can ignore; a group is ignored until you add it with <code>/telegram:access group add &lt;group id&gt;</code>.</li>
           </ol>
           <h4 class="context-filter-subhead">If the bot doesn't answer</h4>
@@ -440,8 +440,8 @@
     </dialog>
 
     <!-- One Telegram bot's settings (#1904), opened from the Bots group above.
-         telegram-bots.js fills it from the same GET /api/life-os/channels
-         payload and saves each field through PATCH /api/life-os/channels/{id}.
+         telegram-bots.js fills it from the same GET /api/skill-repo/channels
+         payload and saves each field through PATCH /api/skill-repo/channels/{id}.
          Names and booleans only: never a path or a token. -->
     <dialog id="channelBotSheet" class="detail-dialog settings-sheet" data-surface="settings.channel-bot" data-track-view="sheet.channel-bot" aria-labelledby="channelBotSheetTitle">
       <div class="detail-card">
@@ -584,10 +584,10 @@
          draws the rows from GET /api/fleet/scope; fleet-config's own writer
          does the edit. -->
     <!-- Settings > Life OS > Google Calendar > Writable calendars: one switch per
-         calendar the Google account can write to (life-os-calendar.js). A list
+         calendar the Google account can write to (skill-repo-calendar.js). A list
          that could not be read says why, and still shows what is picked so it
          can be turned off. -->
-    <dialog id="calendarsSheet" class="detail-dialog settings-sheet" data-surface="settings.life-os-calendars" data-track-view="sheet.life-os-calendars" aria-labelledby="calendarsSheetTitle">
+    <dialog id="calendarsSheet" class="detail-dialog settings-sheet" data-surface="settings.skill-repo-calendars" data-track-view="sheet.life-os-calendars" aria-labelledby="calendarsSheetTitle">
       <div class="detail-card">
         <div class="detail-header settings-sheet-head">
           <button data-track="life-os-calendars.back" type="button" class="icon-button settings-sheet-back" data-sheet-back aria-label="Back to Settings" title="Back to Settings"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg></button>
@@ -731,7 +731,7 @@
             <span>Life OS folder</span>
             <input id="lifeOsDir" type="text" class="input-native" aria-describedby="lifeOsDirHelp">
           </label>
-          <p id="lifeOsDirHelp" class="field-help">Your life-os copy, which the Life OS tab reads.</p>
+          <p id="lifeOsDirHelp" class="field-help">Your Life OS copy, which the Life OS tab reads.</p>
           <div class="stacked">
             <span id="skillSourcesLabel">Skill sources</span>
             <ul id="skillSourcesList" class="card-list outbox-roots" aria-labelledby="skillSourcesLabel"></ul>

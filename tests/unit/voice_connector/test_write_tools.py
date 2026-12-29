@@ -240,7 +240,7 @@ def test_start_chief_keeps_a_live_chief(launcher):
 
 def test_new_conversation_launches_the_skill(launcher):
     starting.new_conversation(launcher.get, launcher.post, "sleep", "sonnet")
-    assert launcher.writes == [("/api/life-os/skills/sleep/launch",  # term-app-exempt: the Life OS API path
+    assert launcher.writes == [("/api/skill-repo/skills/sleep/launch",
                                 {"mode": "pty", "model": "claude:sonnet"})]
 
 
@@ -248,7 +248,7 @@ def test_resume_conversation_passes_identity_and_revision(launcher):
     launcher.answers["launch"] = (200, {"session": {"session_id": "1234567890ab"}})
     starting.resume_conversation(launcher.get, launcher.post, "Sleep", "late night")
     ((path, body),) = launcher.writes
-    assert path == "/api/life-os/skills/sleep/conversations/launch"  # term-app-exempt: the Life OS API path
+    assert path == "/api/skill-repo/skills/sleep/conversations/launch"
     assert body["capture"] == {"path": "sleep/c1.md", "revision": "r1", "agent": "claude",
                                "sid": "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}
     assert body["action"] == "resume" and body["keep_model"] is True and body["open_if_running"] is True
@@ -264,8 +264,8 @@ def test_resume_conversation_says_an_open_one_is_already_open(launcher):
     launcher.answers["resume-latest"] = (200, {"conversation_action": "open",
                                                "session": {"session_id": "feedbeef0000"}})
     answer = starting.resume_conversation(launcher.get, launcher.post, "sleep")
-    assert launcher.writes == [  # term-app-exempt: the Life OS API path
-        ("/api/life-os/skills/sleep/conversations/resume-latest", {"mode": "pty"})]  # term-app-exempt: the Life OS API path
+    assert launcher.writes == [
+        ("/api/skill-repo/skills/sleep/conversations/resume-latest", {"mode": "pty"})]
     assert answer["already_open"] is True and "already open" in answer["message"]
 
 

@@ -258,7 +258,7 @@ def _mock_data_controls(page: Page) -> None:
     # and a Settings passkey row's remove. Both sat at 30px tall, unseen by
     # this sweep while the mock hid them (#1190). Registered after _mock, so
     # these routes win.
-    _json_route(page, re.compile(r".*/api/life-os/recap-status$"), {
+    _json_route(page, re.compile(r".*/api/skill-repo/recap-status$"), {
         "available": True, "ledger_exists": True, "age_days": 3,
         "staleness": "fresh", "proposal_pending": False, "proposal_name": None,
     })

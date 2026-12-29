@@ -161,7 +161,7 @@ def _call(method: str, path: str, *, query: Optional[Dict[str, str]] = None,
           body: Optional[Dict[str, Any]] = None, timeout: float = 30.0) -> Dict[str, Any]:
     """One relay request. Always returns a dict with a ``state``."""
     url, profile, token = _env()
-    target = f"{url}/api/life-os/channels/{urllib.parse.quote(profile)}/relay/{path}"
+    target = f"{url}/api/skill-repo/channels/{urllib.parse.quote(profile)}/relay/{path}"
     if query:
         target += "?" + urllib.parse.urlencode(query)
     data = json.dumps(body).encode("utf-8") if body is not None else None
@@ -191,6 +191,7 @@ def _call(method: str, path: str, *, query: Optional[Dict[str, str]] = None,
         return {"state": RelayState.UNKNOWN, "message": f"HTTP {exc.code}: {str(detail or exc.reason)[:300]}"}
     except (urllib.error.URLError, OSError) as exc:
         return {"state": RelayState.UNKNOWN,
+                # security-exempt: a local command describing its own failed loopback call, not a server's answer
                 "message": f"the launcher could not be reached ({exc}); whether anything "
                            "happened is unknown"}
     try:

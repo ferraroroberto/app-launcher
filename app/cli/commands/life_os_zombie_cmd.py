@@ -1,4 +1,4 @@
-"""`life-os-zombie-cleanup` subcommand — back up or delete Life OS zombie conversations.
+"""The zombie cleanup subcommand — back up or delete Life OS zombie conversations.
 
 ``--mode backup`` (the default) moves each zombie's capture, native transcript
 and index entries into a dated backup folder; ``--mode delete`` removes them
@@ -47,7 +47,7 @@ class LifeOsZombieCommand(BaseCommand):
     @classmethod
     def add_parser(cls, subparsers: argparse._SubParsersAction) -> None:
         p = subparsers.add_parser(
-            "life-os-zombie-cleanup",
+            "life-os-zombie-cleanup",  # term-app-exempt: the command a live Job runs
             help="Back up or delete Life OS conversations nobody spoke in",
         )
         p.add_argument("--mode", choices=MODES, default=MODE_BACKUP,

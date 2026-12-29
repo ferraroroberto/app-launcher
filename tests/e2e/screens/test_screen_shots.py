@@ -145,10 +145,10 @@ _MOCKS = {
     r"/api/jobs/agenda": {"days": 7, "generated_epoch": NOW, "occurrences": [
         {"job_id": "ledger", "name": "Ledger reconciliation", "fire_epoch": NOW + 6 * 3600,
          "cadence": "daily 03:00"}], "frequent": []},
-    r"/api/life-os/skills": _SKILLS,
-    r"/api/life-os/channels": {"profiles": [], "problems": [], "setup": {
+    r"/api/skill-repo/skills": _SKILLS,
+    r"/api/skill-repo/channels": {"profiles": [], "problems": [], "setup": {
         "file_present": True, "life_os_found": True, "bun": True, "plugin": True, "skills": []}},
-    r"/api/life-os/recap-status": {"available": True, "ledger_exists": True, "age_days": 3.0,
+    r"/api/skill-repo/recap-status": {"available": True, "ledger_exists": True, "age_days": 3.0,
                                    "staleness": "fresh", "proposal_pending": False, "proposal_name": None},
     r"/api/board": _BOARD,
     r"/api/board/chief-plan": {"state": "empty"},
@@ -349,7 +349,7 @@ _LIFE_LIST = [
         ("12", "shed-beam", "painting the shed beam", "Primer first, then two coats.", "waiting"),
         ("11", "compost-bin", "turning the compost bin", "Two bays, not three.", "unknown"))]
 
-_SEARCH_STATE = "life-os.convo-search"  # term-app-exempt: the state id its shots are named by
+_SEARCH_STATE = "skill-repo.convo-search"
 #: query -> the hits it answers, in the server's rank order. The similar row is the newer one,
 #: so a date sort has to move it above the exact row.
 _TIER_HITS = {
@@ -398,11 +398,11 @@ def test_life_search_shots(browser: Browser, base_url: str) -> None:
         with variant_page(browser, variant) as page:
             page.add_init_script(f"localStorage.setItem('app-launcher.theme', '{variant.theme}');")
             _mock_data(page)
-            page.route(re.compile(r".*/api/life-os/conversations/search(\?.*)?$"), _life_search_route)
-            page.route(re.compile(r".*/api/life-os/archived(\?.*)?$"), _life_archived_route)
+            page.route(re.compile(r".*/api/skill-repo/conversations/search(\?.*)?$"), _life_search_route)
+            page.route(re.compile(r".*/api/skill-repo/archived(\?.*)?$"), _life_archived_route)
             page.route(re.compile(r".*/conversations/model(\?.*)?$"),
                        _json_route({"agent": "claude", "model": "claude-sonnet-5-6"}))
-            page.route(re.compile(r".*/api/life-os/file/transcript.*"), _json_route(_LIFE_TRANSCRIPT))
+            page.route(re.compile(r".*/api/skill-repo/file/transcript.*"), _json_route(_LIFE_TRANSCRIPT))
             _goto(page, base_url)
             page.locator("#tabLifeOS").click()
             page.locator("#lifeOsFilterInput").fill("seed")
@@ -548,7 +548,7 @@ def test_telegram_bot_shots(browser: Browser, base_url: str) -> None:
             _mock_data(page)
             page.route(re.compile(r".*/api/config$"), _json_route(
                 {**_CONFIG, "channel_model": "sonnet"}))
-            page.route(re.compile(r".*/api/life-os/channels$"), _json_route(
+            page.route(re.compile(r".*/api/skill-repo/channels$"), _json_route(
                 {"profiles": _BOT_PROFILES, "problems": [], "setup": {
                     "file_present": True, "life_os_found": True, "bun": True, "plugin": True,
                     "skills": [{"id": "garden-notes", "name": "garden-notes"},

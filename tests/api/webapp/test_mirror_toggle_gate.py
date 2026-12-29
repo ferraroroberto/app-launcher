@@ -95,7 +95,7 @@ def _life_os_skill(client, app, overrides, monkeypatch) -> None:
         life_os_spawn, "spawn_claude_session",
         lambda *a, **k: {"session_id": "s1", "kind": "pty"},
     )
-    resp = client.post("/api/life-os/skills/journal-daily/launch", json={"mode": "pty"})
+    resp = client.post("/api/skill-repo/skills/journal-daily/launch", json={"mode": "pty"})
     assert resp.status_code == 200, resp.text
 
 
@@ -106,7 +106,7 @@ def _life_os_skill(client, app, overrides, monkeypatch) -> None:
         (_board_issue_start, "webapp_client"),
         (_life_os_skill, "life_os_client"),
     ],
-    ids=["coding-tab", "board-issue-start", "life-os-skill"],
+    ids=["coding-tab", "board-issue-start", "skill-repo-skill"],
 )
 @pytest.mark.parametrize("window, expected", [(False, [False]), (True, [True])],
                          ids=["toggle-off-no-window", "toggle-on-unchanged"])

@@ -65,7 +65,7 @@ JOB_SPAWNS = TimedExecutor("job-spawns", max_workers=4)
 APP_PROBES = TimedExecutor("app-probes", max_workers=8)
 # A Life OS boot reads skills, conversations and channels at once, and each
 # relay bot polls on its own; a few more cover a stalled capture read.
-LIFE_OS_FILES = TimedExecutor("life-os-files", max_workers=6)
+LIFE_OS_FILES = TimedExecutor("skill-repo-files", max_workers=6)
 # A recording's chunks go one at a time; a few more cover an OCR, a summary and
 # a TTS probe in flight at once.
 SERVICE_CALLS = TimedExecutor("service-calls", max_workers=6)

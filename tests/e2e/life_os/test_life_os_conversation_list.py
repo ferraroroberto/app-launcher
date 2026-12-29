@@ -78,7 +78,7 @@ def _serve(page: Page, rows: list) -> dict:
 
     page.route(re.compile(r".*/api/claude-code/sessions$"), _sessions)
     page.route(re.compile(r".*/api/claude-code/sessions/[^/]+/stop$"), _stop)
-    base = r".*/api/life-os/skills/journal-daily/conversations"
+    base = r".*/api/skill-repo/skills/journal-daily/conversations"
     _mock_skills(page)
     page.route(re.compile(base + "$"), _list)
     page.route(re.compile(base + "/pin$"), _pin)

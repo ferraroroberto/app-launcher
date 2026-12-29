@@ -106,7 +106,7 @@ function onSettingsClosed(settings) {
 }
 
 // Settings, opened at one field or sheet: an empty
-// state whose fix is a Settings folder ("No projects found", "No life-os
+// state whose fix is a Settings folder ("No projects found", "No Life OS
 // skills") lands on it, inside the sheet that holds it; the Board's chief
 // gear opens the Chief sheet by its id.
 export function openSettingsAt(fieldId) {

@@ -67,10 +67,10 @@ def test_the_reader_renders_a_capture_jumps_to_its_end_and_falls_back_to_raw(
     _mock_skills(authed_page)
     _mock_conversations(authed_page)
     answer = {"body": _QUESTION_TRANSCRIPT}
-    authed_page.route(re.compile(r".*/api/life-os/file/transcript.*"), lambda route: route.fulfill(
+    authed_page.route(re.compile(r".*/api/skill-repo/file/transcript.*"), lambda route: route.fulfill(
         status=200, content_type="application/json", body=_json.dumps(
             answer["body"](route.request.url) if callable(answer["body"]) else answer["body"])))
-    authed_page.route(re.compile(r".*/api/life-os/file\?.*$"), lambda route: route.fulfill(
+    authed_page.route(re.compile(r".*/api/skill-repo/file\?.*$"), lambda route: route.fulfill(
         status=200, content_type="application/json", body=_json.dumps(
             {"path": "x", "name": "2026-08-01-0900-ferry-booking.md",
              "content": "You: book the ferry", "truncated": False})))

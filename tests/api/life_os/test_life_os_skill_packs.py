@@ -13,7 +13,7 @@ from src.life_os.layout import LifeOsLayout
 from tests._pc_trust import treat_testclient_as_pc
 from tests.api.life_os._life_os_support import RESUMABLE_SID
 
-API = "/api/life-os"
+API = "/api/skill-repo"
 CONVOS = ".claude/skills/journal-daily/conversations"
 
 

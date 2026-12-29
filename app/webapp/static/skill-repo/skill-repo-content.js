@@ -4,7 +4,7 @@
  * sheet that opens one. A conversation log (disposable, unlike every other
  * category) can be renamed or deleted from here; the shared Rename sheet it
  * uses (`askName`) is also the one the conversation title rename in
- * life-os-convos.js reuses, so there is exactly one rename dialog on the tab.
+ * skill-repo-convos.js reuses, so there is exactly one rename dialog on the tab.
  *
  * Those content endpoints are Tailscale + passkey gated server-side, so a
  * fetch may 403; we surface the reason rather than a blank pane.
@@ -16,7 +16,7 @@ import { nameLabel } from '../shared/format.js';
 import { actionRow } from '../widgets/action-rows.js';
 import { renderMarkdown } from '../widgets/markdown.js';
 import { confirmDialog, promptDialog } from '../widgets/confirm-dialog.js';
-import { refreshAfterLogChange, wireSheet } from './life-os.js';
+import { refreshAfterLogChange, wireSheet } from './skill-repo.js';
 import { closeConvoLayersForPath } from './convo-sheet.js';
 
 // The file the document sheet shows, which its Rename log and Delete log
@@ -40,7 +40,7 @@ async function loadFileList() {
   els.lifeOsFileList.innerHTML = '<li class="muted small">Loading…</li>';
   try {
     const body = await jsonApi(
-      '/api/life-os/skills/' + encodeURIComponent(b.skillId) + '/files'
+      '/api/skill-repo/skills/' + encodeURIComponent(b.skillId) + '/files'
     );
     b.files = body.files || [];
     renderFileList(b.files);
@@ -60,8 +60,8 @@ async function loadFileList() {
 }
 
 // Reloads the browse list only while its sheet is open — the file-list half
-// of life-os.js's refreshAfterLogChange (the Conversations group is the
-// other half, in life-os-convos.js).
+// of skill-repo.js's refreshAfterLogChange (the Conversations group is the
+// other half, in skill-repo-convos.js).
 export function refreshFileListIfOpen() {
   if (els.lifeOsBrowser && els.lifeOsBrowser.open) return loadFileList();
   return Promise.resolve();
@@ -184,7 +184,7 @@ async function deleteFile(f) {
   if (!ok) return;
   try {
     await jsonApi(
-      '/api/life-os/file?path=' + encodeURIComponent(f.path),
+      '/api/skill-repo/file?path=' + encodeURIComponent(f.path),
       { method: 'DELETE' }
     );
   } catch (exc) {
@@ -215,7 +215,7 @@ function logSlug(name) {
 
 // The two renames share the confirm sheet's field (promptDialog); each fills
 // in its own wording. The log rename (a file name, always required) is the
-// original; the conversation title (set from life-os-convos.js) may be left
+// original; the conversation title (set from skill-repo-convos.js) may be left
 // empty, which clears it.
 const RENAME_LOG_SHEET = {
   title: 'Rename log', action: 'Rename', required: true, label: 'New name',
@@ -239,7 +239,7 @@ async function renameFile(f) {
   if (!slug) { toast('Name cannot be empty', 'error'); return; }
   let body;
   try {
-    body = await jsonApi('/api/life-os/file/rename', {
+    body = await jsonApi('/api/skill-repo/file/rename', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ path: f.path, slug: slug }),
@@ -269,7 +269,7 @@ export async function loadFile(f) {
   if (!d.open) d.showModal();
   try {
     const body = await jsonApi(
-      '/api/life-os/file?path=' + encodeURIComponent(f.path)
+      '/api/skill-repo/file?path=' + encodeURIComponent(f.path)
     );
     if (openDocFile !== f) return;          // closed or moved on meanwhile
     els.lifeOsFileContent.innerHTML = renderMarkdown(body.content || '');

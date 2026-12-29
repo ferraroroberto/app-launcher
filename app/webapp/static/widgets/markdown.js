@@ -1,11 +1,11 @@
 /* The SPA's minimal markdown renderer — feature-agnostic, shared.
 
-Kept separate from `life-os.js`: the Coding tab's Chat pane
+Kept separate from `skill-repo.js`: the Coding tab's Chat pane
 (`session-transcript.js`) imports the renderer too, so living under the
 Life OS module name would be misleading and couples two unrelated tabs
 through it. Being its own module also keeps verification honest —
 `.fleet.toml`'s `lifeos` e2e surface would otherwise narrow a
-`life-os.js`-only diff to the Life OS tests, which do NOT include
+`skill-repo.js`-only diff to the Life OS tests, which do NOT include
 `test_session_transcript.py`, leaving the renderer's other consumer
 unexercised. Unclassified on its own, a diff here escalates to the full
 suite and both consumers are covered.

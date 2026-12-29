@@ -20,7 +20,7 @@ COMMANDS = {
     "run-job": RunJobCommand,
     "usage-export": UsageExportCommand,
     "perf-summary": PerfSummaryCommand,
-    "life-os-zombie-cleanup": LifeOsZombieCommand,
+    "life-os-zombie-cleanup": LifeOsZombieCommand,  # term-app-exempt: the command a live Job runs
     "health": HealthCommand,
     "voice-connector": VoiceConnectorCommand,
 }

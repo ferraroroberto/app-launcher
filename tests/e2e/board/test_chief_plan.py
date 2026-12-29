@@ -147,7 +147,7 @@ def _mock_repo_filter_board(page: Page, tmp_path) -> list:
             body=_json.dumps({"scan_root": "", "apps": [
                 {"id": "cc-" + name, "kind": "claude-code", "name": name,
                  "project_dir": "E:/sample/" + name}
-                for name in ("app-launcher", "fleet-config", "life-os")
+                for name in ("app-launcher", "fleet-config", "wiki-hq")
             ]}),
         ),
     )
@@ -163,7 +163,7 @@ def _mock_repo_filter_board(page: Page, tmp_path) -> list:
             {"repo": "app-launcher", "ref": "#1295", "title": "answer sheet", "status": "building"},
             {"ref": "fleet-config#900", "title": "hooks sweep", "status": "someday"},
         ],
-        # fleet-config (repo + ref), life-os (repo only), app-launcher (ref
+        # fleet-config (repo + ref), Life OS (repo only), app-launcher (ref
         # only), then one with no repo at all.
         "waiting_on_roberto": _QUESTIONS + [
             {"id": "q-pause", "text": "Pause every lane tonight?"},
@@ -216,8 +216,8 @@ def test_repo_filter_narrows_the_plan_and_its_questions(
     expect(plan_body.locator(".board-plan-group").nth(2).locator("li")).to_have_count(1)
     expect(plan_body.locator(".board-plan-group").nth(2)).to_contain_text("answer sheet")
 
-    # No lane or queue row is life-os's, so both groups go, not left empty.
-    pick("life-os")
+    # No lane or queue row is Life OS's, so both groups go, not left empty.
+    pick("wiki-hq")
     expect(waiting).to_have_count(2)
     expect(waiting.nth(0)).to_contain_text("Which days?")
     expect(headings).to_have_text(["Questions"])
