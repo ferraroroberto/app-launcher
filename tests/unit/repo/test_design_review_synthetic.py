@@ -21,14 +21,18 @@ from pathlib import Path
 
 import pytest
 
+from scripts import design_review_states as states
 from scripts import design_review_synthetic as syn
 from scripts import synthetic_gh
 from src.board.live import sessions as board_sessions
+from src.chief.lanes import playbooks
 from src.clients import github as github_client
 from src.jobs.registry.config import load_jobs
+from src.launching.channel_profiles import label_profile_id, load_channel_profiles
 from src.session_view.reading.transcript import claude_entries
 from src.skill_repo.skills import scan_skills
 from src.subprocess_flags import NO_WINDOW
+from src.webapp_settings.chief_gates import load_gate_hosts
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 PATH_FIELDS = ("projects_dir", "apps_scan_root", "life_os_dir", "fleet_config_dir", "sessions_state_file",
@@ -80,7 +84,22 @@ def test_seeded_data_resolves_through_the_production_readers(tmp_path: Path) -> 
     jobs = load_jobs(p.app / "config" / "jobs.json").jobs
     assert [j.id for j in jobs] == ["synthetic-weekly-report"] and jobs[0].schedule.type == "weekly"
     kinds = [e["kind"] for e in claude_entries(_lines(p.transcript))]
-    assert kinds == ["user", "assistant", "tool_call", "assistant"], kinds
+    assert kinds == ["user", "assistant", "tool_call", "assistant", "assistant"], kinds
+
+
+def test_named_states_are_held_by_the_production_readers(tmp_path: Path) -> None:
+    """The walk clicks on the word of ``STATES=``: each file-backed name must read back as real data."""
+    p = _seed(tmp_path)
+    cfg = json.loads(p.webapp_config.read_text(encoding="utf-8"))
+
+    assert load_gate_hosts(cfg) == states.GATE_HOSTS
+    profiles, problems = load_channel_profiles(p.app / "config" / "channel_profiles.json")
+    assert [x.id for x in profiles] == ["demo"] and not problems
+    # The seeded session must belong to no profile, or the bot reads as running and the heal loop acts on it.
+    assert label_profile_id(states.CHANNEL_SESSION_LABEL) not in {x.id for x in profiles}
+    rows = json.loads((tmp_path / "audit" / "briefs" / "playbooks.json").read_text(encoding="utf-8"))
+    assert all(playbooks.clean_name(r["name"]) == r["name"] and r["text"] for r in rows.values()) and rows
+    assert (p.project / "docs" / "summary.md").is_file() and "`docs/summary.md`" in p.transcript.read_text(encoding="utf-8")
 
 
 def test_state_row_joins_the_stub_session_exactly(tmp_path: Path) -> None:
@@ -108,7 +127,10 @@ def test_synthetic_no_go_lets_the_walk_open_a_board_session_card() -> None:
     review = fleet["design"]["review"]
     no_go = review["synthetic"]["no_go"]
     assert ".action-row-main" not in no_go
-    assert ".action-row-main:not(.board-card-session):not(.lifeos-convo-row .action-row-main)" in no_go
+    vetoed = [s for s in no_go if s.startswith(".action-row-main")]
+    assert vetoed == [".action-row-main" + "".join(f":not({spared})" for spared in (
+        ".board-card-session", ".lifeos-convo-row .action-row-main", ".board-plan-row .action-row-main",
+        ".job-row .action-row-main", "#lifeOsFileList .lifeos-file-row .action-row-main"))]
     # The live list keeps the bare veto: a live walk never opens a session's drawer.
     assert ".action-row-main" in review["no_go"]
     chat = next(s for s in review["extra_steps"] if s["id"] == "session-chat")
@@ -145,9 +167,12 @@ def test_launcher_contract_end_to_end() -> None:
                 return json.loads(res.read().decode("utf-8"))
 
         sid = lines["SESSION"]
-        assert [s["session_id"] for s in get("/api/claude-code/sessions")["sessions"]] == [sid]
+        assert lines["STATES"].split(",") == list(states.STATES)
+        sessions = {s["session_id"]: s.get("label") or "" for s in get("/api/claude-code/sessions")["sessions"]}
+        assert sorted(sessions.values()) == ["", states.CHANNEL_SESSION_LABEL] and sessions[sid] == ""
+        assert [p["name"] for p in get("/api/board/playbooks")["playbooks"]] == ["Synthetic playbook"]
         assert [e["kind"] for e in get(f"/api/claude-code/sessions/{sid}/transcript")["entries"]] == [
-            "user", "assistant", "tool_call", "assistant"]
+            "user", "assistant", "tool_call", "assistant", "assistant"]
         assert sid in json.dumps(get("/api/board"))
         assert [s["name"] for s in get("/api/life-os/skills")["skills"]] == [syn.SKILL_NAME]
         # #1286: the Board's GitHub refresh reads the synthetic gh, so no real repo reaches a walk.

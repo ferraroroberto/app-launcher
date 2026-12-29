@@ -16,7 +16,7 @@ notes: |
 
   **Ids.** `<area>.<surface>`, lowercase words joined by `.` or `-`, the same form the e2e `surface(page, "<id>")` hook takes. An id never changes when a title is reworded. The vendored row menu builds its own element, so its call sites stamp the id on what `attach` returns; the vendored sign-in sheet and update banner stamp their own fixed ids.
 
-  **Walks.** Each entry's `walk` is written for the throwaway instance `scripts/design_review_synthetic.py` starts, never for the live app: some triggers act on what they are pointed at. `initial` is that instance as it opens at phone width with a touch pointer; `wide-window` is the same instance at 1280px with a mouse. Every other state names a condition that instance does not hold yet, which the walk has to set up first; the entry's `reach` or `states` says when it is true in use.
+  **Walks.** Each entry's `walk` is written for the throwaway instance `scripts/design_review_synthetic.py` starts, never for the live app: some triggers act on what they are pointed at. `initial` is that instance as it opens at phone width with a touch pointer; `wide-window` is the same instance at 1280px with a mouse. Every other state names a condition the surface needs. The walk opens such an entry only when the instance names the state in its `STATES=` line (`scripts/design_review_states.py`); the rest are captured by an e2e test's `surface()` call. The entry's `reach` or `states` says when the condition is true in use.
 
   ## Ground rules
 

@@ -10,6 +10,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e._geometry import assert_min_target, assert_no_overlap
 from tests.e2e._layout_lint import lint_layout
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import life_launch_switch, open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.life_os._support import (
@@ -363,6 +364,7 @@ def test_life_os_search_start_new_across_every_skill_is_a_plain_plus_that_opens_
     expect(options).to_have_count(2)
     assert sorted(options.evaluate_all("els => els.map(e => e.dataset.id)")) == [
         "journal-daily", "sparring-work"]
+    surface(page, "lifeos.start-picker")
     page.locator("#lifeOsStartPickerClose").click()
     expect(picker).to_be_hidden()
     flush_requests(page)

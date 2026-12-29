@@ -9,6 +9,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 from playwright.sync_api import Locator, Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.board._support import (
     _board_payload,
     _iso_utc,
@@ -106,6 +107,7 @@ def _check_verdicts(page: Page, payload: dict) -> None:
     # The body is as tall as its text, so the sheet is the one thing that scrolls.
     hidden = page.locator("#proofFixBody").evaluate("el => el.scrollHeight - el.clientHeight")
     assert hidden <= 1, f"{hidden}px of the body scroll inside their own box"
+    surface(page, "board.proof-fix-sheet")
     assert filed == []
     page.locator("#proofFixFile").click()
     expect(sheet).not_to_be_visible()

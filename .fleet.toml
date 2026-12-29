@@ -1397,14 +1397,15 @@ click = "#jobsSearchInput"
 # session card, whose main tap only toggles the drawer (#1433, #1502), and a
 # conversation row, whose tap only opens its sheet or reader: with the whole
 # class vetoed the Chat and Terminal steps were refused NO_GO and COMP-18
-# read unmeasured (#1633).
+# read unmeasured (#1633). A plan row, a job row and a skill-browser file row
+# are spared too: each tap only opens a sheet or a document.
 [design.review.synthetic]
 command = ["scripts/design_review_synthetic.py"]
 startup_timeout_s = 180
 no_go = [
     ".row-menu-danger",
     "[data-item=lifeos-convo-stop]",
-    ".action-row-main:not(.board-card-session):not(.lifeos-convo-row .action-row-main)",
+    ".action-row-main:not(.board-card-session):not(.lifeos-convo-row .action-row-main):not(.board-plan-row .action-row-main):not(.job-row .action-row-main):not(#lifeOsFileList .lifeos-file-row .action-row-main)",
     ".session-open",
     ".job-run-btn",
     ".board-rename-btn",
