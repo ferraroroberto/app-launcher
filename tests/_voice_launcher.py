@@ -100,6 +100,12 @@ class FakeLauncher:
         self.records: Dict[str, Dict[str, Any]] = {}
         self.backlog: List[Dict[str, Any]] = []
         self.chief_plan: Dict[str, Any] = {"state": "empty"}
+        # A restarted webapp: both Board sections stay empty until a view-marked
+        # read starts the refresh, and ``cold_reads`` further reads later it lands.
+        self.cold = False
+        self.cold_reads = 1
+        self.refresh_error: Optional[str] = None
+        self.refresh_starts = 0
         self.transcripts: Dict[str, Transcript] = {}
         self.unreadable: Dict[str, str] = {}
         self.exchanges: Dict[str, Dict[str, Any]] = {}
@@ -134,6 +140,21 @@ class FakeLauncher:
     def paths(self) -> List[str]:
         return [path for path, _ in self.calls]
 
+    def _board_loaded(self, params: Mapping[str, Any]) -> bool:
+        """The webapp's single flight: a view-marked read starts one refresh,
+        later reads count it down, and one that fails stays failed."""
+        if not self.cold:
+            return True
+        if params.get("view") and not self.refresh_starts:
+            self.refresh_starts = 1
+            return False
+        if self.refresh_starts and not self.refresh_error:
+            self.cold_reads -= 1
+            if self.cold_reads <= 0:
+                self.cold = False
+                return True
+        return False
+
     def _session_alive(self, sid: str) -> bool:
         return any(r["session_id"] == sid for r in self.sessions)
 
@@ -150,6 +171,7 @@ class FakeLauncher:
                 body.update(stale=True, age_seconds=30)
             return body
         if path == "/api/board":
+            loaded = self._board_loaded(params)
             return {
                 "columns": {"backlog": [dict(c) for c in self.backlog],
                             "claude_turn": [c for c in self.cards if c["status"] not in
@@ -157,7 +179,9 @@ class FakeLauncher:
                             "your_turn": [c for c in self.cards if c["status"] in
                                           ("stalled", "awaiting-decision", "awaiting-input")]},
                 "live_sessions": {"available": self.host_available, "error": None},
-                "owner_checks": {"available": True, "items": self.owner_items},
+                "owner_checks": {"available": loaded, "items": self.owner_items if loaded else [],
+                                 "error": None if loaded else self.refresh_error},
+                "github": {"available": loaded, "error": None if loaded else self.refresh_error},
             }
         if path in self.records:
             return dict(self.records[path])

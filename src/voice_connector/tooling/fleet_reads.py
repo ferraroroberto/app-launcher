@@ -12,10 +12,16 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from src.board.cards import backlog_buckets, plan_groups
 from src.voice_connector.answers import VoiceToolError, clip, read
+from src.voice_connector.board_load import (
+    LOADING,
+    READY,
+    BoardRead,
+    not_ready_message,
+    read_board,
+)
 from src.voice_connector.launcher import Fetch
 from src.voice_connector.tooling.waiting_items import UNKNOWN, capped, owner_check
 
-BOARD = "/api/board"
 CHIEF_PLAN = "/api/board/chief-plan"
 DESIGN_REVIEW = "/api/board/design-review"
 
@@ -75,10 +81,10 @@ def _touches(item: Mapping[str, Any], repo: str) -> bool:
 def list_owner_checks(fetch: Fetch, repo: Optional[str] = None) -> Dict[str, Any]:
     """Every open owner check, set-aside ones included; ``repo`` keeps those
     on that repo's issues or unblocking them."""
-    section = read(fetch, BOARD).get("owner_checks") or {}
-    if not section.get("available"):
-        return {"owner_checks": UNKNOWN,
-                "message": "The owner checks have not been read yet, so it is not known whether any are open."}
+    loaded = read_board(fetch, "owner_checks")
+    section = loaded.board.get("owner_checks") or {}
+    if loaded.state != READY:
+        return _not_ready("owner_checks", loaded, "the owner checks")
     wanted = repo_name(repo)
     checks = []
     for item in section.get("items") or []:
@@ -98,6 +104,12 @@ def list_owner_checks(fetch: Fetch, repo: Optional[str] = None) -> Dict[str, Any
     if notes:
         answer["message"] = " ".join(notes)
     return answer
+
+
+def _not_ready(key: str, loaded: BoardRead, what: str) -> Dict[str, Any]:
+    """Loading says so and failed says why; neither is "unknown" or an empty list."""
+    return {key: LOADING if loaded.state == LOADING else UNKNOWN,
+            "message": not_ready_message(loaded, what)}
 
 
 def read_proof(fetch: Fetch, repo: Any, number: Any) -> Tuple[Dict[str, Any], List[Dict[str, str]]]:
@@ -167,7 +179,8 @@ def read_plan_groups(fetch: Fetch, repo: Optional[str] = None) -> Dict[str, Any]
         return {"groups": [], "message": "The chief's plan is empty."}
     if state != "ok":
         return {"groups": UNKNOWN, "message": "The chief's plan cannot be read right now."}
-    board = read(fetch, BOARD)
+    loaded = read_board(fetch, "github")
+    board = loaded.board
     wanted = repo_name(repo) or None
     rows = [r for r in plan.get("queue") or [] if plan_groups.row_shown(r, wanted)]
     index = plan_groups.bucket_index((board.get("columns") or {}).get("backlog") or [])
@@ -184,8 +197,11 @@ def read_plan_groups(fetch: Fetch, repo: Optional[str] = None) -> Dict[str, Any]
         ]
         answer["not_computed"] = [heading for name, heading in plan_groups.CARD_GROUPS
                                   if name not in (backlog_buckets.QUEUED, plan_groups.OTHER)]
-        answer["message"] = ("The Backlog is not loaded, so these groups are unknown, not empty: rows are "
-                             "split by the plan's own status only.")
+        answer["message"] = (
+            f"{not_ready_message(loaded, 'the Backlog')} Until then these groups are unknown, not empty: "
+            "rows are split by the plan's own status only." if loaded.state != READY else
+            "The Backlog has no buckets yet, so these groups are unknown, not empty: rows are "
+            "split by the plan's own status only.")
         return answer
     groups = plan_groups.group_rows(rows, index)
     answer["groups"] = [_group(name, heading, groups[name]) for name, heading in plan_groups.CARD_GROUPS]
