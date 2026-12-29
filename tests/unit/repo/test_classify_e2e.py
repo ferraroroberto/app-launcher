@@ -299,7 +299,7 @@ _LIFEOS_TARGETS = (
 # past a test it can break.
 _SURFACE_MARKERS = {
     "board": re.compile(r"(?<![A-Za-z])board[A-Z-]|board(-dispatch)?\.js|/api/board|tabBoard|paneBoard"),
-    "lifeos": re.compile(r"(?<![A-Za-z])(lifeOs|lifeos-)|Life OS\.js|/api/skill-repo|tabLifeOS|paneLifeOS"),
+    "lifeos": re.compile(r"(?<![A-Za-z])(lifeOs|lifeos-)|skill-repo\.js|/api/skill-repo|tabLifeOS|paneLifeOS"),
 }
 
 

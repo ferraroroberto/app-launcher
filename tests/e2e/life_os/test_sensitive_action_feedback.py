@@ -87,7 +87,7 @@ def test_stop_toasts_at_once_drops_a_second_tap_and_reports_the_outcome(
 
     _menu_stop()
     toast = authed_page.locator("#toast")
-    expect(toast).to_contain_text("Stopping Life OS…", timeout=_TOAST_MS)
+    expect(toast).to_contain_text("Stopping skill-repo…", timeout=_TOAST_MS)
     wait_until(authed_page, lambda: len(stops) == 1, "the first stop POST")
 
     # The first request is still unanswered: a second tap sends nothing.
