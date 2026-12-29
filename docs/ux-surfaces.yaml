@@ -528,7 +528,7 @@ surfaces:
       - on a touch screen a row swipes right to Stop and left to Copy link
       - with a mouse, hovering highlights the whole row
     states:
-      - "loading: Reading sessions…, until the first read answers"
+      - "loading: Reading sessions…, until the first read answers; the header gives no session count before then"
       - "error: Could not load the sessions, with a Retry button; a later failed read keeps the last list under a line saying live data is unavailable"
       - "empty: No sessions launched from here yet, with a Show projects button, only after a read returned none"
       - the Telegram row shows only while a Telegram session runs and the hide setting is on

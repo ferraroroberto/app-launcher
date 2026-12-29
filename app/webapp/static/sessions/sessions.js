@@ -187,7 +187,7 @@ export function renderSessions() {
   // Telegram channel sessions leave the list for one summary line.
   const shown = state.sessions.filter(function (s) { return !isHiddenChannel(s); });
   // "None" is a live read's answer, never the last-known list's.
-  els.sessionsEmpty.hidden = !sessionsReadAt || shown.length !== 0;
+  els.sessionsEmpty.hidden = !state.sessionsReadAt || shown.length !== 0;
   renderHomeHead();
   renderChannelSummaries();
 
@@ -547,7 +547,7 @@ export async function stopSession(s) {
 
 // The card has something true to show: a live read, or last-known rows.
 function sessionsKnown() {
-  return sessionsReadAt > 0 ||
+  return state.sessionsReadAt > 0 ||
     state.sessions.some(function (s) { return !isHiddenChannel(s); });
 }
 
@@ -565,8 +565,6 @@ function applySessions(body) {
   renderSessions();
 }
 
-// When the last live list landed; 0 until one has.
-let sessionsReadAt = 0;
 // A list (live or last-known) is on screen; before that a redraw would only
 // flash the empty state.
 let sessionsApplied = false;
@@ -583,14 +581,14 @@ export const fetchSessions = singleFlight(readSessions);
 async function readSessions() {
   try {
     const body = await jsonApi('/api/claude-code/sessions');
-    sessionsReadAt = Date.now();
+    state.sessionsReadAt = Date.now();
     applySessions(body);
     saveSnapshot('sessions', body);
     return true;
   } catch (exc) {
     // Sessions polling is best-effort — don't spam toasts.
     logPollFailure('sessions fetch failed', exc);
-    failedFetchState(els.sessionsState, sessionsKnown(), sessionsReadAt, 'the sessions', retrySessions);
+    failedFetchState(els.sessionsState, sessionsKnown(), state.sessionsReadAt, 'the sessions', retrySessions);
     return false;
   }
 }
@@ -604,7 +602,7 @@ function retrySessions() {
 // First paint: the list this device last saw, drawn before any request. A
 // live list that already landed wins.
 export function paintLastKnownSessions() {
-  if (sessionsReadAt) return;
+  if (state.sessionsReadAt) return;
   const snap = readSnapshot('sessions');
   if (snap) applySessions(snap.body);
 }

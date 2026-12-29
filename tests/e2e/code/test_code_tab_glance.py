@@ -71,15 +71,19 @@ def _assert_loading_and_failed_before_none(page: Page, base_url: str) -> None:
     wait_until(page, lambda: held, "the first session read")
     expect(state).to_have_text("Reading sessions…")
     expect(empty).to_be_hidden()
+    head = page.locator("#homeHeadStatus")
+    expect(head).to_have_text("")
 
     held[0].fulfill(**answer)
     expect(state).to_contain_text("Could not load the sessions.")
     expect(empty).to_be_hidden()
+    expect(head).to_have_text("")
 
     answer.update(status=200, body=_json.dumps({"sessions": []}))
     state.get_by_role("button", name="Retry").click()
     expect(empty).to_be_visible()
     expect(state).to_be_hidden()
+    expect(head).to_have_text("0 sessions")
 
 
 

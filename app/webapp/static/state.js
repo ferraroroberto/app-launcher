@@ -115,6 +115,7 @@ export const state = {
   sheetJob: null,    // job_id whose sheet is open (the inline accordion before)
   selectedRun: null, // { jobId, runId } — which run's log is in the sheet
   sessions: [],
+  sessionsReadAt: 0,   // when the last live list landed; 0 until one has
   // Board tab: the /api/board payload, null until the
   // tab's first fetch. The 5 s poll self-gates on the tab being visible;
   // GitHub data inside it comes from the server-side gh cache and is only
