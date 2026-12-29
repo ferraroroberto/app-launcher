@@ -32,7 +32,7 @@ from tests.api.voice_connector.test_voice_connector_mcp import (
 )
 
 READ_TOOLS = {
-    "status", "list_sessions", "read_output", "wait_for_reply", "list_pending_prompts", "list_past_conversations",
+    "status", "list_sessions", "find_session", "read_output", "wait_for_reply", "list_pending_prompts", "list_past_conversations",
     "read_chief_plan", "list_skills", "list_conversations", "search_conversations",
     "read_issue", "list_owner_checks", "read_proof", "read_plan_groups", "list_design_findings",
 }

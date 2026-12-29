@@ -340,10 +340,19 @@ def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, f
     one, what waits on the owner and the chief's plan."""
 
     @server.tool(description=("List the running sessions with a short id, name, status and what each is doing; a Telegram "
-                              "channel session carries its channel profile and is never a coding session."),
+                              "channel session carries its channel profile and is never a coding session; link is its "
+                              "conversation link and folder where it works, each left out when not known."),
                  annotations=_READ)
     async def list_sessions() -> Dict[str, Any]:
         return await _logged_read(call_log, vendor, "list_sessions", _in_thread(sessions.list_sessions, fetch))
+
+    @server.tool(description=("One session's name, conversation link and folder, to open or note it later: name it by "
+                              "short id, name or chief, and never make up a link it does not have."),
+                 annotations=_READ)
+    async def find_session(session: str) -> Dict[str, Any]:
+        return await _logged_read(
+            call_log, vendor, "find_session", _in_thread(sessions.find_session, fetch, session),
+            request={"session": session})
 
     @server.tool(description=("A session's newest reply, or with a cursor only what it wrote since; history gives "
                               "that many earlier messages from both sides, since (30m, 2h, 1d or a date and time) "

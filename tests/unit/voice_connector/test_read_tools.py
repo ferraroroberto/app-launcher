@@ -11,7 +11,7 @@ from src.voice_connector.answers import (
     SESSIONS_UNREADABLE,
     VoiceToolError,
 )
-from src.voice_connector.launcher import READ_ROUTES
+from src.voice_connector.launcher import READ_ROUTES, LauncherUnreachable
 from src.voice_connector.tooling import life_os, sessions
 from tests._voice_launcher import CHIEF_SID, LANE_SID, TWIN_SID, FakeLauncher, card, row
 
@@ -38,7 +38,7 @@ def test_list_sessions_shape(launcher):
     assert lane == {
         "id": LANE_SID[:8], "name": "Build the login page", "project": "site", "agent": "claude",
         "model": "Opus", "status": "working", "needs_you": False, "summary": "Writing the form",
-        "age": "2 minutes",
+        "age": "2 minutes", "folder": "<root>/site",
     }
     assert "chief" not in lane
 
@@ -46,6 +46,33 @@ def test_list_sessions_shape(launcher):
 def test_list_sessions_says_when_the_list_is_stale(launcher):
     launcher.stale = True
     assert "out of date" in sessions.list_sessions(launcher.get)["message"]
+
+
+LINK = "https://example.invalid/conversation/lane"
+
+
+def test_list_sessions_gives_the_link_only_where_a_card_has_one(launcher):
+    launcher.cards = [card(CHIEF_SID, "idle", web_url=""), card(LANE_SID, "working", web_url=LINK)]
+    chief, lane = sessions.list_sessions(launcher.get)["sessions"]
+    assert lane["link"] == LINK and "link" not in chief
+
+
+def test_one_session_is_looked_up_with_its_link_and_folder(launcher):
+    launcher.cards = [card(LANE_SID, "working", web_url=LINK)]
+    assert sessions.find_session(launcher.get, LANE_SID[:8]) == {
+        "session": LANE_SID[:8], "name": "Build the login page", "folder": "<root>/site", "link": LINK,
+    }
+    assert "link" not in sessions.find_session(launcher.get, "chief")
+
+
+def test_an_unreadable_board_is_not_a_session_without_a_link(launcher):
+    def fetch(path, *args, **kwargs):
+        if path == sessions.BOARD:
+            raise LauncherUnreachable("down")
+        return launcher.get(path, *args, **kwargs)
+
+    for answer in (sessions.list_sessions(fetch), sessions.find_session(fetch, "chief")):
+        assert "not known" in answer["message"]
 
 
 def test_no_sessions_is_a_sentence(launcher):
