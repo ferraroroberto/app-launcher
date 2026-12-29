@@ -32,6 +32,13 @@ from src.voice_connector.answers import (
     read,
     short_id,
 )
+from src.voice_connector.board_load import (
+    LOADING,
+    READY,
+    BoardRead,
+    not_ready_message,
+    read_board,
+)
 from src.voice_connector.launcher import Fetch
 from src.voice_connector.tooling.waiting_items import (
     UNKNOWN,
@@ -371,12 +378,12 @@ def waiting_owner_checks(board: Dict[str, Any]) -> List[Dict[str, Any]]:
             and (it["counted"] if isinstance(it.get("counted"), bool) else not it.get("mark"))]
 
 
-def _owner_checks(board: Dict[str, Any]) -> Tuple[Any, List[str]]:
+def _owner_checks(board: Dict[str, Any], loaded: BoardRead) -> Tuple[Any, List[str]]:
     """``(checks, notes)``: the waiting owner checks in full, unknown before a
     list has landed, and what to say about a list that is not whole."""
     section = board.get("owner_checks") or {}
-    if not section.get("available"):
-        return UNKNOWN, ["The owner checks have not been read yet, so it is not known whether any wait."]
+    if loaded.state != READY:
+        return (LOADING if loaded.state == LOADING else UNKNOWN), [not_ready_message(loaded, "the owner checks")]
     notes = []
     if section.get("error"):
         notes.append("The last refresh of the owner checks failed, so they may be out of date.")
@@ -392,7 +399,8 @@ def list_pending_prompts(fetch: Fetch, session: Optional[str] = None) -> Dict[st
     the owner checks, each with everything the Board's answer sheet shows."""
     sessions, _stale = live_sessions(fetch)
     only = resolve(sessions, session) if session else None
-    board = read(fetch, BOARD)
+    loaded = read_board(fetch, "owner_checks")
+    board = loaded.board
     cards = cards_by_session(board)
     prompts = []
     for s in sessions:
@@ -410,7 +418,7 @@ def list_pending_prompts(fetch: Fetch, session: Optional[str] = None) -> Dict[st
         if answer["chief_questions"] == UNKNOWN:
             notes.append("The chief's plan cannot be read right now, so its questions are not known.")
     if only is None:
-        answer["owner_checks"], check_notes = _owner_checks(board)
+        answer["owner_checks"], check_notes = _owner_checks(board, loaded)
         notes.extend(check_notes)
     if notes:
         answer["message"] = " ".join(notes)
@@ -421,19 +429,20 @@ def list_pending_prompts(fetch: Fetch, session: Optional[str] = None) -> Dict[st
     return answer
 
 
-def _backlog_places(fetch: Fetch) -> Dict[backlog_buckets.Key, str]:
+def _backlog_places(fetch: Fetch) -> Tuple[Dict[backlog_buckets.Key, str], Optional[BoardRead]]:
     """Each open issue's Backlog bucket, as the Board stamped it. Empty when
     the Board cannot be read or its Backlog has no buckets yet."""
     try:
-        columns = read(fetch, BOARD).get("columns") or {}
+        loaded = read_board(fetch, "github")
     except VoiceToolError:
-        return {}
+        return {}, None
+    columns = loaded.board.get("columns") or {}
     places: Dict[backlog_buckets.Key, str] = {}
     for card in columns.get("backlog") or []:
         key = backlog_buckets.issue_key(f"#{card.get('number')}", card.get("repo"))
         if key and card.get("bucket"):
             places[key] = card["bucket"]
-    return places
+    return places, loaded
 
 
 def _queue_group(row: Dict[str, Any], bucket: Optional[str]) -> str:
@@ -492,7 +501,7 @@ def read_chief_plan(fetch: Fetch, page: Any = 1) -> Dict[str, Any]:
         return {"lines": [], "message": "The chief's plan is empty."}
     if state != "ok":
         return {"lines": [], "questions": UNKNOWN, "message": "The chief's plan cannot be read right now."}
-    places = _backlog_places(fetch)
+    places, loaded = _backlog_places(fetch)
     groups = _group_queue(plan.get("queue") or [], places)
     counts = {name: len(rows) for name, rows in groups.items()}
     shown, info = paged(groups["queued"], page, None, None, "queued items")
@@ -516,5 +525,6 @@ def read_chief_plan(fetch: Fetch, page: Any = 1) -> Dict[str, Any]:
         answer["waiting"] = [queue_row(row) for row in groups["waiting"]]
         answer["questions"] = _chief_questions(plan)
     if not places:
-        answer["message"] = "The Backlog is not loaded, so these are counted by the plan's own status."
+        said = not_ready_message(loaded, "the Backlog") if loaded and loaded.state != READY else "The Backlog is not loaded."
+        answer["message"] = f"{said} These are counted by the plan's own status."
     return answer
