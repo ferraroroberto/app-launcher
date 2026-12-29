@@ -49,8 +49,8 @@ from typing import Optional
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
-from tests.e2e._surface import surface
 from tests.e2e._layout_lint import lint_layout
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.env import autoboot_enabled
 from tests.e2e.fixtures.routes import fulfill_edited_json
 from tests.e2e.fixtures.waits import (

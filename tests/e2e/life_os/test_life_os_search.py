@@ -8,9 +8,9 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e._surface import surface
 from tests.e2e._geometry import assert_min_target, assert_no_overlap
 from tests.e2e._layout_lint import lint_layout
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import life_launch_switch, open_row_menu
 from tests.e2e.fixtures.waits import flush_requests, stable_eval, wait_until
 from tests.e2e.life_os._support import (
