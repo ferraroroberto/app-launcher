@@ -17,6 +17,7 @@ from tests.e2e.board._support import (
     _open_board,
     _unfold,
 )
+from tests.e2e.fixtures.ui import open_row_menu
 from tests.e2e.fixtures.usage_events import capture_taps
 from tests.e2e.fixtures.waits import stable_eval, wait_until
 
@@ -80,11 +81,11 @@ def _check_verdicts(page: Page, payload: dict) -> None:
     expect(ok.locator(".board-verdict-quote")).to_have_text("Matches all 4 criteria.")
     expect(ok.locator(".board-verdict-btn")).to_have_count(0)
     expect(doubt.locator(".board-verdict-head")).to_have_text("Judge: 1 doubt")
-    expect(doubt.locator(".board-verdict-btn")).to_have_text(["Open proof", "Looks fine", "File a fix"])
+    expect(doubt.locator(".board-verdict-btn")).to_have_text(["Looks fine", "File a fix"])
     expect(doubt.locator('[data-row-action="decision"]')).to_have_text(["Looks fine", "File a fix"])
     merged = rows.filter(has_text="merged over a doubt")
     expect(merged.locator(".board-verdict-head")).to_have_text("Merged with 1 open doubt")
-    expect(merged.locator(".board-verdict-btn")).to_have_text(["Open proof", "Looks fine", "File a fix"])
+    expect(merged.locator(".board-verdict-btn")).to_have_text(["Looks fine", "File a fix"])
     colours = [stable_eval(row.locator(".board-verdict-head"), "el => getComputedStyle(el).color")
                for row in (doubt, merged)]
     assert colours[0] != colours[1], f"both doubt headings are {colours[0]}"
@@ -122,13 +123,15 @@ def _check_verdicts(page: Page, payload: dict) -> None:
 
 
 def _check_tap_target(button: Locator) -> None:
-    """44px: a surface button paints at 36px and its tap area reaches 4px past each edge."""
+    """The row's kebab is a real 44px square."""
     # The Board re-renders its rows on every poll: read the box off the live node.
-    hit = stable_eval(button, "el => { el.scrollIntoView({block: 'center'});"
-                              " const r = el.getBoundingClientRect(), x = r.left + r.width / 2;"
-                              " return { w: r.width, own: [r.top - 3.5, r.bottom + 3.5]"
-                              ".map(y => document.elementFromPoint(x, y) === el) }; }")
-    assert hit["own"] == [True, True] and hit["w"] >= 44
+    box = stable_eval(button, "el => { const r = el.getBoundingClientRect(); return [r.width, r.height]; }")
+    assert min(box) >= 44, f"tap target is {box}"
+
+
+def _menu_items(page: Page, row: Locator) -> Locator:
+    row.locator(".board-done-kebab").click()
+    return open_row_menu(page).locator(".row-menu-item")
 
 
 @pytest.mark.iphone
@@ -177,21 +180,20 @@ def test_done_rows_show_proof_no_proof_or_nothing_and_the_judges_verdict(
     with_report, without, plain = rows.nth(0), rows.nth(1), rows.nth(2)
     # A row with no stored report has no verdict; "no proof" stays its own chip.
     expect(without.locator(".board-verdict")).to_have_count(0)
-    expect(with_report.locator(".board-proof-chip")).to_have_text("Proof")
     expect(without.locator(".board-proof-none")).to_have_text("no proof")
-    expect(without.locator(".board-proof-chip")).to_have_count(0)
-    expect(plain.locator(".board-proof-chip, .board-proof-none, .board-done-pr")).to_have_count(0)
-    # PR once a merged PR is known, Proof only with a stored report; the issue is the row's tap.
-    expect(with_report.locator(".board-done-action")).to_have_text(["Pull request", "Proof"])
-    expect(without.locator(".board-done-action")).to_have_text(["Pull request"])
-    expect(plain.locator(".board-done-action")).to_have_count(0)
+    # PR once a merged PR is known, Proof only with a stored report; the issue is the row's tap,
+    # and a row with neither has no kebab.
+    expect(plain.locator(".board-done-kebab, .board-proof-none")).to_have_count(0)
+    expect(_menu_items(authed_page, without)).to_have_text(["Open pull request"])
+    authed_page.keyboard.press("Escape")
     # Reading the board fetched no report: it is read on tap only.
     assert fetched == []
 
-    button = with_report.locator(".board-proof-chip")
-    _check_tap_target(button)
-
-    button.click()
+    _check_tap_target(with_report.locator(".board-done-kebab"))
+    items = _menu_items(authed_page, with_report)
+    expect(items).to_have_text(["Open pull request", "Open proof report"])
+    surface(authed_page, "board.done-menu")
+    items.filter(has_text="Open proof report").click()
     viewer = authed_page.locator("#htmlViewer")
     expect(viewer).to_be_visible()
     expect(authed_page.locator("#htmlViewerName")).to_have_text("demo-project-21.html")
@@ -202,7 +204,7 @@ def test_done_rows_show_proof_no_proof_or_nothing_and_the_judges_verdict(
                                 ".getAttribute('sandbox')") == ""
     authed_page.locator("#htmlViewerClose").click()
     expect(viewer).not_to_be_visible()
-    # The title keeps a readable stretch of its one line; PR and Proof give way.
+    # The title keeps a readable stretch of its one line beside the kebab.
     for width in (390, 1440):
         authed_page.set_viewport_size({"width": width, "height": 844})
         title = stable_eval(with_report, "li => li.querySelector('.action-row-title').clientWidth")

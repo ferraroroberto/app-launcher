@@ -1743,7 +1743,7 @@ surfaces:
       - under a Claude session's row on the Board while it waits on its plan picker, a chief lane or one you started
     holds:
       - Plan ready with the model and how long ago, the plan's first three steps and how many more
-      - a Read in full button that opens the whole plan in the file viewer
+      - an open button in the head that opens the whole plan in the file viewer
       - Approve, Refine… and Stop, and one line saying where the answer stands
     does:
       - Approve sends the picker's first Yes option
@@ -1752,7 +1752,7 @@ surfaces:
       - Retry reads the screen again and offers the buttons afresh, never resending
     states:
       - "reading: the plan is being read from the terminal"
-      - "no passkey token at hand: a Show plan button unlocks first"
+      - "no passkey token at hand: the head's open button unlocks first"
       - "a detached session, an unreadable screen, no picker on it or the terminal mid-answer: buttons disabled with the reason"
       - "sending, then waiting for the lane; Approved, lane building only once the picker has left the screen"
       - "not confirmed after 20 s, or a refused send with its reason, each with Retry"
@@ -1770,16 +1770,16 @@ surfaces:
     holds:
       - the session's name with "permission", a Your session tag (Channel session on a channel session's card) and how long ago
       - the prompt's title, its body word for word in a monospace block, and its question
-      - Allow once, Deny and Open session, and one line saying where the answer stands
+      - Allow once, Deny, and one line saying where the answer stands
     does:
       - Allow once sends the prompt's Yes option; Deny sends its No option; neither allows anything for later
       - it re-reads the screen before typing and sends nothing unless the same prompt is up and the option still carries its label
-      - Open session opens the session's drawer
+      - the row's own tap opens the session's drawer
       - Retry reads the screen again and offers the buttons afresh, never resending
     states:
       - "reading: the prompt is being read from the terminal"
-      - "no passkey token at hand: a Show prompt button unlocks first"
-      - "a prompt the launcher can't read: needs you, with Open session only"
+      - "no passkey token at hand: an open button in the head unlocks first"
+      - "a prompt the launcher can't read: needs you, with no buttons"
       - "a detached session, an unreadable screen or no prompt on it: Allow once and Deny disabled with the reason"
       - "sending, then waiting for the session; confirmed only once the prompt has left the screen"
       - "not confirmed after 20 s, or a refused send with its reason, each with Retry; it clears once the prompt is gone"
@@ -2055,25 +2055,41 @@ surfaces:
     reach:
       - the Done today card on the Board
     holds:
-      - issues closed since local midnight, latest first, each with a PR link and its proof
-      - on a row too narrow for both, the PR and Proof buttons sit under the title
-      - a Playbook button on a row whose lane was started with a brief, until one is saved from it
+      - issues closed since local midnight, latest first, each with a row menu where a pull request, a proof or a playbook is on offer
       - under a row with a stored proof, the proof judge's verdict, the screenshot count and matrix, the gate result and the diff size
       - a Show earlier button that reads one more local day per tap, up to seven
       - Merged overnight and Failed overnight groups at the foot, once the morning card's count opens them
     does:
-      - Playbook asks for a name and keeps the lane's brief as a playbook
-      - Open proof shows the proof report; Looks fine remembers the owner's call on a judged doubt
+      - Looks fine remembers the owner's call on a judged doubt
       - a row whose doubts are answered, set aside with Looks fine or filed as a fix, leaves the card and stays gone after a reload
     states:
       - "empty: a line saying nothing is closed yet"
       - "judge ok: a check mark and the judge's one sentence"
-      - "doubt: each doubt quoted, with Open proof, Looks fine and File a fix"
+      - "doubt: each doubt quoted, with Looks fine and File a fix"
       - "doubt unresolved: a doubt the lane merged over, headed Merged with open doubts in the danger colour, with the same buttons"
       - "not judged: the reason the judge could not run or read the report, never shown as ok"
     links:
+      - to: board.done-menu
+        via: a row's kebab
       - to: board.proof-fix-sheet
         via: File a fix
+
+  - id: board.done-menu
+    area: board
+    title: Done row menu
+    root: data-surface
+    walk:
+      from: board.done
+      trigger: "#boardColDone .board-done-kebab"
+    reach:
+      - the kebab on a Done row
+    holds:
+      - Open pull request, once a merged PR is known to have closed the issue
+      - Open proof report, once one is stored
+      - Save as playbook, on a row whose lane was started with a brief, until one is saved from it
+    does:
+      - Open proof report shows the report in the file viewer
+      - Save as playbook asks for a name and keeps the lane's brief as a playbook
 
   - id: board.proof-fix-sheet
     area: board

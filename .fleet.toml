@@ -534,6 +534,7 @@ builders = [
   "app/webapp/static/board/backlog-buckets.js:bucketGroup",
   "app/webapp/static/board/backlog-buckets.js:foldedBucket",
   "app/webapp/static/board/chief-plan.js:foldGroup",
+  "app/webapp/static/board/gate-steps.js:gateIconButton",
   "app/webapp/static/board/chief-plan.js:planBucketGroup",
   "app/webapp/static/board/drawer.js:drawerAction",
   "app/webapp/static/board/permission-gate.js:permissionButton",

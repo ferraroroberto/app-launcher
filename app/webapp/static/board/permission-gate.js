@@ -1,6 +1,6 @@
 /* A permission prompt on one of the owner's own sessions as a card on its
- * Board row, with Allow once, Deny and Open session, so the prompt is
- * answered without opening the session.
+ * Board row, with Allow once and Deny, so the prompt is answered without
+ * opening the session (the row's own tap opens it).
  *
  * The server marks a Claude card stopped on a permission prompt `decision:
  * "permission"` (src/board/sessions.py), only for a session the owner started
@@ -15,20 +15,18 @@
  * A sent answer is confirmed, not assumed: the card says so only once that
  * prompt has left the screen. A refused, broken or unconfirmed answer stays on
  * the card with its reason and Retry. A prompt the launcher can't read shows
- * as needing you, with Open session only. The card's states are the plan
+ * as needing you, with no buttons. The card's states are the plan
  * card's declared type (board/plan-gate-state.js).
  */
 
 import { sessionRoute } from '../api.js';
 import { el } from '../widgets/dom-utils.js';
-import { state } from '../state.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { agoFromSeconds } from '../shared/format.js';
 import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';
-import { renderBoard } from './board.js';
 import { isChannelSession } from '../shared/session-kinds.js';
 import { PlanGateState, readPermissionState } from './plan-gate-state.js';
-import { gateStore, readGate, sendGate } from './gate-steps.js';
+import { gateIconButton, gateStore, readGate, sendGate } from './gate-steps.js';
 
 // How stale a read may get while the card is drawn (a hot poll on the server).
 const READ_EVERY_MS = 10000;
@@ -48,7 +46,7 @@ const { gates, gate } = gateStore();
 function current(card, g) {
   if (g.phase) return { state: g.phase, reason: g.reason };
   if (card.kind !== 'remote' && !g.body && !terminalTokenAtHand()) {
-    return { state: PlanGateState.LOCKED, reason: 'Unlock with your passkey to read the prompt from the terminal.' };
+    return { state: PlanGateState.LOCKED, reason: 'Locked: open it above with your passkey to read the prompt.' };
   }
   return readPermissionState(card, g.body);
 }
@@ -107,11 +105,6 @@ function retry(card) {
   refresh(card, true);
 }
 
-function openSession(card) {
-  state.boardExpanded = card.session_id;
-  renderBoard();
-}
-
 // ------------------------------------------------------------- drawing
 
 // `opts`: { track, onClick, enabled, decision }. `decision` marks a button that
@@ -157,7 +150,25 @@ function build(card, title, g, now) {
   const root = el('div', 'board-plan-gate board-permission-gate');
   root.dataset.surface = 'board.permission-gate';
   root.dataset.delivery = now.state;
-  root.appendChild(headEl(card, title));
+  const head = headEl(card, title);
+  if (now.state === PlanGateState.LOCKED) {
+    head.appendChild(gateIconButton({
+      glyph: 'external-link', name: 'Open the prompt (unlock with your passkey)',
+      cls: 'board-permission-gate-unlock', track: 'board.permission-gate-unlock',
+      onClick: function () {
+        refresh(card, true);
+      },
+    }));
+  }
+  if (now.state === PlanGateState.UNCONFIRMED || now.state === PlanGateState.FAILED) {
+    head.appendChild(gateIconButton({
+      glyph: 'refresh-cw', name: 'Retry', cls: 'board-permission-gate-retry', track: 'board.permission-gate-retry',
+      onClick: function () {
+        retry(card);
+      },
+    }));
+  }
+  root.appendChild(head);
   promptEls(g.body).forEach(function (n) { root.appendChild(n); });
   const ready = now.state === PlanGateState.READY;
   const readable = !!(g.body && g.body.recognised);
@@ -178,32 +189,10 @@ function build(card, title, g, now) {
       },
     }));
   }
-  actions.appendChild(permissionButton('button-ghost board-permission-gate-open', 'Open session', {
-    track: 'board.permission-gate-open', enabled: true,
-    onClick: function () {
-      openSession(card);
-    },
-  }));
-  root.appendChild(actions);
+  if (actions.childNodes.length) root.appendChild(actions);
   const status = el('p', 'board-plan-gate-status', statusText(now));
   status.setAttribute('role', 'status');
   root.appendChild(status);
-  if (now.state === PlanGateState.LOCKED) {
-    root.appendChild(permissionButton('button-tint board-permission-gate-unlock', 'Show prompt', {
-      track: 'board.permission-gate-unlock', enabled: true,
-      onClick: function () {
-        refresh(card, true);
-      },
-    }));
-  }
-  if (now.state === PlanGateState.UNCONFIRMED || now.state === PlanGateState.FAILED) {
-    root.appendChild(permissionButton('button-tint board-permission-gate-retry', 'Retry', {
-      track: 'board.permission-gate-retry', enabled: true,
-      onClick: function () {
-        retry(card);
-      },
-    }));
-  }
   return root;
 }
 
