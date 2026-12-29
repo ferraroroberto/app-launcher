@@ -1,6 +1,6 @@
-"""The photo-ocr loopback client (`src.clients.photo_ocr`, issue #171).
+"""The demo-app loopback client (`src.clients.photo_ocr`, issue #171).
 
-Thin ``requests`` wrapper over photo-ocr's single-shot ``POST /api/extract``
+Thin ``requests`` wrapper over demo-app's single-shot ``POST /api/extract``
 — so we stub ``requests.post`` and assert the one-call shape plus the error
 mapping. Mirrors ``test_voice_client.py``.
 """
@@ -67,7 +67,7 @@ def test_extract_sends_multiple_images_as_repeated_files(monkeypatch):
             ("c.png", b"3", "image/png"),
         ],
     )
-    # Three parts, all under the 'files' field name (photo-ocr's contract).
+    # Three parts, all under the 'files' field name (demo-app's contract).
     assert [f[0] for f in captured["files"]] == ["files", "files", "files"]
     assert [f[1][0] for f in captured["files"]] == ["a.png", "b.png", "c.png"]
 
@@ -127,16 +127,16 @@ def test_extract_connection_failure_is_503(monkeypatch):
     assert exc.value.status == 503
 
 
-# --- #1420: wait out photo-ocr's run budget, keep the three states apart -----
+# --- #1420: wait out demo-app's run budget, keep the three states apart -----
 
-# photo-ocr's default ``extract_run_budget_s`` (photo-ocr#166): the longest a
+# demo-app's default ``extract_run_budget_s`` (demo-app#166): the longest a
 # single ``/api/extract`` call can legitimately run before it answers.
 _PHOTO_OCR_RUN_BUDGET_S = 900.0
 
 
 def test_timeout_outlasts_photo_ocr_run_budget(monkeypatch):
     """A slow hub on a multi-screenshot attach must not make us give up while
-    photo-ocr is still inside its own budget — the call carries a timeout
+    demo-app is still inside its own budget — the call carries a timeout
     longer than that budget, not the old 120 s."""
     captured = {}
 
@@ -153,7 +153,7 @@ def test_timeout_outlasts_photo_ocr_run_budget(monkeypatch):
 
 def test_extract_still_running_past_budget_is_504_not_unreachable(monkeypatch):
     """Connected but never answered within the budget is its own state: 504
-    with a message that says photo-ocr was *still working*, not the 503
+    with a message that says demo-app was *still working*, not the 503
     "unreachable" a refused connection gets."""
 
     def fake_request(method, url, **kwargs):
@@ -170,7 +170,7 @@ def test_extract_still_running_past_budget_is_504_not_unreachable(monkeypatch):
 
 
 def test_extract_connect_timeout_stays_unreachable(monkeypatch):
-    """A connect timeout never reached photo-ocr at all — that is the
+    """A connect timeout never reached demo-app at all — that is the
     unreachable state (503), not "still running"."""
 
     def fake_request(method, url, **kwargs):
@@ -188,7 +188,7 @@ def test_extract_connect_timeout_stays_unreachable(monkeypatch):
 def test_extract_partial_result_is_a_success_carrying_missing_photos(
     monkeypatch, caplog
 ):
-    """photo-ocr#166: a partly read take is a 200 whose ``text`` holds a
+    """demo-app#166: a partly read take is a 200 whose ``text`` holds a
     ``[missing: photo N …]`` line per unread photo and ``missing_photos``
     names them. It is returned whole (never raised) and logged."""
     payload = {
@@ -213,7 +213,7 @@ def test_extract_partial_result_is_a_success_carrying_missing_photos(
 
 
 def test_extract_complete_result_reports_no_missing_photos(monkeypatch):
-    """The field is always a list for the phone, even from a photo-ocr that
+    """The field is always a list for the phone, even from a demo-app that
     predates it."""
 
     def fake_request(method, url, **kwargs):
@@ -227,7 +227,7 @@ def test_extract_complete_result_reports_no_missing_photos(monkeypatch):
 
 
 def test_extract_nothing_readable_is_a_502_from_upstream(monkeypatch):
-    """photo-ocr's own 502 (no photo could be read) passes through with its
+    """demo-app's own 502 (no photo could be read) passes through with its
     detail — the hub-down and too-slow wording stays the upstream's."""
 
     def fake_request(method, url, **kwargs):

@@ -159,14 +159,14 @@ def _png_b64() -> str:
 # `list_dir` and a `run_command` made to fail on purpose — plus the
 # `quit`/`Goodbye!` pair the launcher's Stop leaks into the history (#1016),
 # left in on purpose: the parser must not special-case it.
-# Redacted: the working directory becomes `E:\work\project`, and each
+# Redacted: the working directory becomes `E:\sample\project`, and each
 # `thinking` block is trimmed to 240 chars.
 AGY_CAPTURE = Path(__file__).resolve().parents[2] / "fixtures" / "antigravity_transcript.jsonl"
 
 
 def _live(sid: str = "s1", **extra: Any) -> Dict[str, Any]:
     row = {"session_id": sid, "kind": "pty", "agent": "claude", "alive": True,
-           "project_dir": "E:/automation/proj", "started_at": 1_789_000_000}
+           "project_dir": "E:/sample/proj", "started_at": 1_789_000_000}
     row.update(extra)
     return row
 
@@ -191,7 +191,7 @@ _CONV = {"a": "3a999eec-ac85-4ee6-af21-998993027c9a", "b": "50f600b2-c3a6-47b9-9
 def _registry_entry(root: Path, pid: int, key: str, **over: Any) -> None:
     """One ``~/.claude/sessions/<pid>.json``: Claude Code's own per-process
     record, naming its conversation and its Remote Control bridge."""
-    entry = {"pid": pid, "sessionId": _CONV[key], "cwd": r"E:\work\project",
+    entry = {"pid": pid, "sessionId": _CONV[key], "cwd": r"E:\sample\project",
              "bridgeSessionId": _BRIDGE[key], "kind": "interactive"}
     entry.update(over)
     root.mkdir(parents=True, exist_ok=True)

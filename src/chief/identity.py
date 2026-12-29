@@ -54,7 +54,7 @@ def reconcile_chief_label(sess: Dict[str, Any], shared_name: Any) -> Dict[str, A
     """Self-heal ``label`` for a chief PTY spawned outside ``ensure``.
 
     ``ensure_chief`` is spawn-if-absent, but it is not the only way a chief
-    gets started. Two ways it slips past the label: Roberto opens a plain
+    gets started. Two ways it slips past the label: the owner opens a plain
     Coding-tab session in fleet-config and types ``/chief`` himself, or — the
     case actually observed live, verified against the real session
     (1c8e6dde…) rather than only synthetic tests — the session-host restarts,

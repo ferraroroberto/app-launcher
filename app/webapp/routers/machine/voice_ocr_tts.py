@@ -180,7 +180,7 @@ async def transcribe_single_shot(
 
 
 def _photo_ocr_base(request: Request) -> str:
-    """Return the configured photo-ocr base URL or 503."""
+    """Return the OCR app's configured base URL or 503."""
     cfg: WebappConfig = request.app.state.webapp_config
     base = (cfg.photo_ocr_url or "").strip()
     if not base:
@@ -198,12 +198,12 @@ async def ocr_screenshot(
     """Single-shot screenshot OCR for the compose bar.
 
     The phone captures one or more screenshots and POSTs them here; the
-    webapp proxies the images to the sibling photo-ocr over loopback (its
+    webapp proxies the images to the sibling OCR app over loopback (its
     consumable ``POST /api/extract``) and returns the extracted text for
     review in the compose textarea — the pixel counterpart to
     ``/api/transcribe``. Multiple shots of one document are collated into a
-    single deduplicated text by photo-ocr (its whole point). Model/prompt
-    are left unset so photo-ocr's own configured defaults apply.
+    single deduplicated text by the OCR app (its whole point). Model/prompt
+    are left unset so the OCR app's own configured defaults apply.
     """
     base = _photo_ocr_base(request)
     model = (request.query_params.get("model") or "").strip() or None

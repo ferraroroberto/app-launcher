@@ -20,7 +20,7 @@ The ledger is `perf-review/ledger.jsonl` under the hooks state dir (`~/.claude/h
 | `apps` | per ledger app: `state`, `run_id`, `ts`, `build`, `seeded`, `cold_ready_ms` / `warm_ready_ms` / `warm_bytes_kb` (`{measured, budget, status}` or `null`), `fails`, `trend`, `issues_url` |
 | `rows` | registry row id → ledger app |
 
-A registry row belongs to the ledger app named by the nearest folder above its bat that the ledger knows (`photo-ocr\tray.bat` → `photo-ocr`). Tunnel rows and Coding rows are never measured. `issues_url` is a search for the repo's open `perf-review` issues, built from a template and set only when the latest run is over budget, so a request makes no GitHub call.
+A registry row belongs to the ledger app named by the nearest folder above its bat that the ledger knows (`photo-ocr\tray.bat` → the OCR app). Tunnel rows and Coding rows are never measured. `issues_url` is a search for the repo's open `perf-review` issues, built from a template and set only when the latest run is over budget, so a request makes no GitHub call. <!-- term-app-exempt: the sister app this launcher works with -->
 
 Whether an over-budget app's issue has closed since comes from the Board's cached GitHub view, a memory read. A read from a visible page carries the Board's view header, which asks the Board's single-flight, once-per-TTL refresh to fill that cache (`src/board/view_refresh.py`), so an Apps tab on its own fills it within one TTL and any number of open views cost one refresh.
 

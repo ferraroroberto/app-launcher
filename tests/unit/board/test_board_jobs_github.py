@@ -143,7 +143,7 @@ def test_jobs_attention_unreadable_history_surfaces_not_skipped(
 def test_github_refresh_and_snapshot(monkeypatch):
     fake = _FakeGh()
     monkeypatch.setattr(github_client.subprocess, "run", fake)
-    snap = github_client.refresh("ferraroroberto")
+    snap = github_client.refresh("sample-owner")
     assert snap["error"] is None
     assert snap["fetched_at"]
     assert [i["number"] for i in snap["issues"]] == [164]
@@ -173,13 +173,13 @@ def test_open_issue_search_splits_audit_meta_into_records(monkeypatch):
     """Ledger/metadata issues from ``/codebase-audit`` (label ``audit-meta``)
     are bookkeeping, not dispatchable work — the Board hides them."""
     actionable = {
-        "repository": {"nameWithOwner": "ferraroroberto/voice-transcriber"},
+        "repository": {"nameWithOwner": "sample-owner/voice-transcriber"},
         "number": 95, "title": "Usage analytics", "url": "u95",
         "updatedAt": "2026-07-02T10:00:00Z",
         "labels": [{"name": "enhancement"}],
     }
     ledger = {
-        "repository": {"nameWithOwner": "ferraroroberto/voice-transcriber"},
+        "repository": {"nameWithOwner": "sample-owner/voice-transcriber"},
         "number": 37, "title": "codebase-audit ledger", "url": "u37",
         "updatedAt": "2026-07-01T10:00:00Z",
         "labels": [{"name": "audit-meta"}],
@@ -192,7 +192,7 @@ def test_open_issue_search_splits_audit_meta_into_records(monkeypatch):
 
     monkeypatch.setattr(github_client.subprocess, "run", fake_run)
     issues, records = github_client._split_records(
-        github_client._search_open_issue_rows("ferraroroberto"))
+        github_client._search_open_issue_rows("sample-owner"))
     assert [i["number"] for i in issues] == [95]
     assert [i["number"] for i in records] == [37]
 
@@ -207,7 +207,7 @@ def test_refresh_caches_audit_meta_issues_as_records(monkeypatch):
     monkeypatch.setattr(github_client, "_search_open_issue_rows", lambda owner: rows)
     monkeypatch.setattr(github_client, "search_open_prs", lambda owner: [])
     monkeypatch.setattr(github_client, "search_done_today", lambda owner: [])
-    snap = github_client.refresh("ferraroroberto")
+    snap = github_client.refresh("sample-owner")
     assert [i["number"] for i in snap["issues"]] == [1]
     assert [i["number"] for i in snap["records"]] == [2]
     assert snap["truncated"] is False
@@ -223,7 +223,7 @@ def test_open_issue_search_asks_for_every_issue_and_flags_a_full_page(monkeypatc
         return subprocess.CompletedProcess(argv, 0, stdout="[]", stderr="")
 
     monkeypatch.setattr(github_client.subprocess, "run", fake_run)
-    github_client._search_open_issue_rows("ferraroroberto")
+    github_client._search_open_issue_rows("sample-owner")
     argv = argvs[0]
     assert argv[argv.index("--limit") + 1] == "1000"
 
@@ -231,18 +231,18 @@ def test_open_issue_search_asks_for_every_issue_and_flags_a_full_page(monkeypatc
     monkeypatch.setattr(github_client, "_search_open_issue_rows", lambda owner: full)
     monkeypatch.setattr(github_client, "search_open_prs", lambda owner: [])
     monkeypatch.setattr(github_client, "search_done_today", lambda owner: [])
-    assert github_client.refresh("ferraroroberto")["truncated"] is True
+    assert github_client.refresh("sample-owner")["truncated"] is True
 
 
 def test_search_open_prs_filters_audit_meta_label(monkeypatch):
     actionable = {
-        "repository": {"nameWithOwner": "ferraroroberto/app-launcher"},
+        "repository": {"nameWithOwner": "sample-owner/app-launcher"},
         "number": 158, "title": "keyboard-aware overlay", "url": "u158",
         "updatedAt": "2026-07-02T09:00:00Z", "isDraft": False,
         "labels": [{"name": "bug"}],
     }
     ledger_pr = {
-        "repository": {"nameWithOwner": "ferraroroberto/app-launcher"},
+        "repository": {"nameWithOwner": "sample-owner/app-launcher"},
         "number": 200, "title": "audit ledger housekeeping", "url": "u200",
         "updatedAt": "2026-07-02T09:00:00Z", "isDraft": False,
         "labels": [{"name": "audit-meta"}],
@@ -254,19 +254,19 @@ def test_search_open_prs_filters_audit_meta_label(monkeypatch):
         )
 
     monkeypatch.setattr(github_client.subprocess, "run", fake_run)
-    prs = github_client.search_open_prs("ferraroroberto")
+    prs = github_client.search_open_prs("sample-owner")
     assert [p["number"] for p in prs] == [158]
 
 
 def test_done_today_filters_audit_meta_issue(monkeypatch):
     closed_ledger_issue = {
-        "repository": {"nameWithOwner": "ferraroroberto/app-launcher"},
+        "repository": {"nameWithOwner": "sample-owner/app-launcher"},
         "number": 37, "title": "codebase-audit ledger", "url": "u37",
         "updatedAt": "2026-07-02T14:00:00Z",
         "labels": [{"name": "audit-meta"}],
     }
     closed_real_issue = {
-        "repository": {"nameWithOwner": "ferraroroberto/app-launcher"},
+        "repository": {"nameWithOwner": "sample-owner/app-launcher"},
         "number": 9, "title": "closed by hand", "url": "u9",
         "updatedAt": "2026-07-02T14:30:00Z",
         "labels": [{"name": "bug"}],
@@ -278,7 +278,7 @@ def test_done_today_filters_audit_meta_issue(monkeypatch):
         return subprocess.CompletedProcess(argv, 0, stdout=json.dumps(rows), stderr="")
 
     monkeypatch.setattr(github_client.subprocess, "run", fake_run)
-    done = github_client.search_done_today("ferraroroberto")
+    done = github_client.search_done_today("sample-owner")
     cards = {(d["kind"], d["repo"], d["number"]) for d in done}
     assert cards == {("issue", "app-launcher", 9)}
 
@@ -287,7 +287,7 @@ def test_done_today_is_closed_issues_only(monkeypatch):
     """Done holds closed issues only (#399) — no merged-PR card or pairing;
     a PR that closed an issue is already reflected by the issue's own card."""
     closed_issue = {
-        "repository": {"nameWithOwner": "ferraroroberto/app-launcher"},
+        "repository": {"nameWithOwner": "sample-owner/app-launcher"},
         "number": 305, "title": "status sticks", "url": "u305",
         "updatedAt": "2026-07-02T15:00:01Z",
     }
@@ -297,13 +297,13 @@ def test_done_today_is_closed_issues_only(monkeypatch):
         return subprocess.CompletedProcess(argv, 0, stdout=json.dumps(rows), stderr="")
 
     monkeypatch.setattr(github_client.subprocess, "run", fake_run)
-    done = github_client.search_done_today("ferraroroberto")
+    done = github_client.search_done_today("sample-owner")
     assert [(d["kind"], d["repo"], d["number"]) for d in done] == [("issue", "app-launcher", 305)]
 
 
 def _closed_row(number, updated_at, closed_at=None):
     row = {
-        "repository": {"nameWithOwner": "ferraroroberto/app-launcher"},
+        "repository": {"nameWithOwner": "sample-owner/app-launcher"},
         "number": number, "title": f"closed {number}", "url": f"u{number}",
         "updatedAt": updated_at, "labels": [{"name": "bug"}],
     }
@@ -331,7 +331,7 @@ def test_done_today_asks_for_closed_at_and_sorts_by_it(monkeypatch):
             argv, 0, stdout=json.dumps([] if "prs" in argv[:3] else rows), stderr="")
 
     monkeypatch.setattr(github_client.subprocess, "run", fake_run)
-    done = github_client.search_done_today("ferraroroberto")
+    done = github_client.search_done_today("sample-owner")
     fields = seen["argv"][seen["argv"].index("--json") + 1].split(",")
     assert "closedAt" in fields
     assert [d["number"] for d in done] == [2, 1, 3]
@@ -350,7 +350,7 @@ def test_done_today_falls_back_to_updated_at_without_a_close_time(monkeypatch):
         return subprocess.CompletedProcess(argv, 0, stdout=json.dumps(rows), stderr="")
 
     monkeypatch.setattr(github_client.subprocess, "run", fake_run)
-    done = github_client.search_done_today("ferraroroberto")
+    done = github_client.search_done_today("sample-owner")
     assert [d["number"] for d in done] == [2, 3, 1]
     assert done[0]["closed_at"] is None
 
@@ -369,13 +369,13 @@ def test_synthetic_gh_closed_rows_carry_closed_at():
 def test_github_refresh_failure_keeps_old_data(monkeypatch):
     fake = _FakeGh()
     monkeypatch.setattr(github_client.subprocess, "run", fake)
-    github_client.refresh("ferraroroberto")
+    github_client.refresh("sample-owner")
 
     def _boom(argv, **kwargs):
         raise FileNotFoundError("gh not on PATH")
 
     monkeypatch.setattr(github_client.subprocess, "run", _boom)
-    snap = github_client.refresh("ferraroroberto")
+    snap = github_client.refresh("sample-owner")
     assert "gh" in (snap["error"] or "")
     assert [i["number"] for i in snap["issues"]] == [164]  # previous data survives
 
@@ -391,10 +391,10 @@ def test_github_refresh_unexpected_failure_records_error(monkeypatch):
     reader — not just GhError. Previously the exception escaped refresh()
     and the cache kept ``error: None``, so nothing recorded the failure."""
     monkeypatch.setattr(github_client.subprocess, "run", _FakeGh())
-    github_client.refresh("ferraroroberto")
+    github_client.refresh("sample-owner")
 
     monkeypatch.setattr(github_client.subprocess, "run", _malformed_gh)
-    snap = github_client.refresh("ferraroroberto")
+    snap = github_client.refresh("sample-owner")
     assert "AttributeError" in (snap["error"] or "")
     assert [i["number"] for i in snap["issues"]] == [164]  # previous data survives
     assert github_client.snapshot()["error"] == snap["error"]  # survives to the next read

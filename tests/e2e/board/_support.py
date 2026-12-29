@@ -29,17 +29,17 @@ _FAKE_BOARD = {
         ],
         "claude_turn": [
             {"session_id": "s-work", "kind": "pty", "agent": "claude",
-             "project_dir": "E:/automation/life-os", "name": "life-os",
+             "project_dir": "E:/sample/life-os", "name": "life-os",
              "alive": True, "started_at": "2026-07-02T11:56:00Z",
              "live_title": "weekly recap", "prompt_title": "",
              "project": "life-os", "status": "working", "age_seconds": 240},
         ],
         "your_turn": [
             {"session_id": "s-wait", "kind": "pty", "agent": "claude",
-             "project_dir": "E:/automation/photo-ocr", "name": "photo-ocr",
+             "project_dir": "E:/sample/demo-app", "name": "demo-app",
              "alive": True, "started_at": "2026-07-02T11:30:00Z",
              "live_title": "chunk merge fix", "prompt_title": "",
-             "project": "photo-ocr", "status": "awaiting-input", "age_seconds": 720},
+             "project": "demo-app", "status": "awaiting-input", "age_seconds": 720},
         ],
         "other": [
             {"kind": "pr", "repo": "app-launcher", "number": 158,

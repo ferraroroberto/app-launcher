@@ -19,7 +19,7 @@ from tests.e2e.board._support import _open_board  # noqa: F401  (re-exported to 
 
 _CHIEF_CARD = {
     "session_id": "s-chief", "kind": "pty", "agent": "claude",
-    "label": "chief", "project_dir": "E:/automation/fleet-config",
+    "label": "chief", "project_dir": "E:/sample/fleet-config",
     "name": "chief", "alive": True, "started_at": "2026-07-18T06:00:00Z",
     "live_title": "", "prompt_title": "", "manual_title": "chief",
     "project": "fleet-config", "status": "idle", "age_seconds": 60,
@@ -28,7 +28,7 @@ _CHIEF_CARD = {
 
 _WORKER_CARD = {
     "session_id": "s-work", "kind": "pty", "agent": "claude",
-    "project_dir": "E:/automation/life-os", "name": "life-os",
+    "project_dir": "E:/sample/life-os", "name": "life-os",
     "alive": True, "started_at": "2026-07-18T06:30:00Z",
     "live_title": "weekly recap", "prompt_title": "",
     "project": "life-os", "status": "working", "age_seconds": 240,
@@ -229,7 +229,7 @@ _PNG_1x1 = base64.b64decode(
 )
 
 
-_CHIEF_UPLOAD = "E:/automation/fleet-config/.launcher-tmp/e2e-stub-paste.png"
+_CHIEF_UPLOAD = "E:/sample/fleet-config/.launcher-tmp/e2e-stub-paste.png"
 
 
 def _mock_chief_upload(page: Page) -> list:

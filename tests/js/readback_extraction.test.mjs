@@ -69,7 +69,7 @@ const THINKING = rows(
   ['a', "● Key finding: there's a maintained chatterbox-"],
   ['n', '  tts PyPI package with the exact API I need.'],
   ['n', ''],
-  ['t', '● Read(E:\automation\local-llm-hub\src\whisper_'],
+  ['t', '● Read(E:\sample\local-llm-hub\src\whisper_'],
   ['n', '  translate_proxy.py)'],
   ['n', '  ⎿  Read 386 lines'],
   ['n', ''],

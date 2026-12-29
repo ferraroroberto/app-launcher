@@ -30,7 +30,7 @@ def test_board_codex_card_drawer_shows_agent_native_exchange(
     payload = _board_payload()
     payload["columns"]["claude_turn"].append({
         "session_id": "s-codex", "kind": "pty", "agent": "codex",
-        "project_dir": "E:/automation/app-launcher", "name": "app-launcher",
+        "project_dir": "E:/sample/app-launcher", "name": "app-launcher",
         "alive": True, "started_at": "2026-07-02T11:57:00Z",
         "live_title": "app-launcher | fix/457", "prompt_title": "fix the drawer",
         "project": "app-launcher", "status": "unknown", "age_seconds": None,
@@ -140,10 +140,10 @@ def _detached_board_payload() -> dict:
     payload = _board_payload()
     payload["columns"]["your_turn"] = [{
         "session_id": "s-remote", "kind": "remote", "agent": "claude",
-        "project_dir": "E:/automation/whatsapp-radar", "name": "whatsapp-radar",
+        "project_dir": "E:/sample/other-app", "name": "other-app",
         "alive": True, "started_at": "2026-07-02T11:30:00Z",
         "live_title": "detached console", "prompt_title": "",
-        "project": "whatsapp-radar", "status": "awaiting-input", "age_seconds": 660,
+        "project": "other-app", "status": "awaiting-input", "age_seconds": 660,
     }]
     return payload
 
@@ -326,7 +326,7 @@ _ONE_SIDED_EXCHANGE = {
 
 
 def _status_with_ocr(route) -> None:
-    """photo-ocr configured, so the image button opens its two-row menu
+    """demo-app configured, so the image button opens its two-row menu
     instead of going straight to the file picker (#980)."""
     resp = route.fetch()
     body = resp.json()

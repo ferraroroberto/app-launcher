@@ -25,7 +25,7 @@ def _chief_row(**extra):
 def _chief_state_row(session_id, updated_at, **extra):
     row = {
         "launcher_session_id": session_id, "agent": "claude",
-        "name": "chief", "cwd": "E:/automation/fleet-config",
+        "name": "chief", "cwd": "E:/sample/fleet-config",
         "updated_at": updated_at,
     }
     row.update(extra)

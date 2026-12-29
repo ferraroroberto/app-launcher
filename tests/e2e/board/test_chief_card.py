@@ -343,10 +343,10 @@ def _payload_with_fresh_lane_and_closed_issue() -> dict:
     changed = _board_payload(with_chief=True)
     changed["columns"]["claude_turn"].insert(0, {
         "session_id": "s-fresh", "kind": "pty", "agent": "claude",
-        "project_dir": "E:/automation/whatsapp-radar", "name": "whatsapp-radar",
+        "project_dir": "E:/sample/other-app", "name": "other-app",
         "alive": True, "started_at": "2026-07-18T07:02:00Z",
         "live_title": "fresh lane", "prompt_title": "",
-        "project": "whatsapp-radar", "status": "working", "age_seconds": 5,
+        "project": "other-app", "status": "working", "age_seconds": 5,
     })
     changed["columns"]["done"] = [{
         "kind": "issue", "repo": "fleet-config", "number": 905,

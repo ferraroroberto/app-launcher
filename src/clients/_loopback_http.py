@@ -128,7 +128,7 @@ def request(
     of the transport failures: a *read* timeout — the peer accepted the call and
     never answered in time — raises that status with a "still working" message
     instead of the 503 "unreachable" a refused or timed-out connect gets, for a
-    caller whose upstream legitimately runs long (photo-ocr). ``**kwargs`` (``json``, ``params``, ``files``, ``data``,
+    caller whose upstream legitimately runs long (the OCR app). ``**kwargs`` (``json``, ``params``, ``files``, ``data``,
     ``headers``, ...) flow straight to ``requests.request``.
     """
     try:

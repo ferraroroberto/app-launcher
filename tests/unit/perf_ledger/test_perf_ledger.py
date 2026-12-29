@@ -96,10 +96,10 @@ class TestSummarise:
         assert entry["cold_ready_ms"] is None and entry["trend"] == []
 
     def test_over_budget_names_the_failing_checks_and_links_the_issues(self):
-        rec = _rec("photo-ocr", "20261107T030000Z", overall="over-budget", cold=3100)
-        entry = perf_ledger.summarise([rec])["photo-ocr"]
+        rec = _rec("demo-app", "20261107T030000Z", overall="over-budget", cold=3100)
+        entry = perf_ledger.summarise([rec])["demo-app"]
         assert entry["state"] == "over-budget" and entry["fails"] == ["cold.ready_ms"]
-        assert entry["issues_url"].endswith("/photo-ocr/issues?q=is%3Aissue+is%3Aopen+label%3Aperf-review")
+        assert entry["issues_url"].endswith("/demo-app/issues?q=is%3Aissue+is%3Aopen+label%3Aperf-review")
 
     @pytest.mark.parametrize("overall", ["PASS", "green", None, 3, ""])
     def test_an_unrecognised_verdict_is_unknown_never_pass(self, overall):
@@ -123,15 +123,15 @@ class TestSummarise:
 
 class TestRowMapping:
     def test_the_nearest_ancestor_folder_the_ledger_names_wins(self):
-        apps = ["app-launcher", "photo-ocr"]
-        assert perf_ledger.ledger_app_for("E:\\automation\\photo-ocr\\launch_app.bat", apps) == "photo-ocr"
-        assert perf_ledger.ledger_app_for("E:/automation/Photo-OCR/scripts/run.bat", apps) == "photo-ocr"
+        apps = ["app-launcher", "demo-app"]
+        assert perf_ledger.ledger_app_for("E:\\sample\\demo-app\\launch_app.bat", apps) == "demo-app"
+        assert perf_ledger.ledger_app_for("E:/sample/Demo-App/scripts/run.bat", apps) == "demo-app"
 
     def test_the_bat_file_name_is_never_a_folder(self):
-        assert perf_ledger.ledger_app_for("E:\\x\\y\\photo-ocr", ["photo-ocr"]) is None
+        assert perf_ledger.ledger_app_for("E:\\x\\y\\demo-app", ["demo-app"]) is None
 
     def test_no_match_is_none(self):
-        assert perf_ledger.ledger_app_for("E:\\automation\\other\\run.bat", ["photo-ocr"]) is None
+        assert perf_ledger.ledger_app_for("E:\\sample\\other\\run.bat", ["demo-app"]) is None
 
 
 class TestBuildReport:

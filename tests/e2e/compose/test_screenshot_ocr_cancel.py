@@ -1,8 +1,8 @@
 """Composer OCR extraction (#1420): a long run stays cancellable, and a partly
 read take says so.
 
-photo-ocr can legitimately hold ``/api/ocr`` for up to ~15 minutes on a slow
-hub (photo-ocr#166), so the **Extract text** button — which used to go
+demo-app can legitimately hold ``/api/ocr`` for up to ~15 minutes on a slow
+hub (demo-app#166), so the **Extract text** button — which used to go
 ``disabled`` for the whole wait — now follows #1413's busy/cancel contract: it
 is ``aria-busy`` (never ``disabled``: iOS fires no tap on a disabled button),
 reads "Cancel extraction", and a second tap aborts the request, keeps the
@@ -10,7 +10,7 @@ staged screenshots and leaves the button ready for another try.
 
 ``/api/ocr`` is route-mocked and held until the test answers it, so the busy
 state is on screen for as long as an assertion needs. Nothing reaches a live
-photo-ocr or LLM hub.
+demo-app or LLM hub.
 """
 
 from __future__ import annotations

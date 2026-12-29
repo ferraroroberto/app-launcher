@@ -53,7 +53,7 @@ _MEDIA_MOCK = """
 # timeslice while recording (every 100 ms here, not the production 1 s, to
 # keep the test short), numbered so the server side can check none is lost,
 # plus the final flush on stop. Each chunk upload is held 400 ms in the page
-# before it leaves: Roberto's own takes on 2026-09-25 logged 3-5 s per 1 s
+# before it leaves: the owner's own takes on 2026-09-25 logged 3-5 s per 1 s
 # chunk in slow-requests.log, so the drain always ran behind the recording.
 _STREAMING_MEDIA_MOCK = """
 (() => {

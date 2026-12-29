@@ -54,7 +54,7 @@ def _mock_sessions_list(page: Page, *, kind: str = "pty", agent: str = "claude")
                 "session_id": _SID,
                 "kind": kind,
                 "agent": agent,
-                "project_dir": "E:/automation/transcriptproj",
+                "project_dir": "E:/sample/transcriptproj",
                 "name": "transcriptproj",
                 "alive": True,
                 "started_at": "2026-09-14T10:00:00Z",
@@ -92,7 +92,7 @@ _NEWEST = {
         {"kind": "system", "timestamp": "2026-09-14T10:01:04Z", "label": "system-reminder",
          "text": "<system-reminder>ctx</system-reminder>", "truncated": False, "sidechain": False},
         {"kind": "assistant", "timestamp": "2026-09-14T10:01:05Z",
-         "text": "Fixed it. The **shared budget** now applies. See https://tower.example.ts.net:8953/?token=abc.",
+         "text": "Fixed it. The **shared budget** now applies. See https://host.example.ts.net:8953/?token=abc.",
          "truncated": False, "sidechain": False},
     ],
 }
@@ -350,7 +350,7 @@ def _assert_turns_thumbnail_and_link(authed_page: Page, image_calls: list) -> tu
     expect(turns_agent.first.locator("strong")).to_have_text("shared budget")
     # A bare URL in the reply is a real link (trailing period not swallowed).
     link = turns_agent.first.locator("a")
-    expect(link).to_have_attribute("href", "https://tower.example.ts.net:8953/?token=abc")
+    expect(link).to_have_attribute("href", "https://host.example.ts.net:8953/?token=abc")
     expect(link).to_have_attribute("target", "_blank")
     # On the PC itself (this harness reaches the webapp over loopback) a tap
     # hands the link to the webapp, which opens it in the PC's Chrome instead
@@ -361,7 +361,7 @@ def _assert_turns_thumbnail_and_link(authed_page: Page, image_calls: list) -> tu
         lambda r: r.method == "POST" and r.url.endswith("/api/open-url")
     ) as opened:
         link.click()
-    assert opened.value.post_data_json == {"url": "https://tower.example.ts.net:8953/?token=abc"}
+    assert opened.value.post_data_json == {"url": "https://host.example.ts.net:8953/?token=abc"}
     authed_page.wait_for_timeout(300)
     assert len(authed_page.context.pages) == pages_before, "the link also opened a tab"
     return turns_user, turns_agent

@@ -32,7 +32,7 @@ _RANKER_CASES = [
         None, "", "new", id="newest-of-two-unknown",
     ),
     pytest.param(
-        {"x": _chief(hours=1, cwd="E:/automation/app-launcher")},
+        {"x": _chief(hours=1, cwd="E:/sample/app-launcher")},
         None, "", "", id="wrong-project-excluded",
     ),
     pytest.param(
@@ -47,7 +47,7 @@ _RANKER_CASES = [
         {"x": _chief(hours=30)}, None, "", "", id="row-past-24h-excluded",
     ),
     pytest.param(
-        {"x": _chief(hours=1, cwd="E:/automation/app-launcher-wt-42",
+        {"x": _chief(hours=1, cwd="E:/sample/app-launcher-wt-42",
                      project="fleet-config")},
         None, "", "x", id="project-field-beats-cwd-basename",
     ),
@@ -84,7 +84,7 @@ _RANKER_CASES = [
     ),
     pytest.param(
         {"x": _chief(minutes=1, transcript="typed", name="app-launcher-11",
-                     cwd="E:/automation/app-launcher")},
+                     cwd="E:/sample/app-launcher")},
         None, "x", "", id="preferred-outside-fleet-config-ignored",
     ),
     pytest.param(
@@ -449,7 +449,7 @@ class TestNoteChiefConversation:
         live = chief_router._reconcile_chief_labels(
             [_chief_row(
                 label="", name="fleet-config", live_title="✳ chief",
-                project_dir="E:/automation/fleet-config",
+                project_dir="E:/sample/fleet-config",
             )],
             rows,
         )

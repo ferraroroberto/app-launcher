@@ -129,13 +129,13 @@ def _tool_result_line(ts: datetime, result: dict) -> str:
 
 
 _CANNED_ISSUE = {
-    "repository": {"nameWithOwner": "ferraroroberto/app-launcher"},
+    "repository": {"nameWithOwner": "sample-owner/app-launcher"},
     "number": 164, "title": "Board tab", "url": "https://github.com/x/164",
     "updatedAt": "2026-07-01T10:00:00Z",
     "labels": [{"name": "enhancement"}],
 }
 _CANNED_PR = {
-    "repository": {"nameWithOwner": "ferraroroberto/photo-ocr"},
+    "repository": {"nameWithOwner": "sample-owner/demo-app"},
     "number": 67, "title": "fix chunk merge", "url": "https://github.com/x/67",
     "updatedAt": "2026-07-02T08:00:00Z", "isDraft": False,
 }

@@ -88,7 +88,7 @@ def test_answer_button_shows_only_with_questions(
     authed_page: Page, base_url: str, tmp_path
 ) -> None:
     """#1295: the Chief's-plan card offers "Answer N questions" only when
-    something waits on Roberto; with nothing waiting there is no button."""
+    something waits on the owner; with nothing waiting there is no button."""
     _mock_board(authed_page, _board_payload(with_chief=True))
     current = {"plan": _plan_with(tmp_path, [])}
     _route_plan_from(authed_page, current)
@@ -146,7 +146,7 @@ def _mock_repo_filter_board(page: Page, tmp_path) -> list:
             status=200, content_type="application/json",
             body=_json.dumps({"scan_root": "", "apps": [
                 {"id": "cc-" + name, "kind": "claude-code", "name": name,
-                 "project_dir": "E:/automation/" + name}
+                 "project_dir": "E:/sample/" + name}
                 for name in ("app-launcher", "fleet-config", "life-os")
             ]}),
         ),

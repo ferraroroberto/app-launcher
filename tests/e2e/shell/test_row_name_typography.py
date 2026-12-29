@@ -33,10 +33,10 @@ from tests.e2e.fixtures.waits import stable_read
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
 
-_PROJECT = "gitlab-to-github-migrator-for-the-closed-company-accounting-archive"
+_PROJECT = "other-app-for-the-other-app-archive"
 _BRANCH = "feat/1126-a-rather-long-branch-name-for-the-tag"
 _APP = "Closed company account reconciliation dashboard with a long title"
-_SKILL = "closed-company-accounting-archive-weekly-reconciliation"
+_SKILL = "other-app-archive-weekly-reconciliation"
 
 # Line boxes of the first non-empty text node under `sel`, plus the title the
 # name carries. Null while the element isn't laid out yet (`stable_read`).

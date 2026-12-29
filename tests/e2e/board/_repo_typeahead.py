@@ -34,9 +34,9 @@ def _narrow_commit_and_clear(page: Page) -> None:
     field.click()
     expect(_options(page)).to_have_count(5)  # "All projects" + 4
     surface(page, "board.repo-list")
-    page.keyboard.type("PHO")
+    page.keyboard.type("DEM")
     # Case-insensitive substring; "All projects" stays first.
-    expect(_options(page)).to_have_text(["All projects", "photo-ocr"])
+    expect(_options(page)).to_have_text(["All projects", "demo-app"])
     expect(clear).to_be_visible()
     # Typing alone commits nothing.
     expect(page.locator(_HIDDEN)).to_have_value("")
@@ -44,8 +44,8 @@ def _narrow_commit_and_clear(page: Page) -> None:
 
     page.keyboard.press("Enter")
     expect(page.locator(_LIST)).to_be_hidden()
-    expect(page.locator(_HIDDEN)).to_have_value("photo-ocr")
-    expect(field).to_have_value("photo-ocr")
+    expect(page.locator(_HIDDEN)).to_have_value("demo-app")
+    expect(field).to_have_value("demo-app")
     expect(page.locator("#boardColBacklog .board-count")).to_have_text("0")
     expect(page.locator("#boardColYours .board-count")).to_have_text("1")
     expect(clear).to_be_visible()
