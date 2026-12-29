@@ -11,6 +11,8 @@
 import { AuthRequiredError } from '../api.js';
 import { renderBoard } from './board.js';
 import { PlanGateState } from './plan-gate-state.js';
+import { el } from '../widgets/dom-utils.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 // After a send, how often the screen is read for the answered thing leaving
 // it, and for how long before the send counts as unconfirmed.
@@ -104,4 +106,18 @@ export function gateStore() {
     return g;
   }
   return { gates: gates, gate: gate };
+}
+
+// A card verb that answers nothing (open, retry): an unpainted icon button in
+// the card's head, named by `name` (design.md action-row).
+// `opts`: { glyph, name, cls, track, onClick }.
+export function gateIconButton(opts) {
+  const b = el('button', 'icon-button board-gate-verb ' + opts.cls);
+  b.type = 'button';
+  b.dataset.track = opts.track;
+  b.innerHTML = icon(opts.glyph);
+  b.title = opts.name;
+  b.setAttribute('aria-label', opts.name);
+  b.addEventListener('click', function () { opts.onClick(b); });
+  return b;
 }

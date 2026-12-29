@@ -1,5 +1,5 @@
 /* A lane's waiting plan under its Board row (board/plan-gate.js): "Plan
-   ready" with model and age, the first steps, Read in full, then Approve,
+   ready" with model and age, the first steps, a button that opens the whole plan, then Approve,
    Refine… and Stop, and one status line saying where the answer stands. */
 
 /* Its own line under the row, never wider than the lane: min-width 0 lets the
@@ -26,7 +26,7 @@
   gap: 2px 6px;
   min-width: 0;
 }
-.board-plan-gate-head .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); color: var(--attention-text); }
+.board-plan-gate-head > .icon { flex: none; width: var(--icon-inline); height: var(--icon-inline); color: var(--attention-text); }
 .board-plan-gate-title { flex: none; font-size: var(--font-body); }
 .board-plan-gate-meta {
   white-space: nowrap;
@@ -42,17 +42,11 @@
 }
 .board-plan-gate-steps li { overflow-wrap: anywhere; }
 
-/* In a lane too narrow for both, Read in full drops to its own line rather
-   than either label wrapping inside itself. */
-.board-plan-gate-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-sm);
-}
 .board-plan-gate-more { color: var(--muted); font-size: var(--font-body-sm); white-space: nowrap; }
-.board-plan-gate-read { margin-left: auto; white-space: nowrap; }
+/* The head's icon verbs sit at its end; their 44px targets reach into the
+   card's padding instead of growing the head. */
+.board-gate-verb { flex: none; margin-block: -10px; }
+.board-gate-verb:first-of-type { margin-left: auto; }
 
 /* Approve takes the room; Refine… and Stop keep their own width, and in a
    lane too narrow for all three they wrap under it. */
@@ -121,12 +115,7 @@
 }
 .board-permission-gate-allow { flex: 1 1 auto; }
 .board-permission-gate-deny { flex: none; }
-/* When it does not fit beside the other two it takes its own line whole. */
-.board-permission-gate-open { flex: 1 0 auto; }
 @container (max-width: 280px) {
   .board-permission-gate-allow { flex-basis: 100%; }
-  /* Each starts at its label's width, not at an equal half: "Open session"
-     is wider than half a lane, so it takes more room or its own line. */
-  .board-permission-gate-deny,
-  .board-permission-gate-open { flex: 1 1 auto; }
+  .board-permission-gate-deny { flex: 1 1 auto; }
 }

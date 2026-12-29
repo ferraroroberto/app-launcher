@@ -95,7 +95,7 @@ export function readPermissionState(card, body) {
     };
   }
   if (!body.recognised || !body.allow || !body.deny) {
-    return { state: PlanGateState.BLOCKED, reason: 'Needs you: the launcher can’t read this prompt, so open the session to answer it.' };
+    return { state: PlanGateState.BLOCKED, reason: 'Needs you: the launcher can’t read this prompt, so tap the row to open the session and answer it.' };
   }
   return { state: PlanGateState.READY, reason: '' };
 }

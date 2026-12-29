@@ -79,7 +79,7 @@ import { ownerNeedsCount, renderOwnerChecks } from './owner/owner-checks.js';
 import { placePlanGate, planGateEl, prunePlanGates } from './plan-gate.js';
 import { permissionGateEl, prunePermissionGates } from './permission-gate.js';
 import { doneEarlierLoaded, renderDoneEarlier } from './done-earlier.js';
-import { doneActions, proofGapChips } from './proof-chip.js';
+import { attachDoneMenu, endDoneMenuRender, hasDoneActions, proofGapChips } from './proof-chip.js';
 import { appendSummary, laneTitle, modelChip, prButton, stateChip } from './session-summary.js';
 import { withVerdict } from './proof-verdict.js';
 import { renderCiCard } from './ci-card.js';
@@ -87,7 +87,7 @@ import { renderPartCard } from './parts/part-card.js';
 import { isDismissible, isFailing } from './attention-state.js';
 import { ClaimState, claimState } from './claim-state.js';
 import { pollIdeas, renderIdeas, wireIdeas } from './ideas-card.js';
-import { openPlaybookStart, playbookCount, pollPlaybooks, wirePlaybooks } from './playbooks/playbooks.js';
+import { canSaveAsPlaybook, openPlaybookStart, playbookCount, pollPlaybooks, wirePlaybooks } from './playbooks/playbooks.js';
 import { pollJournal, wireJournal } from './chief-journal.js';
 import { renderDigest, wireDigest } from './morning-digest.js';
 import { countShown } from './parts/shown-events.js';
@@ -160,7 +160,7 @@ export function sessionLabel(card) {
 // ellipsizes away. No leading glyph and no left-edge status border: the lane
 // says what kind of row it is, the chip what is wrong. With nothing to open
 // (`onMain` null) the row is inert rather than a dead button.
-function laneRow(cls, titleText, metaText, tail, chips, label, onMain, trailing) {
+function laneRow(cls, titleText, metaText, tail, chips, label, onMain, kebabLabel) {
   return actionRow({
     className: 'board-item ' + cls,
     title: titleText,
@@ -170,7 +170,8 @@ function laneRow(cls, titleText, metaText, tail, chips, label, onMain, trailing)
     label: label,
     onMain: onMain,
     inert: !onMain,
-    trailing: trailing || null,
+    kebabLabel: kebabLabel || null,
+    kebabClass: 'board-done-kebab',
   });
 }
 
@@ -532,19 +533,24 @@ function renderJobCard(card) {
 export function renderDoneCard(card, stampRef) {
   // Done holds closed issues only: the PR that closed one rides the issue's row with its
   // Proof (board/proof-chip.js) and the proof judge's verdict (board/proof-verdict.js).
-  return withVerdict(laneRow('board-item-done', card.title || '',
+  const row = laneRow('board-item-done', card.title || '',
     [[card.repo, '#' + card.number].join(' '), card.state].filter(Boolean).join(' · '),
     fmtCardStamp(card.closed_at || card.updated_at, stampRef),
     proofGapChips(card),
-    'Open issue #' + card.number + ' on GitHub', openUrl(card.url), doneActions(card)).li, card);
+    'Open issue #' + card.number + ' on GitHub', openUrl(card.url),
+    hasDoneActions(card) ? 'Issue #' + card.number + ' actions' : null);
+  if (row.kebab) attachDoneMenu(card, row.kebab);
+  return withVerdict(row.li, card);
 }
 
 // A card's row, stamped with what its handlers read so placeRows() can keep an
 // unchanged one. `age_seconds` ticks on every poll and no handler reads it: it
-// reaches a row only as drawn text. The issue menu also reads two facts from
-// outside the card.
+// reaches a row only as drawn text. The issue and Done menus also read facts
+// from outside the card.
 function renderCard(colKey, card, openItem) {
-  const outside = colKey === 'backlog' ? [repoInProjects(card.repo), !!playbookCount()] : null;
+  let outside = null;
+  if (colKey === 'backlog') outside = [repoInProjects(card.repo), !!playbookCount()];
+  if (colKey === 'done') outside = canSaveAsPlaybook(card);
   return rowFrom(buildCard(colKey, card, openItem),
     [Object.assign({}, card, { age_seconds: undefined }), outside]);
 }
@@ -822,6 +828,7 @@ export function renderBoard() {
   endDrawerRender(openItem);
   renderBacklogFoot(body, ghLoaded);
   renderDoneEarlier(ghLoaded);
+  endDoneMenuRender();
   renderChiefPlan(body, liveRead);
   renderIdeas(body, liveRead);
   renderStatusLine(body);

@@ -10,7 +10,7 @@
  * go through its "Tell Claude what to change" field, Stop with a fixed note.
  *
  * The read is terminal-grade (passkey-gated), so it runs on its own only when
- * a token is at hand; otherwise the card offers Show plan, which unlocks.
+ * a token is at hand; otherwise the card's open button unlocks first.
  * A sent answer is confirmed, not assumed: the card says the lane took it
  * only once the picker has left the screen, and a send that the screen does
  * not confirm in time stays on the card as unconfirmed, with Retry.
@@ -25,7 +25,7 @@ import { agoFromSeconds, plural } from '../shared/format.js';
 import { terminalJsonApi, terminalTokenAtHand } from '../shell/webauthn.js';
 import { renderBoard } from './board.js';
 import { PlanGateState, answerOptions, readState } from './plan-gate-state.js';
-import { gateStore, readGate, sendGate } from './gate-steps.js';
+import { gateIconButton, gateStore, readGate, sendGate } from './gate-steps.js';
 import { planSteps } from './plan-steps.js';
 import { openPlanRefineSheet } from './plan-refine-sheet.js';
 
@@ -56,7 +56,7 @@ const titles = new Map();
 function current(card, g) {
   if (g.phase) return { state: g.phase, reason: g.reason };
   if (card.kind !== 'remote' && !g.body && !terminalTokenAtHand()) {
-    return { state: PlanGateState.LOCKED, reason: 'Unlock with your passkey to read the plan from the terminal.' };
+    return { state: PlanGateState.LOCKED, reason: 'Locked: open it above with your passkey to read the plan.' };
   }
   return readState(card, g.body);
 }
@@ -141,26 +141,51 @@ function stepsEls(body) {
     steps.slice(0, STEPS_SHOWN).forEach(function (s) { list.appendChild(el('li', '', s)); });
     nodes.push(list);
   }
-  const foot = el('div', 'board-plan-gate-foot');
   if (steps.length > STEPS_SHOWN) {
-    foot.appendChild(el('span', 'board-plan-gate-more', '+ ' + plural(steps.length - STEPS_SHOWN, 'more step', 'more steps')));
+    nodes.push(el('span', 'board-plan-gate-more', '+ ' + plural(steps.length - STEPS_SHOWN, 'more step', 'more steps')));
   }
-  const read = gateButton('button-ghost board-plan-gate-read', 'Read in full', {
-    track: 'board.plan-gate-read', enabled: true,
-    onClick: function () {
-      readInFull(plan, body.plan_source, read);
-    },
-  });
-  foot.appendChild(read);
-  nodes.push(foot);
   return nodes;
+}
+
+// The head's verbs: open the whole plan (unlocking it first while there is no
+// token at hand), and Retry after a send that was refused or not confirmed.
+function headVerbs(card, g, now) {
+  const verbs = [];
+  const body = g.body;
+  if (body && body.plan) {
+    verbs.push(gateIconButton({
+      glyph: 'external-link', name: 'Open the whole plan', cls: 'board-plan-gate-read', track: 'board.plan-gate-read',
+      onClick: function (btn) {
+        readInFull(body.plan, body.plan_source, btn);
+      },
+    }));
+  } else if (now.state === PlanGateState.LOCKED) {
+    verbs.push(gateIconButton({
+      glyph: 'external-link', name: 'Open the plan, unlocking with your passkey',
+      cls: 'board-plan-gate-unlock', track: 'board.plan-gate-unlock',
+      onClick: function () {
+        refresh(card, true);
+      },
+    }));
+  }
+  if (now.state === PlanGateState.UNCONFIRMED || now.state === PlanGateState.FAILED) {
+    verbs.push(gateIconButton({
+      glyph: 'refresh-cw', name: 'Retry', cls: 'board-plan-gate-retry', track: 'board.plan-gate-retry',
+      onClick: function () {
+        retry(card);
+      },
+    }));
+  }
+  return verbs;
 }
 
 function build(card, g, now) {
   const root = el('div', 'board-plan-gate');
   root.dataset.surface = 'board.plan-gate';
   root.dataset.delivery = now.state;
-  root.appendChild(headEl(card));
+  const head = headEl(card);
+  headVerbs(card, g, now).forEach(function (b) { head.appendChild(b); });
+  root.appendChild(head);
   stepsEls(g.body).forEach(function (n) { root.appendChild(n); });
   const ready = now.state === PlanGateState.READY;
   const opts = answerOptions(g.body);
@@ -191,22 +216,6 @@ function build(card, g, now) {
   const status = el('p', 'board-plan-gate-status', statusText(now, opts));
   status.setAttribute('role', 'status');
   root.appendChild(status);
-  if (now.state === PlanGateState.LOCKED) {
-    root.appendChild(gateButton('button-tint board-plan-gate-unlock', 'Show plan', {
-      track: 'board.plan-gate-unlock', enabled: true,
-      onClick: function () {
-        refresh(card, true);
-      },
-    }));
-  }
-  if (now.state === PlanGateState.UNCONFIRMED || now.state === PlanGateState.FAILED) {
-    root.appendChild(gateButton('button-tint board-plan-gate-retry', 'Retry', {
-      track: 'board.plan-gate-retry', enabled: true,
-      onClick: function () {
-        retry(card);
-      },
-    }));
-  }
   return root;
 }
 

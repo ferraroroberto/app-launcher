@@ -1,7 +1,8 @@
-/* A Done row's actions: PR opens GitHub (the row's own tap opens the issue); Proof opens the merged UI
- * PR's stored walkthrough, or a "no proof" chip says the PR declared a UI diff
- * shipped without one. The server decides which (card.proof: 'available' |
- * 'missing', card.proof_pr, card.pr_url); a row with neither shows no Proof.
+/* A Done row's menu: Open pull request goes to GitHub (the row's own tap opens
+ * the issue); Open proof report opens the merged UI PR's stored walkthrough,
+ * while a "no proof" chip says the PR declared a UI diff shipped without one.
+ * The server decides which (card.proof: 'available' | 'missing', card.proof_pr,
+ * card.pr_url); a row with neither offers no report.
  * The report is fetched on tap, behind the passkey gate, and shown in the
  * sandboxed HTML viewer (no script, no network): it holds real-app screenshots
  * and never touches GitHub.
@@ -10,6 +11,8 @@
 import { api, apiFailToast, authHeaders } from '../api.js';
 import { ensureTerminalToken } from '../shell/webauthn.js';
 import { openTextPreview } from '../widgets/lightbox.js';
+import { ACTION_ROW_MENU } from '../widgets/action-rows.js';
+import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { chip } from '../widgets/glance.js';
 import { canSaveAsPlaybook, saveAsPlaybook } from './playbooks/playbooks.js';
 
@@ -42,43 +45,38 @@ export async function openProof(card, btn) {
   }
 }
 
-function actionButton(label, aria, extraClass, onClick, opts) {
-  const btn = document.createElement('button');
-  btn.dataset.track = opts.track;
-  btn.type = 'button';
-  btn.className = 'button-surface board-done-action ' + extraClass;
-  btn.setAttribute('aria-label', aria);
-  btn.textContent = label;
-  btn.addEventListener('click', function () { onClick(btn); });
-  return btn;
+// One menu for every Done row, today's and the earlier days'.
+const doneMenu = createRowMenu({ className: 'project-menu', placement: ACTION_ROW_MENU });
+
+// Whether the row has anything to put behind a kebab.
+export function hasDoneActions(card) {
+  return !!card.pr_url || card.proof === 'available' || canSaveAsPlaybook(card);
 }
 
-function openGithub(url) {
-  return function () { window.open(url, '_blank', 'noopener'); };
+export function attachDoneMenu(card, kebab) {
+  doneMenu.attach(card.repo + '#' + card.number, kebab, [
+    {
+      dataset: { item: 'board-done-pr', track: 'board.done-pr' }, glyph: 'git-pull-request',
+      label: 'Open pull request', ariaLabel: 'Open PR #' + card.pr + ' on GitHub',
+      hidden: !card.pr_url,
+      onTap: function () { window.open(card.pr_url, '_blank', 'noopener'); },
+    },
+    {
+      dataset: { item: 'board-done-proof', track: 'board.done-proof' }, glyph: 'file-text',
+      label: 'Open proof report',
+      ariaLabel: 'Open the proof report for ' + card.repo + ' PR #' + card.proof_pr,
+      hidden: card.proof !== 'available',
+      onTap: function () { openProof(card, kebab); },
+    },
+    {
+      dataset: { item: 'board-done-playbook', track: 'board.done-playbook' }, glyph: 'save',
+      label: 'Save as playbook…',
+      ariaLabel: 'Save the brief of ' + card.repo + ' #' + card.number + ' as a playbook',
+      hidden: !canSaveAsPlaybook(card),
+      onTap: function () { saveAsPlaybook(card, kebab); },
+    },
+  ]).dataset.surface = 'board.done-menu';
 }
 
-// The row's trailing actions, each a surface button: PR (once a
-// merged PR is known to have closed it) and Proof (once a report is stored).
-// The issue is the row's own tap. Null when the row has nothing to offer.
-export function doneActions(card) {
-  const buttons = [];
-  if (card.pr_url) {
-    buttons.push(actionButton('Pull request', 'Open PR #' + card.pr + ' on GitHub',
-      'board-done-pr', openGithub(card.pr_url), { track: 'board.done-pr' }));
-  }
-  if (card.proof === 'available') {
-    buttons.push(actionButton('Proof', 'Open the proof report for ' + card.repo + ' PR #' + card.proof_pr,
-      'board-proof-chip', function (btn) { openProof(card, btn); },
-      { track: 'board.done-proof' }));
-  }
-  if (canSaveAsPlaybook(card)) {
-    buttons.push(actionButton('Playbook', 'Save the brief of ' + card.repo + ' #' + card.number + ' as a playbook',
-      'board-playbook-chip', function (btn) { saveAsPlaybook(card, btn); },
-      { track: 'board.done-playbook' }));
-  }
-  if (!buttons.length) return null;
-  const group = document.createElement('div');
-  group.className = 'board-done-actions';
-  group.append.apply(group, buttons);
-  return group;
-}
+// Called once every Done row of a render is built (row-menu endRender).
+export function endDoneMenuRender() { doneMenu.endRender(); }
