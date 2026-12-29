@@ -593,8 +593,8 @@ def _leg_terminal_bar_fits_at_once_on_default_phone(
         )
 
 
-# The two-device leg waits out several real 5 s polls to show that nothing else is
-# sent, so this sweep needs more than the suite's 120 s on a loaded box.
+# The two-device leg waits out several polls to show that nothing else is sent, so
+# this sweep needs more than the suite's 120 s on a loaded box.
 @pytest.mark.timeout(240)
 def test_overlay_keeps_composer_reachable_on_a_phone(
     authed_page: Page, base_url: str, launched_pty_session: str, browser_name: str,

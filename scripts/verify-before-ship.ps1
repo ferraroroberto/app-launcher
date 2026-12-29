@@ -384,7 +384,9 @@ try {
             # nodeid logged at test start. Locally keep the compact dotted output.
             $verbosity = if ($env:CI -eq "true") { "-v" } else { "-q" }
             if ($env:CI -eq "true") { $env:PYTHONUNBUFFERED = "1" }
-            $e2eBase = @($route.Targets) + @($verbosity)
+            # --merge-path leaves the WebKit tests the Mac nightly runs to it
+            # (tests/e2e/conftest.py); the ones only Windows can run stay here.
+            $e2eBase = @($route.Targets) + @($verbosity, "--merge-path")
             $browserArgs = @()
             foreach ($b in @($route.Browsers)) {
                 $browserArgs += @("--browser", $b)
@@ -392,7 +394,7 @@ try {
             $e2eArgs = $e2eBase + @($workerPlan.Args) + $browserArgs
             # Taken before the run: a shot written after it was recaptured by it.
             $shotSince = [DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds() / 1000.0
-            $projLabel = if ($e2eBrowsers) { $e2eBrowsers } else { "Chromium + WebKit/iPhone" }
+            $projLabel = if ($e2eBrowsers) { $e2eBrowsers } else { "Chromium + Windows-only WebKit/iPhone" }
             $workerLabel = if ($workerPlan.Workers -gt 1) { "$($workerPlan.Workers) workers" } else { "serial" }
             Phase "pytest e2e ($e2eTargetLabel, $projLabel, $workerLabel, auto-booted)..."
             $e2eExit = $null
