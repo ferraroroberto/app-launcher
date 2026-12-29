@@ -191,6 +191,7 @@ def _call(method: str, path: str, *, query: Optional[Dict[str, str]] = None,
         return {"state": RelayState.UNKNOWN, "message": f"HTTP {exc.code}: {str(detail or exc.reason)[:300]}"}
     except (urllib.error.URLError, OSError) as exc:
         return {"state": RelayState.UNKNOWN,
+                # security-exempt: a local command describing its own failed loopback call, not a server's answer
                 "message": f"the launcher could not be reached ({exc}); whether anything "
                            "happened is unknown"}
     try:
