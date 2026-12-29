@@ -442,8 +442,8 @@ def test_dispatch_repo_dropdown_is_tap_to_select_and_filters_board_columns(
                  "name": "app-launcher", "project_dir": "E:/sample/app-launcher"},
                 {"id": "cc-voice", "kind": "claude-code",
                  "name": "voice-transcriber", "project_dir": "E:/sample/voice-transcriber"},
-                {"id": "cc-skill-repo", "kind": "claude-code",
-                 "name": "skill-repo", "project_dir": "E:/sample/skill-repo"},
+                {"id": "cc-demo-kb", "kind": "claude-code",
+                 "name": "demo-kb", "project_dir": "E:/sample/demo-kb"},
                 {"id": "cc-photo", "kind": "claude-code",
                  "name": "demo-app", "project_dir": "E:/sample/demo-app"},
             ]}),
@@ -479,7 +479,7 @@ def test_dispatch_repo_dropdown_is_tap_to_select_and_filters_board_columns(
     expect(authed_page.locator("#boardDispatchRepo")).to_have_value("app-launcher")
 
     # Filtered to app-launcher: backlog issue (repo=app-launcher) stays;
-    # Claude's turn (skill-repo session) and Done (voice-transcriber issue) empty
+    # Claude's turn (demo-kb session) and Done (voice-transcriber issue) empty
     # out; Your turn drops the demo-app session (no match); Other keeps only
     # the app-launcher PR, dropping the job card (no project at all).
     expect(authed_page.locator("#boardColBacklog .board-count")).to_have_text("1")

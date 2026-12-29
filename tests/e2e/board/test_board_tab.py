@@ -428,7 +428,7 @@ def test_board_poll_heals_an_unfetched_github_that_renders_unknown_not_zero(
     _fake_clock.install(authed_page)
     _open_board(authed_page, base_url)
     expect(authed_page.locator("#boardColBacklog .board-count")).to_have_text("1")
-    live = authed_page.locator("#boardColClaude .board-item-session").filter(has_text="skill-repo")
+    live = authed_page.locator("#boardColClaude .board-item-session").filter(has_text="demo-kb")
     expect(live.locator(".avatar")).to_have_attribute("data-badge", "alive")
     external = authed_page.locator("#boardColClaude .board-item-session").filter(has_text="reporting")
     expect(external.locator(".avatar")).to_have_attribute("data-badge", "none")

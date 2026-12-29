@@ -302,7 +302,7 @@ def test_answer_sheet_renders_questions_and_done_sends_one_message(
         "data": (
             "Answers from the Board (2 of 3):\n"
             "1. [fleet-config#959] Approve the four plans? → Yes, all four (recommended) {id: q-plans}\n"
-            "2. [skill-repo] Which days work? → Mon, Wed; Other: not Friday {id: q-days}\n"
+            "2. [demo-kb] Which days work? → Mon, Wed; Other: not Friday {id: q-days}\n"
             "Skipped: 3\n"
             "Also: ship it tonight\n\n" + _CHIEF_UPLOAD
         ),
@@ -511,7 +511,7 @@ def test_answer_sheet_other_fields_dictate_into_the_draft(
         "data": (
             "Answers from the Board (2 of 3):\n"
             "1. [fleet-config#959] Approve the four plans? → Only the first {id: q-plans}\n"
-            "2. [skill-repo] Which days work? → Mon; Other: dictated reply, edited {id: q-days}\n"
+            "2. [demo-kb] Which days work? → Mon; Other: dictated reply, edited {id: q-days}\n"
             "Skipped: 3"
         ),
         "submit": True,
