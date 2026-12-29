@@ -10,7 +10,7 @@ safeguard here is code the connector runs before anything is sent:
   worktrees or kills a session (``destructive``) is refused, nothing sent;
 - :class:`RateLimit`: at most :data:`WRITES_PER_MINUTE` writes a minute per
   vendor;
-- :class:`ReadBack`: a stop or a yolo dispatch is held until a second call
+- :class:`ReadBack`: a stop, a yolo dispatch or a Telegram message is held until a second call
   confirms it, once, within a minute, from the same vendor; routine
   owner-check answers may be confirmed together (:mod:`.batching`).
 
@@ -175,10 +175,11 @@ class ReadBack:
     _lock: threading.Lock = field(default_factory=threading.Lock)
 
     def hold(self, vendor: str, tool: str, arguments: Dict[str, Any], summary: str, *, session: str = "",
-             batchable: bool = False) -> Dict[str, Any]:
+             batchable: bool = False, label: str = "") -> Dict[str, Any]:
         """Hold one action. A batchable one also restarts the clock on the
         vendor's other batchable holds, so the first of several read back
-        together does not run out while the rest are read."""
+        together does not run out while the rest are read. ``label`` names the
+        action where it is listed later, when the summary holds private text."""
         now = self.clock()
         confirm_id = secrets.token_hex(4)
         expires = now + CONFIRM_TTL_S
@@ -188,7 +189,7 @@ class ReadBack:
                 for other in self._held.values():
                     if other.vendor == vendor and other.batchable:
                         other.expires = expires
-            self._held[confirm_id] = _Held(vendor, tool, dict(arguments), summary, expires, session, batchable)
+            self._held[confirm_id] = _Held(vendor, tool, dict(arguments), label or summary, expires, session, batchable)
         message = (f"{summary} Nothing has happened yet. Read this back to the owner, and only if they "
                    f"say yes, call confirm_action with confirm id {confirm_id} within a minute.")
         if batchable:

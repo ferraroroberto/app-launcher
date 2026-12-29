@@ -9,7 +9,8 @@ session's short id (``-`` where a field does not apply), then ``request``,
 the tool's arguments as the assistant sent them, and ``response``, what the
 assistant got back: the answer, or the error sentence. A message sent by
 voice and a session's reply read back are both in it, so any call can be
-audited later.
+audited later. A Telegram message's text is the exception: only its chat and
+length are kept.
 
 The file stays on this PC (``webapp/`` is gitignored) and keeps
 ``retention_days`` of calls: older lines are dropped when the connector

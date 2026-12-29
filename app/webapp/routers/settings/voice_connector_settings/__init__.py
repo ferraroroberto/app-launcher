@@ -2,7 +2,7 @@
 and recent calls.
 
     GET  /api/voice-connector         {enabled, state, problems, vendors: [...], calls, calls_readable, armed}
-    POST /api/voice-connector/switch  {target: "master" | <vendor> | "domain:<name>" | "notify:<kind>", on: bool} -> {target, on, confirmed, problems}
+    POST /api/voice-connector/switch  {target: "master" | <vendor> | "domain:<name>" | "notify:<kind>" | "telegram" | "telegram:<chat>", on: bool} -> {target, on, confirmed, problems}
     POST /api/voice-connector/arm     -> {armed, seconds_left, armed_until}
     POST /api/voice-connector/disarm  -> {armed, seconds_left, armed_until}
     POST /api/voice-connector/settings {key, value} -> {key, value, problems}
@@ -10,6 +10,8 @@ and recent calls.
     GET  /api/voice-connector/memory  -> {notes: [{id, text, created}], max_notes, max_chars}
     POST /api/voice-connector/memory  {text} -> the saved note
     POST /api/voice-connector/memory/delete {id} -> the deleted note
+    GET  /api/voice-connector/telegram/chats -> {chats: [{name, kind}]}, the switched-on ones
+    POST /api/voice-connector/telegram/send {chat, text} -> {chat, length}
 
 The work is :mod:`src.voice_connector.standing.switches` and
 :mod:`src.voice_connector.guard.armed`. A switch publishes or withdraws an endpoint
@@ -35,14 +37,14 @@ from typing import Any, Dict
 
 from fastapi import APIRouter, HTTPException, Request
 
-from app.webapp.route_pools import APP_PROBES, MISC_FILES, run_on
+from app.webapp.route_pools import APP_PROBES, MISC_FILES, OUTBOUND, run_on
 from app.webapp.routers._helpers import maybe_json
 from src.middleware import is_pc_itself, terminal_http_gate
 from src.safe_files.safe_redact import redact
 from src.usage import origin as usage_origin
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.guard import armed, batching
-from src.voice_connector.standing import memory, switches
+from src.voice_connector.standing import memory, switches, telegram_chats
 from src.webapp_config import WebappConfig, update_webapp_config
 
 router = APIRouter()
@@ -63,7 +65,7 @@ async def voice_connector_state(request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
     reveal = _may_edit(request)
     state = await run_on(MISC_FILES, switches.describe, cfg.voice_connector, reveal_identity=reveal)
-    return {**state, "armed": await run_on(MISC_FILES, armed.describe)}
+    return {**state, "telegram": telegram_chats.describe(cfg), "armed": await run_on(MISC_FILES, armed.describe)}
 
 
 def _refuse_the_connector(request: Request) -> None:
@@ -134,6 +136,24 @@ async def voice_connector_setting(request: Request) -> Dict[str, Any]:
     try:
         return await run_on(MISC_FILES, switches.save_setting, cfg.voice_connector, key, body.get("value"), save)
     except switches.SwitchError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
+
+
+@router.get("/api/voice-connector/telegram/chats")
+async def voice_connector_telegram_chats(request: Request) -> Dict[str, Any]:
+    found = telegram_chats.reachable(request.app.state.webapp_config)
+    return {"chats": [{"name": c.name, "kind": c.kind} for c in found]}
+
+
+@router.post("/api/voice-connector/telegram/send")
+async def voice_connector_telegram_send(request: Request) -> Dict[str, Any]:
+    """Send one confirmed message; the switches, the length and the rate are
+    checked here, whatever the connector checked before."""
+    body = await maybe_json(request)
+    cfg: WebappConfig = request.app.state.webapp_config
+    try:
+        return await run_on(OUTBOUND, telegram_chats.send, cfg, body.get("chat"), body.get("text"))
+    except telegram_chats.SendError as exc:
         raise HTTPException(status_code=exc.status, detail=str(exc)) from exc
 
 

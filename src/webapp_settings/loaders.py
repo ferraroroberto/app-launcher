@@ -49,15 +49,17 @@ def _load_secrets(raw: dict) -> Dict[str, str]:
     }
 
 
+def _records(raw: dict, key: str) -> list:
+    """The object entries of a list setting; anything else in it is dropped."""
+    rows = raw.get(key)
+    return [dict(row) for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+
+
 def _load_api_tokens(raw: dict) -> list:
     """``api_tokens`` — a list of *records*, not of strings, and a malformed
     entry is dropped rather than stringified: a half-written token record can
     only ever fail closed."""
-    return [
-        dict(token)
-        for token in (raw.get("api_tokens") or [])
-        if isinstance(token, dict)
-    ]
+    return _records(raw, "api_tokens")
 
 
 def _load_data_structure(raw: dict) -> list:
@@ -71,11 +73,13 @@ def _load_data_structure(raw: dict) -> list:
 def _load_documents(raw: dict) -> list:
     """``documents`` — a list of *records*; a non-object entry is dropped here
     and ``src.documents`` checks each record's fields when it is used."""
-    return [
-        dict(entry)
-        for entry in (raw.get("documents") or [])
-        if isinstance(entry, dict)
-    ]
+    return _records(raw, "documents")
+
+
+def _load_telegram_chats(raw: dict) -> list:
+    """``telegram_chats`` — a list of *records*, whose fields
+    ``src.voice_connector.standing.telegram_chats`` checks when used."""
+    return _records(raw, "telegram_chats")
 
 
 def retention_problem(raw: dict) -> str:
@@ -185,6 +189,7 @@ _CUSTOM_LOADERS: Dict[str, Callable[[dict], Any]] = {
     "api_tokens": _load_api_tokens,
     "data_structure": _load_data_structure,
     "documents": _load_documents,
+    "telegram_chats": _load_telegram_chats,
     "pi_model": _load_pi_model,
     "codex_effort": _load_codex_effort,
     "codex_model_efforts": _load_codex_model_efforts,
