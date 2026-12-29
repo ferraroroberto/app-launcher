@@ -207,13 +207,16 @@ def test_done_rows_show_proof_no_proof_or_nothing_and_the_judges_verdict(
     # The title keeps a readable stretch of its one line beside the kebab.
     for width in (390, 1440):
         authed_page.set_viewport_size({"width": width, "height": 844})
-        title = stable_eval(with_report, "li => li.querySelector('.action-row-title').clientWidth")
-        assert title >= 200, f"title is {title}px wide at {width}px"
+        # The lane grid re-counts its columns after the resize, so wait for the settled width.
+        wait_until(authed_page, lambda: stable_eval(
+            with_report, "li => li.querySelector('.action-row-title').clientWidth") >= 200,
+            f"a title at least 200px wide at {width}px")
     # The desktop grid's column is narrow: the meta line is whole there too.
     authed_page.set_viewport_size({"width": 1280, "height": 900})
     if authed_page.evaluate("matchMedia('(min-width: 1100px) and (pointer: fine)').matches"):
-        cut = stable_eval(with_report.locator(".action-row-meta-text"), "el => el.scrollWidth - el.clientWidth")
-        assert cut <= 0, f"the meta line is cut by {cut}px on the desktop grid"
+        wait_until(authed_page, lambda: stable_eval(
+            with_report.locator(".action-row-meta-text"), "el => el.scrollWidth - el.clientWidth") <= 0,
+            "an uncut meta line on the desktop grid")
     authed_page.set_viewport_size({"width": 390, "height": 844})
     _check_verdicts(authed_page, payload)
     # Through every repaint since, once per card.
