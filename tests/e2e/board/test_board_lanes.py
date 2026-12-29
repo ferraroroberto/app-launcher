@@ -498,7 +498,5 @@ def _assert_no_row_starts_with_a_separator(authed_page: Page, base_url: str) -> 
     wrapped = [t for t in tails if t["startsRow"]]
     assert {t["journal"] for t in wrapped} == {True, False}, "a row kind did not wrap"
     assert [t["text"] for t in wrapped if t["drawn"]] == []
-    # The status word is a tail of its own, so a tight line never cuts it.
-    assert "working" in {t["text"] for t in tails}
     # Within a line the separator is still there.
     assert all(t["drawn"] for t in tails if not t["startsRow"])

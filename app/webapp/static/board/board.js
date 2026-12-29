@@ -201,8 +201,8 @@ function renderSessionCard(card, openItem) {
   const meta = sessionStatusMeta(card.status, chief);
   // The shared session row, the same anatomy as the Coding tab's:
   // avatar with the agent's mark and alive badge (crown for the chief), a
-  // one-line title, one meta line "repo · status · age". Status is a plain
-  // tail word, so a tight line wraps it whole; an exception becomes a chip: stalled (danger), detached
+  // one-line title, one meta line "repo · status · age". Status is plain
+  // meta; an exception becomes a chip: stalled (danger), detached
   // (neutral), a Telegram channel's name; the last chip is always where the
   // lane runs (agent and model, accented on Neon). No left-edge status
   // border, no dimming of an idle card. The Board includes every
@@ -227,8 +227,8 @@ function renderSessionCard(card, openItem) {
       'session-avatar'
     ),
     title: title,
-    meta: card.project || '',
-    tail: [parts.status, parts.age],
+    meta: bits.join(' · '),
+    tail: parts.age,
     chips: chips,
     label: [title].concat(bits, parts.age, chips.map(function (c) { return c.textContent; })).join(', '),
     onMain: function () {
