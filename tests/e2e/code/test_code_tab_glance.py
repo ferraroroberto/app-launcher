@@ -22,7 +22,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e.board.test_board_nav_badge import _session
-from tests.e2e.fixtures.waits import stable_eval
+from tests.e2e.fixtures.waits import stable_eval, wait_until
 
 pytestmark = pytest.mark.smoke
 
@@ -154,3 +154,37 @@ def test_header_exceptions_and_a_stopped_chief_row_fit_at_390px(
     # Centres, not tops: the 44px icon button stands taller than the surfaces beside it.
     mid = [m["y"] + m["h"] / 2 for m in (sync.evaluate(look), trigger.evaluate(look))]
     assert abs(mid[0] - mid[1]) <= 0.5, "the buttons wrapped off the model row"
+
+
+def test_the_sessions_card_says_loading_and_failed_before_it_ever_says_none(
+    authed_page: Page, base_url: str
+) -> None:
+    """A held read and a failed one are not "no sessions" (#3544)."""
+    _mock(authed_page, [])
+    held: list = []
+    answer = {"status": 500, "body": "boom"}
+
+    def read(route) -> None:
+        # The first read is held; every later one gets the current answer.
+        if not held:
+            held.append(route)
+        else:
+            route.fulfill(content_type="application/json", **answer)
+
+    authed_page.route(re.compile(r".*/api/claude-code/sessions$"), read)
+    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+
+    state = authed_page.locator("#sessionsState")
+    empty = authed_page.locator("#sessionsEmpty")
+    wait_until(authed_page, lambda: held, "the first session read")
+    expect(state).to_have_text("Reading sessions…")
+    expect(empty).to_be_hidden()
+
+    held[0].fulfill(**answer)
+    expect(state).to_contain_text("Could not load the sessions.")
+    expect(empty).to_be_hidden()
+
+    answer.update(status=200, body=_json.dumps({"sessions": []}))
+    state.get_by_role("button", name="Retry").click()
+    expect(empty).to_be_visible()
+    expect(state).to_be_hidden()

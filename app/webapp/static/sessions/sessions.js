@@ -42,6 +42,7 @@ import { projectFolder, sessionTitle } from '../shared/session-title.js';
 import { SubmitState, submitState } from '../chat/submit-state.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
+import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
 import { attentionChip, chip, sessionMarkState, sessionRowMeta, sessionStatusParts } from '../widgets/glance.js';
 import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
 import { statusMark } from '../widgets/status-mark.js';
@@ -185,7 +186,8 @@ export function renderSessions() {
   const rows = document.createDocumentFragment();
   // Telegram channel sessions leave the list for one summary line.
   const shown = state.sessions.filter(function (s) { return !isHiddenChannel(s); });
-  els.sessionsEmpty.hidden = shown.length !== 0;
+  // "None" is a live read's answer, never the last-known list's.
+  els.sessionsEmpty.hidden = !sessionsReadAt || shown.length !== 0;
   renderHomeHead();
   renderChannelSummaries();
 
@@ -543,6 +545,12 @@ export async function stopSession(s) {
   return true;
 }
 
+// The card has something true to show: a live read, or last-known rows.
+function sessionsKnown() {
+  return sessionsReadAt > 0 ||
+    state.sessions.some(function (s) { return !isHiddenChannel(s); });
+}
+
 function applySessions(body) {
   sessionsApplied = true;
   state.sessions = body.sessions || [];
@@ -553,10 +561,12 @@ function applySessions(body) {
   // Unknown (null) unless the server said a number: never read as zero.
   state.chiefQuestions = typeof body.chief_questions === 'number' ? body.chief_questions : null;
   state.ownerChecks = typeof body.owner_checks === 'number' ? body.owner_checks : null;
+  if (sessionsKnown()) setAsyncState(els.sessionsState, 'ready');
   renderSessions();
 }
 
-let sessionsLive = false;
+// When the last live list landed; 0 until one has.
+let sessionsReadAt = 0;
 // A list (live or last-known) is on screen; before that a redraw would only
 // flash the empty state.
 let sessionsApplied = false;
@@ -573,21 +583,28 @@ export const fetchSessions = singleFlight(readSessions);
 async function readSessions() {
   try {
     const body = await jsonApi('/api/claude-code/sessions');
-    sessionsLive = true;
+    sessionsReadAt = Date.now();
     applySessions(body);
     saveSnapshot('sessions', body);
     return true;
   } catch (exc) {
     // Sessions polling is best-effort — don't spam toasts.
     logPollFailure('sessions fetch failed', exc);
+    failedFetchState(els.sessionsState, sessionsKnown(), sessionsReadAt, 'the sessions', retrySessions);
     return false;
   }
+}
+
+// Only a tap says "reading" again: a poll would rebuild the Retry button.
+function retrySessions() {
+  setAsyncState(els.sessionsState, 'loading', { message: 'Reading sessions…' });
+  fetchSessions.fresh();
 }
 
 // First paint: the list this device last saw, drawn before any request. A
 // live list that already landed wins.
 export function paintLastKnownSessions() {
-  if (sessionsLive) return;
+  if (sessionsReadAt) return;
   const snap = readSnapshot('sessions');
   if (snap) applySessions(snap.body);
 }

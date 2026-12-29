@@ -532,6 +532,7 @@ export const els = {
   projectsSummaryMeta: document.getElementById('projectsSummaryMeta'),
   sessionsList: document.getElementById('sessionsList'),
   sessionsEmpty: document.getElementById('sessionsEmpty'),
+  sessionsState: document.getElementById('sessionsState'),
   codingUsageCard: document.getElementById('codingUsageCard'),
   codingUsageMeta: document.getElementById('codingUsageMeta'),
   codingUsageFooter: document.getElementById('codingUsageFooter'),
