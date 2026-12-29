@@ -20,8 +20,8 @@ from tests.e2e.jobs.test_jobs_sort_next_run import _wire_jobs
 
 pytestmark = pytest.mark.smoke
 
-_PROJECTS = ["alpha-site", "beta-tools", "gamma-lab", "photo-ocr"]
-_APPS = ["Photo OCR", "Voice Transcriber", "Reporting"]
+_PROJECTS = ["alpha-site", "beta-tools", "gamma-lab", "demo-app"]
+_APPS = ["Demo App", "Voice Transcriber", "Reporting"]
 
 
 def _json_route(page: Page, pattern, body: dict) -> None:
@@ -86,9 +86,9 @@ def test_projects_and_apps_filters_narrow_restore_and_empty(
     rows = "#claudeList > li"
     expect(page.locator(rows)).to_have_count(len(_PROJECTS), timeout=5_000)
     box = page.locator("#claudeFilterInput")
-    box.fill("oto")
+    box.fill("emo")
     expect(page.locator(f"{rows}:visible")).to_have_count(1)
-    assert _visible_titles(page, rows) == ["photo-ocr"]
+    assert _visible_titles(page, rows) == ["demo-app"]
     box.fill("zzz")
     expect(page.locator(f"{rows}:visible")).to_have_count(0)
     expect(page.locator("#claudeFilterEmpty")).to_be_visible()

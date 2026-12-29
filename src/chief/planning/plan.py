@@ -1,6 +1,6 @@
 """Read the fleet chief's plan file for the Board's "Chief's plan" card.
 
-The chief records its lanes, its queue and what waits on Roberto in
+The chief records its lanes, its queue and what waits on the owner in
 ``~/.claude/hooks/state/chief-plan.json`` (format v1, written only through
 fleet-config's ``chief_ops.py plan`` helper). This module is the app's reader,
 and it is tolerant by contract: unknown fields are dropped, a missing file or
@@ -130,7 +130,7 @@ def ref_url(ref: str, repo: str, owner: str) -> str:
 
 
 def _waiting(value: Any, owner: str) -> List[Dict[str, Any]]:
-    """The questions waiting on Roberto, each read field by field.
+    """The questions waiting on the owner, each read field by field.
 
     ``question`` falls back to ``text``, so an old item still has a line to
     ask. A missing ``id`` stays blank: the sheet keys that item on its

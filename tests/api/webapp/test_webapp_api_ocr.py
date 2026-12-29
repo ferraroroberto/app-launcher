@@ -1,9 +1,9 @@
 """/api/ocr — compose-bar screenshot OCR proxy (issue #171).
 
-The webapp proxies a captured screenshot to the sibling photo-ocr's
+The webapp proxies a captured screenshot to the sibling demo-app's
 single-shot ``POST /api/extract`` over loopback and returns the extracted
-text. The photo-ocr client is mocked (see conftest ``overrides["photo_ocr"]``)
-so these run with no live photo-ocr on :8444. Mirrors
+text. The demo-app client is mocked (see conftest ``overrides["photo_ocr"]``)
+so these run with no live demo-app on :8444. Mirrors
 ``test_webapp_api_transcribe.py``.
 """
 
@@ -55,7 +55,7 @@ class TestOcr:
         args = overrides["photo_ocr"].extract.call_args
         assert args.args[0] == "https://127.0.0.1:8444"
         assert args.args[1] == [("screenshot.png", b"fake-img", "image/png")]
-        assert args.args[2] is None  # no ?model= — photo-ocr's default applies
+        assert args.args[2] is None  # no ?model= — demo-app's default applies
         assert args.args[3] is None  # no ?prompt_id=
 
     def test_proxies_multiple_images(self, webapp_client):
@@ -109,7 +109,7 @@ class TestOcr:
         client, _, overrides = webapp_client
         photo = overrides["photo_ocr"]
         photo.extract.side_effect = photo.PhotoOcrError(
-            "photo-ocr unreachable", status=503
+            "demo-app unreachable", status=503
         )
         resp = client.post(
             "/api/ocr",
@@ -120,12 +120,12 @@ class TestOcr:
 
 
     def test_still_running_past_budget_maps_to_504(self, webapp_client):
-        """#1420: 'photo-ocr never answered' reaches the phone as a 504, apart
+        """#1420: 'demo-app never answered' reaches the phone as a 504, apart
         from the 503 'unreachable' above."""
         client, _, overrides = webapp_client
         photo = overrides["photo_ocr"]
         photo.extract.side_effect = photo.PhotoOcrError(
-            "photo-ocr was still working after 960s with no answer", status=504
+            "demo-app was still working after 960s with no answer", status=504
         )
         resp = client.post(
             "/api/ocr",

@@ -19,6 +19,7 @@ interfaces = [
 ]
 owns       = ["launcher webapp", "agent sessions", "job scheduling", "Board", "voice connector"]
 not_owns   = ["LLM routing", "agent config and skills", "app code it launches"]
+# term-app-exempt: the sister app this launcher works with
 depends_on = ["local-llm-hub", "voice-transcriber", "photo-ocr", "task-os", "life-os", "fleet-config", "automation", "content-management"]
 
 # ---------------------------------------------------------------------------
@@ -417,7 +418,7 @@ enabled    = true
 trees      = true
 allow_refs = [
   # Other services' loopback ports the docs name on purpose: the hub, the
-  # sibling voice-transcriber and photo-ocr apps, the session-host this repo
+  # sibling voice-transcriber and OCR apps, the session-host this repo
   # spawns, task-os, and the Chrome DevTools port the iPhone debugging doc uses.
   ":8000", ":8443", ":8444", ":8446", ":8448", ":9221",
   # The voice connector's sample port, named in its setup steps; it listens
@@ -731,7 +732,7 @@ time_budget_s         = 1200
 # test), and the smoke-module merges (they would coarsen the static tier).
 #
 # 2026-09-25 (#1220 step 2): 620 -> 436, and the "dropping the WebKit
-# projection is NOT available" note under #1064 is superseded by Roberto's
+# projection is NOT available" note under #1064 is superseded by the owner's
 # decision on #1220. WebKit/iPhone now runs only for tests carrying the
 # `iphone` marker (layout and geometry, touch targets, nav, the composer and
 # keyboard input, safe-area, engine branches); every other test's WebKit node
@@ -1452,7 +1453,7 @@ synthetic = true
 # for this repo (fleet-config#974; schema in fleet-config's
 # architecture/README.md). Each suppresses one rule in the managed
 # design-review issue, listed under "## Accepted" instead of "## Findings".
-# Roberto's #1238 decisions, 2026-09-25.
+# The owner's #1238 decisions, 2026-09-25.
 [[design.accepted]]
 rule   = "LAYOUT-02"
 reason = "the Board's repo filter in the dispatch bar covers the long list, and Backlog starts folded on the phone"

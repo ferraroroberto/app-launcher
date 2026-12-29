@@ -98,11 +98,11 @@ class TestTranscriptEndpoint:
         from src.session_view.reading import transcript_locate
 
         client, _, overrides = webapp_client
-        session = _live(project_dir=r"E:\work\project", started_at=1_000_000.0)
+        session = _live(project_dir=r"E:\sample\project", started_at=1_000_000.0)
         overrides["session"].list_sessions.return_value = [session]
         monkeypatch.setattr(board, "state_row_for_session", lambda live, rows, sid: None)
         monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
-        folder = tmp_path / "E--work-project"
+        folder = tmp_path / "E--sample-project"
         folder.mkdir()
         path = _write_jsonl(folder / "conv.jsonl", _conversation(2))
         os.utime(path, (1_000_100.0, 1_000_100.0))
@@ -113,7 +113,7 @@ class TestTranscriptEndpoint:
         # A second live session in the same folder makes "newest here"
         # meaningless — refuse rather than show the wrong conversation.
         overrides["session"].list_sessions.return_value = [
-            session, _live(sid="s2", project_dir=r"E:\work\project"),
+            session, _live(sid="s2", project_dir=r"E:\sample\project"),
         ]
         refused = client.get("/api/claude-code/sessions/s1/transcript").json()
         assert refused["available"] is False and refused["reason"] == "no_transcript"
@@ -132,7 +132,7 @@ class TestTranscriptEndpoint:
         # The session-host's rows carry no link: the router reads it off each
         # session's PTY capture, as the Coding tab and the Board do (#1399).
         live = [
-            _live(sid=f"s-{k}", project_dir=r"E:\work\project", started_at=2_000_000.0)
+            _live(sid=f"s-{k}", project_dir=r"E:\sample\project", started_at=2_000_000.0)
             for k in "abc"
         ]
         overrides["session"].list_sessions.return_value = live
@@ -148,7 +148,7 @@ class TestTranscriptEndpoint:
         projects, registry = tmp_path / "projects", tmp_path / "sessions"
         monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", projects)
         monkeypatch.setattr(transcript_locate, "_CLAUDE_SESSIONS_DIR", registry)
-        folder = projects / "E--work-project"
+        folder = projects / "E--sample-project"
         folder.mkdir(parents=True)
         for pid, key in enumerate("abc", start=100):
             _registry_entry(registry, pid, key)
@@ -177,14 +177,14 @@ class TestTranscriptEndpoint:
 
         client, _, overrides = webapp_client
         resumed = _live(
-            project_dir=r"E:\work\project", started_at=2_000_000.0,
+            project_dir=r"E:\sample\project", started_at=2_000_000.0,
             flags=f"--resume {_RESUMED} --model opus",
         )
-        neighbour = _live(sid="s2", project_dir=r"E:\work\project", started_at=2_000_000.0)
+        neighbour = _live(sid="s2", project_dir=r"E:\sample\project", started_at=2_000_000.0)
         overrides["session"].list_sessions.return_value = [resumed, neighbour]
         monkeypatch.setattr(board, "state_row_for_session", lambda live, rows, sid: None)
         monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
-        folder = tmp_path / "E--work-project"
+        folder = tmp_path / "E--sample-project"
         folder.mkdir()
         path = _write_jsonl(folder / f"{_RESUMED}.jsonl", _conversation(2))
         os.utime(path, (1_000_100.0, 1_000_100.0))

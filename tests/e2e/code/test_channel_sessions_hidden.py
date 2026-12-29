@@ -45,7 +45,7 @@ pytestmark = pytest.mark.smoke
 def _session(sid: str, label: str, name: str, **extra) -> dict:
     base = {
         "session_id": sid, "kind": "pty", "agent": "claude", "label": label,
-        "name": name, "project_dir": f"E:/automation/{name}", "alive": True,
+        "name": name, "project_dir": f"E:/sample/{name}", "alive": True,
         "started_at": "2026-10-03T08:00:00Z", "live_title": "", "prompt_title": "",
         "manual_title": "", "flags": "", "last_output_at": time.time() - 300,
         "last_turn_at": time.time() - 300,

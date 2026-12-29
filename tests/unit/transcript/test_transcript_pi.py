@@ -23,7 +23,7 @@ from tests.unit.transcript._support import (
 # result fails (`isError: true`) — plus the `quit`/`Goodbye.` pair the
 # launcher's Stop leaks into the history, left in on purpose (the parser must
 # not special-case it; it is a stop-path bug tracked separately).
-# Redacted: the working directory becomes `E:\work\project`, and the
+# Redacted: the working directory becomes `E:\sample\project`, and the
 # `thinkingSignature` / `textSignature` blobs are trimmed to 80 chars.
 PI_CAPTURE = Path(__file__).resolve().parents[2] / "fixtures" / "pi_session.jsonl"
 
@@ -178,7 +178,7 @@ def test_pi_skill_injection_and_compaction_fold_as_system(tmp_path: Path):
 def _pi_conversation(turns: int) -> List[Dict[str, Any]]:
     rows: List[Dict[str, Any]] = [
         {"type": "session", "version": 3, "id": "01a0", "timestamp": "2026-09-17T19:40:30.292Z",
-         "cwd": r"E:\work\project"},
+         "cwd": r"E:\sample\project"},
     ]
     for i in range(turns):
         rows.append(_pi_msg("user", [_pi_text(f"ask {i}")], mid=f"u{i}"))

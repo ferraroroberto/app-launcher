@@ -52,7 +52,7 @@ def test_antigravity_entries_grammar_from_capture():
     # first real argument (not the `toolAction`/`toolSummary` UI labels),
     # result attached from the *following* step.
     assert entries[2]["name"] == "list_dir"
-    assert entries[2]["summary"] == r"E:\work\project"
+    assert entries[2]["summary"] == r"E:\sample\project"
     assert entries[2]["result"].startswith('{"name":".agents"')
     # The harness's own timing header never reaches the card.
     assert "Created At:" not in entries[2]["result"]

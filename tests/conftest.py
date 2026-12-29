@@ -1,6 +1,6 @@
 """Shared pytest fixtures for app-launcher.
 
-Mirrors the pattern used by sister projects (voice-transcriber / photo-ocr):
+Mirrors the pattern used by sister projects (voice-transcriber / demo-app):
 build a fresh FastAPI ``create_app()`` against an isolated temp config dir,
 with the expensive deps (session-host loopback client, audit log writer)
 swapped for mocks. Tests run in-process via ``TestClient`` — no live tray,
@@ -688,9 +688,9 @@ def _mock_loopback_clients(monkeypatch, voice_ocr_tts_router) -> tuple:
     voice_mock.VoiceTranscriberError = real_voice_client.VoiceTranscriberError
     monkeypatch.setattr(voice_ocr_tts_router, "voice_client", voice_mock)
 
-    # Mock the photo-ocr loopback client (issue #171) — the /api/ocr proxy
+    # Mock the demo-app loopback client (issue #171) — the /api/ocr proxy
     # goes through it; tests assert call args and set the extracted text
-    # without a live photo-ocr on :8444. Lives in routers/voice_ocr_tts.py.
+    # without a live demo-app on :8444. Lives in routers/voice_ocr_tts.py.
     from src.clients import photo_ocr as real_photo_ocr_client
     photo_ocr_mock = MagicMock()
     photo_ocr_mock.extract.return_value = {

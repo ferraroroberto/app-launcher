@@ -29,7 +29,7 @@ from tests.e2e.board.test_owner_checks_board import _payload
 
 pytestmark = pytest.mark.smoke
 
-_STORED = "E:/automation/fleet-config/.launcher-tmp/e2e-stub-stored-{n}.png"
+_STORED = "E:/sample/fleet-config/.launcher-tmp/e2e-stub-stored-{n}.png"
 
 
 def _stub(name: str) -> dict:

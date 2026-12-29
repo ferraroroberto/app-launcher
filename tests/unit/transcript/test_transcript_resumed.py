@@ -13,7 +13,7 @@ import pytest
 from src.session_view.reading import transcript_locate
 
 _STARTED = 1_789_682_250.0
-_CWD = r"E:\work\project"
+_CWD = r"E:\sample\project"
 # A pid no process holds.
 _DEAD_PID = 99_999_999
 

@@ -3,10 +3,10 @@
 The feature: *Extract text (OCR)* (since #980 an option inside the
 composer's 📎 attach button, not a button of its own) **stages** screenshots
 into a tray above the composer (accumulating across taps), and a single
-**Extract text (N)** button later sends them all to photo-ocr in one call so
+**Extract text (N)** button later sends them all to demo-app in one call so
 it can collate + deduplicate. This test pins the *staging* client logic —
 accumulate, count, remove, cleared on leaving the terminal — which needs no
-live photo-ocr (the extraction call itself does and is covered by the
+live demo-app (the extraction call itself does and is covered by the
 unit/integration tests for /api/ocr).
 
 Uses the same mirror un-hide trick as test_compose_bar.py: the loopback e2e

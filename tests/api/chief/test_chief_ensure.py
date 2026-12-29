@@ -107,7 +107,7 @@ class TestEnsureSpawn:
         del row["label"]
         row["name"] = "fleet-config"
         row["prompt_title"] = "/chief"
-        row["project_dir"] = "E:/automation/fleet-config"
+        row["project_dir"] = "E:/sample/fleet-config"
         overrides["session"].list_sessions.return_value = [row]
         resp = client.post("/api/board/chief/ensure", json={})
         assert resp.json()["spawned"] is False
@@ -119,7 +119,7 @@ class TestEnsureSpawn:
     ):
         """The case actually observed live (#617), verified against the real
         session (1c8e6dde…): a session-host restart kills chief's PTY, and
-        Roberto re-attaches the same Claude Code conversation via Resume —
+        the owner re-attaches the same Claude Code conversation via Resume —
         no label, and the first line submitted into the *new* PTY is his own
         chat message, never "/chief". Only Claude's own persisted conversation
         name (``shared_name``, joined from the hook state file) identifies it."""
@@ -128,7 +128,7 @@ class TestEnsureSpawn:
         del row["label"]
         row["name"] = "fleet-config"
         row["prompt_title"] = "ok restarted, check all is good"
-        row["project_dir"] = "E:/automation/fleet-config"
+        row["project_dir"] = "E:/sample/fleet-config"
         row["started_at"] = "2026-07-27T07:14:00Z"
         overrides["session"].list_sessions.return_value = [row]
 

@@ -6,7 +6,7 @@ Nothing here injects: every session runs against a
 autouse ``fake_injector`` replaces the process injector for the whole suite).
 
 The mapping expectations are literal numbers, worked out once from the
-formula the tower probe proved (``round((px - vx) * 65535 / (vw - 1))``), so a
+formula this PC probe proved (``round((px - vx) * 65535 / (vw - 1))``), so a
 change to the formula fails here rather than re-deriving itself.
 
 The last section is the security pin: input reaches ``SendInput`` only
@@ -31,7 +31,7 @@ from src.desktop.capture import Monitor
 
 REPO = Path(__file__).resolve().parent.parent.parent.parent
 
-# The tower: a 3840x2160 virtual desktop at origin (0, -1080), the second
+# This PC: a 3840x2160 virtual desktop at origin (0, -1080), the second
 # display up and to the right of the primary.
 TOWER_PRIMARY = Monitor(id=0, left=0, top=0, width=1920, height=1080, primary=True)
 TOWER_UPPER = Monitor(id=1, left=1920, top=-1080, width=1920, height=1080, primary=False)

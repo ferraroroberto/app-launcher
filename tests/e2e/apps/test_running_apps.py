@@ -44,8 +44,8 @@ def _rows_payload() -> dict:
                 "alive": True,
             },
             {
-                "app_id": "photo-ocr-streamlit",
-                "name": "Photo OCR",
+                "app_id": "demo-app-streamlit",
+                "name": "Demo App",
                 "kind": "streamlit",
                 "pid": 23456,
                 "started_at": 1736179200,
@@ -162,7 +162,7 @@ def test_stop_confirms_and_posts(authed_page: Page, base_url: str) -> None:
     expect(open_row_menu(authed_page).locator(".row-menu-head")).to_have_text("pid 12345")
     authed_page.keyboard.press("Escape")
 
-    expect(row1.locator(".action-row-title")).to_have_text("Photo OCR")
+    expect(row1.locator(".action-row-title")).to_have_text("Demo App")
     expect(row1.locator(".action-row-meta")).to_contain_text("binding")
     expect(row1.locator(".action-open")).to_be_disabled()
     _expect_this_pc_only(authed_page, rows.nth(2))

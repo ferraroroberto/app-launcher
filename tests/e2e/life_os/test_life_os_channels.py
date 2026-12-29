@@ -199,7 +199,7 @@ def test_channel_session_carries_its_label_in_the_coding_list(
     row, so a chat-bound session is recognisable at a glance (#1366)."""
     session = {
         "session_id": "s-tg", "kind": "pty", "agent": "claude",
-        "label": "telegram:health", "project_dir": "E:/automation/life-os",
+        "label": "telegram:health", "project_dir": "E:/sample/life-os",
         "name": "journal-daily", "flags": "", "started_at": "2026-07-19T06:30:00Z",
         "alive": True, "rows": 40, "cols": 120, "live_title": "",
         "prompt_title": "", "manual_title": "", "output_chars": 10,

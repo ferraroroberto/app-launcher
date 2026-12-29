@@ -4,14 +4,14 @@ The attach button in the composer's 2×2 grid is a paperclip (#1430; it was a
 photo glyph) that opens a menu — the same row-menu component as the session
 ⚙️ gear — of everything that puts something into the message: **Photo**,
 **Extract text (OCR)**, **Attach file (to context)** and **Attach large file
-(not read)**. With photo-ocr unconfigured only the OCR row hides; the other
+(not read)**. With demo-app unconfigured only the OCR row hides; the other
 three always show, so the button always opens the menu. The button never
 carries a "has options" dot (#1418): it read as a stray artefact once the
 composer buttons became plain glyph icons.
 
 Each option opens a native file picker, which Playwright surfaces as a
 ``filechooser`` event — that is how the test proves which input each option
-reaches without depending on a live photo-ocr.
+reaches without depending on a live demo-app.
 
 The large-file row (#1430) uploads the raw file to ``/large-file`` and appends
 a line that names the path and tells the agent not to read it, round-tripped
@@ -132,7 +132,7 @@ def test_attach_menu_without_ocr_keeps_three_options(
     authed_page: Page, base_url: str, launched_pty_session: str
 ) -> None:
     authed_page.route(re.compile(r".*/api/status$"), _status_with_ocr(False))
-    # The menu reads photo-ocr's availability when it opens, so the status
+    # The menu reads demo-app's availability when it opens, so the status
     # that turns OCR off must have landed before the tap.
     with authed_page.expect_response(re.compile(r".*/api/status$")):
         _open_composer(authed_page, base_url, launched_pty_session)

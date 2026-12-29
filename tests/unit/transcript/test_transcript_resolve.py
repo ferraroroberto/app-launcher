@@ -27,7 +27,7 @@ def _agy_tree(root: Path, folder: str, uuid: str, *, full: bool = True) -> Path:
 
 def _agy_session(**extra: Any) -> Dict[str, Any]:
     row = {"session_id": "s1", "agent": "antigravity", "alive": True,
-           "project_dir": r"E:\work\project", "started_at": 1_000_000.0}
+           "project_dir": r"E:\sample\project", "started_at": 1_000_000.0}
     row.update(extra)
     return row
 
@@ -42,18 +42,18 @@ def test_find_antigravity_transcript_uses_the_newest_conversation_cache(
     from src.session_view.reading import transcript_locate
 
     uuid = "595bd0ae-ec7f-41dd-a242-2fe7517ee288"
-    wanted = _agy_tree(tmp_path, r"E:\work\project", uuid)
+    wanted = _agy_tree(tmp_path, r"E:\sample\project", uuid)
     monkeypatch.setattr(transcript_locate, "_AGY_ROOT", tmp_path)
     session = _agy_session()
     assert transcript_locate.find_antigravity_transcript(session, [session]) == wanted
     # The path separator and case of the cache key need not match the
     # session's own spelling.
     assert transcript_locate.find_antigravity_transcript(
-        _agy_session(project_dir="e:/work/project/"), []
+        _agy_session(project_dir="e:/sample/project/"), []
     ) == wanted
     # A different folder is not this session's conversation.
     assert transcript_locate.find_antigravity_transcript(
-        _agy_session(project_dir=r"E:\work\other"), []
+        _agy_session(project_dir=r"E:\sample\other"), []
     ) is None
 
 
@@ -64,7 +64,7 @@ def test_find_antigravity_transcript_falls_back_to_the_flat_file(tmp_path: Path,
     from src.session_view.reading import transcript_locate
 
     uuid = "595bd0ae-ec7f-41dd-a242-2fe7517ee288"
-    flat = _agy_tree(tmp_path, r"E:\work\project", uuid, full=False)
+    flat = _agy_tree(tmp_path, r"E:\sample\project", uuid, full=False)
     monkeypatch.setattr(transcript_locate, "_AGY_ROOT", tmp_path)
     assert transcript_locate.find_antigravity_transcript(_agy_session(), []) == flat
     full = flat.with_name("transcript_full.jsonl")
@@ -82,7 +82,7 @@ def test_find_antigravity_transcript_fails_safe_on_ambiguity_and_staleness(
     from src.session_view.reading import transcript_locate
 
     uuid = "595bd0ae-ec7f-41dd-a242-2fe7517ee288"
-    wanted = _agy_tree(tmp_path, r"E:\work\project", uuid)
+    wanted = _agy_tree(tmp_path, r"E:\sample\project", uuid)
     monkeypatch.setattr(transcript_locate, "_AGY_ROOT", tmp_path)
 
     # A second live Antigravity session in the same folder: the cache cannot
@@ -93,7 +93,7 @@ def test_find_antigravity_transcript_fails_safe_on_ambiguity_and_staleness(
     for other in (
         _agy_session(session_id="s2", alive=False),
         _agy_session(session_id="s2", agent="claude"),
-        _agy_session(session_id="s2", project_dir=r"E:\work\other"),
+        _agy_session(session_id="s2", project_dir=r"E:\sample\other"),
     ):
         assert transcript_locate.find_antigravity_transcript(_agy_session(), [other]) == wanted
 
@@ -112,7 +112,7 @@ def test_find_antigravity_transcript_fails_safe_on_ambiguity_and_staleness(
         _agy_session(started_at="not a time"), []
     ) is None
     (tmp_path / "cache" / "last_conversations.json").write_text(
-        json.dumps({r"E:\work\project": "../../../etc"}), encoding="utf-8"
+        json.dumps({r"E:\sample\project": "../../../etc"}), encoding="utf-8"
     )
     assert transcript_locate.find_antigravity_transcript(_agy_session(), []) is None
 
@@ -126,7 +126,7 @@ def test_find_pi_transcript_matches_the_state_row_key(tmp_path: Path, monkeypatc
     from src.session_view.reading import transcript_locate
 
     sid = "01a0b0e2-84d4-787a-ae98-eef7f26179bc"
-    folder = tmp_path / "--E--work-project--"
+    folder = tmp_path / "--E--sample-project--"
     folder.mkdir()
     wanted = folder / f"2026-09-17T19-40-30-292Z_{sid}.jsonl"
     wanted.write_text("{}\n", encoding="utf-8")
@@ -146,7 +146,7 @@ def test_find_pi_transcript_refuses_ambiguity_and_glob_syntax(tmp_path: Path, mo
     from src.session_view.reading import transcript_locate
 
     sid = "01a0b0e2-84d4-787a-ae98-eef7f26179bc"
-    for name in ("--E--work-a--", "--E--work-b--"):
+    for name in ("--E--sample-a--", "--E--sample-b--"):
         folder = tmp_path / name
         folder.mkdir()
         (folder / f"2026-09-17T19-40-30-292Z_{sid}.jsonl").write_text("{}\n", encoding="utf-8")
@@ -179,7 +179,7 @@ def _copilot_session_dir(root: Path, folder: str, cwd: str, created: str,
 def _copilot_session(**extra: Any) -> Dict[str, Any]:
     # 2026-09-17T21:57:30.465Z, the capture's own launch instant.
     row = {"session_id": "s1", "agent": "copilot", "alive": True,
-           "project_dir": r"E:\work\project", "started_at": 1_789_682_250.465}
+           "project_dir": r"E:\sample\project", "started_at": 1_789_682_250.465}
     row.update(extra)
     return row
 
@@ -194,18 +194,18 @@ def test_find_copilot_transcript_matches_cwd_and_launch_window(tmp_path: Path, m
 
     wanted = _copilot_session_dir(
         tmp_path, "79c18133-52bd-4f8f-9260-b33c853158be",
-        r"E:\work\project", "2026-09-17T21:57:34.176Z",
+        r"E:\sample\project", "2026-09-17T21:57:34.176Z",
     )
     monkeypatch.setattr(transcript_locate, "_COPILOT_STATE_DIR", tmp_path)
     assert transcript_locate.find_copilot_transcript(_copilot_session()) == wanted
     # Neither the separator nor the case of the harness's own spelling has
     # to match the session's.
     assert transcript_locate.find_copilot_transcript(
-        _copilot_session(project_dir="e:/work/project/")
+        _copilot_session(project_dir="e:/sample/project/")
     ) == wanted
     # A different folder is not this session's conversation.
     assert transcript_locate.find_copilot_transcript(
-        _copilot_session(project_dir=r"E:\work\other")
+        _copilot_session(project_dir=r"E:\sample\other")
     ) is None
     # A session launched long before this folder existed is not its owner.
     assert transcript_locate.find_copilot_transcript(
@@ -228,20 +228,20 @@ def test_find_copilot_transcript_refuses_two_candidates_in_one_window(
     from src.session_view.reading import transcript_locate
 
     _copilot_session_dir(tmp_path, "aaaaaaaa-0000-0000-0000-000000000001",
-                       r"E:\work\project", "2026-09-17T21:57:34.176Z")
+                       r"E:\sample\project", "2026-09-17T21:57:34.176Z")
     monkeypatch.setattr(transcript_locate, "_COPILOT_STATE_DIR", tmp_path)
     assert transcript_locate.find_copilot_transcript(_copilot_session()) is not None
     # A second launch in the same folder, 20 s later — still inside the
     # window, so neither folder can be claimed.
     _copilot_session_dir(tmp_path, "aaaaaaaa-0000-0000-0000-000000000002",
-                       r"E:\work\project", "2026-09-17T21:57:54.176Z")
+                       r"E:\sample\project", "2026-09-17T21:57:54.176Z")
     assert transcript_locate.find_copilot_transcript(_copilot_session()) is None
     # A same-folder session outside the window does not make the first
     # ambiguous — which is what keeps the ordinary case answerable.
     for stale in tmp_path.glob("aaaaaaaa-0000-0000-0000-000000000002/*"):
         stale.unlink()
     _copilot_session_dir(tmp_path, "aaaaaaaa-0000-0000-0000-000000000003",
-                       r"E:\work\project", "2026-09-17T22:05:00.000Z")
+                       r"E:\sample\project", "2026-09-17T22:05:00.000Z")
     assert transcript_locate.find_copilot_transcript(_copilot_session()) is not None
 
 
@@ -255,7 +255,7 @@ def test_find_copilot_transcript_needs_an_events_file(tmp_path: Path, monkeypatc
     monkeypatch.setattr(transcript_locate, "_COPILOT_STATE_DIR", tmp_path)
     events = _copilot_session_dir(
         tmp_path, "79c18133-52bd-4f8f-9260-b33c853158be",
-        r"E:\work\project", "2026-09-17T21:57:34.176Z", events=False,
+        r"E:\sample\project", "2026-09-17T21:57:34.176Z", events=False,
     )
     assert transcript_locate.find_copilot_transcript(_copilot_session()) is None
     events.write_text("{}\n", encoding="utf-8")
@@ -271,14 +271,14 @@ def test_find_copilot_transcript_survives_a_damaged_sidecar(tmp_path: Path, monk
     monkeypatch.setattr(transcript_locate, "_COPILOT_STATE_DIR", tmp_path)
     (tmp_path / "broken").mkdir()
     (tmp_path / "broken" / "workspace.yaml").write_text(
-        "cwd: E:\\work\\project\ncreated_at: not-a-timestamp\n", encoding="utf-8"
+        "cwd: E:\\sample\\project\ncreated_at: not-a-timestamp\n", encoding="utf-8"
     )
     (tmp_path / "keyless").mkdir()
     (tmp_path / "keyless" / "workspace.yaml").write_text("id: x\n", encoding="utf-8")
     assert transcript_locate.find_copilot_transcript(_copilot_session()) is None
     wanted = _copilot_session_dir(
         tmp_path, "79c18133-52bd-4f8f-9260-b33c853158be",
-        r"E:\work\project", "2026-09-17T21:57:34.176Z",
+        r"E:\sample\project", "2026-09-17T21:57:34.176Z",
     )
     assert transcript_locate.find_copilot_transcript(_copilot_session()) == wanted
 
@@ -290,7 +290,7 @@ def test_find_copilot_transcript_needs_a_dir_and_a_start(tmp_path: Path, monkeyp
 
     monkeypatch.setattr(transcript_locate, "_COPILOT_STATE_DIR", tmp_path)
     _copilot_session_dir(tmp_path, "79c18133-52bd-4f8f-9260-b33c853158be",
-                       r"E:\work\project", "2026-09-17T21:57:34.176Z")
+                       r"E:\sample\project", "2026-09-17T21:57:34.176Z")
     assert transcript_locate.find_copilot_transcript(_copilot_session(project_dir="")) is None
     assert transcript_locate.find_copilot_transcript(_copilot_session(started_at=None)) is None
     # An ISO `started_at` (a row read back from JSON state) works too.
@@ -315,7 +315,7 @@ def _claude_folder(root: Path, name: str, *files: Tuple[str, float]) -> Path:
 
 def _claude_session(**extra: Any) -> Dict[str, Any]:
     row = {"session_id": "s1", "agent": "claude", "alive": True,
-           "project_dir": r"E:\work\project", "started_at": 1_000_000.0}
+           "project_dir": r"E:\sample\project", "started_at": 1_000_000.0}
     row.update(extra)
     return row
 
@@ -330,17 +330,17 @@ def test_resolve_claude_transcript_takes_the_newest_in_the_cwd_folder(
 
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
     folder = _claude_folder(
-        tmp_path, "E--work-project", ("old", 1_000_100.0), ("new", 1_000_200.0)
+        tmp_path, "E--sample-project", ("old", 1_000_100.0), ("new", 1_000_200.0)
     )
     session = _claude_session()
     assert transcript_locate.resolve_claude_transcript(session, [session])[0] == folder / "new.jsonl"
     # The session's own spelling of the directory need not match the folder's.
     assert transcript_locate.resolve_claude_transcript(
-        _claude_session(project_dir="e:/work/project/"), []
+        _claude_session(project_dir="e:/sample/project/"), []
     )[0] == folder / "new.jsonl"
     # A different working directory is a different session's conversation.
     assert transcript_locate.resolve_claude_transcript(
-        _claude_session(project_dir=r"E:\work\other"), []
+        _claude_session(project_dir=r"E:\sample\other"), []
     )[0] is None
 
 
@@ -354,7 +354,7 @@ def test_resolve_claude_transcript_matches_a_lowercased_legacy_folder(
     from src.session_view.reading import transcript_locate
 
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
-    folder = _claude_folder(tmp_path, "e--work-project", ("conv", 1_000_100.0))
+    folder = _claude_folder(tmp_path, "e--sample-project", ("conv", 1_000_100.0))
     assert transcript_locate.resolve_claude_transcript(
         _claude_session(), []
     )[0] == folder / "conv.jsonl"
@@ -370,14 +370,14 @@ def test_resolve_claude_transcript_fails_safe_on_ambiguity_and_staleness(
     from src.session_view.reading import transcript_locate
 
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
-    _claude_folder(tmp_path, "E--work-project", ("conv", 1_000_100.0))
+    _claude_folder(tmp_path, "E--sample-project", ("conv", 1_000_100.0))
     sibling = _claude_session(session_id="s2")
     assert transcript_locate.resolve_claude_transcript(_claude_session(), [sibling])[0] is None
     # A dead sibling, one in another folder, or another agent's, all leave
     # exactly one live claimant here.
     for other in (
         _claude_session(session_id="s2", alive=False),
-        _claude_session(session_id="s2", project_dir=r"E:\work\other"),
+        _claude_session(session_id="s2", project_dir=r"E:\sample\other"),
         _claude_session(session_id="s2", agent="codex"),
     ):
         assert transcript_locate.resolve_claude_transcript(_claude_session(), [other])[0] is not None
@@ -410,7 +410,7 @@ def test_resolve_claude_transcript_keeps_its_two_guard_shape_for_transcript(
     from src.session_view.reading import transcript_locate
 
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
-    folder = _claude_folder(tmp_path, "E--work-project", ("conv", 1_000_100.0))
+    folder = _claude_folder(tmp_path, "E--sample-project", ("conv", 1_000_100.0))
     (folder / "conv.jsonl").write_text(
         json.dumps({"type": "ai-title", "aiTitle": "A totally different name"})
         + "\n",
@@ -431,16 +431,16 @@ def test_resolve_claude_transcript_needs_a_dir_a_start_and_a_folder(
     from src.session_view.reading import transcript_locate
 
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
-    _claude_folder(tmp_path, "E--work-project", ("conv", 1_000_100.0))
+    _claude_folder(tmp_path, "E--sample-project", ("conv", 1_000_100.0))
     assert transcript_locate.resolve_claude_transcript(_claude_session(project_dir=""), [])[0] is None
     assert transcript_locate.resolve_claude_transcript(_claude_session(started_at=None), [])[0] is None
     # An ISO `started_at` (a row read back from JSON state) works too.
     assert transcript_locate.resolve_claude_transcript(
         _claude_session(started_at="1970-01-12T13:46:40Z"), []
     )[0] is not None
-    _claude_folder(tmp_path, "E--work-empty")
+    _claude_folder(tmp_path, "E--sample-empty")
     assert transcript_locate.resolve_claude_transcript(
-        _claude_session(project_dir=r"E:\work\empty"), []
+        _claude_session(project_dir=r"E:\sample\empty"), []
     )[0] is None
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path / "gone")
     assert transcript_locate.resolve_claude_transcript(_claude_session(), [])[0] is None
@@ -462,7 +462,7 @@ def test_resumed_claude_session_reads_its_conversation_before_the_first_prompt(
 
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
     folder = _claude_folder(
-        tmp_path, "E--work-project",
+        tmp_path, "E--sample-project",
         (_RESUMED, 1_000_100.0), (_OTHER, 1_000_150.0),
     )
     fresh_start = {"started_at": 2_000_000.0}
@@ -496,7 +496,7 @@ def test_fresh_and_bare_resume_sessions_keep_both_guards(
     from src.session_view.reading import transcript_locate
 
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
-    _claude_folder(tmp_path, "E--work-project", (_RESUMED, 1_000_100.0))
+    _claude_folder(tmp_path, "E--sample-project", (_RESUMED, 1_000_100.0))
     for flags in ("--model opus", "--resume --model opus", "--resume"):
         session = _claude_session(flags=flags, started_at=2_000_000.0)
         assert transcript_locate.resolve_claude_transcript(session, [session]) == (
@@ -519,7 +519,7 @@ def test_resumed_session_that_moved_on_is_refused_by_its_title(
     from src.session_view.reading import transcript_locate
 
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", tmp_path)
-    folder = _claude_folder(tmp_path, "E--work-project", (_RESUMED, 1_000_100.0))
+    folder = _claude_folder(tmp_path, "E--sample-project", (_RESUMED, 1_000_100.0))
     path = folder / f"{_RESUMED}.jsonl"
     path.write_text(
         json.dumps({"type": "ai-title", "aiTitle": "Fix the backup job"}) + "\n",
@@ -554,7 +554,7 @@ def _channel_world(tmp_path: Path, monkeypatch, keys: str = "abc") -> Tuple[Path
     projects, registry = tmp_path / "projects", tmp_path / "sessions"
     monkeypatch.setattr(transcript_locate, "_CLAUDE_PROJECTS_DIR", projects)
     monkeypatch.setattr(transcript_locate, "_CLAUDE_SESSIONS_DIR", registry)
-    folder = _claude_folder(projects, "E--work-project", *((_CONV[k], 1_000_100.0 + i) for i, k in enumerate(keys)))
+    folder = _claude_folder(projects, "E--sample-project", *((_CONV[k], 1_000_100.0 + i) for i, k in enumerate(keys)))
     for pid, key in enumerate(keys, start=100):
         _registry_entry(registry, pid, key)
     return folder, [_channel_session(k) for k in keys]
@@ -598,7 +598,7 @@ def test_bridge_id_never_guesses_when_the_registry_cannot_say(tmp_path: Path, mo
     assert transcript_locate.resolve_claude_transcript(a, live) == (None, refused)
     (registry / "999.json").unlink()
     # A record from another folder is not this session's.
-    _registry_entry(registry, 100, "a", cwd=r"E:\work\elsewhere")
+    _registry_entry(registry, 100, "a", cwd=r"E:\sample\elsewhere")
     assert transcript_locate.resolve_claude_transcript(a, live) == (None, refused)
     _registry_entry(registry, 100, "a")
     # A conversation id with no file on disk, or no id at all.

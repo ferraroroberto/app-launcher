@@ -14,7 +14,7 @@ _ARCHIVED_URL = re.compile(r".*/api/life-os/archived(\?.*)?$")
 
 _FAKE_SKILLS = {
     "available": True,
-    "life_os_dir": "E:/automation/life-os",
+    "life_os_dir": "E:/sample/life-os",
     "skills": [
         {
             "id": "journal-daily",
