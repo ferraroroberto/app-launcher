@@ -81,7 +81,8 @@ def test_a_lane_brief_is_saved_listed_renamed_started_from_and_deleted(
     expect(page.locator("#boardPlaybooks")).to_be_hidden()
 
     # Save from the Done row: ask for a name, post it with the lane.
-    page.locator("#boardColDone .board-playbook-chip").click()
+    page.locator("#boardColDone .board-done-kebab").click()
+    open_row_menu(page).locator("[data-item=board-done-playbook]").click()
     dialog = page.locator("#confirmDialog")
     dialog.locator("#confirmDialogInput").fill("Docs sweep")
     dialog.locator("#confirmDialogOk").click()
@@ -89,8 +90,8 @@ def test_a_lane_brief_is_saved_listed_renamed_started_from_and_deleted(
     assert sent[0] == ("SAVE", {"repo": "demo-project", "number": 21, "name": "Docs sweep"})
     expect(page.locator("#boardPlaybooks .board-playbook")).to_contain_text("from demo-project#21 · never used")
     surface(page, "board.playbooks")
-    # The row's lane is now a playbook, so its chip is gone.
-    expect(page.locator("#boardColDone .board-playbook-chip")).to_have_count(0)
+    # The row's lane is now a playbook: nothing is left to offer, so its kebab is gone.
+    expect(page.locator("#boardColDone .board-done-kebab")).to_have_count(0)
 
     # Start a backlog issue from the playbook: the brief is pre-filled, edited, sent with the id.
     page.locator('#boardColBacklog .board-issue-kebab').click()

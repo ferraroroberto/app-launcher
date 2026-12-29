@@ -112,11 +112,11 @@ def test_permission_card_allows_once_and_waits_for_the_prompt_to_go(
 
     expect(card.locator('[data-row-action="decision"]')).to_have_text(["Allow once", "Deny"])
 
-    # A prompt the launcher can't read: it needs you, with Open session only.
+    # A prompt the launcher can't read: it needs you, with no buttons.
     odd = lanes.locator('li[data-session-id="s-odd"] [data-surface="board.permission-gate"]')
     expect(odd).to_contain_text("Needs you")
     expect(odd.get_by_role("button", name="Allow once")).to_have_count(0)
-    expect(odd.get_by_role("button", name="Open session")).to_be_enabled()
+    expect(odd.get_by_role("button")).to_have_count(0)
 
     # Allow once: the Yes option, with the prompt it was for; confirmed only
     # once that prompt has left the screen.
@@ -143,6 +143,6 @@ def test_permission_card_allows_once_and_waits_for_the_prompt_to_go(
     expect(card).to_have_attribute("data-delivery", "ready")
     assert len(answers) == 2
 
-    # Open session opens the session's drawer.
-    card.get_by_role("button", name="Open session").click()
+    # The row's own tap opens the session's drawer.
+    lanes.locator('li[data-session-id="s-perm"] > .action-row-main').click()
     expect(lanes.locator('li[data-session-id="s-perm"]')).to_have_class(re.compile(r"\bexpanded\b"))

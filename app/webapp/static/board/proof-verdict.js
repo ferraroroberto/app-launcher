@@ -4,7 +4,7 @@
  *
  * States, from card.verdict.state:
  *   ok          "Judge ok" and the judge's one sentence;
- *   doubt       "Judge: N doubts", each quoted, with Open proof, Looks fine
+ *   doubt       "Judge: N doubts", each quoted, with Looks fine
  *               (records the owner's call) and File a fix (opens the sheet
  *               below, pre-filled; nothing is filed until its File the issue
  *               is tapped, and the server then tells the chief). Either answer
@@ -14,6 +14,7 @@
  *               a doubt the lane could not clear and merged over: "Merged with
  *               N open doubts" in the danger colour, otherwise as doubt;
  *   not_judged  "Not judged" and why. Never shown as a pass.
+ * The report itself opens from the row's menu (proof-chip.js).
  * A row with no stored proof has no verdict ("no proof" is proof-chip.js's).
  */
 
@@ -22,7 +23,6 @@ import { el } from '../widgets/dom-utils.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { plural } from '../shared/format.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
-import { openProof } from './proof-chip.js';
 
 // The fleet's issue-title style: `<Area>: <description>`, at most 72 characters.
 const TITLE_MAX = 72;
@@ -111,8 +111,6 @@ export function verdictBlock(card) {
   if (doubted) {
     const actions = el('div', 'board-verdict-actions');
     actions.append(
-      verdictButton('Open proof', 'button-tint',
-        function (btn) { openProof(card, btn); }, { track: 'board.verdict-open-proof' }),
       verdictButton('Looks fine', 'button-tint',
         function (btn) { looksFine(card, btn, block); }, { track: 'board.verdict-looks-fine', decision: true }),
       verdictButton('File a fix', 'button-ghost',

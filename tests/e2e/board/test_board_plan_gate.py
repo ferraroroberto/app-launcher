@@ -74,17 +74,17 @@ def _tick_until(page: Page, reads: list, card, text: str) -> None:
 
 
 def _assert_readable_in_a_narrow_lane(card, detached) -> None:
-    """A live button never wears the disabled look, and no footer label wraps."""
+    """A live button never wears the disabled look, and no label wraps."""
     look = "b => [getComputedStyle(b).color, getComputedStyle(b).backgroundColor].join()"
     for name in ("Refine…", "Stop"):
         live = card.get_by_role("button", name=name).evaluate(look)
         assert live != detached.get_by_role("button", name=name).evaluate(look), f"{name} looks disabled"
-    wrapped = card.locator(".board-plan-gate-foot > *").evaluate_all(
+    wrapped = card.locator(".board-plan-gate-more, .board-plan-gate-actions button").evaluate_all(
         "els => els.filter(n => { const r = document.createRange(); r.selectNodeContents(n);"
         " return new Set([...r.getClientRects()].map(c => Math.round(c.top))).size !== 1"
         " || n.scrollWidth > n.clientWidth; }).map(n => n.textContent)"
     )
-    assert wrapped == [], f"footer labels wrapped: {wrapped}"
+    assert wrapped == [], f"labels wrapped: {wrapped}"
 
 
 def test_plan_card_answers_a_lane_and_waits_for_the_pickup(
@@ -125,8 +125,8 @@ def test_plan_card_answers_a_lane_and_waits_for_the_pickup(
         expect(detached.get_by_role("button", name=name)).to_be_disabled()
     _assert_readable_in_a_narrow_lane(card, detached)
 
-    # Read in full opens the whole plan in the viewer.
-    card.get_by_role("button", name="Read in full").click()
+    # The head's open button shows the whole plan in the viewer.
+    card.get_by_role("button", name="Open the whole plan").click()
     expect(page.locator("#htmlViewer")).to_contain_text("Ship")
     page.locator("#htmlViewerClose").click()
 

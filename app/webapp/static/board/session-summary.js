@@ -8,6 +8,7 @@
  */
 
 import { chip, stateWord } from '../widgets/glance.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 
 // The lane's issue leads the title unless the session's name already starts
 // with it (a chief dispatch is named "<repo>#<N> <title>").
@@ -77,9 +78,10 @@ export function prButton(card) {
   const btn = document.createElement('button');
   btn.dataset.track = 'board.session-pr';
   btn.type = 'button';
-  btn.className = 'button-surface board-done-action board-session-pr';
-  btn.setAttribute('aria-label', 'Open PR #' + pr.number + ' on GitHub');
-  btn.textContent = 'PR #' + pr.number;
+  btn.className = 'icon-button action-row-verb board-session-pr';
+  btn.title = 'Open PR #' + pr.number + ' on GitHub';
+  btn.setAttribute('aria-label', btn.title);
+  btn.innerHTML = icon('external-link');
   btn.addEventListener('click', function () { window.open(pr.url, '_blank', 'noopener'); });
   return btn;
 }
