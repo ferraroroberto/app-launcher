@@ -142,6 +142,8 @@
   "telegram_bot_token": "",
   "telegram_chat_id": "",
   "telegram_chat_log": "",
+  "_comment_telegram_chats": "More chats a voice call may write to through the same bot, one {name, kind, chat_id} each; kind is group, direct or channel, and a direct chat works only after that person pressed Start in the bot. Coding alerts (telegram_chat_id) and Coding log (telegram_chat_log) are listed on their own. Every chat is off until switched on in Settings > Security > Voice connector > Send to Telegram.",
+  "telegram_chats": [],
   "jobs_coverage_interval_minutes": 60,
   "session_retention_days": 365,
   "secrets": {},

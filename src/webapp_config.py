@@ -552,6 +552,9 @@ class WebappConfig:
     # telegram_chat_id, so a single-chat setup is unchanged. Failure alerts
     # never use it.
     telegram_chat_log: str = ""
+    # Further chats the same bot may write to from a voice call, each a
+    # {name, kind, chat_id} record; see src.voice_connector.standing.telegram_chats.
+    telegram_chats: list = field(default_factory=list)
     # --- Jobs missed-fire coverage --------------------------
     # How often the webapp re-scans every scheduled job for coverage: a
     # missing/disabled Task Scheduler entry, or an elapsed slot with no run

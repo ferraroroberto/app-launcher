@@ -506,6 +506,13 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "the passkey.",
     ),
     (
+        lambda p: p == "/api/voice-connector/telegram/send",
+        "passkey",
+        "The voice connector's Telegram send, asked from this PC: it writes to other "
+        "people as the owner, so any other caller needs the passkey and the public "
+        "tunnel is refused. GET .../telegram/chats (names only) stays token-only.",
+    ),
+    (
         lambda p: p == "/api/voice-connector/memory" or p.startswith("/api/voice-connector/memory/"),
         "passkey",
         "Settings › Security › Voice connector › Memory: the owner's standing notes, "

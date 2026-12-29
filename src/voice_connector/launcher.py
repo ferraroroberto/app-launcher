@@ -40,6 +40,7 @@ TIMEOUT_S = 10.0
 #: Every route this client may call, all GET. A path outside these is a bug in
 #: the caller, refused here so no tool can reach a route that changes a session.
 READ_ROUTES = (
+    re.compile(r"^/api/voice-connector/telegram/chats$"),
     re.compile(r"^/api/claude-code/sessions$"),
     re.compile(r"^/api/board$"),
     re.compile(r"^/api/board/chief-plan$"),
@@ -60,7 +61,7 @@ READ_ROUTES = (
 #: Every route the write tools may POST to: send, start, resume, stop,
 #: rename, switch model, the chief, Life OS, the Board's issue routes, and
 #: the answers to a question, a plan, a permission prompt and the Board's sheet,
-#: and the quick off for batch confirm.
+#: the quick off for batch confirm, and a message to a switched-on Telegram chat.
 WRITE_ROUTES = (
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/input$"),
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/stop$"),
@@ -79,6 +80,8 @@ WRITE_ROUTES = (
     re.compile(r"^/api/board/answers$"),
     # Turns batch confirm off only; nothing here can turn it on.
     re.compile(r"^/api/voice-connector/batching-off$"),
+    # The launcher checks the owner's switches itself; nothing here can move one.
+    re.compile(r"^/api/voice-connector/telegram/send$"),
 )
 
 #: A send or a start can wait on the session-host's own settle-and-verify

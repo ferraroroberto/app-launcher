@@ -62,16 +62,27 @@ _INSIDE = """el => {
 }"""
 
 
+def _move(current: dict, telegram: dict, target: str, on: bool) -> None:
+    """What the switch route saves, into the mock's state."""
+    if target == "telegram":
+        telegram["enabled"] = on
+    elif target.startswith("telegram:"):
+        telegram["chats"][0]["on"] = on
+    else:
+        current["enabled" if target == "master" else target] = on
+
+
 def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) -> None:
     page = authed_page
     current = {"enabled": False, "grok": False}
     window = {"armed": False, "seconds_left": 0, "armed_until": None}
     posts: list = []
     settings = dict(_SETTINGS)
+    telegram: dict = {"enabled": False, "chats": []}
 
     def _read(route):
         _json(route, {**_state(current["enabled"], current["grok"]), "armed": dict(window),
-                      "settings": dict(settings)})
+                      "settings": dict(settings), "telegram": telegram})
 
     def _arm(route):
         arming = route.request.url.endswith("/arm")
@@ -83,10 +94,7 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
     def _switch(route):
         body = route.request.post_data_json
         posts.append(body)
-        if body["target"] == "master":
-            current["enabled"] = body["on"]
-        else:
-            current[body["target"]] = body["on"]
+        _move(current, telegram, body["target"], body["on"])
         _json(route, {"target": body["target"], "on": body["on"],
                       "confirmed": True if body["target"] == "master" else None, "problems": []})
 
@@ -161,6 +169,29 @@ def test_voice_connector_switches_and_calls(authed_page: Page, base_url: str) ->
 
     _check_setup(page, sheet, posts)
     _check_memory(sheet, memory_posts)
+    _check_telegram(sheet, posts, telegram)
+
+
+def _check_telegram(sheet, posts: list, telegram: dict) -> None:
+    """Telegram: the empty line, then a chat's switch, disabled but keeping
+    its choice while the master is off."""
+    master = sheet.locator("#voiceConnectorTelegram .toggle")
+    empty = sheet.locator("#voiceConnectorTelegramEmpty")
+    expect(empty).to_be_visible()
+    telegram["chats"].append({"id": "family", "name": "Family", "kind": "group", "on": False})
+    before = len(posts)
+    master.click()
+    chat = sheet.locator('[data-telegram-chat="family"] .toggle')
+    expect(chat).to_be_enabled()
+    expect(empty).to_be_hidden()
+    assert stable_eval(chat, _INSIDE) is True, "a chat's switch overflows the sheet"
+    chat.click()
+    expect(chat).to_have_attribute("aria-checked", "true")
+    master.click()
+    expect(chat).to_be_disabled()
+    expect(chat).to_have_attribute("aria-checked", "true")
+    assert posts[before:] == [{"target": "telegram", "on": True}, {"target": "telegram:family", "on": True},
+                              {"target": "telegram", "on": False}]
 
 
 def _check_setup(page: Page, sheet, posts: list) -> None:
