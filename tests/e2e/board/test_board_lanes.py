@@ -42,6 +42,8 @@ def test_lane_toolbar_and_start_with_geometry(
     `.model-combo` (#496/#851), in the Backlog lane.
 
     (3) #2927: every card-to-card gap on the Board is the Code tab's.
+
+    (4) #3535: no wrapped meta line starts with a separator.
     """
     _mock_board(authed_page)
     _open_board(authed_page, base_url)
@@ -96,8 +98,11 @@ def test_lane_toolbar_and_start_with_geometry(
     assert picker.evaluate("el => el.tagName") == "BUTTON"
     expect(authed_page.locator("#paneBoard select")).to_have_count(0)
 
-    # (3) One gap between adjacent cards. Last: it reloads on a full board.
+    # (3) One gap between adjacent cards. It reloads on a full board.
     assert_every_board_gap_is_the_code_tabs(authed_page, base_url, browser_name, tmp_path)
+
+    # (4) Last: it reloads on a board whose rows wrap.
+    _assert_no_row_starts_with_a_separator(authed_page, base_url)
 
 
 def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
@@ -465,10 +470,7 @@ _SEPARATORS_JS = """(pane) => [...pane.querySelectorAll(
 })"""
 
 
-@pytest.mark.iphone
-def test_wrapped_session_meta_never_starts_with_a_separator(
-    authed_page: Page, base_url: str
-) -> None:
+def _assert_no_row_starts_with_a_separator(authed_page: Page, base_url: str) -> None:
     """#3535 — at phone width a session or journal row's meta wraps its tail
     words onto a second line, which must not open with the separator dot."""
     payload = _board_payload()
