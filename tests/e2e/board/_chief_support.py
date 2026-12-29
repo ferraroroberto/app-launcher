@@ -28,10 +28,10 @@ _CHIEF_CARD = {
 
 _WORKER_CARD = {
     "session_id": "s-work", "kind": "pty", "agent": "claude",
-    "project_dir": "E:/sample/demo-kb", "name": "demo-kb",
+    "project_dir": "E:/sample/wiki-hq", "name": "wiki-hq",
     "alive": True, "started_at": "2026-07-18T06:30:00Z",
     "live_title": "weekly recap", "prompt_title": "",
-    "project": "demo-kb", "status": "working", "age_seconds": 240,
+    "project": "wiki-hq", "status": "working", "age_seconds": 240,
 }
 
 
@@ -194,7 +194,7 @@ _QUESTIONS = [
          {"label": "Only the first"},
          {"label": "Hold them"},
      ]},
-    {"id": "q-days", "text": "Which days?", "repo": "demo-kb", "question": "Which days work?",
+    {"id": "q-days", "text": "Which days?", "repo": "wiki-hq", "question": "Which days work?",
      "multi": True, "recommendation": "Mon and Wed suit the gym.",
      "options": [{"label": "Mon"}, {"label": "Wed"}, {"label": "Fri"}]},
     {"text": "Remember the last tab?", "ref": "app-launcher#1131"},

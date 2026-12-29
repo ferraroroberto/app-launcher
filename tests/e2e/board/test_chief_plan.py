@@ -147,7 +147,7 @@ def _mock_repo_filter_board(page: Page, tmp_path) -> list:
             body=_json.dumps({"scan_root": "", "apps": [
                 {"id": "cc-" + name, "kind": "claude-code", "name": name,
                  "project_dir": "E:/sample/" + name}
-                for name in ("app-launcher", "fleet-config", "demo-kb")
+                for name in ("app-launcher", "fleet-config", "wiki-hq")
             ]}),
         ),
     )
@@ -217,7 +217,7 @@ def test_repo_filter_narrows_the_plan_and_its_questions(
     expect(plan_body.locator(".board-plan-group").nth(2)).to_contain_text("answer sheet")
 
     # No lane or queue row is Life OS's, so both groups go, not left empty.
-    pick("demo-kb")
+    pick("wiki-hq")
     expect(waiting).to_have_count(2)
     expect(waiting.nth(0)).to_contain_text("Which days?")
     expect(headings).to_have_text(["Questions"])
