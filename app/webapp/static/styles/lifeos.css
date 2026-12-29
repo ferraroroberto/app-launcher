@@ -184,9 +184,11 @@
   .lifeos-filter-clear:not([hidden]) ~ .lifeos-convo-scope #lifeOsConvoScopeName { max-width: 2.25rem; }
   .lifeos-search .lifeos-filter-clear { margin-inline: -8px; }
 }
-/* The placeholder ellipsizes rather than clipping mid-word when the scope
-   chip takes its share of the field. */
+/* A field too short for its placeholder ellipsizes it rather than clipping
+   mid-word. Beside the scope chip there is no placeholder at all: the chip
+   takes most of a narrow field, and already says what is searched. */
 .lifeos-search input { text-overflow: ellipsis; }
+.lifeos-search:has(.lifeos-convo-scope:not([hidden])) input::placeholder { color: transparent; }
 /* The ✕ is the field's own: the browser's native one would be a second. It
    is a 44px target in a 36px field, so it reaches 4px past each edge. */
 .lifeos-search input::-webkit-search-cancel-button { -webkit-appearance: none; appearance: none; }
