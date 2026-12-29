@@ -133,11 +133,11 @@ function paint() {
 async function readLive() {
   if (state.tab !== 'lifeos') return;
   try {
-    const body = await jsonApi('/api/life-os/live');
+    const body = await jsonApi('/api/skill-repo/live');
     available = body.available === true;
     sessions = body.sessions || [];
   } catch (exc) {
-    logPollFailure('life-os live sessions fetch failed', exc);
+    logPollFailure('Life OS live sessions fetch failed', exc);
     available = false;
     sessions = [];
   }

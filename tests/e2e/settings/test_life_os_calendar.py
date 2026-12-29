@@ -49,7 +49,7 @@ def _mock(page: Page, calendars: dict) -> list:
     page.route(re.compile(r".*/api/google/connection$"), lambda route: _json(route, {"connections": [{
         "id": "calendar", "label": "Google Calendar", "state": "missing", "account": None,
         "scopes": [], "last_success": None, "consent_command": _COMMAND}]}))
-    page.route(re.compile(r".*/api/life-os/calendar/calendars$"), lambda route: _json(route, calendars))
+    page.route(re.compile(r".*/api/skill-repo/calendar/calendars$"), lambda route: _json(route, calendars))
     return posts
 
 
@@ -64,7 +64,7 @@ def test_google_calendar_block(authed_page: Page, base_url: str) -> None:
 
     create = page.locator("#lifeOsCalendarCreateToggle")
     delete = page.locator("#lifeOsCalendarDeleteToggle")
-    value = page.locator('[data-settings-value="life-os-calendars"]')
+    value = page.locator('[data-settings-value="skill-repo-calendars"]')
     expect(value).to_have_text("None")
     expect(create).to_have_attribute("aria-checked", "false")
     expect(delete).to_have_attribute("aria-checked", "false")

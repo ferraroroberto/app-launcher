@@ -1,6 +1,6 @@
 """The sessions running in the Life OS checkout, for the tab's Live now group.
 
-    GET /api/life-os/live → {"available": bool, "sessions": [...]}  (token)
+    GET /api/skill-repo/live → {"available": bool, "sessions": [...]}  (token)
 
 Read from the session host, not from the conversation index, so a session
 shows before Life OS has recorded its conversation. It returns what the
@@ -49,7 +49,7 @@ def _cards(cfg: WebappConfig, sessions: List[Dict[str, Any]]) -> Dict[str, Dict[
     return {str(c.get("session_id")): c for c in cards if c.get("session_id")}
 
 
-@router.get("/api/life-os/live")
+@router.get("/api/skill-repo/live")
 async def live_now(request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
     try:

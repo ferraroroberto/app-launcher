@@ -161,7 +161,7 @@ def _call(method: str, path: str, *, query: Optional[Dict[str, str]] = None,
           body: Optional[Dict[str, Any]] = None, timeout: float = 30.0) -> Dict[str, Any]:
     """One relay request. Always returns a dict with a ``state``."""
     url, profile, token = _env()
-    target = f"{url}/api/life-os/channels/{urllib.parse.quote(profile)}/relay/{path}"
+    target = f"{url}/api/skill-repo/channels/{urllib.parse.quote(profile)}/relay/{path}"
     if query:
         target += "?" + urllib.parse.urlencode(query)
     data = json.dumps(body).encode("utf-8") if body is not None else None

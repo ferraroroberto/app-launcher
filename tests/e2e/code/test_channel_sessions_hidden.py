@@ -55,11 +55,11 @@ def _session(sid: str, label: str, name: str, **extra) -> dict:
     return base
 
 
-_WORKER = _session("s-work", "", "life-os", live_title="weekly recap")
-_HEALTH = _session("s-tg-health", "telegram:health", "life-os")
+_WORKER = _session("s-work", "", "skill-repo", live_title="weekly recap")
+_HEALTH = _session("s-tg-health", "telegram:health", "skill-repo")
 # Its PTY repainted a second ago (#1647) but no turn can be read: the sheet
 # says "—", not "just now".
-_FAMILY = _session("s-tg-family", "telegram:family-chat", "life-os",
+_FAMILY = _session("s-tg-family", "telegram:family-chat", "skill-repo",
                    last_output_at=time.time() - 1, last_turn_at=None)
 _SESSIONS = [_WORKER, _HEALTH, _FAMILY]
 
@@ -70,7 +70,7 @@ def _card(sess: dict, status: str = "working") -> dict:
         "label": sess["label"], "project_dir": sess["project_dir"],
         "name": sess["name"], "alive": True, "started_at": sess["started_at"],
         "live_title": sess["live_title"], "prompt_title": "", "manual_title": "",
-        "project": "life-os", "status": status, "age_seconds": 120,
+        "project": "skill-repo", "status": status, "age_seconds": 120,
     }
 
 
@@ -187,7 +187,7 @@ def test_coding_list_swaps_channel_rows_for_a_summary_line_the_board_drops_them_
     authed_page.evaluate(
         """async () => {
           const { stopSession } = await import('/static/sessions/sessions.js');
-          await stopSession({ session_id: 's-tg-health', name: 'life-os' });
+          await stopSession({ session_id: 's-tg-health', name: 'skill-repo' });
         }"""
     )
     flush_requests(authed_page)

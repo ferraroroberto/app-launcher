@@ -1,6 +1,6 @@
 """The Google grant Life OS skills use for the calendar, as Settings reads it.
 
-The token belongs to the life-os checkout: its ``_shared/calendar`` helper writes
+The token belongs to the Life OS checkout: its ``_shared/calendar`` helper writes
 events with it, and reads which calendars it may write to from this app's
 ``webapp_config.json``. This module only looks: the connection's state, and the
 names of the calendars that can be picked. Nothing here creates or deletes.
@@ -37,14 +37,14 @@ CONNECTION_ID = "calendar"
 CONNECTION_LABEL = "Google Calendar"
 SCOPES = (CALENDAR_EVENTS, CALENDAR_READONLY)
 
-#: Relative to the life-os checkout, where its calendar helper keeps it.
+#: Relative to the Life OS checkout, where its calendar helper keeps it.
 HELPER_DIR = Path(".claude") / "skills" / "_shared" / "calendar"
 TOKEN_REL = HELPER_DIR / "state" / "google_token.json"
 
 #: Names another token file, so a disposable instance never reads the real one.
 TOKEN_ENV = "LAUNCHER_LIFE_OS_CALENDAR_TOKEN"
 
-#: Shown on screen, so relative to the life-os folder: no user name, no machine path.
+#: Shown on screen, so relative to the Life OS folder: no user name, no machine path.
 CONSENT_COMMAND = (
     r"cd .claude\skills\_shared\calendar; py -m vendor.google_oauth "
     "--token state/google_token.json --scope calendar.events --scope calendar.readonly"
@@ -72,7 +72,7 @@ def token_path(life_os_dir: str, env: Mapping[str, str] = os.environ) -> Path:
 
 
 def connection(life_os_dir: str) -> GoogleConnection:
-    """The one grant the Settings row shows, for the configured life-os checkout."""
+    """The one grant the Settings row shows, for the configured Life OS checkout."""
     return GoogleConnection(
         id=CONNECTION_ID,
         label=CONNECTION_LABEL,

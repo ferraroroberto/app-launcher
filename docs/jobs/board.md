@@ -338,7 +338,7 @@ When a question the sheet shows has a recommended option, one toggle sits above 
 ```
 Answers from the Board (2 of 3):
 1. [fleet-config#959] Approve the four plans? → Yes, all four (recommended) {id: q-plans}
-2. [life-os] Which days work? → Mon, Wed; Other: not Friday {id: q-days}
+2. [skill-repo] Which days work? → Mon, Wed; Other: not Friday {id: q-days}
 Skipped: 3
 Also: ship it tonight
 ```

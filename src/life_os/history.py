@@ -205,7 +205,7 @@ def read_captures(fleet_dir: Path, paths: list[Optional[Path]],
 
 def write_handoff(source: dict[str, Any], skill: str, capture_path: str) -> Path:
     """Persist only the selected conversation; expire prior owned artifacts."""
-    directory = runtime_data_dir("app-launcher", create=True).resolve() / "life-os-handoffs"
+    directory = runtime_data_dir("app-launcher", create=True).resolve() / "life-os-handoffs"  # term-app-exempt: a live data folder's name
     if directory.resolve() != directory:
         raise OSError("handoff directory escapes runtime data")
     directory.mkdir(exist_ok=True)

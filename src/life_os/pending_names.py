@@ -5,7 +5,7 @@ title is written beside its capture, which Life OS records only once the
 conversation has turns. A name given before then is kept here, on disk, until
 ``app/webapp/routers/life_os/life_os_names.py`` can write it onto the capture.
 
-Store: ``webapp/life-os-pending-names.json``, gitignored, atomically replaced:
+Store: :data:`PENDING_NAMES_FILE`, gitignored, atomically replaced:
 ``{<launcher session id>: {"title", "sids": [<conversation id>], "at": <epoch>}}``.
 """
 
@@ -23,7 +23,7 @@ from src._json_io import atomic_write_json, read_json_or
 logger = logging.getLogger(__name__)
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-PENDING_NAMES_FILE = PROJECT_ROOT / "webapp" / "life-os-pending-names.json"
+PENDING_NAMES_FILE = PROJECT_ROOT / "webapp" / "life-os-pending-names.json"  # term-app-exempt: a live state file's name
 # A name whose conversation was never recorded is dropped after this.
 MAX_AGE_SECONDS = 14 * 24 * 3600
 

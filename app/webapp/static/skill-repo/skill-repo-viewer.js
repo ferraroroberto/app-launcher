@@ -4,11 +4,11 @@
  * Opened by the conversation sheet's "Read the conversation", as a
  * tall sheet stacked over it: ✕, Escape and Done all come back to the sheet,
  * which holds every action (Resume, Rename, Copy link, Open raw, Delete).
- * An archived capture (life-os-convos.js) opens it straight from its row,
+ * An archived capture (skill-repo-convos.js) opens it straight from its row,
  * with Restore in Done's place.
  * On the wide layout the conversation sheet is a pane beside the list and
  * shows the same transcript inline, through the same mount (convo-pane.js).
- * The capture is parsed server-side (`/api/life-os/file/transcript`,
+ * The capture is parsed server-side (`/api/skill-repo/file/transcript`,
  * src/life_os/capture.py) into the entry shape the session overlay's Chat
  * pane already renders, and it is rendered by that pane's own renderer
  * (transcript-render.js): one transcript surface, two mounts,
@@ -75,7 +75,7 @@ export function createTranscriptMount(parts) {
     let body;
     try {
       body = await jsonApi(
-        source.url || '/api/life-os/file/transcript?path=' + encodeURIComponent(row.path)
+        source.url || '/api/skill-repo/file/transcript?path=' + encodeURIComponent(row.path)
       );
     } catch (exc) {
       if (mine !== seq) return;

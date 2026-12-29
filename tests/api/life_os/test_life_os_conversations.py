@@ -26,7 +26,7 @@ class TestConversationsList:
 
     def test_lists_newest_first(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/skills/journal-daily/conversations")
+        resp = client.get("/api/skill-repo/skills/journal-daily/conversations")
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["available"] is True
@@ -40,7 +40,7 @@ class TestConversationsList:
 
     def test_derives_path_the_file_viewer_accepts(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/skills/journal-daily/conversations")
+        resp = client.get("/api/skill-repo/skills/journal-daily/conversations")
         row = resp.json()["conversations"][0]
         rel = row["path"].replace("\\", "/")
         assert rel == (
@@ -48,11 +48,11 @@ class TestConversationsList:
             "2026-08-01-0900-ferry-booking.md"
         )
         # The whole point of deriving it: the existing viewer can open it.
-        assert client.get("/api/life-os/file?path=" + rel).status_code == 200
+        assert client.get("/api/skill-repo/file?path=" + rel).status_code == 200
 
     def test_digest_fields_survive(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/skills/journal-daily/conversations")
+        resp = client.get("/api/skill-repo/skills/journal-daily/conversations")
         row = resp.json()["conversations"][0]
         assert row["topic"] == "booking the ferry"
         assert row["decisions"] == "took the 07:40"
@@ -65,7 +65,7 @@ class TestConversationsList:
         Both shapes reach the client, and an old entry reads as an empty
         summary rather than a missing key."""
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/skills/journal-daily/conversations")
+        resp = client.get("/api/skill-repo/skills/journal-daily/conversations")
         rows = {r["file"]: r for r in resp.json()["conversations"]}
         assert rows["2026-07-02-1030-notion-schema.md"]["summary"] == (
             "Settled the property types for the reading list.")
@@ -82,7 +82,7 @@ class TestConversationsList:
         client, _, _ = life_os_client
         rows = {
             c["file"]: c for c in client.get(
-                "/api/life-os/skills/journal-daily/conversations"
+                "/api/skill-repo/skills/journal-daily/conversations"
             ).json()["conversations"]
         }
         assert rows["2026-08-01-0900-ferry-booking.md"]["resumable"] is True
@@ -99,7 +99,7 @@ class TestConversationsList:
             / "conversations" / "index.json"
         )
         index.unlink()
-        resp = client.get("/api/life-os/skills/journal-daily/conversations")
+        resp = client.get("/api/skill-repo/skills/journal-daily/conversations")
         assert resp.status_code == 200, resp.text
         assert resp.json() == {
             "skill": "journal-daily", "available": False, "conversations": []
@@ -113,14 +113,14 @@ class TestConversationsList:
             / "conversations" / "index.json"
         )
         index.write_text("{not json", encoding="utf-8")
-        resp = client.get("/api/life-os/skills/journal-daily/conversations")
+        resp = client.get("/api/skill-repo/skills/journal-daily/conversations")
         assert resp.status_code == 200, resp.text
         assert resp.json()["available"] is False
 
     def test_last_interaction_tracks_the_capture_mtime(self, life_os_client):
         """#886: ``last_interaction`` is the capture file's mtime, not its name.
 
-        life-os rewrites the same ``.md`` when a resumed session appends
+        Life OS rewrites the same ``.md`` when a resumed session appends
         turns, so mtime is the only "when was I last in this" signal that
         exists — the date-stamped filename (and therefore ``date``) keeps
         recording creation. Both must survive side by side; the UI sorts on
@@ -136,7 +136,7 @@ class TestConversationsList:
 
         rows = {
             c["file"]: c for c in client.get(
-                "/api/life-os/skills/journal-daily/conversations"
+                "/api/skill-repo/skills/journal-daily/conversations"
             ).json()["conversations"]
         }
         row = rows["2026-06-01-1917-trial.md"]
@@ -158,7 +158,7 @@ class TestConversationsList:
 
         rows = {
             c["file"]: c for c in client.get(
-                "/api/life-os/skills/journal-daily/conversations"
+                "/api/skill-repo/skills/journal-daily/conversations"
             ).json()["conversations"]
         }
         row = rows["2026-07-02-1030-notion-schema.md"]
@@ -166,7 +166,7 @@ class TestConversationsList:
 
     def test_unknown_skill_404(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/skills/nope/conversations")
+        resp = client.get("/api/skill-repo/skills/nope/conversations")
         assert resp.status_code == 404
 
 
@@ -196,7 +196,7 @@ class TestTargetedResume:
         client, _, overrides = life_os_client
         captured = self._spawn_capture(monkeypatch)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"mode": "pty", "resume_sid": RESUMABLE_SID},
         )
         assert resp.status_code == 200, resp.text
@@ -204,7 +204,7 @@ class TestTargetedResume:
         assert f"--resume {RESUMABLE_SID}" in captured["flags"]
         assert "/journal-daily" not in captured["flags"]
         assert not captured["flags"].endswith(" /resume")
-        # Still cwd'd in life-os: `claude --resume` only finds sessions
+        # Still cwd'd in Life OS: `claude --resume` only finds sessions
         # belonging to the cwd's project.
         assert captured["project_dir"] == str(overrides["life_os_dir"])
         body = resp.json()
@@ -218,7 +218,7 @@ class TestTargetedResume:
         client, _, _ = life_os_client
         captured = self._spawn_capture(monkeypatch)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={
                 "mode": "remote", "model": "opus", "resume_sid": RESUMABLE_SID,
             },
@@ -251,7 +251,7 @@ class TestTargetedResume:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", boom)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"mode": "pty", "resume_sid": bad},
         )
         assert resp.status_code == 400, resp.text
@@ -263,7 +263,7 @@ class TestTargetedResume:
         client, _, _ = life_os_client
         captured = self._spawn_capture(monkeypatch)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"mode": "pty", "resume": True},
         )
         assert resp.status_code == 200, resp.text
@@ -277,7 +277,7 @@ class TestTargetedResume:
         client, _, _ = life_os_client
         captured = self._spawn_capture(monkeypatch)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={
                 "mode": "pty",
                 "resume": True,
@@ -300,7 +300,7 @@ class TestTargetedResume:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", boom)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={
                 "model": "codex:gpt-6-astra",
                 "resume_sid": RESUMABLE_SID,
@@ -316,7 +316,7 @@ class TestConversationGate:
     def test_conversations_refused_over_cloudflare(self, life_os_client):
         client, _, _ = life_os_client
         resp = client.get(
-            "/api/life-os/skills/journal-daily/conversations",
+            "/api/skill-repo/skills/journal-daily/conversations",
             headers={"Cf-Ray": "abc-123"},
         )
         assert resp.status_code == 403
@@ -325,24 +325,24 @@ class TestConversationGate:
     def test_search_refused_over_cloudflare(self, life_os_client):
         client, _, _ = life_os_client
         resp = client.get(
-            "/api/life-os/conversations/search?q=ferry",
+            "/api/skill-repo/conversations/search?q=ferry",
             headers={"Cf-Ray": "abc-123"},
         )
         assert resp.status_code == 403
 
     def test_conversations_refused_off_tailnet(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/skills/journal-daily/conversations")
+        resp = client.get("/api/skill-repo/skills/journal-daily/conversations")
         assert resp.status_code == 403
 
     def test_search_refused_off_tailnet(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/conversations/search?q=ferry")
+        resp = client.get("/api/skill-repo/conversations/search?q=ferry")
         assert resp.status_code == 403
 
 
 class TestConversationTranscript:
-    """/api/life-os/file/transcript (#1119) — the viewer's parsed read.
+    """/api/skill-repo/file/transcript (#1119) — the viewer's parsed read.
 
     Same gate and jail as the raw file read, narrowed to conversation logs.
     Captures written here are synthetic; the real checkout is never read.
@@ -366,13 +366,13 @@ class TestConversationTranscript:
         # No _loopback fixture here: the gate is the point of this one.
         client, _, overrides = life_os_client
         rel = self._rel(overrides["life_os_dir"])
-        assert client.get(f"/api/life-os/file/transcript?path={rel}").status_code == 403
+        assert client.get(f"/api/skill-repo/file/transcript?path={rel}").status_code == 403
 
     def test_refused_over_cloudflare(self, life_os_client, _loopback):
         client, _, overrides = life_os_client
         rel = self._rel(overrides["life_os_dir"])
         resp = client.get(
-            f"/api/life-os/file/transcript?path={rel}",
+            f"/api/skill-repo/file/transcript?path={rel}",
             headers={"Cf-Ray": "abc-123"},
         )
         assert resp.status_code == 403
@@ -383,7 +383,7 @@ class TestConversationTranscript:
         life_os = overrides["life_os_dir"]
         rel = self._rel(life_os)
         (life_os / rel).write_text(self._CAPTURE, encoding="utf-8")
-        resp = client.get(f"/api/life-os/file/transcript?path={rel}")
+        resp = client.get(f"/api/skill-repo/file/transcript?path={rel}")
         assert resp.status_code == 200, resp.text
         body = resp.json()
         assert body["available"] is True and body["agent"] == "claude"
@@ -397,14 +397,14 @@ class TestConversationTranscript:
         client, _, overrides = life_os_client
         life_os = overrides["life_os_dir"]
         rel = self._rel(life_os, "2026-06-01-1917-trial.md")   # "trial log"
-        body = client.get(f"/api/life-os/file/transcript?path={rel}").json()
+        body = client.get(f"/api/skill-repo/file/transcript?path={rel}").json()
         assert body["available"] is False and body["reason"] == "no_turns"
         assert body["entries"] == []
 
     def test_path_jail_rejects_traversal(self, life_os_client, _loopback):
         client, _, _ = life_os_client
         resp = client.get(
-            "/api/life-os/file/transcript?path=../../../../etc/hosts"
+            "/api/skill-repo/file/transcript?path=../../../../etc/hosts"
         )
         assert resp.status_code == 400
         assert "escape" in resp.json()["detail"].lower()
@@ -414,7 +414,7 @@ class TestConversationTranscript:
         # would widen the raw viewer's own narrow delete/rename guard.
         client, _, _ = life_os_client
         resp = client.get(
-            "/api/life-os/file/transcript?path=identity/who-i-am.md"
+            "/api/skill-repo/file/transcript?path=identity/who-i-am.md"
         )
         assert resp.status_code == 403
         assert "conversation logs" in resp.json()["detail"]
@@ -422,7 +422,7 @@ class TestConversationTranscript:
     def test_missing_file_is_404(self, life_os_client, _loopback):
         client, _, _ = life_os_client
         resp = client.get(
-            "/api/life-os/file/transcript"
+            "/api/skill-repo/file/transcript"
             "?path=.claude/skills/journal-daily/conversations/nope.md"
         )
         assert resp.status_code == 404
@@ -438,5 +438,5 @@ class TestConversationTranscript:
         (life_os / rel).write_text(
             "**You**: " + "x" * 400 + "\n", encoding="utf-8"
         )
-        body = client.get(f"/api/life-os/file/transcript?path={rel}").json()
+        body = client.get(f"/api/skill-repo/file/transcript?path={rel}").json()
         assert body["available"] is True and body["truncated"] is True

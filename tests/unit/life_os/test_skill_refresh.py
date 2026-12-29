@@ -42,8 +42,8 @@ def _skill(root: Path) -> Path:
 
 @pytest.fixture
 def life_os(tmp_path: Path) -> Path:
-    _skill(tmp_path / "life-os")
-    return tmp_path / "life-os"
+    _skill(tmp_path / "skill-repo")
+    return tmp_path / "skill-repo"
 
 
 @pytest.fixture

@@ -343,7 +343,7 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "forced restarts, which name sessions, paths and addresses.",
     ),
     (
-        lambda p: p == "/api/life-os/file" or p.startswith("/api/life-os/file/"),
+        lambda p: p == "/api/skill-repo/file" or p.startswith("/api/skill-repo/file/"),
         "passkey",
         "Life OS private-content browser (#102): file read/delete/rename, and "
         "the conversation viewer's parsed read /file/transcript (#1119), "
@@ -351,9 +351,9 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
     ),
     (
         lambda p: (
-            p == "/api/life-os/recap/launch" or
+            p == "/api/skill-repo/recap/launch" or
             # exactly /skills/{id}/launch — /conversations/launch has its own row
-            (p.startswith("/api/life-os/skills/") and p.endswith("/launch")
+            (p.startswith("/api/skill-repo/skills/") and p.endswith("/launch")
              and p.count("/") == 5)
         ),
         "passkey",
@@ -374,18 +374,18 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
     ),
     (
         lambda p: (
-            p.startswith("/api/life-os/channels/")
+            p.startswith("/api/skill-repo/channels/")
             and (p.endswith("/launch") or p.endswith("/restart"))
         ),
         "passkey",
         "Life OS Telegram channel launch (#1366) and restart (#1675): each "
         "spawns a coding session with a chat bot attached (a restart stops the "
         "old one first), so they are terminal-grade like the skill launch "
-        "above. The profile list (GET /api/life-os/channels) carries no path or "
+        "above. The profile list (GET /api/skill-repo/channels) carries no path or "
         "secret and stays token-gated.",
     ),
     (
-        lambda p: p.startswith("/api/life-os/channels/") and p.count("/") == 4,
+        lambda p: p.startswith("/api/skill-repo/channels/") and p.count("/") == 4,
         "passkey",
         "Life OS Telegram bot settings (#1902): PATCH rewrites a bot's profile "
         "(its skill, relay switch and model), which steers what the next "
@@ -394,7 +394,7 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "their own suffix.",
     ),
     (
-        lambda p: p.startswith("/api/life-os/channels/") and "/relay/" in p,
+        lambda p: p.startswith("/api/skill-repo/channels/") and "/relay/" in p,
         "passkey",
         "Life OS Telegram relay (#1639): finds, resumes and steers a skill's "
         "conversations and reads their replies — terminal-grade. The routes "
@@ -402,13 +402,13 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "relay token, so this row is the off-box backstop, not the gate.",
     ),
     (
-        lambda p: p.startswith("/api/life-os/skills/") and p.endswith("/files"),
+        lambda p: p.startswith("/api/skill-repo/skills/") and p.endswith("/files"),
         "passkey",
         "Life OS per-skill file tree (#102) — same sensitivity as the file endpoint above.",
     ),
     (
         lambda p: (
-            p.startswith("/api/life-os/skills/") and
+            p.startswith("/api/skill-repo/skills/") and
             (p.endswith("/conversations") or p.endswith("/conversations/launch")
              or p.endswith("/conversations/resume-latest")
              or p.endswith("/conversations/model")
@@ -423,21 +423,21 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "a capture file.",
     ),
     (
-        lambda p: p == "/api/life-os/archived" or p.startswith("/api/life-os/archived/"),
+        lambda p: p == "/api/skill-repo/archived" or p.startswith("/api/skill-repo/archived/"),
         "passkey",
         "Life OS archived conversations: the zombie cleanup's backup holds "
         "captures, so listing, reading and restoring them is gated like the "
         "captures themselves.",
     ),
     (
-        lambda p: p.startswith("/api/life-os/calendar/"),
+        lambda p: p.startswith("/api/skill-repo/calendar/"),
         "passkey",
         "Life OS Google Calendar picker: the owner's calendar names are private "
         "content, so listing them is gated like the other Life OS private reads. The "
         "connection row beside it (/api/google/connection) holds only a masked account.",
     ),
     (
-        lambda p: p == "/api/life-os/conversations/search",
+        lambda p: p == "/api/skill-repo/conversations/search",
         "passkey",
         "Life OS conversation search (#727): searches the full capture text, so "
         "a hit can quote anything the terminal ever showed.",

@@ -228,7 +228,7 @@ class WebappConfig:
     life_os_favorites: list = field(default_factory=list)
     # Life OS conversations pinned above their skill's list, each `<skill>/<capture file>`.
     life_os_conversation_pins: list = field(default_factory=list)
-    # Root of the life-os checkout the Life OS tab surfaces: skills at `.claude/skills`,
+    # Root of the Life OS checkout the Life OS tab surfaces: skills at `.claude/skills`,
     # identity at `identity`. Without the skills dir the tab shows disabled, as Coding
     # does without `projects_dir`.
     life_os_dir: str = field(default_factory=default_life_os_dir)
@@ -243,7 +243,7 @@ class WebappConfig:
     # A resumed Life OS conversation re-reads its skill's instructions when
     # they changed since it last loaded them (src/life_os/skill_refresh.py).
     life_os_refresh_skill_instructions: bool = True
-    # Settings > Life OS > Google Calendar. The life-os calendar helper reads these
+    # Settings > Life OS > Google Calendar. The Life OS calendar helper reads these
     # three keys from this file: both switches are off and no calendar is writable
     # unless the value reads as exactly what it should.
     life_os_calendar_allow_create: bool = False

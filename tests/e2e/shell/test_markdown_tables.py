@@ -141,23 +141,23 @@ def _mock_life_os_doc(page: Page) -> None:
                 status=200, content_type="application/json", body=_json.dumps(body)),
         )
 
-    _json_route(r".*/api/life-os/recap-status$", {
+    _json_route(r".*/api/skill-repo/recap-status$", {
         "available": False, "ledger_exists": False, "age_days": None,
         "staleness": "fresh", "proposal_pending": False, "proposal_name": None,
     })
-    _json_route(r".*/api/life-os/skills(\?.*)?$", {
+    _json_route(r".*/api/skill-repo/skills(\?.*)?$", {
         "available": True, "life_os_dir": "",
         "skills": [{
             "id": "demo-skill", "name": "demo-skill", "command": "demo-skill",
             "description": "Synthetic skill.", "skill_md": ".claude/skills/demo-skill/SKILL.md",
         }],
     })
-    _json_route(r".*/api/life-os/skills/demo-skill/files$", {
+    _json_route(r".*/api/skill-repo/skills/demo-skill/files$", {
         "skill": {"id": "demo-skill", "name": "demo-skill"},
         "files": [{"path": ".claude/skills/demo-skill/SKILL.md",
                    "name": "SKILL.md", "category": "skill"}],
     })
-    _json_route(r".*/api/life-os/file\?.*$", {
+    _json_route(r".*/api/skill-repo/file\?.*$", {
         "path": "x", "name": "SKILL.md", "truncated": False,
         "content": "# Demo\n\n" + _TABLE + "\n",
     })

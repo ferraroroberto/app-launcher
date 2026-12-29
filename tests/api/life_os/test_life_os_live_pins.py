@@ -12,7 +12,7 @@ from src.webapp_config import load_webapp_config
 from tests._pc_trust import treat_testclient_as_pc
 from tests.api.life_os._life_os_support import RESUMABLE_SID
 
-LIST = "/api/life-os/skills/journal-daily/conversations"
+LIST = "/api/skill-repo/skills/journal-daily/conversations"
 FERRY = "2026-08-01-0900-ferry-booking.md"
 
 

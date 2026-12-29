@@ -129,7 +129,7 @@ class World:
 
     def __init__(self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         self.tmp = tmp_path
-        self.root = tmp_path / "life-os"
+        self.root = tmp_path / "skill-repo"
         skill = self.root / ".claude" / "skills" / SKILL
         skill.mkdir(parents=True)
         (skill / "SKILL.md").write_text(
@@ -506,7 +506,7 @@ class TestCommand:
         parser = argparse.ArgumentParser()
         sub = parser.add_subparsers(dest="command")
         LifeOsZombieCommand.add_parser(sub)
-        args = parser.parse_args(["life-os-zombie-cleanup", *argv])
+        args = parser.parse_args(["life-os-zombie-cleanup", *argv])  # term-app-exempt: the command a live Job runs
         return LifeOsZombieCommand(None).execute(args)
 
     def test_default_mode_is_backup_and_sends_one_counts_only_message(self, cmd):
@@ -518,7 +518,7 @@ class TestCommand:
         everything = title + body
         for private in (Z1, Z2, REAL, "ferry", "nothing-said", "real-talk", sid(1)):
             assert private not in everything
-        assert (cmd.tmp / "runtime" / "life-os-zombie-backup" / date.today().isoformat() / SKILL / Z1).is_file()
+        assert (cmd.tmp / "runtime" / "life-os-zombie-backup" / date.today().isoformat() / SKILL / Z1).is_file()  # term-app-exempt: a live data folder's name
 
     def test_dry_run_sends_nothing(self, cmd):
         _populate(cmd)
@@ -567,8 +567,8 @@ def test_summary_counts_only():
 def test_the_sample_job_is_declared_daily_in_backup_mode():
     from src.jobs.registry.config import load_jobs
     sample = Path(__file__).resolve().parent.parent.parent.parent / "config" / "jobs.sample.json"
-    job = next(j for j in load_jobs(sample).jobs if j.id == "life-os-zombie-cleanup")
-    assert job.args == "life-os-zombie-cleanup --mode backup"
+    job = next(j for j in load_jobs(sample).jobs if j.id == "life-os-zombie-cleanup")  # term-app-exempt: the command a live Job runs
+    assert job.args == "life-os-zombie-cleanup --mode backup"  # term-app-exempt: the command a live Job runs
     assert (job.schedule.type, job.schedule.at) == ("daily", "04:00")
     assert job.exit_outcomes == {4: "deferred"} and job.alert_on_failure
 

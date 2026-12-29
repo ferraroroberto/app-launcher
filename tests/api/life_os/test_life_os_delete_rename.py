@@ -18,14 +18,14 @@ from tests.api.life_os._life_os_support import RESUMABLE_SID
 
 # ------------------------------------------------ delete a conversation (#1410)
 class TestDeleteConversation:
-    """DELETE /api/life-os/skills/{id}/conversations: capture + exact transcript + indexes.
+    """DELETE /api/skill-repo/skills/{id}/conversations: capture + exact transcript + indexes.
 
     Synthetic files in a temporary home and Life OS folder only: ``HOME`` /
     ``USERPROFILE`` point at ``tmp_path`` and the fixture asserts it, so a real
     ``~/.claude/projects`` can never be reached.
     """
 
-    ENDPOINT = "/api/life-os/skills/journal-daily/conversations"
+    ENDPOINT = "/api/skill-repo/skills/journal-daily/conversations"
     CAPTURE = "2026-08-01-0900-ferry-booking.md"
     NEIGHBOUR_SID = "e70b4cb1-9f3d-4a21-8c55-2b7d19a4f6e1"  # one digit off RESUMABLE_SID
 
@@ -288,9 +288,9 @@ def _stub_title_cli(tmp_path, monkeypatch, calls: list) -> None:
 
 
 class TestRenameConversation:
-    """PATCH /api/life-os/skills/{id}/conversations: set or clear a title."""
+    """PATCH /api/skill-repo/skills/{id}/conversations: set or clear a title."""
 
-    ENDPOINT = "/api/life-os/skills/journal-daily/conversations"
+    ENDPOINT = "/api/skill-repo/skills/journal-daily/conversations"
     CAPTURE = "2026-08-01-0900-ferry-booking.md"
     REL = f".claude/skills/journal-daily/conversations/{CAPTURE}"
 
@@ -408,7 +408,7 @@ class TestRenameConversation:
     def test_unknown_capture_and_unknown_skill(self):
         missing = ".claude/skills/journal-daily/conversations/2026-01-01-0000-gone.md"
         assert self._rename("Ferry", rel=missing).status_code == 404
-        resp = self.client.patch("/api/life-os/skills/no-such-skill/conversations",
+        resp = self.client.patch("/api/skill-repo/skills/no-such-skill/conversations",
                                  params={"path": self.REL}, json={"title": "x"})
         assert resp.status_code == 404
         assert self.calls == []
@@ -483,13 +483,13 @@ class TestRenameConversation:
         self.monkeypatch.setattr(life_os_search, "search_cli", lambda cfg: ["py", "search.py"])
         self.monkeypatch.setattr(life_os_search, "subprocess", SimpleNamespace(
             **{**vars(subprocess), "run": fake_search}))
-        found = self.client.get("/api/life-os/conversations/search?q=harbour").json()
+        found = self.client.get("/api/skill-repo/conversations/search?q=harbour").json()
         assert found["available"] is True
         assert [r["file"] for r in found["results"]] == [name]
         row = found["results"][0]
         assert row["title"] == "Harbour crossing"
         assert row["path"].replace("\\", "/") == rel
-        assert self.client.get("/api/life-os/conversations/search?q=zzz").json()["results"] == []
+        assert self.client.get("/api/skill-repo/conversations/search?q=zzz").json()["results"] == []
 
     def test_search_rows_carry_the_title(self):
         from app.webapp.routers.life_os.life_os_conversations import _conversation_rows
@@ -634,7 +634,7 @@ class TestConversationNameSync:
     def test_a_partial_mirror_is_failed_never_synced(self):
         """One twin renamed and one refusing reads ``failed``: a stale name is never ``synced``.
 
-        state-machine-proof: life-os-title-sync
+        state-machine-proof: skill-repo-title-sync
         """
         from src.clients import session as session_client
 
@@ -785,14 +785,14 @@ class TestConversationNameSync:
                          flags=f"--resume {RESUMABLE_SID}")
         self._in_life_os("s-bot", label="telegram:sparring")
         self._in_life_os("s-gone", alive=False)
-        body = self.client.get("/api/life-os/live").json()
+        body = self.client.get("/api/skill-repo/live").json()
         assert body["available"] is True
         assert [(r["session_id"], r["conversations"]) for r in body["sessions"]] == [
             ("s-second", [RESUMABLE_SID]), ("s-first", [])]
 
     def test_live_with_the_host_down_is_unknown_not_empty(self):
         self.host_down = True
-        assert self.client.get("/api/life-os/live").json() == {"available": False, "sessions": []}
+        assert self.client.get("/api/skill-repo/live").json() == {"available": False, "sessions": []}
 
     # ---- resume
     def test_resume_opens_the_session_under_the_life_os_title(self):

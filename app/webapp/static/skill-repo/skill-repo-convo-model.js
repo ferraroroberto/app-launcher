@@ -67,7 +67,7 @@ export function showConvoModel(row, onChange) {
 }
 
 async function readOwnModel(mine) {
-  const url = '/api/life-os/skills/' + encodeURIComponent(mine.row.skill) +
+  const url = '/api/skill-repo/skills/' + encodeURIComponent(mine.row.skill) +
     '/conversations/model?agent=' + encodeURIComponent(mine.row.agent) +
     '&sid=' + encodeURIComponent(mine.row.sid || '');
   let model = '';

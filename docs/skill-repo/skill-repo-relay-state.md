@@ -1,6 +1,6 @@
 # Life OS relay reply states
 
-A relay-enabled Telegram bot steers its skill's conversations through the launcher's relay routes (`app/webapp/routers/life_os/life_os_relay.py`), called by `scripts/telegram_relay.py`. Every reply, success or refusal, names a `state`, so the bot can say what happened and never folds a failure into "ok". The states are declared once, in `src/life_os/relay_state.py`, as the `life-os-relay-state` state machine in `.fleet.toml`, so the conventions ratchet's state rules report any other module that spells them as raw strings. The idle close (`app/webapp/relay_idle_close.py`) reads the stop outcomes from the same set.
+A relay-enabled Telegram bot steers its skill's conversations through the launcher's relay routes (`app/webapp/routers/life_os/life_os_relay.py`), called by `scripts/telegram_relay.py`. Every reply, success or refusal, names a `state`, so the bot can say what happened and never folds a failure into "ok". The states are declared once, in `src/life_os/relay_state.py`, as the `skill-repo-relay-state` state machine in `.fleet.toml`, so the conventions ratchet's state rules report any other module that spells them as raw strings. The idle close (`app/webapp/relay_idle_close.py`) reads the stop outcomes from the same set.
 
 ## States
 
@@ -27,4 +27,4 @@ A held message is `queued` whatever the submit fields say: reporting it `deliver
 
 ## The CLI copy
 
-`scripts/telegram_relay.py` imports nothing from the repo, so it keeps its own `RelayState` (the launcher's set plus `no_reply_yet`), `OUTCOMES` and `exit_code(state)`, declared as the `life-os-relay-state-cli` state machine. `tests/unit/life_os/test_relay_state.py` fails when the copy drifts from the launcher's set, and pins that a refusal or an unread reply never exits 0.
+`scripts/telegram_relay.py` imports nothing from the repo, so it keeps its own `RelayState` (the launcher's set plus `no_reply_yet`), `OUTCOMES` and `exit_code(state)`, declared as the `skill-repo-relay-state-cli` state machine. `tests/unit/life_os/test_relay_state.py` fails when the copy drifts from the launcher's set, and pins that a refusal or an unread reply never exits 0.

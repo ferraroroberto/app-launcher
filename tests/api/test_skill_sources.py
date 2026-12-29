@@ -49,7 +49,7 @@ def test_no_saved_source_lists_nothing_and_life_os_is_unchanged(source_client):
     client, app, _, _, _ = source_client
     app.state.webapp_config.skill_sources = []
     assert client.get(API).json() == {"sources": []}
-    life = client.get("/api/life-os/skills").json()  # term-app-exempt: the Life OS API path
+    life = client.get("/api/skill-repo/skills").json()
     assert life["available"] is True and "journal-daily" in {s["id"] for s in life["skills"]}
 
 
@@ -85,7 +85,7 @@ def test_an_unknown_source_or_skill_is_a_404_and_life_os_is_not_a_source_here(so
 
 def test_life_os_launch_still_runs_in_life_os_with_a_bare_command(source_client):
     client, _, captured, _, life_os = source_client
-    resp = client.post("/api/life-os/skills/journal-daily/launch", json={})  # term-app-exempt: the Life OS API path
+    resp = client.post("/api/skill-repo/skills/journal-daily/launch", json={})
     assert resp.status_code == 200
     assert captured["cwd"] == life_os
     assert captured["flags"].endswith(" /journal-daily")

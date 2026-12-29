@@ -151,7 +151,7 @@ def _assert_settings_header_names_only_a_problem(page: Page, channels: dict) -> 
     """The Settings header line holds only what the pane shows as a problem, in
     its tone, and takes no room when nothing is wrong: the build is the bottom
     readout's alone. ``channels`` is the mutable answer the page's
-    ``/api/life-os/channels`` route serves."""
+    ``/api/skill-repo/channels`` route serves."""
     page.locator("#paneClaude > .home-head .settings-open-btn").click()
     status = page.locator("#settingsHeadStatus")
     readout = page.locator("#buildReadout")
@@ -201,7 +201,7 @@ def test_every_pane_opens_with_its_header_and_a_settings_gear(
 
     page.route(re.compile(r".*/api/version$"), lambda route: route.fulfill(
         json={"git_sha": "a1b2c3d", "built_at": "2026-01-02T03:04:05"}))
-    page.route(re.compile(r".*/api/life-os/channels$"), _channels)
+    page.route(re.compile(r".*/api/skill-repo/channels$"), _channels)
     page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
     # The Coding tab is the default: pin its #496 anatomy before any tab moves.

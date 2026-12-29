@@ -198,7 +198,7 @@ def channels(_bypass_gate, life_os_client, tmp_path, monkeypatch):
 class TestChannelRoutes:
     def test_launch_starts_skill_with_channel_flags_and_label(self, channels):
         resp = channels.client.post(
-            "/api/life-os/channels/health/launch", json={"model": "sonnet"}
+            "/api/skill-repo/channels/health/launch", json={"model": "sonnet"}
         )
         assert resp.status_code == 200, resp.text
         (spawn,) = channels.spawned
@@ -214,7 +214,7 @@ class TestChannelRoutes:
 
     def test_launch_with_no_model_uses_the_channel_model(self, channels):
         channels.app.state.webapp_config.claude_model = "opus"
-        resp = channels.client.post("/api/life-os/channels/health/launch", json={})
+        resp = channels.client.post("/api/skill-repo/channels/health/launch", json={})
         assert resp.status_code == 200, resp.text
         (spawn,) = channels.spawned
         assert "--model sonnet" in spawn.flags
@@ -222,14 +222,14 @@ class TestChannelRoutes:
 
     def test_launch_with_no_model_follows_a_configured_channel_model(self, channels):
         channels.app.state.webapp_config.channel_model = "opus"
-        resp = channels.client.post("/api/life-os/channels/health/launch", json={})
+        resp = channels.client.post("/api/skill-repo/channels/health/launch", json={})
         assert resp.status_code == 200, resp.text
         (spawn,) = channels.spawned
         assert "--model opus" in spawn.flags
 
     def test_launch_with_an_explicit_model_uses_it(self, channels):
         resp = channels.client.post(
-            "/api/life-os/channels/health/launch", json={"model": "opus"}
+            "/api/skill-repo/channels/health/launch", json={"model": "opus"}
         )
         assert resp.status_code == 200, resp.text
         (spawn,) = channels.spawned
@@ -237,7 +237,7 @@ class TestChannelRoutes:
 
     def test_resume_keeps_channel_flag_and_state_dir(self, channels):
         resp = channels.client.post(
-            "/api/life-os/channels/school/launch",
+            "/api/skill-repo/channels/school/launch",
             json={"model": "sonnet", "resume": True},
         )
         assert resp.status_code == 200, resp.text
@@ -251,23 +251,23 @@ class TestChannelRoutes:
         }
 
     def test_second_launch_of_a_running_profile_is_refused(self, channels):
-        first = channels.client.post("/api/life-os/channels/health/launch", json={})
+        first = channels.client.post("/api/skill-repo/channels/health/launch", json={})
         assert first.status_code == 200
-        second = channels.client.post("/api/life-os/channels/health/launch", json={})
+        second = channels.client.post("/api/skill-repo/channels/health/launch", json={})
         assert second.status_code == 409
         assert "already running" in second.json()["detail"]
         assert "sid-1" in second.json()["detail"]
         assert len(channels.spawned) == 1  # nothing was spawned the second time
 
     def test_a_stopped_session_frees_the_profile(self, channels):
-        channels.client.post("/api/life-os/channels/health/launch", json={})
+        channels.client.post("/api/skill-repo/channels/health/launch", json={})
         channels.live[0]["alive"] = False
-        again = channels.client.post("/api/life-os/channels/health/launch", json={})
+        again = channels.client.post("/api/skill-repo/channels/health/launch", json={})
         assert again.status_code == 200
 
     def test_different_profiles_run_side_by_side(self, channels):
-        a = channels.client.post("/api/life-os/channels/health/launch", json={})
-        b = channels.client.post("/api/life-os/channels/school/launch", json={})
+        a = channels.client.post("/api/skill-repo/channels/health/launch", json={})
+        b = channels.client.post("/api/skill-repo/channels/school/launch", json={})
         assert a.status_code == b.status_code == 200
         assert [s.label for s in channels.spawned] == [
             "telegram:health", "telegram:school"
@@ -277,24 +277,24 @@ class TestChannelRoutes:
         from app.webapp.routers.life_os import life_os_channels
         err = life_os_channels.session_client.SessionHostError
         life_os_channels.session_client.list_sessions.side_effect = err("down")
-        resp = channels.client.post("/api/life-os/channels/health/launch", json={})
+        resp = channels.client.post("/api/skill-repo/channels/health/launch", json={})
         assert resp.status_code == 503
         assert channels.spawned == []
 
     def test_refusals(self, channels):
         post = channels.client.post
-        assert post("/api/life-os/channels/nope/launch", json={}).status_code == 404
+        assert post("/api/skill-repo/channels/nope/launch", json={}).status_code == 404
         assert post(
-            "/api/life-os/channels/health/launch", json={"mode": "remote"}
+            "/api/skill-repo/channels/health/launch", json={"mode": "remote"}
         ).status_code == 400
         assert post(
-            "/api/life-os/channels/health/launch", json={"model": "codex:gpt-5"}
+            "/api/skill-repo/channels/health/launch", json={"model": "codex:gpt-5"}
         ).status_code == 400
         assert channels.spawned == []
 
     def test_list_reports_running_and_never_the_state_dir(self, channels):
-        channels.client.post("/api/life-os/channels/health/launch", json={})
-        body = channels.client.get("/api/life-os/channels").json()
+        channels.client.post("/api/skill-repo/channels/health/launch", json={})
+        body = channels.client.get("/api/skill-repo/channels").json()
         rows = {p["id"]: p for p in body["profiles"]}
         assert rows["health"]["running"] is True
         assert rows["health"]["session_id"] == "sid-1"
@@ -306,7 +306,7 @@ class TestChannelRoutes:
         from app.webapp.routers.life_os import life_os_channels
         err = life_os_channels.session_client.SessionHostError
         life_os_channels.session_client.list_sessions.side_effect = err("down")
-        rows = channels.client.get("/api/life-os/channels").json()["profiles"]
+        rows = channels.client.get("/api/skill-repo/channels").json()["profiles"]
         assert all(p["running"] is None for p in rows)
 
 
@@ -366,7 +366,7 @@ class TestChannelRestart:
 
     def _restart(self, host):
         return host.channels.client.post(
-            "/api/life-os/channels/health/restart", json={}
+            "/api/skill-repo/channels/health/restart", json={}
         )
 
     def test_quit_then_confirmed_gone_then_one_start(self, host):
@@ -389,7 +389,7 @@ class TestChannelRestart:
     def test_restart_uses_the_channel_model_whatever_the_body_says(self, host):
         host.channels.app.state.webapp_config.claude_model = "opus"
         resp = host.channels.client.post(
-            "/api/life-os/channels/health/restart", json={"model": "opus"}
+            "/api/skill-repo/channels/health/restart", json={"model": "opus"}
         )
         assert resp.status_code == 200, resp.text
         (spawn,) = host.channels.spawned
@@ -461,7 +461,7 @@ class TestChannelRestart:
         host.channels.live[0]["started_at"] = now - 100
 
         def due():
-            rows = host.channels.client.get("/api/life-os/channels").json()["profiles"]
+            rows = host.channels.client.get("/api/skill-repo/channels").json()["profiles"]
             return next(p for p in rows if p["id"] == "health")["restart_due"]
 
         assert due() is True
@@ -470,7 +470,7 @@ class TestChannelRestart:
 
     def test_unknown_profile_is_a_404(self, host):
         resp = host.channels.client.post(
-            "/api/life-os/channels/nope/restart", json={}
+            "/api/skill-repo/channels/nope/restart", json={}
         )
         assert resp.status_code == 404
         assert host.events == []
@@ -507,13 +507,13 @@ class TestChannelRestart:
                 transport=transport, base_url="http://test"
             ) as c:
                 restart = asyncio.create_task(
-                    c.post("/api/life-os/channels/health/restart", json={})
+                    c.post("/api/skill-repo/channels/health/restart", json={})
                 )
                 # The Restart holds the lock once its quit is in flight.
                 while not any(e[0] == "mirror-close" for e in host.events):
                     await asyncio.sleep(0.01)
                 launch = asyncio.create_task(
-                    c.post("/api/life-os/channels/health/launch", json={})
+                    c.post("/api/skill-repo/channels/health/launch", json={})
                 )
                 return await restart, await launch
 
@@ -547,7 +547,7 @@ class TestRestartDue:
                               "started_at": self.START})
 
         def rows():
-            body = channels.client.get("/api/life-os/channels").json()
+            body = channels.client.get("/api/skill-repo/channels").json()
             return {p["id"]: p for p in body["profiles"]}
 
         return SimpleNamespace(channels=channels, life_os=life_os,
@@ -599,7 +599,7 @@ class TestRestartDue:
 
     def test_no_path_leaves_the_payload(self, due):
         _touch(due.skill_md, self.START + 5)
-        body = json.dumps(due.channels.client.get("/api/life-os/channels").json())
+        body = json.dumps(due.channels.client.get("/api/skill-repo/channels").json())
         assert "SKILL.md" not in body and "settings" not in body
 
 
@@ -608,7 +608,7 @@ class TestSetupChecks:
     """The Settings card's read-only checks (#1369)."""
 
     def test_plugin_install_record_three_states(self, tmp_path):
-        life = tmp_path / "life-os"
+        life = tmp_path / "skill-repo"
         life.mkdir()
         record = tmp_path / "installed_plugins.json"
 
@@ -624,7 +624,7 @@ class TestSetupChecks:
         write([])
         assert check(life, record) is False
         write([{"scope": "project", "projectPath": str(tmp_path / "other")}])
-        assert check(life, record) is False  # installed, but not for life-os
+        assert check(life, record) is False  # installed, but not for Life OS
         write([{"scope": "project", "projectPath": str(life)}])
         assert check(life, record) is True
         write([{"scope": "user"}])
@@ -639,16 +639,16 @@ class TestSetupChecks:
         installed and the bot starts deaf; the check must say so too."""
         import _winapi
 
-        real = tmp_path / "real" / "life-os"
+        real = tmp_path / "real" / "skill-repo"
         real.mkdir(parents=True)
         link = tmp_path / "linked"
         _winapi.CreateJunction(str(tmp_path / "real"), str(link))
         record = tmp_path / "installed_plugins.json"
         record.write_text(json.dumps({"plugins": {channel_profiles.PLUGIN_ID: [
-            {"scope": "project", "projectPath": str(link / "life-os")},
+            {"scope": "project", "projectPath": str(link / "skill-repo")},
         ]}}), encoding="utf-8")
         check = channel_profiles.plugin_installed_for
-        assert check(link / "life-os", record) is False
+        assert check(link / "skill-repo", record) is False
         assert check(real, record) is False
 
     def test_env_presence_is_a_stat_never_an_open(self, tmp_path, monkeypatch):
@@ -686,7 +686,7 @@ class TestSetupChecks:
              "state_dir": _state_dir(tmp_path, "tg-other")},
         ])
         app.state.installed_plugins_path = tmp_path / "absent.json"
-        body = client.get("/api/life-os/channels").json()
+        body = client.get("/api/skill-repo/channels").json()
         rows = {p["id"]: p for p in body["profiles"]}
         assert rows["health"]["env_present"] is True
         assert rows["school"]["env_present"] is False
@@ -707,7 +707,7 @@ class TestSetupChecks:
         treat_testclient_as_pc(monkeypatch)
         client, app, _ = life_os_client
         app.state.channel_profiles_path = tmp_path / "nope.json"
-        body = client.get("/api/life-os/channels").json()
+        body = client.get("/api/skill-repo/channels").json()
         assert body["profiles"] == [] and body["problems"] == []
         assert body["setup"]["file_present"] is False
 
@@ -756,7 +756,7 @@ class TestProfileOptions:
 
 # ------------------------------------------------------------------ edits
 class TestProfileEdit:
-    """PATCH /api/life-os/channels/{id} (#1902)."""
+    """PATCH /api/skill-repo/channels/{id} (#1902)."""
 
     @pytest.fixture
     def edit(self, channels):
@@ -779,7 +779,7 @@ class TestProfileEdit:
         )
 
         def patch(profile_id, body):
-            return channels.client.patch(f"/api/life-os/channels/{profile_id}", json=body)
+            return channels.client.patch(f"/api/skill-repo/channels/{profile_id}", json=body)
 
         return SimpleNamespace(channels=channels, path=path, rows=rows,
                                text=text, patch=patch)
@@ -892,7 +892,7 @@ class TestProfileEdit:
     def test_the_list_carries_the_new_fields(self, edit):
         edit.patch("health", {"resume_offer": False, "idle_close_minutes": 0,
                               "model": "opus"})
-        body = edit.channels.client.get("/api/life-os/channels").json()
+        body = edit.channels.client.get("/api/skill-repo/channels").json()
         row = {p["id"]: p for p in body["profiles"]}["health"]
         assert (row["resume_offer"], row["idle_close_minutes"], row["model"]) == (
             False, 0, "opus"
@@ -914,15 +914,15 @@ class TestRestartNeeded:
         )
 
         def row(pid="health"):
-            body = channels.client.get("/api/life-os/channels").json()
+            body = channels.client.get("/api/skill-repo/channels").json()
             return {p["id"]: p for p in body["profiles"]}[pid]
 
         def patch(body, pid="health"):
-            resp = channels.client.patch(f"/api/life-os/channels/{pid}", json=body)
+            resp = channels.client.patch(f"/api/skill-repo/channels/{pid}", json=body)
             assert resp.status_code == 200, resp.text
 
         assert channels.client.post(
-            "/api/life-os/channels/health/launch", json={}
+            "/api/skill-repo/channels/health/launch", json={}
         ).status_code == 200
         return SimpleNamespace(channels=channels, row=row, patch=patch)
 
@@ -974,7 +974,7 @@ class TestRestartNeeded:
         run.channels.live.clear()
         run.patch({"model": "opus"})
         assert run.channels.client.post(
-            "/api/life-os/channels/health/launch", json={}
+            "/api/skill-repo/channels/health/launch", json={}
         ).status_code == 200
         assert "--model opus" in run.channels.spawned[-1].flags
         assert run.row()["restart_needed"] is False

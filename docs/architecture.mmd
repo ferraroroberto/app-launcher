@@ -111,7 +111,7 @@ the Board's permission card: the same screen read, owner's sessions only"]
 Hand to chief / Release from chief: fleet-config's chief_managed.py + one mailbox event (src/chief/lanes/lane_handover.py)"]
       R_DESKTOP["desktop_screen.py — /api/screen/monitors, WS /api/screen/ws\nthe PC desktop, live, passkey-gated (#1520)\n+ click / drag / scroll / type on the same socket (#1521)"]
       R_JOBS["jobs.py + jobs_run_store_routes.py\n+ jobs_webhook_routes.py\n+ jobs_outbox_routes.py (Job-sent files)\n/api/jobs/* (Jobs tab)"]
-      R_LIFEOS["life_os.py — /api/life-os/* (Life OS tab) launch\n+ life_os_conversations.py (history index/relaunch)
+      R_LIFEOS["life_os.py — /api/skill-repo/* (Life OS tab) launch\n+ life_os_conversations.py (history index/relaunch)
 + life_os_conversation_model.py (the model a conversation last ran on)\n+ life_os_search.py (cross-skill conversation search)\n+ life_os_now.py (the Live now group's sessions)\n+ life_os_names.py (a session name kept until its conversation is recorded)\n+ life_os_files.py (path-jailed content browser,
   /file/transcript: capture parsed to Chat entries)\n+ life_os_spawn.py (shared skill resolve + spawn tail)
 + life_os_channels.py (Telegram channel profiles, #1366)
@@ -119,7 +119,7 @@ Hand to chief / Release from chief: fleet-config's chief_managed.py + one mailbo
 + life_os_relay_route/ (the general bot's cross-skill route; its scope in relay_scope.py)
 (its Delete runs src/life_os/delete.py, shared with the life-os-zombie-cleanup CLI + nightly Job, #1738)
 + life_os_archived.py (the zombie cleanup's archive: list, read, restore)\n+ life_os_pins.py (conversation pins) + life_os_live.py (each conversation's live session, src/life_os/live_state.py)"]
-      R_LIFEOSCAL["life_os_calendar/ — /api/google/connection, /api/life-os/calendar/calendars
+      R_LIFEOSCAL["life_os_calendar/ — /api/google/connection, /api/skill-repo/calendar/calendars
 Settings > Life OS > Google Calendar: the connection row and the writable-calendar picker
 (src/life_os/google_calendar.py on the vendored src/google_oauth)"]
       R_SKILLSRC["skill_sources/ — /api/skill-sources/* the skill sources beside Life OS:\ntheir skill lists, and a launch in the source's folder with arguments (src/life_os/skill_sources.py)"]
@@ -159,13 +159,13 @@ session overlay, #982) over terminal.js + terminal/ (PTY pane)
 + chat/session-transcript.js (chat pane) with its
 transcript-decisions.js (question/plan cards, #1309),
 plan-panel.js (plan picker read off the terminal) and transcript-render.js
-(entry renderer, shared with life-os-viewer.js, #1629),
+(entry renderer, shared with skill-repo-viewer.js, #1629),
 composer.js (shared composer, #980),
 snapshot/ (⋮ Download snapshot: one offline HTML file
 of the conversation, #2933),
 sessions.js, apps.js + apps/, shared/lazy-views.js (imports
 jobs.js + jobs/ and board.js + board/ on first tab open),
-life-os.js + life-os/, screen/, settings/, voice.js"]
+skill-repo.js + skill-repo/, screen/, settings/, voice.js"]
   end
   R_MISC --> STATICJS
 
@@ -402,7 +402,7 @@ one machine-critical chief mailbox event per incident"]
   subgraph external["External dependencies"]
     SCHTASKS["Windows Task Scheduler\n(\\AppLauncher\\ folder)"]
     GH["gh CLI / GitHub"]
-    LIFEOSREPO["life-os repo (sibling)\nskills invoked via Claude/Codex session\nconversations/index.json read directly (#727)"]
+    LIFEOSREPO["Life OS repo (sibling)\nskills invoked via Claude/Codex session\nconversations/index.json read directly (#727)"]
     FLEETCFG["fleet-config repo (sibling)\nhooks/conversation_search.py + shared capture reader (#727/#848)\nskills/_lib/chief_managed.py (#443)\nboth run as subprocesses"]
     PHOTOOCR["OCR app repo (sibling)\nsession API, loopback"]
     VOICETRANS["voice-transcriber repo (sibling)\nsession API, loopback"]

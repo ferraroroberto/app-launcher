@@ -147,7 +147,7 @@ class TestAutostart:
 
     def test_a_running_profile_is_left_alone(self, boot, caplog):
         boot.live.append({"session_id": "already-1", "label": "telegram:garden",
-                          "name": "life-os", "alive": True})
+                          "name": "skill-repo", "alive": True})
         with caplog.at_level(logging.INFO, logger=_LOGGER):
             assert boot.run() == ["kitchen"]
         assert [s.label for s in boot.spawned] == ["telegram:kitchen"]

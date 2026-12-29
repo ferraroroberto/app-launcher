@@ -149,7 +149,7 @@ def test_chief_plan_questions_read_the_additive_fields_field_by_field(tmp_path: 
         {"text": "Which days?", "multi": "true", "options": {"label": "not a list"}, "id": ["bad"],
          "question": 7, "detail": None},
         {"text": "Pick any", "multi": True, "options": [{"label": "A"}, {"label": "B"}], "ref": "#12",
-         "repo": "life-os"},
+         "repo": "skill-repo"},
     ]}), encoding="utf-8")
     plan = chief_plan.read_chief_plan(f, "octo")
     # Queue rows link the same way (#1297): a `#N` ref beside its repo.
@@ -181,7 +181,7 @@ def test_chief_plan_questions_read_the_additive_fields_field_by_field(tmp_path: 
         "unreadable": ["id", "options", "multi"],
     }
     assert third["id"] == "" and third["multi"] is True
-    assert third["ref_url"] == "https://github.com/octo/life-os/issues/12"
+    assert third["ref_url"] == "https://github.com/octo/skill-repo/issues/12"
     assert [o["label"] for o in third["options"]] == ["A", "B"]
 
 

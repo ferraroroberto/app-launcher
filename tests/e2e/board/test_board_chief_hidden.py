@@ -42,7 +42,7 @@ def _session(sid: str, label: str, name: str, column: str, status: str) -> dict:
 # still hand the client one in Your turn: the filter must not rely on the lane.
 _SESSIONS = [
     _session("s-chief", "chief", "chief", "your_turn", "awaiting-input"),
-    _session("s-work", "", "life-os", "claude_turn", "working"),
+    _session("s-work", "", "skill-repo", "claude_turn", "working"),
 ]
 
 
@@ -115,7 +115,7 @@ def test_chief_and_job_runs_leave_the_lanes_and_the_setting_brings_the_chief_bac
     _open_board(authed_page, base_url)
 
     expect(authed_page.locator('.board-list[data-col="claude_turn"] li.board-item')
-           .filter(has_text="life-os")).to_have_count(1)
+           .filter(has_text="skill-repo")).to_have_count(1)
     expect(authed_page.locator("li.board-item-chief")).to_have_count(0)
     # One worker: the header counts it, not the chief; nothing waits on the owner.
     expect(authed_page.locator("#boardHeadStatus")).to_contain_text("1 session")

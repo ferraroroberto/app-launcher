@@ -1146,7 +1146,7 @@ surfaces:
       - the attach button in any composer
     holds:
       - Photo
-      - Extract text (OCR), hidden when photo-ocr is not configured
+      - Extract text (OCR), hidden when the OCR app is not configured
       - Attach file (to context)
       - Attach large file (not read)
     does:
@@ -2676,12 +2676,12 @@ surfaces:
     holds:
       - one line of controls, the search field, a sort pill while conversations are listed and a model pill whose menu holds the Detached and Resume switches
       - the search field covers skills and conversations, with a clear button and a scope chip for the conversations; no placeholder while the chip shows
-      - one row per skill in the life-os checkout with its avatar, a note for a Telegram binding or a restart that is due, when it was last used and a kebab
+      - one row per skill in the Life OS checkout with its avatar, a note for a Telegram binding or a restart that is due, when it was last used and a kebab
     does:
       - a row opens that skill's conversations
     states:
       - loading and failed lines
-      - "empty: No life-os skills found, with an Open Settings button"
+      - "empty: No Life OS skills found, with an Open Settings button"
       - "search with no match: No skills match the filter, with a Clear filter button"
     links:
       - to: lifeos.model-menu
@@ -2703,7 +2703,7 @@ surfaces:
       state: session-live
       from: lifeos.tab
     reach:
-      - above the skills on the Life tab, while a session is running in the life-os checkout
+      - above the skills on the Life tab, while a session is running in the Life OS checkout
     holds:
       - one row per live session, newest first, with its name (the skill's until it has one), running or waiting, the age of that state and a kebab
     does:
@@ -3123,7 +3123,7 @@ surfaces:
         via: Chief
       - to: settings.google
         via: the Google Calendar group
-      - to: settings.life-os-calendars
+      - to: settings.skill-repo-calendars
         via: Writable calendars
       - to: settings.channels
         via: Telegram
@@ -3496,7 +3496,7 @@ surfaces:
     states:
       - Not known for any value that could not be read
 
-  - id: settings.life-os-calendars
+  - id: settings.skill-repo-calendars
     area: settings
     title: Writable calendars sheet
     root: data-surface

@@ -106,7 +106,7 @@ webapp/worktree-keeps.json
 webapp/board-answer-jobs.json
 # Fleet daily GitHub totals (lines, PRs, issues) — machine-written cache
 webapp/progress-totals.json
-# Skill-instruction fingerprints of resumed Life OS conversations — machine-written state
+# Skill-instruction fingerprints of resumed Life OS conversations — machine-written state (term-app-exempt: the live file's name)
 webapp/life-os-skill-hashes.json
 # Record of the apps the launcher spawned, read back after a restart — machine-written state
 webapp/spawned-apps.json
@@ -137,5 +137,5 @@ webapp/voice-connector-memory.json
 # Settings > Security > Voice connector: what the tray's supervisor last did (src/voice_connector/supervisor_status.py)
 webapp/voice-connector-status.json
 webapp/voice-connector-status.json.tmp
-# Session names waiting for their Life OS conversation — machine-written state
+# Session names waiting for their Life OS conversation — machine-written state (term-app-exempt: the live file's name)
 webapp/life-os-pending-names.json

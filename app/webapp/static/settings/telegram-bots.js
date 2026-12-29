@@ -2,9 +2,9 @@
  *
  * The Bots group at the top of Settings › Telegram lists every configured
  * bot; a row opens that bot's sheet. Every field there saves through
- * PATCH /api/life-os/channels/{id} as it changes, with a toast, and a refusal
+ * PATCH /api/skill-repo/channels/{id} as it changes, with a toast, and a refusal
  * shows the server's message under the field. The payload (state.lifeOsChannels,
- * filled by life-os.js::fetchChannels) carries names and booleans only, so
+ * filled by skill-repo.js::fetchChannels) carries names and booleans only, so
  * neither a path nor a token reaches this module.
  *
  * `restart_needed` is true / false / null. Only true shows the chip, the
@@ -242,7 +242,7 @@ async function save(patch, errorEl, message) {
   setError(errorEl, '');
   let ok = false;
   try {
-    await terminalJsonApi('/api/life-os/channels/' + encodeURIComponent(openId), {
+    await terminalJsonApi('/api/skill-repo/channels/' + encodeURIComponent(openId), {
       method: 'PATCH', body: patch,
     });
     ok = true;
@@ -268,7 +268,7 @@ async function restartBot() {
   if (!ok) return;
   await runBusy(els.botRestartBtn, function () {
     return terminalJsonApi(
-      '/api/life-os/channels/' + encodeURIComponent(p.id) + '/restart',
+      '/api/skill-repo/channels/' + encodeURIComponent(p.id) + '/restart',
       { method: 'POST', body: {} }
     );
   }, {

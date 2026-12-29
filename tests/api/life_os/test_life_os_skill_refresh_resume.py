@@ -13,7 +13,7 @@ from tests.api.life_os.test_life_os_conversations import (
     TestTargetedResume as _TargetedResume,
 )
 
-LATEST = "/api/life-os/skills/journal-daily/conversations/resume-latest"
+LATEST = "/api/skill-repo/skills/journal-daily/conversations/resume-latest"
 CAPTURE = "2026-08-01-0900-ferry-booking.md"
 
 
@@ -70,9 +70,9 @@ class TestResumeRefresh:
         self.git = "4102444800"
         capture = {"path": f".claude/skills/journal-daily/conversations/{CAPTURE}",
                    "agent": "claude", "sid": RESUMABLE_SID}
-        rows = self.client.get("/api/life-os/skills/journal-daily/conversations").json()["conversations"]
+        rows = self.client.get("/api/skill-repo/skills/journal-daily/conversations").json()["conversations"]
         capture["revision"] = next(r["revision"] for r in rows if r["sid"] == RESUMABLE_SID)
-        flags = self._resume("/api/life-os/skills/journal-daily/conversations/launch",
+        flags = self._resume("/api/skill-repo/skills/journal-daily/conversations/launch",
                              action="resume", model="claude:sonnet", capture=capture)
         assert "--model sonnet" in flags and flags.endswith(f'"{refresh.refresh_prompt("journal-daily")}"')
 

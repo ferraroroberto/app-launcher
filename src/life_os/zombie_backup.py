@@ -4,7 +4,7 @@
 launcher's runtime data (outside the Life OS tree, so the capture pipeline never
 sees it)::
 
-    life-os-zombie-backup/
+    <BACKUP_DIRNAME>/
       2026-10-20/                  one folder per run date (local)
         <skill-id>/
           <capture>.md
@@ -43,7 +43,7 @@ from src.webapp_config import WebappConfig
 
 logger = logging.getLogger(__name__)
 
-BACKUP_DIRNAME = "life-os-zombie-backup"
+BACKUP_DIRNAME = "life-os-zombie-backup"  # term-app-exempt: a live data folder's name
 MANIFEST_SUFFIX = ".manifest.json"
 MANIFEST_VERSION = 1
 _DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -61,7 +61,7 @@ STATUS_FAILED = "failed"
 
 
 def backup_root() -> Path:
-    """``<runtime data>/app-launcher/life-os-zombie-backup``, resolved per call."""
+    """``<runtime data>/app-launcher/<BACKUP_DIRNAME>``, resolved per call."""
     return runtime_data_dir("app-launcher") / BACKUP_DIRNAME
 
 

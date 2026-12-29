@@ -9,12 +9,12 @@ from playwright.sync_api import Locator, Page, expect
 
 from tests.e2e.fixtures.ui import open_row_menu
 
-_SEARCH_URL = re.compile(r".*/api/life-os/conversations/search.*")
-_ARCHIVED_URL = re.compile(r".*/api/life-os/archived(\?.*)?$")
+_SEARCH_URL = re.compile(r".*/api/skill-repo/conversations/search.*")
+_ARCHIVED_URL = re.compile(r".*/api/skill-repo/archived(\?.*)?$")
 
 _FAKE_SKILLS = {
     "available": True,
-    "life_os_dir": "E:/sample/life-os",
+    "life_os_dir": "E:/sample/skill-repo",
     "skills": [
         {
             "id": "journal-daily",
@@ -36,7 +36,7 @@ _FAKE_SKILLS = {
 
 def _mock_skills(page: Page) -> None:
     page.route(
-        re.compile(r".*/api/life-os/skills(\?.*)?$"),
+        re.compile(r".*/api/skill-repo/skills(\?.*)?$"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=_json.dumps(_FAKE_SKILLS),
@@ -49,7 +49,7 @@ def _mock_recap(
     available: bool = True, proposal_pending: bool = False,
 ) -> None:
     page.route(
-        re.compile(r".*/api/life-os/recap-status$"),
+        re.compile(r".*/api/skill-repo/recap-status$"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=_json.dumps({
@@ -102,7 +102,7 @@ _FAKE_CONVERSATIONS = {
 
 def _mock_conversations(page: Page, body: dict = None) -> None:
     page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/conversations$"),
+        re.compile(r".*/api/skill-repo/skills/journal-daily/conversations$"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=_json.dumps(body if body is not None else _FAKE_CONVERSATIONS),
@@ -153,9 +153,9 @@ _FAKE_TRANSCRIPT = {
 
 def _mock_transcript(page: Page, body: dict = None) -> None:
     """Stub the viewer's parsed read (#1119). Synthetic turns only — the real
-    life-os checkout holds private conversations and is never read here."""
+    Life OS checkout holds private conversations and is never read here."""
     page.route(
-        re.compile(r".*/api/life-os/file/transcript.*"),
+        re.compile(r".*/api/skill-repo/file/transcript.*"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=_json.dumps(body if body is not None else _FAKE_TRANSCRIPT),
@@ -236,11 +236,11 @@ def _mock_skill_launches(page: Page) -> list:
     launches: list = []
 
     def _launch(route):
-        skill = route.request.url.split("/api/life-os/skills/")[1].split("/")[0]
+        skill = route.request.url.split("/api/skill-repo/skills/")[1].split("/")[0]
         launches.append((skill, _json.loads(route.request.post_data)))
         route.fulfill(status=200, content_type="application/json", body=_json.dumps(
             {"session": {"session_id": "x", "kind": "remote"}}))
-    page.route(re.compile(r".*/api/life-os/skills/[^/]+/launch$"), _launch)
+    page.route(re.compile(r".*/api/skill-repo/skills/[^/]+/launch$"), _launch)
     return launches
 
 

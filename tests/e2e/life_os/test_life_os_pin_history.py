@@ -51,7 +51,7 @@ def test_history_source_resume_and_explicit_new_handoff(authed_page: Page, base_
         launches.append(_json.loads(route.request.post_data))
         route.fulfill(status=200, content_type="application/json", body=_json.dumps({
             "session": {"session_id": "synthetic", "kind": "remote"}, "handoff_truncated": True}))
-    page.route(re.compile(r".*/api/life-os/skills/journal-daily/conversations/launch$"), launch)
+    page.route(re.compile(r".*/api/skill-repo/skills/journal-daily/conversations/launch$"), launch)
     _open_life(page, base_url)
     life_launch_switch(page, "#lifeOsDetached")
     source_choice = "codex:gpt-6-luna" if source == "codex" else "claude:opus"
@@ -144,7 +144,7 @@ def test_life_os_skill_can_be_pinned_and_sorts_to_the_top(
     survives a re-render and a reload, which is what makes it worth a round
     trip at all.
 
-    The skills list is route-mocked (the dev box's real life-os checkout is
+    The skills list is route-mocked (the dev box's real Life OS checkout is
     not a fixture), so the mock is what flips: this asserts the ordering and
     the POST the star sends, and the *persistence* half is pinned in the
     non-browser suite against the real endpoint (tests/api/webapp/test_webapp_api_life_os_favorites.py).
@@ -174,8 +174,8 @@ def test_life_os_skill_can_be_pinned_and_sorts_to_the_top(
             status=200, content_type="application/json", body=_json.dumps(body)
         )
 
-    authed_page.route(re.compile(r".*/api/life-os/skills(\?.*)?$"), _skills)
-    authed_page.route(re.compile(r".*/api/life-os/favorites$"), _favorites)
+    authed_page.route(re.compile(r".*/api/skill-repo/skills(\?.*)?$"), _skills)
+    authed_page.route(re.compile(r".*/api/skill-repo/favorites$"), _favorites)
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
     authed_page.locator("#tabLifeOS").click()
 

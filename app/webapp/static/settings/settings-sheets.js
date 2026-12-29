@@ -18,7 +18,7 @@
  *   error under the field when it is out of range or the server refuses it.
  *
  * The sheets' other controls keep their own modules: claude-options.js and
- * apps-coding.js (Launch defaults), telegram-setup.js / life-os.js
+ * apps-coding.js (Launch defaults), telegram-setup.js / skill-repo.js
  * (Telegram), context-filter.js, tokens.js and webauthn.js (Passkeys).
  */
 
@@ -35,7 +35,7 @@ import { wireMirrorBrowser } from './mirror-browser.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { setSwitch } from '../_vendored/controls/switch/switch.js';
 import { fetchApps } from '../apps/apps.js';
-import { fetchSkills } from '../life-os/life-os.js';
+import { fetchSkills } from '../skill-repo/skill-repo.js';
 import { profileNeedsSetup } from './telegram-setup.js';
 import { formatMinutes } from '../screen/screen-time.js';
 import { plural } from '../shared/format.js';
@@ -283,7 +283,7 @@ export function renderSettingsValues() {
     : 'None');
   setValue('launch', launchValue(cfg));
   const calendars = (cfg.life_os_calendar_write_ids || []).length;
-  setValue('life-os-calendars', calendars ? plural(calendars, 'calendar', 'calendars') : 'None');
+  setValue('skill-repo-calendars', calendars ? plural(calendars, 'calendar', 'calendars') : 'None');
   Object.keys(AGENT_SUMMARY).forEach(function (id) {
     setValue('agent-' + id, cfg[id] ? AGENT_SUMMARY[id](cfg[id]) : '');
   });

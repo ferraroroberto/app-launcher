@@ -81,7 +81,7 @@ def world(tmp_path, monkeypatch):
     monkeypatch.setattr(life_os_channels, "restart_channel_session", fake_restart)
     monkeypatch.setattr(channel_heal.audit, "audit_event",
                         lambda kind, **f: audits.append((kind, f)))
-    cfg = WebappConfig(life_os_dir=(tmp_path / "life-os").as_posix())
+    cfg = WebappConfig(life_os_dir=(tmp_path / "skill-repo").as_posix())
     return SimpleNamespace(cfg=cfg, profiles=profiles, live=live, procs=procs,
                            restarts=restarts, audits=audits, state=channel_heal.HealState())
 

@@ -35,13 +35,13 @@ class TestResolveWithin:
         assert out is not None and out.name == "f.md"
 
     def test_rejects_parent_traversal(self, tmp_path: Path):
-        root = tmp_path / "life-os"
+        root = tmp_path / "skill-repo"
         root.mkdir()
         (tmp_path / "secret.txt").write_text("nope", encoding="utf-8")
         assert LifeOsLayout(engine=root).resolve("../secret.txt") is None
 
     def test_rejects_absolute_path(self, tmp_path: Path):
-        root = tmp_path / "life-os"
+        root = tmp_path / "skill-repo"
         root.mkdir()
         assert LifeOsLayout(engine=root).resolve(str(tmp_path / "secret.txt")) is None
 
@@ -73,7 +73,7 @@ class TestRecapStaleness:
 class TestListSkills:
     def test_lists_skills(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/skills")
+        resp = client.get("/api/skill-repo/skills")
         assert resp.status_code == 200
         body = resp.json()
         assert body["available"] is True
@@ -84,7 +84,7 @@ class TestListSkills:
     def test_unavailable_when_dir_missing(self, webapp_client, tmp_path):
         client, app, _ = webapp_client
         app.state.webapp_config.life_os_dir = str(tmp_path / "nope")
-        resp = client.get("/api/life-os/skills")
+        resp = client.get("/api/skill-repo/skills")
         assert resp.status_code == 200
         body = resp.json()
         assert body["available"] is False
@@ -118,11 +118,11 @@ class TestLaunchSkill:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"mode": "pty", "opus": False},
         )
         assert resp.status_code == 200, resp.text
-        # cwd is the life-os root; bare /skill is the positional prompt;
+        # cwd is the Life OS root; bare /skill is the positional prompt;
         # opus off → sonnet; agent is always claude.
         assert captured["agent"] == "claude"
         assert captured["kind"] == "pty"
@@ -184,7 +184,7 @@ class TestLaunchSkill:
         client, _, _ = life_os_client
         audit_mock, consulted = self._spawn_and_capture_tail(monkeypatch, None)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch", json={"mode": "pty"},
+            "/api/skill-repo/skills/journal-daily/launch", json={"mode": "pty"},
         )
         assert resp.status_code == 200, resp.text
         call = self._audit_event_call(audit_mock)
@@ -199,7 +199,7 @@ class TestLaunchSkill:
         client, _, _ = life_os_client
         audit_mock, consulted = self._spawn_and_capture_tail(monkeypatch, None)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch", json={"mode": "remote"},
+            "/api/skill-repo/skills/journal-daily/launch", json={"mode": "remote"},
         )
         assert resp.status_code == 200, resp.text
         call = self._audit_event_call(audit_mock)
@@ -218,7 +218,7 @@ class TestLaunchSkill:
         client, _, _ = life_os_client
         audit_mock, _ = self._spawn_and_capture_tail(monkeypatch, None)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch", json={"mode": "pty"},
+            "/api/skill-repo/skills/journal-daily/launch", json={"mode": "pty"},
         )
         assert resp.status_code == 200, resp.text
         call = self._audit_event_call(audit_mock)
@@ -246,7 +246,7 @@ class TestLaunchSkill:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"mode": "pty", "opus": False, "rows": 44, "cols": 54},
         )
         assert resp.status_code == 200, resp.text
@@ -269,7 +269,7 @@ class TestLaunchSkill:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"mode": "pty", "opus": False},
         )
         assert resp.status_code == 200, resp.text
@@ -289,7 +289,7 @@ class TestLaunchSkill:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"opus": True},
         )
         assert resp.status_code == 200, resp.text
@@ -314,7 +314,7 @@ class TestLaunchSkill:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"mode": "pty", "model": model},
         )
         assert resp.status_code == 200, resp.text
@@ -335,7 +335,7 @@ class TestLaunchSkill:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"mode": "pty", "model": "codex:gpt-6-astra"},
         )
         assert resp.status_code == 200, resp.text
@@ -362,7 +362,7 @@ class TestLaunchSkill:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"model": "fable", "opus": True},
         )
         assert resp.status_code == 200, resp.text
@@ -373,7 +373,7 @@ class TestLaunchSkill:
         """An out-of-range model is a 400, not a silent fallback (#540)."""
         client, _, _ = life_os_client
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"model": "gpt5.6"},
         )
         assert resp.status_code == 400, resp.text
@@ -390,7 +390,7 @@ class TestLaunchSkill:
         client, _, _ = life_os_client
         captured = _capture_spawn(monkeypatch)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"mode": "pty", "resume": True, "opus": True},
         )
         assert resp.status_code == 200, resp.text
@@ -414,7 +414,7 @@ class TestLaunchSkill:
         client, _, _ = life_os_client
         captured = _capture_spawn(monkeypatch)
         resp = client.post(
-            "/api/life-os/skills/journal-daily/launch",
+            "/api/skill-repo/skills/journal-daily/launch",
             json={"mode": "remote", "resume": True, "opus": True},
         )
         assert resp.status_code == 200, resp.text
@@ -430,7 +430,7 @@ class TestLaunchSkill:
 
     def test_launch_unknown_skill_404(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.post("/api/life-os/skills/does-not-exist/launch", json={})
+        resp = client.post("/api/skill-repo/skills/does-not-exist/launch", json={})
         assert resp.status_code == 404
 
 
@@ -439,7 +439,7 @@ class TestContentGate:
     def test_files_refused_over_cloudflare(self, life_os_client):
         client, _, _ = life_os_client
         resp = client.get(
-            "/api/life-os/skills/journal-daily/files",
+            "/api/skill-repo/skills/journal-daily/files",
             headers={"Cf-Ray": "abc-123"},
         )
         assert resp.status_code == 403
@@ -449,5 +449,5 @@ class TestContentGate:
         client, _, _ = life_os_client
         # TestClient connects as host 'testclient' (not loopback, not
         # tailnet) → the terminal gate refuses it.
-        resp = client.get("/api/life-os/file?path=identity/who-i-am.md")
+        resp = client.get("/api/skill-repo/file?path=identity/who-i-am.md")
         assert resp.status_code == 403

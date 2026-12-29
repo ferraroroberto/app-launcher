@@ -1,6 +1,6 @@
 """Pinning one Life OS conversation above its skill's list.
 
-    POST /api/life-os/skills/{id}/conversations/pin → {file, pinned}
+    POST /api/skill-repo/skills/{id}/conversations/pin → {file, pinned}
                                                       (Tailscale + passkey)
 
 Mounted on ``life_os.router`` via ``include_router``. Stored beside the skill
@@ -22,7 +22,7 @@ from src.webapp_config import WebappConfig, update_webapp_config
 router = APIRouter()
 
 
-@router.post("/api/life-os/skills/{skill_id}/conversations/pin")
+@router.post("/api/skill-repo/skills/{skill_id}/conversations/pin")
 async def pin_conversation(skill_id: str, request: Request) -> Dict[str, Any]:
     """Pin or unpin one conversation: ``{"file": "<capture>.md", "pinned": true|false}``.
 

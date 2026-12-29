@@ -34,7 +34,7 @@ def test_title_sync_table(synced, failed, state):
 def test_ui_reads_only_a_failed_verdict_as_failed() -> None:
     """The phone toasts a stale name for ``failed`` alone, and its set is the server's.
 
-    state-machine-proof: life-os-title-sync-ui
+    state-machine-proof: skill-repo-title-sync-ui
     """
     proc = subprocess.run(
         ["node", str(_TEST_SCRIPT)], capture_output=True, text=True, encoding="utf-8",

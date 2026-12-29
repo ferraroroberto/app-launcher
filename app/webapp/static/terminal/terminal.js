@@ -346,7 +346,7 @@ function syncPaneChrome(session, isMirror) {
   els.terminalComposeBar.hidden = isMirror;
 
   // 🎤 dictation needs the voice-transcriber configured *and*
-  // MediaRecorder support; 📷 screenshot OCR needs photo-ocr
+  // MediaRecorder support; 📷 screenshot OCR needs the OCR app
   // configured. Re-synced per open because /api/status can land after the
   // composer mounted at boot — the mic renders disabled, the OCR option
   // hides inside the image menu (composer.js).

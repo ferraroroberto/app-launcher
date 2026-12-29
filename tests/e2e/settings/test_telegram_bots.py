@@ -73,10 +73,10 @@ def _mock_bots(page: Page) -> Dict[str, Any]:
                       body=_json.dumps({"launched": profile["skill"], "profile": pid,
                                         "restarted": True, "session": None}))
 
-    page.route(re.compile(r".*/api/life-os/channels$"), _list)
-    page.route(re.compile(r".*/api/life-os/channels/[^/]+$"),
+    page.route(re.compile(r".*/api/skill-repo/channels$"), _list)
+    page.route(re.compile(r".*/api/skill-repo/channels/[^/]+$"),
                lambda r: _patch(r) if r.request.method == "PATCH" else r.fallback())
-    page.route(re.compile(r".*/api/life-os/channels/[^/]+/restart$"), _restart)
+    page.route(re.compile(r".*/api/skill-repo/channels/[^/]+/restart$"), _restart)
     return store
 
 
@@ -167,10 +167,10 @@ def _assert_resume_offer_and_idle_close_wait_for_relay(page: Page) -> None:
 def _assert_a_refused_save_shows_the_servers_message_under_the_field(
     page: Page, store: Dict[str, Any]
 ) -> None:
-    store["refuse"] = "skill is not a life-os skill"
+    store["refuse"] = "skill is not a Life OS skill"
     _bot_row(page, "job").click()
     page.locator("#botSkillSelect").select_option("sparring-work")
-    expect(page.locator("#botSkillError")).to_have_text("skill is not a life-os skill")
+    expect(page.locator("#botSkillError")).to_have_text("skill is not a Life OS skill")
     # The control goes back to what is stored, never the refused value.
     expect(page.locator("#botSkillSelect")).to_have_value("journal-daily")
 

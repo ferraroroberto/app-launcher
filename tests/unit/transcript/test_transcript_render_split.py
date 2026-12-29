@@ -34,7 +34,7 @@ def _imports(name: str) -> set[str]:
 
 
 def test_the_viewer_imports_the_renderer_not_the_chat_pane():
-    imports = _imports("life-os/life-os-viewer.js")
+    imports = _imports("skill-repo/skill-repo-viewer.js")
     assert "../chat/transcript-render.js" in imports
     assert "../chat/session-transcript.js" not in imports, (
         "the Life OS viewer must not depend on the Chat pane's module"

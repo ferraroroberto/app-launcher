@@ -111,7 +111,7 @@ def test_life_os_conversation_sort_is_a_pill_with_a_menu(
 
     _mock_skills(authed_page)
     authed_page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/conversations$"), _count
+        re.compile(r".*/api/skill-repo/skills/journal-daily/conversations$"), _count
     )
     _open_conversations(authed_page, base_url)
 
@@ -454,8 +454,8 @@ def test_life_os_sheet_delete_confirms_then_returns_to_the_refreshed_list(
         route.fulfill(status=200, content_type="application/json", body=_json.dumps(
             {"deleted": "x", "removed": {"capture": True, "transcript": "removed"}}))
 
-    authed_page.route(re.compile(r".*/api/life-os/skills/journal-daily/conversations$"), _list)
-    authed_page.route(re.compile(r".*/api/life-os/skills/journal-daily/conversations\?path=.*"),
+    authed_page.route(re.compile(r".*/api/skill-repo/skills/journal-daily/conversations$"), _list)
+    authed_page.route(re.compile(r".*/api/skill-repo/skills/journal-daily/conversations\?path=.*"),
                       lambda route: _delete(route) if route.request.method == "DELETE"
                       else route.fallback())
     _open_conversations(authed_page, base_url)

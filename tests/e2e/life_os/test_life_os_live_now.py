@@ -32,7 +32,7 @@ def _session(sid: str, skill: str, **extra) -> dict:
 
 def _mock_live(page: Page, sessions: list) -> None:
     page.route(
-        re.compile(r".*/api/life-os/live$"),
+        re.compile(r".*/api/skill-repo/live$"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=_json.dumps({"available": True, "sessions": sessions}),
@@ -75,7 +75,7 @@ def test_the_group_says_what_it_knows_then_renames_and_opens(
     sent: list = []
     _mock_skills(authed_page)
     authed_page.route(
-        re.compile(r".*/api/life-os/live$"),
+        re.compile(r".*/api/skill-repo/live$"),
         lambda route: route.fulfill(
             status=200, content_type="application/json", body=_json.dumps(live)),
     )

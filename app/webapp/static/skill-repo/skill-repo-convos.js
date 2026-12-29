@@ -17,8 +17,8 @@ import { els, state } from '../state.js';
 import { jsonApi, logPollFailure } from '../api.js';
 import { setAsyncState } from '../widgets/async-state.js';
 import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
-import { openConvoViewer, wireConvoViewer } from './life-os-viewer.js';
-import { compareSkills, launchSkill, skillAvatar, skillsFilter, wireSheet } from './life-os.js';
+import { openConvoViewer, wireConvoViewer } from './skill-repo-viewer.js';
+import { compareSkills, launchSkill, skillAvatar, skillsFilter, wireSheet } from './skill-repo.js';
 import {
   hideArchived, hideSystem, loadArchived, renderSystem, systemRowFor,
 } from './convo-folds.js';
@@ -72,8 +72,8 @@ function refreshConvos() {
 }
 
 // Reruns the current browse/search read only while the group shows one —
-// the Conversations half of life-os.js's refreshAfterLogChange (the browse
-// file list is the other half, in life-os-content.js).
+// the Conversations half of skill-repo.js's refreshAfterLogChange (the browse
+// file list is the other half, in skill-repo-content.js).
 export function refreshConvosIfShowing() {
   if (convoMode === 'browse' || convoMode === 'search') return refreshConvos();
   return Promise.resolve(null);
@@ -142,7 +142,7 @@ function syncStartNew() {
   else btn.setAttribute('aria-haspopup', 'dialog');
 }
 
-// Start new through the kebab's path (life-os.js's launchSkill), so the
+// Start new through the kebab's path (skill-repo.js's launchSkill), so the
 // toolbar's model, Detached and the terminal size apply exactly as there. The
 // search text is not sent: it only narrows what the owner is looking for.
 function startNewFromSearch() {
@@ -183,7 +183,7 @@ function openStartPicker() {
 }
 
 // "Skills (n)" heads the skill rows only while another group shows beside them
-// (Live now above, Conversations under), so each reads as its own. Exported: life-os.js's
+// (Live now above, Conversations under), so each reads as its own. Exported: skill-repo.js's
 // skills-name filter re-syncs the count on every keystroke, since filtering
 // the list changes how many rows are shown.
 export function syncSkillsHead() {
@@ -224,8 +224,8 @@ function showConvoState(kind, message, retry) {
 
 // The read behind what the group shows: one skill's index, or a search.
 function convoListUrl(scope, query) {
-  if (!query) return '/api/life-os/skills/' + encodeURIComponent(scope.id) + '/conversations';
-  return '/api/life-os/conversations/search?q=' + encodeURIComponent(query) +
+  if (!query) return '/api/skill-repo/skills/' + encodeURIComponent(scope.id) + '/conversations';
+  return '/api/skill-repo/conversations/search?q=' + encodeURIComponent(query) +
     (scope ? '&skill=' + encodeURIComponent(scope.id) : '');
 }
 
@@ -337,7 +337,7 @@ function showConvoNotice(message) {
 // only job is not to destroy.
 //
 // 'interaction' (Recent) is the browse default, because
-// `last_interaction` is the capture file's mtime, which life-os moves
+// `last_interaction` is the capture file's mtime, which Life OS moves
 // forward whenever a resumed session appends turns, so the conversation you
 // were last in floats to the top. 'created' is the date-stamped filename
 // order the index is written in.
@@ -458,7 +458,7 @@ export async function refreshLiveMarks() {
     const body = await jsonApi(convoListUrl(convoScope, query));
     if (body.available) rows = body.conversations || body.results;
   } catch (exc) {
-    logPollFailure('life-os conversations refresh failed', exc);
+    logPollFailure('Life OS conversations refresh failed', exc);
   }
   if (mine !== convoSeq) return;
   // Only the marks are taken: a pin or a rename made meanwhile stands.
@@ -485,7 +485,7 @@ export async function reloadConvosQuietly() {
     const rows = body.available ? (body.conversations || body.results) : null;
     if (rows && mine === convoSeq) renderConvoRows(rows);
   } catch (exc) {
-    logPollFailure('life-os conversations refresh failed', exc);
+    logPollFailure('Life OS conversations refresh failed', exc);
   }
 }
 
@@ -535,7 +535,7 @@ function wirePlaceholder() {
 }
 
 // Every DOM wire for the search field, its chip/sort/start-new controls, the
-// start picker and the conversation sheet + reader. life-os.js's wireLifeOs
+// start picker and the conversation sheet + reader. skill-repo.js's wireLifeOs
 // calls this once, keeping itself the thin entry point.
 export function wireConvoSearch() {
   if (els.lifeOsFilterInput && els.lifeOsConvoGroup) {

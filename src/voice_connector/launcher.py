@@ -50,9 +50,9 @@ READ_ROUTES = (
     re.compile(r"^/api/board/sessions/[A-Za-z0-9_-]+/exchange$"),
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/plan-picker$"),
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/permission-prompt$"),
-    re.compile(r"^/api/life-os/skills$"),  # term-app-exempt: the Life OS API path
-    re.compile(r"^/api/life-os/skills/[A-Za-z0-9_.-]+/conversations$"),  # term-app-exempt: the Life OS API path
-    re.compile(r"^/api/life-os/conversations/search$"),  # term-app-exempt: the Life OS API path
+    re.compile(r"^/api/skill-repo/skills$"),
+    re.compile(r"^/api/skill-repo/skills/[A-Za-z0-9_.-]+/conversations$"),
+    re.compile(r"^/api/skill-repo/conversations/search$"),
     re.compile(r"^/api/apps$"),
     re.compile(r"^/api/claude-code/projects/[A-Za-z0-9_.-]+/resume-sessions$"),
 )
@@ -68,9 +68,9 @@ WRITE_ROUTES = (
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/model$"),
     re.compile(r"^/api/apps/[A-Za-z0-9_.-]+/launch$"),
     re.compile(r"^/api/board/chief/ensure$"),
-    re.compile(r"^/api/life-os/skills/[A-Za-z0-9_.-]+/launch$"),  # term-app-exempt: the Life OS API path
-    re.compile(r"^/api/life-os/skills/[A-Za-z0-9_.-]+/conversations/launch$"),  # term-app-exempt: the Life OS API path
-    re.compile(r"^/api/life-os/skills/[A-Za-z0-9_.-]+/conversations/resume-latest$"),  # term-app-exempt: the Life OS API path
+    re.compile(r"^/api/skill-repo/skills/[A-Za-z0-9_.-]+/launch$"),
+    re.compile(r"^/api/skill-repo/skills/[A-Za-z0-9_.-]+/conversations/launch$"),
+    re.compile(r"^/api/skill-repo/skills/[A-Za-z0-9_.-]+/conversations/resume-latest$"),
     re.compile(r"^/api/board/issues/start$"),
     re.compile(r"^/api/board/issues/file$"),
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/answer$"),

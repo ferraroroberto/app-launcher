@@ -5,7 +5,7 @@
  * per-step diffs and file chips. Three mounts use it: the session
  * overlay's Chat pane (session-transcript.js, which owns paging, live
  * refresh, the outbox cursor and the composer), the Life OS conversation
- * viewer (life-os-viewer.js), which mounts a parsed capture through
+ * viewer (skill-repo-viewer.js), which mounts a parsed capture through
  * `renderEntries`, and the downloaded session snapshot
  * (snapshot/snapshot-page.js), which draws into a file with no session.
  *
