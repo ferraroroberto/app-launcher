@@ -233,7 +233,7 @@ def test_gate_runs_the_helper_verdict() -> None:
     assert "e2e-gate-route.ps1" in gate
     assert "Get-E2ERoute" in gate
     assert "$route.Serialize" in gate
-    assert "@($route.Targets)" in gate
+    assert '@($route.Targets) + @($verbosity, "--merge-path")' in gate
     assert "Get-E2EWorkerArgs -Route $route -Setting $env:E2E_WORKERS" in gate
     assert "@($workerPlan.Args)" in gate
     assert "@($workerPlan.SerialArgs)" in gate

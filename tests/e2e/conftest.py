@@ -106,6 +106,13 @@ def pytest_addoption(parser: pytest.Parser) -> None:
         help="Boot a disposable webapp + session-host instead of requiring a "
         "live tray. Equivalent to LAUNCHER_E2E_AUTOBOOT=1.",
     )
+    parser.addoption(
+        "--merge-path",
+        action="store_true",
+        default=False,
+        help="The gate's slice: leave every WebKit test the Mac nightly "
+        "runs to it, and keep only the windows_only ones it cannot run.",
+    )
 
 
 @pytest.fixture(scope="session")
@@ -205,6 +212,7 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
         print(f"  ⚠️ {exc}")
 
 
+@pytest.hookimpl(trylast=True)  # after tests/conftest.py adds windows_only to the PTY tests
 def pytest_collection_modifyitems(config: pytest.Config, items: list) -> None:
     """Run the WebKit/iPhone projection only where engine or viewport matters.
 
@@ -224,12 +232,21 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list) -> None:
     reproduce in desktop WebKit either, so the real iPhone check stays on the
     device. Chromium is the engine kept everywhere because the gate's narrow
     static tier (#568) runs Chromium only.
+
+    With ``--merge-path`` (the gate) a WebKit node also needs ``windows_only``:
+    the Mac nightly runs every other one, and it cannot start a terminal
+    session. ``tests/unit/repo/test_e2e_test_budget.py`` pins that the two
+    slices together are the whole suite.
     """
+    merge_path = config.getoption("--merge-path")
     kept, dropped = [], []
     for item in items:
         callspec = getattr(item, "callspec", None)
         on_webkit = callspec is not None and callspec.params.get("browser_name") == "webkit"
-        if on_webkit and item.get_closest_marker("iphone") is None:
+        if on_webkit and (
+            item.get_closest_marker("iphone") is None
+            or (merge_path and item.get_closest_marker("windows_only") is None)
+        ):
             dropped.append(item)
         else:
             kept.append(item)

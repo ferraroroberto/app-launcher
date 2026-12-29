@@ -102,7 +102,7 @@ function Get-E2ERoute {
 # many pytest-xdist workers a dual-projection run (full / surface) uses:
 # $E2EDefaultWorkers, overridable per run with the E2E_WORKERS env var. 0 or 1
 # runs serially, as it did before parallelism. Parallelism changes when tests run,
-# never which: every node still runs on both projections.
+# never which.
 #
 # The static tier (Chromium smoke, ~15 s) stays serial -- a worker boots its
 # own webapp + session-host (~4 s each), which would cost more than it saves.
