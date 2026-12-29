@@ -49,6 +49,7 @@ from typing import Optional
 import pytest
 from playwright.sync_api import Browser, Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e._layout_lint import lint_layout
 from tests.e2e.fixtures.env import autoboot_enabled
 from tests.e2e.fixtures.routes import fulfill_edited_json
@@ -412,6 +413,7 @@ def _leg_model_chip_switches_through_the_picker(
     expect(opus).to_have_attribute("aria-current", "true")
     expect(opus.locator(".settings-row-value")).to_have_text("Its own")
     expect(rows.filter(has_text="Sonnet").locator(".settings-row-value")).to_have_count(0)
+    surface(page, "terminal.model-sheet")
     rows.filter(has_text="Sonnet").click()
     expect(sheet).to_be_hidden()
     # Accepted: the chip is switching and still names the model the agent runs.

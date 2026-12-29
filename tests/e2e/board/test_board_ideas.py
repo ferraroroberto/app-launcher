@@ -86,6 +86,7 @@ def test_ideas_card_files_an_edited_idea_once_and_shows_unknown(authed_page: Pag
     expect(sheet.locator(".idea-sheet-attr")).to_contain_text("inspiration scan · digest 2026-11-10 · scored by demo-model")
     expect(sheet.locator(".idea-sheet-repo")).to_have_value("demo-repo")
     expect(sheet.locator(".idea-sheet-tools .tr-ask-mic")).to_be_visible()
+    surface(page, "board.idea-sheet")
     sheet.locator(".idea-sheet-prompt").fill("Lint: cap file length at 800\n\n## Source\n- Link: x")
     note = sheet.locator(".tr-ask-other")
     for part in (".tr-ask-input", ".tr-ask-mic", ".tr-ask-attach"):

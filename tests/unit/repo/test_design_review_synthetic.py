@@ -27,7 +27,6 @@ from scripts import synthetic_gh
 from src.board.live import sessions as board_sessions
 from src.chief.lanes import playbooks
 from src.clients import github as github_client
-from src.inspiration import ideas
 from src.jobs.registry.config import load_jobs
 from src.launching.channel_profiles import label_profile_id, load_channel_profiles
 from src.session_view.reading.transcript import claude_entries
@@ -93,8 +92,6 @@ def test_named_states_are_held_by_the_production_readers(tmp_path: Path) -> None
     p = _seed(tmp_path)
     cfg = json.loads(p.webapp_config.read_text(encoding="utf-8"))
 
-    board = ideas.read_board_ideas(cfg["fleet_config_dir"], cfg["github_owner"])
-    assert board["state"] == "ok" and [i["id"] for i in board["ideas"]] == ["synthetic-idea"]
     assert load_gate_hosts(cfg) == states.GATE_HOSTS
     profiles, problems = load_channel_profiles(p.app / "config" / "channel_profiles.json")
     assert [x.id for x in profiles] == ["demo"] and not problems
@@ -173,7 +170,6 @@ def test_launcher_contract_end_to_end() -> None:
         assert lines["STATES"].split(",") == list(states.STATES)
         sessions = {s["session_id"]: s.get("label") or "" for s in get("/api/claude-code/sessions")["sessions"]}
         assert sorted(sessions.values()) == ["", states.CHANNEL_SESSION_LABEL] and sessions[sid] == ""
-        assert get("/api/inspiration/ideas")["state"] == "ok"
         assert [p["name"] for p in get("/api/board/playbooks")["playbooks"]] == ["Synthetic playbook"]
         assert [e["kind"] for e in get(f"/api/claude-code/sessions/{sid}/transcript")["entries"]] == [
             "user", "assistant", "tool_call", "assistant", "assistant"]

@@ -216,8 +216,7 @@ def seed(root: Path, app: Path, session_host_port: int, webapp_port: int) -> Pat
         "gate_hosts": states.GATE_HOSTS,
         "telegram_bot_token": "", "telegram_chat_id": "", "pushover_api_token": "", "pushover_user_key": "",
     })
-    states.seed_states(app=app, home=p.home, project=p.project, audit=root / "audit",
-                       fleet_config=p.home / "fleet-config", skill=SKILL_NAME)
+    states.seed_states(app=app, home=p.home, project=p.project, audit=root / "audit", skill=SKILL_NAME)
     write_claude_shim(p.shim_dir)
     return p
 
