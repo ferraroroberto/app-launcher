@@ -1,5 +1,5 @@
-"""The session read tools: ``list_sessions``, ``list_pending_prompts`` and
-``read_chief_plan``, and the rule every tool uses to name a session.
+"""The session read tools: ``list_sessions``, ``find_session``,
+``list_pending_prompts`` and ``read_chief_plan``, and the rule every tool uses to name a session.
 
 A session is named by the short id ``list_sessions`` gives, by a name that
 matches exactly one session, or by the word ``chief``. A channel session (a
@@ -207,14 +207,38 @@ def _summary_line(card: Optional[Dict[str, Any]], needs_you: bool) -> str:
     return clip(summary.get("text") or "", _SUMMARY_CAP)
 
 
+_LINK_UNKNOWN = "The Board cannot be read right now, so conversation links are not known."
+
+
+def _whereabouts(s: Session, card: Optional[Dict[str, Any]]) -> Dict[str, str]:
+    """Where to find a session again: its working folder and its Board card's
+    conversation link. A value nobody has is left out, never made up."""
+    found = {"folder": str(s.row.get("project_dir") or ""), "link": str((card or {}).get("web_url") or "")}
+    return {key: value for key, value in found.items() if value}
+
+
+def find_session(fetch: Fetch, ref: str) -> Dict[str, Any]:
+    s = find(fetch, ref)
+    answer: Dict[str, Any] = {"session": s.short, "name": s.name}
+    try:
+        card = cards_by_session(read(fetch, BOARD)).get(s.session_id)
+    except VoiceToolError:
+        card = None
+        answer["message"] = _LINK_UNKNOWN
+    answer.update(_whereabouts(s, card))
+    return answer
+
+
 def list_sessions(fetch: Fetch) -> Dict[str, Any]:
     sessions, stale = live_sessions(fetch)
     if not sessions:
         return {"count": 0, "sessions": [], "message": "No sessions are running."}
+    notes = []
     try:
         cards = cards_by_session(read(fetch, BOARD))
     except VoiceToolError:
         cards = {}
+        notes.append(_LINK_UNKNOWN)
     out = []
     for s in sessions:
         card = cards.get(s.session_id)
@@ -230,6 +254,7 @@ def list_sessions(fetch: Fetch) -> Dict[str, Any]:
             "needs_you": needs_you,
             "summary": _summary_line(card, needs_you),
             "age": age_words((card or {}).get("age_seconds", s.row.get("board_age_seconds"))),
+            **_whereabouts(s, card),
         }
         if s.is_chief:
             entry["chief"] = True
@@ -239,7 +264,9 @@ def list_sessions(fetch: Fetch) -> Dict[str, Any]:
         out.append(entry)
     answer: Dict[str, Any] = {"count": len(out), "sessions": out}
     if stale:
-        answer["message"] = "The launcher's session list is a little out of date."
+        notes.insert(0, "The launcher's session list is a little out of date.")
+    if notes:
+        answer["message"] = " ".join(notes)
     return answer
 
 
