@@ -160,6 +160,7 @@ def test_plan_card_answers_a_lane_and_waits_for_the_pickup(
     expect(sheet.locator(".composer-mic")).to_be_visible()
     expect(sheet.locator(".composer-image")).to_be_visible()
     expect(sheet.get_by_role("button", name="Send back")).to_be_disabled()
+    surface(page, "board.plan-refine-sheet")
     sheet.locator("textarea").fill("split step 3")
     sheet.get_by_role("button", name="Send back").click()
     expect(sheet).to_be_hidden()

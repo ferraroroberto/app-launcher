@@ -31,9 +31,11 @@ What makes it throwaway, and synthetic only:
 * **The session is the gate's stub.** A session-host on a free port gets the
   e2e ``claude.cmd`` shim (``tests/e2e/stub_session.py``) and launches one
   ``--e2e-stub`` echo child; a synthetic Board state row names it by
-  ``launcher_session_id`` and points Chat at a synthetic transcript.
+  ``launcher_session_id`` and points Chat at a synthetic transcript. A second stub session carries a ``telegram:`` label.
+* **The surface states are named.** ``scripts/design_review_states.py`` seeds
+  the states some surfaces need before the walk may click them.
 
-Stdout carries only ``URL=``, ``SESSION=`` and ``ROOT=``; logging goes to
+Stdout carries only ``STATES=``, ``URL=``, ``SESSION=`` and ``ROOT=``; logging goes to
 stderr and the two servers log to files under the temp tree.
 """
 from __future__ import annotations
@@ -60,6 +62,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from app.webapp.event_loop import LOOP_FACTORY  # noqa: E402
+from scripts import design_review_states as states  # noqa: E402
 from scripts import synthetic_gh  # noqa: E402
 from src import runtime_files
 from src.chief.planning.queue_status import QueueStatus  # noqa: E402
@@ -147,6 +150,7 @@ def _transcript_lines(project: Path, now: _dt.datetime) -> List[Dict[str, object
                  "The demo project is a placeholder with a single README.\n\n"
                  "**Next steps**\n\n1. Add a first module.\n2. Add a test for it.\n\n"
                  "```python\ndef hello() -> str:\n    return \"hello\"\n```")}]}},
+        *states.reply_lines(base, at(14)),
     ]
 
 
@@ -209,8 +213,11 @@ def seed(root: Path, app: Path, session_host_port: int, webapp_port: int) -> Pat
         "context_filter_log_file": str(data / "state" / "context-filter-shadow.jsonl"),
         "voice_transcriber_url": CLOSED_URL, "photo_ocr_url": CLOSED_URL, "llm_hub_url": CLOSED_URL,
         "claude_show_local_window": False, "notify_on_failure": False, "github_owner": synthetic_gh.OWNER,
+        "gate_hosts": states.GATE_HOSTS,
         "telegram_bot_token": "", "telegram_chat_id": "", "pushover_api_token": "", "pushover_user_key": "",
     })
+    states.seed_states(app=app, home=p.home, project=p.project, audit=root / "audit",
+                       fleet_config=p.home / "fleet-config", skill=SKILL_NAME)
     write_claude_shim(p.shim_dir)
     return p
 
@@ -288,10 +295,11 @@ def _post(url: str, body: Dict[str, object], timeout: float) -> Dict[str, object
     return json.loads(res.body.decode("utf-8") or "{}")
 
 
-def launch_stub_session(session_host_port: int, project: Path) -> str:
+def launch_stub_session(session_host_port: int, project: Path, label: str = "") -> str:
     """One `--e2e-stub` PTY session on the disposable session-host, as the e2e fixture launches it."""
     res = _post(f"http://127.0.0.1:{session_host_port}/sessions",
-                {"project_dir": str(project), "name": PROJECT_NAME, "flags": STUB_FLAG, "agent": "claude"}, timeout=60)
+                {"project_dir": str(project), "name": PROJECT_NAME, "flags": STUB_FLAG, "agent": "claude",
+                 "label": label}, timeout=60)
     sid = str(res.get("session_id") or "")
     if not sid:
         raise RuntimeError(f"stub session launch returned no session_id: {str(res)[:200]}")
@@ -341,7 +349,8 @@ def remove_tree(root: Path) -> bool:
 def run() -> int:
     root = Path(tempfile.mkdtemp(prefix="al-design-synthetic-"))
     procs: List[tuple] = []
-    session_host_port = sid = None
+    session_host_port = None
+    sids: List[str] = []
     try:
         app = export_head(root / "app")
         session_host_port, webapp_port = free_port(), free_port()
@@ -354,6 +363,8 @@ def run() -> int:
         procs.append((host, "session-host"))
         _wait(lambda: _listening(session_host_port), "session-host", host)
         sid = launch_stub_session(session_host_port, p.project)
+        sids.append(sid)
+        sids.append(launch_stub_session(session_host_port, p.project, states.CHANNEL_SESSION_LABEL))
         _json(p.state_file, state_rows(p, sid))
         logger.info("ℹ️ stub session %s on the session-host at :%s", sid, session_host_port)
 
@@ -367,6 +378,7 @@ def run() -> int:
 
         print(f"ROOT={root}", flush=True)
         print(f"SESSION={sid}", flush=True)
+        print(f"STATES={','.join(states.STATES)}", flush=True)
         print(f"URL={base}", flush=True)
         logger.info("✅ synthetic instance ready at %s; stops when stdin closes", base)
 
@@ -379,7 +391,7 @@ def run() -> int:
         logger.error("❌ synthetic instance failed: %s", exc)
         return 1
     finally:
-        if sid and session_host_port:
+        for sid in sids:
             try:
                 _post(f"http://127.0.0.1:{session_host_port}/sessions/{sid}/stop", {}, timeout=15)
             except (OutboundRefused, OSError, http.client.HTTPException, RuntimeError, ValueError) as exc:

@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.chat._support import _SID, _boot, _open_chat, _tick, _turn
 from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, stable_eval
 
@@ -118,6 +119,7 @@ def test_the_sheet_keeps_its_scroll_across_polls(authed_page: Page, base_url: st
     expect(text).to_have_count(1)
     max_top = stable_eval(text, "el => el.scrollHeight - el.clientHeight")
     assert max_top > 100, "the message is too short to scroll, the test proves nothing"
+    surface(page, "chat.pending-sheet")
     text.evaluate("el => { el.scrollTop = 120; }")
     held = stable_eval(text, "el => el.scrollTop")
     assert held > 100

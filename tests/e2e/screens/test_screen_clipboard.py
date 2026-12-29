@@ -203,6 +203,7 @@ def _refused_read_leg(seen: Dict[str, List], sockets: List[WebSocketRoute], page
     primary = sheet.locator(".detail-actions button")
     expect(primary).to_have_count(1)
     expect(primary).to_have_text("Send to PC")
+    surface(page, "screen.paste-sheet")
     assert _clipboard_sets(seen) == []
 
     # Close sends nothing.

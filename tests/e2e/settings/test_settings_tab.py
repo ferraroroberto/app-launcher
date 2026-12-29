@@ -30,6 +30,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import (
     close_settings,
     close_settings_sheets,
@@ -387,6 +388,7 @@ def test_boot_autostart_and_remote_power_guard_switches(
     )
     expect(authed_page.locator("#remotePowerGuardSheetLead")).to_contain_text("turn this on")
     expect(authed_page.locator("#remotePowerGuardCopy")).to_be_visible()
+    surface(authed_page, "settings.remote-power-guard")
     assert posts == [{"enabled": True}]
     close_settings_sheets(authed_page)
     expect(guard).to_have_attribute("aria-checked", "false")
