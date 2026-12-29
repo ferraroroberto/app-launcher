@@ -153,7 +153,7 @@ function build(card, title, g, now) {
   const head = headEl(card, title);
   if (now.state === PlanGateState.LOCKED) {
     head.appendChild(gateIconButton({
-      glyph: 'external-link', name: 'Open the prompt (unlock with your passkey)',
+      glyph: 'external-link', name: 'Open the prompt, unlocking with your passkey',
       cls: 'board-permission-gate-unlock', track: 'board.permission-gate-unlock',
       onClick: function () {
         refresh(card, true);

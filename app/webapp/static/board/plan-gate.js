@@ -161,7 +161,7 @@ function headVerbs(card, g, now) {
     }));
   } else if (now.state === PlanGateState.LOCKED) {
     verbs.push(gateIconButton({
-      glyph: 'external-link', name: 'Open the plan (unlock with your passkey)',
+      glyph: 'external-link', name: 'Open the plan, unlocking with your passkey',
       cls: 'board-plan-gate-unlock', track: 'board.plan-gate-unlock',
       onClick: function () {
         refresh(card, true);

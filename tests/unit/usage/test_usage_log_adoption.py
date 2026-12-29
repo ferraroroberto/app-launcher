@@ -137,7 +137,7 @@ class TestMarkup:
         ratchet holds each caller to a literal."""
         forwarded = {"opts.track", "track"}
         builders = {
-            "apps.js", "chief-plan.js", "drawer.js", "proof-chip.js", "changes-overlay.js", "ask-option.js",
+            "apps.js", "chief-plan.js", "drawer.js", "gate-steps.js", "changes-overlay.js", "ask-option.js",
             "model-choices.js", "permission-gate.js", "plan-gate.js", "plan-prune.js", "proof-verdict.js",
         }
         setter = re.compile(
