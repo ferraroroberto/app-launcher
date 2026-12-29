@@ -14,6 +14,7 @@ from scripts import synthetic_gh
 from tests.e2e._contrast import contrast_ratio
 from tests.e2e._geometry import assert_min_target
 from tests.e2e.board._gaps import assert_every_board_gap_is_the_code_tabs
+from tests.e2e.board._journal_support import _entry, _journal, serve_journal
 from tests.e2e.board._support import (
     _FAKE_BOARD,
     _board_payload,
@@ -442,3 +443,58 @@ def test_folded_lanes_show_their_exception_in_tone(
     fold("boardColDone")
     expect(authed_page.locator("#boardColDone > summary .board-lane-exception")).to_have_count(0)
     expect(authed_page.locator("#boardColDone > summary .board-count")).to_be_visible()
+
+
+# Per visible tail of a wrapping meta: does it start a row, and is its
+# separator drawn inside the line (the meta clips whatever hangs left of it)?
+_SEPARATORS_JS = """(pane) => [...pane.querySelectorAll(
+    '.board-item-session .action-row-meta, .board-journal-row .action-row-meta')].flatMap((meta) => {
+  const left = meta.getBoundingClientRect().left;
+  return [...meta.querySelectorAll('.action-row-meta-tail')].map((tail) => {
+    const box = tail.getBoundingClientRect();
+    const dot = getComputedStyle(tail, '::before');
+    const right = dot.position === 'absolute'
+      ? box.left + parseFloat(dot.left) + parseFloat(dot.width) : null;
+    return {
+      text: tail.textContent,
+      journal: !!meta.closest('.board-journal-row'),
+      startsRow: box.left - left < 1,
+      drawn: dot.content !== 'none' && (right === null || right > left + 0.5),
+    };
+  });
+})"""
+
+
+@pytest.mark.iphone
+def test_wrapped_session_meta_never_starts_with_a_separator(
+    authed_page: Page, base_url: str
+) -> None:
+    """#3535 — at phone width a session or journal row's meta wraps its tail
+    words onto a second line, which must not open with the separator dot."""
+    payload = _board_payload()
+    work = payload["columns"]["claude_turn"][0]
+    # A lengthening repo name walks the wrap point across every tail.
+    payload["columns"]["claude_turn"] = [
+        {**work, "session_id": f"s-{n}", "project": "repository-name-"[:n % 17] + "x" * (n // 17),
+         "kind": "remote", "model": "claude-sonnet-long-model-name"}
+        for n in range(4, 34)
+    ]
+    _mock_board(authed_page, payload)
+    serve_journal(authed_page)[0]["body"] = _journal(*(
+        _entry(n, "note", "demo-repository-"[:n % 16] + f"repo#{n}", "made-up entry",
+               new=True, actor="autopilot")
+        for n in range(1, 25)
+    ))
+    authed_page.set_viewport_size({"width": 390, "height": 844})
+    _open_board(authed_page, base_url)
+    _unfold(authed_page, "boardJournal")
+    expect(authed_page.locator(".board-journal-row")).to_have_count(24)
+
+    metas = authed_page.locator("#paneBoard .board-item-session .action-row-meta")
+    expect(metas).to_have_count(31)
+    tails = stable_eval(authed_page.locator("#paneBoard"), _SEPARATORS_JS)
+    wrapped = [t for t in tails if t["startsRow"]]
+    assert {t["journal"] for t in wrapped} == {True, False}, "a row kind did not wrap"
+    assert [t["text"] for t in wrapped if t["drawn"]] == []
+    # Within a line the separator is still there.
+    assert all(t["drawn"] for t in tails if not t["startsRow"])
