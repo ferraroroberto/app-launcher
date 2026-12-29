@@ -29,10 +29,10 @@ _FAKE_BOARD = {
         ],
         "claude_turn": [
             {"session_id": "s-work", "kind": "pty", "agent": "claude",
-             "project_dir": "E:/sample/life-os", "name": "life-os",
+             "project_dir": "E:/sample/wiki-hq", "name": "wiki-hq",
              "alive": True, "started_at": "2026-07-02T11:56:00Z",
              "live_title": "weekly recap", "prompt_title": "",
-             "project": "life-os", "status": "working", "age_seconds": 240},
+             "project": "wiki-hq", "status": "working", "age_seconds": 240},
         ],
         "your_turn": [
             {"session_id": "s-wait", "kind": "pty", "agent": "claude",

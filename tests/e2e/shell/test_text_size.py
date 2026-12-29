@@ -257,7 +257,7 @@ def test_large_sets_18px_body_and_survives_reload(
     page.add_init_script(_RECORD_FIRST_STAMP)
     # The channels payload is stubbed so the setup hint shows on any host.
     page.route(
-        "**/api/life-os/channels",
+        "**/api/skill-repo/channels",
         lambda route: route.fulfill(
             content_type="application/json",
             body=json.dumps({

@@ -174,7 +174,7 @@ def test_launcher_contract_end_to_end() -> None:
         assert [e["kind"] for e in get(f"/api/claude-code/sessions/{sid}/transcript")["entries"]] == [
             "user", "assistant", "tool_call", "assistant", "assistant"]
         assert sid in json.dumps(get("/api/board"))
-        assert [s["name"] for s in get("/api/life-os/skills")["skills"]] == [syn.SKILL_NAME]
+        assert [s["name"] for s in get("/api/skill-repo/skills")["skills"]] == [syn.SKILL_NAME]
         # #1286: the Board's GitHub refresh reads the synthetic gh, so no real repo reaches a walk.
         req = urllib.request.Request(lines["URL"] + "/api/board/github/refresh", data=b"", method="POST")
         with urllib.request.urlopen(req, timeout=60) as res:

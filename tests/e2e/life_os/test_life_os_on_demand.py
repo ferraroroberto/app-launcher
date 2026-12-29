@@ -22,9 +22,9 @@ from tests.e2e.life_os._support import _FAKE_SKILLS
 
 pytestmark = pytest.mark.smoke
 
-_LIFE_OS_READ = re.compile(r"/api/life-os/(skills|channels)(\?|$)")  # term-app-exempt: the Life OS API path
-_SKILLS_URL = re.compile(r".*/api/life-os/skills(\?.*)?$")  # term-app-exempt: the Life OS API path
-_CHANNELS_URL = re.compile(r".*/api/life-os/channels$")  # term-app-exempt: the Life OS API path
+_LIFE_OS_READ = re.compile(r"/api/skill-repo/(skills|channels)(\?|$)")
+_SKILLS_URL = re.compile(r".*/api/skill-repo/skills(\?.*)?$")
+_CHANNELS_URL = re.compile(r".*/api/skill-repo/channels$")
 _GIT_READ = re.compile(r"/api/claude-code/git-status(\?|$)")
 _SENTINEL = re.compile(r".*/__requests_seen$")
 

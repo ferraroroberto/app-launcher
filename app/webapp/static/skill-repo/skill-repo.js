@@ -2,11 +2,11 @@
  * channel binding and the weekly recap glance row. This is the tab's entry
  * point (`wireLifeOs`) and the skills list itself; the read-only
  * private-content browser and the conversation search + sheet are their own
- * modules (life-os-content.js, life-os-convos.js), wired
+ * modules (skill-repo-content.js, skill-repo-convos.js), wired
  * from here and sharing this module's launch helpers and `wireSheet`.
  *
  * ~80% a clone of the Coding tab. A row launches a Claude session in the
- * life-os repo that auto-invokes the bare /<skill> slash-command; the model,
+ * Life OS repo that auto-invokes the bare /<skill> slash-command; the model,
  * Detached and Resume controls are the shared launch toolbar Code › Projects
  * mounts (launch-toolbar.js), at the top of the Skills card. Each row
  * leads with an avatar and says when the skill was last used; pinned skills
@@ -15,9 +15,9 @@
  * conversation on its own model, a swipe left starts a new one. A skill a Telegram profile is bound to says so
  * in its meta, wears the green badge while that bot runs, and starts or opens
  * the bot from its kebab; there is no Telegram card. The skills
- * field searches the conversations too (life-os-convos.js): matches
+ * field searches the conversations too (skill-repo-convos.js): matches
  * show as a second group under the skills, and a conversation opens in its
- * own sheet. The Read item (life-os-content.js) opens a sheet that reads
+ * own sheet. The Read item (skill-repo-content.js) opens a sheet that reads
  * each skill's files — public SKILL.md/description.md plus the private
  * context/memory/examples/conversations + shared identity.
  */
@@ -44,16 +44,16 @@ import { renderBots } from '../settings/telegram-bots.js';
 import { renderSettingsValues } from '../settings/settings-sheets.js';
 import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
-import { openBrowser, refreshFileListIfOpen, wireContentBrowser } from './life-os-content.js';
+import { openBrowser, refreshFileListIfOpen, wireContentBrowser } from './skill-repo-content.js';
 import {
   openConvoByLink, openConvos, refreshConvosIfShowing, refreshLiveMarks, reloadConvosQuietly,
   syncSkillsHead,
   wireConvoSearch,
-} from './life-os-convos.js';
+} from './skill-repo-convos.js';
 import { refreshLiveNow, wireLiveNow } from './live-now.js';
-import { fetchSkillSources, wireSourceLaunch } from './skill-sources.js'; // term-app-exempt: the module's own path
+import { fetchSkillSources, wireSourceLaunch } from './skill-sources.js';
 
-// main.js's boot (?convo= links) imports this from here; life-os-convos.js
+// main.js's boot (?convo= links) imports this from here; skill-repo-convos.js
 // owns the implementation.
 export { openConvoByLink };
 
@@ -73,7 +73,7 @@ const lifeLaunch = mountLaunchToolbar(document.getElementById('lifeOsLaunchToolb
   },
   model: {
     value: 'claude:sonnet', label: 'Claude · Sonnet',
-    title: 'Model for the launched life-os skill',
+    title: 'Model for the launched Life OS skill',
     menuLabel: 'Skill launch model',
   },
   detachedTitle: 'Launch detached: a console window on the PC, listed and killable in the Coding tab but no phone terminal',
@@ -86,12 +86,12 @@ const lifeLaunch = mountLaunchToolbar(document.getElementById('lifeOsLaunchToolb
 });
 document.getElementById('lifeOsModelMenu').dataset.surface = 'lifeos.model-menu';
 
-// Exported: life-os-convos.js's resumeConversation reads it too.
+// Exported: skill-repo-convos.js's resumeConversation reads it too.
 export function launchDetached() { return !!(lifeLaunch && lifeLaunch.isDetached()); }
 function launchResume() { return !!(lifeLaunch && lifeLaunch.isResume()); }
 
 // The Skills list's name filter (the Apps filter's twin), re-applied
-// after every render. Exported: life-os-convos.js's openConvos clears it
+// after every render. Exported: skill-repo-convos.js's openConvos clears it
 // when narrowing the field to one skill's conversations.
 export const skillsFilter = listFilter({
   input: els.lifeOsFilterInput,
@@ -130,7 +130,7 @@ function markPillAgent() {
   trigger.replaceChildren(agent, label.slice(cut + 3));
 }
 
-// Exported: life-os-convos.js reads it for handoffTarget/resumeConversation
+// Exported: skill-repo-convos.js reads it for handoffTarget/resumeConversation
 // 
 export function lifeOsModel() {
   return (lifeOsModelCombo && lifeOsModelCombo.getValue()) || 'claude:sonnet';
@@ -176,13 +176,13 @@ export function fetchSkills() {
 async function readSkills() {
   if (!skillsReadAt) setAsyncState(els.lifeOsState, 'loading', { message: 'Reading skills…' });
   try {
-    const body = await jsonApi('/api/life-os/skills');
+    const body = await jsonApi('/api/skill-repo/skills');
     skillsReadAt = Date.now();
     setAsyncState(els.lifeOsState, 'ready');
     state.lifeOsSkills = body.skills || [];
     renderSkills();
   } catch (exc) {
-    logPollFailure('life-os skills fetch failed', exc);
+    logPollFailure('Life OS skills fetch failed', exc);
     failedFetchState(els.lifeOsState, !!skillsReadAt, skillsReadAt, 'the skills', retrySkills);
   }
   // The skill sources beside Life OS and the Telegram profiles ride every
@@ -193,7 +193,7 @@ async function readSkills() {
 }
 
 // -------------------------------------------- Telegram channels
-// One machine-local profile (config/channel_profiles.json) per bot: a life-os
+// One machine-local profile (config/channel_profiles.json) per bot: a Life OS
 // skill launched with its own Telegram bot attached. The Life tab has no card
 // for them: a skill a profile is bound to wears a send glyph, green
 // while that bot's session runs, and its kebab opens or starts the bot. What
@@ -204,7 +204,7 @@ async function readSkills() {
 // consumer).
 export async function fetchChannels() {
   try {
-    const body = await jsonApi('/api/life-os/channels');
+    const body = await jsonApi('/api/skill-repo/channels');
     state.lifeOsChannels = {
       profiles: body.profiles || [],
       problems: body.problems || [],
@@ -216,7 +216,7 @@ export async function fetchChannels() {
     renderBots();
     renderSettingsValues();
   } catch (exc) {
-    logPollFailure('life-os channels fetch failed', exc);
+    logPollFailure('Life OS channels fetch failed', exc);
     state.lifeOsChannelsFailed = true;
   }
   renderSettingsHead();
@@ -290,7 +290,7 @@ async function launchChannel(p) {
     icon: resume ? 'rotate-ccw' : 'send-horizontal',
     run: function () {
       return terminalJsonApi(
-        '/api/life-os/channels/' + encodeURIComponent(p.id) + '/launch',
+        '/api/skill-repo/channels/' + encodeURIComponent(p.id) + '/launch',
         { method: 'POST', body: payload }
       );
     },
@@ -322,7 +322,7 @@ async function restartChannel(p) {
     icon: 'refresh-cw',
     run: function () {
       return terminalJsonApi(
-        '/api/life-os/channels/' + encodeURIComponent(p.id) + '/restart',
+        '/api/skill-repo/channels/' + encodeURIComponent(p.id) + '/restart',
         { method: 'POST', body: payload }
       );
     },
@@ -366,7 +366,7 @@ function lastUsedMeta(s) {
 }
 
 // Pinned first, then the most recently used, then A to Z.
-// Exported: life-os-convos.js's openStartPicker sorts the same way.
+// Exported: skill-repo-convos.js's openStartPicker sorts the same way.
 export function compareSkills(a, b) {
   if (!!a.is_favorite !== !!b.is_favorite) return a.is_favorite ? -1 : 1;
   const au = a.last_used || '';
@@ -377,7 +377,7 @@ export function compareSkills(a, b) {
 
 // The avatar's glyph: the skill's own frontmatter `icon:` when the page's
 // sprite has that glyph, else the name's first letter. Exported:
-// life-os-convos.js's openStartPicker reuses it.
+// skill-repo-convos.js's openStartPicker reuses it.
 export function skillAvatar(s, alive) {
   let glyph = null;
   if (s.icon && document.getElementById('i-' + s.icon)) {
@@ -561,7 +561,7 @@ function foldRow(count) {
 // payload, exactly like the Coding tab's toggleFavorite.
 async function toggleSkillPin(s) {
   try {
-    await jsonApi('/api/life-os/favorites', {
+    await jsonApi('/api/skill-repo/favorites', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id: s.id, favorite: !s.is_favorite }),
@@ -581,10 +581,10 @@ async function toggleSkillPin(s) {
 // Fetched on every Life OS tab open (cheap stat + glob server-side).
 export async function fetchRecapStatus() {
   try {
-    state.lifeOsRecap = await jsonApi('/api/life-os/recap-status');
+    state.lifeOsRecap = await jsonApi('/api/skill-repo/recap-status');
     renderRecap();
   } catch (exc) {
-    logPollFailure('life-os recap-status fetch failed', exc);
+    logPollFailure('Life OS recap-status fetch failed', exc);
   }
 }
 
@@ -604,7 +604,7 @@ function renderRecap() {
   // The header carries the recap's exception (home-head.js), so it follows
   // every recap read.
   renderHomeHead();
-  // Hide the row when life-os isn't checked out — same as the skills list.
+  // Hide the row when Life OS isn't checked out — same as the skills list.
   if (!r || !r.available) {
     host.hidden = true;
     list.replaceChildren();
@@ -656,7 +656,7 @@ function placeRecap(card, exception) {
 
 // Toast suffix for the launch model: silent on the Sonnet default (the
 // common case), " (Opus)" / " (Fable)" otherwise — mirroring the old opus
-// tag's terseness. Exported: life-os-convos.js's resumeConversation
+// tag's terseness. Exported: skill-repo-convos.js's resumeConversation
 // uses the same suffix for a handoff launch.
 export function modelTag(model) {
   if (!model || model === 'sonnet' || model === 'claude:sonnet') return '';
@@ -686,7 +686,7 @@ async function launchRecap() {
     // Passkey-gated like /api/board/issues/start: a spawn is
     // terminal-grade, so the terminal token must ride along.
     run: function () {
-      return terminalJsonApi('/api/life-os/recap/launch', { method: 'POST', body: payload });
+      return terminalJsonApi('/api/skill-repo/recap/launch', { method: 'POST', body: payload });
     },
     done: function () {
       return 'Launched weekly recap' + (preset.tag || modelTag(model)) + (mode === 'remote' ? ' (detached)' : '');
@@ -707,7 +707,7 @@ async function launchRecap() {
 // to both, as in the Coding tab: the picker renders in the detached console,
 // or streams to the phone over a PTY. Nothing else launches a skill
 // (a Telegram bot still honours the Resume switch). Exported:
-// life-os-convos.js's startNewFromSearch/openStartPicker launch the same
+// skill-repo-convos.js's startNewFromSearch/openStartPicker launch the same
 // way.
 export async function launchSkill(s, opts) {
   const picker = !!(opts && opts.picker);
@@ -728,7 +728,7 @@ export async function launchSkill(s, opts) {
     // Passkey-gated, same as launchRecap.
     run: function () {
       return terminalJsonApi(
-        '/api/life-os/skills/' + encodeURIComponent(s.id) + '/launch',
+        '/api/skill-repo/skills/' + encodeURIComponent(s.id) + '/launch',
         { method: 'POST', body: payload }
       );
     },
@@ -750,7 +750,7 @@ export async function launchSkill(s, opts) {
 // The model a resumed conversation came back on, for its toast: the
 // server reads it from the conversation's own transcript, so it can be
 // unknown (""), and for Codex it can be the default standing in for a model
-// that could not be read (model_kept false). Exported: life-os-convos.js's
+// that could not be read (model_kept false). Exported: skill-repo-convos.js's
 // resumeConversation uses the same wording for a resume's toast.
 export function resumedModelTag(body) {
   const raw = String((body && body.model) || '');
@@ -777,7 +777,7 @@ async function resumeLatest(s) {
     icon: 'rotate-ccw',
     run: function () {
       return terminalJsonApi(
-        '/api/life-os/skills/' + encodeURIComponent(s.id) + '/conversations/resume-latest',
+        '/api/skill-repo/skills/' + encodeURIComponent(s.id) + '/conversations/resume-latest',
         { method: 'POST', body: payload }
       );
     },
@@ -794,7 +794,7 @@ async function resumeLatest(s) {
 
 // A sheet (the browser, document, start picker, conversation sheets) that
 // simply closes on its own buttons, a backdrop tap, or Escape — shared by
-// life-os-content.js and life-os-convos.js, which import it from here.
+// skill-repo-content.js and skill-repo-convos.js, which import it from here.
 export function wireSheet(d, buttons, onClose) {
   if (!d) return;
   buttons.forEach(function (b) {
@@ -809,7 +809,7 @@ export function wireSheet(d, buttons, onClose) {
 
 // A conversation log deleted or renamed, or a conversation's title renamed,
 // refreshes every list on screen that could show it: the Browse file list
-// (life-os-content.js) and the Conversations group (life-os-convos.js), each
+// (skill-repo-content.js) and the Conversations group (skill-repo-convos.js), each
 // only while its own sheet or group is actually showing.
 export async function refreshAfterLogChange() {
   await Promise.all([refreshFileListIfOpen(), refreshConvosIfShowing()]);

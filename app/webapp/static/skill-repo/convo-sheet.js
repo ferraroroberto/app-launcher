@@ -17,19 +17,19 @@ import { handleLaunchResponse } from '../terminal/terminal.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
 import { usage } from '../shell/usage.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
-import { closeConvoViewer } from './life-os-viewer.js';
+import { closeConvoViewer } from './skill-repo-viewer.js';
 import {
   launchDetached, lifeOsModel, modelTag, refreshAfterLogChange, resumedModelTag, wireSheet,
-} from './life-os.js';
+} from './skill-repo.js';
 import {
   ownModelLabel, pickedModelLabel, resetConvoModel, resumeModelFields, showConvoModel,
-} from './life-os-convo-model.js';
-import { askName, closeDoc, loadFile, RENAME_TITLE_SHEET } from './life-os-content.js';
+} from './skill-repo-convo-model.js';
+import { askName, closeDoc, loadFile, RENAME_TITLE_SHEET } from './skill-repo-content.js';
 import { clearConvoSelection, liveMark, liveState, selectConvo } from './convo-list.js';
 import { isDocked, resetPane, showSheet, wirePane } from './convo-pane.js';
 import { attachSheetMenu, closeSheetMenu } from './convo-menu.js';
 import { convoId, convoName, convoSummary, convoWhen } from './convo-text.js';
-import { refreshLiveMarks, rerenderConvos } from './life-os-convos.js';
+import { refreshLiveMarks, rerenderConvos } from './skill-repo-convos.js';
 import { refreshLiveNow } from './live-now.js';
 import { fetchSessions, stopSession } from '../sessions/sessions.js';
 import { syncFailed } from './title-sync.js';
@@ -183,7 +183,7 @@ function closeConvoLayers() {
   closeConvoSheet();
 }
 
-// Called from life-os-content.js when a log file is deleted or renamed: if
+// Called from skill-repo-content.js when a log file is deleted or renamed: if
 // the open sheet is showing that exact capture, nothing is left for it (or
 // anything stacked over it) to act on.
 export function closeConvoLayersForPath(path) {
@@ -229,7 +229,7 @@ export async function renameConversationTitle(r) {
   let reply;
   try {
     reply = await jsonApi(
-      '/api/life-os/skills/' + encodeURIComponent(r.skill) +
+      '/api/skill-repo/skills/' + encodeURIComponent(r.skill) +
         '/conversations?path=' + encodeURIComponent(r.path),
       {
         method: 'PATCH',
@@ -270,7 +270,7 @@ export async function deleteConversation(r) {
   if (!ok) return;
   try {
     await jsonApi(
-      '/api/life-os/skills/' + encodeURIComponent(r.skill) +
+      '/api/skill-repo/skills/' + encodeURIComponent(r.skill) +
         '/conversations?path=' + encodeURIComponent(r.path),
       { method: 'DELETE' }
     );
@@ -332,7 +332,7 @@ export async function resumeConversation(r, action) {
     doneOnPage: true,
     run: function () {
       return jsonApi(
-        '/api/life-os/skills/' + encodeURIComponent(r.skill) + '/conversations/launch',
+        '/api/skill-repo/skills/' + encodeURIComponent(r.skill) + '/conversations/launch',
         { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
       );
     },
@@ -366,7 +366,7 @@ export async function toggleConvoPin(r) {
   const pinned = !r.pinned;
   try {
     await jsonApi(
-      '/api/life-os/skills/' + encodeURIComponent(r.skill) + '/conversations/pin',
+      '/api/skill-repo/skills/' + encodeURIComponent(r.skill) + '/conversations/pin',
       {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },

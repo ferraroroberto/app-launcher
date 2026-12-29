@@ -22,7 +22,7 @@ class TestRouterGrant:
         self, tmp_path, monkeypatch
     ):
         monkeypatch.setenv("APP_LAUNCHER_DATA_DIR", (tmp_path / "data").as_posix())
-        root = tmp_path / "life-os"
+        root = tmp_path / "skill-repo"
         root.mkdir()
         script = (
             root.resolve() / ".claude" / "skills" / "general" / "scripts"
@@ -45,7 +45,7 @@ class TestRouterGrant:
         self, tmp_path, monkeypatch
     ):
         monkeypatch.setenv("APP_LAUNCHER_DATA_DIR", (tmp_path / "data").as_posix())
-        root = tmp_path / "life-os"
+        root = tmp_path / "skill-repo"
         root.mkdir()
         state = _state_dir(tmp_path, "h")
         health = channel_profiles.ChannelProfile("health", "Health", "health", state)

@@ -1,6 +1,6 @@
 """The model a stored Life OS conversation last ran on.
 
-    GET /api/life-os/skills/{id}/conversations/model?agent=&sid=
+    GET /api/skill-repo/skills/{id}/conversations/model?agent=&sid=
                                                → {agent, model}, "" when not known
                                                  (Tailscale + passkey)
 
@@ -22,7 +22,7 @@ from src.session_view.conversation.conversation_model import recorded_model
 router = APIRouter()
 
 
-@router.get("/api/life-os/skills/{skill_id}/conversations/model")
+@router.get("/api/skill-repo/skills/{skill_id}/conversations/model")
 async def conversation_model(skill_id: str, request: Request, agent: str = "", sid: str = "") -> Dict[str, Any]:
     """``""`` is "not known" (no transcript, or an id that is not a canonical UUID):
     the reader only builds a file name from a validated id."""

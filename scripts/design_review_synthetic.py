@@ -158,7 +158,7 @@ def seed(root: Path, app: Path, session_host_port: int, webapp_port: int) -> Pat
     """Write the synthetic data tree, the copy's config files and the webapp config. Returns the paths."""
     data = root / "data"
     p = Paths(root=root, app=app, data=data, home=root / "home", project=data / "projects" / PROJECT_NAME,
-              life_os=data / "life-os", state_file=data / "state" / "sessions-state.json",
+              life_os=data / "skill-repo", state_file=data / "state" / "sessions-state.json",
               transcript=data / "transcripts" / f"{STATE_KEY}.jsonl",
               webapp_config=app / "config" / "webapp_config.json", shim_dir=root / "shim", logs=root / "logs")
     now = _dt.datetime.now(_dt.timezone.utc)

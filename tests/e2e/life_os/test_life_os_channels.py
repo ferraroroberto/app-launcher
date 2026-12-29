@@ -75,9 +75,9 @@ def test_life_os_launches_send_the_terminal_token(
             )
         return _handler
 
-    authed_page.route(re.compile(r".*/api/life-os/skills/journal-daily/launch$"),
+    authed_page.route(re.compile(r".*/api/skill-repo/skills/journal-daily/launch$"),
                       _capture("skill"))
-    authed_page.route(re.compile(r".*/api/life-os/recap/launch$"), _capture("recap"))
+    authed_page.route(re.compile(r".*/api/skill-repo/recap/launch$"), _capture("recap"))
 
     with authed_page.expect_response(re.compile(r".*/api/webauthn/status$")):
         authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
@@ -114,7 +114,7 @@ _FAKE_SETUP = {
 
 def _mock_channels(page: Page, body: dict, launches: list) -> None:
     page.route(
-        re.compile(r".*/api/life-os/channels$"),
+        re.compile(r".*/api/skill-repo/channels$"),
         lambda route: route.fulfill(
             status=200, content_type="application/json", body=_json.dumps(body),
         ),
@@ -133,7 +133,7 @@ def _mock_channels(page: Page, body: dict, launches: list) -> None:
             }),
         )
 
-    page.route(re.compile(r".*/api/life-os/channels/[^/]+/launch$"), _launch)
+    page.route(re.compile(r".*/api/skill-repo/channels/[^/]+/launch$"), _launch)
 
 
 def test_settings_channels_card_reports_each_profile(
@@ -199,7 +199,7 @@ def test_channel_session_carries_its_label_in_the_coding_list(
     row, so a chat-bound session is recognisable at a glance (#1366)."""
     session = {
         "session_id": "s-tg", "kind": "pty", "agent": "claude",
-        "label": "telegram:health", "project_dir": "E:/sample/life-os",
+        "label": "telegram:health", "project_dir": "E:/sample/skill-repo",
         "name": "journal-daily", "flags": "", "started_at": "2026-07-19T06:30:00Z",
         "alive": True, "rows": 40, "cols": 120, "live_title": "",
         "prompt_title": "", "manual_title": "", "output_chars": 10,

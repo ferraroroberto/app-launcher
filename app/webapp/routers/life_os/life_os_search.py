@@ -1,6 +1,6 @@
 """Life OS cross-skill conversation search.
 
-    GET  /api/life-os/conversations/search     → ranked cross-skill search
+    GET  /api/skill-repo/conversations/search     → ranked cross-skill search
                                                  (Tailscale + passkey)
 
 Mounted on ``life_os.router`` beside :mod:`app.webapp.routers.life_os.life_os_conversations`,
@@ -57,7 +57,7 @@ def _search_limit(raw: Optional[str]) -> int:
     return max(1, min(limit, SEARCH_LIMIT_MAX))
 
 
-@router.get("/api/life-os/conversations/search")
+@router.get("/api/skill-repo/conversations/search")
 async def search_conversations(request: Request) -> Dict[str, Any]:
     """Ranked conversation search across every skill (Tailscale + passkey).
 

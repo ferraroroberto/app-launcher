@@ -32,7 +32,7 @@ def _write_ledger(life_os: Path, age_days: float) -> Path:
 class TestRecapStatus:
     def test_never_when_no_ledger(self, life_os_client):
         client, _, _ = life_os_client
-        resp = client.get("/api/life-os/recap-status")
+        resp = client.get("/api/skill-repo/recap-status")
         assert resp.status_code == 200
         body = resp.json()
         assert body["available"] is True
@@ -44,7 +44,7 @@ class TestRecapStatus:
     def test_fresh_recent_ledger(self, life_os_client):
         client, _, overrides = life_os_client
         _write_ledger(overrides["life_os_dir"], 2.0)
-        body = client.get("/api/life-os/recap-status").json()
+        body = client.get("/api/skill-repo/recap-status").json()
         assert body["ledger_exists"] is True
         assert body["staleness"] == "fresh"
         assert 1.5 < body["age_days"] < 2.5
@@ -52,12 +52,12 @@ class TestRecapStatus:
     def test_due_amber(self, life_os_client):
         client, _, overrides = life_os_client
         _write_ledger(overrides["life_os_dir"], 9.0)
-        assert client.get("/api/life-os/recap-status").json()["staleness"] == "due"
+        assert client.get("/api/skill-repo/recap-status").json()["staleness"] == "due"
 
     def test_overdue_red(self, life_os_client):
         client, _, overrides = life_os_client
         _write_ledger(overrides["life_os_dir"], 20.0)
-        body = client.get("/api/life-os/recap-status").json()
+        body = client.get("/api/skill-repo/recap-status").json()
         assert body["staleness"] == "overdue"
 
     def test_proposal_pending_surfaced(self, life_os_client):
@@ -68,7 +68,7 @@ class TestRecapStatus:
         pdir.mkdir(parents=True, exist_ok=True)
         (pdir / "2026-06-01.md").write_text("older", encoding="utf-8")
         (pdir / "2026-06-12.md").write_text("newest", encoding="utf-8")
-        body = client.get("/api/life-os/recap-status").json()
+        body = client.get("/api/skill-repo/recap-status").json()
         assert body["proposal_pending"] is True
         # newest-first: the latest dated proposal wins.
         assert body["proposal_name"] == "2026-06-12.md"
@@ -76,7 +76,7 @@ class TestRecapStatus:
     def test_unavailable_when_dir_missing(self, webapp_client, tmp_path):
         client, app, _ = webapp_client
         app.state.webapp_config.life_os_dir = str(tmp_path / "nope")
-        body = client.get("/api/life-os/recap-status").json()
+        body = client.get("/api/skill-repo/recap-status").json()
         assert body["available"] is False
         assert body["staleness"] == "never"
 
@@ -103,7 +103,7 @@ class TestLaunchRecap:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
         resp = client.post(
-            "/api/life-os/recap/launch", json={"mode": "pty", "opus": False}
+            "/api/skill-repo/recap/launch", json={"mode": "pty", "opus": False}
         )
         assert resp.status_code == 200, resp.text
         assert captured["agent"] == "claude"
@@ -127,7 +127,7 @@ class TestLaunchRecap:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
         resp = client.post(
-            "/api/life-os/recap/launch", json={"mode": "remote", "opus": True}
+            "/api/skill-repo/recap/launch", json={"mode": "remote", "opus": True}
         )
         assert resp.status_code == 200, resp.text
         assert captured["kind"] == "remote"
@@ -148,7 +148,7 @@ class TestLaunchRecap:
 
         monkeypatch.setattr(life_os_spawn, "spawn_claude_session", fake_spawn)
         resp = client.post(
-            "/api/life-os/recap/launch",
+            "/api/skill-repo/recap/launch",
             json={"mode": "pty", "model": "codex:gpt-6-astra"},
         )
         assert resp.status_code == 200, resp.text
@@ -189,7 +189,7 @@ class TestSkillLastUsed:
         monkeypatch.setattr(life_os_conversations, "_last_used_cache", {})
 
     def _skill(self, client):
-        return client.get("/api/life-os/skills").json()["skills"][0]
+        return client.get("/api/skill-repo/skills").json()["skills"][0]
 
     def test_newest_capture_mtime_is_the_last_use(self, life_os_client):
         client, _, overrides = life_os_client
@@ -243,7 +243,7 @@ class TestResumeLatest:
     """POST .../conversations/resume-latest — fictional captures, a temporary
     home for transcripts, and a stubbed spawn: nothing real is launched."""
 
-    ENDPOINT = "/api/life-os/skills/journal-daily/conversations/resume-latest"
+    ENDPOINT = "/api/skill-repo/skills/journal-daily/conversations/resume-latest"
 
     @pytest.fixture(autouse=True)
     def _isolated(self, life_os_client, tmp_path, monkeypatch):
@@ -398,7 +398,7 @@ class TestKeepModel:
         assert kept == chosen.replace(" --model opus", "")
 
     def _resumable(self, client):
-        rows = client.get("/api/life-os/skills/journal-daily/conversations").json()["conversations"]
+        rows = client.get("/api/skill-repo/skills/journal-daily/conversations").json()["conversations"]
         row = next(r for r in rows if r["resumable"])
         return {k: row[k] for k in ("path", "revision", "agent", "sid")}
 
@@ -407,7 +407,7 @@ class TestKeepModel:
         treat_testclient_as_pc(monkeypatch)
         client, _, _ = life_os_client
         captured = _TargetedResume()._spawn_capture(monkeypatch)
-        resp = client.post("/api/life-os/skills/journal-daily/conversations/launch", json={
+        resp = client.post("/api/skill-repo/skills/journal-daily/conversations/launch", json={
             "action": "resume", "capture": self._resumable(client)})
         assert resp.status_code == 200, resp.text
         assert "--model sonnet" in captured["flags"]
@@ -421,7 +421,7 @@ class TestKeepModel:
         monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))
         client, _, _ = life_os_client
         captured = _TargetedResume()._spawn_capture(monkeypatch)
-        resp = client.post("/api/life-os/skills/journal-daily/conversations/launch", json={
+        resp = client.post("/api/skill-repo/skills/journal-daily/conversations/launch", json={
             "action": "resume", "model": "codex:gpt-6-astra", "keep_model": True,
             "capture": self._resumable(client)})
         assert resp.status_code == 200, resp.text
@@ -433,7 +433,7 @@ class TestKeepModel:
 class TestResumeModelOverride:
     """A one-resume model pick: sent as `model` with no `keep_model`, never saved."""
 
-    ENDPOINT = "/api/life-os/skills/journal-daily/conversations/launch"
+    ENDPOINT = "/api/skill-repo/skills/journal-daily/conversations/launch"
 
     @pytest.fixture
     def resume(self, life_os_client, monkeypatch, tmp_path):
@@ -443,7 +443,7 @@ class TestResumeModelOverride:
         client, app, _ = life_os_client
         captured = _TargetedResume()._spawn_capture(monkeypatch)
         row = next(r for r in client.get(
-            "/api/life-os/skills/journal-daily/conversations").json()["conversations"] if r["resumable"])
+            "/api/skill-repo/skills/journal-daily/conversations").json()["conversations"] if r["resumable"])
         capture = {k: row[k] for k in ("path", "revision", "agent", "sid")}
         settings = tmp_path / "webapp_config.json"
 
@@ -472,14 +472,14 @@ class TestResumeModelOverride:
     def test_haiku_is_offered_for_a_resume_only(self, resume, life_os_client):
         """Haiku is a legacy id: a conversation resume takes it, a new launch does not."""
         client, _, _ = life_os_client
-        resp = client.post("/api/life-os/skills/journal-daily/launch",
+        resp = client.post("/api/skill-repo/skills/journal-daily/launch",
                            json={"mode": "pty", "model": "claude:haiku"})
         assert resp.status_code == 400
 
     def test_the_conversations_own_model_is_readable_before_a_resume(self, resume, life_os_client, tmp_path):
         client, _, _ = life_os_client
         _claude_transcript(tmp_path / "home", RESUMABLE_SID, "claude-haiku-5-5")
-        url = "/api/life-os/skills/journal-daily/conversations/model"
+        url = "/api/skill-repo/skills/journal-daily/conversations/model"
         got = client.get(url, params={"agent": "claude", "sid": RESUMABLE_SID})
         assert got.status_code == 200, got.text
         assert got.json() == {"agent": "claude", "model": "claude-haiku-5-5"}
@@ -489,7 +489,7 @@ class TestResumeModelOverride:
 
     def test_the_model_read_is_passkey_gated(self):
         from src import middleware
-        path = "/api/life-os/skills/journal-daily/conversations/model"
+        path = "/api/skill-repo/skills/journal-daily/conversations/model"
         assert middleware._terminal_guard_level(path) == "passkey"
 
 
@@ -545,11 +545,11 @@ class TestSkillIcon:
             f'---\nname: journal-daily\ndescription: A fictional skill.\nicon: "{raw}"\n---\n',
             encoding="utf-8",
         )
-        assert client.get("/api/life-os/skills").json()["skills"][0]["icon"] == expected
+        assert client.get("/api/skill-repo/skills").json()["skills"][0]["icon"] == expected
 
     def test_no_icon_key_is_empty(self, life_os_client):
         client, _, _ = life_os_client
-        assert client.get("/api/life-os/skills").json()["skills"][0]["icon"] == ""
+        assert client.get("/api/skill-repo/skills").json()["skills"][0]["icon"] == ""
 
 
 class TestRecapProposalsListing:
@@ -572,10 +572,10 @@ class TestRecapProposalsListing:
 
         monkeypatch.setattr(Path, "glob", counting)
 
-        names = [client.get("/api/life-os/recap-status").json()["proposal_name"] for _ in range(3)]
+        names = [client.get("/api/skill-repo/recap-status").json()["proposal_name"] for _ in range(3)]
         assert names == ["2026-06-12.md"] * 3
         assert globs == ["*.md"]
 
         (pdir / "2026-06-19.md").write_text("newer", encoding="utf-8")
-        assert client.get("/api/life-os/recap-status").json()["proposal_name"] == "2026-06-19.md"
+        assert client.get("/api/skill-repo/recap-status").json()["proposal_name"] == "2026-06-19.md"
         assert len(globs) == 2

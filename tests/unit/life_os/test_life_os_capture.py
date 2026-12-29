@@ -1,6 +1,6 @@
 """Capture → transcript-entry parsing (#1119).
 
-Every capture here is synthetic: the real life-os checkout holds private
+Every capture here is synthetic: the real Life OS checkout holds private
 conversations and is never read by a test.
 """
 

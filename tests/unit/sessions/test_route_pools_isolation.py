@@ -31,12 +31,12 @@ _DEFAULT_WORKERS = 2
         ("src.session_view.files.outbox.listing", "/api/claude-code/sessions/s1/outbox",
          route_pools.SESSION_FILES, {"entries": []}),
         ("src.jobs.history.index.search_runs", "/api/jobs/runs/search?q=x", route_pools.JOBS_FILES, []),
-        ("app.webapp.routers.life_os.life_os._skills_payload", "/api/life-os/skills",
+        ("app.webapp.routers.life_os.life_os._skills_payload", "/api/skill-repo/skills",
          route_pools.LIFE_OS_FILES, {"available": True, "skills": []}),
         ("src.fleet_scope.list_repos", "/api/fleet/scope",
          route_pools.MISC_FILES, {"available": True, "repos": []}),
     ],
-    ids=["session-outbox", "jobs-search", "life-os-skills", "fleet-scope"],
+    ids=["session-outbox", "jobs-search", "skill-repo-skills", "fleet-scope"],
 )
 def test_stalled_reads_leave_the_board_plan_poll_free(webapp_client, monkeypatch, target, url, pool, answer):
     _, app, _ = webapp_client

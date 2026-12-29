@@ -158,7 +158,7 @@ def test_the_token_rides_a_header_never_the_url(env, monkeypatch):
     relay._call("GET", "conversations", query={"q": "ferry"})
     assert seen["token"] == "fictional-token" and "fictional-token" not in seen["url"]
     assert seen["url"].startswith(
-        "https://127.0.0.1:8445/api/life-os/channels/health/relay/conversations?")
+        "https://127.0.0.1:8445/api/skill-repo/channels/health/relay/conversations?")
 
 
 def test_stop_status_and_chat_keys_reach_the_launcher(env, monkeypatch, capsys):

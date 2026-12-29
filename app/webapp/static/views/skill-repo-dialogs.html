@@ -2,7 +2,7 @@
          reader, and Browse's file list and document. All four are the
          vendored modal (header ✕, one full-width primary); each opens over
          the one that asked, in the top layer, so ✕ always comes back to it.
-         life-os.js and life-os-viewer.js fill them. -->
+         skill-repo.js and skill-repo-viewer.js fill them. -->
 
     <!-- One conversation: what it is, whether a session holds it, its summary
          and Resume as the one primary. Every other action is in the header's
@@ -42,7 +42,7 @@
     <!-- The skill picker behind the search's Start new (#1588), shown when the
          search spans every skill: a tap on a skill starts a fresh conversation
          in it (the kebab's path) and closes the sheet. Vendored modal: header
-         ✕, one full-width primary. life-os.js fills the list. -->
+         ✕, one full-width primary. skill-repo.js fills the list. -->
     <dialog id="lifeOsStartPicker" class="detail-dialog lifeos-start-picker" data-surface="lifeos.start-picker" data-track-view="sheet.life-os-start-picker" aria-labelledby="lifeOsStartPickerTitle">
       <div class="detail-card">
         <div class="detail-header">
@@ -87,7 +87,7 @@
 
     <!-- One captured conversation, read-only (#1119): the same chat-style
          cards the session overlay's Chat pane renders, over a capture parsed
-         server-side (/api/life-os/file/transcript): one transcript surface,
+         server-side (/api/skill-repo/file/transcript): one transcript surface,
          two mounts (#979). A tall sheet over the conversation sheet (#1504),
          which holds every action; deliberately no composer. -->
     <dialog id="lifeOsConvoViewer" class="detail-dialog lifeos-reader-sheet" data-surface="lifeos.convo-viewer" data-track-view="sheet.life-os-convo-viewer" aria-labelledby="lifeOsViewerTitle">

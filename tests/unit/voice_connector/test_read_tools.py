@@ -289,7 +289,7 @@ def test_search(life):
     life.search_results = [{"skill": "journal", "date": "2026-12-15", "title": "Sleep", "snippet": "bed late"}]
     assert life_os.search_conversations(life.get, "bed") == {"results": [
         {"skill": "journal", "date": "2026-12-15", "title": "Sleep", "summary": "bed late"}]}
-    assert life.calls[-1] == ("/api/life-os/conversations/search", {"q": "bed", "limit": 10})  # term-app-exempt: the Life OS API path
+    assert life.calls[-1] == ("/api/skill-repo/conversations/search", {"q": "bed", "limit": 10})
 
 
 def test_life_os_unavailable(life):

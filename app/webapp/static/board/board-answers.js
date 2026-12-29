@@ -191,7 +191,7 @@ function answerText(item, draft) {
 //   Answers from the Board (2 of 3):
 //   1. [fleet-config#<n>] Approve the four plans? → Yes, all four (recommended) {id: q-plans}
 //      Attached: <path>   (one per file, under its item's line)
-//   2. [life-os#<n>] Blank the old passwords? → Other: only the transcripts
+//   2. [skill-repo#<n>] Blank the old passwords? → Other: only the transcripts
 //   Skipped: 3
 //   Also: <anything-else text>
 // Anything else goes as typed (trimmed), not folded to one line: an attached

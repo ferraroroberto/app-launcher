@@ -1,6 +1,6 @@
 """Telegram channel launch profiles — ``config/channel_profiles.json``.
 
-A *profile* is one Telegram bot bound to one life-os skill: ``health`` opens the
+A *profile* is one Telegram bot bound to one Life OS skill: ``health`` opens the
 Health skill with its own bot, ``school`` opens School with another. Each
 profile owns a plugin **state directory** (the official Telegram channel
 plugin's ``TELEGRAM_STATE_DIR``), which is where the bot token
@@ -103,7 +103,7 @@ EDITABLE_FIELDS = (
 )
 RESTART_FIELDS = ("skill", "relay", "model")
 _LABEL_MAX = 60
-# The life-os skill whose bot is the front door: it runs two pre-approved
+# The Life OS skill whose bot is the front door: it runs two pre-approved
 # read-only router commands, and alone may carry ``cross_skill``.
 ROUTER_SKILL = "general"
 
@@ -319,7 +319,7 @@ def _validate_changes(
         else:  # skill
             text = _text(value)
             if not text or skill_ids is None or text not in skill_ids:
-                raise ProfileEditError("skill is not a life-os skill")
+                raise ProfileEditError("skill is not a Life OS skill")
             clean[key] = text
     return clean
 
@@ -465,7 +465,7 @@ def router_allow_rules(life_os_dir: Path) -> List[str]:
         # A path with a space would need quoting the bot would have to
         # reproduce exactly for the allow rule to match.
         raise ValueError(
-            "the life-os path has a space in it; move life-os to a plain path "
+            "the Life OS path has a space in it; move Life OS to a plain path "
             "so the general bot's router commands can be pre-approved"
         )
     return [
@@ -584,7 +584,7 @@ def bun_available() -> bool:
 def plugin_installed_for(
     life_os_dir: Path, installed_plugins: Optional[Path] = None
 ) -> Optional[bool]:
-    """Whether the Telegram channel plugin is installed for the life-os project.
+    """Whether the Telegram channel plugin is installed for the Life OS project.
 
     ``True`` for a user-scope install or a project-scope one whose
     ``projectPath`` is ``life_os_dir``'s real path, compared the way Claude

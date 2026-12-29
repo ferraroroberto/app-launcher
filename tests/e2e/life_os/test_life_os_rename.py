@@ -66,8 +66,8 @@ def _mock_renamable_conversations(page: Page):
         route.fulfill(status=200, content_type="application/json",
                       body=_json.dumps({"file": file, "title": body["title"]}))
 
-    page.route(re.compile(r".*/api/life-os/skills/journal-daily/conversations$"), _list)
-    page.route(re.compile(r".*/api/life-os/skills/journal-daily/conversations\?path=.*"), _patch)
+    page.route(re.compile(r".*/api/skill-repo/skills/journal-daily/conversations$"), _list)
+    page.route(re.compile(r".*/api/skill-repo/skills/journal-daily/conversations\?path=.*"), _patch)
     return patches, titles
 
 
@@ -192,7 +192,7 @@ def test_life_os_rename_prefill_of_a_long_topic_is_cut_to_the_title_limit(
         **_FAKE_CONVERSATIONS, "conversations": [{**first, "topic": long_topic}, *rest]})
     patches: list = []
     authed_page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/conversations\?path=.*"),
+        re.compile(r".*/api/skill-repo/skills/journal-daily/conversations\?path=.*"),
         lambda route: (patches.append(route.request.url), route.fallback())
         if route.request.method == "PATCH" else route.fallback())
     _open_conversations(authed_page, base_url)
@@ -231,7 +231,7 @@ def test_life_os_rename_refusal_says_why_and_resume_posts_the_session_id(
     _mock_skills(authed_page)
     _mock_conversations(authed_page)
     authed_page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/conversations\?path=.*"),
+        re.compile(r".*/api/skill-repo/skills/journal-daily/conversations\?path=.*"),
         lambda route: route.fulfill(
             status=404, content_type="application/json",
             body=_json.dumps({"detail": "That conversation is no longer in the index; refresh the list."}))
@@ -251,7 +251,7 @@ def test_life_os_rename_refusal_says_why_and_resume_posts_the_session_id(
         )
 
     authed_page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/conversations/launch$"),
+        re.compile(r".*/api/skill-repo/skills/journal-daily/conversations/launch$"),
         _fulfill_launch,
     )
     _open_life(authed_page, base_url)
@@ -293,7 +293,7 @@ def _pick_a_model_for_one_resume(page: Page) -> None:
     closing the
     sheet puts the own model back, and no settings request is made."""
     page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/conversations/model\?.*"),
+        re.compile(r".*/api/skill-repo/skills/journal-daily/conversations/model\?.*"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=_json.dumps({"agent": "claude", "model": "claude-opus-5-6"})))
@@ -310,7 +310,7 @@ def _pick_a_model_for_one_resume(page: Page) -> None:
             "resume_sid": _RESUMABLE_SID, "session": {"session_id": "x", "kind": "remote"}}))
 
     page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/conversations/launch$"), _fulfill_launch)
+        re.compile(r".*/api/skill-repo/skills/journal-daily/conversations/launch$"), _fulfill_launch)
     _open_sheet(page, 0)
     meta = page.locator("#lifeOsConvoSheetMeta")
     expect(meta).to_contain_text("Claude Opus")
@@ -361,7 +361,7 @@ def _unknown_model_says_so(page: Page) -> None:
     """A conversation whose transcript names no model still offers Resume on,
     whose value says it keeps its own."""
     page.route(
-        re.compile(r".*/api/life-os/skills/journal-daily/conversations/model\?.*"),
+        re.compile(r".*/api/skill-repo/skills/journal-daily/conversations/model\?.*"),
         lambda route: route.fulfill(
             status=200, content_type="application/json",
             body=_json.dumps({"agent": "claude", "model": ""})))

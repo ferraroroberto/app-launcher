@@ -5,7 +5,7 @@ Phone-first launcher hub. One tap on your phone → the home PC either:
 - runs a coding agent — **Claude Code**, **Codex CLI**, **Antigravity CLI**, **GitHub Copilot CLI**, **Pi**, or **Grok Build** — in a project folder (**Coding** tab),
 - spawns any registered Streamlit / FastAPI launcher (**Apps** tab),
 - fires a one-shot Python script or scheduled job (**Jobs** tab — same trigger surface the Stream Deck and Task Scheduler use), or
-- invokes a [`life-os`](https://github.com/ferraroroberto/life-os) productivity skill and browses what it knows about you (**Life OS** tab).
+- invokes a [`life-os`](https://github.com/ferraroroberto/life-os) productivity skill and browses what it knows about you (**Life OS** tab). <!-- term-app-exempt: the sister app this launcher works with -->
 
 Sister project to [`photo-ocr`](https://github.com/ferraroroberto/photo-ocr) and [`voice-transcriber`](https://github.com/ferraroroberto/voice-transcriber) — same FastAPI + SPA + PWA + Cloudflare-tunnel stack, but for kicking off other processes instead of doing work itself. <!-- term-app-exempt: the sister app this launcher works with -->
 
@@ -23,7 +23,7 @@ Five tabs, plus **Settings** behind the **⚙ gear** in every page header:
 - **Coding** — launch a coding agent (Claude Code, Codex CLI, Antigravity CLI, GitHub Copilot CLI, Pi or Grok Build) in a project folder, as a live terminal or detached. The tab also carries the Sessions list, the Usage card, per-project git state (dirty, ahead/behind, Pull and Sync all), package versions with [one-tap Update](docs/jobs/package-sync.md), favorites and the project menu; the Usage card's ⋮ menu opens **History**, a progress dashboard of what the fleet shipped (lines, PRs, issues) and the tokens spent, and the [**Coding page**](docs/coding-flow.md), how work flows from filed to merged; a running session opens in the **Terminal ⇄ Chat** session view.
 - **Apps** — the registered Streamlit / FastAPI / tunnel / tray launchers, plus a Port-listeners panel with one-tap smart-kill.
 - **Jobs** — one-shot Python scripts and scheduled jobs, fired from the phone, the Stream Deck or Task Scheduler through one shared trigger surface.
-- **Life OS** — one row per [`life-os`](https://github.com/ferraroroberto/life-os) skill, its conversations, the weekly recap, Telegram channels and what skills may do on Google Calendar.
+- **Life OS** — one row per [`life-os`](https://github.com/ferraroroberto/life-os) skill, its conversations, the weekly recap, Telegram channels and what skills may do on Google Calendar. <!-- term-app-exempt: the sister app this launcher works with -->
 - **Board** — a read-only kanban of what needs you now across the fleet, owner checks (work to validate, steps owed before a start) included, a **Leftover worktrees** card (finished lane worktrees are removed when a lane closes, the rest wait for Keep or Remove), plus the **Ideas** card, where the daily inspiration scan's ideas are filed or dropped through the chief, and **Playbooks**, lane briefs kept under a name to pre-fill the next similar start.
 
 Every behaviour, per tab, is in [docs/setup/features.md](docs/setup/features.md); the deep references are [Session view](docs/sessions/session-view.md), [Jobs tab](docs/jobs/jobs-tab.md) and [Board](docs/jobs/board.md).
@@ -292,7 +292,7 @@ The pre-ship gate's disposable webapp gets an empty `task_os_url`, so no test ca
 
 ## Life OS zombie cleanup
 
-A nightly Job finds Life OS skill sessions opened by mistake and removes them, so the history stops filling up with empty conversations: [docs/life-os/life-os-zombie-cleanup.md](docs/life-os/life-os-zombie-cleanup.md).
+A nightly Job finds Life OS skill sessions opened by mistake and removes them, so the history stops filling up with empty conversations: [docs/skill-repo/skill-repo-zombie-cleanup.md](docs/skill-repo/skill-repo-zombie-cleanup.md).
 
 ---
 
@@ -351,8 +351,8 @@ The gate also runs a static ratchet (new duplicate blocks and unused imports fai
 | [docs/sessions/launcher-owned-pty.md](docs/sessions/launcher-owned-pty.md) | The launcher-owned PTY terminal |
 | [docs/sessions/detached-stop-decision.md](docs/sessions/detached-stop-decision.md) | Why detached sessions get a single Stop |
 | [docs/sessions/pi-coding-agent.md](docs/sessions/pi-coding-agent.md) | Pi as a Coding-tab agent |
-| [docs/life-os/life-os-zombie-cleanup.md](docs/life-os/life-os-zombie-cleanup.md) | Removing mistaken Life OS sessions |
-| [docs/life-os/life-os-title-sync.md](docs/life-os/life-os-title-sync.md) | Mirroring a rename between a conversation and its sessions |
-| [docs/life-os/life-os-relay-state.md](docs/life-os/life-os-relay-state.md) | The states a Life OS relay reply names |
+| [docs/skill-repo/skill-repo-zombie-cleanup.md](docs/skill-repo/skill-repo-zombie-cleanup.md) | Removing mistaken Life OS sessions |
+| [docs/skill-repo/skill-repo-title-sync.md](docs/skill-repo/skill-repo-title-sync.md) | Mirroring a rename between a conversation and its sessions |
+| [docs/skill-repo/skill-repo-relay-state.md](docs/skill-repo/skill-repo-relay-state.md) | The states a Life OS relay reply names |
 | [docs/jobs/skill-repo.md](docs/jobs/skill-repo.md) | The skill-repo library shared byte for byte with the other launchers: what it holds, history as a source, changing it |
 

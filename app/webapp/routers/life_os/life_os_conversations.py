@@ -1,16 +1,16 @@
 """Life OS conversation history — index and targeted relaunch.
 
-    POST /api/life-os/skills/{id}/conversations/launch → verified source resume
+    POST /api/skill-repo/skills/{id}/conversations/launch → verified source resume
                                                  or new handoff (Tailscale + passkey)
-    POST /api/life-os/skills/{id}/conversations/resume-latest
+    POST /api/skill-repo/skills/{id}/conversations/resume-latest
                                                → the newest resumable conversation,
                                                  on its own model (Tailscale + passkey)
-    GET  /api/life-os/skills/{id}/conversations → digested conversation index
+    GET  /api/skill-repo/skills/{id}/conversations → digested conversation index
                                                  (Tailscale + passkey)
-    DELETE /api/life-os/skills/{id}/conversations?path=<capture>
+    DELETE /api/skill-repo/skills/{id}/conversations?path=<capture>
                                                → capture + Claude transcript + indexes
                                                  (Tailscale + passkey)
-    PATCH  /api/life-os/skills/{id}/conversations?path=<capture>
+    PATCH  /api/skill-repo/skills/{id}/conversations?path=<capture>
                                                → set or clear the owner's title
                                                  (Tailscale + passkey)
 
@@ -21,7 +21,7 @@ Split off ``app/webapp/routers/life_os/life_os.py`` and mounted on ``life_os.rou
 *this* module for a cached client's targeted resume — so there is no cycle.
 
 Conversations are the same private content one level up: the
-capture/index pipeline in life-os writes a
+capture/index pipeline in Life OS writes a
 digested ``conversations/index.json`` per skill and keeps a cross-skill FTS5
 database, and this router surfaces both so the phone can *find* one
 conversation and reopen exactly it — rather than scrolling Claude's native
@@ -129,7 +129,7 @@ _SESSION_ID_RE = re.compile(
 def _capture_rel(layout: LifeOsLayout, capture: Path) -> str:
     """``capture`` as a page path (:meth:`LifeOsLayout.rel`), or ``""`` when it escapes.
 
-    The shape ``/api/life-os/file`` accepts, so a conversation row can open
+    The shape ``/api/skill-repo/file`` accepts, so a conversation row can open
     its own raw capture through the existing (path-jailed) viewer instead of
     a second file-read surface. Deliberately **not** ``_rel_to_root``'s
     fall-back-to-basename behaviour: a capture that resolves outside the root
@@ -177,7 +177,7 @@ def _capture_rel_for_file(layout: LifeOsLayout, skill: Skill, filename: str) -> 
 def _last_interaction(path: Optional[Path], created: str) -> str:
     """The capture file's mtime as ``YYYY-MM-DD`` — "last interaction".
 
-    life-os's pipeline rewrites the same capture ``.md`` when a resumed
+    Life OS's pipeline rewrites the same capture ``.md`` when a resumed
     session adds turns, so its mtime moves forward while the date-prefixed
     filename (and therefore ``date``) keeps recording creation. A capture
     never resumed simply has mtime == creation date.
@@ -261,7 +261,7 @@ def _require_history_access(request: Request) -> None:
             raise HTTPException(refusal.status_code, json.loads(refusal.body)["detail"])
 
 
-@router.post("/api/life-os/skills/{skill_id}/conversations/launch")
+@router.post("/api/skill-repo/skills/{skill_id}/conversations/launch")
 async def launch_conversation(skill_id: str, request: Request) -> Dict[str, Any]:
     """Resume the selected source or explicitly start a scoped new conversation.
     ``open_if_running`` with a ``capture`` answers an already-open one with its session;
@@ -486,12 +486,12 @@ def _read_conversation_index(path: Path) -> Optional[List[Dict[str, Any]]]:
     return [row for row in data if isinstance(row, dict) and row.get("file")]
 
 
-@router.get("/api/life-os/skills/{skill_id}/conversations")
+@router.get("/api/skill-repo/skills/{skill_id}/conversations")
 async def list_skill_conversations(skill_id: str, request: Request) -> Dict[str, Any]:
     """One skill's digested conversation index (Tailscale + passkey, gated upstream).
 
     Reads ``<skill>/conversations/index.json`` — the machine-readable twin of
-    ``index.md``, written by life-os's own capture/index pipeline
+    ``index.md``, written by Life OS's own capture/index pipeline
     — and returns its entries newest-first. Each carries the
     digest (topic, plus one ``summary`` paragraph or the older decisions /
     open loops pair), the stored session id, and a
@@ -522,7 +522,7 @@ async def list_skill_conversations(skill_id: str, request: Request) -> Dict[str,
 # ------------------------------------------- resume the latest
 # Life OS's swipe-Resume and the kebab's "Resume last conversation": one
 # gesture back into a skill's newest conversation, on that conversation's own
-# model. Newest is by capture-file mtime, not the date in the file name: life-os
+# model. Newest is by capture-file mtime, not the date in the file name: Life OS
 # rewrites a capture when a resumed session adds turns, so a conversation
 # resumed yesterday beats one merely created later.
 
@@ -535,7 +535,7 @@ def _capture_mtime(layout: LifeOsLayout, rel: str) -> float:
         return 0.0
 
 
-@router.post("/api/life-os/skills/{skill_id}/conversations/resume-latest")
+@router.post("/api/skill-repo/skills/{skill_id}/conversations/resume-latest")
 async def resume_latest_conversation(skill_id: str, request: Request) -> Dict[str, Any]:
     """Resume a skill's newest resumable conversation on its own model (Tailscale + passkey).
 
@@ -567,7 +567,7 @@ async def resume_latest_conversation(skill_id: str, request: Request) -> Dict[st
 
 async def skill_conversations(cfg: WebappConfig, skill: Skill) -> List[Dict[str, Any]]:
     """One skill's conversation rows, the most recently touched first (by
-    capture mtime: life-os rewrites a capture when a resumed session adds
+    capture mtime: Life OS rewrites a capture when a resumed session adds
     turns). ``[]`` with no usable index. Shared with the relay."""
     layout = LifeOsLayout.from_config(cfg)
     index = _safe_conversation_index(skill)
@@ -658,7 +658,7 @@ def skill_last_used(skill: Skill) -> tuple[str, bool]:
     return newest, bool(rows)
 
 
-@router.delete("/api/life-os/skills/{skill_id}/conversations")
+@router.delete("/api/skill-repo/skills/{skill_id}/conversations")
 async def delete_conversation(skill_id: str, request: Request) -> Dict[str, Any]:
     """Delete one conversation everywhere it lives (Tailscale + passkey).
 
@@ -725,7 +725,7 @@ _TITLE_EXIT_ERRORS = {
 }
 
 
-@router.patch("/api/life-os/skills/{skill_id}/conversations")
+@router.patch("/api/skill-repo/skills/{skill_id}/conversations")
 async def rename_conversation(skill_id: str, request: Request) -> Dict[str, Any]:
     """Set or clear the owner's title for one conversation (Tailscale + passkey).
 

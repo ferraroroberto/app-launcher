@@ -6,8 +6,8 @@
 
 import { ACTION_ROW_MENU } from '../widgets/action-rows.js';
 import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
-import { openConvoViewer } from './life-os-viewer.js';
-import { resumeModels, resumeModelValue } from './life-os-convo-model.js';
+import { openConvoViewer } from './skill-repo-viewer.js';
+import { resumeModels, resumeModelValue } from './skill-repo-convo-model.js';
 import {
   canResume, copyConvoLink, deleteConversation, handoffTarget, openCapture,
   renameConversationTitle, resumeBlocked, resumeConversation, stopConversation, stopTargets,

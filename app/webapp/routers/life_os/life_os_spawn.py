@@ -103,7 +103,7 @@ async def _spawn_skill_session(
     mirror: bool = True,
     effort: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Spawn a Claude or Codex session in life-os and shape the reply.
+    """Spawn a Claude or Codex session in Life OS and shape the reply.
 
     The shared tail of the skill-launch and recap-launch routes: each has
     already resolved provider-specific flags and the session kind; this runs

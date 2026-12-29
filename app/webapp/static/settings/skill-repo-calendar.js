@@ -1,8 +1,8 @@
 /* Settings > Life OS > Google Calendar: the connection row, the writable
- * calendars and the two switches the life-os calendar helper reads.
+ * calendars and the two switches the Life OS calendar helper reads.
  *
  * The row is the vendored google-connection's (GET /api/google/connection).
- * GET /api/life-os/calendar/calendars -> {available, reason, calendars:
+ * GET /api/skill-repo/calendar/calendars -> {available, reason, calendars:
  * [{id, name, primary}]}. The picks and the switches are config fields saved
  * through POST /api/config, and the server's answer is what is drawn.
  * Calendar names are private, so listing them takes the passkey.
@@ -95,7 +95,7 @@ async function readCalendars() {
   render();
   let answer;
   try {
-    answer = await terminalJsonApi('/api/life-os/calendar/calendars');
+    answer = await terminalJsonApi('/api/skill-repo/calendar/calendars');
   } catch (exc) {
     const reason = 'The calendars could not be read: ' + (exc.message || exc);
     answer = { available: false, reason: reason, calendars: [] };

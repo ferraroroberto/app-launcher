@@ -780,7 +780,7 @@ A run **this launcher** killed, reaped or watchdogged (`killed` / `reaped` / `wa
 
 ### Job-declared exit codes — `deferred`
 
-The table above is global, and it belongs to the adapter. A job's own child can also have a non-zero code that is not a failure. life-os's nightly email sweep exits `3` when it has mail to sweep but runs in session 0, because starting Outlook there would strand a hidden `OUTLOOK.EXE`. That deferral is by design, and it drew a red dot and an alert every night. A job declares what its own codes mean in its `config/jobs.json` entry:
+The table above is global, and it belongs to the adapter. A job's own child can also have a non-zero code that is not a failure. Life OS's nightly email sweep exits `3` when it has mail to sweep but runs in session 0, because starting Outlook there would strand a hidden `OUTLOOK.EXE`. That deferral is by design, and it drew a red dot and an alert every night. A job declares what its own codes mean in its `config/jobs.json` entry:
 
 ```json
 "exit_outcomes": { "3": "deferred" }

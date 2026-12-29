@@ -138,8 +138,8 @@ def test_apps_life_and_board_first_failure_shows_retry_and_a_later_one_keeps_the
     _flaky(page, r".*/api/apps$", _APPS, current, "apps")
     # The git-status refresh re-renders the Apps list (renderApps) on its own.
     git = _recorded(page, r".*/api/claude-code/git-status$", {"projects": []})
-    _flaky(page, r".*/api/life-os/skills$", _SKILLS, current, "skills")
-    channels = _recorded(page, r".*/api/life-os/channels$", {"profiles": [], "problems": []})
+    _flaky(page, r".*/api/skill-repo/skills$", _SKILLS, current, "skills")
+    channels = _recorded(page, r".*/api/skill-repo/channels$", {"profiles": [], "problems": []})
     _flaky(page, r".*/api/board(?:\?.*)?$", _BOARD, current, "board")
     page.route(re.compile(r".*/api/board/chief-plan$"), lambda route: route.fulfill(
         status=200, content_type="application/json", body='{"state": "empty"}'))

@@ -45,12 +45,12 @@ def _empty_everything(page: Page) -> None:
         "columns": {}, "github": {"fetched_at": "2026-09-22T10:00:00Z"},
         "live_sessions": {"available": True},
     })
-    _json_route(page, r".*/api/life-os/skills(\?.*)?$", {
+    _json_route(page, r".*/api/skill-repo/skills(\?.*)?$", {
         "available": True, "life_os_dir": "", "skills": []})
     _json_route(page, r".*/api/claude-code/sessions$", {"sessions": []})
     _json_route(page, r".*/api/apps/running$", {"running": []})
     _json_route(page, r".*/api/ports/probe$", {"listeners": []})
-    _json_route(page, r".*/api/life-os/recap-status$", {
+    _json_route(page, r".*/api/skill-repo/recap-status$", {
         "available": False, "ledger_exists": False, "age_days": None,
         "staleness": "fresh", "proposal_pending": False, "proposal_name": None})
 

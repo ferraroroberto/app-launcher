@@ -255,8 +255,8 @@ copy = [
   "webapp/tunnel_log.jsonl",
   "webapp/worktree-keeps.json",
   "webapp/board-answer-jobs.json",
-  "webapp/life-os-skill-hashes.json",
-  "webapp/life-os-pending-names.json",
+  "webapp/life-os-skill-hashes.json",  # term-app-exempt: a live state file's name
+  "webapp/life-os-pending-names.json",  # term-app-exempt: a live state file's name
   "webapp/progress-totals.json",
   "webapp/lid-keep-awake.json",
   "webapp/spawned-apps.json",
@@ -430,10 +430,10 @@ allow_refs = [
   "webapp/voice-connector-armed.json",
   # `:12` is the example line reference in a file chip's description, not a port.
   ":12",
-  # Another repo's files, named as pointers (fleet-config's chief skill, life-os's
+  # Another repo's files, named as pointers (fleet-config's chief skill, Life OS's
   # Claude settings).
   ".claude/skills/chief/SKILL.md", ".claude/settings.json",
-  # life-os's calendar helper folder, where its Google sign-in command runs.
+  # Life OS's calendar helper folder, where its Google sign-in command runs.
   ".claude/skills/_shared/calendar",
 ]
 
@@ -1245,16 +1245,16 @@ pytest_targets = [
     "tests/e2e/shell/test_poll_single_flight.py",
 ]
 
-# The Life OS tab: skills list (life-os.js), conversations (life-os-convos.js)
-# and the doc browser (life-os-content.js), plus their routers.
+# The Life OS tab: skills list (skill-repo.js), conversations (skill-repo-convos.js)
+# and the doc browser (skill-repo-content.js), plus their routers.
 [[e2e.surface]]
 name     = "lifeos"
 paths    = [
-    "app/webapp/static/life-os/life-os.js",
-    "app/webapp/static/life-os/life-os-content.js",
-    "app/webapp/static/life-os/life-os-convos.js",
-    "app/webapp/static/life-os/life-os-convo-model.js",
-    "app/webapp/static/life-os/convo-match-tier.js",  # term-app-exempt: the module's own path
+    "app/webapp/static/skill-repo/skill-repo.js",
+    "app/webapp/static/skill-repo/skill-repo-content.js",
+    "app/webapp/static/skill-repo/skill-repo-convos.js",
+    "app/webapp/static/skill-repo/skill-repo-convo-model.js",
+    "app/webapp/static/skill-repo/convo-match-tier.js",
     "app/webapp/static/settings/telegram-setup.js",
     "app/webapp/static/settings/telegram-bots.js",
     "app/webapp/routers/life_os/life_os.py",
@@ -1516,25 +1516,25 @@ type   = "RunStatus"
 derive = "runStatus"
 
 [[state_machines]]
-name   = "life-os-title-sync"
+name   = "skill-repo-title-sync"
 module = "src/life_os/title_sync.py"
 type   = "TitleSync"
 derive = "title_sync"
 
 [[state_machines]]
-name   = "life-os-title-sync-ui"
-module = "app/webapp/static/life-os/title-sync.js"
+name   = "skill-repo-title-sync-ui"
+module = "app/webapp/static/skill-repo/title-sync.js"
 type   = "TitleSync"
 derive = "titleSync"
 
 [[state_machines]]
-name   = "life-os-relay-state"
+name   = "skill-repo-relay-state"
 module = "src/life_os/relay_state.py"
 type   = "RelayState"
 derive = "steer_state"
 
 [[state_machines]]
-name   = "life-os-relay-state-cli"
+name   = "skill-repo-relay-state-cli"
 module = "scripts/telegram_relay.py"
 type   = "RelayState"
 derive = "exit_code"

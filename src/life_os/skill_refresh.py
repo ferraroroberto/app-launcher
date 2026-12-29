@@ -25,7 +25,7 @@ a change. Only instruction files are read; a capture body never is.
 
 ``off`` is the Settings toggle turned off: nothing is computed or recorded.
 
-Store: ``webapp/life-os-skill-hashes.json``, gitignored, atomically replaced:
+Store: :data:`SKILL_HASHES_FILE`, gitignored, atomically replaced:
 ``{"<skill>:<sid>": "<sha256>"}``, the newest :data:`MAX_RECORDS` kept. A
 missing or corrupt file reads as nothing recorded, which falls back to git.
 """
@@ -54,7 +54,7 @@ logger = logging.getLogger(__name__)
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 # Module-level so tests redirect it at a tmp_path (tests/conftest.py).
-SKILL_HASHES_FILE = PROJECT_ROOT / "webapp" / "life-os-skill-hashes.json"
+SKILL_HASHES_FILE = PROJECT_ROOT / "webapp" / "life-os-skill-hashes.json"  # term-app-exempt: a live state file's name
 
 # One entry per resumed conversation; old ones only cost a git fallback.
 MAX_RECORDS = 1000

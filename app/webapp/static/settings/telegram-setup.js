@@ -3,8 +3,8 @@
  * Read-only status for the Telegram profiles: what is ready, what is
  * missing (a broken profile and the problems line live only here since the
  * Life tab's card went), which skills a profile can bind. It renders
- * from the same GET /api/life-os/channels payload that marks the Life tab's
- * linked skills (state.lifeOsChannels, filled by life-os.js::fetchChannels),
+ * from the same GET /api/skill-repo/channels payload that marks the Life tab's
+ * linked skills (state.lifeOsChannels, filled by skill-repo.js::fetchChannels),
  * so it owns no fetch of its own. The
  * payload carries booleans and names only — never a path, a token or a file's
  * content — and this module adds nothing to that.
@@ -89,7 +89,7 @@ function renderChecks(setup) {
   host.appendChild(checkRow(
     'Telegram plugin',
     setup.plugin === true ? ''
-      : setup.plugin === false ? 'In the life-os project run /plugin install telegram@claude-plugins-official'
+      : setup.plugin === false ? 'In the Life OS project run /plugin install telegram@claude-plugins-official'
       : 'Claude’s plugin record could not be read',
     tri(setup.plugin), 'Installed'
   ));
@@ -129,7 +129,7 @@ function renderSkills(setup) {
   host.innerHTML = '';
   const skills = (setup && setup.skills) || [];
   if (skills.length === 0) {
-    host.textContent = 'No life-os skills found.';
+    host.textContent = 'No Life OS skills found.';
     return;
   }
   skills.forEach(function (s) {

@@ -299,7 +299,7 @@ _LIFEOS_TARGETS = (
 # past a test it can break.
 _SURFACE_MARKERS = {
     "board": re.compile(r"(?<![A-Za-z])board[A-Z-]|board(-dispatch)?\.js|/api/board|tabBoard|paneBoard"),
-    "lifeos": re.compile(r"(?<![A-Za-z])(lifeOs|lifeos-)|life-os\.js|/api/life-os|tabLifeOS|paneLifeOS"),
+    "lifeos": re.compile(r"(?<![A-Za-z])(lifeOs|lifeos-)|skill-repo\.js|/api/skill-repo|tabLifeOS|paneLifeOS"),
 }
 
 
@@ -321,7 +321,7 @@ def test_real_surfaces_are_usable(cfg: E2EConfig) -> None:
         ("app/webapp/static/board/board-dispatch.js", "board", _BOARD_TARGETS),
         ("app/webapp/routers/board/board_chief.py", "board", _BOARD_TARGETS),
         ("tests/e2e/board/test_board_tab.py", "board", _BOARD_TARGETS),
-        ("app/webapp/static/life-os/life-os.js", "lifeos", _LIFEOS_TARGETS),
+        ("app/webapp/static/skill-repo/skill-repo.js", "lifeos", _LIFEOS_TARGETS),
         ("app/webapp/routers/life_os/life_os_files.py", "lifeos", _LIFEOS_TARGETS),
         ("tests/e2e/life_os/test_life_os_skills.py", "lifeos", _LIFEOS_TARGETS),
         ("tests/e2e/board/test_board_drawer.py", "board", _BOARD_TARGETS),
@@ -374,7 +374,7 @@ def test_session_host_declared_paths_are_in_no_surface(cfg: E2EConfig) -> None:
 
 def test_multi_surface_diff_keeps_the_whole_suite(cfg: E2EConfig) -> None:
     assert _route(cfg, "app/webapp/static/board/board.js",
-                  "app/webapp/static/life-os/life-os.js") == ("full", "tests/e2e")
+                  "app/webapp/static/skill-repo/skill-repo.js") == ("full", "tests/e2e")
 
 
 def test_unclassified_path_keeps_the_whole_suite(cfg: E2EConfig) -> None:

@@ -1,8 +1,8 @@
 """Life OS conversations the zombie cleanup archived: list, read, restore.
 
-    GET  /api/life-os/archived?q=…&skill=…                          → newest first
-    GET  /api/life-os/archived/{day}/{skill}/{capture}/transcript   → Chat entries
-    POST /api/life-os/archived/{day}/{skill}/{capture}/restore      → put it back
+    GET  /api/skill-repo/archived?q=…&skill=…                          → newest first
+    GET  /api/skill-repo/archived/{day}/{skill}/{capture}/transcript   → Chat entries
+    POST /api/skill-repo/archived/{day}/{skill}/{capture}/restore      → put it back
 
 Everything is read from the backup (src/life_os/zombie_backup.py), never from
 the live search index, so the capture pipeline keeps not seeing it. Gated like
@@ -50,7 +50,7 @@ def _locate(day: str, skill: str, capture: str) -> Tuple[Path, Path]:
     return root, root / day / skill
 
 
-@router.get("/api/life-os/archived")
+@router.get("/api/skill-repo/archived")
 async def archived_list(request: Request) -> Dict[str, Any]:
     """What the backup holds, optionally narrowed by ``q`` and ``skill``."""
     query = (request.query_params.get("q") or "").strip()
@@ -68,7 +68,7 @@ async def archived_list(request: Request) -> Dict[str, Any]:
     return {"archived": rows}
 
 
-@router.get("/api/life-os/archived/{day}/{skill}/{capture}/transcript")
+@router.get("/api/skill-repo/archived/{day}/{skill}/{capture}/transcript")
 async def archived_transcript(day: str, skill: str, capture: str, request: Request) -> Dict[str, Any]:
     """One archived capture as Chat-pane entries, the shape ``/file/transcript`` answers."""
     _root, folder = _locate(day, skill, capture)
@@ -97,7 +97,7 @@ async def archived_transcript(day: str, skill: str, capture: str, request: Reque
     }
 
 
-@router.post("/api/life-os/archived/{day}/{skill}/{capture}/restore")
+@router.post("/api/skill-repo/archived/{day}/{skill}/{capture}/restore")
 async def restore_archived(day: str, skill: str, capture: str, request: Request) -> Dict[str, Any]:
     """Put one archived conversation back; 409 with the reason when it refuses."""
     cfg: WebappConfig = request.app.state.webapp_config

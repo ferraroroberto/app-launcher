@@ -218,7 +218,7 @@ class TestLifeOsLaunchEffort:
     def test_recap_launch_applies_the_effort(self, life_os_client, monkeypatch):
         client, _, _ = life_os_client
         captured = self._spawn(monkeypatch)
-        resp = client.post("/api/life-os/recap/launch",
+        resp = client.post("/api/skill-repo/recap/launch",
                            json={"mode": "pty", "model": "claude:opus", "effort": "xhigh"})
         assert resp.status_code == 200, resp.text
         assert "--model opus" in captured["flags"]
@@ -228,7 +228,7 @@ class TestLifeOsLaunchEffort:
     def test_codex_recap_launch_applies_the_effort(self, life_os_client, monkeypatch):
         client, _, _ = life_os_client
         captured = self._spawn(monkeypatch)
-        resp = client.post("/api/life-os/recap/launch",
+        resp = client.post("/api/skill-repo/recap/launch",
                            json={"mode": "pty", "model": "codex:gpt-6-astra", "effort": "low"})
         assert resp.status_code == 200, resp.text
         assert "model_reasoning_effort=low" in captured["flags"]
@@ -236,7 +236,7 @@ class TestLifeOsLaunchEffort:
     def test_refuses_an_effort_the_model_does_not_offer(self, life_os_client, monkeypatch):
         client, _, _ = life_os_client
         captured = self._spawn(monkeypatch)
-        resp = client.post("/api/life-os/recap/launch",
+        resp = client.post("/api/skill-repo/recap/launch",
                            json={"mode": "pty", "model": "claude:opus", "effort": "ultra"})
         assert resp.status_code == 400, resp.text
         assert "flags" not in captured
@@ -244,7 +244,7 @@ class TestLifeOsLaunchEffort:
     def test_without_an_effort_the_saved_one_stands(self, life_os_client, monkeypatch):
         client, _, _ = life_os_client
         captured = self._spawn(monkeypatch)
-        resp = client.post("/api/life-os/recap/launch", json={"mode": "pty", "model": "claude:opus"})
+        resp = client.post("/api/skill-repo/recap/launch", json={"mode": "pty", "model": "claude:opus"})
         assert resp.status_code == 200, resp.text
         assert "effort" not in resp.json()
         assert "--model opus" in captured["flags"]
@@ -252,7 +252,7 @@ class TestLifeOsLaunchEffort:
     def test_codex_recap_launch_applies_the_context_tier(self, life_os_client, monkeypatch):
         client, _, _ = life_os_client
         captured = self._spawn(monkeypatch)
-        resp = client.post("/api/life-os/recap/launch",
+        resp = client.post("/api/skill-repo/recap/launch",
                            json={"mode": "pty", "model": "codex:gpt-6-luna", "context": "extended"})
         assert resp.status_code == 200, resp.text
         assert "model_context_window=872000" in captured["flags"]
@@ -260,7 +260,7 @@ class TestLifeOsLaunchEffort:
     def test_refuses_a_tier_on_a_claude_model(self, life_os_client, monkeypatch):
         client, _, _ = life_os_client
         captured = self._spawn(monkeypatch)
-        resp = client.post("/api/life-os/recap/launch",
+        resp = client.post("/api/skill-repo/recap/launch",
                            json={"mode": "pty", "model": "claude:opus", "context": "extended"})
         assert resp.status_code == 400, resp.text
         assert "flags" not in captured

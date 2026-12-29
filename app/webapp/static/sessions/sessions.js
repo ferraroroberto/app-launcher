@@ -54,7 +54,7 @@ import { hasTranscriptReader } from '../chat/session-transcript.js';
 import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
 import { hasLinks, openLinks } from '../links/links-sheet.js';
 import { canHandToChief, canReleaseFromChief, handToChief, releaseFromChief } from '../chief-lane/chief-lane.js';
-import { syncFailed } from '../life-os/title-sync.js';
+import { syncFailed } from '../skill-repo/title-sync.js';
 // runChiefAction (and the ensureChief it wraps) lives in board-dispatch.js,
 // part of the Board view, which loads on first open (shared/lazy-views.js): a chief
 // verb here loads it first rather than pulling the Board into the boot graph.

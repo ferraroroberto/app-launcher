@@ -1,10 +1,10 @@
 """Life OS private-content file browser — read, delete and rename, path-jailed.
 
-    GET    /api/life-os/file?path=…            → file content (Tailscale + passkey)
-    GET    /api/life-os/file/transcript?path=… → a conversation log as Chat
+    GET    /api/skill-repo/file?path=…            → file content (Tailscale + passkey)
+    GET    /api/skill-repo/file/transcript?path=… → a conversation log as Chat
                                                  transcript entries
-    DELETE /api/life-os/file?path=…            → delete one conversation log
-    POST   /api/life-os/file/rename            → rename one conversation log
+    DELETE /api/skill-repo/file?path=…            → delete one conversation log
+    POST   /api/skill-repo/file/rename            → rename one conversation log
 
 Split off ``app/webapp/routers/life_os/life_os.py`` and mounted on ``life_os.router`` via
 ``include_router``, so ``app/webapp/server.py`` still registers one
@@ -53,7 +53,7 @@ _MAX_TRANSCRIPT_BYTES = 4 * 1024 * 1024
 
 
 
-@router.get("/api/life-os/file")
+@router.get("/api/skill-repo/file")
 async def get_file(request: Request) -> Dict[str, Any]:
     """Return a single file's text content (Tailscale + passkey, path-jailed).
 
@@ -84,11 +84,11 @@ async def get_file(request: Request) -> Dict[str, Any]:
     return {"path": rel, "name": resolved.name, "content": content, "truncated": truncated}
 
 
-@router.get("/api/life-os/file/transcript")
+@router.get("/api/skill-repo/file/transcript")
 async def get_file_transcript(request: Request) -> Dict[str, Any]:
     """One conversation log as Chat-pane transcript entries.
 
-    Same gate and jail as the raw read above (the ``/api/life-os/file/``
+    Same gate and jail as the raw read above (the ``/api/skill-repo/file/``
     prefix is passkey-gated), narrowed like delete/rename to real logs under
     a skill's ``conversations/``. A capture with no parseable speaker turn
     answers ``available: false`` with ``reason: "no_turns"`` so the viewer
@@ -130,7 +130,7 @@ async def get_file_transcript(request: Request) -> Dict[str, Any]:
     }
 
 
-@router.delete("/api/life-os/file")
+@router.delete("/api/skill-repo/file")
 async def delete_file(request: Request) -> Dict[str, Any]:
     """Delete a single **conversation log** (Tailscale + passkey, path-jailed).
 
@@ -142,7 +142,7 @@ async def delete_file(request: Request) -> Dict[str, Any]:
     edit-mode 🗑️ to declutter trial-run logs.
 
     Shares :func:`src.life_os.delete.delete_conversation` with the
-    skill-scoped ``DELETE /api/life-os/skills/{id}/conversations`` so
+    skill-scoped ``DELETE /api/skill-repo/skills/{id}/conversations`` so
     there is one routine for "delete a conversation everywhere it lives":
     this route also drops the matching Claude Code transcript, title and
     index rows instead of only unlinking the capture, and refuses a capture
@@ -198,7 +198,7 @@ async def delete_file(request: Request) -> Dict[str, Any]:
     return {"deleted": rel, "removed": removed}
 
 
-@router.post("/api/life-os/file/rename")
+@router.post("/api/skill-repo/file/rename")
 async def rename_file(request: Request) -> Dict[str, Any]:
     """Rename a single **conversation log**, keeping its date prefix.
 
