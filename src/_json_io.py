@@ -124,6 +124,7 @@ def atomic_write_json(target: Path, payload: Any, *, indent: int = 2) -> None:
         _while_held(lambda: os.replace(tmp, target))
     finally:
         try:
+            # security-exempt: the temp file beside a state file of the app, in the folder its owner configured
             tmp.unlink(missing_ok=True)
         except OSError:
             # Best effort: a stray temp file must never mask the real error.
