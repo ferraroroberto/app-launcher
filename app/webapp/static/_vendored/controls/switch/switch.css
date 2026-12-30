@@ -41,7 +41,8 @@
   height: 20px;
   border-radius: 50%;
   background: var(--toggle-knob);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  /* shadow-layer-exempt: the knob is the switch's thumb, raised over its track */
+  box-shadow: var(--segment-shadow, 0 1px 3px rgba(31, 35, 40, 0.18));
   transition: transform 0.15s ease;
 }
 

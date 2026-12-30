@@ -38,7 +38,10 @@
   overscroll-behavior: contain;
   background: transparent;
 }
-.detail-dialog::backdrop { background: rgba(0, 0, 0, 0.5); }
+.detail-dialog::backdrop {
+  --modal-scrim: rgba(0, 0, 0, 0.5);   /* palette-role-exempt: a scrim dims any page, in both themes */
+  background: var(--modal-scrim);
+}
 
 /* Top-anchor on mobile instead of the UA's vertical auto-centering:
    the UA centering math doesn't reliably track the

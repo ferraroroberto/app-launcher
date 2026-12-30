@@ -80,7 +80,7 @@
 .session-mode-btn[aria-pressed="true"] {
   background: var(--card);
   color: var(--accent);
-  box-shadow: var(--segment-shadow);
+  box-shadow: var(--segment-shadow); /* shadow-layer-exempt: the raised choice of the Chat / Terminal segmented control */
 }
 .session-mode-btn[aria-disabled="true"] {
   background: var(--input-bg);
