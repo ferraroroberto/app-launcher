@@ -655,8 +655,7 @@ surfaces:
     title: Processes of a session
     root: data-surface
     walk:
-      from: code.sessions
-      trigger: "button.lane-ring"
+      none: "the ring needs a CPU reading from the hub, which a synthetic instance has none of"
     reach:
       - the CPU ring on a working session's row in Code › Sessions
     holds:

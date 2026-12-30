@@ -17,7 +17,7 @@ The launcher averages the samples of the last 10 seconds. The ring turns "hot" a
 
 ## Unknown
 
-A missing reading is never drawn as 0: the row keeps its ordinary mark and the toast says it is unknown. That happens for a detached session, when the hub is off, unreachable or itself unsure, and when the hub address in Settings is not loopback, since a hub elsewhere measures another machine.
+A missing reading is never drawn as 0: the row keeps its ordinary mark and the toast says it is unknown. A detached session has no ring either. A reading is also missing when the hub is off, unreachable or itself unsure, and when the hub address in Settings is not loopback, since a hub elsewhere measures another machine.
 
 ## Processes
 
