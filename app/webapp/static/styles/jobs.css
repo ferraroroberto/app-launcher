@@ -264,6 +264,7 @@
   font-size: var(--font-body-sm);
 }
 .jobs-artifacts a {
+  text-decoration: none;
   align-self: stretch;
   min-width: 0;
   line-height: var(--hit-min);
