@@ -105,7 +105,14 @@
           </span>
           <span class="channel-summary-chevron" aria-hidden="true">›</span>
         </button>
-        <div id="sessionsEmpty" class="empty-state">
+        <!-- The list's own read (async-state.js): loading as served, then
+             a failed or stale read. The empty block below waits for a read
+             that returned no session. -->
+        <div id="sessionsState" class="empty-state" data-state="loading" role="status">
+          <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg>
+          <p class="empty-state-message">Reading sessions…</p>
+        </div>
+        <div id="sessionsEmpty" class="empty-state" hidden>
           <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-terminal"></use></svg>
           <p class="empty-state-message">No sessions launched from here yet.</p>
           <button data-track="coding.empty-show-projects" type="button" id="sessionsEmptyAction" class="empty-state-action">Show projects</button>

@@ -306,3 +306,7 @@
 .progress-sources li:first-child { border-top: 0; }
 .progress-source-what { font-size: var(--font-body); font-weight: 600; color: var(--ink); }
 .progress-source-from { grid-column: 1 / -1; color: var(--muted); }
+/* An up-to-date source's age is a plain word alone in its column, so the
+   meta-line separator stateWord() draws has nothing to separate. */
+.progress-sources .action-row-meta-tail { color: var(--muted); }
+.progress-sources .action-row-meta-tail::before { content: none; }

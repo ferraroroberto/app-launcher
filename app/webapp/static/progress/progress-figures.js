@@ -9,7 +9,7 @@
 
 import { brandIconEl, el } from '../widgets/dom-utils.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
-import { chip } from '../widgets/glance.js';
+import { chip, stateWord } from '../widgets/glance.js';
 import { chartPainter } from './progress-charts.js';
 import {
   agentShares, fmtN, githubSeries, repoRows, reposCaption, summary, tiles, tokenSeries,
@@ -123,7 +123,8 @@ function sourceRow(key, status) {
   const tail = status.state === 'ok' || status.state === 'stale'
     ? (status.age || status.word) + (status.state === 'stale' ? ' · stale' : '')
     : status.word;
-  row.appendChild(chip(label + ' · ' + tail, status.state === 'ok' ? 'neutral' : 'attention'));
+  const age = label + ' · ' + tail;
+  row.appendChild(status.state === 'ok' ? stateWord(age) : chip(age, 'attention'));
   row.appendChild(el('span', 'progress-source-from', STATE_SENTENCE[status.state] || copy.from));
   return row;
 }

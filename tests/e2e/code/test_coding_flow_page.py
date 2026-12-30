@@ -146,6 +146,10 @@ def test_views_name_an_unknown_source_and_fit_the_screen(page: Page, base_url: s
     expect(page.locator("#flowGatesChart")).to_have_text("Gate runs unknown in this range")
     expect(page.locator('#flowTiles [data-tile="wait"]')).to_contain_text("2.0 h")
     expect(page.locator('#flowSources [data-source="lane_events"]')).to_contain_text("lane-events.jsonl is not there")
+    # Only a source that is not whole wears a chip (#3544).
+    expect(page.locator('#flowSources [data-source="lane_events"] .chip')).to_have_count(1)
+    expect(page.locator('#flowSources [data-source="github"] .chip')).to_have_count(0)
+    expect(page.locator('#flowSources [data-source="github"] .action-row-meta-tail')).to_contain_text("ago")
     surface(page, "code.flow-page")
 
     for theme in ("light", "dark"):
