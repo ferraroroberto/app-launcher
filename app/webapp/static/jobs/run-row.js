@@ -1,6 +1,6 @@
 /* One row of the job sheet's Recent runs list: the run's outcome glyph and
  * its meta line (outcome, age, a long wait to start, who fired it, exit code, dry run, who ended
- * it, its params), then Pin and, for a job that declares params, Re-run.
+ * it, its params) on one line, then, for a job that declares params, Re-run.
  *
  * The sheet (jobs.js) owns what a tap does; it passes `handlers` in, so this
  * module builds DOM and never imports the sheet back.
@@ -102,12 +102,11 @@ function runButton(jobId, r, onSelect) {
     (r.dry_run ? ' · ' + icon('flask-conical') + ' dry' : '') +
     endedChip(r) +
     (paramsChip ? ' · ' + escapeHtml(paramsChip) : '');
-  // A failed run says nothing about *who* ended it. The note carries
-  // the watchdog's own one-liner ("watchdog: no output for 68min"); absent
-  // one, the exit code's own meaning is the next best explanation,
-  // and for 122/124 it is the whole answer.
-  if (r.note) meta.title = r.note;
-  else if (r.outcome_reason) meta.title = r.outcome_reason;
+  // The line is clipped to one row, so the tooltip carries it whole, then why
+  // a failed run ended: the watchdog's one-liner ("watchdog: no output for
+  // 68min"), else the exit code's own meaning.
+  meta.title = [meta.textContent.replace(/\s+/g, ' ').trim(), r.note || r.outcome_reason]
+    .filter(Boolean).join('\n');
   btn.appendChild(meta);
   btn.addEventListener('click', function () { onSelect(r.run_id); });
   return btn;
@@ -115,25 +114,11 @@ function runButton(jobId, r, onSelect) {
 
 /* `job` is the job's current registry entry (null once removed) and
  * `declaredNames` the param names it declares now, so Re-run can drop keys
- * the job no longer takes. `handlers` is { onSelect(runId), onPin(run),
+ * the job no longer takes. `handlers` is { onSelect(runId),
  * onRerun(job, options) }. */
 export function renderRunRow(jobId, r, job, declaredNames, handlers) {
   const li = document.createElement('li');
   li.appendChild(runButton(jobId, r, handlers.onSelect));
-
-  const pin = document.createElement('button');
-  pin.dataset.track = 'jobs.run-pin';
-  pin.type = 'button';
-  pin.className = 'icon-button jobs-pin-btn' + (r.pinned ? ' selected' : '');
-  pin.innerHTML = icon('pin');
-  pin.title = r.pinned ? 'Unpin run' : 'Pin run — keep forever';
-  pin.setAttribute('aria-label', pin.title);
-  pin.setAttribute('aria-pressed', r.pinned ? 'true' : 'false');
-  pin.addEventListener('click', function (ev) {
-    ev.stopPropagation();
-    handlers.onPin(r);
-  });
-  li.appendChild(pin);
 
   // Re-run button — only meaningful when the job declares
   // params now. Opens the run dialog pre-filled with this run's values.

@@ -42,7 +42,7 @@ _JOB = {
     "alert_on_failure": True,
     "mutex_group": "reporting", "queue_depth": 0,
     "webhook": {"provider": "github"},
-    "run_count": 21, "pinned_count": 1,
+    "run_count": 21,
     "last_run": {
         "run_id": "r1", "status": "success", "outcome": "success",
         "started_at": "2026-09-22T03:00:01", "duration_seconds": 42.5,
@@ -212,7 +212,6 @@ def test_row_is_avatar_name_one_meta_line_history_and_a_kebab_of_five_actions(
         "p50",                # percentiles
         "93% over 30 days",   # success rate
         "21 kept",            # retention
-        "1 pinned",
         "success",            # last-run sentence
     ):
         expect(details).to_contain_text(text)
