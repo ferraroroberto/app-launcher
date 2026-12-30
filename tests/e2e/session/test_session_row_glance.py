@@ -213,6 +213,7 @@ def test_code_rows_and_board_cards_share_the_session_row(
 
     authed_page.locator("#tabClaude").click()
     _check_marks_swipes_and_hover(authed_page, base_url)
+    _check_cpu_ring(authed_page, base_url)
 
 
 # Each row's status, and the mark it must draw (None: no mark).
@@ -306,11 +307,9 @@ _PROCESSES = {"load": _LOAD, "state": "ok", "total": 1, "processes": [
     {"pid": 11, "name": "python.exe", "entry": "pytest", "cpu_percent": 22.0, "memory_mb": 900}]}
 
 
-@pytest.mark.iphone
-def test_a_working_row_with_a_reading_shows_the_cpu_ring(authed_page: Page, base_url: str) -> None:
+def _check_cpu_ring(authed_page: Page, base_url: str) -> None:
     """The ring replaces the spinner only where there is a reading, stays clear
     of the text and the kebab, and opens the processes instead of the session."""
-    _mock(authed_page)
     sessions = [
         {**_SESSIONS[1], "session_id": "m-ring", "board_status": "working", "load": _LOAD},
         {**_SESSIONS[1], "session_id": "m-blind", "board_status": "working", "load": None},
