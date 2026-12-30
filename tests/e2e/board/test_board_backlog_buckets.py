@@ -15,6 +15,7 @@ from playwright.sync_api import Page, expect
 
 from src.board.cards import backlog_buckets
 from src.chief.planning import plan as chief_plan
+from tests.e2e.board._chief_support import _CHIEF_CARD
 from tests.e2e.board._support import (
     _board_payload,
     _mock_board,
@@ -22,7 +23,6 @@ from tests.e2e.board._support import (
     _route_board_from,
     _unfold,
 )
-from tests.e2e.board._chief_support import _CHIEF_CARD
 from tests.e2e.fixtures.waits import stable_eval
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]

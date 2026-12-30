@@ -56,10 +56,10 @@ export function syncQueuePicks(backlog) {
 
 // ------------------------------------------------------------ the bucket
 
-function barButton(cls, label, track, onTap) {
+// The caller stamps `dataset.track`: a usage id is a constant at its own site.
+function barButton(cls, label, onTap) {
   const button = el('button', cls, label);
   button.type = 'button';
-  button.dataset.track = track;
   button.addEventListener('click', onTap);
   return button;
 }
@@ -107,18 +107,31 @@ function setSelecting(on) {
 export function queueBar() {
   const bar = el('div', 'board-queue-bar');
   if (!selecting) {
-    bar.appendChild(barButton('button-surface board-queue-select', 'Select', 'board.queue-select',
-      function () { setSelecting(true); }));
+    const select = barButton('button-surface board-queue-select', 'Select', function () { setSelecting(true); });
+    select.dataset.track = 'board.queue-select';
+    bar.appendChild(select);
     return bar;
   }
-  bar.appendChild(barButton('button-surface board-queue-all', 'Select all', 'board.queue-select-all', selectAll));
-  const send = barButton('button-tint board-queue-send', sendLabel(), 'board.queue-send-picked',
+  const all = barButton('button-surface board-queue-all', 'Select all', selectAll);
+  all.dataset.track = 'board.queue-select-all';
+  const send = barButton('button-tint board-queue-send', sendLabel(),
     function () { openQueueSheet(picked.slice(), true); });
+  send.dataset.track = 'board.queue-send-picked';
   send.disabled = !picked.length;
-  bar.appendChild(send);
-  bar.appendChild(barButton('button-surface board-queue-cancel', 'Cancel', 'board.queue-cancel',
-    function () { setSelecting(false); }));
+  const cancel = barButton('button-surface board-queue-cancel', 'Cancel', function () { setSelecting(false); });
+  cancel.dataset.track = 'board.queue-cancel';
+  bar.append(all, send, cancel);
   return bar;
+}
+
+// A Backlog row's "Send to queue" menu item, shown on a Not planned row only.
+export function queueMenuItem(card) {
+  return {
+    dataset: { item: 'board-issue-queue' }, glyph: 'send-horizontal',
+    label: 'Send to queue', ariaLabel: 'Send issue #' + card.number + ' to the queue',
+    hidden: card.bucket !== 'not_planned',
+    onTap: function () { openQueueSheet([queueRef(card)], false); },
+  };
 }
 
 // A Not planned row in Select mode: a checkbox, and the whole row toggles it.

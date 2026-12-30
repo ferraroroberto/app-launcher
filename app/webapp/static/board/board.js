@@ -101,7 +101,7 @@ import {
 } from './backlog-buckets.js';
 import { sizeLaneGrid, watchLaneGrid } from './lane-grid.js';
 import {
-  isSelecting, openQueueSheet, pickRow, queueRef, syncQueuePicks, syncQueueSheet, wireQueueSend,
+  isSelecting, pickRow, queueMenuItem, syncQueuePicks, syncQueueSheet, wireQueueSend,
 } from './queue-send.js';
 
 // `gh` marks where a column's cards come from: 'all' columns are GitHub-only,
@@ -364,8 +364,7 @@ function stampEl(text) {
 }
 
 function renderIssueCard(card) {
-  const notPlanned = card.bucket === 'not_planned';
-  if (notPlanned && isSelecting()) return pickRow(card, bucketChipEls(card));
+  if (card.bucket === 'not_planned' && isSelecting()) return pickRow(card, bucketChipEls(card));
   // Claim owner liveness: a dead claim is a provably gone lane — not in
   // progress, startable again; an unknown one keeps the in-progress lock but
   // says the owner could not be verified.
@@ -415,12 +414,7 @@ function renderIssueCard(card) {
     (claimUnverified ? ' (owner unverified)' : '');
   const kebab = row.kebab;
   issueMenu.attach(card.repo + '#' + card.number, kebab, [
-    {
-      dataset: { item: 'board-issue-queue' }, glyph: 'send-horizontal',
-      label: 'Send to queue', ariaLabel: 'Send issue #' + card.number + ' to the queue',
-      hidden: !notPlanned,
-      onTap: function () { openQueueSheet([queueRef(card)], false); },
-    },
+    queueMenuItem(card),
     {
       dataset: { item: 'board-issue-yolo' }, glyph: 'zap',
       label: 'YOLO (start and ship)', ariaLabel: 'YOLO issue #' + card.number + ' (start and ship)',
