@@ -49,7 +49,7 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 | `search_conversations(query)` | read-only | The conversation search's hits: `skill`, `date`, `title`, `summary` |
 | `machine_processes(query?, sort?, page?)` | read-only | The processes on this PC, 15 a page, biggest first by `memory` (default) or `cpu`: `pid`, `name`, `entry`, `memory_mb`, `cpu_percent` (`unknown` when not read) and `owner` |
 | `machine_report` | read-only | The hub's `verdict`, RAM, CPU, commit, kernel pools, drives and the top 3 processes by each measure; the `message` names every part that was not read |
-| `machine_flags` | read-only | The stuck, runaway and orphaned processes with `why` each, `report_only` for another fleet app; a check that could not be made is said, never an all clear |
+| `machine_flags(page?)` | read-only | The stuck, runaway and orphaned processes, 15 a page, with `why` each, `report_only` for another fleet app; a check that could not be made is said, never an all clear |
 | `telegram_chats` | read-only | The switched-on Telegram chats, each `name` and `kind`; a `message` when none is on |
 | `recall` | read-only | The owner's standing notes, `notes` (each `number` and `text`) and a spoken `message` (see Memory) |
 

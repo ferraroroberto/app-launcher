@@ -225,6 +225,10 @@ def test_the_reads_say_what_is_unknown(voice, hub):
     hub.answers["flags"] = (200, {"state": "unknown", "reason": "not confirmed: no_progress", "flagged": [],
                                   "checks": {"no_progress": {"state": "unknown"}}})
     assert "not an all clear" in voice.call("machine_flags")[1]["message"]
+    flagged = [{"pid": n, "name": "x.exe", "flags": [{"reason": "idle"}]} for n in range(20)]
+    hub.answers["flags"] = (200, {"state": "ok", "flagged": flagged, "checks": {}})
+    second = voice.call("machine_flags", page=2)[1]
+    assert len(second["flagged"]) == 5 and second["total"] == 20 and "page 2 of 2" in second["message"]
     hub.answers["report"] = (200, {"verdict": "unknown", "ram": {"state": "unknown"}, "offenders": {"state": "unknown"}})
     said = voice.call("machine_report")[1]["message"]
     assert "verdict is unknown" in said and "RAM is unknown" in said and "drive space is unknown" in said

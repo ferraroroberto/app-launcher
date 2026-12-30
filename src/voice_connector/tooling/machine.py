@@ -102,8 +102,9 @@ def processes(hub: HubMachine, query: Optional[str] = None, sort: str = "memory"
             "page": page, "pages": pages, "total": len(rows), "message": message}
 
 
-def flags(hub: HubMachine) -> Dict[str, Any]:
-    """The flagged processes. A check that could not be made is never "nothing found"."""
+def flags(hub: HubMachine, page: int = 1) -> Dict[str, Any]:
+    """One page of the flagged processes. A check that could not be made is never
+    "nothing found"."""
     body = _asked(lambda: hub.read(hub_machine.FLAGS), "nothing was read")
     found = body.get("flagged")
     reason = clip(body.get("reason"), 300)
@@ -123,11 +124,16 @@ def flags(hub: HubMachine) -> Dict[str, Any]:
     unmade = [name.replace("_", " ") for name, c in checks.items()
               if not isinstance(c, dict) or c.get("state") != "ok"]
     state = "ok" if body.get("state") == "ok" else "unknown"
-    message = f"{len(out)} flagged process{'es' if len(out) != 1 else ''}." if out else "No process is flagged."
+    total = len(out)
+    pages = max(1, -(-total // PAGE_SIZE))
+    page = min(max(1, int(page or 1)), pages)
+    message = (f"{total} flagged process{'es' if total != 1 else ''}, page {page} of {pages}."
+               if total else "No process is flagged.")
     if state != "ok" or unmade:
         missing = ", ".join(unmade) or reason or "some checks"
         message += f" Not all checks could be made ({missing}), so this is not an all clear."
-    return {"state": state, "flagged": out, "message": message}
+    return {"state": state, "flagged": out[(page - 1) * PAGE_SIZE: page * PAGE_SIZE], "page": page,
+            "pages": pages, "total": total, "message": message}
 
 
 def _spoken_section(name: str, section: Any) -> str:

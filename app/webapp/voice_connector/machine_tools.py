@@ -33,10 +33,11 @@ def register_machine(server: MCPServer, ctx: WriteContext,
     async def machine_report() -> Dict[str, Any]:
         return await read("machine_report", lambda: machine.report(ctx.machine), {})
 
-    @server.tool(description="The processes on this PC that look stuck, runaway or orphaned, each with why.",
+    @server.tool(description=("The processes on this PC that look stuck, runaway or orphaned, each with why; "
+                              "page reads on."),
                  annotations=_READ)
-    async def machine_flags() -> Dict[str, Any]:
-        return await read("machine_flags", lambda: machine.flags(ctx.machine), {})
+    async def machine_flags(page: int = 1) -> Dict[str, Any]:
+        return await read("machine_flags", lambda: machine.flags(ctx.machine, page), {"page": page})
 
     @server.tool(description=("Recover this PC. action is stop-process (give pid from machine_flags), wsl-terminate "
                               "(give distro), wsl-shutdown, docker-restart, container-restart (give container) or "
