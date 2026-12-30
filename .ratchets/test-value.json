@@ -118,6 +118,7 @@
     "tests/api/webapp/test_webapp_api_tts.py": 0,
     "tests/api/webapp/test_webapp_api_vscode.py": 0,
     "tests/api/webapp/test_ws_gate_contract.py": 0,
+    "tests/e2e/session/test_session_back_to_opener.py": 0,
     "tests/unit/board/cards/test_attention_state.py": 1,
     "tests/unit/board/cards/test_backlog_buckets.py": 0,
     "tests/unit/board/cards/test_card_stamp.py": 1,
