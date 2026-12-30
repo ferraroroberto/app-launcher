@@ -36,6 +36,10 @@ class QueueStatus(StrEnum):
     WAITING_ROBERTO = "waiting-roberto"
 
 
+#: A row in either is done: the writer keeps it in ``history``, out of ``queue``.
+FINISHED = frozenset({QueueStatus.MERGED, QueueStatus.CLOSED})
+
+
 def queue_status(row: Optional[Mapping[str, Any]]) -> Optional[QueueStatus]:
     """The row's status; ``None`` for no row, no status or a value outside the set."""
     if not row:

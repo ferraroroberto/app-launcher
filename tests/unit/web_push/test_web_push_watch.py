@@ -5,8 +5,8 @@ from __future__ import annotations
 from app.webapp.web_push_watch import Watch
 
 
-def _plan(waiting=(), queue=(), answered=()):
-    return {"state": "ok", "waiting_on_roberto": list(waiting), "queue": list(queue),  # term-name-exempt: the plan format's own field name
+def _plan(waiting=(), queue=(), history=(), answered=()):
+    return {"state": "ok", "waiting_on_roberto": list(waiting), "queue": list(queue), "history": list(history),  # term-name-exempt: the plan format's own field name
             "answered": list(answered)}
 
 
@@ -30,8 +30,8 @@ def test_only_a_row_that_turns_merged_after_the_first_look_is_an_event():
     watch = Watch()
     building = {"repo": "my-app", "ref": "#7", "title": "fix it", "status": "building"}
     old = {"repo": "my-app", "ref": "#5", "title": "old", "status": "merged"}
-    assert watch.plan_events(_plan(queue=[building, old])) == []
-    events = watch.plan_events(_plan(queue=[{**building, "status": "merged"}, old]))
+    assert watch.plan_events(_plan(queue=[building], history=[old])) == []
+    events = watch.plan_events(_plan(history=[old, {**building, "status": "merged"}]))
     assert events == [("lane_merged", "my-app#7", "Board: a lane merged", "my-app#7: fix it")]
 
 

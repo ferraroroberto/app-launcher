@@ -60,6 +60,7 @@ def _plan(launcher):
     launcher.chief_plan = {"state": "ok", "updated_at": "now", "lanes": [], "queue": [
         {"repo": "demo-app", "ref": "#1", "status": "queued", "title": "One"},
         {"repo": "demo-app", "ref": "#2", "status": "parked", "reason": "waits", "clears": "when #1 merges"},
+    ], "history": [
         {"repo": "other", "ref": "#3", "status": "merged"},
     ]}
 

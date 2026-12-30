@@ -517,7 +517,8 @@ def test_plan_sections_split_queue_from_parked_and_rows_open_their_issue(
 def test_clear_merged_button_clears_only_merged_rows(
     authed_page: Page, base_url: str, tmp_path
 ) -> None:
-    """#1866: "Clear merged (N)" shows only while merged rows exist; the tap
+    """#1866: "Clear merged (N)" shows only while merged rows exist, counting the
+    plan's history and a not-yet-moved queue row (#3584); the tap
     posts the prune, toasts the count and the re-read card drops those rows
     and the button. Lanes, other rows and questions stay. While the POST is in
     flight a toast says so and the button is busy and off, across a poll's
@@ -527,14 +528,17 @@ def test_clear_merged_button_clears_only_merged_rows(
     rows = [
         {"repo": "app-launcher", "ref": "#1", "title": "shipped one", "status": "merged"},
         {"repo": "app-launcher", "ref": "#2", "title": "in flight", "status": "building"},
+    ]
+    history = [
         {"repo": "fleet-config", "ref": "#3", "title": "shipped two", "status": "merged"},
+        {"repo": "fleet-config", "ref": "#4", "title": "dropped", "status": "closed"},
     ]
 
     def write_plan(updated_at: str) -> dict:
         f.write_text(_json.dumps({
             "version": 1, "updated_at": updated_at,
             "lanes": [{"repo": "app-launcher", "session": "s-a", "item": "#2", "status": "building"}],
-            "queue": rows, "waiting_on_roberto": _QUESTIONS,
+            "queue": rows, "history": history, "waiting_on_roberto": _QUESTIONS,
         }), encoding="utf-8")
         return chief_plan.read_chief_plan(f, "octo")
 
@@ -544,6 +548,7 @@ def test_clear_merged_button_clears_only_merged_rows(
 
     def _prune(route) -> None:
         rows[:] = [r for r in rows if r["status"] != "merged"]
+        history[:] = [r for r in history if r["status"] != "merged"]
         current["plan"] = write_plan("2026-10-25T09:05:00Z")
         route.fulfill(json={"pruned": 2})
 
@@ -553,6 +558,8 @@ def test_clear_merged_button_clears_only_merged_rows(
     plan_body = authed_page.locator("#boardChiefPlan .board-plan-body")
     button = plan_body.locator(".board-clear")
     expect(button).to_have_text("Clear merged (2)")
+    expect(plan_body.locator("summary", has_text="Closed (3)")).to_be_visible()
+    expect(plan_body.locator("summary", has_text="Queue (1)")).to_be_visible()
     box = stable_read(button.bounding_box)
     assert box and box["height"] >= 44, f"clear button under the 44px tap floor: {box}"
 

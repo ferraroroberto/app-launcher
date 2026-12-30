@@ -14,6 +14,7 @@ import httpx
 
 from app.webapp import quota_cache
 from app.webapp.routers.board import board as board_router
+from app.webapp.web_push_watch import Watch
 from src import board
 from src.chief.planning import plan as chief_plan
 from src.clients import github as github_client
@@ -109,6 +110,7 @@ def test_chief_plan_reader_is_tolerant(tmp_path: Path):
             {"repo": "automation", "ref": "#136", "title": "no model", "status": "queued",
              "note": "", "model": "", "trigger": "", "reason": "", "clears": "", "live": "", "ref_url": ""},
         ],
+        "history": [],
         # An old text-only item reads as a free-text question (#1295).
         "waiting_on_roberto": [{
             "text": "Remember the last tab?", "ref": "app-launcher#1131", "repo": "", "detail": "",
@@ -124,6 +126,28 @@ def test_chief_plan_reader_is_tolerant(tmp_path: Path):
         assert chief_plan.read_chief_plan(f) == {"state": "unreadable"}, bad
     f.write_bytes(b"\xff\xfe not utf-8")
     assert chief_plan.read_chief_plan(f) == {"state": "unreadable"}
+
+
+def test_chief_plan_finished_rows_read_as_history_and_still_push(tmp_path: Path):
+    """#3584: a finished row is history wherever the file holds it, and the last
+    queued row merging leaves a readable plan, so its push still fires."""
+    f = tmp_path / "chief-plan.json"
+    live = {"repo": "demo-app", "ref": "#1", "title": "one", "status": "building"}
+    closed = {"repo": "demo-app", "ref": "#2", "title": "two", "status": "closed"}
+    merged = {**live, "status": "merged"}
+
+    def read(**lists: list) -> dict:
+        f.write_text(json.dumps({"version": 1, **lists}), encoding="utf-8")
+        return chief_plan.read_chief_plan(f, "octo")
+
+    watch = Watch()
+    assert watch.plan_events(read(queue=[live], history=[closed])) == []
+    plan = read(queue=[], history=[closed, merged])
+    assert (plan["state"], plan["queue"], [r["ref"] for r in plan["history"]]) == ("ok", [], ["#2", "#1"])
+    assert plan["history"][1]["ref_url"] == "https://github.com/octo/demo-app/issues/1"
+    assert [event[1] for event in watch.plan_events(plan)] == ["demo-app#1"]
+    old = read(queue=[closed, merged])  # a file from before `history`
+    assert (old["queue"], old["history"]) == ([], plan["history"])
 
 
 def test_chief_plan_questions_read_the_additive_fields_field_by_field(tmp_path: Path):
