@@ -293,7 +293,6 @@ function describeLastRun(job) {
   } else {
     bits.push('never run');
   }
-  if (job.stuck) bits.push(icon('triangle-alert') + ' stuck');
   return bits.join(' · ');
 }
 
@@ -319,8 +318,7 @@ function detailRow(label, value) {
   key.textContent = label;
   const val = document.createElement('span');
   val.className = 'job-detail-value';
-  if (typeof value === 'string') val.innerHTML = value;
-  else val.appendChild(value);
+  val.textContent = value;
   row.append(key, val);
   return row;
 }
@@ -354,6 +352,11 @@ export function renderJobDetails(job) {
     detailRow('Last run', describeLastRun(job)),
     detailRow('Alerts', job.alert_on_failure ? 'Telegram, on failure' : null),
   ];
+  if (job.stuck) {
+    const glyph = document.createElement('span');
+    glyph.innerHTML = icon('triangle-alert');
+    rows[rows.length - 2].lastChild.append(' · ', glyph, ' stuck');
+  }
   const alerts = rows[rows.length - 1];
   if (alerts) alerts.dataset.role = 'alerts-line';
 
