@@ -275,8 +275,61 @@ export function kickViewRefresh() {
 // The model chip follows a switch by re-reading this row.
 setModelSwitchRefresh(kickViewRefresh);
 
+// The tab the view was opened from, which Back returns to. sessionStorage: it
+// belongs to this browser tab and goes with it. No record means Code.
+const ORIGIN_KEY = 'launcher.sessionOrigin';
+const TAB_NAMES = { board: 'Board', claude: 'Code', lifeos: 'Life', apps: 'Apps', jobs: 'Jobs' };
+
+function readOrigin() {
+  try {
+    const o = JSON.parse(sessionStorage.getItem(ORIGIN_KEY));
+    if (o && TAB_NAMES[o.tab]) return o;
+  } catch (_) { /* blocked storage or a bad value: Code */ }
+  return { tab: 'claude' };
+}
+
+// The wide layout scrolls main.app, a phone the document.
+function paneScroller() {
+  return document.querySelector('main.app');
+}
+
+function writeOrigin(origin) {
+  try {
+    if (origin) sessionStorage.setItem(ORIGIN_KEY, JSON.stringify(origin));
+    else sessionStorage.removeItem(ORIGIN_KEY);
+  } catch (_) { /* private mode / quota: Back goes to Code */ }
+  const label = 'Back to ' + TAB_NAMES[readOrigin().tab];
+  els.terminalBack.title = label;
+  els.terminalBack.setAttribute('aria-label', label);
+}
+
+// A deep link opens the view from no tab, whatever tab the page restored.
+export function forgetSessionOrigin() {
+  writeOrigin(null);
+}
+
+// The Back button. Every other close (a tab switch, Stop) stays where it is.
+export function backFromSessionOverlay() {
+  const origin = readOrigin();
+  closeSessionOverlay();
+  // A phone's view lies over the opening tab, which never moved. The wide
+  // layout docked it on Code, and a tab switch scrolls to the top.
+  if (state.tab === origin.tab) return;
+  setTab(origin.tab);
+  window.scrollTo(0, origin.y || 0);
+  paneScroller().scrollTop = origin.paneY || 0;
+}
+
 export function openSessionOverlay(session, wantMode) {
   if (!session || !session.session_id) return;
+  // Read before the wide layout moves to Code below. A second open of the
+  // session already showing keeps the record of the first.
+  const view = state.sessionView;
+  if (!view || view.session.session_id !== session.session_id) {
+    writeOrigin(TAB_NAMES[state.tab]
+      ? { tab: state.tab, y: window.scrollY, paneY: paneScroller().scrollTop }
+      : null);
+  }
   // On a wide window the view is the Code tab's detail pane, so a session
   // opened from elsewhere (the Board drawer) lands on the Code tab.
   if (isWideLayout() && state.tab !== 'claude') setTab('claude');

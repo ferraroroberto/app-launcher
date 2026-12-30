@@ -104,6 +104,7 @@ An app whose Settings is a pane of `overline` headers adopts the page this way: 
 | `--measure` (fallback `772px`) | `772px` | the desktop column |
 | `--control-border`, `--input-bg` | `#818b98` / `var(--card-off)` | number field border and fill |
 | `--radius-md` | `12px` | number field corners |
+| `--radius-group` (optional, fallback `20px`) | `20px` | card corners |
 | `--icon-title`, `--icon-inline` | `18px` / `16px` | lead glyph and close, chevron |
 | `--space-sm`, `--space-md`, `--space-lg` | `8px` / `16px` / `24px` | label, content padding, sheet inset, page bottom |
 

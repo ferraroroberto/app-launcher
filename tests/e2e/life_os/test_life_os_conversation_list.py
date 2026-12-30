@@ -225,8 +225,8 @@ def _the_handoff_follows_the_toolbar_after_the_menu_was_built(page: Page) -> Non
 
 
 # Synthetic pointer events, as the skill rows' swipe test drives them.
-_SWIPE = """async ({ index, dx, type }) => {
-  const li = document.querySelectorAll('#lifeOsConvoList .lifeos-convo-row')[index];
+_SWIPE = """async ({ index, dx, type, rows = '#lifeOsConvoList .lifeos-convo-row' }) => {
+  const li = document.querySelectorAll(rows)[index];
   const surface = li.querySelector('.swipe-surface');
   const r = surface.getBoundingClientRect();
   const x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;

@@ -404,7 +404,7 @@
 .lifeos-sheet-live[hidden] { display: none; }
 .lifeos-sheet-live[data-live="running"] { color: var(--success-text); font-weight: 600; }
 .lifeos-sheet-live .lifeos-live[data-live="running"]::before {
-  border-color: color-mix(in srgb, var(--success) 30%, transparent);
+  border-color: color-mix(in srgb, var(--success) 28%, transparent);
   border-top-color: var(--success);
 }
 /* The last-opened row: a rounded fill inset from the card's edge, its text

@@ -2,7 +2,7 @@
  * series are flow-model.js; the charts are the History sheet's progress-charts.js. */
 
 import { el } from '../widgets/dom-utils.js';
-import { chip } from '../widgets/glance.js';
+import { chip, stateWord } from '../widgets/glance.js';
 import { fullStamp } from '../shared/time-stamp.js';
 import { chartPainter } from '../progress/progress-charts.js';
 import { fmtN } from '../progress/progress-model.js';
@@ -237,7 +237,7 @@ export function renderFlowSources(sources) {
   node('flowSources').replaceChildren.apply(node('flowSources'), sourceRows(sources).map(function (s) {
     const item = el('li');
     item.dataset.source = s.key;
-    item.append(el('span', 'progress-source-what', s.what), chip(s.chip, s.ok ? 'neutral' : 'attention'),
+    item.append(el('span', 'progress-source-what', s.what), s.ok ? stateWord(s.chip) : chip(s.chip, 'attention'),
       el('span', 'progress-source-from', s.detail));
     return item;
   }));

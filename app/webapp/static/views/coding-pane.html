@@ -105,10 +105,41 @@
           </span>
           <span class="channel-summary-chevron" aria-hidden="true">›</span>
         </button>
-        <div id="sessionsEmpty" class="empty-state">
+        <!-- The list's own read (async-state.js): loading as served, then
+             a failed or stale read. The empty block below waits for a read
+             that returned no session. -->
+        <div id="sessionsState" class="empty-state" data-state="loading" role="status">
+          <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg>
+          <p class="empty-state-message">Reading sessions…</p>
+        </div>
+        <div id="sessionsEmpty" class="empty-state" hidden>
           <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-terminal"></use></svg>
           <p class="empty-state-message">No sessions launched from here yet.</p>
           <button data-track="coding.empty-show-projects" type="button" id="sessionsEmptyAction" class="empty-state-action">Show projects</button>
+        </div>
+        </div>
+      </details>
+
+      <!-- Gates: what is loading the machine. One row per gate running or
+           queued, read by gates-card.js; "No gate running" is a live read's
+           answer only. -->
+      <details data-surface="code.gates" class="card card--collapsible action-list gates-card" open>
+        <summary data-track="coding.fold-gates" class="collapse-summary">
+          <span class="collapse-main">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg>
+            <h3 id="gatesTitle" class="collapse-title">Gates</h3>
+          </span>
+          <span class="collapse-chevron" aria-hidden="true">›</span>
+        </summary>
+        <div class="collapse-body">
+        <ul id="gatesList" class="card-list action-rows" aria-label="Gates"></ul>
+        <div id="gatesState" class="empty-state" data-state="loading" role="status">
+          <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg>
+          <p class="empty-state-message">Reading gates…</p>
+        </div>
+        <div id="gatesEmpty" class="empty-state" hidden>
+          <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg>
+          <p class="empty-state-message">No gate running</p>
         </div>
         </div>
       </details>

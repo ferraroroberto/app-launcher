@@ -394,6 +394,8 @@ surfaces:
         via: Usage card
       - to: code.sessions
         via: Sessions card
+      - to: code.gates
+        via: Gates card
       - to: code.projects
         via: Projects card
       - to: code.detail-empty
@@ -461,7 +463,7 @@ surfaces:
       - Rhythm, with a weekday by hour grid for merged, started or filed, the busiest hour, quiet gaps, repos active at once and the share of the busiest repos, each over time
       - Output, with every figure of the History sheet
       - Issues, each with when it was opened, its lane started and how it closed, the time between, and filters for outcome and repo
-      - the state and age of each data source, and a Refresh button that reads GitHub and the lane files
+      - the state and age of each data source, plain text while up to date and a chip otherwise, and a Refresh button that reads GitHub and the lane files
     does:
       - an issue title and a PR number open on GitHub
       - the back arrow returns to Code, and any tab leaves the page
@@ -528,7 +530,9 @@ surfaces:
       - on a touch screen a row swipes right to Stop and left to Copy link
       - with a mouse, hovering highlights the whole row
     states:
-      - "empty: No sessions launched from here yet, with a Show projects button"
+      - "loading: Reading sessions…, until the first read answers; the header gives no session count before then"
+      - "error: Could not load the sessions, with a Retry button; a later failed read keeps the last list under a line saying live data is unavailable"
+      - "empty: No sessions launched from here yet, with a Show projects button, only after a read returned none"
       - the Telegram row shows only while a Telegram session runs and the hide setting is on
     links:
       - to: terminal.overlay
@@ -541,6 +545,27 @@ surfaces:
         via: Telegram row
       - to: code.projects
         via: Show projects
+
+  - id: code.gates
+    area: code
+    title: Gates card
+    root: data-surface
+    walk:
+      state: initial
+      from: code.tab
+    reach:
+      - the card under Sessions on the Code tab, open until folded
+    holds:
+      - one row per gate running or queued on this PC, titled with its repo and, in a lane worktree, its issue
+      - each row's line says running or waiting for a slot, the time since it started, local or the gate host, and how far along it is against the repo's usual duration, or no history
+      - the count of gates in the title
+    does:
+      - folds and opens from its title; its rows do nothing
+    states:
+      - "loading: Reading gates…, until the first read answers"
+      - "empty: No gate running, only after a read returned none"
+      - "unknown: a line saying the gate files could not be read, never No gate running"
+      - "error: Could not load the gates, with a Retry button; a later failed read keeps the last list under a line saying live data is unavailable"
 
   - id: code.session-menu
     area: code
@@ -634,7 +659,7 @@ surfaces:
     reach:
       - the Telegram summary row in the Sessions card
     holds:
-      - a read-only list of the running Telegram channel sessions
+      - a read-only list of the running Telegram channel sessions, each with its context use (orange above 30%, red above 50%)
     does:
       - Done closes; there is no Stop or delete here by design
     states:
@@ -937,10 +962,10 @@ surfaces:
       - the composer under either
       - a status strip with the terminal's state and activity
     does:
-      - Back closes the view
+      - Back closes the view and returns to the tab it was opened from, which its label names (Back to Life), with that tab scrolled where it was; after a link straight to a session it goes to Code
       - the switch changes mode and remembers it per session
       - the title and the model chip follow the session while the view is open, in either mode
-      - a tap on the context ring toasts how full the window is; a Claude or Antigravity session always shows the ring with its percentage beside it, or a dash and the reason while the number is unknown
+      - a tap on the context ring toasts how full the window is; a Claude or Antigravity session always shows the ring with its percentage beside it, or a dash and the reason while the number is unknown; the ring turns orange above 30% and red above 50%
       - the terminal takes more rows when its box grows; a full-screen agent pans up when it shrinks, as does the PC mirror window
       - opening or returning to the terminal re-fits it to this screen when another device on the same session had resized it
       - a phone takes the terminal's size back when a desktop browser on the same session changed it, so its screen never stays garbled
@@ -2724,12 +2749,16 @@ surfaces:
       - one row per live session, newest first, with its name (the skill's until it has one), running or waiting, the age of that state and a kebab
     does:
       - a row opens that session on the Code tab
+      - on a touch screen a swipe right stops the session and a swipe left pins or unpins its saved conversation
     states:
+      - "Pin is disabled with the reason Not saved yet until Life OS records the conversation, or Not checked when that can't be read"
       - "hidden with nothing running, and during a search"
       - "session host unreadable: Couldn’t check for running sessions"
     links:
       - to: lifeos.live-menu
         via: row kebab
+      - to: input.swipe-row
+        via: swipe a row
 
   - id: lifeos.live-menu
     area: lifeos
@@ -2741,7 +2770,7 @@ surfaces:
     reach:
       - the kebab of a row under Live now
     holds:
-      - Open on Code and Rename
+      - Open and Rename
     links:
       - to: terminal.rename-dialog
         via: Rename
@@ -3896,15 +3925,16 @@ surfaces:
 
   - id: input.swipe-row
     area: input
-    title: Skill row swipe
+    title: Row swipe
     root:
-      none: a gesture on a Life skill row, drawn inside the row.
+      none: a gesture on a list row, drawn inside the row.
     walk:
       none: "a swipe, and a walk only clicks"
     reach:
       - swipe a skill row on a touch screen
     holds:
-      - a swipe right resumes the newest conversation, a swipe left starts a new one
+      - on a skill row, a swipe right resumes the newest conversation, a swipe left starts a new one
+      - on a Live now row, a swipe right stops the session, a swipe left pins its conversation
     does:
       - past the full-swipe line a release commits the action; short of it the row rests open on its pane
     states:

@@ -186,3 +186,14 @@ def test_a_visible_apps_tab_read_starts_the_same_single_flight_refresh(webapp_cl
     assert len(spawn.pending) == 1, "the Apps tab and the Board share one refresh"
     spawn.finish()
     assert len(refreshed) == 1
+
+
+def test_the_view_query_counts_as_a_view_for_a_reader_without_a_tab(webapp_client, monkeypatch):
+    client, app, _overrides = webapp_client
+    clock, spawn = _Clock(), _HeldSpawn()
+    app.state.board_view_refresh = view_refresh.ViewRefresh(clock=clock, spawn=spawn)
+    monkeypatch.setattr(view_refresh, "refresh_all", lambda cfg: None)
+
+    for _ in range(3):  # concurrent voice reads share one refresh
+        assert client.get("/api/board", params={"view": "1"}).status_code == 200
+    assert len(spawn.pending) == 1

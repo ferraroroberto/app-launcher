@@ -102,15 +102,15 @@ def test_a_try_not_yet_quoted_from_the_issue_is_unknown():
     assert waiting_items.owner_check(quoted)["try"] == "From the issue's test plan: Tap it; Look"
 
 
-def test_lists_that_could_not_be_read_are_not_nothing_waiting(launcher, monkeypatch):
+def test_lists_that_could_not_be_read_are_not_nothing_waiting(launcher, monkeypatch, clock):
     launcher.chief_plan = {"state": "unreadable"}
     section = {"available": False, "items": []}
     real = launcher.get
     monkeypatch.setattr(launcher, "get", lambda path, params=None: (
         {**real(path, params), "owner_checks": section} if path == sessions.BOARD else real(path, params)))
     answer = sessions.list_pending_prompts(launcher.get)
-    assert answer["chief_questions"] == answer["owner_checks"] == "unknown"
-    assert "plan cannot be read" in answer["message"] and "not been read yet" in answer["message"]
+    assert answer["chief_questions"] == "unknown" and answer["owner_checks"] == "loading"
+    assert "plan cannot be read" in answer["message"] and "Ask again" in answer["message"]
 
     launcher.chief_plan = {"state": "empty"}
     section = {"available": True, "items": [], "error": "x", "unknown": [{"repo": "other", "reason": "403"}]}

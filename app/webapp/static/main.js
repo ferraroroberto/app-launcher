@@ -29,6 +29,7 @@ import { fetchChannels, fetchSkills, openConvoByLink, wireLifeOs } from './skill
 import { ifViewLoaded, loadView, openView, wireLazyViews } from './shared/lazy-views.js';
 import { wireHtmlViewer, wireImageLightbox } from './widgets/lightbox.js';
 import { wireFolderView } from './chat/folder-view.js';
+import { fetchGates } from './sessions/gates-card.js';
 import { openScreenWindow, wireScreenView } from './screen/screen-view.js';
 import { wireTokens } from './settings/tokens.js';
 import { wireTunnels } from './settings/tunnels.js';
@@ -48,6 +49,7 @@ import { wireTelegramBots } from './settings/telegram-bots.js';
 import { wireScreenTime } from './screen/screen-time.js';
 import { wireActivityUsage } from './settings/activity-usage.js';
 import { openTerminal, wireTerminal } from './terminal/terminal.js';
+import { forgetSessionOrigin } from './sessions/session-overlay.js';
 import { redrawModelPicker } from './terminal/model-chip.js';
 import { wireChatPane } from './chat/session-transcript.js';
 import { wireQuoteCopy } from './composer/quote-copy.js';
@@ -384,6 +386,7 @@ async function boot() {
       return s.session_id === deepLinkSid;
     });
     openTerminal(found || { session_id: deepLinkSid, name: deepLinkSid });
+    forgetSessionOrigin();
   }
   // safe() never rejects, so neither does this: boot() resolves once every
   // boot fetch has settled.
@@ -468,6 +471,10 @@ function armPolls(first) {
         return fetchSessions();
       }
     }, SESSIONS_POLL_MS);
+    // The Gates card sits under Sessions and reads at its pace.
+    const onCode = function () { return state.tab === 'claude'; };
+    if (onCode()) fetchGates();
+    startPoll(fetchGates, SESSIONS_POLL_MS, { inView: onCode });
   });
   first.usage.then(function () {
     // Context filter rides the same cadence as the usage meter: no

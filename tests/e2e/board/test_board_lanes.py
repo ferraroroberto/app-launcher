@@ -14,6 +14,7 @@ from scripts import synthetic_gh
 from tests.e2e._contrast import contrast_ratio
 from tests.e2e._geometry import assert_min_target
 from tests.e2e.board._gaps import assert_every_board_gap_is_the_code_tabs
+from tests.e2e.board._journal_support import _entry, _journal, serve_journal
 from tests.e2e.board._support import (
     _FAKE_BOARD,
     _board_payload,
@@ -41,6 +42,8 @@ def test_lane_toolbar_and_start_with_geometry(
     `.model-combo` (#496/#851), in the Backlog lane.
 
     (3) #2927: every card-to-card gap on the Board is the Code tab's.
+
+    (4) #3535: no wrapped meta line starts with a separator.
     """
     _mock_board(authed_page)
     _open_board(authed_page, base_url)
@@ -95,8 +98,11 @@ def test_lane_toolbar_and_start_with_geometry(
     assert picker.evaluate("el => el.tagName") == "BUTTON"
     expect(authed_page.locator("#paneBoard select")).to_have_count(0)
 
-    # (3) One gap between adjacent cards. Last: it reloads on a full board.
+    # (3) One gap between adjacent cards. It reloads on a full board.
     assert_every_board_gap_is_the_code_tabs(authed_page, base_url, browser_name, tmp_path)
+
+    # (4) Last: it reloads on a board whose rows wrap.
+    _assert_no_row_starts_with_a_separator(authed_page, base_url, browser_name)
 
 
 def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
@@ -442,3 +448,63 @@ def test_folded_lanes_show_their_exception_in_tone(
     fold("boardColDone")
     expect(authed_page.locator("#boardColDone > summary .board-lane-exception")).to_have_count(0)
     expect(authed_page.locator("#boardColDone > summary .board-count")).to_be_visible()
+
+
+# Per visible tail of a wrapping meta: does it start a row, and is its
+# separator drawn inside the line (the meta clips whatever hangs left of it)?
+_SEPARATORS_JS = """(pane) => [...pane.querySelectorAll(
+    '.board-item-session .action-row-meta, .board-journal-row .action-row-meta')].flatMap((meta) => {
+  const left = meta.getBoundingClientRect().left;
+  return [...meta.querySelectorAll('.action-row-meta-tail')].map((tail) => {
+    const box = tail.getBoundingClientRect();
+    const dot = getComputedStyle(tail, '::before');
+    const right = dot.position === 'absolute'
+      ? box.left + parseFloat(dot.left) + parseFloat(dot.width) : null;
+    return {
+      text: tail.textContent,
+      journal: !!meta.closest('.board-journal-row'),
+      startsRow: box.left - left < 1,
+      drawn: dot.content !== 'none' && (right === null || right > left + 0.5),
+    };
+  });
+})"""
+
+
+def _assert_no_row_starts_with_a_separator(
+    authed_page: Page, base_url: str, browser_name: str
+) -> None:
+    """#3535, #3547 — a session or journal row's meta wraps its tail words onto
+    a second line, which must not open with the separator dot: at phone width,
+    and in the desktop lane (Chromium only, the iPhone has none)."""
+    payload = _board_payload()
+    work = payload["columns"]["claude_turn"][0]
+    # A lengthening repo name walks the wrap point across every tail.
+    payload["columns"]["claude_turn"] = [
+        {**work, "session_id": f"s-{n}", "project": "repository-name-"[:n % 17] + "x" * (n // 17),
+         "kind": "remote", "model": "claude-sonnet-long-model-name"}
+        for n in range(4, 34)
+    ]
+    _mock_board(authed_page, payload)
+    serve_journal(authed_page)[0]["body"] = _journal(*(
+        _entry(n, "note", "demo-repository-"[:n % 16] + f"repo#{n}", "made-up entry",
+               new=True, actor="autopilot")
+        for n in range(1, 25)
+    ))
+    # The journal wraps only on the phone: a desktop lane is narrower than it.
+    widths = [(390, {True, False})]
+    if browser_name == "chromium":
+        widths.append((1440, {False}))
+    for width, kinds in widths:
+        authed_page.set_viewport_size({"width": width, "height": 844})
+        _open_board(authed_page, base_url)
+        _unfold(authed_page, "boardJournal")
+        expect(authed_page.locator(".board-journal-row")).to_have_count(24)
+
+        metas = authed_page.locator("#paneBoard .board-item-session .action-row-meta")
+        expect(metas).to_have_count(31)
+        tails = stable_eval(authed_page.locator("#paneBoard"), _SEPARATORS_JS)
+        wrapped = [t for t in tails if t["startsRow"]]
+        assert {t["journal"] for t in wrapped} >= kinds, f"a row kind did not wrap at {width}px"
+        assert [t["text"] for t in wrapped if t["drawn"]] == [], width
+        # Within a line the separator is still there.
+        assert all(t["drawn"] for t in tails if not t["startsRow"]), width

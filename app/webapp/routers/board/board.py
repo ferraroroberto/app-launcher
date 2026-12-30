@@ -200,7 +200,7 @@ def _refresh_codex_for_lines(
 
 
 @router.get("/api/board")
-async def get_board(request: Request, fresh: bool = False) -> Dict[str, Any]:
+async def get_board(request: Request, fresh: bool = False, view: bool = False) -> Dict[str, Any]:
     """The five columns + source health, cheap enough for the 5s poll.
 
     ``fresh=1`` waits up to :data:`FRESH_DEADLINE_S` for a build; the phone's poll keeps 1.5 s.
@@ -209,7 +209,8 @@ async def get_board(request: Request, fresh: bool = False) -> Dict[str, Any]:
     good board, ``age_seconds`` old (``generated_at`` says when it was built).
     """
     cfg: WebappConfig = request.app.state.webapp_config
-    if request.headers.get(view_refresh.VIEW_HEADER) == "1":
+    # ``view=1``: a caller with no tab to send the header (the voice connector) counts as a view.
+    if view or request.headers.get(view_refresh.VIEW_HEADER) == "1":
         view_refresh.on_view(request.app.state, cfg)
     poll = hot_poll(request.app.state, "GET /api/board")
     payload = await poll.get(functools.partial(_build_board_payload, cfg), FRESH_DEADLINE_S if fresh else None)

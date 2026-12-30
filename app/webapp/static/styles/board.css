@@ -57,7 +57,7 @@
   background: var(--card-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow); /* shadow-layer-exempt: a dropdown list under its field */
 }
 .board-repo-list li {
   color: var(--fg);
@@ -552,6 +552,17 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
    Its PR is a trailing icon button. */
 /* A lane's chips drop to a second line before its repo and age are cut. */
 .board-item-session .action-row-meta.has-chips { flex-wrap: wrap; row-gap: 2px; }
+/* In a meta that wraps, a separator hangs in the gap before its word, so on a
+   word that starts a line it falls outside the meta, which clips it. */
+:is(.board-item-session, .board-journal-row) .action-row-meta.has-chips { column-gap: 12px; }
+:is(.board-item-session, .board-journal-row) .action-row-meta-tail { position: relative; }
+:is(.board-item-session, .board-journal-row) .action-row-meta-tail::before {
+  position: absolute;
+  right: 100%;
+  width: 12px;
+  margin: 0;
+  text-align: center;
+}
 .board-card-summary,
 .board-card-needs {
   color: var(--muted);
@@ -785,6 +796,8 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
   min-height: var(--row-sm);
   padding: 0 10px;
 }
+/* Already 44px tall, so the surface tier's extra tap area would reach into the row above. */
+.board-drawer-actions > .board-open-terminal::before { inset: 0; }
 .board-drawer-actions .icon { flex: none; }
 .board-drawer-label {
   min-width: 0;

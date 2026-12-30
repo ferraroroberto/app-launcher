@@ -2,6 +2,12 @@
 
 One anchor button per list row (the 44px kebab of an `action-row`, or any button) opens a vertical list of icon + label actions. **The list is data the app passes in** — the component hard-codes no item — so an app can let its user choose what the kebab holds. The open menu escapes every scrolling ancestor (a sideways column carousel, a card with overflow), follows the menu-button keyboard pattern, and keeps a destructive action last, after a divider, in `danger-text` (the `action-row` contract, the fleet design system). Normalized from a shipped `row-menu.js`; a second app's row redesign builds its first kebab on it (`project-scaffolding#317`).
 
+## Spec scope: desktop menus and the multi-column sheet
+
+The fleet design system's `row-menu` contract (`design.md`, `design.dark.md`) covers every floating menu, a desktop (PySide6 / Qt) app's included; this folder is its web implementation. A desktop app maps the tokens into its own Qt stylesheet, following the spec's "row menu on the desktop (Qt)" rule.
+
+The spec also defines a multi-column variant (a grouped sheet such as a keyboard cheat-sheet) and a right-aligned shortcut hint. `row-menu.js` implements neither: it draws one column of icon + label rows. A web app that needs one adds it here first.
+
 ## Files
 
 | File | Role |
@@ -111,7 +117,7 @@ An unknown `side` or `align` throws when the controller is created. Whatever the
 | `--row-sm`, `--icon-inline`, `--font-body` | `44px`, `16px`, `1rem` | row height, glyph, text |
 | `--font-body-sm` | `0.875rem` | header line |
 
-The design spec has no `row-menu` token block yet; this recipe reuses the toast's `--shadow` and the card tokens (`project-scaffolding#317`). `--card-2` is not in the spec either: it is an adopter's elevation-2 surface, made the fleet menu surface by the owner's decision (2026-10-13, #362), with the same values as the spec's control fill (`canvas-subtle` light, `border-muted` dark).
+The spec's token block is `components.row-menu`. This recipe reads the toast's `--shadow` and the card tokens (`project-scaffolding#317`). `--card-2` is not a spec colour: it is an adopter's elevation-2 surface, made the fleet menu surface by the owner's decision (2026-10-13, #362), with the same values as the spec's control fill (`canvas-subtle` light, `border-muted` dark).
 
 ## The fleet standard (#362)
 

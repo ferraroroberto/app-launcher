@@ -67,6 +67,7 @@
    targets); a co-applied .hit-target class can't be used here — it sets
    position: relative, which would break this control's position: fixed. */
 /* No disc behind the glyph; its own shadow keeps it legible over a bright picture. */
+/* shadow-layer-exempt: the glyph's outline over a bright picture, not depth */
 .image-lightbox-close .icon { filter: drop-shadow(0 0 3px var(--lightbox-bg)); }
 .image-lightbox-close::before { content: ""; position: absolute; inset: -2px; }
 /* Tighter inter-tile gap on the Projects list — part of the vertical
@@ -352,5 +353,6 @@
 /* ---------- running sessions ---------- */
 /* The list is the body's first child, so the rows start under the summary
    (disclosure.bodyPadding). */
-.sessions-card > .collapse-body { padding-top: 0; }
+.sessions-card > .collapse-body,
+.gates-card > .collapse-body { padding-top: 0; }
 

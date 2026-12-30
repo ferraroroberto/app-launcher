@@ -44,7 +44,7 @@ html body::before, html body::after { content: none; }
 #snap-term:focus-visible ~ .snap-switch label[for="snap-term"] { outline: 2px solid var(--accent); }
 #snap-chat:checked ~ .snap-main .snap-view-term, #snap-term:checked ~ .snap-main .snap-view-chat { display: none; }
 .snap-view-chat.transcript-body { display: block; overflow: visible; padding: 0; }
-.snap-view-term { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--term-bg, #0a0a0a); color: var(--term-fg, #f3f3f3); font-family: var(--font-mono); font-size: var(--font-body-sm); line-height: 1.5; }
+.snap-view-term { padding: 12px; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--term-bg); color: var(--term-fg); font-family: var(--font-mono); font-size: var(--font-body-sm); line-height: 1.5; }
 .snap-block { display: flex; gap: 8px; margin: 0 0 14px; }
 .snap-block-mark { flex: none; width: 1.2em; }
 .snap-block-text { min-width: 0; margin: 0; font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }

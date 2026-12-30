@@ -34,7 +34,7 @@ Another fleet app links to a Claude conversation as `https://<launcher>/#resume/
 
 ## The shared bar and menu
 
-The bar carries *‹* back, the title, an icon-only **Terminal ⇄ Chat** toggle, and the **⋮** menu:
+The bar carries *‹* back (labelled *Back to Life*, *Back to Board* and so on: it returns to the tab the view was opened from, scrolled where it was, and to Code after a link straight to a session), the title, an icon-only **Terminal ⇄ Chat** toggle, and the **⋮** menu:
 
 - **Rename · Copy link · Stop and kill** — always.
 - **Stop** — right above Stop and kill, for a full-control session. It presses the agent's interrupt key in its terminal (Esc, or Ctrl+C for Grok Build, which ignores Esc), which ends its current action and leaves the session open, and works in Chat too with no terminal connected. Nothing can see the agent take the key, so the toast names the key that was sent, not that the agent stopped. A detached session and a hidden Telegram session have none, and in Chat a Claude session whose turn has finished hides it.

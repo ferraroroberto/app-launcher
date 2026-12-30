@@ -21,7 +21,7 @@
 
 import { els, state } from '../state.js';
 import { jsonApi, sessionRoute, toast } from '../api.js';
-import { usageTier } from '../shared/format.js';
+import { contextTier } from '../shared/format.js';
 import { bindLongPressHint } from '../widgets/long-press-hint.js';
 import { startPoll } from '../_vendored/data/poll/poll.js';
 
@@ -75,8 +75,7 @@ function render(percent, stale, reason) {
   const dash = (RING_LENGTH * filled / 100).toFixed(2);
   btn.querySelector('.context-ring-fill')
     .setAttribute('stroke-dasharray', dash + ' ' + RING_LENGTH.toFixed(2));
-  // Same 60/80 tiers as every other usage figure in the app.
-  const tier = known ? usageTier(percent) : 'unknown';
+  const tier = known ? contextTier(percent) : 'unknown';
   btn.dataset.tier = ['warn', 'danger', 'unknown'].includes(tier) ? tier : 'normal';
   if (known) btn.dataset.percent = String(percent);
   else delete btn.dataset.percent;

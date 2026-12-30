@@ -7,6 +7,7 @@ import json
 import pytest
 
 from src.board.cards import card_status
+from src.life_os import session_capture
 from src.life_os.live_state import LiveState, state_of
 from src.webapp_config import load_webapp_config
 from tests._pc_trust import treat_testclient_as_pc
@@ -123,3 +124,29 @@ def test_resume_opens_a_running_conversation_and_else_honours_the_pick(life, mon
     assert reply.status_code == 200, reply.text
     assert reply.json()["conversation_action"] == "resume"
     assert len(spawned) == 1 and "haiku" in str(spawned[0])
+
+
+def test_a_live_row_names_the_saved_conversation_the_list_pins(life):
+    """Live now's Pin: the capture the session is on, by the id the list keys
+    its pin on; ``null`` until one is saved, and unreadable is said apart."""
+    client, app, _, sessions, _, state = life
+
+    def _row() -> dict:
+        return client.get("/api/skill-repo/live").json()["sessions"][0]
+
+    sessions.append({
+        "session_id": "s-live", "alive": True, "agent": "claude", "kind": "pty",
+        "name": "journal-daily", "project_dir": app.state.webapp_config.life_os_dir,
+        "flags": "--resume 00000000-0000-4000-8000-000000000000"})
+    state.write_text("{}", encoding="utf-8")
+    assert (_row()["pin"], _row()["pin_unknown"]) == (None, False)
+
+    sessions[0]["flags"] = f"--resume {RESUMABLE_SID}"
+    pin = {"skill": "journal-daily", "file": FERRY, "pinned": False}
+    assert _row()["pin"] == pin
+    app.state.webapp_config.life_os_conversation_pins = [f"journal-daily/{FERRY}"]
+    assert _row()["pin"] == {**pin, "pinned": True}
+
+    app.state.webapp_config.fleet_config_dir += "-gone"
+    session_capture._found.clear()
+    assert (_row()["pin"], _row()["pin_unknown"]) == (None, True)

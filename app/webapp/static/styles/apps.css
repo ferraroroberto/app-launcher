@@ -415,7 +415,7 @@
    the PC's desktop, not over the app. */
 .screen-cursor {
   --screen-cursor-fill: var(--accent-fg);
-  --screen-cursor-edge: rgb(0 0 0 / 0.85);
+  --screen-cursor-edge: rgb(0 0 0 / 0.85); /* palette-role-exempt: drawn over the PC's desktop, not over the app */
   position: absolute;
   left: 0;
   top: 0;
@@ -454,7 +454,7 @@
   border-radius: 50%;
   background-color: var(--card);
   background-repeat: no-repeat;
-  box-shadow: 0 0 0 3px var(--card), 0 0 0 4px var(--line), var(--shadow);
+  box-shadow: 0 0 0 3px var(--card), 0 0 0 4px var(--line), var(--shadow); /* shadow-layer-exempt: the loupe floats over the PC's desktop picture */
   pointer-events: none;
 }
 .screen-loupe[hidden] { display: none; }
@@ -506,7 +506,7 @@
   backdrop-filter: blur(20px) saturate(1.25);
   border: 1px solid var(--tabbar-border);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow); /* shadow-layer-exempt: a toast that floats over the PC's desktop picture */
   color: var(--ink);
   font-size: var(--font-label);
   font-weight: 700;
@@ -517,7 +517,7 @@
 }
 .screen-notice[hidden] { display: none; }
 .screen-notice.error {
-  background: color-mix(in srgb, var(--deficit) 75%, transparent);
+  background: color-mix(in srgb, var(--deficit) 75%, transparent); /* tint-mix-exempt: a solid error fill that keeps white text readable over any desktop */
   border-color: var(--deficit);
   color: var(--accent-fg);
 }
@@ -694,7 +694,7 @@
     left: 0;
     right: 0;
     z-index: 2;
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow); /* shadow-layer-exempt: the opened bar floats over the PC's desktop picture */
   }
   /* The handle keeps its place, and its width, while the bar is up (View and
      Control are the same width), so the bar's title makes room for it. */
@@ -723,7 +723,7 @@
     color: var(--fg);
     border: 1px solid var(--line);
     border-radius: var(--radius-pill);
-    box-shadow: var(--shadow);
+    box-shadow: var(--shadow); /* shadow-layer-exempt: the handle floats over the PC's desktop picture */
     font: inherit;
     font-size: var(--font-label);
     font-weight: 600;
