@@ -70,7 +70,7 @@ def test_the_group_says_what_it_knows_then_renames_and_opens(
     authed_page: Page, base_url: str
 ) -> None:
     """An unreadable host is said, nothing live hides the group, and a row's
-    kebab renames its session while a tap opens it on Code."""
+    kebab renames its session while a tap opens its view."""
     live: dict = {"available": False, "sessions": []}
     sent: list = []
     _mock_skills(authed_page)
@@ -112,5 +112,4 @@ def test_the_group_says_what_it_knows_then_renames_and_opens(
     assert sent == [{"title": "LinkedIn announcement"}]
 
     authed_page.locator("#lifeOsLiveList .action-row-main").click()
-    expect(authed_page.locator("#tabClaude")).to_have_attribute("aria-selected", "true")
     expect(authed_page.locator("#chatPane")).to_be_visible()

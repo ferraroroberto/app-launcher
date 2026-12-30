@@ -48,6 +48,7 @@ import { wireTelegramBots } from './settings/telegram-bots.js';
 import { wireScreenTime } from './screen/screen-time.js';
 import { wireActivityUsage } from './settings/activity-usage.js';
 import { openTerminal, wireTerminal } from './terminal/terminal.js';
+import { forgetSessionOrigin } from './sessions/session-overlay.js';
 import { redrawModelPicker } from './terminal/model-chip.js';
 import { wireChatPane } from './chat/session-transcript.js';
 import { wireQuoteCopy } from './composer/quote-copy.js';
@@ -384,6 +385,7 @@ async function boot() {
       return s.session_id === deepLinkSid;
     });
     openTerminal(found || { session_id: deepLinkSid, name: deepLinkSid });
+    forgetSessionOrigin();
   }
   // safe() never rejects, so neither does this: boot() resolves once every
   // boot fetch has settled.
