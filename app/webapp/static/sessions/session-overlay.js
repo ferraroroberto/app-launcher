@@ -361,6 +361,9 @@ export function closeSessionOverlay() {
   if (els.terminalOverlay) delete els.terminalOverlay.dataset.mode;
   hideTerminal();
   markSelectedSession(null);
+  // A poll that pauses under this view starts again on this: a phone's Back
+  // fires no tab event.
+  document.dispatchEvent(new CustomEvent('launcher:session-view-closed'));
 }
 
 export function wireSessionModeToggle() {
