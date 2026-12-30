@@ -102,12 +102,11 @@ function runButton(jobId, r, onSelect) {
     (r.dry_run ? ' · ' + icon('flask-conical') + ' dry' : '') +
     endedChip(r) +
     (paramsChip ? ' · ' + escapeHtml(paramsChip) : '');
-  // A failed run says nothing about *who* ended it. The note carries
-  // the watchdog's own one-liner ("watchdog: no output for 68min"); absent
-  // one, the exit code's own meaning is the next best explanation,
-  // and for 122/124 it is the whole answer.
-  if (r.note) meta.title = r.note;
-  else if (r.outcome_reason) meta.title = r.outcome_reason;
+  // The line is clipped to one row, so the tooltip carries it whole, then why
+  // a failed run ended: the watchdog's one-liner ("watchdog: no output for
+  // 68min"), else the exit code's own meaning.
+  meta.title = [meta.textContent.replace(/\s+/g, ' ').trim(), r.note || r.outcome_reason]
+    .filter(Boolean).join('\n');
   btn.appendChild(meta);
   btn.addEventListener('click', function () { onSelect(r.run_id); });
   return btn;

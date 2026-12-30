@@ -155,5 +155,5 @@ def test_search_jump_artifact_link_and_one_line_run_row(
     meta = sheet.locator(".jobs-run-meta")
     expect(meta).to_have_css("white-space", "nowrap")
     expect(meta).to_have_css("text-overflow", "ellipsis")
-    assert meta.evaluate("el => el.scrollWidth >= el.clientWidth")
+    expect(meta).to_have_attribute("title", re.compile("overflows-the-row"))
     expect(sheet.locator(".jobs-runs-list button")).to_have_count(1)
