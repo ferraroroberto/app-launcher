@@ -111,9 +111,9 @@ The design-review rule `INV-03` (button) lists every `<button>` that no vendored
 
 | Bespoke shape | Moves to |
 | --- | --- |
-| A labelled utility or toolbar action (`Choose file`, `Re-check`, `Pause`, `Start <service>`, `All on`, `All off`, `Show hidden`, `Redo transcription`, a drawer's `Open the chat view`, a message's `Summarize`, `Send to <app>` or `Play summary aloud`) | `.button-surface` |
-| A drawer or sheet's one main verb beside those | `.button-tint` |
-| A link-style control that switches to another view or mode (a footer's `All activity`, a section head's `Select`) | `.button-ghost` |
+| A labelled utility or toolbar action (`Choose file`, `Re-check`, `Pause`, `Start <service>`, `All on`, `All off`, `Show hidden`, `Redo transcription`, `Check again`, a sheet's actions, a drawer's `Open the chat view`, a message's `Summarize`, `Send to <app>` or `Play summary aloud`) | `.button-surface` |
+| A drawer, sheet or banner's one main verb (a ringing alarm's `Dismiss`) beside those | `.button-tint` |
+| A link-style control that switches to another view or mode, or reveals more of this one (a footer's `All activity`, a section head's `Select`, `Load older`, `Show 3 more`) | `.button-ghost` |
 | A danger row in a sheet (`Reboot`, `Shut down`, `Force stop`) | `.button-tint.danger` |
 | `Clear` of an unsaved form value (a chosen attachment, a draft) | `.button-ghost`: nothing is deleted, so it backs out like a cancel; `.button-tint.danger` only when stored data goes |
 
@@ -128,15 +128,17 @@ The design-review rule `INV-03` (button) lists every `<button>` that no vendored
 
 A row that carries a trailing chevron keeps it as it is: the chevron is not part of this mapping.
 
-**Bucket 3: no component covers it.** A shape that recurs in two or more apps gets a scaffold component (the toggle chip did, and is now `chip` in bucket 2); a shape that lives in one app stays app-owned.
+**Bucket 3: no component covers it.** A shape that recurs in two or more apps gets a scaffold component (the toggle chip did, and is now `chip` in bucket 2); a shape that lives in one app stays app-owned. An app and its `-lite` edition count as one app.
 
 | Shape | Decision |
 | --- | --- |
 | A stat tile that is a button (a summary tile that navigates, a metric tile that selects a trend) | Two apps but two jobs (navigate vs select): app-owned. A third app with the same job reopens this. |
-| A data row that carries more than a title and one context line: a share bar, a snippet, a selected state, a signal reading or several cells (a folder tree node, a search result `role="option"`, a history take, a run record, a network device's name, a picker or answer option, a property's key and value) | Several apps, each with its own row content and job: app-owned |
+| A data row that carries more than a title and one context line: a share bar, a snippet, a selected state, a signal reading or several cells (a folder tree node, a search result `role="option"`, a history take, a run record, a message with its sender and time, a definition with its badges, an edited file with its counts, a network device's name, a picker or answer option, a property's key and value) | Several apps, each with its own row content and job: app-owned |
+| An inline reference link: a name, id or title that is itself the tap target, inside a list, a table cell or running text, and opens what it names (a script or definition id, a model name, a file chip, a task title) | Several apps, one job: gets a scaffold component. Until that ships it keeps its local class and `INV-03` keeps reporting it |
 | A push-to-record control (a hero record toggle, a row's push-to-talk) | Two apps but two jobs: app-owned. A third app with either job reopens this. |
 | A readout that opens a sheet (a CPU reading, a usage meter), a combobox trigger with per-option notes and its options, a floating "jump to latest" pill, a date quick-pick tile, an on-screen key pad | One app each: app-owned |
 | A removable filter pill (a chip with its ×), a status chip that is a row's trailing link, a breadcrumb trail that opens a move picker | One app each: app-owned |
+| A slide thumbnail or tile, a card that is picked up and dropped, a wizard's step rail, a map pin, rendered text that taps into its editor | One app each: app-owned |
 
 A row or card heading that is app-owned only because of its chevron (a drill row) stays as it is too.
 
@@ -174,7 +176,7 @@ Define these CSS custom properties in your app's `:root` / `[data-theme="dark"]`
 | `--deficit` | `#cf222e` (dark `#f85149`) | danger border (outlined destructive button) |
 | `--danger-text` | `#a40e26` (dark `#ff7b72`) | danger label (7.87:1 light / 6.86:1 dark on the card) |
 | `--radius-md` | `12px` | corners (`rounded.md`), all tiers |
-| `--control-h` | `36px` | ghost and surface tier height; their `::before` grows the tap target to 44px vertically (36 + 2x4), so a stack needs a gap of at least 8px |
+| `--control-h` | `36px` | ghost and surface tier height; their `::before` grows the tap target to 44px vertically (4px past the border box on each side), so a stack needs a gap of at least 8px |
 | `--font-body` | `1rem` | tint text |
 | `--font-label` | `0.875rem` | surface text |
 | `--font-caption` | `0.75rem` | ghost text |

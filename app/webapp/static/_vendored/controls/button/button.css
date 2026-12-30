@@ -131,10 +131,11 @@
 [data-theme="dark"] .button-surface { color: var(--ink); }
 
 /* Both sit at the 36px control height; this grows the tap target to 44px
- * vertically (36 + 2x4) without inflating the visual button. Vertical only, so
+ * vertically without inflating the visual button. The inset counts from the
+ * padding box, inside the 1px border (34 + 2x5). Vertical only, so
  * side-by-side buttons never overlap. */
 .button-ghost::before,
-.button-surface::before { content: ""; position: absolute; inset: -4px 0; }
+.button-surface::before { content: ""; position: absolute; inset: -5px 0; }
 
 /* One disabled recipe for every tier, both themes:
    opacity on a solid fill blends sub-AA either way; the flat card-off/line/

@@ -14,7 +14,7 @@
   /* colors — neutrals */
   --bg: #ffffff;             /* canvas (page background) */
   --card: #ffffff;           /* elevated card surface */
-  --card-2: #f6f8fa;         /* elevation-2: hover/active + raised chrome */
+  --card-2: var(--card-off);         /* elevation-2: hover/active + raised chrome */
   --card-off: #f6f8fa;       /* canvas-subtle: inset chips / code blocks */
   --fg: #1f2328;             /* primary text */
   --ink: #1f2328;            /* vendored card.css token name (== --fg) */
@@ -70,8 +70,8 @@
 . terminal.js reads these. The opt-in override after the dark
      block flips them light when the user asks the terminal
      to follow the app theme. */
-  --term-bg: #0a0a0a;
-  --term-fg: #f3f3f3;
+  --term-bg: #0a0a0a; /* palette-role-exempt: the terminal's ground and text, which ANSI output is written against */
+  --term-fg: #f3f3f3; /* palette-role-exempt: the terminal's ground and text, which ANSI output is written against */
   /* Space between the safe area and the first card in the installed phone
      app. It is the height of the vendored nav's .nav-top-edge strip, which
      sets the main tabs' content start (`.tabs ~ .app` in nav-tabs.css); the
@@ -80,18 +80,18 @@
   --standalone-head-offset: 12px;
   /* Exception: a sent HTML document's canvas, white in both themes, as a browser shows
      a page that sets no background of its own. */
-  --doc-canvas: #ffffff;
+  --doc-canvas: #ffffff; /* palette-role-exempt: a sent document's own page, white in both themes */
   /* Exception: these lie over any page, in both themes, so they cannot follow
      one: the image viewer and the dimmed layer behind a dialog. */
-  --lightbox-bg: rgba(0, 0, 0, 0.92);
-  --lightbox-fg: #ffffff;
-  --dialog-scrim: rgba(0, 0, 0, 0.55);
+  --lightbox-bg: rgba(0, 0, 0, 0.92); /* palette-role-exempt: lies over any page, in both themes */
+  --lightbox-fg: #ffffff; /* palette-role-exempt: lies over any page, in both themes */
+  --dialog-scrim: rgba(0, 0, 0, 0.55); /* palette-role-exempt: lies over any page, in both themes */
   /* elevation — cards lean on surface + hairline. Only a layer that floats
      over other content casts a shadow, through one of three tokens: menus,
      popovers and toasts (--shadow), the bottom bar (--tabbar-shadow) and a
      segmented control's raised choice (--segment-shadow). */
   --shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
-  --segment-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); /* the vendored segmented control's value */
+  --segment-shadow: 0 1px 3px rgba(31, 35, 40, 0.18); /* the vendored segmented control's value */
   --tabbar-bg: rgba(255, 255, 255, 0.62);
   --tabbar-border: rgba(0, 0, 0, 0.08);
   --tabbar-pill: rgba(0, 0, 0, 0.07);
@@ -192,7 +192,7 @@
 [data-theme="dark"] {
   --bg: #0d1117;             /* canvas (GitHub dark canvas) */
   --card: #161b22;           /* elevated card surface */
-  --card-2: #21262d;         /* elevation-2: hover/active + raised chrome */
+  --card-2: var(--line-muted);         /* elevation-2: hover/active + raised chrome */
   --card-off: #010409;       /* canvas-subtle: true-black inset */
   --fg: #e6edf3;
   --ink: #e6edf3;
@@ -221,7 +221,8 @@
   --tabbar-bg: rgba(42, 45, 52, 0.55);
   --tabbar-border: rgba(255, 255, 255, 0.14);
   --tabbar-pill: rgba(255, 255, 255, 0.14);
-  --tabbar-shadow: 0 10px 30px -6px rgba(0, 0, 0, 0.6);
+  --tabbar-shadow: 0 10px 30px -6px rgba(1, 4, 9, 0.6);
+  --segment-shadow: 0 1px 3px rgba(1, 4, 9, 0.6);
   --toggle-knob: var(--ink);
   color-scheme: dark;
 }
@@ -231,8 +232,8 @@
    ANSI palette rides terminal.js (xterm colors live in the renderer, not
    CSS). Values are the spec's colors.canvas / colors.fg. */
 :root:not([data-theme="dark"]) {
-  --term-bg: #ffffff;
-  --term-fg: #1f2328;
+  --term-bg: var(--bg);
+  --term-fg: var(--fg);
 }
 
 /* P3 wide-gamut twins — on a wide-gamut display the saturated tokens render

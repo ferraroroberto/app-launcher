@@ -13,11 +13,11 @@ The conventions ratchet's `password-input-vendored` rule ([docs/ratchets/code/co
 | `security-settings.js` | `bindSecuritySettings(row, opts)`: reads the route into the row's value, builds the sheet once (a direct `<body>` child), checks the length and that the two entries match before any request, posts `{password}`, maps each refusal to its fixed message, shows the busy state and the outcome. Also exports the pure `refusalText(answer)` and `savedText(restartNeeded, tokenCreated)`. |
 | `security-settings.css` | What the sheet adds to the settings-group detail sheet: the hint line, one label column shared by both field rows, the minimum-length line, the error line and the stacked footer. Tokens only. |
 | `security-settings.html` | The group skeleton to paste into the Settings page: the label, the card and the Password row. |
-| `src/security_routes.py` | The server half (manifest key `security_routes`, which requires `password`): `GET`/`POST /api/security/password`. |
+| `src/security_routes.py` | The server half (manifest key `security_routes`, which requires `password` and `safe_body`): `GET`/`POST /api/security/password`. |
 
 ## How to vendor
 
-1. Copy this `security-settings/` folder **verbatim** into the app's static dir, and `src/security_routes.py` into its `src/` beside `src/password.py`. Declare both in the app's `[vendored]` table (manifest keys `security-settings` and `security_routes`).
+1. Copy this `security-settings/` folder **verbatim** into the app's static dir, and `src/security_routes.py` into its `src/` beside `src/password.py` and `src/safe_files/safe_body.py`. Declare both in the app's `[vendored]` table (manifest keys `security-settings` and `security_routes`).
 2. Mount the route behind the dependency the app's other write routes use. `restart_needed` is the app's answer to "does a new password need a restart here"; for an app on `src/remote_bind.py` it is whether the app started on loopback for want of a password:
    ```python
    from src import remote_bind

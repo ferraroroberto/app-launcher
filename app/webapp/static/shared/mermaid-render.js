@@ -32,7 +32,7 @@ let counter = 0;
 let observing = false;
 const sources = new WeakMap();
 
-// The tokens a diagram reads. Exception to the no-literal rule: each carries its
+// The tokens a diagram reads. js-color-literal-exempt: each carries its
 // light value as the fallback, because Mermaid throws on an unset colour.
 const TOKENS = {
   card: ['--card', '#ffffff'],
