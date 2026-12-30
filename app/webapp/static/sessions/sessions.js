@@ -292,7 +292,7 @@ function sessionRow(s) {
 function sessionMark(s, isChief, remote) {
   let state = stopping.has(s.session_id) ? 'stopping' : '';
   if (!state && !remote) state = sessionMarkState(s.board_status, isChief) || 'idle';
-  if (state === 'running' && s.load) return laneRing(s);
+  if (state === 'running' && s.load) return laneRing(s); // state-literal-exempt: status-mark.js's own vocabulary
   const mark = statusMark(state);
   if (mark) mark.addEventListener('click', function () { openSession(s); });
   return mark;

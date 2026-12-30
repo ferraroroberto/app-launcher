@@ -55,9 +55,9 @@ from app.webapp.terminal_input import KeystrokeTimer, audit_after_pending, audit
 from src import audit, board, instance_role
 from src.board.cards import answer_jobs, card_summary, lane_steer
 from src.board.owner import owner_checks
-from src.clients import hub_url
 from src.chief.lanes import lane_handover
 from src.chief.planning import answers as chief_answers
+from src.clients import hub_url
 from src.clients import session as session_client
 from src.launching import agy_models, launcher
 from src.middleware import ws_terminal_gate
