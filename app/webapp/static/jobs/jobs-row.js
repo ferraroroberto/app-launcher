@@ -340,11 +340,6 @@ export function renderJobDetails(job) {
 
   const stats = job.stats || {};
   const successRate = stats.success_rate_30d;
-  const kept = [];
-  if (Number.isFinite(job.run_count)) kept.push(job.run_count + ' kept');
-  if (Number.isFinite(job.pinned_count) && job.pinned_count > 0) {
-    kept.push(job.pinned_count + ' pinned');
-  }
 
   const rows = [
     detailRow('Type', job.target_kind || '?'),
@@ -355,7 +350,7 @@ export function renderJobDetails(job) {
     detailRow('Duration', describeDuration(job)),
     detailRow('Success', successRate != null && Number.isFinite(successRate)
       ? Math.round(successRate * 100) + '% over 30 days' : null),
-    detailRow('Runs', kept.length ? kept.join(' · ') : null),
+    detailRow('Runs', Number.isFinite(job.run_count) ? job.run_count + ' kept' : null),
     detailRow('Last run', describeLastRun(job)),
     detailRow('Alerts', job.alert_on_failure ? 'Telegram, on failure' : null),
   ];

@@ -115,7 +115,7 @@ def _truthy(value: Optional[str]) -> bool:
 
 def _decorate_job(
     job: Job,
-    run_counts: Optional[tuple[int, int]] = None,
+    run_count: Optional[int] = None,
     runtime: Optional[jobs_snapshot.JobRuntime] = None,
 ) -> Dict[str, Any]:
     """API shape for one job — base fields plus runtime decoration.
@@ -209,9 +209,7 @@ def _decorate_job(
     payload["queue_depth"] = (
         len(jobs_mod.peek_mutex_queue(job.mutex_group)) if job.mutex_group else 0
     )
-    payload["run_count"], payload["pinned_count"] = (
-        run_counts if run_counts is not None else jobs_index.run_counts(job.id)
-    )
+    payload["run_count"] = run_count if run_count is not None else jobs_index.run_count(job.id)
     return payload
 
 
@@ -264,7 +262,7 @@ async def get_jobs(request: Request) -> Dict[str, Any]:
     snap = await run_on(JOBS_FILES, jobs_snapshot.current, cfg.jobs)
     decorated = await run_on(JOBS_FILES,
         lambda: [
-            _decorate_job(j, counts.get(j.id, (0, 0)), runtime=snap.jobs.get(j.id))
+            _decorate_job(j, counts.get(j.id, 0), runtime=snap.jobs.get(j.id))
             for j in cfg.jobs
         ]
     )

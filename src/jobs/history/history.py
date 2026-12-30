@@ -321,7 +321,11 @@ def is_running(job_id: str) -> bool:
 
 
 def prune_runs(job_id: str, keep: int = MAX_RUNS_PER_JOB) -> int:
-    """Delete old unpinned runs beyond ``keep``. Pinned runs survive forever."""
+    """Delete old runs beyond ``keep``.
+
+    A record carrying ``pinned`` is outside the quota and is never deleted.
+    Nothing sets the flag; records that already hold it keep their run.
+    """
     base = runs_dir(job_id)
     if not base.is_dir():
         return 0

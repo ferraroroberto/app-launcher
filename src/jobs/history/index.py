@@ -12,7 +12,7 @@ import re
 import sqlite3
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from src import runtime_files
 from src.jobs.history import history as jobs_history
@@ -23,7 +23,7 @@ from src.runtime_data import runtime_data_dir
 
 logger = logging.getLogger(__name__)
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 
 INDEX_FILENAME = "_index.sqlite"
 _INDEX_LOCK = threading.RLock()
@@ -89,7 +89,6 @@ def _create_schema(conn: sqlite3.Connection) -> None:
             duration_seconds REAL,
             exit_code INTEGER,
             trigger TEXT,
-            pinned INTEGER NOT NULL DEFAULT 0,
             output_size INTEGER NOT NULL DEFAULT 0,
             has_artifacts INTEGER NOT NULL DEFAULT 0,
             -- The launcher-terminated flags (#1007). run_outcome()'s override
@@ -145,9 +144,9 @@ def _sync_run_conn(
         """
         INSERT INTO runs (
             job_id, run_id, status, started_at, finished_at, duration_seconds,
-            exit_code, trigger, pinned, output_size, has_artifacts,
+            exit_code, trigger, output_size, has_artifacts,
             killed, watchdog, reaped
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(job_id, run_id) DO UPDATE SET
             status=excluded.status,
             started_at=excluded.started_at,
@@ -155,7 +154,6 @@ def _sync_run_conn(
             duration_seconds=excluded.duration_seconds,
             exit_code=excluded.exit_code,
             trigger=excluded.trigger,
-            pinned=excluded.pinned,
             output_size=excluded.output_size,
             has_artifacts=excluded.has_artifacts,
             killed=excluded.killed,
@@ -171,7 +169,6 @@ def _sync_run_conn(
             record.get("duration_seconds"),
             record.get("exit_code"),
             record.get("trigger"),
-            int(bool(record.get("pinned"))),
             output_size,
             int(_artifact_present(run_dir)),
             int(bool(record.get("killed"))),
@@ -248,32 +245,22 @@ def remove_run(job_id: str, run_id: str) -> None:
             conn.commit()
 
 
-def run_counts(job_id: str) -> Tuple[int, int]:
-    """Return ``(kept_count, pinned_count)`` for one job."""
+def run_count(job_id: str) -> int:
+    """Return how many runs are kept for one job."""
     ensure_index()
     with _connect() as conn:
-        row = conn.execute(
-            "SELECT COUNT(*), COALESCE(SUM(pinned), 0) FROM runs WHERE job_id=?",
-            (job_id,),
-        ).fetchone()
-    return (int(row[0]), int(row[1])) if row is not None else (0, 0)
+        row = conn.execute("SELECT COUNT(*) FROM runs WHERE job_id=?", (job_id,)).fetchone()
+    return int(row[0]) if row is not None else 0
 
 
-def run_counts_by_job() -> Dict[str, Tuple[int, int]]:
-    """Return all per-job ``(kept, pinned)`` counts in one indexed read."""
+def run_counts_by_job() -> Dict[str, int]:
+    """Return every job's kept-run count in one indexed read."""
     ensure_index()
     with _connect() as conn:
         rows = conn.execute(
-            """
-            SELECT job_id, COUNT(*) AS kept, COALESCE(SUM(pinned), 0) AS pinned
-            FROM runs
-            GROUP BY job_id
-            """
+            "SELECT job_id, COUNT(*) AS kept FROM runs GROUP BY job_id"
         ).fetchall()
-    return {
-        str(row["job_id"]): (int(row["kept"]), int(row["pinned"]))
-        for row in rows
-    }
+    return {str(row["job_id"]): int(row["kept"]) for row in rows}
 
 
 def search_runs(

@@ -568,7 +568,7 @@ and one extra file for a webhook-triggered run:
 
 `run_id` is a sortable timestamp (`YYYYmmddTHHMMSS`); collisions within the same second append `-2`, `-3`, … The executor exports the absolute artifact-directory path as `JOB_ARTIFACT_DIR`; a script copies or writes any CSV, JSON report, image, or other result it wants preserved there. The run detail API lists immediate files as `{name, size, mtime}`, and the guarded download route resolves the requested filename before serving it. Parent traversal and nested paths return HTTP 400.
 
-Unpinned history is pruned to the most recent **20 runs per job** by the executor at the end of each run. A run with `pinned: true` is excluded from that quota and survives until explicitly unpinned; its artifacts follow the run directory, so there is no separate artifact-retention policy.
+History is pruned to the most recent **20 runs per job** by the executor at the end of each run; artifacts follow the run directory, so there is no separate artifact-retention policy. A `run.json` carrying `pinned: true` is excluded from that quota and its run is kept. Nothing sets the flag: it is honoured only on records that already hold it.
 
 ### Sending files to the owner — the job outbox
 
@@ -614,7 +614,7 @@ The owner sees the files on the Jobs tab, with no push: the selected run's panel
 | `watchdog` | bool | executor | `True` only when the executor's last-resort watchdog tore the run down — distinct again from `killed` (a human) and `reaped` (nobody; the executor had already died) |
 | `watchdog_reason` | `"no_output"` \| `"max_runtime"` | executor | Which signal breached. Only written alongside `watchdog: true` |
 | `note` | str | executor | Human one-liner for a non-obvious finalisation — `"cooldown"` on a skipped fire, an invocation error, or `"watchdog: no output for 68min"` |
-| `pinned` | bool | run update endpoint | Keep-forever flag; omitted/false for normal retention |
+| `pinned` | bool | — | Keep-forever flag on older records; nothing writes it, retention honours it |
 
 Plain files remain the canonical store — same pattern as session transcripts and audit logs. A future LLM/human can `cat` a run record without any tooling. `webapp/jobs/_index.sqlite` is only a derived mirror: `runs` stores queryable metadata and `output_fts` maps FTS5 rowids to run rowids for cross-run grep. `src/jobs/history/index.py` rebuilds it from every `run.json` / `output.log` pair when the file is missing, corrupt, or carries an older `PRAGMA user_version`; deleting it and reloading the Jobs tab is the supported repair path. Canonical writes update the mirror after the atomic JSON swap, and finalization captures the completed output plus artifact presence.
 
@@ -679,7 +679,7 @@ A job can carry `rerun_safe: true`, the owner's statement that the fleet chief m
 
 | Route | Auth | Purpose |
 | --- | --- | --- |
-| `GET /api/jobs` | bearer-token | List jobs, decorated with `schedule_chip`, `target_kind`, `next_run`, `next_run_epoch` / `next_run_iso` (computed), `last_run`, `running`, `run_count`, `pinned_count` |
+| `GET /api/jobs` | bearer-token | List jobs, decorated with `schedule_chip`, `target_kind`, `next_run`, `next_run_epoch` / `next_run_iso` (computed), `last_run`, `running`, `run_count` |
 | `GET /api/jobs/agenda?days=7` | bearer-token | Upcoming fires over the next `days` (1..14), grouped client-side: `{occurrences, frequent, days, generated_epoch}` |
 | `POST /api/jobs` | bearer-token | Create — body `{name, script_path, args?, schedule?}` |
 | `PUT /api/jobs/<id>` | bearer-token | Edit (re-syncs schtasks) |
@@ -689,7 +689,6 @@ A job can carry `rerun_safe: true`, the owner's statement that the fleet chief m
 | `GET /api/jobs/<id>/runs` | bearer-token | Newest-first run history |
 | `GET /api/jobs/runs/search?q=<text>&job=<id?>&status=<s?>&since=<iso?>` | bearer-token | FTS5 cross-run output search, newest first, with a concise snippet |
 | `GET /api/jobs/<id>/runs/<run_id>` | bearer-token | One run's metadata + output tail (last 64 KB) + artifact list + `webhook_payload` + `sent_files` count |
-| `PUT /api/jobs/<id>/runs/<run_id>` | bearer-token | Set `{pinned: true|false}` |
 | `GET /api/jobs/<id>/runs/<run_id>/artifacts/<filename>` | bearer-token | Download one strictly path-jailed artifact |
 | `POST /api/jobs/<id>/runs/<run_id>/outbox` | **loopback only** | A running Job sends `{path, caption?}` to the owner; see "Sending files to the owner" |
 | `GET /api/jobs/<id>/runs/<run_id>/outbox[/<entry_id>]` | Tailscale + passkey | A run's sent files, and one file's bytes |

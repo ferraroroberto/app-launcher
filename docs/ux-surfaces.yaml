@@ -2375,7 +2375,7 @@ surfaces:
     holds:
       - the job's details and flags
       - Kill stuck run, when a live run is stuck
-      - recent runs, each with its output, that can be pinned and re-run
+      - recent runs as one-line rows, each with its output; a job with params can re-run one
       - a run that started more than 15 minutes after its fire says how long it waited, and behind which job
       - a Run now button
     does:

@@ -1,6 +1,6 @@
 /* One row of the job sheet's Recent runs list: the run's outcome glyph and
  * its meta line (outcome, age, a long wait to start, who fired it, exit code, dry run, who ended
- * it, its params), then Pin and, for a job that declares params, Re-run.
+ * it, its params) on one line, then, for a job that declares params, Re-run.
  *
  * The sheet (jobs.js) owns what a tap does; it passes `handlers` in, so this
  * module builds DOM and never imports the sheet back.
@@ -115,25 +115,11 @@ function runButton(jobId, r, onSelect) {
 
 /* `job` is the job's current registry entry (null once removed) and
  * `declaredNames` the param names it declares now, so Re-run can drop keys
- * the job no longer takes. `handlers` is { onSelect(runId), onPin(run),
+ * the job no longer takes. `handlers` is { onSelect(runId),
  * onRerun(job, options) }. */
 export function renderRunRow(jobId, r, job, declaredNames, handlers) {
   const li = document.createElement('li');
   li.appendChild(runButton(jobId, r, handlers.onSelect));
-
-  const pin = document.createElement('button');
-  pin.dataset.track = 'jobs.run-pin';
-  pin.type = 'button';
-  pin.className = 'icon-button jobs-pin-btn' + (r.pinned ? ' selected' : '');
-  pin.innerHTML = icon('pin');
-  pin.title = r.pinned ? 'Unpin run' : 'Pin run — keep forever';
-  pin.setAttribute('aria-label', pin.title);
-  pin.setAttribute('aria-pressed', r.pinned ? 'true' : 'false');
-  pin.addEventListener('click', function (ev) {
-    ev.stopPropagation();
-    handlers.onPin(r);
-  });
-  li.appendChild(pin);
 
   // Re-run button — only meaningful when the job declares
   // params now. Opens the run dialog pre-filled with this run's values.
