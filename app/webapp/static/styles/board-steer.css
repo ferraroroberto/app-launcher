@@ -34,6 +34,8 @@
   min-height: var(--row-sm);
   padding: 0 8px;
 }
+/* Already 44px tall, so the surface tier's extra tap area would reach into the next row. */
+.board-steer-actions > button::before { inset: 0; }
 .board-steer-actions .icon { flex: none; }
 /* A detached session's steer buttons: the same button-disabled look as the
    drawer actions in board.css. */

@@ -796,6 +796,8 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
   min-height: var(--row-sm);
   padding: 0 10px;
 }
+/* Already 44px tall, so the surface tier's extra tap area would reach into the row above. */
+.board-drawer-actions > .board-open-terminal::before { inset: 0; }
 .board-drawer-actions .icon { flex: none; }
 .board-drawer-label {
   min-width: 0;
