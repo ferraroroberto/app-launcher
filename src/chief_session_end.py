@@ -166,6 +166,7 @@ def publish(inbox: Path, event: Dict[str, Any], now_ms: Optional[int] = None) ->
         runtime_files.replace(tmp, final)
     except BaseException:
         try:
+            # security-exempt: the temp file this call made in the app's own inbox
             tmp.unlink()
         except OSError:
             pass
