@@ -55,6 +55,11 @@ TERMINAL_PREFIXES = (
 # a row here is a decision, which is the point: the alternative used to be
 # silence.
 DELIBERATELY_TOKEN_ONLY: Dict[str, str] = {
+    "/api/claude-code/sessions/{sid}/load": (
+        "A session's CPU and memory, plus its processes' names, entry points and "
+        "pids: the CPU figures the session list already returns and the process "
+        "names GET /api/system/load already shows. No command line, path or screen."
+    ),
     "/api/board/playbooks": (
         "Playbook *list* — names, source issue and last-use times for the Board's "
         "poll. No brief text: reading or changing one is under /api/board/playbooks/, "

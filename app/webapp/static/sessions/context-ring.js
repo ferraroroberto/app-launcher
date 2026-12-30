@@ -13,6 +13,10 @@
  * reason in its title; a figure that can't be re-read right now stays, marked
  * stale. A detached session has no screen to read and is never asked.
  *
+ * The same read carries the session's CPU and memory (`load`), which the
+ * toast adds after the context figure. A phone also shows it as a grey ring
+ * after this one (lane-load.js); a desktop shows the toast on hover instead.
+ *
  * Polled on its own route, never the transcript, so a window sitting on
  * Terminal still fetches no chat: once on open and on every mode
  * switch (session-overlay.js calls syncContextRing), then every
@@ -20,7 +24,8 @@
  */
 
 import { els, state } from '../state.js';
-import { jsonApi, sessionRoute, toast } from '../api.js';
+import { isDesktopClient, jsonApi, sessionRoute, toast } from '../api.js';
+import { loadToastText, renderHeaderRing } from './lane-load.js';
 import { contextTier } from '../shared/format.js';
 import { bindLongPressHint } from '../widgets/long-press-hint.js';
 import { startPoll } from '../_vendored/data/poll/poll.js';
@@ -67,7 +72,7 @@ function ringAllowed(s) {
   return !!s && RING_AGENTS.includes(String(s.agent || 'claude').toLowerCase());
 }
 
-function render(percent, stale, reason) {
+function render(percent, stale, reason, load) {
   const btn = els.contextRing;
   if (!btn) return;
   const known = typeof percent === 'number' && isFinite(percent);
@@ -84,8 +89,11 @@ function render(percent, stale, reason) {
   const label = known
     ? 'Context window ' + percent + '% used' + (stale ? ' (last reported)' : '')
     : 'Context window unknown: ' + (UNKNOWN_WHY[reason] || UNKNOWN_WHY.not_showing);
-  btn.title = label;
-  btn.setAttribute('aria-label', label);
+  btn.dataset.hint = label + ', ' + loadToastText(load);
+  if (isDesktopClient()) btn.removeAttribute('title');
+  else btn.title = btn.dataset.hint;
+  btn.setAttribute('aria-label', load ? btn.dataset.hint : label);
+  renderHeaderRing(els.laneHeaderRing, isDesktopClient() ? null : load);
 }
 
 function dropPoll() {
@@ -102,7 +110,7 @@ async function readContext(sid) {
   }
   if (sid !== ringSid) return;   // the overlay moved on meanwhile
   if (body) {
-    render(body.percent, body.stale, body.reason);
+    render(body.percent, body.stale, body.reason, body.load);
   } else {
     // A failed request says nothing about the window: keep the figure shown.
     const shown = els.contextRing.dataset.percent;
@@ -121,6 +129,7 @@ export function syncContextRing() {
     dropPoll();
     ringSid = sid;
     if (els.contextRing) els.contextRing.hidden = !sid;
+    renderHeaderRing(els.laneHeaderRing, null);
     if (sid) {
       const detached = s.kind === 'remote';
       render(null, false, detached ? 'detached' : 'loading');
@@ -135,7 +144,9 @@ export function syncContextRing() {
 export function wireContextRing() {
   if (!els.contextRing) return;
   bindLongPressHint(els.contextRing);
-  els.contextRing.addEventListener('click', function () {
-    toast(els.contextRing.title);
+  const show = function () { toast(els.contextRing.dataset.hint); };
+  els.contextRing.addEventListener('click', show);
+  els.contextRing.addEventListener('mouseenter', function () {
+    if (isDesktopClient()) show();
   });
 }

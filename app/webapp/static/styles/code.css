@@ -142,7 +142,8 @@ html[data-usage-shows=""] .usage-card { display: none; }
   gap: 12px;
   width: 100%;
   min-height: var(--row-lg);
-  padding: 8px 14px;
+  /* Small enough that its two lines stay inside one session row's height. */
+  padding: 6px 14px;
   background: transparent;
   color: var(--fg);
   border: 0;
@@ -158,6 +159,45 @@ html[data-usage-shows=""] .usage-card { display: none; }
 .channel-row .avatar-glyph { color: var(--accent); }
 .sessions-card #sessionsList:empty + .channel-row { border-top: 0; }
 
+
+/* A working row's CPU ring, where the spinner stood (sessions/lane-load.js).
+   It covers most of the row body's end padding, so the text keeps its width;
+   its 44px target (::before) reaches back over the row, never over the kebab.
+   Grey on a dashed track; only the arc turns --attention, and thickens, when
+   the lane is hot. */
+.lane-ring {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+}
+button.lane-ring { margin-left: -10px; cursor: pointer; }
+button.lane-ring::before { content: ""; position: absolute; inset: -8px 0 -8px -16px; }
+.lane-ring[hidden] { display: none; }
+.lane-ring-dial { display: grid; place-items: center; width: 28px; height: 28px; }
+.lane-ring-dial > * { grid-area: 1 / 1; }
+.lane-ring svg { width: 26px; height: 26px; pointer-events: none; }
+.lane-ring-track,
+.lane-ring-fill { fill: none; stroke-width: 2.5; }
+.lane-ring-track { stroke: var(--control-border); stroke-dasharray: 2 2; }
+.lane-ring-fill { stroke: var(--muted); }
+.lane-ring[data-hot="true"] .lane-ring-fill { stroke: var(--attention); stroke-width: 3; }
+.lane-ring-number {
+  font-size: var(--font-caption);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.lane-ring[data-percent="100"] .lane-ring-number { letter-spacing: -0.06em; transform: scaleX(0.82); }
+.lane-ring--header { display: inline-flex; flex: none; align-items: center; align-self: center; padding: 0 2px; }
+.lane-sheet-head { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.lane-sheet-name { font-weight: 600; overflow-wrap: anywhere; }
 
 /* Packages: a row's version and pull-request words wrap rather than truncate, so an unknown
  * pull request keeps its reason readable at phone width; the chips take the line below, and a

@@ -295,3 +295,22 @@
       </form>
     </dialog>
 
+    <!-- The processes behind a session row's CPU ring (sessions/lane-load.js).
+         Read-only: header close plus one full-width action. -->
+    <dialog id="laneSheet" class="detail-dialog" data-surface="code.lane-processes" data-track-view="sheet.lane-processes" aria-labelledby="laneTitle">
+      <div class="detail-card">
+        <div class="detail-header">
+          <h2 id="laneTitle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-gauge"></use></svg> Processes</h2>
+          <button data-track="lane-processes.close" type="button" id="laneClose" class="icon-button detail-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <p class="lane-sheet-head"><span id="laneName" class="lane-sheet-name" data-user-content></span><span id="laneSummary" class="muted small"></span></p>
+        <div id="laneState" role="status" aria-live="polite" hidden></div>
+        <ul id="laneRows" class="card-list action-rows" aria-label="Processes of this session"></ul>
+        <p id="laneMore" class="muted small" hidden></p>
+        <div class="detail-actions">
+          <button data-track="lane-processes.open" type="button" id="laneOpen" class="button-primary detail-save-btn">Open session</button>
+        </div>
+      </div>
+    </dialog>

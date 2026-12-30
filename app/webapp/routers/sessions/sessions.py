@@ -57,9 +57,11 @@ from src.board.cards import answer_jobs, card_summary, lane_steer
 from src.board.owner import owner_checks
 from src.chief.lanes import lane_handover
 from src.chief.planning import answers as chief_answers
+from src.clients import hub_url
 from src.clients import session as session_client
 from src.launching import agy_models, launcher
 from src.middleware import ws_terminal_gate
+from src.monitoring import lane_load
 from src.safe_files.safe_body import limited_upload
 from src.session_host_paths import sha_contains_commit
 from src.session_model import attach_models
@@ -127,6 +129,18 @@ def _owner_checks() -> Optional[int]:
         return None
 
 
+def _lane_readings(cfg: WebappConfig, sessions: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Each session's CPU and memory reading; a session without one is unknown."""
+    try:
+        return lane_load.readings(
+            hub_url.base_url(cfg),
+            [(str(s.get("session_id") or ""), s.get("issue") or "") for s in sessions],
+        )
+    except Exception as exc:
+        logger.warning(f"⚠️ lane load unavailable: {exc.__class__.__name__}")
+        return {}
+
+
 @router.get("/api/claude-code/sessions")
 async def claude_sessions(request: Request) -> Dict[str, Any]:
     """List launcher-owned PTY sessions (public, token-gated).
@@ -156,6 +170,10 @@ async def claude_sessions(request: Request) -> Dict[str, Any]:
     real conversation line, read from its transcript, or ``None`` when that
     can't be read. The Telegram sheet's "Last activity" shows it;
     ``last_output_at`` is the PTY's last paint and stays the host's own.
+
+    ``load`` is the session's lane's CPU share and memory from the hub
+    (``percent``, ``hot``, ``cores_used``, ``cores``, ``memory_mb``), smoothed;
+    ``None`` is no reading, never zero.
 
     ``composer_dirty`` / ``composer_dirty_since`` are the
     session-host's own, passed through; a session-host too old to send them
@@ -230,9 +248,11 @@ async def _build_sessions_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[
         marks = await steps.run(
             "read_chief_marks", lane_handover.read_marks, Path(cfg.chief_managed_file))
         managed = None if marks is None else set(marks)
+        loads = await steps.run("lane_load", _lane_readings, cfg, sessions)
         for sess in sessions:
             sess["chief_lane"] = lane_handover.managed_state(sess, managed)
             sess["model_switch"] = switches.get(str(sess.get("session_id")))
+            sess["load"] = loads.get(str(sess.get("session_id")))
             # A session-host that predates the composer fields sends none: that
             # is unknown, never "nothing typed".
             sess.setdefault("composer_dirty", None)

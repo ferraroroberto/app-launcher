@@ -44,13 +44,13 @@ from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import InvalidHandshake, WebSocketException
 
 from app.webapp.hot_poll import BuildSteps, run_on_session_files, session_poll
-from app.webapp.route_pools import SESSION_FILES, SESSION_HOST, run_on
+from app.webapp.route_pools import OUTBOUND, SESSION_FILES, SESSION_HOST, run_on
 from app.webapp.routers._helpers import audit_off_loop, maybe_json
 from app.webapp.routers.board.board_spawn import (
     SESSION_HOST_UNREACHABLE,
     read_live_sessions,
 )
-from app.webapp.routers.sessions import session_answer_copilot
+from app.webapp.routers.sessions import session_answer_copilot, session_load
 from app.webapp.routers.sessions.session_transcript import resolve_source
 from src import audit
 from src.ask_user_question import TOOL_NAME as ASK_TOOL_NAME
@@ -785,13 +785,22 @@ async def session_context(sid: str, request: Request) -> Dict[str, Any]:
     it paints none (launched before the launcher turned the indicator on).
     The overlay bar draws unknown as "–", never as 0%.
 
+    ``load`` is added when the session's CPU and memory could be read
+    (:mod:`app.webapp.routers.sessions.session_load`); absent is unknown.
+
     Built through a per-session :class:`app.webapp.hot_poll.HotPoll`
    : past its deadline the answer is the last good one, with
     ``stale: true`` and ``age_seconds``.
     """
     cfg: WebappConfig = request.app.state.webapp_config
     poll = session_poll(request.app.state, "GET context", sid)
-    return await poll.get(functools.partial(_build_context, cfg, sid))
+    answer = await poll.get(functools.partial(_build_context, cfg, sid))
+    try:
+        load = await run_on(OUTBOUND, session_load.reading_for, cfg, sid)
+    except Exception as exc:
+        logger.warning("⚠️ lane load unavailable: %s", exc.__class__.__name__)
+        load = None
+    return answer if load is None else {**answer, "load": load}
 
 
 async def _build_context(cfg: WebappConfig, sid: str, steps: BuildSteps) -> Dict[str, Any]:
