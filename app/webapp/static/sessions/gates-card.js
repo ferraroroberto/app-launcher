@@ -1,4 +1,4 @@
-/* The Code tab's Gates card: each gate running or queued on this PC, from
+/* The Code tab's Gates card: each gate starting, running or queued on this PC, from
  * GET /api/gates. Read-only. "No gate running" is a live read's answer only:
  * a read that failed, or gate files that could not be read, say so instead.
  */

@@ -1,4 +1,4 @@
-"""``GET /api/gates``: the gates running or queued on this PC, read-only.
+"""``GET /api/gates``: the gates starting, running or queued on this PC, read-only.
 
 The reading is :mod:`src.monitoring.gates`, over fleet-config's hooks-state
 folder: the one its sessions-state file sits in.
