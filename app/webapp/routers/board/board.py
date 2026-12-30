@@ -324,9 +324,8 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
     await steps.run("attach_provider_web_urls", attach_provider_web_urls, session_cards, cfg)
     sent_answers = await steps.run(
         "recheck_chief_sends", board_owner.recheck_chief_sends, live, state["rows"], sent_answers)
-    columns = board.build_board(session_cards, github, job_cards)
     ci_snap = ci_runs.snapshot()
-    columns["other"].extend(ci_runs.board_cards(ci_snap))
+    columns = board.build_board(session_cards, github, job_cards + ci_runs.board_cards(ci_snap))
     columns["done"] = await steps.run(
         "annotate_proof", proof_judge.annotate, columns["done"], cfg.projects_dir)
     active_issue_claims.mark_active_backlog(columns, active_issues["rows"], claim_states)
