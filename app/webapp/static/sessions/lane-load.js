@@ -18,7 +18,7 @@ import { sessionTitle } from '../shared/session-title.js';
 import { startPoll } from '../_vendored/data/poll/poll.js';
 
 const SHEET_POLL_MS = 5000;
-const RADIUS = 10.25;
+const RADIUS = 10.5;
 const LENGTH = 2 * Math.PI * RADIUS;
 
 function memoryText(mb) {
@@ -31,6 +31,12 @@ export function loadText(load) {
   if (!load) return 'CPU and memory unknown';
   return load.percent + '% of machine · ' + load.cores_used + ' of ' + load.cores +
     ' cores · ' + memoryText(load.memory_mb);
+}
+
+// The same words for a toast: a line may break between figures, never inside one.
+export function loadToastText(load) {
+  const text = load ? 'CPU ' + loadText(load) : loadText(null);
+  return text.split(' · ').map(function (part) { return part.replace(/ /g, '\u00a0'); }).join(', ');
 }
 
 // Draw `load` into an element holding the ring's markup.

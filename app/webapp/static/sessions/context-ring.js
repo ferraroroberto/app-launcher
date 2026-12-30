@@ -25,7 +25,7 @@
 
 import { els, state } from '../state.js';
 import { isDesktopClient, jsonApi, sessionRoute, toast } from '../api.js';
-import { loadText, renderHeaderRing } from './lane-load.js';
+import { loadToastText, renderHeaderRing } from './lane-load.js';
 import { contextTier } from '../shared/format.js';
 import { bindLongPressHint } from '../widgets/long-press-hint.js';
 import { startPoll } from '../_vendored/data/poll/poll.js';
@@ -89,7 +89,7 @@ function render(percent, stale, reason, load) {
   const label = known
     ? 'Context window ' + percent + '% used' + (stale ? ' (last reported)' : '')
     : 'Context window unknown: ' + (UNKNOWN_WHY[reason] || UNKNOWN_WHY.not_showing);
-  btn.dataset.hint = label + ' · ' + (load ? 'CPU ' + loadText(load) : loadText(null));
+  btn.dataset.hint = label + ', ' + loadToastText(load);
   if (isDesktopClient()) btn.removeAttribute('title');
   else btn.title = btn.dataset.hint;
   btn.setAttribute('aria-label', load ? btn.dataset.hint : label);
