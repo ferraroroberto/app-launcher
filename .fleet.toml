@@ -907,7 +907,9 @@ time_budget_s         = 600
 # which no existing Life test serves (each needs its own live-sessions mock). One test on both
 # projections for the rows and the de-duplicated list; one Chromium node for empty, unreadable,
 # rename and the jump to Code.
-test_budget = 711
+# 2026-12-30 (#3553): 711 -> 713, for tests/e2e/code/test_gates_card.py: the Gates card, which no existing
+# Code-tab test serves (each needs its own /api/gates answer). One test, both projections.
+test_budget = 713
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
@@ -1657,8 +1659,10 @@ marker   = "windows_only"
 # on WebKit (the high end under a loaded box), which also lands the one-off per-load
 # reads (apps perf, the timing flush, a second git-status) inside the minute; 74 leaves
 # a few requests of that spread and no more, so a new poll or a faster interval breaks it.
+# 2026-12-30 (#3553): 74 -> 86. The Code tab's Gates card reads /api/gates at the session list's pace
+# (about 5 s, 12 a minute), as the issue asks; a measured Chromium minute reads 80.
 [request_budget]
-visible_requests_per_minute = 74
+visible_requests_per_minute = 86
 
 [[request_budget.loops]]
 path       = "app/cli/commands/run_job_supervision.py"
@@ -1929,6 +1933,7 @@ probes    = [
   "src/launching/process_checkout.py",
   "src/launching/restart_check.py",
   "src/monitoring/failure_evidence.py",
+  "src/monitoring/gates.py",
   "src/monitoring/network_check.py",
   "src/ports/app_links.py",
   "src/process_restart.py",
