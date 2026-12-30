@@ -1,4 +1,4 @@
-/* The Code tab's Gates card: each gate running or queued on this PC, from
+/* The Code tab's Gates card: each gate starting, running or queued on this PC, from
  * GET /api/gates. Read-only. "No gate running" is a live read's answer only:
  * a read that failed, or gate files that could not be read, say so instead.
  */
@@ -59,7 +59,12 @@ function gateRow(g) {
   }).li;
 }
 
-const STATUS_WORDS = { running: 'running', waiting: 'waiting for a slot', unknown: 'state unknown' };
+const STATUS_WORDS = {
+  running: 'running',
+  starting: 'starting · checks before the queue',
+  waiting: 'waiting for a slot',
+  unknown: 'state unknown',
+};
 
 function gateMeta(g) {
   const where = g.where === 'unknown' ? 'where: unknown'
@@ -68,11 +73,17 @@ function gateMeta(g) {
     STATUS_WORDS[g.status] || STATUS_WORDS.unknown,
     duration(g.elapsed_seconds),
     where,
-    progress(g),
+    g.stage ? stageWords(g.stage) : progress(g),
   ];
   // A gate is the normal case; any other label says which run this is.
   if (g.label !== 'gate') parts.unshift(g.label);
   return parts.join(' · ');
+}
+
+// The stage the gate itself published; 'unknown' is one it published unreadably.
+function stageWords(stage) {
+  if (stage === 'unknown') return 'stage unknown';
+  return stage.name + ' · ' + stage.index + ' of ' + stage.total;
 }
 
 // The estimate is elapsed over the repo's typical run, never a reading from inside the gate.

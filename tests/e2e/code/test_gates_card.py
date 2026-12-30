@@ -23,17 +23,23 @@ def test_gates_card_rows_unknown_and_none(authed_page: Page, base_url: str) -> N
     answer = {"state": "ok", "gates": [
         _gate("alpha", issue=7),
         _gate("beta", status="waiting", run_seconds=None, history="none", typical_seconds=None),
+        _gate("gamma", status="starting", run_seconds=None),
+        _gate("delta", stage={"name": "security", "index": 3, "total": 5}),
+        _gate("epsilon", stage="unknown"),
     ]}
     authed_page.route(re.compile(r".*/api/gates$"), lambda route: route.fulfill(
         status=200, content_type="application/json", body=json.dumps(answer)))
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
     card = authed_page.locator("#paneClaude details.gates-card")
     rows = card.locator("li.gate-item")
-    expect(rows).to_have_count(2)
-    expect(card.locator(".collapse-title")).to_have_text("Gates · 2")
+    expect(rows).to_have_count(5)
+    expect(card.locator(".collapse-title")).to_have_text("Gates · 5")
     expect(rows.nth(0)).to_contain_text("alpha #7")
     expect(rows.nth(0)).to_contain_text("running · 5m · local · ≈ 60%, 3m left")
     expect(rows.nth(1)).to_contain_text("waiting for a slot · 5m · local · no history")
+    expect(rows.nth(2)).to_contain_text("starting · checks before the queue · 5m · local · usually 8m")
+    expect(rows.nth(3)).to_contain_text("running · 5m · local · security · 3 of 5")
+    expect(rows.nth(4)).to_contain_text("running · 5m · local · stage unknown")
     expect(authed_page.locator("#gatesEmpty")).to_be_hidden()
     assert authed_page.evaluate(
         "() => { const c = document.querySelector('#paneClaude details.gates-card');"
