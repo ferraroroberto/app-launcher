@@ -147,7 +147,7 @@ def _expect_unknown_ring(page: Page, why: str) -> None:
     expect(ring).to_be_visible()
     expect(ring).to_have_text("–")
     expect(ring).to_have_attribute("data-tier", "unknown")
-    expect(ring).to_have_attribute("title", re.compile(why))
+    expect(ring).to_have_attribute("data-hint", re.compile(why))
     expect(ring.locator(".context-ring-fill")).to_have_attribute(
         "stroke-dasharray", re.compile(r"^0\.00 "))
 

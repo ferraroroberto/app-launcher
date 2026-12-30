@@ -46,6 +46,7 @@ import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
 import { attentionChip, chip, sessionMarkState, sessionRowMeta, sessionStatusParts } from '../widgets/glance.js';
 import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
 import { statusMark } from '../widgets/status-mark.js';
+import { laneRing, wireLaneLoad } from './lane-load.js';
 import { swipeInProgress } from '../widgets/swipe-row.js';
 import { renderUsage } from '../widgets/usage-meter.js';
 import { confirmAndRestart } from '../shared/session-restart.js';
@@ -285,11 +286,14 @@ function sessionRow(s) {
   return row.li;
 }
 
-// The mark before the kebab; a tap on it is a tap on the row. A sent Stop
-// outranks the status, and a detached or idle row has no mark.
+// The mark before the kebab. A sent Stop outranks the status, and a detached
+// row has no mark. A working row with a CPU reading shows the lane's ring,
+// which opens its processes; a tap on any other mark is a tap on the row.
 function sessionMark(s, isChief, remote) {
-  const mark = statusMark(stopping.has(s.session_id) ? 'stopping'
-    : remote ? '' : sessionMarkState(s.board_status, isChief));
+  let state = stopping.has(s.session_id) ? 'stopping' : '';
+  if (!state && !remote) state = sessionMarkState(s.board_status, isChief) || 'idle';
+  if (state === 'running' && s.load) return laneRing(s);
+  const mark = statusMark(state);
   if (mark) mark.addEventListener('click', function () { openSession(s); });
   return mark;
 }
@@ -869,6 +873,7 @@ function wireSessionRenameDialog() {
 }
 
 export function wireSessions() {
+  wireLaneLoad(openSession);
   // No sessions yet: a session starts from a project.
   const sessionsEmptyAction = document.getElementById('sessionsEmptyAction');
   if (sessionsEmptyAction) {

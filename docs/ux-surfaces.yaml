@@ -521,12 +521,14 @@ surfaces:
       - the second card of the Code tab
     holds:
       - one row per running session with the title, a line of folder, model, status, age and uptime, a status mark and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
-      - the mark is a spinner while the agent works, a blue dot while it waits for you, a red dot after a Stop until the row leaves, a question mark when the status cannot be read, and nothing when idle or detached
+      - the mark is a spinner while the agent works, a blue dot while it waits for you, a pause symbol while it is idle, a red dot after a Stop until the row leaves, a question mark when the status cannot be read, and nothing when detached
+      - where the CPU reading is known a working row's spinner is a ring instead, its arc and number the session's share of all the machine's cores; above 25% the arc turns orange and thicker until it falls below 20%
       - the chief's row first, with Start while it is stopped
       - a Telegram summary row that counts the hidden channel sessions
     does:
       - tap a row opens that session's view
       - each row's kebab opens its menu
+      - tap or click a row's CPU ring opens its processes; hovering it says the share, the cores and the memory
       - on a touch screen a row swipes right to Stop and left to Copy link
       - with a mouse, hovering highlights the whole row
     states:
@@ -647,6 +649,25 @@ surfaces:
         via: Chief settings
       - to: chrome.confirm
         via: Restart or Stop
+
+  - id: code.lane-processes
+    area: code
+    title: Processes of a session
+    root: data-surface
+    walk:
+      from: code.sessions
+      trigger: "button.lane-ring"
+    reach:
+      - the CPU ring on a working session's row in Code › Sessions
+    holds:
+      - the session's title and its share of the machine, cores used and memory
+      - its processes, busiest first, each with its CPU share, memory and process id
+    does:
+      - Open session opens that session's view; the header ✕ closes
+    states:
+      - "loading: Reading processes…"
+      - "empty: No processes in this lane"
+      - "error: The processes can't be read right now"
 
   - id: code.channel-list
     area: code
@@ -957,7 +978,7 @@ surfaces:
       - a session drawer's Open on the Board
       - a link that carries a session id
     holds:
-      - a bar with Back, the title, the model chip, the context ring, a Terminal and Chat switch and the actions menu; the title is an icon (the Code glyph, or the crown for the chief) and the name, in the Code tab header's own type; on a phone the title has its own row above the rest, one line, ellipsized when long, and its icon and name sit exactly where the Code tab's header icon and title sit
+      - a bar with Back, the title, the model chip, the context ring, on a phone a grey CPU ring when the reading is known, a Terminal and Chat switch and the actions menu; the title is an icon (the Code glyph, or the crown for the chief) and the name, in the Code tab header's own type; on a phone the title has its own row above the rest, one line, ellipsized when long, and its icon and name sit exactly where the Code tab's header icon and title sit
       - the Chat pane or the terminal, one at a time
       - the composer under either
       - a status strip with the terminal's state and activity

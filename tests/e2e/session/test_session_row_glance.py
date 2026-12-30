@@ -219,7 +219,7 @@ def test_code_rows_and_board_cards_share_the_session_row(
 _MARKS = [
     ("m-work", {"board_status": "working"}, "running"),
     ("m-wait", {"board_status": "awaiting-input"}, "waiting"),
-    ("m-idle", {"board_status": "idle"}, None),
+    ("m-idle", {"board_status": "idle"}, "idle"),
     ("m-remote", {"board_status": "working", "kind": "remote"}, None),
     ("m-unread", {"board_status": None}, "unknown"),
 ]
@@ -298,3 +298,51 @@ def _check_marks_swipes_and_hover(authed_page: Page, base_url: str) -> None:
         resting = surface_of.evaluate(fill)
         row("m-wait").locator(".session-kebab").hover()
         wait_until(authed_page, lambda: surface_of.evaluate(fill) != resting, "the row hover fill")
+
+
+# A working row's CPU reading (the server's, already smoothed).
+_LOAD = {"percent": 30, "hot": True, "cores_used": 4.8, "cores": 16, "memory_mb": 3277}
+_PROCESSES = {"load": _LOAD, "state": "ok", "total": 1, "processes": [
+    {"pid": 11, "name": "python.exe", "entry": "pytest", "cpu_percent": 22.0, "memory_mb": 900}]}
+
+
+@pytest.mark.iphone
+def test_a_working_row_with_a_reading_shows_the_cpu_ring(authed_page: Page, base_url: str) -> None:
+    """The ring replaces the spinner only where there is a reading, stays clear
+    of the text and the kebab, and opens the processes instead of the session."""
+    _mock(authed_page)
+    sessions = [
+        {**_SESSIONS[1], "session_id": "m-ring", "board_status": "working", "load": _LOAD},
+        {**_SESSIONS[1], "session_id": "m-blind", "board_status": "working", "load": None},
+    ]
+
+    def json_route(pattern: str, body: dict) -> None:
+        authed_page.route(re.compile(pattern), lambda route: route.fulfill(
+            status=200, content_type="application/json", body=_json.dumps(body)))
+    json_route(r".*/api/claude-code/sessions$", {"sessions": sessions})
+    json_route(r".*/api/claude-code/sessions/m-ring/load$", _PROCESSES)
+    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+
+    row = authed_page.locator('#sessionsList li[data-session-id="m-ring"]')
+    ring = row.locator("button.lane-ring")
+    expect(ring).to_have_text("30")
+    expect(ring).to_have_attribute("data-hot", "true")
+    expect(ring).to_have_attribute(
+        "title", "30% of machine · 4.8 of 16 cores · 3.2 GB RAM")
+    expect(ring).to_have_attribute("aria-label", re.compile("high CPU.*Show processes"))
+    blind = authed_page.locator('#sessionsList li[data-session-id="m-blind"]')
+    expect(blind.locator('.lifeos-live[data-live="running"]')).to_have_count(1)
+    expect(blind.locator(".lane-ring")).to_have_count(0)
+
+    gaps = stable_eval(row, """el => {
+      const box = (s) => el.querySelector(s).getBoundingClientRect();
+      return {text: box('.lane-ring-dial').left - box('.action-row-title').right,
+              kebab: box('.session-kebab').left - box('.lane-ring').right};
+    }""")
+    assert gaps["text"] >= 0 and gaps["kebab"] >= 0, gaps
+
+    ring.click()
+    sheet = authed_page.locator("#laneSheet")
+    expect(sheet.locator("#laneRows li")).to_contain_text("python.exe · pytest")
+    expect(sheet.locator("#laneRows li")).to_contain_text("CPU 22% · 900 MB RAM")
+    expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
