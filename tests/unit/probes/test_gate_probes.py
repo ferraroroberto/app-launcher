@@ -22,10 +22,10 @@ _RUNNER = {
 }
 
 
-def _marker(state: Path, pid: int, checkout: Path, label: str = "gate") -> None:
+def _marker(state: Path, pid: int, checkout: Path, label: str = "gate", **keys: object) -> None:
     folder = state / "gate-inflight"
     folder.mkdir(parents=True, exist_ok=True)
-    body = {"pid": pid, "repo": str(checkout), "label": label, "started": _STARTED}
+    body = {"pid": pid, "repo": str(checkout), "label": label, "started": _STARTED, **keys}
     (folder / f"{pid}.json").write_text(json.dumps(body), encoding="utf-8")
 
 
@@ -69,6 +69,7 @@ def test_slot_ticket_and_host_give_each_gate_its_state(tmp_path: Path):
     _marker(state, 3, tmp_path / "gamma", label="release")
     _marker(state, 4, tmp_path / "delta")
     _marker(state, 5, tmp_path / "gone")
+    _marker(state, 6, tmp_path / "epsilon", phase="cheap")
     _slot(state, "gate.1.abc.json")
     _slot(state, "gate.2.def.json")
     _slot(state, "wait.gate.2.123.def.json")  # a queued gate can leave a slot marker behind
@@ -80,6 +81,7 @@ def test_slot_ticket_and_host_give_each_gate_its_state(tmp_path: Path):
         "beta": (None, "waiting", "local"),
         "gamma": (None, "running", "mac"),
         "delta": (None, "unknown", "unknown"),
+        "epsilon": (None, "starting", "local"),
     }
     assert {g["history"] for g in body["gates"]} == {"none"}
 

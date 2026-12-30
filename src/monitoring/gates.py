@@ -2,7 +2,9 @@
 
 ``gate-inflight/<pid>.json`` is the row list: one per gate from queueing to
 finish. A slot marker in ``gate-slots/`` means it runs here, a queue ticket that
-it waits, and a ``remote_gate.py`` child process that it runs on a gate host.
+it waits, and a ``remote_gate.py`` child process that it runs on a gate host. A
+gate with none of these whose marker says ``"phase": "cheap"`` is starting: its
+cheap checks run here before it queues.
 A fact that cannot be established is ``unknown``: a file that cannot be read
 never reads as "no gate", and a marker whose process is gone is no gate at all.
 """
@@ -29,6 +31,7 @@ OK = "ok"
 UNKNOWN = "unknown"
 RUNNING = "running"
 WAITING = "waiting"
+STARTING = "starting"
 LOCAL = "local"
 
 # The typical duration is the median of this many latest passing runs: recent
@@ -225,7 +228,9 @@ def read(
         if live is False:
             continue
         label = str(row.get("label") or "gate")
-        gates.append(_gate_row(state_dir, checkout, label, started, now, pid, live, slots, host_of))
+        gates.append(
+            _gate_row(state_dir, checkout, label, row.get("phase"), started, now, pid, live, slots, host_of)
+        )
     gates.sort(key=lambda g: -g["elapsed_seconds"])
     return {"state": state, "gates": gates}
 
@@ -234,6 +239,7 @@ def _gate_row(
     state_dir: Path,
     checkout: str,
     label: str,
+    phase: Any,
     started: float,
     now: float,
     pid: int,
@@ -255,6 +261,8 @@ def _gate_row(
             host = host_of(pid)
             if host:
                 status, where = RUNNING, host
+            elif phase == "cheap":
+                status, where = STARTING, LOCAL
     typical, history_read = typical_seconds(state_dir, checkout, label)
     return {
         "repo": repo,

@@ -59,7 +59,12 @@ function gateRow(g) {
   }).li;
 }
 
-const STATUS_WORDS = { running: 'running', waiting: 'waiting for a slot', unknown: 'state unknown' };
+const STATUS_WORDS = {
+  running: 'running',
+  starting: 'starting · checks before the queue',
+  waiting: 'waiting for a slot',
+  unknown: 'state unknown',
+};
 
 function gateMeta(g) {
   const where = g.where === 'unknown' ? 'where: unknown'
