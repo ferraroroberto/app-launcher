@@ -545,6 +545,12 @@ def test_api_refresh_endpoint_fills_cache(webapp_client, monkeypatch):
     assert [c["kind"] for c in body["columns"]["other"]] == ["pr"]
 
 
+def test_build_board_puts_failing_jobs_above_open_prs():
+    """#3479: a failing job or red CI run is read first, so it sits above the PRs."""
+    columns = board.build_board([], {"prs": [{"kind": "pr"}]}, [{"kind": "job"}, {"kind": "ci"}])
+    assert [c["kind"] for c in columns["other"]] == ["job", "ci", "pr"]
+
+
 def test_session_board_columns_routes_like_the_board(monkeypatch, tmp_path):
     """#1434: the Coding tab's per-session placement is build_board's own
     routing: the needs-you family lands in Your turn, the chief never does,

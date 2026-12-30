@@ -264,8 +264,8 @@ def build_board(
     :data:`_NEEDS_YOU_STATUSES` only (``stalled`` / ``awaiting-decision``
     / ``awaiting-input`` — the needs-you split's three genuinely
     human-actionable outcomes) — a terminal that needs a human.
-    Other = everything else that needs attention but isn't a terminal: open
-    PRs, then failed/stuck/unreadable jobs. Done = today's closed issues only
+    Other = everything else that needs attention but isn't a terminal:
+    failed/stuck/unreadable jobs and red CI, then open PRs. Done = today's closed issues only
     — a merged PR that closed one is already reflected by the issue itself.
 
     The standing fleet chief never routes to Your turn: its
@@ -293,7 +293,7 @@ def build_board(
         "backlog": list(github.get("issues") or []),
         "claude_turn": claude_turn,
         "your_turn": your_turn,
-        "other": list(github.get("prs") or []) + job_cards,
+        "other": job_cards + list(github.get("prs") or []),
         "done": list(github.get("done") or []),
     }
 
