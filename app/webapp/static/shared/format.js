@@ -103,19 +103,21 @@ export function pctText(pct) {
   return Math.round(pct) + '%';
 }
 
-// Color tier for a usage percentage — same 60/80 thresholds as fleet-config's
-// statusline-command.ps1, so every surface agrees on what counts as "close".
-export function usageTier(pct) {
+// Colour tier for a context-window percentage, shared by every surface that
+// colours context. Low on purpose: a window is already heavy well before it is
+// close to full. Usage meters are not context and tier themselves
+// (widgets/usage-meter.js).
+export function contextTier(pct) {
   if (pct == null || isNaN(pct)) return 'muted';
-  if (pct >= 80) return 'danger';
-  if (pct >= 60) return 'warn';
+  if (pct > 50) return 'danger';
+  if (pct > 30) return 'warn';
   return 'good';
 }
 
 // Context use at which a Telegram channel session is flagged: the
-// summary line's alert icon and the popup's highlighted Compact button. Lower
-// than usageTier()'s 60 "warn" on purpose — a compaction wants a head start,
-// not a last-minute scramble.
+// summary line's alert icon and the popup's highlighted Compact button. Higher
+// than contextTier()'s "warn" on purpose: orange is a reading, this asks for
+// an action.
 export const CONTEXT_ALERT_PCT = 50;
 
 // True only for a real figure at or over the threshold; "not known" (null,
