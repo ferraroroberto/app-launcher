@@ -146,6 +146,7 @@ export function pickRow(card, chips) {
   });
   const box = document.createElement('input');
   box.type = 'checkbox';
+  box.className = 'board-queue-box';
   box.value = ref;
   box.dataset.track = 'board.queue-pick';
   box.setAttribute('aria-label', 'Select ' + ref + ': ' + (card.title || ''));

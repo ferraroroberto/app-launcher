@@ -22,7 +22,29 @@
   min-height: var(--row-sm);
   cursor: pointer;
 }
-.board-queue-check input { width: 20px; height: 20px; accent-color: var(--accent); }
+.board-queue-box {
+  -webkit-appearance: none;
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid var(--muted);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  cursor: pointer;
+}
+.board-queue-box:checked { border-color: var(--accent-fill); background: var(--accent-fill); }
+.board-queue-box:checked::after {
+  content: "";
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid var(--accent-fg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
 .board-item-pick > .action-row-main { cursor: pointer; }
 .board-queue-body { display: flex; flex-direction: column; gap: 8px; }
 .board-queue-body p { margin: 0; overflow-wrap: anywhere; }
