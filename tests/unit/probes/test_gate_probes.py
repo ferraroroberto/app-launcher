@@ -101,6 +101,11 @@ def test_unreadable_files_are_unknown_never_no_gate(tmp_path: Path):
     assert [g["status"] for g in body["gates"]] == ["unknown"]
 
 
+def test_any_worktree_suffix_names_its_repo_and_only_digits_an_issue():
+    assert gates.split_checkout("x/alpha-wt-7") == ("alpha", 7)
+    assert gates.split_checkout("x/alpha-wt-ps1475") == ("alpha", None)
+
+
 def test_the_typical_run_is_the_repos_median_passing_gate_across_its_worktrees(tmp_path: Path):
     state = tmp_path / "state"
     state.mkdir()
@@ -115,4 +120,5 @@ def test_the_typical_run_is_the_repos_median_passing_gate_across_its_worktrees(t
     (state / "lane-events.jsonl").write_text("\n".join(events), encoding="utf-8")
     (state / "lane-log.jsonl").write_text(json.dumps({"repo": "alpha", "issue": 4}), encoding="utf-8")
     assert gates.typical_seconds(state, str(primary), "gate") == (200, True)
+    assert gates.typical_seconds(state, str(tmp_path / "alpha-wt-ps9"), "gate") == (200, True)
     assert gates.typical_seconds(state, str(tmp_path / "gamma"), "gate") == (None, True)

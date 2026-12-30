@@ -41,7 +41,8 @@ HISTORY_RUNS = 10
 # took over the pid. Marker times are whole seconds.
 PID_REUSE_SLACK_S = 5.0
 
-_WORKTREE = re.compile(r"(?P<repo>.+)-wt-(?P<issue>\d+)")
+# The suffix is an issue number only when it is all digits (``ps1475`` is not).
+_WORKTREE = re.compile(r"(?P<repo>.+)-wt-(?:(?P<issue>\d+)|.+)")
 _RUNNER = "remote_gate.py"
 
 # path -> ((mtime_ns, size), rows): a poll re-reads a log only when it changed.
@@ -148,10 +149,12 @@ def checkout_key(checkout: Path) -> str:
 
 
 def split_checkout(checkout: str) -> Tuple[str, Optional[int]]:
-    """``(repo name, issue)`` for a checkout path; a ``<repo>-wt-<N>`` worktree names its issue."""
+    """``(repo name, issue)`` for a checkout path; only a ``<repo>-wt-<N>`` worktree names an issue."""
     name = checkout.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
     match = _WORKTREE.fullmatch(name)
-    return (match["repo"], int(match["issue"])) if match else (name, None)
+    if not match:
+        return name, None
+    return match["repo"], int(match["issue"]) if match["issue"] else None
 
 
 def typical_seconds(
