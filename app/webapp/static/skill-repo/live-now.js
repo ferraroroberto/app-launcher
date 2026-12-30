@@ -191,5 +191,6 @@ export function wireLiveNow(onChange, onRedraw) {
   poll = startPoll(readLive, POLL_MS, {
     activeWhile: function () { return state.tab === 'lifeos' && !state.sessionView; },
   });
+  document.addEventListener('launcher:session-view-closed', refreshLiveNow);
   poll.kick();
 }

@@ -330,6 +330,7 @@
     "tests/unit/life_os/test_life_os_relay_stop.py": 18,
     "tests/unit/life_os/test_life_os_stoppable.py": 0,
     "tests/unit/life_os/test_life_os_zombies.py": 0,
+    "tests/unit/life_os/test_live_now_poll.py": 1,
     "tests/unit/life_os/test_relay_state.py": 0,
     "tests/unit/life_os/test_skill_refresh.py": 0,
     "tests/unit/life_os/test_skill_sources.py": 0,
