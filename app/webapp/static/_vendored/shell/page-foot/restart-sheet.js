@@ -35,6 +35,9 @@ export const INSTALL_RESULT_MS = 4000;
 // More names than this flood a phone screen; the rest are counted.
 const MAX_PACKAGE_NAMES = 5;
 
+// `name 1.0 → 2.0` as the server spells it, with the punctuation that ends it.
+const PACKAGE_PAIR = /[\w.\-[\]]+ \S+ → \S+/g;
+
 // The states of one step, as `StepState` in src/self_update.py declares them.
 // state-set-repeat-exempt: the browser's spelling of the server's type, which it cannot import
 const STEP = { RUNNING: 'running', DONE: 'done', FAILED: 'failed', UNKNOWN: 'unknown' };
@@ -59,13 +62,13 @@ function commits(n) {
   return n + (n === 1 ? ' commit' : ' commits');
 }
 
-function packageCount(n) {
+export function packageCount(n) {
   return n + (n === 1 ? ' package' : ' packages');
 }
 
-function packageList(names, max = MAX_PACKAGE_NAMES) {
-  const more = names.length - max;
-  return packageCount(names.length) + ': ' + names.slice(0, max).join(', ') +
+function packageList(names) {
+  const more = names.length - MAX_PACKAGE_NAMES;
+  return packageCount(names.length) + ': ' + names.slice(0, MAX_PACKAGE_NAMES).join(', ') +
     (more > 0 ? ' and ' + more + ' more' : '');
 }
 
@@ -74,15 +77,14 @@ function sentence(text) {
 }
 
 // The packages an update brings, from one check answer, as a sentence before
-// the tap; '' when it brings none or the server does not say. `max` is how many
-// are named before the rest are counted.
-export function plannedText(check, max) {
+// the tap; '' when it brings none or the server does not say.
+export function plannedText(check) {
   const c = check || {};
   if (c.packages === null) {
     return sentence('Could not tell which packages this update installs: ' + (c.packages_reason || 'no reason given'));
   }
   if (!Array.isArray(c.packages) || !c.packages.length) return '';
-  return 'This update also installs ' + packageList(c.packages, max) + '.';
+  return 'This update also installs ' + packageList(c.packages) + '.';
 }
 
 // How the packages of one finished run went, as sentences, or ''. `early`
@@ -350,8 +352,8 @@ function refusedText(before, live, install, listed) {
   return kept + ' Package install failed: ' + blamed + sentence(install.reason || 'no reason given') + recoveryText(install);
 }
 
-// Starts one restart and waits for its outcome; `ui.progress(text)` says how it
-// goes, `ui.finish(text, tone, lines)` ends a run that leaves the sheet open,
+// Starts one restart and waits for its outcome; `ui.progress(text, brief)` says
+// how it goes (`brief`, when given, is for a caller with room for one line), `ui.finish(text, tone, lines)` ends a run that leaves the sheet open,
 // `ui.done(text)` one that reloads. `ui.steps(list)`, when the caller has it,
 // shows the update's steps: the pull's (`upd.steps`), the server's, the restart.
 export async function runRestart(deps, ui, target, upd) {
@@ -400,8 +402,12 @@ export async function runRestart(deps, ui, target, upd) {
       // (a runner that vanished reads `unknown`), so the wait starts after it.
       t0 = deps.now();
       installing = true;
-      ui.progress(mine.install.packages.length ? 'Installing ' + packageList(mine.install.packages) + '…'
-        : 'Installing everything in requirements.txt…');
+      const names = mine.install.packages;
+      if (names.length) {
+        ui.progress('Installing ' + packageList(names) + '…', 'Installing ' + packageCount(names.length) + '…');
+      } else {
+        ui.progress('Installing everything in requirements.txt…');
+      }
       continue;
     }
     if (installing && (mine || !live)) {
@@ -478,6 +484,26 @@ async function refreshTargets(deps, targets, picker) {
   }
 }
 
+// Writes a line of the sheet, each package's name and two versions in a box of
+// their own, so a narrow sheet wraps between packages and never inside one.
+function writeText(el, text) {
+  const pairs = [...text.matchAll(PACKAGE_PAIR)];
+  if (!pairs.length) {
+    el.textContent = text;
+    return;
+  }
+  el.textContent = '';
+  let end = 0;
+  for (const pair of pairs) {
+    const box = document.createElement('span');
+    box.className = 'restart-sheet-pair';
+    box.textContent = pair[0];
+    el.append(text.slice(end, pair.index), box);
+    end = pair.index + pair[0].length;
+  }
+  el.append(text.slice(end));
+}
+
 function setTone(el, tone) {
   if (tone) el.dataset.tone = tone;
   else delete el.dataset.tone;
@@ -545,7 +571,7 @@ async function followPull(deps, posting, showSteps) {
 // `onShaChange()` runs when a check or a pull moves the SHA.
 function wireUpdate(u, deps, isRestarting, onShaChange, showSteps) {
   const state = { updating: false, expectedSha: null, installed: [], steps: [] };
-  const say = (text, tone) => { u.status.textContent = text; setTone(u.status, tone); };
+  const say = (text, tone) => { writeText(u.status, text); setTone(u.status, tone); };
   const showCommits = (subjects) => {
     u.list.innerHTML = '';
     for (const subject of subjects || []) {
@@ -619,7 +645,7 @@ function noteWriter(el, pulledSha) {
   let idle = false;
   const say = (text, tone) => {
     idle = false;
-    el.textContent = text;
+    writeText(el, text);
     setTone(el, tone);
   };
   const sayIdle = () => {
@@ -643,7 +669,7 @@ function stepsWriter(el) {
     for (const step of steps) {
       const item = document.createElement('li');
       item.dataset.step = step.state;
-      item.textContent = stepText(step);
+      writeText(item, stepText(step));
       el.append(item);
     }
     el.hidden = !steps.length;
