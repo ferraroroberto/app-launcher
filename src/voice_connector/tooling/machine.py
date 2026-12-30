@@ -14,7 +14,13 @@ import threading
 from typing import Any, Callable, Dict, List, Mapping, Optional
 
 from src.clients import hub_machine
-from src.clients.hub_machine import HubError, HubMachine, HubOutcomeUnknown, HubRefused, HubUnreachable
+from src.clients.hub_machine import (
+    HubError,
+    HubMachine,
+    HubOutcomeUnknown,
+    HubRefused,
+    HubUnreachable,
+)
 from src.voice_connector.answers import VoiceToolError, clip
 from src.voice_connector.standing.config import CALL_BUDGET_S
 

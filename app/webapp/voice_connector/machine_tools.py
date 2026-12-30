@@ -9,7 +9,12 @@ import anyio
 from mcp.server.mcpserver import MCPServer
 from mcp.types import ToolAnnotations
 
-from app.webapp.voice_connector.write_tools import WRITE, WriteContext, hold_action, logged_write
+from app.webapp.voice_connector.write_tools import (
+    WRITE,
+    WriteContext,
+    hold_action,
+    logged_write,
+)
 from src.voice_connector.tooling import machine
 
 _READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
