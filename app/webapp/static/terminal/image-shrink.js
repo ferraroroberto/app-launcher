@@ -73,7 +73,7 @@ async function browserEncode(bitmap, plan) {
   // JPEG has no alpha: a transparent PNG would turn black behind its text. White
   // is part of the saved picture, not an app colour, so it follows no token.
   if (plan.type === 'image/jpeg') {
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = '#fff'; // js-color-literal-exempt: part of the saved picture, not an app colour
     ctx.fillRect(0, 0, width, height);
   }
   ctx.drawImage(bitmap, 0, 0, width, height);

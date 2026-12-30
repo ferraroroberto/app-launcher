@@ -57,7 +57,7 @@
   background: var(--card-2);
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  box-shadow: var(--shadow);
+  box-shadow: var(--shadow); /* shadow-layer-exempt: a dropdown list under its field */
 }
 .board-repo-list li {
   color: var(--fg);

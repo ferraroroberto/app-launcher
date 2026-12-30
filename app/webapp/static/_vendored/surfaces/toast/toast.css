@@ -53,7 +53,7 @@
   line-height: 1.5;
   text-align: center;
   text-wrap: balance;
-  box-shadow: var(--shadow, 0 10px 34px rgba(0, 0, 0, 0.5));
+  box-shadow: var(--shadow, 0 10px 34px rgba(1, 4, 9, 0.5));
   /* Above every overlay (a full-screen terminal, a modal backdrop): a transient
      message raised while one is open must not render behind it. */
   z-index: 400;

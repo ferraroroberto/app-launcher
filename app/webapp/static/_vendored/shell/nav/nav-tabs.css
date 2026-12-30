@@ -260,7 +260,8 @@
     background: var(--tabbar-bg);
     border: 1px solid var(--tabbar-border);
     border-radius: var(--radius-nav);
-    box-shadow: var(--tabbar-shadow, 0 10px 30px -6px rgba(0, 0, 0, 0.6));
+    /* shadow-layer-exempt: .tabs is the floating bottom-nav bar itself */
+    box-shadow: var(--tabbar-shadow, 0 10px 30px -6px rgba(1, 4, 9, 0.6));
     -webkit-backdrop-filter: blur(24px) saturate(180%);
     backdrop-filter: blur(24px) saturate(180%);
     /* Own composited layer, so iOS repaints the fixed bar on the same frame

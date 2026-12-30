@@ -7,7 +7,7 @@
 
 import { els, state } from '../state.js';
 
-// Exception to the design tokens: these are the sixteen ANSI colours a program's
+// js-color-literal-exempt: these are the sixteen ANSI colours a program's
 // output names by number, not app colours. Each is picked to read on the light
 // terminal ground, and xterm takes literals, not custom properties.
 const LIGHT_ANSI = {

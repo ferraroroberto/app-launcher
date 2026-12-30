@@ -151,16 +151,14 @@
 }
 .action-row-meta-text:empty + .action-row-meta-tail::before { content: none; }
 
-/* The overline role (design.md typography): a list group header, the one place
- * the type scale allows capitals. Its class name is the contract, so a date or
- * a state group above a run of rows is never read as a label set in capitals. */
+/* The overline role (design.md typography): a list group header (a date, a
+ * state), in sentence case at the label size. Weight and colour set it apart
+ * from the rows, never capitals or letter spacing. */
 .overline {
   margin: 4px 14px 6px;
-  font-size: var(--font-caption);
+  font-size: var(--font-body-sm);
   font-weight: 600;
   line-height: 1.1;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--muted);
 }
 

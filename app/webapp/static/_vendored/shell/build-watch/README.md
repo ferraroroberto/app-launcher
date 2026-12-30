@@ -42,4 +42,4 @@ Those of `toast` (`--tabbar-bg`, `--tabbar-border`, `--ink`, `--radius-md`, `--f
 
 ## Don't diverge
 
-`build-watch.js` and `build-watch.css` are vendored verbatim. To change the cadence, the copy or the verdict, change them **here in `project-scaffolding`** and re-vendor downstream. Pinned by `tests/vendored/test_build_watch.py`, which drives the real module under Node. Streamlit POC spikes are exempt.
+`build-watch.js` and `build-watch.css` are vendored verbatim. To change the cadence, the copy or the verdict, change them **here in `project-scaffolding`** and re-vendor downstream. Pinned by `tests/unit/shell/test_build_watch.py`, which drives the real module under Node. Streamlit POC spikes are exempt.
