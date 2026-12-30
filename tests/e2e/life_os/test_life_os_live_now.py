@@ -10,6 +10,7 @@ from playwright.sync_api import Page, expect
 
 from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import open_row_menu
+from tests.e2e.fixtures.waits import wait_until
 from tests.e2e.life_os._support import (
     _RESUMABLE_SID,
     _convo_rows,
@@ -18,6 +19,7 @@ from tests.e2e.life_os._support import (
     _open_conversations,
     _open_life,
 )
+from tests.e2e.life_os.test_life_os_conversation_list import _SWIPE
 
 pytestmark = pytest.mark.smoke
 
@@ -81,17 +83,58 @@ def _back_returns_to_the_opener(page: Page, base_url: str) -> None:
     _back_to(page, "Code", "#tabClaude")
 
 
+def _swipe(page: Page, index: int, dx: int) -> dict:
+    return page.evaluate(_SWIPE, {
+        "index": index, "dx": dx, "type": "touch",
+        "rows": "#lifeOsLiveList .lifeos-live-row"})
+
+
+def _a_live_row_swipes_to_pin_and_stop(page: Page, live: list) -> None:
+    """#3552: left pins the saved conversation, or says why it can't; right stops."""
+    pins, stops = [], []
+
+    def _pin(route):
+        body = _json.loads(route.request.post_data)
+        pins.append(body)
+        live[1]["pin"]["pinned"] = body["pinned"]
+        route.fulfill(status=200, content_type="application/json", body="{}")
+
+    def _stop(route):
+        stops.append(route.request.url.split("/")[-2])
+        route.fulfill(status=200, content_type="application/json", body="{}")
+
+    page.route(re.compile(r".*/conversations/pin$"), _pin)
+    page.route(
+        re.compile(r".*/api/claude-code/sessions$"),
+        lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=_json.dumps({"sessions": [_session("s-named", "journal-daily")]})),
+    )
+    page.route(re.compile(r".*/api/claude-code/sessions/[^/]+/stop$"), _stop)
+
+    assert _swipe(page, 0, -330) == {
+        "side": "trailing", "label": "Not saved yet", "after": "trailing"}
+    assert _swipe(page, 1, -330) == {"side": "trailing", "label": "Pin", "after": ""}
+    wait_until(page, lambda: pins == [{"file": "trip.md", "pinned": True}], "the swiped pin")
+    expect(page.locator("#lifeOsLiveList .swipe-pane--trailing").nth(1)).to_have_text("Unpin")
+    assert _swipe(page, 1, 330) == {"side": "leading", "label": "Stop", "after": ""}
+    wait_until(page, lambda: stops == ["s-named"], "the swiped stop")
+
+
 @pytest.mark.iphone
 def test_live_sessions_lead_the_tab_and_leave_the_list(authed_page: Page, base_url: str) -> None:
     """One row per running session, named by its skill until it has a title,
     and its conversation is not listed a second time. Back from a row's view returns to its opener."""
     _mock_skills(authed_page)
     _mock_conversations(authed_page)
-    _mock_live(authed_page, [
-        _session("s-new", "sparring-work", state="running", live_title="\u2733 Claude Code"),
+    live = [
+        _session("s-new", "sparring-work", state="running", live_title="\u2733 Claude Code",
+                 pin=None, pin_unknown=False),
         _session("s-named", "journal-daily", manual_title="Skills gap",
-                 conversations=[_RESUMABLE_SID]),
-    ])
+                 conversations=[_RESUMABLE_SID],
+                 pin={"skill": "journal-daily", "file": "trip.md", "pinned": False}),
+    ]
+    _mock_live(authed_page, live)
     _open_life(authed_page, base_url)
 
     rows = authed_page.locator("#lifeOsLiveList .lifeos-live-row")
@@ -100,6 +143,8 @@ def test_live_sessions_lead_the_tab_and_leave_the_list(authed_page: Page, base_u
         ["Running \u00b7 2m", "Waiting for you \u00b7 2m \u00b7 journal-daily"])
     expect(authed_page.locator("#lifeOsSkillsHead")).to_be_visible()
     surface(authed_page, "lifeos.live")
+
+    _a_live_row_swipes_to_pin_and_stop(authed_page, live)
 
     _open_conversations(authed_page, base_url)
     expect(rows).to_have_count(1)
