@@ -1,6 +1,6 @@
 /* Live now: one row per session running in the Life OS checkout, above the
  * skills, read from the session host so a session shows before Life OS has
- * recorded its conversation. A tap opens it on the Code tab; its kebab renames
+ * recorded its conversation. A tap opens its session view; its kebab renames
  * it, the same rename as everywhere else. While the group shows, the
  * conversation list leaves those conversations out. It steps aside during a
  * search, whose results keep every match with its own live mark.
@@ -14,7 +14,6 @@ import { actionRow, ACTION_ROW_MENU } from '../widgets/action-rows.js';
 import { fmtDuration } from '../shared/format.js';
 import { sessionTitle } from '../shared/session-title.js';
 import { fetchSessions, openSession, openSessionRename } from '../sessions/sessions.js';
-import { setTab } from '../tabs.js';
 import { liveMark } from './convo-list.js';
 
 const POLL_MS = 5000;
@@ -68,7 +67,6 @@ function sessionOf(s) {
 }
 
 function openLive(s) {
-  setTab('claude');
   fetchSessions().catch(function () {});
   openSession(sessionOf(s));
 }
@@ -95,7 +93,7 @@ function liveRow(s) {
       fmtDuration(s.age_seconds),
       title === s.name ? '' : s.name,
     ].filter(Boolean).join(' · '),
-    label: 'Open ' + title + ' on Code',
+    label: 'Open ' + title,
     onMain: open,
     trailing: mark,
     kebabClass: 'lifeos-menu-anchor',
@@ -104,7 +102,7 @@ function liveRow(s) {
   menu.attach(s.session_id, row.kebab, [
     {
       dataset: { item: 'lifeos-live-open', track: 'life-os.live-open' },
-      glyph: 'messages-square', label: 'Open on Code',
+      glyph: 'messages-square', label: 'Open',
       onTap: open,
     },
     {
@@ -161,6 +159,9 @@ export function refreshLiveNow() {
 export function wireLiveNow(onChange, onRedraw) {
   onMembership = onChange;
   onPaint = onRedraw;
-  poll = startPoll(readLive, POLL_MS, { activeWhile: function () { return state.tab === 'lifeos'; } });
+  // Idle under the session view, which covers the group on a phone.
+  poll = startPoll(readLive, POLL_MS, {
+    activeWhile: function () { return state.tab === 'lifeos' && !state.sessionView; },
+  });
   poll.kick();
 }

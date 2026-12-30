@@ -40,10 +40,51 @@ def _mock_live(page: Page, sessions: list) -> None:
     )
 
 
+def _back_to(page: Page, name: str, tab: str) -> None:
+    back = page.locator("#terminalBack")
+    expect(back).to_have_attribute("aria-label", f"Back to {name}")
+    back.click()
+    expect(page.locator("#terminalOverlay")).to_be_hidden()
+    expect(page.locator(tab)).to_have_attribute("aria-selected", "true")
+
+
+def _back_returns_to_the_opener(page: Page, base_url: str) -> None:
+    """#3549, on the desktop window and the phone: Life comes back scrolled
+    where it was, Code as itself, and a link straight to a session goes to
+    Code although the page restored the Life tab."""
+    page.route(
+        re.compile(r".*/api/claude-code/sessions$"),
+        lambda route: route.fulfill(
+            status=200, content_type="application/json",
+            body=_json.dumps(
+                {"sessions": [_session("s-new", "sparring-work", kind="remote")]}),
+        ),
+    )
+    page.set_viewport_size({"width": page.viewport_size["width"], "height": 260})
+    # The wide layout scrolls main.app, a phone the document.
+    position = "window.scrollY + document.querySelector('main.app').scrollTop"
+    row = page.locator("#lifeOsLiveList .action-row-main").last
+    row.evaluate("e => e.scrollIntoView({block: 'center'})")
+    scrolled = page.evaluate(position)
+    assert scrolled > 0
+    row.click()
+    _back_to(page, "Life", "#tabLifeOS")
+    page.wait_for_function(f"y => Math.abs({position} - y) < 2", arg=scrolled)
+
+    page.locator("#tabClaude").click()
+    page.locator('#sessionsList li[data-session-id="s-new"] .action-row-main').click()
+    _back_to(page, "Code", "#tabClaude")
+
+    page.locator("#tabLifeOS").click()
+    page.goto(f"{base_url}/?session=s-new", wait_until="domcontentloaded")
+    expect(page.locator("#chatPane")).to_be_visible()
+    _back_to(page, "Code", "#tabClaude")
+
+
 @pytest.mark.iphone
 def test_live_sessions_lead_the_tab_and_leave_the_list(authed_page: Page, base_url: str) -> None:
     """One row per running session, named by its skill until it has a title,
-    and its conversation is not listed a second time."""
+    and its conversation is not listed a second time. Back from a row's view returns to its opener."""
     _mock_skills(authed_page)
     _mock_conversations(authed_page)
     _mock_live(authed_page, [
@@ -65,12 +106,14 @@ def test_live_sessions_lead_the_tab_and_leave_the_list(authed_page: Page, base_u
     expect(_convo_rows(authed_page).locator(".action-row-title")).to_have_text(
         ["an early trial run"])
 
+    _back_returns_to_the_opener(authed_page, base_url)
+
 
 def test_the_group_says_what_it_knows_then_renames_and_opens(
     authed_page: Page, base_url: str
 ) -> None:
     """An unreadable host is said, nothing live hides the group, and a row's
-    kebab renames its session while a tap opens it on Code."""
+    kebab renames its session while a tap opens its view."""
     live: dict = {"available": False, "sessions": []}
     sent: list = []
     _mock_skills(authed_page)
@@ -112,5 +155,4 @@ def test_the_group_says_what_it_knows_then_renames_and_opens(
     assert sent == [{"title": "LinkedIn announcement"}]
 
     authed_page.locator("#lifeOsLiveList .action-row-main").click()
-    expect(authed_page.locator("#tabClaude")).to_have_attribute("aria-selected", "true")
     expect(authed_page.locator("#chatPane")).to_be_visible()

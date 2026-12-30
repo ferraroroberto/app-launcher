@@ -939,7 +939,7 @@ surfaces:
       - the composer under either
       - a status strip with the terminal's state and activity
     does:
-      - Back closes the view
+      - Back closes the view and returns to the tab it was opened from, which its label names (Back to Life), with that tab scrolled where it was; after a link straight to a session it goes to Code
       - the switch changes mode and remembers it per session
       - the title and the model chip follow the session while the view is open, in either mode
       - a tap on the context ring toasts how full the window is; a Claude or Antigravity session always shows the ring with its percentage beside it, or a dash and the reason while the number is unknown
@@ -2743,7 +2743,7 @@ surfaces:
     reach:
       - the kebab of a row under Live now
     holds:
-      - Open on Code and Rename
+      - Open and Rename
     links:
       - to: terminal.rename-dialog
         via: Rename
