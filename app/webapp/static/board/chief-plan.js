@@ -109,6 +109,7 @@ export function foldGroup(opts) {
   mark.innerHTML = icon('chevron-right');
   sum.append(label, mark);
   wrap.appendChild(sum);
+  (opts.before || []).forEach(function (node) { wrap.appendChild(node); });
   if (opts.note) wrap.appendChild(planLine('board-plan-section-note', opts.note));
   const list = document.createElement('ul');
   list.className = 'card-list board-list';

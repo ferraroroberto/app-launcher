@@ -74,7 +74,7 @@ import {
   buildDrawer, drawerId, drawerShape, endDrawerRender, openDrawerItem, refreshSteerRow,
   steerChip, syncDrawerLifecycle,
 } from './drawer.js';
-import { openOwnerAnswersAt, renderChiefPlan } from './chief-plan.js';
+import { chiefRunState, openOwnerAnswersAt, renderChiefPlan } from './chief-plan.js';
 import { ownerNeedsCount, renderOwnerChecks } from './owner/owner-checks.js';
 import { placePlanGate, planGateEl, prunePlanGates } from './plan-gate.js';
 import { permissionGateEl, prunePermissionGates } from './permission-gate.js';
@@ -100,6 +100,9 @@ import {
   bucketChipEls, bucketNodes, hasBuckets, notPlannedCount,
 } from './backlog-buckets.js';
 import { sizeLaneGrid, watchLaneGrid } from './lane-grid.js';
+import {
+  isSelecting, pickRow, queueMenuItem, syncQueuePicks, syncQueueSheet, wireQueueSend,
+} from './queue-send.js';
 
 // `gh` marks where a column's cards come from: 'all' columns are GitHub-only,
 // so before the cache is loaded their count is unknown, never zero; 'part'
@@ -361,6 +364,7 @@ function stampEl(text) {
 }
 
 function renderIssueCard(card) {
+  if (card.bucket === 'not_planned' && isSelecting()) return pickRow(card, bucketChipEls(card));
   // Claim owner liveness: a dead claim is a provably gone lane — not in
   // progress, startable again; an unknown one keeps the in-progress lock but
   // says the owner could not be verified.
@@ -410,6 +414,7 @@ function renderIssueCard(card) {
     (claimUnverified ? ' (owner unverified)' : '');
   const kebab = row.kebab;
   issueMenu.attach(card.repo + '#' + card.number, kebab, [
+    queueMenuItem(card),
     {
       dataset: { item: 'board-issue-yolo' }, glyph: 'zap',
       label: 'YOLO (start and ship)', ariaLabel: 'YOLO issue #' + card.number + ' (start and ship)',
@@ -549,7 +554,9 @@ export function renderDoneCard(card, stampRef) {
 // from outside the card.
 function renderCard(colKey, card, openItem) {
   let outside = null;
-  if (colKey === 'backlog') outside = [repoInProjects(card.repo), !!playbookCount()];
+  // Picks are not stamped: queue-send paints them in place, so the drawn row
+  // still equals its rebuilt twin and keeps focus across a poll.
+  if (colKey === 'backlog') outside = [repoInProjects(card.repo), !!playbookCount(), isSelecting()];
   if (colKey === 'done') outside = canSaveAsPlaybook(card);
   return rowFrom(buildCard(colKey, card, openItem),
     [Object.assign({}, card, { age_seconds: undefined }), outside]);
@@ -809,6 +816,8 @@ export function renderBoard() {
   prunePlanGates(visible.your_turn.concat(visible.claude_turn));
   prunePermissionGates(visible.your_turn.concat(visible.claude_turn));
   const owner = renderOwnerChecks(body, openOwnerAnswersAt);
+  syncQueuePicks(visible.backlog);
+  syncQueueSheet(chiefRunState(body, liveRead));
   COLUMNS.forEach(function (col) {
     renderLane(col, visible[col.key], openItem, body, ghLoaded, liveRead,
       col.key === 'your_turn' ? owner : 0);
@@ -962,6 +971,7 @@ export function wireBoard() {
   wirePlaybooks();
   wireJournal();
   wireDigest();
+  wireQueueSend();
   openDesktopColumns();
   watchLaneGrid(els.boardColumns);
   wireFoldAll(els.boardFoldAll, els.boardColumns);

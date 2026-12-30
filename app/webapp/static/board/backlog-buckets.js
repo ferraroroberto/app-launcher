@@ -14,6 +14,7 @@
 import { chip } from '../widgets/glance.js';
 import { foldGroup } from './chief-plan.js';
 import { BUCKETS } from './plan-buckets.js';
+import { queueBar } from './queue-send.js';
 
 // The buckets drawn open, top to bottom, with their chip tone.
 const OPEN = [
@@ -57,7 +58,7 @@ export function bucketChipEls(card) {
 
 // One open bucket as a fold on the plan card's heading, open until the reader
 // folds it; nothing when it is empty. `opts.track` is the fold's usage-log id
-// (a builder in .fleet.toml).
+// (a builder in .fleet.toml), `opts.bar` the nodes above its rows.
 function bucketGroup(opts, rows) {
   if (!rows.length) return null;
   const li = document.createElement('li');
@@ -68,6 +69,7 @@ function bucketGroup(opts, rows) {
     track: opts.track,
     heading: HEADINGS[opts.key] + ' (' + rows.length + ')' + (opts.note ? ' · ' + opts.note : ''),
     rows: rows,
+    before: opts.bar,
     cls: 'board-bucket-fold',
   }));
   return li;
@@ -132,7 +134,7 @@ export function bucketNodes(cards, body, renderRow) {
     bucketGroup({ key: 'queued', track: 'board.backlog-queued-fold' }, rowsOf('queued')),
     bucketGroup({ key: 'blocked', track: 'board.backlog-blocked-fold', cls: 'is-blocked' }, rowsOf('blocked')),
     bucketGroup({ key: 'not_planned', track: 'board.backlog-not-planned-fold',
-      cls: 'is-not-planned' }, rowsOf('not_planned')),
+      cls: 'is-not-planned', bar: [queueBar()] }, rowsOf('not_planned')),
   ].forEach(function (node) { if (node) nodes.push(node); });
   [
     foldedBucket({ key: 'umbrella', track: 'board.backlog-umbrella-fold', rows: rowsOf('umbrella') }),

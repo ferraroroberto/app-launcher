@@ -4,5 +4,51 @@
 .board-bucket-fold > .board-plan-fold-summary,
 .board-bucket-sum > .board-bucket-sum-line { padding-inline: var(--board-card-inset, 14px); }
 .board-bucket-sum > .board-bucket-sum-line { margin: 4px 0 2px; }
+/* Not planned's Select bar and picked rows (board/queue-send.js). */
+.board-queue-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 4px var(--board-card-inset, 14px) 8px;
+}
+.board-queue-bar > button { min-height: var(--row-sm); padding: 0 8px; white-space: nowrap; }
+.board-queue-send { flex: 1; }
+.board-queue-check {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--row-sm);
+  min-height: var(--row-sm);
+  cursor: pointer;
+}
+.board-queue-box {
+  -webkit-appearance: none;
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 20px;
+  height: 20px;
+  margin: 0;
+  border: 2px solid var(--muted);
+  border-radius: var(--radius-sm);
+  background: var(--card);
+  cursor: pointer;
+}
+.board-queue-box:checked { border-color: var(--accent-fill); background: var(--accent-fill); }
+.board-queue-box:checked::after {
+  content: "";
+  width: 5px;
+  height: 10px;
+  margin-top: -2px;
+  border: solid var(--accent-fg);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.board-item-pick > .action-row-main { cursor: pointer; }
+.board-queue-body { display: flex; flex-direction: column; gap: 8px; }
+.board-queue-body p { margin: 0; overflow-wrap: anywhere; }
+/* One ref per line, in the order picked. */
+#boardQueueList { white-space: pre-line; }
 .board-bucket.is-waiting .board-plan-fold-summary,
 .board-bucket.is-unknown .board-plan-fold-summary { color: var(--attention-text); }
