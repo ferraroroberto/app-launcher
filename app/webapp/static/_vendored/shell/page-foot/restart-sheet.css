@@ -39,6 +39,14 @@
 .restart-sheet-note {
   margin: var(--space-sm, 8px) 0;
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* A package's name and two versions wrap as one; only a pair wider than the
+   sheet breaks inside itself. */
+.restart-sheet-pair {
+  display: inline-block;
+  max-width: 100%;
 }
 
 .restart-sheet-note[data-tone="warning"],
@@ -80,8 +88,10 @@
 .restart-sheet-log {
   margin: 0 0 var(--space-sm, 8px);
   max-height: 10rem;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--muted);
 }
@@ -103,6 +113,7 @@
 .restart-sheet-update-note {
   margin: var(--space-sm, 8px) 0;
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .restart-sheet-update-note[data-tone="warning"],

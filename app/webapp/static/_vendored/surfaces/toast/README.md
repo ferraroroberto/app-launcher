@@ -33,6 +33,7 @@ showToast('Sent', undefined, { host: sheetToastEl }); // inside an open modal sh
 showToast('Snoozed', undefined, { action: { label: 'Undo', onClick: undo } }); // one action, 10 s
 ```
 
+- **Centred on the content.** Where `nav-tabs.css` turns the nav into a left rail (a fine pointer from 1100px), the toast centres on the space right of the rail; otherwise on the window. It needs no per-app setting beyond the nav being a direct `<body>` child.
 - **One toast at a time.** A new call replaces the one on screen and restarts the timer. Each sheet toast keeps its own timer.
 - **Plain text only.** The message is written as a text node (inside `span.toast-text`), so server text needs no escaping. A toast carries no HTML; a message that needs more than one line of text and one button is an inline status or a modal.
 - **At most one action.** `opts.action = { label, onClick }` adds one `button-ghost` (`data-track="toast.action"`) after the message, for the undo a reversible command offers. A tap runs `onClick` and hides the toast, unless `onClick` showed a toast of its own (an Undo saying "Restored"), which stays; the toast stays 10 s by default so the offer can be reached. It is never the only way to an outcome, because the toast expires. The page needs the vendored `button` stylesheet.

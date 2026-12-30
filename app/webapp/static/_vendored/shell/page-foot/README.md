@@ -148,7 +148,7 @@ With `update` on, `restart_router` also checks the remote **once per process sta
   | `up-to-date`, `checking` past the wait, `not-started`, unreadable | nothing | |
   | `behind` (setting off) | "Update available" | **Pull and restart** |
   | `behind`, `pull.state` `pulled` | "Update downloaded" | **Restart** |
-  | `behind` with `packages`, either case above | the same text and "This update also installs 2 packages: …" (two names, then a count) | the same |
+  | `behind` with `packages`, either case above | the same text with ", installs 2 packages" (a count; the sheet names them) | the same |
   | `behind`, `pull.state` `refused` or `failed` | "Not updated automatically. Pull refused: …" / "Pull failed: …" | none |
   | `ahead`, `diverged`, `dirty`, `wrong-branch`, `unknown`, setting **on** | "Not updated automatically." and the sheet's wording for that state | none |
   | the same states, setting off | nothing (the sheet's Check for update says it on a tap) | |
@@ -171,7 +171,7 @@ The toast is laid out by `build-watch.css` (and the `toast`, `button` and `icon-
 
 ### Outcomes
 
-After the `202`, the page polls `/api/version` and `/api/restart` every 1.5 s for up to 90 s. While the record says the runner is installing, the page shows "Installing 2 packages: …" and the 90 s start only when that ends. `built_at` is captured at process start, so a new process shows even when the SHA did not change.
+After the `202`, the page polls `/api/version` and `/api/restart` every 1.5 s for up to 90 s. While the record says the runner is installing, the sheet shows "Installing 2 packages: …" (the startup toast only the count, "Installing 2 packages…") and the 90 s start only when that ends. `built_at` is captured at process start, so a new process shows even when the SHA did not change.
 
 | Outcome | When | Shown |
 | --- | --- | --- |
