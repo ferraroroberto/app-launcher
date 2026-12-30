@@ -587,6 +587,7 @@
     "tests/unit/voice_connector/test_fleet_reads.py": 0,
     "tests/unit/voice_connector/test_import_boundary.py": 0,
     "tests/unit/voice_connector/test_launcher_client.py": 0,
+    "tests/unit/voice_connector/test_machine_tools.py": 0,
     "tests/unit/voice_connector/test_memory.py": 0,
     "tests/unit/voice_connector/test_notices.py": 0,
     "tests/unit/voice_connector/test_read_tools.py": 0,
