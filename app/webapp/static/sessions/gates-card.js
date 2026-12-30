@@ -73,11 +73,17 @@ function gateMeta(g) {
     STATUS_WORDS[g.status] || STATUS_WORDS.unknown,
     duration(g.elapsed_seconds),
     where,
-    progress(g),
+    g.stage ? stageWords(g.stage) : progress(g),
   ];
   // A gate is the normal case; any other label says which run this is.
   if (g.label !== 'gate') parts.unshift(g.label);
   return parts.join(' · ');
+}
+
+// The stage the gate itself published; 'unknown' is one it published unreadably.
+function stageWords(stage) {
+  if (stage === 'unknown') return 'stage unknown';
+  return stage.name + ' · ' + stage.index + ' of ' + stage.total;
 }
 
 // The estimate is elapsed over the repo's typical run, never a reading from inside the gate.

@@ -4,7 +4,8 @@
 finish. A slot marker in ``gate-slots/`` means it runs here, a queue ticket that
 it waits, and a ``remote_gate.py`` child process that it runs on a gate host. A
 gate with none of these whose marker says ``"phase": "cheap"`` is starting: its
-cheap checks run here before it queues.
+cheap checks run here before it queues. A running gate may name the stage it has
+reached (``fleet_core/gate_stage.py`` in fleet-config).
 A fact that cannot be established is ``unknown``: a file that cannot be read
 never reads as "no gate", and a marker whose process is gone is no gate at all.
 """
@@ -44,6 +45,7 @@ PID_REUSE_SLACK_S = 5.0
 # The suffix is an issue number only when it is all digits (``ps1475`` is not).
 _WORKTREE = re.compile(r"(?P<repo>.+)-wt-(?:(?P<issue>\d+)|.+)")
 _RUNNER = "remote_gate.py"
+_STAGE_KEYS = ("stage", "stage_index", "stage_total", "stage_started")
 
 # path -> ((mtime_ns, size), rows): a poll re-reads a log only when it changed.
 _LOG_CACHE: Dict[str, Tuple[Tuple[int, int], List[Dict[str, Any]]]] = {}
@@ -83,6 +85,24 @@ def _epoch(value: Any) -> Optional[float]:
     except ValueError:
         return None
     return parsed.replace(tzinfo=parsed.tzinfo or timezone.utc).timestamp()
+
+
+def _stage(row: Dict[str, Any]) -> Any:
+    """``{name, index, total}``, ``None`` for a marker that names no stage, else ``unknown``."""
+    if not any(key in row for key in _STAGE_KEYS):
+        return None
+    name, index, total, started = (row.get(key) for key in _STAGE_KEYS)
+    # ``type`` rather than ``isinstance``: ``True`` is not stage 1.
+    if (
+        not isinstance(name, str)
+        or not name.strip()
+        or type(index) is not int
+        or type(total) is not int
+        or not 1 <= index <= total
+        or _epoch(started) is None
+    ):
+        return UNKNOWN
+    return {"name": name.strip(), "index": index, "total": total}
 
 
 def _listing(folder: Path) -> Optional[List[str]]:
@@ -238,9 +258,7 @@ def read(
         if live is False:
             continue
         label = str(row.get("label") or "gate")
-        gates.append(
-            _gate_row(state_dir, checkout, label, row.get("phase"), started, now, pid, live, slots, host_of)
-        )
+        gates.append(_gate_row(state_dir, checkout, label, row, started, now, pid, live, slots, host_of))
     gates.sort(key=_order)
     return {"state": state, "gates": gates}
 
@@ -249,7 +267,7 @@ def _gate_row(
     state_dir: Path,
     checkout: str,
     label: str,
-    phase: Any,
+    marker: Dict[str, Any],
     started: float,
     now: float,
     pid: int,
@@ -271,7 +289,7 @@ def _gate_row(
             host = host_of(pid)
             if host:
                 status, where = RUNNING, host
-            elif phase == "cheap":
+            elif marker.get("phase") == "cheap":
                 status, where = STARTING, LOCAL
     typical, history_read = typical_seconds(state_dir, checkout, label)
     return {
@@ -280,6 +298,7 @@ def _gate_row(
         "label": label,
         "status": status,
         "where": where,
+        "stage": _stage(marker) if status == RUNNING else None,
         "elapsed_seconds": max(0, round(now - started)),
         # Time actually running, which the estimate compares: queueing is not progress.
         "run_seconds": max(0, round(now - since)) if status == RUNNING else None,

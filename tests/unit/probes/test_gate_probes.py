@@ -101,6 +101,25 @@ def test_unreadable_files_are_unknown_never_no_gate(tmp_path: Path):
     assert [g["status"] for g in body["gates"]] == ["unknown"]
 
 
+_STAGE = {"stage": "security", "stage_index": 3, "stage_total": 5, "stage_started": _STARTED}
+
+
+@pytest.mark.parametrize("keys, stage", [
+    (_STAGE, {"name": "security", "index": 3, "total": 5}),
+    ({}, None),
+    ({"stage": "security"}, "unknown"),
+    ({**_STAGE, "stage": " "}, "unknown"),
+    ({**_STAGE, "stage_index": 6}, "unknown"),
+    ({**_STAGE, "stage_index": True}, "unknown"),
+    ({**_STAGE, "stage_total": "5"}, "unknown"),
+    ({**_STAGE, "stage_started": "soon"}, "unknown"),
+])
+def test_a_running_gates_stage_is_whole_or_unknown(tmp_path: Path, keys, stage):
+    _marker(tmp_path, 1, tmp_path / "alpha", **keys)
+    _slot(tmp_path, "gate.1.abc.json")
+    assert [g["stage"] for g in _read(tmp_path)["gates"]] == [stage]
+
+
 def test_rows_read_running_then_starting_then_waiting_this_pc_first():
     ordered = [  # (status, where, elapsed)
         ("running", "local", 90), ("running", "local", 10), ("running", "mac", 500),
