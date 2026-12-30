@@ -1,0 +1,25 @@
+    <!-- Send Not planned issues to the chief's queue (board/queue-send.js): the
+         picked refs, which end of the queue, and Send, the one primary action.
+         Nothing is sent while the chief is not running. -->
+    <dialog id="boardQueueDialog" class="detail-dialog board-queue-dialog" data-surface="board.queue-sheet" data-track-view="sheet.board-queue" aria-labelledby="boardQueueHeading">
+      <div class="detail-card">
+        <div class="detail-header">
+          <h2 id="boardQueueHeading" tabindex="-1" autofocus><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-send-horizontal"></use></svg> <span>Send to queue</span></h2>
+          <button data-track="board-queue.close" type="button" id="boardQueueClose" class="icon-button detail-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="board-queue-body">
+          <p id="boardQueueList" class="small"></p>
+          <div class="segmented segmented--verbs" role="group" aria-label="End of the queue">
+            <button data-track="board-queue.back" type="button" class="segmented-item" aria-pressed="true" data-value="back">Back of the queue</button>
+            <button data-track="board-queue.front" type="button" class="segmented-item" aria-pressed="false" data-value="front">Front of the queue</button>
+          </div>
+          <p id="boardQueueHint" class="muted small"></p>
+        </div>
+        <div class="detail-actions">
+          <p id="boardQueueNote" class="muted small" role="status" hidden></p>
+          <button data-track="board-queue.send" type="button" id="boardQueueSend" class="button-primary detail-save-btn">Send</button>
+        </div>
+      </div>
+    </dialog>

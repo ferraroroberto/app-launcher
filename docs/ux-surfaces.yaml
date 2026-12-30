@@ -1616,6 +1616,8 @@ surfaces:
         via: Start with
       - to: board.issue-menu
         via: row kebab
+      - to: board.queue-sheet
+        via: Not planned's Select, then Send to queue
 
   - id: board.worktree-menu
     area: board
@@ -1662,9 +1664,30 @@ surfaces:
       - Copy link
       - Start with playbook, once a playbook exists
       - Open in Jobs, on a job's own row
+      - Send to queue, on a Not planned row
     links:
       - to: board.playbook-start
         via: Start with playbook
+      - to: board.queue-sheet
+        via: Send to queue
+
+  - id: board.queue-sheet
+    area: board
+    title: Send to queue sheet
+    root: data-surface
+    walk:
+      state: initial
+      from: board.issue-menu
+      trigger: '.row-menu [data-item="board-issue-queue"]'
+    reach:
+      - Send to queue in a Not planned row's menu
+      - Select in the Backlog's Not planned group, tick the issues (or Select all), then Send to queue
+    holds:
+      - the picked issues, in the order picked
+      - Back of the queue (the default) or Front of the queue
+      - a Send button, disabled with the reason while the chief is not running
+    does:
+      - Send tells the chief in one message which issues to queue and at which end; the chief writes the plan, and a row leaves Not planned once the plan holds it
 
   - id: board.digest
     area: board

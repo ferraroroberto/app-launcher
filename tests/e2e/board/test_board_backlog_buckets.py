@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -21,6 +22,7 @@ from tests.e2e.board._support import (
     _route_board_from,
     _unfold,
 )
+from tests.e2e.board._chief_support import _CHIEF_CARD
 from tests.e2e.fixtures.waits import stable_eval
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
@@ -50,7 +52,7 @@ _PLAN_FILE = {
 }
 
 
-def _payload(tmp_path, plan_state="ok"):
+def _payload(tmp_path, plan_state="ok", more=()):
     issues = [
         _issue(11, "Lane holds this one"),
         _issue(12, "Shipped, needs a check", ["needs-validation"]),
@@ -61,6 +63,7 @@ def _payload(tmp_path, plan_state="ok"):
         _issue(17, "Waits on the docs fix"),
         _issue(18, "Owner row without the label"),
         _issue(3, "Old idea in a resting repo", repo="sleepy"),
+        *more,
     ]
     records = [_issue(90, "codebase-audit ledger", ["audit-meta"])]
     path = tmp_path / "chief-plan.json"
@@ -187,3 +190,78 @@ def test_backlog_buckets_count_fold_and_name_the_plan_groups(
         "Unknown (9) · plan unreadable"])
     expect(authed_page.locator(f"{LANE} .board-lane-exception")).to_be_hidden()
 
+
+
+def test_not_planned_issues_go_to_the_queue_in_the_order_picked(
+    authed_page: Page, base_url: str, tmp_path
+) -> None:
+    """#3479: Select three Not planned issues and send them: one message names
+    all three and the end, in the order picked. With no chief running the sheet
+    says so and sends nothing."""
+    payload, plan = _payload(tmp_path, more=[_issue(19, "Nor that one")])
+    current = {"body": payload}
+    _mock_board(authed_page, payload, plan=plan)
+    _route_board_from(authed_page, current)
+    sent: list = []
+
+    def _answers(route):
+        chief = route.request.post_data_json["chief"]
+        sent.append(chief["head"])
+        route.fulfill(json={"jobs": [{"key": chief["key"], "kind": "chief_send", "label": "chief",
+                                      "state": "received"}]})
+
+    authed_page.route(re.compile(r".*/api/board/answers$"), _answers)
+    _open_board(authed_page, base_url)
+    _unfold(authed_page, "boardColBacklog")
+    bucket = authed_page.locator(f"{LANE} .board-bucket[data-bucket='not_planned']")
+    dialog = authed_page.locator("#boardQueueDialog")
+    send = dialog.locator("#boardQueueSend")
+
+    # One row's menu, no chief: the sheet says why and Send stays off.
+    bucket.locator(".board-issue-kebab").first.click()
+    authed_page.locator('.row-menu [data-item="board-issue-queue"]').click()
+    expect(dialog.locator("#boardQueueNote")).to_have_text("Chief not running.")
+    expect(send).to_be_disabled()
+    dialog.locator("#boardQueueClose").click()
+
+    current["body"] = copy.deepcopy(payload)
+    current["body"]["columns"]["claude_turn"].append(copy.deepcopy(_CHIEF_CARD))
+    authed_page.locator("#boardRefresh").click()
+    expect(authed_page.locator("#boardRefresh")).to_be_enabled()
+
+    def check(number):
+        return bucket.get_by_role("checkbox", name=re.compile(rf"#{number}:"))
+
+    bucket.locator(".board-queue-select").click()
+    # By keyboard and by a tap anywhere on the row; focus survives the pick.
+    check(19).focus()
+    authed_page.keyboard.press("Space")
+    expect(check(19)).to_be_focused()
+    bucket.locator("li", has_text="Nobody planned this").locator(".action-row-main").click()
+    check(15).check()
+    # A poll keeps the picked rows as drawn, so focus stays where it was.
+    check(19).focus()
+    authed_page.locator("#boardRefresh").dispatch_event("click")
+    expect(authed_page.locator("#boardRefresh")).to_be_enabled()
+    expect(check(19)).to_be_focused()
+    size = stable_eval(bucket.locator(".board-queue-check").first,
+                       "el => [el.offsetWidth, el.offsetHeight]")
+    assert min(size) >= 44, size
+    bucket.locator(".board-queue-send").click()
+    expect(dialog.locator('.segmented-item[data-value="back"]')).to_have_attribute("aria-pressed", "true")
+    send.click()
+    expect(dialog).to_be_hidden()
+    expect(bucket.get_by_role("checkbox")).to_have_count(0)
+
+    bucket.locator(".board-queue-select").click()
+    check(15).check()
+    bucket.locator(".board-queue-all").click()
+    bucket.locator(".board-queue-send").click()
+    dialog.locator('.segmented-item[data-value="front"]').click()
+    send.click()
+    expect(dialog).to_be_hidden()
+
+    assert sent == [
+        "Queue from the Board (back): app-launcher#19, app-launcher#14, app-launcher#15",
+        "Queue from the Board (front): app-launcher#15, app-launcher#14, app-launcher#19",
+    ]
