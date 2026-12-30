@@ -46,6 +46,7 @@
 /docs/ratchets/safety/runtime-write-ratchet.md
 /docs/ratchets/safety/security-ratchet.md
 /docs/ratchets/testing/probe-fake-ratchet.md
+/docs/ratchets/testing/test-value-ratchet.md
 /docs/ratchets/testing/windows-only-ratchet.md
 /docs/ratchets/web/design-lint-ratchet.md
 /docs/ratchets/web/request-budget-ratchet.md
@@ -59,8 +60,12 @@
 /scripts/box_lock_gate.ps1
 /scripts/classify_e2e.py
 /scripts/shot_baseline.py
+/scripts/spawn_probe
 /scripts/tools/webkit_budget_check.py
 /scripts/tray_lifecycle.ps1
+/scripts/unit_ledger.py
+/scripts/unit_ledger_pytest.py
+/scripts/weekly_burst.py
 /setup.bat
 /src/installer.py
 /src/installer_declaration.py

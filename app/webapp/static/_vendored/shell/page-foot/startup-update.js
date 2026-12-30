@@ -11,22 +11,22 @@
  * build-watch's shape: "Update available · Pull and restart" for `behind`,
  * "Update downloaded · Restart" for `pulled`. One tap pulls if needed, then
  * runs the declared restart target the server named, then the restart sheet's
- * post-restart build check. The toast names the packages the restart will
- * install, and how that went. Nothing restarts without that tap, and an
- * unknown answer is never shown as in sync.
+ * post-restart build check. The toast counts the packages the restart will
+ * install, before the tap and while they install, leaving their names to the
+ * restart sheet, and says how that went.
+ * Nothing restarts without that tap, and an unknown answer is never shown as
+ * in sync.
  */
 
 import {
-  defaultFetchJson, defaultPostJson, keptText, plannedText, pullText, runRestart, RESTART_TIMEOUT_MS, updateText,
+  defaultFetchJson, defaultPostJson, keptText, packageCount, plannedText, pullText, runRestart, RESTART_TIMEOUT_MS,
+  updateText,
 } from './restart-sheet.js';
 
 // While the server still says `checking`, the page asks again this often, for
 // at most this long: a fetch is bounded at 30 s on the server.
 export const STARTUP_RETRY_MS = 3000;
 export const STARTUP_WAIT_MS = 60 * 1000;
-
-// The toast's text column is narrow on a phone; the restart sheet names more.
-const MAX_TOAST_PACKAGES = 2;
 
 const DISMISS_KEY = 'fleet.startupUpdate.dismissed';
 
@@ -36,6 +36,15 @@ const DISMISS_GLYPH =
   'stroke="currentColor" stroke-width="2" stroke-linecap="round" ' +
   'stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18"/>' +
   '<path d="m6 6 12 12"/></svg>';
+
+// "Update available, installs 2 packages", or with more to say after it
+// "Update downloaded. Kept … Installs 2 packages."
+function headline(lead, count, notes) {
+  const said = notes.filter(Boolean);
+  if (!said.length) return count ? lead + ', ' + count : lead;
+  if (count) said.push('I' + count.slice(1) + '.');
+  return [lead + '.', ...said].join(' ');
+}
 
 /**
  * What the toast shows for one startup-check answer, or null for nothing.
@@ -47,18 +56,19 @@ const DISMISS_GLYPH =
 export function startupPrompt(answer) {
   const a = answer || {};
   const pull = a.pull || null;
-  const planned = plannedText(a, MAX_TOAST_PACKAGES);
+  // The toast is narrow on a phone, so it counts; only an untold list needs words.
+  const count = Array.isArray(a.packages) && a.packages.length ? 'installs ' + packageCount(a.packages.length) : '';
+  const untold = a.packages === null ? plannedText(a) : '';
   if (pull) {
     // state-literal-exempt: the pull endings declared by the server's state machine in src/self_restart.py
     if (pull.state === 'pulled') {
-      const more = [keptText(pull), planned].filter(Boolean).join(' ');
-      return { text: more ? 'Update downloaded. ' + more : 'Update downloaded', tone: '', action: 'restart' };
+      return { text: headline('Update downloaded', count, [keptText(pull), untold]), tone: '', action: 'restart' };
     }
     return { text: 'Not updated automatically. ' + pullText({ status: 200, body: pull }), tone: 'warning', action: null };
   }
   // state-literal-exempt: the check states declared by the server's state machine in src/self_restart.py
   if (a.state === 'behind') {
-    return { text: planned ? 'Update available. ' + planned : 'Update available', tone: '', action: 'pull-restart' };
+    return { text: headline('Update available', count, [untold]), tone: '', action: 'pull-restart' };
   }
   if (a.state === 'up-to-date' || a.state === 'checking' || a.state === 'not-started') return null;
   if (a.auto_update !== true) return null;
@@ -152,7 +162,7 @@ async function act(deps, flow, say) {
   }
   say('Restarting…', '', null);
   await runRestart(deps, {
-    progress(text) { say(text, '', null); },
+    progress(text, brief) { say(brief || text, '', null); },
     finish(text, tone) { flow.armed = false; say(text, tone, 'Try again'); },
     done(text) { say(text, '', null); deps.reload(); },
   }, target, flow.upd);

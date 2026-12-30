@@ -6,7 +6,8 @@
  * tokens only.
  *
  * The one transient message for a user-initiated command. It is the nav bar's
- * glass (same fill, hairline and blur), centred above the floating nav. Only a
+ * glass (same fill, hairline and blur), centred above the floating nav, or on the
+ * content beside the nav's side rail. Only a
  * real error tints; success, info and warning stay neutral.
  *
  * `.sheet-toast` is the same toast raised inside an open modal <dialog>
@@ -57,6 +58,14 @@
   /* Above every overlay (a full-screen terminal, a modal backdrop): a transient
      message raised while one is open must not render behind it. */
   z-index: 400;
+}
+
+/* Where the nav is nav-tabs.css's left rail the content starts after it, so the
+   toast centres on the space right of the rail, not on the window. */
+@media (min-width: 1100px) and (pointer: fine) {
+  :where(body:has(> .tabs)) .toast {
+    left: calc(50% + var(--layout-rail, 80px) / 2);
+  }
 }
 
 .toast[hidden],
