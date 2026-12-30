@@ -394,6 +394,8 @@ surfaces:
         via: Usage card
       - to: code.sessions
         via: Sessions card
+      - to: code.gates
+        via: Gates card
       - to: code.projects
         via: Projects card
       - to: code.detail-empty
@@ -543,6 +545,27 @@ surfaces:
         via: Telegram row
       - to: code.projects
         via: Show projects
+
+  - id: code.gates
+    area: code
+    title: Gates card
+    root: data-surface
+    walk:
+      state: initial
+      from: code.tab
+    reach:
+      - the card under Sessions on the Code tab, open until folded
+    holds:
+      - one row per gate running or queued on this PC, titled with its repo and, in a lane worktree, its issue
+      - each row's line says running or waiting for a slot, the time since it started, local or the gate host, and how far along it is against the repo's usual duration, or no history
+      - the count of gates in the title
+    does:
+      - folds and opens from its title; its rows do nothing
+    states:
+      - "loading: Reading gates…, until the first read answers"
+      - "empty: No gate running, only after a read returned none"
+      - "unknown: a line saying the gate files could not be read, never No gate running"
+      - "error: Could not load the gates, with a Retry button; a later failed read keeps the last list under a line saying live data is unavailable"
 
   - id: code.session-menu
     area: code

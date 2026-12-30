@@ -70,6 +70,7 @@ from app.webapp.routers.machine import (
     coding_flow,
     desktop_screen,
     diagnostics,
+    gates,
     package_sync,
     perf_timings,
     progress,
@@ -762,6 +763,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(inspiration.router)
     app.include_router(progress.router)
     app.include_router(coding_flow.router)
+    app.include_router(gates.router)
     app.include_router(documents.router)
     app.include_router(diagnostics.router)
     app.include_router(data_structure.router)

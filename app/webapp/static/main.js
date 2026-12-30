@@ -29,6 +29,7 @@ import { fetchChannels, fetchSkills, openConvoByLink, wireLifeOs } from './skill
 import { ifViewLoaded, loadView, openView, wireLazyViews } from './shared/lazy-views.js';
 import { wireHtmlViewer, wireImageLightbox } from './widgets/lightbox.js';
 import { wireFolderView } from './chat/folder-view.js';
+import { fetchGates } from './sessions/gates-card.js';
 import { openScreenWindow, wireScreenView } from './screen/screen-view.js';
 import { wireTokens } from './settings/tokens.js';
 import { wireTunnels } from './settings/tunnels.js';
@@ -470,6 +471,10 @@ function armPolls(first) {
         return fetchSessions();
       }
     }, SESSIONS_POLL_MS);
+    // The Gates card sits under Sessions and reads at its pace.
+    const onCode = function () { return state.tab === 'claude'; };
+    if (onCode()) fetchGates();
+    startPoll(fetchGates, SESSIONS_POLL_MS, { inView: onCode });
   });
   first.usage.then(function () {
     // Context filter rides the same cadence as the usage meter: no
