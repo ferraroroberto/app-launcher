@@ -1659,8 +1659,10 @@ marker   = "windows_only"
 # on WebKit (the high end under a loaded box), which also lands the one-off per-load
 # reads (apps perf, the timing flush, a second git-status) inside the minute; 74 leaves
 # a few requests of that spread and no more, so a new poll or a faster interval breaks it.
+# 2026-12-30 (#3553): 74 -> 86. The Code tab's Gates card reads /api/gates at the session list's pace
+# (about 5 s, 12 a minute), as the issue asks; a measured Chromium minute reads 80.
 [request_budget]
-visible_requests_per_minute = 74
+visible_requests_per_minute = 86
 
 [[request_budget.loops]]
 path       = "app/cli/commands/run_job_supervision.py"
