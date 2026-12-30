@@ -659,7 +659,7 @@ surfaces:
     reach:
       - the Telegram summary row in the Sessions card
     holds:
-      - a read-only list of the running Telegram channel sessions
+      - a read-only list of the running Telegram channel sessions, each with its context use (orange above 30%, red above 50%)
     does:
       - Done closes; there is no Stop or delete here by design
     states:
@@ -965,7 +965,7 @@ surfaces:
       - Back closes the view and returns to the tab it was opened from, which its label names (Back to Life), with that tab scrolled where it was; after a link straight to a session it goes to Code
       - the switch changes mode and remembers it per session
       - the title and the model chip follow the session while the view is open, in either mode
-      - a tap on the context ring toasts how full the window is; a Claude or Antigravity session always shows the ring with its percentage beside it, or a dash and the reason while the number is unknown
+      - a tap on the context ring toasts how full the window is; a Claude or Antigravity session always shows the ring with its percentage beside it, or a dash and the reason while the number is unknown; the ring turns orange above 30% and red above 50%
       - the terminal takes more rows when its box grows; a full-screen agent pans up when it shrinks, as does the PC mirror window
       - opening or returning to the terminal re-fits it to this screen when another device on the same session had resized it
       - a phone takes the terminal's size back when a desktop browser on the same session changed it, so its screen never stays garbled

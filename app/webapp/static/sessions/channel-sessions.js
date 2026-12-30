@@ -37,7 +37,7 @@
 import { els, state } from '../state.js';
 import { apiFailToast, jsonApi, sessionRoute, toast } from '../api.js';
 import { channelSessionName, isChannelSession, isManagedSession } from '../shared/session-kinds.js';
-import { contextAlert, fmtDuration, usageTier } from '../shared/format.js';
+import { contextAlert, contextTier, fmtDuration } from '../shared/format.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { chip } from '../widgets/glance.js';
 import { openSessionOverlay } from './session-overlay.js';
@@ -193,7 +193,7 @@ function renderRows() {
     open.appendChild(meta('Last activity', textEl(last ? (last === 'now' ? 'just now' : last + ' ago') : '—', 'channel-list-last')));
     const ctx = textEl(contextText(s.session_id), 'channel-list-context');
     const pct = contextBySid.get(s.session_id);
-    if (typeof pct === 'number') ctx.dataset.tier = usageTier(pct);
+    if (typeof pct === 'number') ctx.dataset.tier = contextTier(pct);
     open.appendChild(meta('Context', ctx));
     open.addEventListener('click', function () {
       closeChannelList();
