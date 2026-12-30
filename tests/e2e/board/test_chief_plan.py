@@ -517,8 +517,7 @@ def test_plan_sections_split_queue_from_parked_and_rows_open_their_issue(
 def test_clear_merged_button_clears_only_merged_rows(
     authed_page: Page, base_url: str, tmp_path
 ) -> None:
-    """#1866: "Clear merged (N)" shows only while merged rows exist, counting the
-    plan's history and a not-yet-moved queue row (#3584); the tap
+    """#1866, #3584: "Clear merged (N)" shows only while merged rows exist; the tap
     posts the prune, toasts the count and the re-read card drops those rows
     and the button. Lanes, other rows and questions stay. While the POST is in
     flight a toast says so and the button is busy and off, across a poll's
@@ -558,8 +557,8 @@ def test_clear_merged_button_clears_only_merged_rows(
     plan_body = authed_page.locator("#boardChiefPlan .board-plan-body")
     button = plan_body.locator(".board-clear")
     expect(button).to_have_text("Clear merged (2)")
-    expect(plan_body.locator("summary", has_text="Closed (3)")).to_be_visible()
-    expect(plan_body.locator("summary", has_text="Queue (1)")).to_be_visible()
+    for heading in ("Closed (3)", "Queue (1)"):
+        expect(plan_body.locator("summary", has_text=heading)).to_be_visible()
     box = stable_read(button.bounding_box)
     assert box and box["height"] >= 44, f"clear button under the 44px tap floor: {box}"
 
