@@ -9,8 +9,8 @@ Every write passes the same gate, in this order, before its body runs:
    write. ``stop_session``, a ``yolo`` dispatch and the four answer tools
    only hold the action; a second call, ``confirm_action``, carries it out.
    An app domain's write (:mod:`.domain_tools`) is held the same way, and
-   so are ``remember`` and ``forget`` (:mod:`src.voice_connector.standing.memory`)
-   and every Telegram message (:mod:`.telegram_tools`), whose text is not logged.
+   so are ``remember`` and ``forget`` (:mod:`src.voice_connector.standing.memory`),
+   a machine action (:mod:`.machine_tools`, after the hub's own dry run) and every Telegram message (:mod:`.telegram_tools`), whose text is not logged.
    ``confirm_all`` carries out every held routine owner-check answer at
    once while batching is on (:mod:`src.voice_connector.guard.batching`).
 
@@ -38,6 +38,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from src.clients.hub_machine import HubMachine
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.guard import armed, batching
 from src.voice_connector.guard.call_log import CallLog
@@ -49,6 +50,7 @@ from src.voice_connector.tooling import (
     board_writes,
     chief_answers,
     domains,
+    machine,
     prompt_answers,
     reading,
     starting,
@@ -93,6 +95,8 @@ class WriteContext:
     memory_path: Optional[Path] = None
     # Where the next wait on a session picks up; shared with wait_for_reply.
     resume: reading.ResumePoints = field(default_factory=reading.ResumePoints)
+    # The hub's machine routes: its reads, dry runs and confirmed actions.
+    machine: HubMachine = field(default_factory=HubMachine)
     # The clock a send's timing and resume points run on (tests pass a fake).
     clock: Callable[[], float] = time.monotonic
 
@@ -224,6 +228,18 @@ def _held(ctx: WriteContext, tool: str, arguments: Dict[str, Any], summary: str,
             "session": session, "verdict": "held"}
 
 
+# A machine action is held the same way, from its own module.
+hold_action = _held
+
+
+def _log_late_action(ctx: WriteContext, result: Dict[str, Any]) -> None:
+    """The end of a machine action whose confirm answered while it still ran."""
+    verdict, action = str(result.pop("verdict", "")), str(result.pop("action", ""))
+    logger.info(f"ℹ️ voice connector {ctx.vendor} {action}: finished after its call answered: {verdict}")
+    ctx.call_log.record(vendor=ctx.vendor, tool="confirm_action", verdict=f"late:{verdict}", duration_ms=0,
+                        action=action, response=result)
+
+
 def _confirmed(ctx: WriteContext, confirm_id: str) -> Dict[str, Any]:
     """Carry out one held action, once."""
     return _carry_out(ctx, ctx.readback.take(ctx.vendor, confirm_id))
@@ -239,6 +255,9 @@ def _carry_out(ctx: WriteContext, held: Any) -> Dict[str, Any]:
         result = _ANSWER_SENDS[held.tool](ctx.fetch, ctx.post, args)
     elif held.tool in (memory.REMEMBER, memory.FORGET):
         result = memory.carry_out(held.tool, args, ctx.memory_path)
+    elif held.tool == machine.TOOL:
+        # The result names its own action ("machine:docker-restart") for the log.
+        return machine.send_held(ctx.machine, args, lambda result: _log_late_action(ctx, result))
     elif held.tool == telegram.SEND:
         result = telegram.send_held(ctx.post, args)
     elif held.tool.endswith(domains.RUN_SUFFIX):
@@ -469,7 +488,7 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
             ctx.post, repo, title, body), text_length=len(title or "") + len(body or ""),
             request={"repo": repo, "title": title, "body": body})
 
-    @server.tool(description=("Carry out an action held for read-back (a stop, a yolo dispatch, an answer, a note or a "
+    @server.tool(description=("Carry out an action held for read-back (a stop, a yolo dispatch, an answer, a note, a machine action or a "
                               "Telegram message), "
                               "after the owner said yes. Each confirm id works once, within a minute."),
                  annotations=WRITE)
