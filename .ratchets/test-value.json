@@ -349,6 +349,7 @@
     "tests/unit/perf_ledger/test_perf_ledger.py": 0,
     "tests/unit/probes/test_checkout_probes.py": 0,
     "tests/unit/probes/test_failure_probes.py": 0,
+    "tests/unit/probes/test_gate_probes.py": 0,
     "tests/unit/probes/test_listener_probes.py": 0,
     "tests/unit/probes/test_load_probes.py": 0,
     "tests/unit/probes/test_port_connect_probes.py": 0,
