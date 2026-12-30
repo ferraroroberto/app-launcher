@@ -102,7 +102,7 @@ def test_lane_toolbar_and_start_with_geometry(
     assert_every_board_gap_is_the_code_tabs(authed_page, base_url, browser_name, tmp_path)
 
     # (4) Last: it reloads on a board whose rows wrap.
-    _assert_no_row_starts_with_a_separator(authed_page, base_url)
+    _assert_no_row_starts_with_a_separator(authed_page, base_url, browser_name)
 
 
 def test_desktop_project_filter_is_as_wide_as_the_backlog_column(
@@ -470,9 +470,12 @@ _SEPARATORS_JS = """(pane) => [...pane.querySelectorAll(
 })"""
 
 
-def _assert_no_row_starts_with_a_separator(authed_page: Page, base_url: str) -> None:
-    """#3535 — at phone width a session or journal row's meta wraps its tail
-    words onto a second line, which must not open with the separator dot."""
+def _assert_no_row_starts_with_a_separator(
+    authed_page: Page, base_url: str, browser_name: str
+) -> None:
+    """#3535, #3547 — a session or journal row's meta wraps its tail words onto
+    a second line, which must not open with the separator dot: at phone width,
+    and in the desktop lane (Chromium only, the iPhone has none)."""
     payload = _board_payload()
     work = payload["columns"]["claude_turn"][0]
     # A lengthening repo name walks the wrap point across every tail.
@@ -487,16 +490,21 @@ def _assert_no_row_starts_with_a_separator(authed_page: Page, base_url: str) -> 
                new=True, actor="autopilot")
         for n in range(1, 25)
     ))
-    authed_page.set_viewport_size({"width": 390, "height": 844})
-    _open_board(authed_page, base_url)
-    _unfold(authed_page, "boardJournal")
-    expect(authed_page.locator(".board-journal-row")).to_have_count(24)
+    # The journal wraps only on the phone: a desktop lane is narrower than it.
+    widths = [(390, {True, False})]
+    if browser_name == "chromium":
+        widths.append((1440, {False}))
+    for width, kinds in widths:
+        authed_page.set_viewport_size({"width": width, "height": 844})
+        _open_board(authed_page, base_url)
+        _unfold(authed_page, "boardJournal")
+        expect(authed_page.locator(".board-journal-row")).to_have_count(24)
 
-    metas = authed_page.locator("#paneBoard .board-item-session .action-row-meta")
-    expect(metas).to_have_count(31)
-    tails = stable_eval(authed_page.locator("#paneBoard"), _SEPARATORS_JS)
-    wrapped = [t for t in tails if t["startsRow"]]
-    assert {t["journal"] for t in wrapped} == {True, False}, "a row kind did not wrap"
-    assert [t["text"] for t in wrapped if t["drawn"]] == []
-    # Within a line the separator is still there.
-    assert all(t["drawn"] for t in tails if not t["startsRow"])
+        metas = authed_page.locator("#paneBoard .board-item-session .action-row-meta")
+        expect(metas).to_have_count(31)
+        tails = stable_eval(authed_page.locator("#paneBoard"), _SEPARATORS_JS)
+        wrapped = [t for t in tails if t["startsRow"]]
+        assert {t["journal"] for t in wrapped} >= kinds, f"a row kind did not wrap at {width}px"
+        assert [t["text"] for t in wrapped if t["drawn"]] == [], width
+        # Within a line the separator is still there.
+        assert all(t["drawn"] for t in tails if not t["startsRow"]), width
