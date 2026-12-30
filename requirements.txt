@@ -30,7 +30,9 @@ resvg-py>=0.3.0
 # Webapp
 fastapi>=0.110
 uvicorn[standard]>=0.27
-hypercorn>=0.18
+# Below 0.19: 0.19.1 never tells its HTTP/2 layer that a client disconnected,
+# so every closed connection leaves its tasks running.
+hypercorn>=0.18,<0.19
 # Multipart form parsing — image uploads to the interactive terminal
 python-multipart>=0.0.9
 

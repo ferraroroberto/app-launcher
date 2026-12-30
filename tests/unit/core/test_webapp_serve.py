@@ -5,6 +5,7 @@ scaffold's vendored copy; these pin how this app runs it."""
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import sys
 import types
 
@@ -170,14 +171,84 @@ def test_cli_requires_a_port():
         serve.main(["--host", "127.0.0.1"])
 
 
+@contextlib.asynccontextmanager
+async def _serving(app, build_cfg):
+    """Serve ``app`` over h2c with ``build_cfg(port)``; yields the port once it
+    listens. Stops through the shutdown trigger, as ``serve`` does, never by
+    cancelling the task: from hypercorn 0.19 a cancelled ``serve`` can wait
+    forever, and the suite's timeout then kills the whole run."""
+    import socket
+
+    from hypercorn.asyncio import serve as hypercorn_serve
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    stop = asyncio.Event()
+    server = asyncio.create_task(hypercorn_serve(app, build_cfg(port), shutdown_trigger=stop.wait))
+    try:
+        for _ in range(100):
+            try:
+                _reader, writer = await asyncio.open_connection("127.0.0.1", port)
+                break
+            except OSError:
+                await asyncio.sleep(0.05)
+        else:
+            raise AssertionError("hypercorn never listened")
+        writer.close()
+        yield port
+    finally:
+        stop.set()
+        try:
+            await server
+        except asyncio.CancelledError:
+            pass  # 0.18 raises this when a connection outlives its graceful timeout
+
+
+def _launch_config(port: int):
+    return serve.build_config("127.0.0.1", port)
+
+
+def _h2_send_tasks() -> int:
+    """One per HTTP/2 connection the server still holds."""
+    return sum(getattr(task.get_coro(), "__qualname__", "") == "H2Protocol.send_task"
+               for task in asyncio.all_tasks())
+
+
+async def _tasks_left_by_closed_h2_connections(clients: int) -> int:
+    """Serve over h2c with the launch config, let each client take one answer
+    and disconnect; the connections the server still holds once they are gone."""
+    import h2.config
+    import h2.connection
+
+    async def app(scope, receive, send):
+        if scope["type"] != "http":
+            return
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    async with _serving(app, _launch_config) as port:
+        for _ in range(clients):
+            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            conn = h2.connection.H2Connection(h2.config.H2Configuration(client_side=True))
+            conn.initiate_connection()
+            conn.send_headers(1, [(":method", "GET"), (":path", "/"),
+                                  (":scheme", "http"), (":authority", "t")], end_stream=True)
+            writer.write(conn.data_to_send())
+            await writer.drain()
+            await asyncio.wait_for(reader.read(65_536), 2)
+            writer.close()
+        deadline = asyncio.get_running_loop().time() + 5
+        while _h2_send_tasks() and asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(0.05)
+        return _h2_send_tasks()
+
+
 async def _abandoned_h2_responses_that_finished(clients: int) -> int:
     """Serve over h2c, let each client read part of a large body and vanish
     without opening its flow-control window; count the ASGI calls that end."""
-    import socket
-
     import h2.config
     import h2.connection
-    from hypercorn.asyncio import serve as hypercorn_serve
     from hypercorn.config import Config
 
     finished = []
@@ -190,24 +261,13 @@ async def _abandoned_h2_responses_that_finished(clients: int) -> int:
         await send({"type": "http.response.body", "body": b"x" * 300_000})
         finished.append(scope["path"])
 
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    cfg = Config()
-    cfg.bind = [f"127.0.0.1:{port}"]
-    cfg.loglevel = "WARNING"
-    stop = asyncio.Event()
-    server = asyncio.create_task(hypercorn_serve(app, cfg, shutdown_trigger=stop.wait))
-    try:
-        for _ in range(100):
-            try:
-                reader, writer = await asyncio.open_connection("127.0.0.1", port)
-                break
-            except OSError:
-                await asyncio.sleep(0.05)
-        else:
-            raise AssertionError("hypercorn never listened")
-        writer.close()
+    def plain_config(port):
+        cfg = Config()
+        cfg.bind = [f"127.0.0.1:{port}"]
+        cfg.loglevel = "WARNING"
+        return cfg
+
+    async with _serving(app, plain_config) as port:
         for n in range(clients):
             reader, writer = await asyncio.open_connection("127.0.0.1", port)
             conn = h2.connection.H2Connection(h2.config.H2Configuration(client_side=True))
@@ -222,24 +282,14 @@ async def _abandoned_h2_responses_that_finished(clients: int) -> int:
         while len(finished) < clients and asyncio.get_running_loop().time() < deadline:
             await asyncio.sleep(0.05)
         return len(finished)
-    finally:
-        stop.set()
-        server.cancel()
-        try:
-            await server
-        except BaseException:
-            pass
 
 
 async def _unanswered_h2_requests(total: int, batch: int) -> list:
     """Serve over h2c with the launch config and send ``total`` requests on one
     connection, ``batch`` in flight at a time; the streams that never got an answer."""
-    import socket
-
     import h2.config
     import h2.connection
     import h2.events
-    from hypercorn.asyncio import serve as hypercorn_serve
 
     async def app(scope, receive, send):
         if scope["type"] != "http":
@@ -247,21 +297,8 @@ async def _unanswered_h2_requests(total: int, batch: int) -> list:
         await send({"type": "http.response.start", "status": 200, "headers": []})
         await send({"type": "http.response.body", "body": b"ok"})
 
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        port = probe.getsockname()[1]
-    stop = asyncio.Event()
-    server = asyncio.create_task(
-        hypercorn_serve(app, serve.build_config("127.0.0.1", port), shutdown_trigger=stop.wait))
-    try:
-        for _ in range(100):
-            try:
-                reader, writer = await asyncio.open_connection("127.0.0.1", port)
-                break
-            except OSError:
-                await asyncio.sleep(0.05)
-        else:
-            raise AssertionError("hypercorn never listened")
+    async with _serving(app, _launch_config) as port:
+        reader, writer = await asyncio.open_connection("127.0.0.1", port)
         conn = h2.connection.H2Connection(h2.config.H2Configuration(client_side=True))
         conn.initiate_connection()
         sent = 0
@@ -289,13 +326,12 @@ async def _unanswered_h2_requests(total: int, batch: int) -> list:
                 writer.write(conn.data_to_send())
         writer.close()
         return []
-    finally:
-        stop.set()
-        server.cancel()
-        try:
-            await server
-        except BaseException:
-            pass
+
+
+def test_a_closed_h2_connection_leaves_no_task_behind():
+    """A connection the client closed must end on the server too, or the webapp
+    grows with every reconnect until it is restarted."""
+    assert asyncio.run(_tasks_left_by_closed_h2_connections(5)) == 0
 
 
 def test_every_request_on_a_long_lived_h2_connection_is_answered():
