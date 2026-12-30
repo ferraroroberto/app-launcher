@@ -58,7 +58,7 @@ def _load(fleet_config_dir: str) -> ModuleType:
 
 
 def prune_merged(fleet_config_dir: str, plan_file: str) -> int:
-    """Remove every ``merged`` queue row; returns how many went. Blocking.
+    """Remove every ``merged`` row; returns how many went. Blocking.
 
     Raises :class:`PlanPruneUnavailable` when fleet-config cannot serve it and
     :class:`PlanPruneRefused` when the writer refuses the plan on disk.

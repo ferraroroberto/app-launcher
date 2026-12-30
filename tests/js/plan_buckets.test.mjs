@@ -41,7 +41,6 @@ const rows = [
   { repo: 'app-launcher', ref: '#6', status: 'parked' },
   { repo: 'app-launcher', ref: '#2', status: 'parked' },
   { repo: 'app-launcher', ref: '#1', status: 'building' },
-  { repo: 'app-launcher', ref: '#99', status: 'merged' },
   { repo: 'automation', ref: '', status: 'waiting-roberto' },
 ];
 const groups = groupPlanRows(rows, index);
@@ -54,22 +53,16 @@ for (const key of ['queued', 'blocked', 'umbrella']) {
 // Waiting on you in the plan is part of the Backlog's.
 assert.ok(n('waiting') <= tally.counts.waiting);
 assert.equal(n('in_progress'), 1);
-assert.equal(n(CLOSED), 1);
 assert.equal(n(NOT_AN_ISSUE), 1);
 assert.equal(bucketName('blocked'), 'Blocked');
 assert.equal(bucketName(CLOSED), 'Closed');
 
-// An issue the Backlog does not hold is closed only when the plan says so:
-// a queued row for an issue the cache has not seen yet is not loaded, never closed.
+// A queue row for an issue the cache has not seen yet is not loaded, never closed.
 const missing = groupPlanRows([
   { repo: 'app-launcher', ref: '#500', status: 'queued' },
   { repo: 'app-launcher', ref: '#501', status: 'building' },
-  { repo: 'app-launcher', ref: '#502', status: 'merged' },
-  { repo: 'app-launcher', ref: '#503', status: 'closed' },
-  { repo: 'app-launcher', ref: '#504', status: 'Merged ' },
 ], index);
 assert.deepEqual((missing[NOT_LOADED] || []).map((r) => r.ref), ['#500', '#501']);
-assert.deepEqual((missing[CLOSED] || []).map((r) => r.ref), ['#502', '#503', '#504']);
 assert.equal(bucketName(NOT_LOADED), 'Not loaded yet');
 
 console.log('OK');

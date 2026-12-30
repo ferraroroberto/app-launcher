@@ -20,7 +20,7 @@ BACKLOG = [{"repo": "Demo-App", "number": n, "bucket": b} for n, b in enumerate(
     ["queued", "in_progress", "waiting", "blocked", "umbrella", "not_planned", "unknown"], start=1)]
 ROWS = [{"repo": "demo-app", "ref": f"#{n}", "status": "queued"} for n in range(1, 8)] + [
     {"repo": "demo-app", "ref": "#1", "status": "parked"},
-    {"repo": "", "ref": "demo-app#90", "status": "Merged"},
+    {"repo": "", "ref": "demo-app#90", "status": "queued"},
     {"repo": "demo-app", "ref": "#91", "status": "queued"},
     {"repo": "demo-app", "ref": "epic", "status": "queued"},
 ]

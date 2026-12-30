@@ -78,7 +78,6 @@ _SUMMARY_CAP = 160
 #: the newest thing the agent wrote.
 QUESTION_TURNS = 10
 # A queue row with one of these is finished work, never read out.
-_DONE_STATUSES = frozenset({QueueStatus.MERGED.value, QueueStatus.CLOSED.value})
 _LIVE_TITLE_LEAD = re.compile(r"^[^\w]+", re.UNICODE)
 
 
@@ -463,7 +462,7 @@ def _queue_group(row: Dict[str, Any], bucket: Optional[str]) -> str:
 def _group_queue(
     rows: Iterable[Dict[str, Any]], places: Dict[backlog_buckets.Key, str],
 ) -> Dict[str, List[Dict[str, Any]]]:
-    """The plan's unfinished rows in plan order, one per issue, by group."""
+    """The plan's queue rows in plan order, one per issue, by group."""
     groups: Dict[str, List[Dict[str, Any]]] = {"queued": [], "in_progress": [], "waiting": [], "parked": []}
     seen = set()
     for row in rows:
@@ -472,8 +471,6 @@ def _group_queue(
             if key in seen:
                 continue
             seen.add(key)
-        if str(row.get("status") or "").lower() in _DONE_STATUSES:
-            continue
         groups[_queue_group(row, places.get(key) if key else None)].append(row)
     return groups
 

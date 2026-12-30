@@ -138,11 +138,18 @@ function planBucketGroup(opts) {
   });
 }
 
+// The plan's finished rows; the reader keeps them apart from the queue.
+function closedGroup(finished) {
+  return planBucketGroup({
+    bucket: CLOSED, track: 'board.plan-closed-fold', rows: finished, setAside: true,
+  });
+}
+
 // The queue's rows under the Backlog's bucket names, one row per issue, so
 // each group's count is that bucket's count among planned issues: Queued,
 // Blocked and Umbrellas equal the Backlog's, and Waiting on you here is the
 // planned part of the Backlog's. Queued shows even when empty, unfiltered.
-function bucketedQueue(planned, index, filter) {
+function bucketedQueue(planned, finished, index, filter) {
   const groups = groupPlanRows(planned, index);
   const rows = function (key) { return groups[key] || []; };
   const nodes = [];
@@ -154,7 +161,7 @@ function bucketedQueue(planned, index, filter) {
       rows: rows('queued').map(queueRow),
     }));
   }
-  const known = ['queued', 'in_progress', 'waiting', 'blocked', 'umbrella', NOT_LOADED, CLOSED];
+  const known = ['queued', 'in_progress', 'waiting', 'blocked', 'umbrella', NOT_LOADED];
   const other = [];
   Object.keys(groups).forEach(function (key) {
     if (known.indexOf(key) === -1) other.push.apply(other, groups[key]);
@@ -168,14 +175,14 @@ function bucketedQueue(planned, index, filter) {
       cls: 'board-plan-parked', setAside: true }),
     planBucketGroup({ bucket: NOT_LOADED, track: 'board.plan-not-loaded-fold', rows: rows(NOT_LOADED) }),
     planBucketGroup({ bucket: 'other', track: 'board.plan-other-fold', rows: other, setAside: true }),
-    planBucketGroup({ bucket: CLOSED, track: 'board.plan-closed-fold', rows: rows(CLOSED), setAside: true }),
+    closedGroup(finished),
   ].forEach(function (node) { if (node) nodes.push(node); });
   return nodes;
 }
 
 // Before the first GitHub fetch the Backlog has no buckets to read, so the
 // queue splits by the plan's own status, and says so.
-function unbucketedQueue(planned, filter) {
+function unbucketedQueue(planned, finished, filter) {
   const queue = planned.filter(function (q) { return !isParked(q); });
   const parked = planned.filter(isParked);
   const nodes = [];
@@ -198,6 +205,8 @@ function unbucketedQueue(planned, filter) {
       defaultOpen: onDesktop,
     }));
   }
+  const closed = closedGroup(finished);
+  if (closed) nodes.push(closed);
   return nodes;
 }
 
@@ -519,7 +528,9 @@ export function renderChiefPlan(body, liveRead) {
     // Unfiltered, the Queued heading shows even when empty, as it always has;
     // a filter that empties it hides it, as the columns do.
     const planned = (plan.queue || []).filter(function (q) { return planRowShown(q, filter); });
-    nodes.push.apply(nodes, index ? bucketedQueue(planned, index, filter) : unbucketedQueue(planned, filter));
+    const finished = (plan.history || []).filter(function (q) { return planRowShown(q, filter); });
+    nodes.push.apply(nodes, index ? bucketedQueue(planned, finished, index, filter)
+      : unbucketedQueue(planned, finished, filter));
     const merged = mergedCount(plan);
     if (merged) nodes.push(clearMergedButton(merged));
   }
