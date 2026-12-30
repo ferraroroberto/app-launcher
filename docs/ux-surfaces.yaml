@@ -2726,12 +2726,16 @@ surfaces:
       - one row per live session, newest first, with its name (the skill's until it has one), running or waiting, the age of that state and a kebab
     does:
       - a row opens that session on the Code tab
+      - on a touch screen a swipe right stops the session and a swipe left pins or unpins its saved conversation
     states:
+      - "Pin is disabled with the reason Not saved yet until Life OS records the conversation, or Not checked when that can't be read"
       - "hidden with nothing running, and during a search"
       - "session host unreadable: Couldn’t check for running sessions"
     links:
       - to: lifeos.live-menu
         via: row kebab
+      - to: input.swipe-row
+        via: swipe a row
 
   - id: lifeos.live-menu
     area: lifeos
@@ -3898,15 +3902,16 @@ surfaces:
 
   - id: input.swipe-row
     area: input
-    title: Skill row swipe
+    title: Row swipe
     root:
-      none: a gesture on a Life skill row, drawn inside the row.
+      none: a gesture on a list row, drawn inside the row.
     walk:
       none: "a swipe, and a walk only clicks"
     reach:
       - swipe a skill row on a touch screen
     holds:
-      - a swipe right resumes the newest conversation, a swipe left starts a new one
+      - on a skill row, a swipe right resumes the newest conversation, a swipe left starts a new one
+      - on a Live now row, a swipe right stops the session, a swipe left pins its conversation
     does:
       - past the full-swipe line a release commits the action; short of it the row rests open on its pane
     states:
