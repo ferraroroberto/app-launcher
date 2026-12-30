@@ -170,6 +170,72 @@ def test_cli_requires_a_port():
         serve.main(["--host", "127.0.0.1"])
 
 
+async def _stop_server(server: asyncio.Task, stop: asyncio.Event) -> None:
+    """Stop hypercorn through its shutdown trigger, as ``serve`` does. Never by
+    cancelling the task: from 0.19 a cancelled ``serve`` can wait forever, and
+    the suite's timeout then kills the whole run."""
+    stop.set()
+    try:
+        await server
+    except asyncio.CancelledError:
+        pass  # 0.18 raises this when a connection outlives its graceful timeout
+
+
+def _h2_send_tasks() -> int:
+    """One per HTTP/2 connection the server still holds."""
+    return sum(getattr(task.get_coro(), "__qualname__", "") == "H2Protocol.send_task"
+               for task in asyncio.all_tasks())
+
+
+async def _tasks_left_by_closed_h2_connections(clients: int) -> int:
+    """Serve over h2c with the launch config, let each client take one answer
+    and disconnect; the connections the server still holds once they are gone."""
+    import socket
+
+    import h2.config
+    import h2.connection
+    from hypercorn.asyncio import serve as hypercorn_serve
+
+    async def app(scope, receive, send):
+        if scope["type"] != "http":
+            return
+        await send({"type": "http.response.start", "status": 200, "headers": []})
+        await send({"type": "http.response.body", "body": b"ok"})
+
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        port = probe.getsockname()[1]
+    stop = asyncio.Event()
+    server = asyncio.create_task(
+        hypercorn_serve(app, serve.build_config("127.0.0.1", port), shutdown_trigger=stop.wait))
+    try:
+        for _ in range(100):
+            try:
+                reader, writer = await asyncio.open_connection("127.0.0.1", port)
+                break
+            except OSError:
+                await asyncio.sleep(0.05)
+        else:
+            raise AssertionError("hypercorn never listened")
+        writer.close()
+        for _ in range(clients):
+            reader, writer = await asyncio.open_connection("127.0.0.1", port)
+            conn = h2.connection.H2Connection(h2.config.H2Configuration(client_side=True))
+            conn.initiate_connection()
+            conn.send_headers(1, [(":method", "GET"), (":path", "/"),
+                                  (":scheme", "http"), (":authority", "t")], end_stream=True)
+            writer.write(conn.data_to_send())
+            await writer.drain()
+            await asyncio.wait_for(reader.read(65_536), 2)
+            writer.close()
+        deadline = asyncio.get_running_loop().time() + 5
+        while _h2_send_tasks() and asyncio.get_running_loop().time() < deadline:
+            await asyncio.sleep(0.05)
+        return _h2_send_tasks()
+    finally:
+        await _stop_server(server, stop)
+
+
 async def _abandoned_h2_responses_that_finished(clients: int) -> int:
     """Serve over h2c, let each client read part of a large body and vanish
     without opening its flow-control window; count the ASGI calls that end."""
@@ -223,12 +289,7 @@ async def _abandoned_h2_responses_that_finished(clients: int) -> int:
             await asyncio.sleep(0.05)
         return len(finished)
     finally:
-        stop.set()
-        server.cancel()
-        try:
-            await server
-        except BaseException:
-            pass
+        await _stop_server(server, stop)
 
 
 async def _unanswered_h2_requests(total: int, batch: int) -> list:
@@ -290,12 +351,13 @@ async def _unanswered_h2_requests(total: int, batch: int) -> list:
         writer.close()
         return []
     finally:
-        stop.set()
-        server.cancel()
-        try:
-            await server
-        except BaseException:
-            pass
+        await _stop_server(server, stop)
+
+
+def test_a_closed_h2_connection_leaves_no_task_behind():
+    """A connection the client closed must end on the server too, or the webapp
+    grows with every reconnect until it is restarted."""
+    assert asyncio.run(_tasks_left_by_closed_h2_connections(5)) == 0
 
 
 def test_every_request_on_a_long_lived_h2_connection_is_answered():
