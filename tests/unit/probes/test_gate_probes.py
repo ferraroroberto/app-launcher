@@ -101,6 +101,16 @@ def test_unreadable_files_are_unknown_never_no_gate(tmp_path: Path):
     assert [g["status"] for g in body["gates"]] == ["unknown"]
 
 
+def test_rows_read_running_then_starting_then_waiting_this_pc_first():
+    ordered = [  # (status, where, elapsed)
+        ("running", "local", 90), ("running", "local", 10), ("running", "mac", 500),
+        ("starting", "local", 600), ("waiting", "local", 700), ("waiting", "mac", 800),
+        ("unknown", "unknown", 900),
+    ]
+    rows = [{"status": s, "where": w, "elapsed_seconds": e} for s, w, e in ordered]
+    assert sorted(reversed(rows), key=gates._order) == rows
+
+
 def test_any_worktree_suffix_names_its_repo_and_only_digits_an_issue():
     assert gates.split_checkout("x/alpha-wt-7") == ("alpha", 7)
     assert gates.split_checkout("x/alpha-wt-ps1475") == ("alpha", None)

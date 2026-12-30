@@ -558,7 +558,7 @@ surfaces:
     reach:
       - the card under Sessions on the Code tab, open until folded
     holds:
-      - one row per gate starting, running or queued on this PC, titled with its repo and, in a lane worktree, its issue
+      - one row per gate starting, running or queued on this PC, ordered running, starting, waiting then unknown, this PC before a gate host, oldest first, titled with its repo and, in a lane worktree, its issue
       - each row's line says starting (checks before the queue), running or waiting for a slot, the time since it started, local or the gate host, and how far along it is against the repo's usual duration, or no history
       - the count of gates in the title
     does:

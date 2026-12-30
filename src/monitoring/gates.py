@@ -195,13 +195,20 @@ def typical_seconds(
     return round(statistics.median(seconds[-HISTORY_RUNS:])), True
 
 
+def _order(row: Dict[str, Any]) -> Tuple[int, int]:
+    """The row's place: running, starting, waiting, unknown; this PC before a host; oldest first."""
+    away = row["where"] != LOCAL
+    groups = {RUNNING: 1 if away else 0, STARTING: 2, WAITING: 4 if away else 3}
+    return groups.get(row["status"], 5), -row["elapsed_seconds"]
+
+
 def read(
     state_dir: Path,
     now: Optional[float] = None,
     alive: Callable[[int, Optional[float]], Optional[bool]] = process_alive,
     host_of: Callable[[int], Optional[str]] = gate_host,
 ) -> Dict[str, Any]:
-    """``{"state": ok|unknown, "gates": [...]}``, the oldest gate first.
+    """``{"state": ok|unknown, "gates": [...]}``, the gates in :func:`_order`.
 
     ``state`` is ``unknown`` when any file that names a gate could not be read;
     the rows that could be read are still listed.
@@ -234,7 +241,7 @@ def read(
         gates.append(
             _gate_row(state_dir, checkout, label, row.get("phase"), started, now, pid, live, slots, host_of)
         )
-    gates.sort(key=lambda g: -g["elapsed_seconds"])
+    gates.sort(key=_order)
     return {"state": state, "gates": gates}
 
 
