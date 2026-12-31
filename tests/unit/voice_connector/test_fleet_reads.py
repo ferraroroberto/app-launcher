@@ -4,8 +4,11 @@ is said as unknown, never as an empty list."""
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
+from src.chief.planning.plan import read_chief_plan
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.tooling import fleet_reads
 from tests._voice_launcher import FakeLauncher
@@ -84,6 +87,19 @@ def test_an_unloaded_backlog_says_its_groups_are_unknown():
     answer = fleet_reads.read_plan_groups(launcher.get, "demo-app")
     assert [(g["group"], g["count"]) for g in answer["groups"]] == [("queue", 1), ("parked", 1)]
     assert "Blocked" in answer["not_computed"] and "unknown, not empty" in answer["message"]
+
+
+def test_a_closed_rows_time_survives_the_plan_reader(tmp_path):
+    path = tmp_path / "chief-plan.json"
+    path.write_text(json.dumps({"version": 1, "history": [
+        {"repo": "demo-app", "ref": "#3", "status": "merged", "closed_at": "2026-10-01T22:15:00Z"},
+        {"repo": "demo-app", "ref": "#4", "status": "closed"},
+    ]}), encoding="utf-8")
+    launcher = FakeLauncher()
+    launcher.chief_plan = read_chief_plan(path)
+    answer = fleet_reads.read_plan_groups(launcher.get)
+    timed, untimed = next(g for g in answer["groups"] if g["group"] == "closed")["rows"]
+    assert timed["closed_at"] == "2026-10-01T22:15:00Z" and "closed_at" not in untimed
 
 
 def test_unread_design_findings_are_unknown():
