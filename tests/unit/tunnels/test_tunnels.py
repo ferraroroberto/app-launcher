@@ -173,6 +173,20 @@ def test_cloudflared_tail_reads_the_apps_log_wherever_it_keeps_it(fleet) -> None
     assert tail["found"] and len(tail["lines"]) == events.TAIL_LINES and tail["lines"][-1] == "line 199"
 
 
+def test_an_unreadable_cloudflared_log_is_reported_without_the_path(fleet, monkeypatch) -> None:
+    log = fleet["quiz-app"] / "data" / "logs" / "cloudflared.log"
+    log.parent.mkdir(parents=True)
+    log.write_text("x", encoding="utf-8")
+
+    def refuse(path, *args, **kwargs):
+        raise PermissionError(13, "Permission denied", str(path))
+
+    tunnel = catalog.find("quiz-app")
+    monkeypatch.setattr(events.Path, "open", refuse)
+    tail = events.cloudflared_tail(tunnel)
+    assert tail == {"found": False, "lines": [], "error": "the log could not be read"}
+
+
 def test_live_state_matches_a_process_by_its_config_argument(fleet, monkeypatch) -> None:
     config = str(fleet["photo-app"] / "webapp" / "cloudflared.yml")
 

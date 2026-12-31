@@ -232,6 +232,7 @@ def _advance(repo: Path, base: str, ref: str) -> str:
         _git(repo, ["checkout", base], "return to the base")
         _git(repo, ["merge", "--ff-only", ref], "fast-forward the base")
     except _StepError as exc:
+        # security-exempt: git's last line, shown to the signed-in owner as why their own repo did not move
         return str(exc)
     return ""
 

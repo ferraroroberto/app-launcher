@@ -37,6 +37,7 @@ async def list_incidents() -> Dict[str, Any]:
         rows = await run_on(MISC_FILES, heal_incidents.load)
     except heal_incidents.UnreadableStore as exc:
         logger.warning(f"⚠️ incidents not read: {exc}")
+        # security-exempt: the message is built from a constant file name and an exception class name
         return {"incidents": [], "error": str(exc)}
     return {"incidents": [heal_incidents.page_row(row) for row in rows], "error": ""}
 

@@ -333,6 +333,7 @@ function buildSheet() {
   // The id the app's UX surface map lists, stamped here because the sheet is built in code.
   d.dataset.surface = 'code.package-sync-run';
   d.setAttribute('aria-labelledby', 'packageSyncTitle');
+  // security-exempt: SHEET is constant markup plus the app's own icon(), no outside value
   d.innerHTML = SHEET;
   document.body.appendChild(d);
   d.querySelector('.detail-close').addEventListener('click', function () { d.close(); });
