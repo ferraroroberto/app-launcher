@@ -80,6 +80,7 @@ from app.webapp.routers._helpers import (
 from app.webapp.routers.board import (
     board_chief,
     board_lane,
+    board_next,
     board_owner,
     board_playbooks,
     board_reads,
@@ -125,6 +126,7 @@ router.include_router(board_chief.router)
 router.include_router(board_owner.router)
 router.include_router(board_playbooks.router)
 router.include_router(board_lane.router)
+router.include_router(board_next.router)
 router.include_router(board_reads.router)
 
 _quota_refresh_gate = quota_usage.RefreshGate()

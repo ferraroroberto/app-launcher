@@ -60,6 +60,10 @@ DELIBERATELY_TOKEN_ONLY: Dict[str, str] = {
         "pids: the CPU figures the session list already returns and the process "
         "names GET /api/system/load already shows. No command line, path or screen."
     ),
+    "/api/board/next-to-start": (
+        "The queued lanes that start next: issue titles, repo#N and why each waits, "
+        "which GET /api/board already returns on the same token. No brief text."
+    ),
     "/api/board/playbooks": (
         "Playbook *list* — names, source issue and last-use times for the Board's "
         "poll. No brief text: reading or changing one is under /api/board/playbooks/, "

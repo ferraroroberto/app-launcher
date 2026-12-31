@@ -34,7 +34,7 @@ _SCRIPT = Path(__file__).with_name("startable_rows.py")
 _PREFIX = "STARTABLE="
 _VERDICTS = {"yes": True, "no": False, "unknown": None}
 #: The card fields fleet-config's repo occupancy reads.
-_CARD_FIELDS = ("session_id", "project", "alive", "kind", "label")
+CARD_FIELDS = ("session_id", "project", "alive", "kind", "label")
 
 
 def admission_settings(cfg: Any) -> Dict[str, Any]:
@@ -45,11 +45,13 @@ def admission_settings(cfg: Any) -> Dict[str, Any]:
             **chief_admission_payload(cfg)}
 
 
-def _run_probe(fleet_config_dir: str, plan_file: str, stdin: str) -> Tuple[int, str, str]:
-    """One probe run as ``(exit code, stdout, stderr)``. Tests replace this."""
+def run_script(script: Path, fleet_config_dir: str, plan_file: str, stdin: str,
+               env: Optional[Mapping[str, str]] = None) -> Tuple[int, str, str]:
+    """One of this folder's scripts under fleet-config's python, as
+    ``(exit code, stdout, stderr)``; ``env`` adds to this process's own."""
     python, chief_ops = cli_argv(fleet_config_dir)
     proc = subprocess.run(  # noqa: S603 — our own script under fleet-config's python
-        [python, str(_SCRIPT), str(Path(chief_ops).parent), plan_file],
+        [python, str(script), str(Path(chief_ops).parent), plan_file],
         input=stdin,
         capture_output=True,
         text=True,
@@ -57,9 +59,14 @@ def _run_probe(fleet_config_dir: str, plan_file: str, stdin: str) -> Tuple[int, 
         errors="replace",
         timeout=PROBE_TIMEOUT_SECONDS,
         creationflags=NO_WINDOW,
-        env={**os.environ, "PYTHONUTF8": "1"},
+        env={**os.environ, "PYTHONUTF8": "1", **(env or {})},
     )
     return proc.returncode, proc.stdout, proc.stderr
+
+
+def _run_probe(fleet_config_dir: str, plan_file: str, stdin: str) -> Tuple[int, str, str]:
+    """One probe run. Tests replace this."""
+    return run_script(_SCRIPT, fleet_config_dir, plan_file, stdin)
 
 
 def _ask(fleet_config_dir: str, plan_file: str, stdin: str) -> Tuple[Optional[bool], str]:
@@ -90,7 +97,7 @@ class StartableCheck:
               cards: List[Dict[str, Any]], settings: Mapping[str, Any]) -> Optional[bool]:
         """``True`` a queued row can start, ``False`` none can, ``None`` unknown."""
         live = sorted(
-            ({field: card.get(field) for field in _CARD_FIELDS}
+            ({field: card.get(field) for field in CARD_FIELDS}
              for card in cards if card.get("alive") is True),
             key=lambda card: str(card["session_id"]),
         )

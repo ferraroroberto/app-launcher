@@ -30,6 +30,7 @@ import { ifViewLoaded, loadView, openView, wireLazyViews } from './shared/lazy-v
 import { wireHtmlViewer, wireImageLightbox } from './widgets/lightbox.js';
 import { wireFolderView } from './chat/folder-view.js';
 import { fetchGates } from './sessions/gates-card.js';
+import { fetchNextStart, NEXT_START_POLL_MS } from './sessions/next-start.js';
 import { openScreenWindow, wireScreenView } from './screen/screen-view.js';
 import { wireTokens } from './settings/tokens.js';
 import { wireTunnels } from './settings/tunnels.js';
@@ -475,6 +476,8 @@ function armPolls(first) {
     const onCode = function () { return state.tab === 'claude'; };
     if (onCode()) fetchGates();
     startPoll(fetchGates, SESSIONS_POLL_MS, { inView: onCode });
+    if (onCode()) fetchNextStart();
+    startPoll(fetchNextStart, NEXT_START_POLL_MS, { inView: onCode });
   });
   first.usage.then(function () {
     // Context filter rides the same cadence as the usage meter: no

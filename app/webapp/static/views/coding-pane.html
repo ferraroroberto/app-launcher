@@ -117,6 +117,19 @@
           <p class="empty-state-message">No sessions launched from here yet.</p>
           <button data-track="coding.empty-show-projects" type="button" id="sessionsEmptyAction" class="empty-state-action">Show projects</button>
         </div>
+        <!-- Waiting to start (next-start.js): the queued lanes that start next
+             and what holds each. Folded until tapped; the summary always shows. -->
+        <details id="nextStart" class="next-start" data-surface="code.waiting-to-start">
+          <summary data-track="coding.fold-waiting-to-start" class="next-start-summary">
+            <span class="next-start-text">
+              <span class="overline">Waiting to start</span>
+              <span id="nextStartSummary" class="next-start-line">reading…</span>
+            </span>
+            <span class="next-start-chevron" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg></span>
+          </summary>
+          <ul id="nextStartList" class="card-list action-rows" aria-label="Waiting to start"></ul>
+          <p id="nextStartEmpty" class="next-start-empty">Reading what starts next…</p>
+        </details>
         </div>
       </details>
 
