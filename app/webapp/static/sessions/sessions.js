@@ -47,7 +47,8 @@ import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
 import { attentionChip, chip, sessionMarkState, sessionRowMeta, sessionStatusParts } from '../widgets/glance.js';
 import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
 import { statusMark } from '../widgets/status-mark.js';
-import { laneRing, wireLaneLoad } from './lane-load.js';
+import { laneShare, wireLaneLoad } from './lane-load.js';
+import { renderCpu } from './cpu-section.js';
 import { swipeInProgress } from '../widgets/swipe-row.js';
 import { renderUsage } from '../widgets/usage-meter.js';
 import { confirmAndRestart } from '../shared/session-restart.js';
@@ -253,7 +254,7 @@ function sessionRow(s) {
     metaNode: sessionMeta(s, isChief, remote),
     label: 'Open ' + title,
     onMain: function () { openSession(s); },
-    trailing: sessionMark(s, isChief, remote),
+    trailing: sessionTrail(s, isChief, remote),
     kebabClass: 'session-kebab',
     kebabLabel: 'Session actions',
     swipe: {
@@ -287,13 +288,24 @@ function sessionRow(s) {
   return row.li;
 }
 
-// The mark before the kebab. A sent Stop outranks the status, and a detached
-// row has no mark. A working row with a CPU reading shows the lane's ring,
-// which opens its processes; a tap on any other mark is a tap on the row.
+// What stands before the kebab: the CPU figure, then the status mark. The mark's
+// slot stays when a row has none, so the figures share one column.
+function sessionTrail(s, isChief, remote) {
+  const trail = document.createElement('span');
+  trail.className = 'session-trail';
+  const slot = document.createElement('span');
+  slot.className = 'session-mark-slot';
+  const mark = sessionMark(s, isChief, remote);
+  if (mark) slot.appendChild(mark);
+  trail.append(laneShare(s, openSession), slot);
+  return trail;
+}
+
+// A sent Stop outranks the status, and a detached row has no mark. A tap on the
+// mark is a tap on the row.
 function sessionMark(s, isChief, remote) {
   let state = stopping.has(s.session_id) ? 'stopping' : '';
   if (!state && !remote) state = sessionMarkState(s.board_status, isChief) || 'idle';
-  if (state === 'running' && s.load) return laneRing(s); // state-literal-exempt: status-mark.js's own vocabulary
   const mark = statusMark(state);
   if (mark) mark.addEventListener('click', function () { openSession(s); });
   return mark;
@@ -578,6 +590,7 @@ function applySessions(body) {
   state.ownerChecks = typeof body.owner_checks === 'number' ? body.owner_checks : null;
   if (sessionsKnown()) setAsyncState(els.sessionsState, 'ready');
   renderSessions();
+  renderCpu(body.cpu);
 }
 
 // A list (live or last-known) is on screen; before that a redraw would only
@@ -605,6 +618,8 @@ async function readSessions() {
   } catch (exc) {
     // Sessions polling is best-effort — don't spam toasts.
     logPollFailure('sessions fetch failed', exc);
+    // An old figure would pass for the machine's load now.
+    renderCpu(null);
     failedFetchState(els.sessionsState, sessionsKnown(), state.sessionsReadAt, 'the sessions', retrySessions);
     return false;
   }
@@ -621,7 +636,12 @@ function retrySessions() {
 export function paintLastKnownSessions() {
   if (state.sessionsReadAt) return;
   const snap = readSnapshot('sessions');
-  if (snap) applySessions(snap.body);
+  if (!snap) return;
+  // A saved list's CPU figures say nothing about now.
+  applySessions(Object.assign({}, snap.body, {
+    cpu: null,
+    sessions: (snap.body.sessions || []).map(function (s) { return Object.assign({}, s, { load: null }); }),
+  }));
 }
 
 // The usage meter's one endpoint: both tabs' meters render from

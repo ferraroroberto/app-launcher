@@ -1,4 +1,4 @@
-"""The Sessions card's Waiting to start fold (#3588): folded by default, its summary always on show."""
+"""The Sessions card's two folds, CPU and Waiting to start: folded by default, the summary on show."""
 
 from __future__ import annotations
 
@@ -14,6 +14,9 @@ pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
 
 _HELD = "3 of 9 lanes · 6 free · held: CPU 100%, starts at 85% or below"
 _CPU = "CPU busy, starts at 85% or below"
+_TOTALS = {"state": "ok", "percent": 56, "owners": [
+    {"id": "lane", "percent": 22.0}, {"id": "job", "percent": 0.4}, {"id": "app", "percent": 21.0},
+    {"id": "other", "percent": 12.6}, {"id": "idle", "percent": 44.0}]}
 
 
 def test_waiting_to_start_folds_and_says_why(authed_page: Page, base_url: str) -> None:
@@ -54,3 +57,43 @@ def test_waiting_to_start_folds_and_says_why(authed_page: Page, base_url: str) -
     answer.update(state="off", summary="", empty="")
     authed_page.reload(wait_until="domcontentloaded")
     expect(fold).to_be_hidden()
+
+    _check_cpu_fold(authed_page, base_url)
+
+
+def _check_cpu_fold(authed_page: Page, base_url: str) -> None:
+    """Folded by default with the total on show; open, the owners; unknown is never 0%."""
+    body = {"sessions": [], "cpu": _TOTALS}
+    authed_page.route(re.compile(r".*/api/claude-code/sessions$"), lambda route: route.fulfill(
+        status=200, content_type="application/json", body=json.dumps(body)))
+    authed_page.set_viewport_size({"width": 390, "height": 844})
+    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    fold = authed_page.locator(".sessions-card #cpuFold")
+    rows = fold.locator("li.cpu-owner")
+    expect(fold.locator("#cpuFoldLine")).to_have_text("56% of this PC")
+    expect(rows.first).to_be_hidden()
+    # After the session rows, before Waiting to start.
+    assert fold.evaluate("el => el.previousElementSibling.id === 'sessionsEmpty'"
+                         " && el.nextElementSibling.id === 'nextStart'")
+
+    fold.locator("summary").click()
+    expect(rows).to_have_text(["Lanes22%", "Jobs<1%", "Apps21%", "Other13%", "Idle44%"])
+    bar = fold.locator("#cpuBar")
+    for theme in ("first", "toggled"):
+        expect(bar).to_be_visible()
+        widths = bar.evaluate("el => Array.from(el.children, c => c.getBoundingClientRect().width"
+                              " / el.getBoundingClientRect().width * 100)")
+        assert widths == pytest.approx([22.0, 0.4, 21.0, 12.6], abs=0.5), (theme, widths)
+        # Every part is painted and none is the bare (idle) track.
+        fills = bar.evaluate("el => [el, ...el.children].map(c => getComputedStyle(c).backgroundColor)")
+        assert len(set(fills)) == len(fills), (theme, fills)
+        assert authed_page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        if theme == "first":
+            authed_page.locator("#themeToggle").click()
+    surface(authed_page, "code.sessions-cpu")
+
+    body["cpu"] = {"state": "unknown", "percent": None, "owners": None}
+    authed_page.reload(wait_until="domcontentloaded")
+    expect(fold.locator("#cpuFoldLine")).to_have_text("unknown")
+    expect(rows).to_have_count(0)
+    expect(bar).to_be_hidden()

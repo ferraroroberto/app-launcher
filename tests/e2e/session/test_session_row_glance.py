@@ -272,7 +272,7 @@ def test_code_rows_and_board_cards_share_the_session_row(
 
     authed_page.locator("#tabClaude").click()
     _check_marks_swipes_and_hover(authed_page, base_url)
-    _check_cpu_ring(authed_page, base_url)
+    _check_cpu_figures(authed_page, base_url)
     _assert_status_word_whole_beside_a_long_repo_name(authed_page, base_url)
 
 
@@ -371,7 +371,8 @@ _PROCESSES = {"load": _LOAD, "state": "ok", "total": 1, "processes": [
 # between the text column's end and what the mark draws.
 _MARK_GEOMETRY = """el => Array.from(el.querySelectorAll('li.session-item, li.chief-stopped-row'), li => {
   const box = (e) => e.getBoundingClientRect();
-  const mark = li.querySelector('.lane-ring, .lifeos-live, .chief-verb');
+  const mark = li.querySelector('.lifeos-live, .chief-verb');
+  const share = li.querySelector('.lane-share');
   const m = box(mark), row = box(li);
   const main = li.querySelector('.action-row-main');
   const textEnd = box(main).right - parseFloat(getComputedStyle(main).paddingRight);
@@ -379,21 +380,21 @@ _MARK_GEOMETRY = """el => Array.from(el.querySelectorAll('li.session-item, li.ch
   return {sid: li.dataset.sessionId,
           x: Math.round(m.left + m.width / 2),
           y: Math.round(m.top + m.height / 2 - (row.top + row.height / 2)),
-          gap: drawn.left - textEnd,
+          gap: (share ? box(share) : drawn).left - textEnd,
+          share: share ? Math.round(box(share).right) : null,
           kebab: box(li.querySelector('.session-kebab')).left - m.right};
 })"""
 
-_TRACKS = """() => ['.lane-ring--header .lane-ring-track', '.context-ring-track',
-  'button.lane-ring .lane-ring-track'].map((s) => {
+_TRACKS = """() => ['.lane-ring--header .lane-ring-track', '.context-ring-track'].map((s) => {
     const style = getComputedStyle(document.querySelector(s));
     return [style.stroke, style.strokeDasharray];
   })"""
 
 
-def _check_cpu_ring(authed_page: Page, base_url: str) -> None:
-    """The ring replaces the spinner only where there is a reading, shares the
-    other marks' centre line clear of the text, opens the processes instead of
-    the session, and stands beside the context ring in the session's header."""
+def _check_cpu_figures(authed_page: Page, base_url: str) -> None:
+    """Every row has a plain figure (a dash when unknown) beside its status mark,
+    in one column clear of the text; a known one opens the processes instead of
+    the session, whose header draws the ring beside the context ring."""
     sessions = [
         {**_SESSIONS[1], "session_id": "m-ring", "board_status": "working", "load": _LOAD,
          "chief_lane": True},
@@ -410,15 +411,16 @@ def _check_cpu_ring(authed_page: Page, base_url: str) -> None:
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
     row = authed_page.locator('#sessionsList li[data-session-id="m-ring"]')
-    ring = row.locator("button.lane-ring")
-    expect(ring).to_have_text("30")
-    expect(ring).to_have_attribute("data-hot", "true")
-    expect(ring).to_have_attribute(
+    share = row.locator("button.lane-share")
+    expect(share).to_have_text("30%")
+    expect(share).to_have_attribute(
         "title", "30% of machine · 4.8 of 16 cores · 3.2 GB RAM")
-    expect(ring).to_have_attribute("aria-label", re.compile("high CPU.*Show processes"))
+    expect(share).to_have_attribute("aria-label", re.compile("Show processes"))
+    expect(row.locator('.lifeos-live[data-live="running"]')).to_have_count(1)
+    expect(authed_page.locator("#sessionsList .lane-ring")).to_have_count(0)
     blind = authed_page.locator('#sessionsList li[data-session-id="m-blind"]')
-    expect(blind.locator('.lifeos-live[data-live="running"]')).to_have_count(1)
-    expect(blind.locator(".lane-ring")).to_have_count(0)
+    expect(blind.locator(".lane-share")).to_have_text("\u2013")
+    expect(blind.locator(".lane-share")).to_have_attribute("aria-label", "CPU unknown")
 
     for width in (1280, 390):
         authed_page.set_viewport_size({"width": width, "height": 844})
@@ -429,8 +431,9 @@ def _check_cpu_ring(authed_page: Page, base_url: str) -> None:
         assert all(abs(mark["y"]) <= 1 for mark in marks), (width, marks)
         # 8px is --space-sm.
         assert all(mark["gap"] >= 8 and mark["kebab"] >= 0 for mark in marks), (width, marks)
+        assert len({mark["share"] for mark in marks if mark["share"]}) == 1, (width, marks)
 
-    ring.click()
+    share.click()
     sheet = authed_page.locator("#laneSheet")
     expect(sheet.locator("#laneRows li")).to_contain_text("python.exe · pytest")
     expect(sheet.locator("#laneRows li")).to_contain_text("CPU 22% · 900 MB RAM")
@@ -450,6 +453,6 @@ def _check_cpu_ring(authed_page: Page, base_url: str) -> None:
             expect(header).to_be_visible()
             expect(header).to_have_text("30")
             expect(authed_page.locator("#contextRing")).to_be_visible()
-    header_track, context_track, row_track = authed_page.evaluate(_TRACKS)
-    assert header_track == context_track == row_track, (header_track, context_track, row_track)
-    assert row_track[1] == "none", row_track
+    header_track, context_track = authed_page.evaluate(_TRACKS)
+    assert header_track == context_track, (header_track, context_track)
+    assert header_track[1] == "none", header_track
