@@ -112,6 +112,7 @@ the #resume/<id> deep link: the conversation's project + the live session on it"
 the Board's permission card: the same screen read, owner's sessions only"]
       R_CHIEFLANE["session_chief_lane/ — /api/claude-code/sessions/{sid}/chief-lane
 Hand to chief / Release from chief: fleet-config's chief_managed.py + one mailbox event (src/chief/lanes/lane_handover.py)"]
+      R_COMPACTQUIT["session_compact_quit.py — /api/claude-code/sessions/{sid}/compact-and-quit\n/compact, wait for the transcript's compact_boundary, stop (app/webapp/compact_quit.py)"]
       R_DESKTOP["desktop_screen.py — /api/screen/monitors, WS /api/screen/ws\nthe PC desktop, live, passkey-gated (#1520)\n+ click / drag / scroll / type on the same socket (#1521)"]
       R_JOBS["jobs.py + jobs_run_store_routes.py\n+ jobs_webhook_routes.py\n+ jobs_outbox_routes.py (Job-sent files)\n/api/jobs/* (Jobs tab)"]
       R_LIFEOS["life_os.py — /api/skill-repo/* (Life OS tab) launch\n+ life_os_conversations.py (history index/relaunch)

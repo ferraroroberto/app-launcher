@@ -3,7 +3,7 @@
  * A row is the Life tab's conversation row (actionRow): one tap into the
  * session overlay, a title over one meta line, a status mark, then a kebab (⋮)
  * opening the row's floating action menu (Terminal · Chat · Rename · Restart ·
- * Stop). On a touch screen it swipes right to Stop and left to Copy link.
+ * Compact and quit · Stop). On a touch screen it swipes right to Stop and left to Copy link.
  *
  * The kebab replaces the gear, not the action set: the gear becomes a
  * kebab (⋮) in the same 52px slot, carrying the same menu — contents,
@@ -55,6 +55,7 @@ import { icon } from '../_vendored/shell/icons/icons.js';
 import { hasTranscriptReader } from '../chat/session-transcript.js';
 import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
 import { hasLinks, openLinks } from '../links/links-sheet.js';
+import { compactQuitItem, isCompactQuitting, toastCompactFailures } from './compact-quit.js';
 import { canHandToChief, canReleaseFromChief, handToChief, releaseFromChief } from '../chief-lane/chief-lane.js';
 import { syncFailed } from '../skill-repo/title-sync.js';
 // runChiefAction (and the ensureChief it wraps) lives in board-dispatch.js,
@@ -212,31 +213,29 @@ export function renderSessions() {
 // it was last viewed in: a full-control row has a terminal, a detached row of
 // an agent with a transcript reader opens in Chat, and a detached row of one
 // with no reader opens Chat showing the reader's own reason line, so no row is
-// inert. The kebab's menu holds, in order:
+// inert. The kebab's menu holds three blocks, open · manage · end:
 //   · Terminal — full-control rows only: the session overlay in
 //     Terminal mode (the PC mirror window instead, with that setting on
 //     for a desktop browser, as a row tap does).
-//   · Chat — every row whose agent has a transcript reader
-//     (Claude and Codex; hasTranscriptReader mirrors the
-//     endpoint's flavour map): the same overlay in Chat mode. The reader
-//     uses the agent's native history, never the PTY capture a detached
-//     row lacks.
+//   · Chat — every row whose agent has a transcript reader (Claude and Codex;
+//     hasTranscriptReader mirrors the endpoint's flavour map): the same overlay
+//     in Chat mode, read from the agent's native history, never the PTY capture.
 //   · Background tasks — Claude rows: the sheet of what the session launched
 //     with run_in_background or Monitor (running and finished).
 //   · Open in new window — full-control rows on a desktop browser only:
 //     the PC Edge window, whatever the "Open sessions in a new window"
 //     setting says.
-//   · Copy path — the full project path the row's context
-//     line now shortens to its folder name; the toast shows it on a phone.
 //   · Rename — a launcher-native override that always wins
 //     in sessionTitle()'s precedence, for both kinds. Submitting a blank
 //     title clears it, reverting to the automatic precedence.
+//   · Copy path — the full project path the row's context
+//     line now shortens to its folder name; the toast shows it on a phone.
 //   · Copy link — the session bar's own action (copySessionLink), so a
 //     link can be taken without opening the session.
-//   · Restart — Claude rows the server says can resume (`restart` is null):
-//     quit, then the same conversation in a new session in the same folder.
+//   · Restart — where `restart` is null: quit, then resume in the same folder.
 //   · Hand to chief / Release from chief — whichever applies (`chief_lane`,
 //     the server's verdict); the chief's own row has neither.
+//   · Compact and quit — see compact-quit.js.
 //   · Stop-and-kill, both kinds: the session-host quits
 //     gracefully then force-falls-back; the window always closes. Keeps
 //     the `action-stop-close` hook (data-item; danger text, a danger
@@ -309,6 +308,7 @@ function sessionMeta(s, isChief, remote) {
   // The chief is out of the Board's lanes, so its row never claims it needs you.
   const attention = isOffBoard(s) ? null : attentionChip(s);
   if (attention) chips.push(attention);
+  if (isCompactQuitting(s)) chips.push(chip('compacting…', 'neutral', 'session-compacting'));
   if (s.alive === false && !stopping.has(s.session_id)) {
     chips.push(chip('down', 'danger', 'session-down'));
   }
@@ -338,9 +338,9 @@ function sessionMeta(s, isChief, remote) {
   });
 }
 
-// The row menu's items, in order, Stop last.
+// The row menu's items in three blocks: open, manage, end (Stop last).
 function sessionMenuItems(s, kebab, isChief, remote) {
-  const items = [
+  const open = [
     {
       dataset: { item: 'session-terminal-btn' }, glyph: 'terminal',
       label: 'Terminal', ariaLabel: 'Open terminal',
@@ -371,15 +371,17 @@ function sessionMenuItems(s, kebab, isChief, remote) {
       hidden: remote || !isDesktopClient(),
       onTap: function () { openWindowFromMenu(s); },
     },
+  ];
+  const manage = [
+    {
+      glyph: 'pencil', label: 'Rename', ariaLabel: 'Rename session',
+      onTap: function () { openSessionRename(s); },
+    },
     {
       dataset: { item: 'session-copy-path-btn' }, glyph: 'copy',
       label: 'Copy path', ariaLabel: 'Copy the project path',
       hidden: !s.project_dir,
       onTap: function () { copyProjectPath(s.project_dir); },
-    },
-    {
-      glyph: 'pencil', label: 'Rename', ariaLabel: 'Rename session',
-      onTap: function () { openSessionRename(s); },
     },
     {
       dataset: { item: 'session-copy-link-btn', track: 'sessions.copy-link' },
@@ -406,14 +408,21 @@ function sessionMenuItems(s, kebab, isChief, remote) {
       onTap: function () { releaseFromChief(s); },
     },
   ];
-  // The chief's own controls sit before Stop, which stays last.
-  if (isChief) Array.prototype.push.apply(items, chiefMenuItems(kebab, s.alive !== false));
-  items.push({
-    dataset: { item: 'action-stop-close' }, glyph: 'x', danger: true,
-    label: 'Stop', ariaLabel: 'Stop and kill session',
-    onTap: function () { stopSession(s); },
-  });
-  return items;
+  // The chief's own controls close the manage block.
+  if (isChief) Array.prototype.push.apply(manage, chiefMenuItems(kebab, s.alive !== false));
+  const end = [
+    compactQuitItem(s, isChief, remote),
+    {
+      dataset: { item: 'action-stop-close' }, glyph: 'x', danger: true,
+      label: 'Stop', ariaLabel: 'Stop and kill session',
+      onTap: function () { stopSession(s); },
+    },
+  ];
+  return inGroup('open', open).concat(inGroup('manage', manage), inGroup('end', end));
+}
+
+function inGroup(group, items) {
+  return items.map(function (item) { return Object.assign({ group: group }, item); });
 }
 
 // The row menu's Restart: ask, then quit and resume the same conversation; the
@@ -587,6 +596,8 @@ async function readSessions() {
     const body = await jsonApi('/api/claude-code/sessions');
     state.sessionsReadAt = Date.now();
     applySessions(body);
+    // A live read only: a saved list's failure is old news.
+    toastCompactFailures();
     saveSnapshot('sessions', body);
     return true;
   } catch (exc) {

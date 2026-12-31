@@ -68,6 +68,11 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "Board drill-down (#301): reply proxy writes into a live PTY.",
     ),
     (
+        lambda p: p.startswith("/api/claude-code/sessions/") and p.endswith("/compact-and-quit"),
+        "passkey",
+        "Session menu Compact and quit: types /compact into a live PTY, then stops the session.",
+    ),
+    (
         lambda p: p.startswith("/api/claude-code/sessions/") and p.endswith("/chief-lane"),
         "passkey",
         "Session menu Hand to chief and Release from chief: moves who a session "

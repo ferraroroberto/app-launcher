@@ -579,15 +579,12 @@ surfaces:
     reach:
       - the kebab on a session row
     holds:
-      - Terminal and Chat
-      - Background tasks and Links
-      - Open in new window
-      - Copy path
-      - Rename and Copy link
-      - Restart, on a Claude session the server says can resume
-      - Hand to chief, or Release from chief on a session the chief manages
-      - Stop, last, behind a divider
+      - three blocks with a divider between each
+      - first block, Terminal and Chat, Background tasks and Links, Open in new window
+      - second block, Rename, Copy path and Copy link, Restart on a Claude session the server says can resume, Hand to chief or Release from chief on a session the chief manages
+      - last block, Compact and quit on a full-control Claude session other than the chief's and a Telegram one, then Stop in danger colour
     does:
+      - Compact and quit sends /compact, marks the row compacting until the compaction is recorded, then quits the session; a compaction that fails or does not finish in ten minutes leaves it running and a toast says why
       - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which, with the reason when an Antigravity session has no link
       - Restart asks first, naming the session, then quits it and resumes the same conversation in a new session in the same folder
       - Hand to chief marks the session as the chief's, with the issue its branch or worktree names, and tells the chief; the row then wears a chief chip

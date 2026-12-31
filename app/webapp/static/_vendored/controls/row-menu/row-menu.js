@@ -30,6 +30,10 @@
  * reopened for an anchor that isn't in the document yet (a rebuilt list attaches
  * its row before inserting it) stays hidden until the anchor lands.
  *
+ * Items that share a `group` sit together, with one divider between groups.
+ * Destructive items, and the safe items naming a destructive item's group,
+ * form the last block.
+ *
  * Labels are written with `textContent`, never as HTML.
  */
 
@@ -107,6 +111,10 @@ function resolve(v) {
  *        (a brand mark), drawn instead of `glyph`; greyed while disabled.
  * @property {boolean|function(): boolean} [danger]  destructive: rendered last, after a
  *        divider, in the danger text colour. A confirm stays the caller's, in onTap.
+ * @property {string|function(): string} [group]  a short name: items sharing it keep
+ *        the caller's order and sit together, groups follow their first appearance.
+ *        A safe item naming a destructive item's group sits just above it, in the
+ *        last block.
  * @property {boolean|function(): boolean} [disabled]  stays visible and focusable,
  *        `aria-disabled`, and does nothing when chosen.
  * @property {string|function(): string} [hint]  the `title` shown on a disabled item.
@@ -419,6 +427,41 @@ function show(ctl, key, anchor, menu, focusAt) {
   }
 }
 
+// The shown rows as the blocks a menu draws, a divider between each: the groups
+// in order of first appearance, then the last block, holding the safe rows that
+// name a destructive row's group above the destructive rows. Ungrouped rows are
+// one group, and an ungrouped destructive row takes none of them with it.
+function blocksOf(shown) {
+  const rows = shown.map(function (row) {
+    return {
+      btn: row.btn,
+      group: resolve(row.item.group) || '',
+      danger: !!resolve(row.item.danger),
+    };
+  });
+  const risky = new Set(rows.filter(function (r) { return r.danger && r.group; })
+    .map(function (r) { return r.group; }));
+  const groups = new Map();
+  const mates = [];
+  const danger = [];
+  rows.forEach(function (r) {
+    r.btn.classList.toggle('row-menu-danger', r.danger);
+    if (r.danger) danger.push(r.btn);
+    else if (risky.has(r.group)) mates.push(r.btn);
+    else if (groups.has(r.group)) groups.get(r.group).push(r.btn);
+    else groups.set(r.group, [r.btn]);
+  });
+  return Array.from(groups.values()).concat([mates.concat(danger)])
+    .filter(function (block) { return block.length; });
+}
+
+function menuDivider() {
+  const divider = document.createElement('div');
+  divider.className = 'row-menu-divider';
+  divider.setAttribute('role', 'separator');
+  return divider;
+}
+
 // One row's menu element, built once, with its render function registered.
 function buildMenu(ctl, rowItems, header) {
   const menu = document.createElement('div');
@@ -438,11 +481,6 @@ function buildMenu(ctl, rowItems, header) {
   const rows = rowItems.map(function (item) {
     return { item: item, btn: menuItem(item, ctl.choose) };
   });
-  // Destructive rows go last whatever the caller's order, behind one
-  // divider that only shows when something safe sits above them.
-  const divider = document.createElement('div');
-  divider.className = 'row-menu-divider';
-  divider.setAttribute('role', 'separator');
   const render = function () {
     const headText = resolve(header) || '';
     if (headText) {
@@ -459,14 +497,10 @@ function buildMenu(ctl, rowItems, header) {
       if (row.btn.parentNode) row.btn.parentNode.removeChild(row.btn);
       return false;
     });
-    const safe = shown.filter(function (row) { return !resolve(row.item.danger); });
-    const danger = shown.filter(function (row) { return resolve(row.item.danger); });
-    safe.forEach(function (row) { menu.appendChild(row.btn); });
-    if (safe.length && danger.length) menu.appendChild(divider);
-    else if (divider.parentNode) divider.parentNode.removeChild(divider);
-    danger.forEach(function (row) { menu.appendChild(row.btn); });
-    shown.forEach(function (row) {
-      row.btn.classList.toggle('row-menu-danger', !!resolve(row.item.danger));
+    menu.querySelectorAll('.row-menu-divider').forEach(function (el) { el.remove(); });
+    blocksOf(shown).forEach(function (block, i) {
+      if (i) menu.appendChild(menuDivider());
+      block.forEach(function (btn) { menu.appendChild(btn); });
     });
   };
   render();
