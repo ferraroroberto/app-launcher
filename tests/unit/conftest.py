@@ -36,7 +36,8 @@ def _no_job_event_lines_in_the_real_log(monkeypatch: pytest.MonkeyPatch) -> None
     from app.webapp import observability  # noqa: PLC0415 - only the unit suite needs the swap
 
     monkeypatch.setattr(observability, "ensure_job_event_log_handler", lambda: None)
-    for name in ("src.chief.events.job_failed", "src.chief.events.job_silent"):
+    monkeypatch.setattr(observability, "ensure_job_runner_log_handler", lambda target: None)
+    for name in ("src.chief.events.job_failed", "src.chief.events.job_silent", "launcher.jobexit"):
         monkeypatch.setattr(logging.getLogger(name), "handlers", [])
 
 

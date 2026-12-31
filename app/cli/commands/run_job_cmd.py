@@ -87,6 +87,8 @@ from .run_job_supervision import (
 )
 
 logger = logging.getLogger(__name__)
+# Its own logger, so only the exit line reaches ``jobs-runner.log``.
+exit_logger = logging.getLogger("launcher.jobexit")
 
 
 def build_invocation(
@@ -711,6 +713,7 @@ class RunJobCommand(BaseCommand):
         from app.webapp import observability
 
         observability.ensure_job_event_log_handler()
+        observability.ensure_job_runner_log_handler(exit_logger)
         _adopt_handed_off_run(job, args)
 
         # Older test scaffolding builds the args namespace by hand and may
@@ -778,9 +781,9 @@ class RunJobCommand(BaseCommand):
         watchdog_note = (
             f", {watchdog.note}" if watchdog is not None and watchdog.fired else ""
         )
-        logger.info(
+        exit_logger.info(
             f"🏁 run-job {job.id} {status} "
-            f"(exit={exit_code}, run={run_dir.name}{watchdog_note})"
+            f"(exit={exit_code}, run={run_dir.name}{watchdog_note}), runner exiting"
         )
         # A watchdog kill is a failed run even in the pathological case
         # where the torn-down tree still reported a zero exit code.
