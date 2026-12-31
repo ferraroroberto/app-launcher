@@ -104,11 +104,11 @@ def test_chief_plan_reader_is_tolerant(tmp_path: Path):
         # missing value reads as blank.
         "queue": [
             {"repo": "app-launcher", "ref": "#1273", "title": "Chat by default", "status": "gate", "note": "",
-             "model": "sonnet", "trigger": "label", "reason": "", "clears": "", "live": "", "ref_url": ""},
+             "model": "sonnet", "trigger": "label", "reason": "", "clears": "", "live": "", "closed_at": "", "ref_url": ""},
             {"repo": "automation", "ref": "#135", "title": "parking burst trial", "status": "someday",
-             "note": "", "model": "", "trigger": "", "reason": "", "clears": "", "live": "", "ref_url": ""},
+             "note": "", "model": "", "trigger": "", "reason": "", "clears": "", "live": "", "closed_at": "", "ref_url": ""},
             {"repo": "automation", "ref": "#136", "title": "no model", "status": "queued",
-             "note": "", "model": "", "trigger": "", "reason": "", "clears": "", "live": "", "ref_url": ""},
+             "note": "", "model": "", "trigger": "", "reason": "", "clears": "", "live": "", "closed_at": "", "ref_url": ""},
         ],
         "history": [],
         # An old text-only item reads as a free-text question (#1295).
