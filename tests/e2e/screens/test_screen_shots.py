@@ -56,7 +56,7 @@ def _skill(name: str) -> dict:
     return {"id": name, "name": name, "command": name, "description": "A fictional skill.", "skill_md": "x"}
 
 
-#: A working session's CPU reading, which draws its ring.
+#: A working session's CPU reading.
 _LOAD = {"percent": 30, "hot": False, "cores_used": 2.4, "cores": 8, "memory_mb": 3277}
 _SESSIONS = [
     {"session_id": f"s-{name}", "kind": "pty", "agent": "claude", "label": "", "project_dir": f"C:/stub/{name}",
@@ -138,7 +138,9 @@ _MOCKS = {
     r"/api/system/health": {"verdict": "ok", "why": None, "reason": None, "fix": None},
     r"/api/rate-limits": {"quota_lines": []},
     r"/api/context-filter": {},
-    r"/api/claude-code/sessions": {"sessions": _SESSIONS},
+    r"/api/claude-code/sessions": {"sessions": _SESSIONS, "cpu": {"state": "ok", "percent": 56, "owners": [
+        {"id": "lane", "percent": 22}, {"id": "job", "percent": 4}, {"id": "app", "percent": 21},
+        {"id": "other", "percent": 9}, {"id": "idle", "percent": 44}]}},
     r"/api/claude-code/sessions/s-alpha/context": {
         "percent": 22, "stale": False, "reason": None, "load": _LOAD},
     r"/api/claude-code/git-status": {"projects": []},

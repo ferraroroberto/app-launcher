@@ -141,6 +141,15 @@ def _lane_readings(cfg: WebappConfig, sessions: List[Dict[str, Any]]) -> Dict[st
         return {}
 
 
+def _machine_cpu(cfg: WebappConfig) -> Dict[str, Any]:
+    """The hub's whole-machine CPU split by owner, or ``unknown``."""
+    try:
+        return lane_load.machine(hub_url.base_url(cfg))
+    except Exception as exc:
+        logger.warning(f"⚠️ machine CPU unavailable: {exc.__class__.__name__}")
+        return {"state": "unknown", "percent": None, "owners": None}
+
+
 @router.get("/api/claude-code/sessions")
 async def claude_sessions(request: Request) -> Dict[str, Any]:
     """List launcher-owned PTY sessions (public, token-gated).
@@ -268,7 +277,8 @@ async def _build_sessions_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[
                 {**sess, "state_sid": conversation})
     questions = await steps.run("chief_questions", _chief_questions, cfg)
     owner = await steps.run("owner_checks", _owner_checks)
-    return {"sessions": sessions, "chief_questions": questions, "owner_checks": owner}
+    cpu = await steps.run("machine_cpu", _machine_cpu, cfg)
+    return {"sessions": sessions, "chief_questions": questions, "owner_checks": owner, "cpu": cpu}
 
 
 @router.post("/api/claude-code/sessions/{sid}/stop")

@@ -521,16 +521,17 @@ surfaces:
     reach:
       - the second card of the Code tab
     holds:
-      - one row per running session with the title, a line of folder, model, status, age and uptime, a status mark and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
+      - one row per running session with the title, a line of folder, model, status, age and uptime, a plain CPU percentage, a status mark and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
       - the mark is a spinner while the agent works, a blue dot while it waits for you, a pause symbol while it is idle, a red dot after a Stop until the row leaves, a question mark when the status cannot be read, and nothing when detached
-      - where the CPU reading is known a working row's spinner is a ring instead, its arc and number the session's share of all the machine's cores; above 25% the arc turns orange and thicker until it falls below 20%
+      - the CPU percentage is the session's share of all the machine's cores, in tabular figures, and a dash when it is unknown
       - the chief's row first, with Start while it is stopped
       - a Telegram summary row that counts the hidden channel sessions
+      - the CPU fold after the rows
       - the Waiting to start fold, last
     does:
       - tap a row opens that session's view
       - each row's kebab opens its menu
-      - tap or click a row's CPU ring opens its processes; hovering it says the share, the cores and the memory
+      - tap or click a row's CPU percentage opens its processes; hovering it says the share, the cores and the memory
       - on a touch screen a row swipes right to Stop and left to Copy link
       - with a mouse, hovering highlights the whole row
     states:
@@ -549,6 +550,8 @@ surfaces:
         via: Telegram row
       - to: code.projects
         via: Show projects
+      - to: code.sessions-cpu
+        via: CPU fold
       - to: code.waiting-to-start
         via: Waiting to start fold
 
@@ -568,6 +571,25 @@ surfaces:
     states:
       - a name that fits shows no popover
       - a touch screen has no popover
+
+  - id: code.sessions-cpu
+    area: code
+    title: CPU by owner
+    root: data-surface
+    walk:
+      state: initial
+      from: code.sessions
+    reach:
+      - under the session rows of the Sessions card, above Waiting to start, folded until tapped
+    holds:
+      - a summary that always shows, the share of this PC's CPU in use
+      - one bar split into Lanes, Jobs, Apps and Other, the rest of the bar idle
+      - one row each for Lanes, Jobs, Apps, Other and Idle with its share
+    does:
+      - folds and opens from its summary; it stays as left until the page is reloaded
+    states:
+      - "loading: reading…, until the first read answers"
+      - "unknown: the summary says unknown and a line says there is no reading from local-llm-hub, never 0%"
 
   - id: code.waiting-to-start
     area: code
@@ -695,9 +717,9 @@ surfaces:
     title: Processes of a session
     root: data-surface
     walk:
-      none: "the ring needs a CPU reading from the hub, which a synthetic instance has none of"
+      none: "the figure needs a CPU reading from the hub, which a synthetic instance has none of"
     reach:
-      - the CPU ring on a working session's row in Code › Sessions
+      - the CPU percentage on a session's row in Code › Sessions
     holds:
       - the session's title and its share of the machine, cores used and memory
       - its processes, busiest first, each with its CPU share, memory and process id

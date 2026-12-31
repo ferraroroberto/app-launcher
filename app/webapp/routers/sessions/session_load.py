@@ -1,9 +1,9 @@
 """A live session's share of the machine, and the processes behind it.
 
 ``GET /api/claude-code/sessions/{sid}/load`` backs the sheet a Code row's CPU
-ring opens: the session's reading plus its lane's processes (name, CPU share,
+percentage opens: the session's reading plus its lane's processes (name, CPU share,
 memory; no command line or path leaves the hub). Public, token-gated, like the
-list the ring sits in.
+list the figure sits in.
 """
 
 from __future__ import annotations

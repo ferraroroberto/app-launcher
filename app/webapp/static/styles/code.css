@@ -188,17 +188,50 @@ html[data-usage-shows=""] .usage-card { display: none; }
 .next-start-empty[hidden] { display: none; }
 
 
-/* A working row's CPU ring, where the spinner stood (sessions/lane-load.js).
-   Every Sessions row's mark takes the ring's 28px, so dot, pause and ring
-   share one centre line and the text ends a padding short of them. The ring's
-   44px target (::before) reaches back over the row, never over the kebab.
-   Grey on the context ring's hairline track; only the arc turns --attention,
-   and thickens, when the lane is hot. */
+/* A Sessions row's trailing pair: the plain CPU figure, then the status mark in
+   a 28px slot, so figures and marks each share one centre line. */
+.session-trail { display: flex; flex: none; align-items: center; gap: 4px; }
+.session-mark-slot { display: flex; flex: none; justify-content: center; width: 28px; }
 #sessionsList .lifeos-live { width: 28px; }
-/* The stopped chief's Start stands on the same line: its 44px target reaches
-   back over the row, like the ring's. */
+/* The stopped chief's Start stands on the mark's line: its 44px target reaches
+   back over the row, never over the kebab. */
 #sessionsList .chief-verb { width: 28px; }
 #sessionsList .chief-verb::before { inset: 0 0 0 -16px; }
+.lane-share {
+  position: relative;
+  flex: none;
+  min-width: 4ch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--font-body-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+button.lane-share { min-height: 44px; cursor: pointer; }
+button.lane-share::before { content: ""; position: absolute; inset: 0 0 0 -10px; }
+
+/* The folded CPU section: one bar of the whole machine by owner, then the same
+   figures as rows. Idle is the bare track. */
+.cpu-bar { display: flex; height: 8px; margin: 0 14px 10px; overflow: hidden; border-radius: 4px; background: var(--line); }
+.cpu-bar[hidden] { display: none; }
+.cpu-bar > span { flex: none; height: 100%; }
+.cpu-owners { margin: 0; padding: 0 14px; list-style: none; }
+.cpu-owners:not(:empty) { padding-bottom: 8px; }
+.cpu-owner { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: var(--font-body-sm); }
+.cpu-owner-key { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.cpu-owner-name { flex: 1; min-width: 0; }
+.cpu-owner-share { font-variant-numeric: tabular-nums; }
+:is(.cpu-bar, .cpu-owners) [data-owner="lane"] { background: var(--accent); }
+:is(.cpu-bar, .cpu-owners) [data-owner="job"] { background: var(--success); }
+:is(.cpu-bar, .cpu-owners) [data-owner="app"] { background: var(--attention); }
+:is(.cpu-bar, .cpu-owners) [data-owner="other"] { background: var(--muted); }
+:is(.cpu-bar, .cpu-owners) [data-owner="idle"] { background: var(--line); }
+
+/* The session view header's CPU ring: grey on the context ring's hairline track;
+   only the arc turns --attention, and thickens, when the lane is hot. */
 .lane-ring {
   position: relative;
   flex: none;
@@ -209,8 +242,6 @@ html[data-usage-shows=""] .usage-card { display: none; }
   color: var(--fg);
   font: inherit;
 }
-button.lane-ring { cursor: pointer; }
-button.lane-ring::before { content: ""; position: absolute; inset: -8px 0 -8px -16px; }
 .lane-ring[hidden] { display: none; }
 .lane-ring-dial { display: grid; place-items: center; width: 28px; height: 28px; }
 .lane-ring-dial > * { grid-area: 1 / 1; }
