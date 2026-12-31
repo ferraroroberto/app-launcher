@@ -44,7 +44,7 @@ def _assert_menus_say_why(page: Page, rows) -> None:
     """Why each is still here is the menu's header, so the row keeps one meta line."""
     expect(_menu(page, rows.nth(1))).to_contain_text("PR state not established")
     page.keyboard.press("Escape")
-    expect(_menu(page, rows.first)).to_contain_text("Issue closed 21 Nov, nothing pushed")
+    expect(_menu(page, rows.first)).to_contain_text("Issue closed 21 Nov 2026, nothing pushed")
     surface(page, "board.worktree-menu")
     page.keyboard.press("Escape")
 

@@ -55,7 +55,7 @@
           <p id="chiefDoorbellHelp" class="field-help">Wakes the idle chief within seconds when its mailbox has worker news, by typing one fixed line into its terminal. It never types while the chief is busy or you have a message half-typed. Off, only the fallback check below wakes it.</p>
           <div class="row-control-group" data-row-surface="settings">
             <label class="settings-row row-control">
-              <span class="settings-row-label">Fallback check</span>
+              <span class="settings-row-label">Fallback</span>
               <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="0" data-max="1440" id="chiefFallbackMinutes" aria-describedby="chiefFallbackMinutesError" aria-details="chiefFallbackMinutesHelp"><span class="settings-row-unit">min</span></span>
               <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
               <span class="row-control-error" id="chiefFallbackMinutesError" role="alert" hidden></span>
@@ -203,7 +203,7 @@
           <p id="chiefReringSecondsHelp" class="field-help">After the doorbell rings, it waits this long. If the chief is still idle with mail waiting, the ring did not land, so it rings again. 30 to 600, default 60.</p>
           <div class="row-control-group" data-row-surface="settings">
             <label class="settings-row row-control">
-              <span class="settings-row-label">Re-offer mail</span>
+              <span class="settings-row-label">Re-offer</span>
               <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="10" data-max="120" id="chiefReofferMinutes" aria-describedby="chiefReofferMinutesError" aria-details="chiefReofferMinutesHelp"><span class="settings-row-unit">min</span></span>
               <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
               <span class="row-control-error" id="chiefReofferMinutesError" role="alert" hidden></span>
@@ -212,7 +212,7 @@
           <p id="chiefReofferMinutesHelp" class="field-help">Mail the chief took but never finished is offered again after this long, because whatever took it is assumed gone. Keep it longer than a busy chief turn. 10 to 120, default 15.</p>
           <div class="row-control-group" data-row-surface="settings">
             <label class="settings-row row-control">
-              <span class="settings-row-label">Hold turn end</span>
+              <span class="settings-row-label">Hold turn</span>
               <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="5" data-max="60" id="chiefHoldMinutes" aria-describedby="chiefHoldMinutesError" aria-details="chiefHoldMinutesHelp"><span class="settings-row-unit">min</span></span>
               <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
               <span class="row-control-error" id="chiefHoldMinutesError" role="alert" hidden></span>
@@ -221,7 +221,7 @@
           <p id="chiefHoldMinutesHelp" class="field-help">When the chief tries to stop while it should compact, or while worker slots sit free beside queued work, it is held back at most once in this window, so a hold can never loop. 5 to 60, default 10.</p>
           <div class="row-control-group" data-row-surface="settings">
             <label class="settings-row row-control">
-              <span class="settings-row-label">Stall watchdog</span>
+              <span class="settings-row-label">Stall after</span>
               <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="15" data-max="240" id="chiefStallMinutes" aria-describedby="chiefStallMinutesError" aria-details="chiefStallMinutesHelp"><span class="settings-row-unit">min</span></span>
               <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
               <span class="row-control-error" id="chiefStallMinutesError" role="alert" hidden></span>
@@ -232,7 +232,7 @@
           <p class="opt-hint">Why a worker slot can be free while nothing starts: past the heavy limit, the chief starts only light work, and only while the machine is not busy. Each saves when you leave the field. An unreadable CPU or memory reading counts as busy.</p>
           <div class="row-control-group" data-row-surface="settings">
             <label class="settings-row row-control">
-              <span class="settings-row-label">Heavy lanes max</span>
+              <span class="settings-row-label">Heavy lanes</span>
               <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="1" data-max="20" id="admissionHeavyMax" aria-describedby="admissionHeavyMaxError" aria-details="admissionHeavyMaxHelp"></span>
               <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
               <span class="row-control-error" id="admissionHeavyMaxError" role="alert" hidden></span>
@@ -241,7 +241,7 @@
           <p id="admissionHeavyMaxHelp" class="field-help">How many heavy lanes may run at once; past it only light work starts. 1 to 20, default 3. For now the chief's admission rule keeps its own limit of 3; it uses this value once it is updated to read it.</p>
           <div class="row-control-group" data-row-surface="settings">
             <label class="settings-row row-control">
-              <span class="settings-row-label">CPU busy above</span>
+              <span class="settings-row-label">CPU limit</span>
               <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="10" data-max="100" id="admissionCpuMaxPct" aria-describedby="admissionCpuMaxPctError" aria-details="admissionCpuMaxPctHelp"><span class="settings-row-unit">%</span></span>
               <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
               <span class="row-control-error" id="admissionCpuMaxPctError" role="alert" hidden></span>

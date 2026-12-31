@@ -197,6 +197,11 @@ textarea.input-native { height: auto; }
 /* A run of rows in a sheet (controls/row-control), spaced from the text around it. */
 .detail-card .row-control-group { margin: 8px 0; }
 .detail-card .row-control-group[hidden] { display: none; }
+/* Settings > Chief's numbers run to four digits: a narrower number keeps the
+   whole label on a 320px screen at Large text. */
+#chiefSheet { --number-row-width: var(--hit-min); }
+/* A short link still has a full-width target, its word ending where values end. */
+.settings-row .row-control-links > * { min-width: var(--hit-min); justify-content: flex-end; }
 /* A segmented control beside its label takes what the label leaves. */
 .settings-row > .segmented { flex: 0 1 auto; min-width: 0; margin-left: auto; }
 /* A model picker is a phrasing-only combo, not a select: drawn as the row's
