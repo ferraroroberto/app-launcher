@@ -85,7 +85,8 @@ def describe(facts: Dict[str, Any]) -> Answer:
 
 def read(cfg: Any, chief_sid: Optional[str], cards: List[Dict[str, Any]]) -> Answer:
     """What drain would start beside the live ``cards``, from one script run."""
-    if not str(cfg.fleet_config_dir or "").strip():
+    # The setting defaults to a sibling folder, so only its presence says this PC runs a chief.
+    if not str(cfg.fleet_config_dir or "").strip() or not Path(cfg.fleet_config_dir).is_dir():
         return _said("off", "", "")
     if not cfg.chief_auto_drain:
         return _said("ok", "auto-drain is off", "Nothing starts on its own while auto-drain is off.")

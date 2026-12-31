@@ -133,7 +133,7 @@ def test_the_words(facts, summary, reasons):
 
 def _cfg(**over) -> SimpleNamespace:
     return SimpleNamespace(**{**dict(
-        fleet_config_dir="f", chief_plan_file="p", chief_auto_drain=True, chief_worker_cap=9,
+        fleet_config_dir=str(_REPO), chief_plan_file="p", chief_auto_drain=True, chief_worker_cap=9,
         chief_worker_cap_scope="chief", admission_heavy_max=6, admission_cpu_max_pct=85,
         admission_free_mem_min_gb=4), **over})
 
@@ -152,7 +152,8 @@ def test_a_reading_that_failed_is_unknown(monkeypatch, run):
 
 
 @pytest.mark.parametrize("over, state, summary", [
-    ({"fleet_config_dir": ""}, "off", ""), ({"chief_auto_drain": False}, "ok", "auto-drain is off"),
+    ({"fleet_config_dir": ""}, "off", ""), ({"fleet_config_dir": str(_REPO / "absent")}, "off", ""),
+    ({"chief_auto_drain": False}, "ok", "auto-drain is off"),
     ({"chief_worker_cap": 0}, "ok", "worker cap is 0"),
 ])
 def test_nothing_is_asked_when_nothing_starts_on_its_own(monkeypatch, over, state, summary):

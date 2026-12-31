@@ -570,7 +570,7 @@ surfaces:
       - "empty: Every lane is in use, or No queued work can start now"
       - "off: the summary says auto-drain is off or the worker cap is 0, and nothing is listed"
       - "unknown: not known right now, never an empty queue"
-      - absent on a PC with no fleet-config folder set
+      - absent on a PC with no fleet-config folder
     why: it answers why fewer lanes build than the cap allows
 
   - id: code.gates
