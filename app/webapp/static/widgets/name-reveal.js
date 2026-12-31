@@ -1,9 +1,5 @@
-// The whole of a name its box had to shorten: a popover on hover where there is
-// a mouse, a toast on tap where there is not. A name that fits gets neither.
-import { showToast } from '../_vendored/surfaces/toast/toast.js';
-import { usage } from '../shell/usage.js';
-
-const TOAST_MS = 4500; // long enough to read a few lines
+// The whole of a name its box had to shorten, in a popover on hover. A name that
+// fits gets none. A tap or click is never taken: it belongs to the row.
 const GAP_PX = 6;
 
 let pop = null;
@@ -65,12 +61,5 @@ export function revealClippedName(el) {
   el.addEventListener('pointerleave', function () {
     el.title = el.textContent;
     hide();
-  });
-  el.addEventListener('click', function (ev) {
-    if (hasHover() || !isClipped(el)) return; // the tap goes on to the row
-    ev.preventDefault();
-    ev.stopPropagation();
-    usage.track('sessions.name-reveal');
-    showToast(el.textContent, undefined, { ms: TOAST_MS });
   });
 }

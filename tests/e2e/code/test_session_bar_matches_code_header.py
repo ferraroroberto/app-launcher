@@ -14,9 +14,9 @@ type match, and position is not comparable. Hermetic: the sessions fetch is
 mocked before ``goto`` (#510).
 
 A name too long for its box ends in "…" in the Sessions list and the session
-header and can still be read whole: a mouse gets a popover on hover, a touch
-screen a toast on tap, and a tap elsewhere on the row still opens the session.
-A name that fits shows nothing extra.
+header, and a mouse gets the whole name in a popover on hover. A tap or click on
+the row opens the session in one go, on the shortened name too. A name that fits
+shows nothing extra.
 """
 from __future__ import annotations
 
@@ -116,37 +116,31 @@ def _check_shortened_name(page: Page, base_url: str, touch: bool) -> None:
     assert stable_eval(name, _CLIPPED), "the long name must end in an ellipsis"
     expect(page.get_by_role("button", name=f"Open {_LONG}")).to_have_count(1)
 
-    def reveal(target) -> None:
-        if touch:
-            target.tap()
-            expect(toast).to_have_text(_LONG)
-            expect(popover).to_be_hidden()
-        else:
-            target.hover()
-            expect(popover).to_be_visible()
-            expect(popover).to_have_text(_LONG)
-            page.mouse.move(0, 0)
-            expect(popover).to_be_hidden()
-
-    reveal(name)
-    expect(overlay).to_be_hidden()
+    def hover_reveals(target) -> None:
+        target.hover()
+        expect(popover).to_be_visible()
+        expect(popover).to_have_text(_LONG)
+        page.mouse.move(0, 0)
+        expect(popover).to_be_hidden()
 
     if not touch:
+        hover_reveals(name)
+        expect(overlay).to_be_hidden()
         short.hover()
         expect(popover).to_be_hidden()
-    short.click()  # a name that fits is part of the row
-    expect(overlay).to_be_visible()
-    page.locator("#terminalBack").click()
-    expect(overlay).to_be_hidden()
 
-    page.locator('#sessionsList li[data-session-id="s-long"] .action-row-meta').click()
+    # One tap on the shortened name opens the session (a finger has no hover).
+    if touch:
+        name.tap()
+    else:
+        name.click()
     expect(overlay).to_be_visible()
+    expect(toast).to_be_hidden()
     header = page.locator("#terminalTitle .terminal-title-text")
     expect(header).to_have_text(_LONG)
     assert stable_eval(header, _CLIPPED), "the header name must end in an ellipsis"
-    if touch:
-        page.evaluate("() => { document.getElementById('toast').hidden = true; }")
-    reveal(header)
+    if not touch:
+        hover_reveals(header)
 
 
 def test_session_bar_title_lands_on_the_code_header(
