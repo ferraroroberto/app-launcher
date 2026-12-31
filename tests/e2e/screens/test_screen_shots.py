@@ -56,13 +56,16 @@ def _skill(name: str) -> dict:
     return {"id": name, "name": name, "command": name, "description": "A fictional skill.", "skill_md": "x"}
 
 
+#: A working session's CPU reading, which draws its ring.
+_LOAD = {"percent": 30, "hot": False, "cores_used": 2.4, "cores": 8, "memory_mb": 3277}
 _SESSIONS = [
     {"session_id": f"s-{name}", "kind": "pty", "agent": "claude", "label": "", "project_dir": f"C:/stub/{name}",
      "name": name, "flags": "", "started_at": NOW - started, "alive": True, "rows": 40, "cols": 120,
      "live_title": "", "prompt_title": f"{name} title", "manual_title": "", "output_chars": 10,
-     "board_column": column, "board_status": status}
+     "board_column": column, "board_status": status, "load": _LOAD if status == "working" else None}
     for name, started, column, status in (
-        ("alpha", 600, "claude_turn", "working"), ("beta", 3600, "your_turn", "awaiting-input"))
+        ("alpha", 600, "claude_turn", "working"), ("beta", 3600, "your_turn", "awaiting-input"),
+        ("gamma-with-a-title-long-enough-to-be-cut-on-a-phone", 7200, "claude_turn", "idle"))
 ]
 
 _BOARD = {
@@ -136,6 +139,8 @@ _MOCKS = {
     r"/api/rate-limits": {"quota_lines": []},
     r"/api/context-filter": {},
     r"/api/claude-code/sessions": {"sessions": _SESSIONS},
+    r"/api/claude-code/sessions/s-alpha/context": {
+        "percent": 22, "stale": False, "reason": None, "load": _LOAD},
     r"/api/claude-code/git-status": {"projects": []},
     r"/api/apps": _APPS,
     r"/api/apps/running": {"running": []},

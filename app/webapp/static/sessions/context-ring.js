@@ -14,8 +14,8 @@
  * stale. A detached session has no screen to read and is never asked.
  *
  * The same read carries the session's CPU and memory (`load`), which the
- * toast adds after the context figure. A phone also shows it as a grey ring
- * after this one (lane-load.js); a desktop shows the toast on hover instead.
+ * toast adds after the context figure; a desktop shows that toast on hover.
+ * The CPU reading also shows as a grey ring after this one (lane-load.js).
  *
  * Polled on its own route, never the transcript, so a window sitting on
  * Terminal still fetches no chat: once on open and on every mode
@@ -93,7 +93,7 @@ function render(percent, stale, reason, load) {
   if (isDesktopClient()) btn.removeAttribute('title');
   else btn.title = btn.dataset.hint;
   btn.setAttribute('aria-label', load ? btn.dataset.hint : label);
-  renderHeaderRing(els.laneHeaderRing, isDesktopClient() ? null : load);
+  renderHeaderRing(els.laneHeaderRing, load);
 }
 
 function dropPoll() {

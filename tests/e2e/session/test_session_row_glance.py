@@ -23,6 +23,7 @@ import time
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e.fixtures.ui import open_session_row, stub_session_mirror
 from tests.e2e.fixtures.waits import stable_eval, wait_until
 
 pytestmark = pytest.mark.smoke
@@ -366,12 +367,39 @@ _PROCESSES = {"load": _LOAD, "state": "ok", "total": 1, "processes": [
     {"pid": 11, "name": "python.exe", "entry": "pytest", "cpu_percent": 22.0, "memory_mb": 900}]}
 
 
+# A row's mark against its own row and text: where its centre sits, and the room
+# between the text column's end and what the mark draws.
+_MARK_GEOMETRY = """el => Array.from(el.querySelectorAll('li.session-item, li.chief-stopped-row'), li => {
+  const box = (e) => e.getBoundingClientRect();
+  const mark = li.querySelector('.lane-ring, .lifeos-live, .chief-verb');
+  const m = box(mark), row = box(li);
+  const main = li.querySelector('.action-row-main');
+  const textEnd = box(main).right - parseFloat(getComputedStyle(main).paddingRight);
+  const drawn = box(mark.querySelector('svg') || mark);
+  return {sid: li.dataset.sessionId,
+          x: Math.round(m.left + m.width / 2),
+          y: Math.round(m.top + m.height / 2 - (row.top + row.height / 2)),
+          gap: drawn.left - textEnd,
+          kebab: box(li.querySelector('.session-kebab')).left - m.right};
+})"""
+
+_TRACKS = """() => ['.lane-ring--header .lane-ring-track', '.context-ring-track',
+  'button.lane-ring .lane-ring-track'].map((s) => {
+    const style = getComputedStyle(document.querySelector(s));
+    return [style.stroke, style.strokeDasharray];
+  })"""
+
+
 def _check_cpu_ring(authed_page: Page, base_url: str) -> None:
-    """The ring replaces the spinner only where there is a reading, stays clear
-    of the text and the kebab, and opens the processes instead of the session."""
+    """The ring replaces the spinner only where there is a reading, shares the
+    other marks' centre line clear of the text, opens the processes instead of
+    the session, and stands beside the context ring in the session's header."""
     sessions = [
-        {**_SESSIONS[1], "session_id": "m-ring", "board_status": "working", "load": _LOAD},
+        {**_SESSIONS[1], "session_id": "m-ring", "board_status": "working", "load": _LOAD,
+         "chief_lane": True},
         {**_SESSIONS[1], "session_id": "m-blind", "board_status": "working", "load": None},
+        {**_SESSIONS[1], "session_id": "m-idle", "board_status": "idle", "load": None},
+        {**_SESSIONS[1], "session_id": "m-wait", "board_status": "awaiting-input", "load": None},
     ]
 
     def json_route(pattern: str, body: dict) -> None:
@@ -392,15 +420,36 @@ def _check_cpu_ring(authed_page: Page, base_url: str) -> None:
     expect(blind.locator('.lifeos-live[data-live="running"]')).to_have_count(1)
     expect(blind.locator(".lane-ring")).to_have_count(0)
 
-    gaps = stable_eval(row, """el => {
-      const box = (s) => el.querySelector(s).getBoundingClientRect();
-      return {text: box('.lane-ring-dial').left - box('.action-row-title').right,
-              kebab: box('.session-kebab').left - box('.lane-ring').right};
-    }""")
-    assert gaps["text"] >= 0 and gaps["kebab"] >= 0, gaps
+    for width in (1280, 390):
+        authed_page.set_viewport_size({"width": width, "height": 844})
+        marks = stable_eval(authed_page.locator("#sessionsList"), _MARK_GEOMETRY)
+        # The stopped chief's Start is a row's mark too.
+        assert len(marks) == len(sessions) + 1, marks
+        assert len({mark["x"] for mark in marks}) == 1, (width, marks)
+        assert all(abs(mark["y"]) <= 1 for mark in marks), (width, marks)
+        # 8px is --space-sm.
+        assert all(mark["gap"] >= 8 and mark["kebab"] >= 0 for mark in marks), (width, marks)
 
     ring.click()
     sheet = authed_page.locator("#laneSheet")
     expect(sheet.locator("#laneRows li")).to_contain_text("python.exe · pytest")
     expect(sheet.locator("#laneRows li")).to_contain_text("CPU 22% · 900 MB RAM")
     expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
+    authed_page.locator("#laneClose").click()
+
+    # The header shows both rings on a desktop and a phone, in both views.
+    json_route(r".*/api/claude-code/sessions/m-ring/context$",
+               {"percent": 22, "stale": False, "reason": None, "load": _LOAD})
+    stub_session_mirror(authed_page)
+    open_session_row(authed_page, row)
+    header = authed_page.locator("#laneHeaderRing")
+    for width in (1280, 390):
+        authed_page.set_viewport_size({"width": width, "height": 844})
+        for mode in ("chat", "terminal"):
+            authed_page.locator(f"#sessionMode{mode.title()}").click()
+            expect(header).to_be_visible()
+            expect(header).to_have_text("30")
+            expect(authed_page.locator("#contextRing")).to_be_visible()
+    header_track, context_track, row_track = authed_page.evaluate(_TRACKS)
+    assert header_track == context_track == row_track, (header_track, context_track, row_track)
+    assert row_track[1] == "none", row_track

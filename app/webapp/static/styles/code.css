@@ -189,10 +189,16 @@ html[data-usage-shows=""] .usage-card { display: none; }
 
 
 /* A working row's CPU ring, where the spinner stood (sessions/lane-load.js).
-   It covers most of the row body's end padding, so the text keeps its width;
-   its 44px target (::before) reaches back over the row, never over the kebab.
-   Grey on a dashed track; only the arc turns --attention, and thickens, when
-   the lane is hot. */
+   Every Sessions row's mark takes the ring's 28px, so dot, pause and ring
+   share one centre line and the text ends a padding short of them. The ring's
+   44px target (::before) reaches back over the row, never over the kebab.
+   Grey on the context ring's hairline track; only the arc turns --attention,
+   and thickens, when the lane is hot. */
+#sessionsList .lifeos-live { width: 28px; }
+/* The stopped chief's Start stands on the same line: its 44px target reaches
+   back over the row, like the ring's. */
+#sessionsList .chief-verb { width: 28px; }
+#sessionsList .chief-verb::before { inset: 0 0 0 -16px; }
 .lane-ring {
   position: relative;
   flex: none;
@@ -203,7 +209,7 @@ html[data-usage-shows=""] .usage-card { display: none; }
   color: var(--fg);
   font: inherit;
 }
-button.lane-ring { margin-left: -10px; cursor: pointer; }
+button.lane-ring { cursor: pointer; }
 button.lane-ring::before { content: ""; position: absolute; inset: -8px 0 -8px -16px; }
 .lane-ring[hidden] { display: none; }
 .lane-ring-dial { display: grid; place-items: center; width: 28px; height: 28px; }
@@ -211,7 +217,7 @@ button.lane-ring::before { content: ""; position: absolute; inset: -8px 0 -8px -
 .lane-ring svg { width: 26px; height: 26px; pointer-events: none; }
 .lane-ring-track,
 .lane-ring-fill { fill: none; stroke-width: 2.5; }
-.lane-ring-track { stroke: var(--control-border); stroke-dasharray: 2 2; }
+.lane-ring-track { stroke: var(--line); }
 .lane-ring-fill { stroke: var(--muted); }
 .lane-ring[data-hot="true"] .lane-ring-fill { stroke: var(--attention); stroke-width: 3; }
 .lane-ring-number {
