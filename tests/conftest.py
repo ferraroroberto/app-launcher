@@ -842,6 +842,9 @@ def webapp_client(_client_loop, _no_hot_poll_deadline, tmp_path: Path, monkeypat
     # The Chat question card's /answer route types into a session (#1149).
     from app.webapp.routers.sessions import session_screen as session_screen_router
     from app.webapp.routers.sessions import sessions as sessions_router
+    # The sessions list reads the hub's machine CPU totals: never the live hub.
+    monkeypatch.setattr(sessions_router.lane_load, "machine",
+                        lambda base_url: {"state": "unknown", "percent": None, "owners": None})
     session_mock = _mock_session_client(monkeypatch, [
         sessions_router, board_router, board_chief_router, board_spawn_router,
         misc_router, life_os_channels_router, session_screen_router, board_lane_router,
