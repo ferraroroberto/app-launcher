@@ -154,7 +154,7 @@ _MOCKS = {
     r"/api/board/chief-plan": {"state": "empty"},
     r"/api/board/next-to-start": {
         "state": "ok", "summary": "2 of 5 lanes · 3 free · held: CPU 100%, starts at 85% or below", "empty": "",
-        "rows": [{"title": "A synthetic queued item", "ref": "demo-project#12",
+        "rows": [{"title": "A synthetic queued item", "repo": "demo-project", "number": 12,
                   "reason": "CPU busy, starts at 85% or below"}]},
     r"/api/board/github/refresh": {"fetched_at": STAMP, "error": None},
     r"/api/usage/events": {},

@@ -98,9 +98,10 @@ def read_next(plan_file: Path, cards: List[Dict[str, Any]], settings: Dict[str, 
     import chief_managed
     import chief_plan
     import startable_rows
-    from chief import admission, dispatch, launcher, rails
     from chief.drain import drain
     from fleet_core import state_rows
+
+    from chief import admission, dispatch, launcher, rails
 
     columns = {"claude_turn": cards}
     managed, why = chief_managed.read_marks()

@@ -38,7 +38,21 @@ function waitingRow(r) {
     className: 'next-start-row',
     title: r.title,
     userTitle: true,
-    meta: r.ref + ' · ' + r.reason,
+    metaNode: waitingMeta(r),
     inert: true,
   }).li;
+}
+
+// "repo#N · reason" on one line: only the repo's name gives way on a phone.
+function waitingMeta(r) {
+  const meta = document.createElement('span');
+  meta.className = 'action-row-meta next-start-meta';
+  const repo = document.createElement('span');
+  repo.className = 'action-row-meta-text';
+  repo.textContent = r.repo;
+  const rest = document.createElement('span');
+  rest.className = 'next-start-reason';
+  rest.textContent = '#' + r.number + ' · ' + r.reason;
+  meta.append(repo, rest);
+  return meta;
 }

@@ -182,6 +182,8 @@ html[data-usage-shows=""] .usage-card { display: none; }
 .next-start[open] > .next-start-summary .next-start-chevron { transform: rotate(90deg); }
 .next-start[open] > .action-rows:not(:empty) { border-top: 1px solid var(--line-muted); }
 .next-start-row .action-row-title { color: var(--muted); font-weight: 400; }
+.action-row-meta.next-start-meta { gap: 0; }
+.next-start-reason { flex: none; }
 .next-start-empty { margin: 0; padding: 0 14px 12px; font-size: var(--font-body-sm); color: var(--muted); }
 .next-start-empty[hidden] { display: none; }
 

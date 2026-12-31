@@ -79,7 +79,7 @@ def describe(facts: Dict[str, Any]) -> Answer:
         parts.append(f"held: {held_words(hold)}")
     empty = "No queued work can start now." if facts["free"] else "Every lane is in use."
     return _said("ok", " · ".join(parts), empty, [
-        {"title": row["title"], "ref": f"{row['repo']}#{row['number']}", "reason": reason_words(row["hold"])}
+        {"title": row["title"], "repo": row["repo"], "number": row["number"], "reason": reason_words(row["hold"])}
         for row in rows])
 
 
