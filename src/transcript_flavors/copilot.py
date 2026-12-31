@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from src.session_view.screen import copilot_ask
 from src.transcript_flavors import _shared
@@ -257,6 +257,36 @@ def _copilot_event(
             entries.append(_text_entry(
                 "system", offset, ts, text, SYSTEM_TEXT_CAP,
                 label=str(data.get("errorType") or "error"), sidechain=False))
+
+
+def _copilot_owner(obj: Optional[Dict[str, Any]]) -> str:
+    """The sub-agent that wrote an event; ``""`` for the main agent."""
+    return str(obj.get("agentId") or "") if obj else ""
+
+
+def copilot_main_entries(lines: List[Line]) -> List[Entry]:
+    """:func:`copilot_entries` of the main agent's own events."""
+    return copilot_entries([line for line in lines if not _copilot_owner(_loads(line[1]))])
+
+
+def copilot_running_subagents(lines: List[Line]) -> int:
+    """How many sub-agents wrote an event in ``lines`` and have not ended.
+
+    Counted on any of their events, not ``subagent.started`` alone: a long
+    run's start can lie before the bytes read."""
+    running: Set[str] = set()
+    for _, raw in lines:
+        if '"agentId"' not in raw:
+            continue
+        obj = _loads(raw)
+        agent = _copilot_owner(obj)
+        if not agent:
+            continue
+        if obj.get("type") in ("subagent.completed", "subagent.failed"):
+            running.discard(agent)
+        else:
+            running.add(agent)
+    return len(running)
 
 
 def copilot_line_key(raw: str) -> Optional[str]:

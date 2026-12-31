@@ -364,3 +364,73 @@ class TestTranscriptTailEndpoint:
                     f"?after={page['tail']}&size={page['size']}"
                 )
         assert caplog.records == []
+
+
+# ------------------------------------------- a sub-agent's run in the log (#3551)
+#
+# Copilot writes a sub-agent's lines into the main log, between the main
+# agent's `task` call and that call's result.
+
+
+def _copilot(kind: str, agent: str = "", **data: Any) -> Dict[str, Any]:
+    owner = {"agentId": agent} if agent else {}
+    return {"type": kind, "data": data, "timestamp": "2026-09-17T10:00:00Z", **owner}
+
+
+def _subagent_run(steps: int, width: int = 10, mode: str = "sync") -> List[Dict[str, Any]]:
+    """The launch, ``steps`` sub-agent calls, its end; a background launch
+    returns and the main agent replies before the sub-agent's first step."""
+    done = _copilot("tool.execution_complete", toolCallId="task-1", success=True, result={"content": "ok"})
+    own = [event for i in range(steps) for event in (
+        _copilot("tool.execution_start", "a1", toolCallId=f"s{i}", toolName="view"),
+        _copilot("tool.execution_complete", "a1", toolCallId=f"s{i}", success=True,
+                 result={"content": "x" * width}))]
+    returned = [] if mode == "sync" else [done, _copilot("assistant.message", content="Waiting.")]
+    return [
+        _copilot("user.message", content="go"),
+        _copilot("tool.execution_start", toolCallId="task-1", toolName="task"),
+        _copilot("subagent.started", "a1", toolCallId="task-1"),
+        *returned,
+        _copilot("user.message", "a1", content="the sub-agent's prompt"),
+        *own,
+        _copilot("assistant.message", "a1", content="The sub-agent's report."),
+        _copilot("subagent.completed", "a1", toolCallId="task-1"),
+        *([done] if mode == "sync" else []),
+    ]
+
+
+@pytest.mark.parametrize("steps", [400, 4000])  # 800 and 8,000 lines
+def test_a_subagents_result_costs_one_pass_of_the_live_read(tmp_path: Path, monkeypatch, steps: int):
+    run = _subagent_run(steps)
+    path = _write_jsonl(tmp_path / "events.jsonl", run[:1])
+    after = path.stat().st_size
+    _append_jsonl(path, run[1:])
+    build, line_key, errors = st.FLAVORS["copilot"]
+    built: List[int] = []
+    monkeypatch.setitem(st.FLAVORS, "copilot", (
+        lambda lines, **kw: built.append(len(lines)) or build(lines, **kw), line_key, errors))
+    out = st.transcript_tail(path, after=after, flavor="copilot")
+    assert sum(built) <= 3 * len(run)
+    # The call and its result stay one card, in the region still to re-render.
+    assert [e["result"] for e in out["pending"] if e.get("name") == "task"] == ["ok"]
+
+
+def test_a_run_past_the_byte_cap_does_not_reset_every_tick(tmp_path: Path):
+    path = _write_jsonl(tmp_path / "events.jsonl", _subagent_run(30, width=90_000))
+    assert path.stat().st_size > st.REQUEST_BYTE_CAP
+    page = st.transcript_page(path, flavor="copilot")
+    _append_jsonl(path, [_copilot("assistant.message", content="next")])
+    out = st.transcript_tail(path, after=page["tail"], size=page["size"], flavor="copilot")
+    assert out["reset"] is False
+    assert [e["text"] for e in out["entries"] + out["pending"]] == ["next"]
+
+
+@pytest.mark.parametrize("mode", ["sync", "background"])
+def test_the_strip_says_working_while_a_subagent_runs(tmp_path: Path, mode: str):
+    run = _subagent_run(3, mode=mode)
+    ended = next(i for i, event in enumerate(run) if event["type"] == "subagent.completed")
+    path = _write_jsonl(tmp_path / "events.jsonl", run[:ended])  # its report is the newest line
+    running = st.transcript_activity(path, flavor="copilot", now=path.stat().st_mtime)
+    assert running["working"] and running["last"] == "1 sub-agent running" and running["actions"] == 1
+    _write_jsonl(path, [*run, _copilot("assistant.message", content="All done.")])
+    assert st.transcript_activity(path, flavor="copilot", now=path.stat().st_mtime)["working"] is False
