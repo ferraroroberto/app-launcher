@@ -1014,7 +1014,7 @@ The token goes in the header, never the URL: the server reads no credential from
 
 ## Verification
 
-The pre-ship gate (`C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1`) runs the unit suite (`tests/unit/jobs/`, `tests/api/jobs/`) plus the e2e Jobs-tab smoke check in `tests/e2e/shell/test_smoke.py::test_tabs_switch`. All schtasks calls are mocked at the runner-callable seam (`src.jobs._run_schtasks`) so the unit suite never invokes real Task Scheduler.
+The pre-ship gate (`C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1`) runs the unit suite (`tests/unit/jobs/`, `tests/api/jobs/`) plus the e2e Jobs-tab smoke check in `tests/e2e/shell/test_smoke.py::test_tabs_switch`. The unit suite never invokes real Task Scheduler: `tests/conftest.py` replaces the one spawn under `_run_schtasks` (`src.jobs.schedule.schtasks._popen`), so a query a test does not mock reads as a host with no `schtasks`.
 
 Live verification after restart of `:8445`:
 

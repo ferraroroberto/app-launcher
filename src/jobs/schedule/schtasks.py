@@ -29,7 +29,7 @@ import subprocess
 import sys
 import tempfile
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from pathlib import Path
 from threading import Lock
 from typing import (
@@ -95,6 +95,9 @@ SCHTASKS_ENCODING_ERRORS = "replace"
 #: box stays well inside 60 s, and a wedged Task Scheduler must not hold the
 #: jobs API thread forever.
 SCHTASKS_TIMEOUT_S = 60
+#: How long to collect a killed child's output. A process it started can hold
+#: the pipe open long after the kill, so this wait has a limit of its own.
+SCHTASKS_REAP_WAIT_S = 5
 #: The conventional "timed out" exit status (GNU ``timeout``), so a log reader
 #: can tell it from a real schtasks failure code.
 SCHTASKS_TIMEOUT_RC = 124
@@ -102,32 +105,54 @@ SCHTASKS_TIMEOUT_RC = 124
 SCHTASKS_NOT_FOUND_RC = 127
 
 
+#: The one place a process is started from here; the test suite replaces it.
+_popen = subprocess.Popen
+
+
 def _run_schtasks(argv: List[str]) -> subprocess.CompletedProcess:
     """Invoke ``schtasks.exe`` with ``argv``. Module-level so tests can mock it.
 
     A call that outlives ``SCHTASKS_TIMEOUT_S`` comes back as a failed result
     (rc ``SCHTASKS_TIMEOUT_RC``, stderr naming the timeout), so every caller's
-    existing non-zero handling reports it as its own condition."""
+    existing non-zero handling reports it as its own condition. It returns at
+    most ``SCHTASKS_REAP_WAIT_S`` later, whether or not the child exited."""
     try:
-        return subprocess.run(
+        proc = _popen(
             argv,
-            capture_output=True,
-            check=False,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
             creationflags=NO_WINDOW,
             encoding=SCHTASKS_ENCODING,
             errors=SCHTASKS_ENCODING_ERRORS,
-            timeout=SCHTASKS_TIMEOUT_S,
         )
-    except subprocess.TimeoutExpired:
-        message = f"schtasks timed out after {SCHTASKS_TIMEOUT_S}s"
-        logger.warning("⚠️  %s: %s", message, " ".join(argv[:3]))
-        return subprocess.CompletedProcess(argv, SCHTASKS_TIMEOUT_RC, stdout="", stderr=message)
     except FileNotFoundError:
         # No Task Scheduler on this host (anything but Windows): a failed call
         # like any other, so every caller reports the query as unknown.
         message = "schtasks is not available on this host"
         logger.warning("⚠️  %s", message)
         return subprocess.CompletedProcess(argv, SCHTASKS_NOT_FOUND_RC, stdout="", stderr=message)
+    try:
+        stdout, stderr = proc.communicate(timeout=SCHTASKS_TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        message = f"schtasks timed out after {SCHTASKS_TIMEOUT_S}s"
+        logger.warning("⚠️  %s: %s", message, " ".join(argv[:3]))
+        _kill_and_reap(proc)
+        return subprocess.CompletedProcess(argv, SCHTASKS_TIMEOUT_RC, stdout="", stderr=message)
+    return subprocess.CompletedProcess(argv, proc.returncode, stdout=stdout, stderr=stderr)
+
+
+def _kill_and_reap(proc: subprocess.Popen) -> None:
+    """Kill ``proc`` and wait a bounded time for it, abandoning it after that."""
+    # Windows refuses to terminate a process that is still on its way out.
+    with suppress(OSError):
+        proc.kill()
+    try:
+        proc.communicate(timeout=SCHTASKS_REAP_WAIT_S)
+    except subprocess.TimeoutExpired:
+        logger.warning(
+            "⚠️  schtasks output still open %ss after the kill (pid %s), abandoned",
+            SCHTASKS_REAP_WAIT_S, proc.pid,
+        )
 
 
 #: Absolute Windows PowerShell 5.1 — never the bare ``pwsh`` execution-alias

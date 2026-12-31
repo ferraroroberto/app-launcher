@@ -89,6 +89,7 @@ _live_state_guard.install()
 # pytest registers the hooks from this conftest; the summary is written from
 # `pytest_sessionfinish` below.
 from tests import _progress_log  # noqa: E402
+from src.jobs.schedule import schtasks as jobs_schtasks  # noqa: E402
 from tests._credential_hygiene import pytest_runtest_makereport  # noqa: E402,F401
 from tests._fixture_auth import AUTH, FIXTURE_TOKEN  # noqa: E402
 from tests._hot_poll_deadline import _no_hot_poll_deadline, real_hot_poll_deadline  # noqa: E402,F401
@@ -247,6 +248,16 @@ def _no_real_task_start(monkeypatch):
         raise AssertionError(f"a test tried to start a real scheduled task: {name}")
 
     monkeypatch.setattr(schtasks, "start_task", _refuse)
+
+
+def _no_schtasks(argv, **_kwargs):
+    raise FileNotFoundError("tests never run the real schtasks")
+
+
+# Installed at import, not per test: a jobs tick on a thread that outlives its
+# test must find the fake too. Every call reads as "no Task Scheduler on this
+# host". A test that needs a real process sets `_popen` back itself.
+jobs_schtasks._popen = _no_schtasks
 
 
 @pytest.fixture(autouse=True)
