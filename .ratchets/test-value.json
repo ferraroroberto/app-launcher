@@ -277,6 +277,7 @@
     "tests/unit/jobs/test_jobs_offset_pinned_trigger.py": 0,
     "tests/unit/jobs/test_jobs_outcome.py": 0,
     "tests/unit/jobs/test_jobs_reap.py": 0,
+    "tests/unit/jobs/test_jobs_running.py": 0,
     "tests/unit/jobs/test_jobs_schtasks.py": 0,
     "tests/unit/jobs/test_jobs_schtasks_encoding.py": 2,
     "tests/unit/jobs/test_jobs_snapshot.py": 2,

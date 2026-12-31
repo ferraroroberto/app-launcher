@@ -681,6 +681,7 @@ A job can carry `rerun_safe: true`, the owner's statement that the fleet chief m
 | --- | --- | --- |
 | `GET /api/jobs` | bearer-token | List jobs, decorated with `schedule_chip`, `target_kind`, `next_run`, `next_run_epoch` / `next_run_iso` (computed), `last_run`, `running`, `run_count` |
 | `GET /api/jobs/agenda?days=7` | bearer-token | Upcoming fires over the next `days` (1..14), grouped client-side: `{occurrences, frequent, days, generated_epoch}` |
+| `GET /api/jobs/running` | bearer-token | Running Jobs' root processes, for local-llm-hub to attribute CPU by process tree: `{jobs: [{job_id, run_id, pid, pid_create_time}], unconfirmed}`. A finished run or a reused pid is left out; `unconfirmed` counts running runs whose process could not be checked |
 | `POST /api/jobs` | bearer-token | Create — body `{name, script_path, args?, schedule?}` |
 | `PUT /api/jobs/<id>` | bearer-token | Edit (re-syncs schtasks) |
 | `DELETE /api/jobs/<id>` | bearer-token | Remove + delete schtasks entries |

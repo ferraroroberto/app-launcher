@@ -12,13 +12,14 @@ import re
 import sqlite3
 import threading
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from src import runtime_files
 from src.jobs.history import history as jobs_history
 from src.jobs.registry.config import exit_outcomes_for
 from src.jobs.run.adapter_job import adapter_run_for
 from src.jobs.run.outcome import LAUNCHER_TERMINATED_FIELDS, run_outcome
+from src.jobs.run.run_status import RunStatus
 from src.runtime_data import runtime_data_dir
 
 logger = logging.getLogger(__name__)
@@ -243,6 +244,17 @@ def remove_run(job_id: str, run_id: str) -> None:
                     "DELETE FROM runs WHERE job_id=? AND run_id=?", (job_id, run_id)
                 )
             conn.commit()
+
+
+def running_run_keys() -> List[Tuple[str, str]]:
+    """``(job_id, run_id)`` of every run mirrored as ``running``."""
+    ensure_index()
+    with _connect() as conn:
+        rows = conn.execute(
+            "SELECT job_id, run_id FROM runs WHERE status=? ORDER BY job_id, run_id",
+            (RunStatus.RUNNING.value,),
+        ).fetchall()
+    return [(str(row["job_id"]), str(row["run_id"])) for row in rows]
 
 
 def run_count(job_id: str) -> int:
