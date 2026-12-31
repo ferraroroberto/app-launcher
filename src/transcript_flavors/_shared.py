@@ -44,6 +44,19 @@ def _cap(text: str, cap: int) -> Tuple[str, bool]:
 # thread pool, one session per thread, so a shared dict would mix requests.
 _PARSE_MEMO = threading.local()
 _UNPARSED = object()
+_PAIRS = threading.local()
+
+
+@contextlib.contextmanager
+def result_pairs() -> Iterator[List[Tuple[int, int]]]:
+    """``(result line offset, call line offset)`` of every pair a build inside
+    the block makes: the live cursor needs them, no entry carries them."""
+    found: List[Tuple[int, int]] = []
+    _PAIRS.found = found
+    try:
+        yield found
+    finally:
+        _PAIRS.found = None
 
 
 @contextlib.contextmanager
@@ -464,6 +477,9 @@ def _attach_result(entries: List[Entry], calls: Dict[str, Entry], call_id: Any,
     if call is not None and call.get("result") is None:
         call["result"] = body
         call["result_truncated"] = truncated
+        pairs = getattr(_PAIRS, "found", None)
+        if pairs is not None:
+            pairs.append((offset, call["offset"]))
         if error:
             call["error"] = True
             # A failed edit changed nothing: its row keeps today's
