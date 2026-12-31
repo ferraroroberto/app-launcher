@@ -152,6 +152,10 @@ _MOCKS = {
                                    "staleness": "fresh", "proposal_pending": False, "proposal_name": None},
     r"/api/board": _BOARD,
     r"/api/board/chief-plan": {"state": "empty"},
+    r"/api/board/next-to-start": {
+        "state": "ok", "summary": "2 of 5 lanes · 3 free · held: CPU 100%, starts at 85% or below", "empty": "",
+        "rows": [{"title": "A synthetic queued item", "ref": "demo-project#12",
+                  "reason": "CPU busy, starts at 85% or below"}]},
     r"/api/board/github/refresh": {"fetched_at": STAMP, "error": None},
     r"/api/usage/events": {},
     r"/api/schema": {"databases": [{"id": "jobs", "label": "Job runs", "state": "ok", "tables": [], "links": []}]},

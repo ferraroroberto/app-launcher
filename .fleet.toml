@@ -909,7 +909,9 @@ time_budget_s         = 600
 # rename and the jump to Code.
 # 2026-12-30 (#3553): 711 -> 713, for tests/e2e/code/test_gates_card.py: the Gates card, which no existing
 # Code-tab test serves (each needs its own /api/gates answer). One test, both projections.
-test_budget = 713
+# 2026-12-31 (#3588): 713 -> 715, for tests/e2e/code/test_waiting_to_start.py: the Sessions card's Waiting to
+# start fold, which no existing Code-tab test serves (it needs its own answers). One test, both projections.
+test_budget = 715
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]
@@ -1221,6 +1223,7 @@ pytest_targets = [
     "tests/e2e/board/test_board_job_dismiss.py",
     "tests/e2e/shell/test_page_headers.py",
     "tests/e2e/shell/test_header_cpu_reading.py",
+    "tests/e2e/code/test_waiting_to_start.py",
     "tests/e2e/shell/test_header_targets.py",
     "tests/e2e/shell/test_header_pc_health.py",
     "tests/e2e/shell/test_text_size.py",

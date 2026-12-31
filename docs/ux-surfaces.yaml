@@ -525,6 +525,7 @@ surfaces:
       - where the CPU reading is known a working row's spinner is a ring instead, its arc and number the session's share of all the machine's cores; above 25% the arc turns orange and thicker until it falls below 20%
       - the chief's row first, with Start while it is stopped
       - a Telegram summary row that counts the hidden channel sessions
+      - the Waiting to start fold, last
     does:
       - tap a row opens that session's view
       - each row's kebab opens its menu
@@ -547,6 +548,30 @@ surfaces:
         via: Telegram row
       - to: code.projects
         via: Show projects
+      - to: code.waiting-to-start
+        via: Waiting to start fold
+
+  - id: code.waiting-to-start
+    area: code
+    title: Waiting to start
+    root: data-surface
+    walk:
+      state: initial
+      from: code.sessions
+    reach:
+      - the last part of the Sessions card, folded until tapped
+    holds:
+      - a summary that always shows, the live lanes of the worker cap, the free slots and, when nothing can start, what holds the queue
+      - one grey row per queued lane that would start next, never more than the free slots and one per repo, with the issue title and a line of repo#N and the plain reason it has not started, or starts next
+    does:
+      - folds and opens from its summary; its rows do nothing
+    states:
+      - "loading: reading…, until the first read answers"
+      - "empty: Every lane is in use, or No queued work can start now"
+      - "off: the summary says auto-drain is off or the worker cap is 0, and nothing is listed"
+      - "unknown: not known right now, never an empty queue"
+      - absent on a PC with no fleet-config folder set
+    why: it answers why fewer lanes build than the cap allows
 
   - id: code.gates
     area: code

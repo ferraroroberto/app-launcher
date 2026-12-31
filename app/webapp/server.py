@@ -56,7 +56,7 @@ from app.webapp.route_pools import (
 )
 from app.webapp.routers import misc
 from app.webapp.routers._helpers import PROJECT_ROOT, STATIC_DIR
-from app.webapp.routers.board import board, board_owner, inspiration
+from app.webapp.routers.board import board, board_next, board_owner, inspiration
 from app.webapp.routers.jobs import jobs
 from app.webapp.routers.life_os import (
     life_os,
@@ -692,6 +692,8 @@ async def _lifespan(app: FastAPI):
     tasks.append(asyncio.create_task(life_os_channels.channels_cache(app).tick_forever()))
     # The context-filter card's stats, parsed only while that route is polled.
     tasks.append(asyncio.create_task(context_filter.context_filter_cache(app).tick_forever()))
+    # The Code tab's Waiting to start, asked of fleet-config only while that route is polled.
+    tasks.append(asyncio.create_task(board_next.next_start_cache(app).tick_forever()))
     # The usage meters' quota rows, re-read only while /api/rate-limits is polled.
     tasks.append(asyncio.create_task(quota_cache.rate_limits_cache(app).tick_forever()))
     # Re-reads the terminal_timing_log switch each round, so a config save arms it live.

@@ -159,6 +159,32 @@ html[data-usage-shows=""] .usage-card { display: none; }
 .channel-row .avatar-glyph { color: var(--accent); }
 .sessions-card #sessionsList:empty + .channel-row { border-top: 0; }
 
+/* Waiting to start: a quiet fold under the live rows, all of it grey so a lane
+   that has not started never reads as a running one. */
+.card.action-list > .collapse-body > .next-start { margin-inline: 0; border-top: 1px solid var(--line); }
+.next-start[hidden] { display: none; }
+.next-start-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--row-lg);
+  padding: 8px 14px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--muted);
+}
+.next-start-summary::-webkit-details-marker { display: none; }
+.next-start-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.next-start-text > .overline { margin: 0; }
+.next-start-line { font-size: var(--font-body-sm); line-height: 1.4; }
+.next-start-chevron { display: inline-flex; flex: none; transition: transform 0.15s; }
+.next-start-chevron .icon { width: var(--icon-inline); height: var(--icon-inline); }
+.next-start[open] > .next-start-summary .next-start-chevron { transform: rotate(90deg); }
+.next-start[open] > .action-rows:not(:empty) { border-top: 1px solid var(--line-muted); }
+.next-start-row .action-row-title { color: var(--muted); font-weight: 400; }
+.next-start-empty { margin: 0; padding: 0 14px 12px; font-size: var(--font-body-sm); color: var(--muted); }
+.next-start-empty[hidden] { display: none; }
+
 
 /* A working row's CPU ring, where the spinner stood (sessions/lane-load.js).
    It covers most of the row body's end padding, so the text keeps its width;
