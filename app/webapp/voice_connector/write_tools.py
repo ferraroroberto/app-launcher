@@ -18,7 +18,7 @@ Every write passes the same gate, in this order, before its body runs:
 away, so the owner can always reach it, armed or not.
 
 Each call is one line in the call log with its action, verdict, arguments and
-answer. A ``send_message`` answers as soon as its delivery is known and never
+answer. A ``send_message`` (or ``message_chief``, the same send) answers as soon as its delivery is known and never
 waits for the session's reply: ``wait_for_reply`` brings it. The whole call,
 the launcher's wait for a booting session included, stays inside
 :data:`~src.voice_connector.standing.config.CALL_BUDGET_S`.
@@ -53,6 +53,7 @@ from src.voice_connector.tooling import (
     machine,
     prompt_answers,
     reading,
+    sessions,
     starting,
     steering,
     telegram,
@@ -340,7 +341,8 @@ class _LateSend:
             return self._result
 
 
-def _log_late_send(ctx: WriteContext, began: float, request: Dict[str, Any], result: Dict[str, Any]) -> None:
+def _log_late_send(ctx: WriteContext, tool: str, began: float, request: Dict[str, Any],
+                   result: Dict[str, Any]) -> None:
     """The outcome of a send the call answered before it finished: its own
     call-log line, and where the next wait_for_reply on it starts reading."""
     target = result.pop(steering.TARGET, None)
@@ -348,10 +350,10 @@ def _log_late_send(ctx: WriteContext, began: float, request: Dict[str, Any], res
     verdict = str(result.pop("verdict", "") or "ok")
     if target is not None and result.get("delivery") == steering.DELIVERED:
         ctx.resume.keep(target.session_id, start, ctx.clock(), if_none=True)
-    logger.info(f"ℹ️ voice connector {ctx.vendor} send_message: finished after its call answered: {verdict}")
-    ctx.call_log.record(vendor=ctx.vendor, tool="send_message", verdict=f"late:{verdict}",
+    logger.info(f"ℹ️ voice connector {ctx.vendor} {tool}: finished after its call answered: {verdict}")
+    ctx.call_log.record(vendor=ctx.vendor, tool=tool, verdict=f"late:{verdict}",
                         duration_ms=(ctx.clock() - began) * 1000, session=str(result.get("session") or ""),
-                        action="send_message", request=request, response=result)
+                        action=tool, request=request, response=result)
 
 
 def _reply_comes_next(ctx: WriteContext, result: Dict[str, Any]) -> Dict[str, Any]:
@@ -367,8 +369,9 @@ def _reply_comes_next(ctx: WriteContext, result: Dict[str, Any]) -> Dict[str, An
     return result
 
 
-async def send_and_answer(ctx: WriteContext, session: str, text: str) -> Dict[str, Any]:
-    """``send_message``'s body: the send, answered as soon as its delivery is
+async def send_and_answer(ctx: WriteContext, session: str, text: str,
+                          tool: str = "send_message") -> Dict[str, Any]:
+    """``send_message``'s body, logged as ``tool``: the send, answered as soon as its delivery is
     known, inside :data:`CALL_BUDGET_S`. A send still in the launcher's wait
     for a booting session at the budget's end is answered as still getting
     ready; it goes in once when the session is, and its own outcome is logged
@@ -380,19 +383,19 @@ async def send_and_answer(ctx: WriteContext, session: str, text: str) -> Dict[st
     def body() -> Dict[str, Any]:
         result = steering.send_message(ctx.fetch, ctx.post, ctx.vendor, session, text)
         if late.finished(result):
-            _log_late_send(ctx, began, request, dict(result))
+            _log_late_send(ctx, tool, began, request, dict(result))
         return result
 
     def overdue() -> Dict[str, Any]:
         return late.give_up() or steering.still_getting_ready(session)
 
-    return await logged_write(ctx, "send_message", body, text_length=len(text or ""), request=request,
+    return await logged_write(ctx, tool, body, text_length=len(text or ""), request=request,
                               then=lambda result: _reply_comes_next(ctx, result),
                               answer_by=CALL_BUDGET_S, overdue=overdue)
 
 
 def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
-    """``send_message`` and the tools that open sessions."""
+    """``send_message``, ``message_chief`` and the tools that open sessions."""
 
     @server.tool(description=("Send a message to a session, or to chief, under a tag saying it was spoken by "
                               "voice. Answers delivered, queued, unconfirmed or failed; never resend on your own. "
@@ -401,6 +404,13 @@ def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
                  annotations=WRITE)
     async def send_message(session: str, text: str) -> Dict[str, Any]:
         return await send_and_answer(ctx, session, text)
+
+    @server.tool(description=("Send a message to the chief, under a tag saying it was spoken by voice; use it "
+                              "when the owner asks or tells the chief something. It answers as send_message does: "
+                              "never resend, and when delivered call wait_for_reply for chief."),
+                 annotations=WRITE)
+    async def message_chief(text: str) -> Dict[str, Any]:
+        return await send_and_answer(ctx, sessions.CHIEF, text, tool="message_chief")
 
     @server.tool(description=("Start a coding session in a project. agent is claude (default), codex, "
                               "antigravity, copilot, pi or grok; model and effort are optional."),
