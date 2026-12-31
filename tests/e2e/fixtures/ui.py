@@ -57,8 +57,7 @@ def open_session_row(page: Page, row, mode: str | None = None) -> None:
 
     Uses the pool-wide ``OVERLAY_OPEN_MS`` budget (#887), never a literal.
     """
-    # The row's left padding: on a touch screen a tap on a shortened name shows it whole.
-    row.locator(".session-open").click(position={"x": 4, "y": 4})
+    row.locator(".session-open").click()
     page.wait_for_selector("#terminalOverlay:not([hidden])", timeout=OVERLAY_OPEN_MS)
     if mode is not None:
         seg = "#sessionModeChat" if mode == "chat" else "#sessionModeTerminal"

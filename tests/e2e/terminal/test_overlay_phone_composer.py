@@ -165,9 +165,8 @@ def _open_by_row(
         wait_until(page, lambda: stubs.reads > reads, "a live sessions read after the reload",
                    timeout_ms=DEFAULT_TIMEOUT_MS)
         flush_requests(page)  # and the page has taken it in
-    # The meta line: a tap on a shortened name shows it whole instead of opening.
     page.locator(
-        f'#sessionsList li.session-item[data-session-id="{sid}"] .session-open .action-row-meta'
+        f'#sessionsList li.session-item[data-session-id="{sid}"] .session-open'
     ).click()
     page.wait_for_selector("#terminalOverlay:not([hidden])", timeout=OVERLAY_OPEN_MS)
 
