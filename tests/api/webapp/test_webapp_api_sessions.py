@@ -14,10 +14,15 @@ from websockets.exceptions import InvalidHandshake
 
 from tests._pc_trust import treat_testclient_as_pc
 
-
 #: No session: nothing to join, and the CPU totals the fixture leaves unknown.
 _EMPTY = {"sessions": [], "chief_questions": 0, "owner_checks": None, "stale": False,
           "cpu": {"state": "unknown", "percent": None, "owners": None}}
+
+
+@pytest.fixture(autouse=True)
+def _no_live_hub(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The list reads the hub's machine CPU totals: never the live hub."""
+    monkeypatch.setattr("src.monitoring.lane_load.machine", lambda base_url: _EMPTY["cpu"])
 
 
 class TestListSessions:
