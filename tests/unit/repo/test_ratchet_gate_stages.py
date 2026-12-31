@@ -132,7 +132,9 @@ def test_stage_verdict(tmp_path, name: str, files: dict[str, str], code: int, ex
     run = subprocess.run(
         [str(POWERSHELL), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", str(harness)],
         capture_output=True, text=True, encoding="utf-8", errors="replace",
-        stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW, timeout=120)
+        stdin=subprocess.DEVNULL, creationflags=_NO_WINDOW, timeout=120,
+        # Some rules are weekly-only; this pins the stage's verdict on a finding, so judge them all.
+        env={**os.environ, "FLEET_RATCHET_TIER": "weekly"})
 
     assert run.returncode == code, f"stdout={run.stdout!r} stderr={run.stderr!r}"
     for text in expected:
