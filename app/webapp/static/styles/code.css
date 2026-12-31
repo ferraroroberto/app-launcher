@@ -215,13 +215,13 @@ button.lane-share::before { content: ""; position: absolute; inset: 0 0 0 -10px;
 
 /* The folded CPU section: one bar of the whole machine by owner, then the same
    figures as rows. Idle is the bare track. */
-.cpu-bar { display: flex; height: 8px; margin: 0 14px 10px; overflow: hidden; border-radius: 4px; background: var(--line); }
+.cpu-bar { display: flex; height: 8px; margin: 0 14px 10px; overflow: hidden; border-radius: var(--radius-pill); background: var(--line); }
 .cpu-bar[hidden] { display: none; }
 .cpu-bar > span { flex: none; height: 100%; }
 .cpu-owners { margin: 0; padding: 0 14px; list-style: none; }
 .cpu-owners:not(:empty) { padding-bottom: 8px; }
 .cpu-owner { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: var(--font-body-sm); }
-.cpu-owner-key { flex: none; width: 10px; height: 10px; border-radius: 3px; }
+.cpu-owner-key { flex: none; width: 10px; height: 10px; border-radius: 50%; }
 .cpu-owner-name { flex: 1; min-width: 0; }
 .cpu-owner-share { font-variant-numeric: tabular-nums; }
 :is(.cpu-bar, .cpu-owners) [data-owner="lane"] { background: var(--accent); }
