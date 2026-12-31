@@ -160,6 +160,8 @@ def _plan_row(row: Mapping[str, Any]) -> Dict[str, Any]:
     }
     if row.get("note"):
         out["note"] = clip(row["note"], _NOTE_CAP)
+    if row.get("closed_at"):
+        out["closed_at"] = row["closed_at"]
     if held:
         out["reason"] = row.get("reason") or None
         out["clears"] = row.get("clears") or None

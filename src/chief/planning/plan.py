@@ -28,7 +28,8 @@ and ``live`` (that condition's state as of the last plan write, starting with
 
 Finished rows (merged or closed) are read as ``history``, never as ``queue``.
 A file no writer has touched since the writer began moving them still holds them
-in ``queue``, so a row's status decides, not the list it sits in.
+in ``queue``, so a row's status decides, not the list it sits in. A finished
+row may carry ``closed_at`` (UTC ISO 8601), blank when the writer set none.
 """
 
 from __future__ import annotations
@@ -49,6 +50,7 @@ SUPPORTED_VERSION = 1
 _LANE_FIELDS = ("repo", "session", "item", "status", "model")
 _QUEUE_FIELDS = (
     "repo", "ref", "title", "status", "note", "model", "trigger", "reason", "clears", "live",
+    "closed_at",
 )
 # What the backlog buckets read off a queue row: the card above has no use
 # for why a row is parked or what it waits for.
@@ -59,7 +61,7 @@ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _WAITING_FIELDS = ("text", "ref", "repo", "detail", "recommendation")
 # Read only when the chief wrote a string: a number here is a wrong type, not
 # a label to show.
-_STRING_ONLY_FIELDS = frozenset({"model", "trigger", "reason", "clears", "live"})
+_STRING_ONLY_FIELDS = frozenset({"model", "trigger", "reason", "clears", "live", "closed_at"})
 MAX_OPTIONS = 4
 _REF = re.compile(r"^([A-Za-z0-9._-]*)#(\d+)$")
 
