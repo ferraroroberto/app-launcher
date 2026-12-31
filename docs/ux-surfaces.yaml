@@ -720,11 +720,12 @@ surfaces:
       none: "the figure needs a CPU reading from the hub, which a synthetic instance has none of"
     reach:
       - the CPU percentage on a session's row in Code › Sessions
+      - the CPU percentage in an open session's header
     holds:
       - the session's title and its share of the machine, cores used and memory
       - its processes, busiest first, each with its CPU share, memory and process id
     does:
-      - Open session opens that session's view; the header ✕ closes
+      - Open session opens that session's view (Done, when it is already the one on screen); the header ✕ closes
     states:
       - "loading: Reading processes…"
       - "empty: No processes in this lane"
@@ -1039,7 +1040,7 @@ surfaces:
       - a session drawer's Open on the Board
       - a link that carries a session id
     holds:
-      - a bar with Back, the title, the model chip, the context ring, a grey CPU ring beside it when the reading is known, a Terminal and Chat switch and the actions menu; the title is an icon (the Code glyph, or the crown for the chief) and the name, in the Code tab header's own type; on a phone the title has its own row above the rest, one line, ellipsized when long, and its icon and name sit exactly where the Code tab's header icon and title sit
+      - a bar with Back, the title, the model chip, the context ring, the session's CPU as a plain percentage beside it (a dash when unknown; a known one opens its processes), a Terminal and Chat switch and the actions menu; the title is an icon (the Code glyph, or the crown for the chief) and the name, in the Code tab header's own type; on a phone the title has its own row above the rest, one line, ellipsized when long, and its icon and name sit exactly where the Code tab's header icon and title sit
       - the Chat pane or the terminal, one at a time
       - the composer under either
       - a status strip with the terminal's state and activity

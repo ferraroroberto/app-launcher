@@ -230,37 +230,12 @@ button.lane-share::before { content: ""; position: absolute; inset: 0 0 0 -10px;
 :is(.cpu-bar, .cpu-owners) [data-owner="other"] { background: var(--muted); }
 :is(.cpu-bar, .cpu-owners) [data-owner="idle"] { background: var(--line); }
 
-/* The session view header's CPU ring: grey on the context ring's hairline track;
-   only the arc turns --attention, and thickens, when the lane is hot. */
-.lane-ring {
-  position: relative;
-  flex: none;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--fg);
-  font: inherit;
-}
-.lane-ring[hidden] { display: none; }
-.lane-ring-dial { display: grid; place-items: center; width: 28px; height: 28px; }
-.lane-ring-dial > * { grid-area: 1 / 1; }
-.lane-ring svg { width: 26px; height: 26px; pointer-events: none; }
-.lane-ring-track,
-.lane-ring-fill { fill: none; stroke-width: 2.5; }
-.lane-ring-track { stroke: var(--line); }
-.lane-ring-fill { stroke: var(--muted); }
-.lane-ring[data-hot="true"] .lane-ring-fill { stroke: var(--attention); stroke-width: 3; }
-.lane-ring-number {
-  font-size: var(--font-caption);
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: -0.03em;
-  font-variant-numeric: tabular-nums;
-  pointer-events: none;
-}
-.lane-ring[data-percent="100"] .lane-ring-number { letter-spacing: -0.06em; transform: scaleX(0.82); }
-.lane-ring--header { display: inline-flex; flex: none; align-items: center; align-self: center; padding: 0 2px; }
+/* The session view header's CPU figure. Its tap area stays inside its own box,
+   so it never takes a tap from the context ring beside it. */
+.lane-share-slot { display: flex; flex: none; align-self: center; }
+.lane-share-slot[hidden] { display: none; }
+.lane-share-slot > .lane-share { min-width: 44px; min-height: 44px; text-align: center; }
+.lane-share-slot > button.lane-share::before { inset: 0; }
 .lane-sheet-head { display: flex; flex-direction: column; gap: 2px; margin: 0; }
 .lane-sheet-name { font-weight: 600; overflow-wrap: anywhere; }
 

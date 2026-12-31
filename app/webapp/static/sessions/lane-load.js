@@ -4,13 +4,12 @@
  * the hub's lane figures, smoothed, with `hot` already decided. A session with
  * no `load` is unknown, never 0%.
  *
- * A Sessions row shows the share as a plain percentage; a tap on it opens the
- * lane's processes (GET .../load), read while the sheet is open. The session
- * view's header draws it as a ring: its arc is the share of all the machine's
- * cores, and a hot lane's arc is also thicker.
+ * A Sessions row and the session view's header show the share as the same plain
+ * percentage; a tap on it opens the lane's processes (GET .../load), read while
+ * the sheet is open.
  */
 
-import { els } from '../state.js';
+import { els, state } from '../state.js';
 import { jsonApi, sessionRoute } from '../api.js';
 import { setAsyncState } from '../widgets/async-state.js';
 import { actionRow } from '../widgets/action-rows.js';
@@ -18,8 +17,6 @@ import { sessionTitle } from '../shared/session-title.js';
 import { startPoll } from '../_vendored/data/poll/poll.js';
 
 const SHEET_POLL_MS = 5000;
-const RADIUS = 10.5;
-const LENGTH = 2 * Math.PI * RADIUS;
 
 function memoryText(mb) {
   if (typeof mb !== 'number') return 'RAM unknown';
@@ -39,29 +36,9 @@ export function loadToastText(load) {
   return text.split(' · ').map(function (part) { return part.replace(/ /g, '\u00a0'); }).join(', ');
 }
 
-// Draw `load` into an element holding the ring's markup.
-function paintRing(el, load) {
-  const percent = Math.max(0, Math.min(100, load.percent));
-  el.dataset.hot = String(!!load.hot);
-  el.dataset.percent = String(percent);
-  el.querySelector('.lane-ring-fill').setAttribute(
-    'stroke-dasharray', (LENGTH * percent / 100).toFixed(2) + ' ' + LENGTH.toFixed(2));
-  el.querySelector('.lane-ring-number').textContent = String(percent);
-}
-
-function ringMarkup() {
-  const circle = function (cls) {
-    return '<circle class="' + cls + '" cx="12" cy="12" r="' + RADIUS + '" ' +
-      'transform="rotate(-90 12 12)"></circle>';
-  };
-  return '<span class="lane-ring-dial" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false">' +
-    circle('lane-ring-track') + circle('lane-ring-fill') +
-    '</svg><span class="lane-ring-number"></span></span>';
-}
-
-// A Sessions row's plain figure. A known one is a button that opens the lane's
-// processes; an unknown one is a dash, never a 0%, and a tap on it is a tap on
-// the row.
+// A lane's plain figure. A known one is a button that opens the lane's
+// processes; an unknown one is a dash, never a 0%, and on a row a tap on it is
+// a tap on the row.
 export function laneShare(s, openSession) {
   const el = document.createElement(s.load ? 'button' : 'span');
   el.className = 'lane-share';
@@ -82,14 +59,20 @@ export function laneShare(s, openSession) {
   return el;
 }
 
-// The chat / terminal header's ring: shown when there is a reading.
-export function renderHeaderRing(el, load) {
+// The session view header's figure: the row's own element, rebuilt only when
+// the reading changes so a poll never takes focus off it. A dash has nothing to
+// open there, since the session is already on screen.
+export function renderHeaderShare(el, session, load) {
   if (!el) return;
-  el.hidden = !load;
-  if (!load) return;
-  if (!el.firstElementChild) el.innerHTML = ringMarkup();
-  paintRing(el, load);
-  el.setAttribute('aria-label', 'CPU ' + loadText(load));
+  el.hidden = !session;
+  const key = session ? session.session_id + ' ' + loadText(load) : '';
+  if (el.dataset.reading === key) return;
+  el.dataset.reading = key;
+  if (!session) {
+    el.replaceChildren();
+    return;
+  }
+  el.replaceChildren(laneShare(Object.assign({}, session, { load: load }), function () {}));
 }
 
 // ------------------------------------------------------- the processes sheet
@@ -142,6 +125,7 @@ export function openLaneProcesses(s) {
   if (!els.laneSheet || els.laneSheet.open) return;
   const target = view = { session: s, poll: null };
   els.laneName.textContent = sessionTitle(s);
+  els.laneOpen.textContent = onScreen(s) ? 'Done' : 'Open session';
   els.laneSummary.textContent = loadText(s.load);
   els.laneRows.replaceChildren();
   els.laneMore.hidden = true;
@@ -151,6 +135,11 @@ export function openLaneProcesses(s) {
   target.poll.kick();
 }
 
+// Whether the session view is already showing this session.
+function onScreen(session) {
+  return !!state.sessionView && state.sessionView.session.session_id === session.session_id;
+}
+
 // `openSession` is passed in: sessions.js imports this module.
 export function wireLaneLoad(openSession) {
   if (!els.laneSheet) return;
@@ -158,7 +147,7 @@ export function wireLaneLoad(openSession) {
   els.laneOpen.addEventListener('click', function () {
     const session = view && view.session;
     els.laneSheet.close();
-    if (session) openSession(session);
+    if (session && !onScreen(session)) openSession(session);
   });
   els.laneSheet.addEventListener('close', function () {
     if (view && view.poll) view.poll.stop();
