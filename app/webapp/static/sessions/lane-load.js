@@ -75,7 +75,7 @@ export function laneRing(s) {
   return ring;
 }
 
-// The chat / terminal header's ring (phone only): shown when there is a reading.
+// The chat / terminal header's ring: shown when there is a reading.
 export function renderHeaderRing(el, load) {
   if (!el) return;
   el.hidden = !load;
