@@ -1,6 +1,6 @@
 # `base` — element-level rules every component assumes
 
-The fleet's **base layer**: element-selector rules that sit under every vendored component. Today it is one rule, which makes `<button>`, `<input>`, `<select>` and `<textarea>` inherit the app's font and text color.
+The fleet's **base layer**: element-selector rules that sit under every vendored component. It makes `<button>`, `<input>`, `<select>` and `<textarea>` inherit the app's font and text color, pins `color-scheme` to the chosen theme and draws the fleet scrollbar.
 
 Why it exists: form controls don't inherit `font-family` or `color`. The UA stylesheet gives them their own font: Arial at 13.33px on Windows Chrome, and the system font on iOS and Android, which is why the bug only shows on desktop. An app that sets its font stack on `body` alone renders every bare control, and every list row built as a `<button>`, in a second typeface. The audit that found this (project-scaffolding#266) counted 62 elements in Arial on one adopter's screen. Component classes that already declare `font: inherit` (`button-primary`, `empty-state-action`, the modal's save button) were covered. Bare controls and the other classed ones were not.
 
@@ -8,7 +8,7 @@ Why it exists: form controls don't inherit `font-family` or `color`. The UA styl
 
 | File | Role |
 | --- | --- |
-| `base.css` | The element-level rules. No markup, no tokens. |
+| `base.css` | The element-level rules. No markup. |
 
 ## How to vendor
 
@@ -30,9 +30,21 @@ Why it exists: form controls don't inherit `font-family` or `color`. The UA styl
 
 - **`color-scheme` follows the chosen theme.** `:root` is `light dark` (the fallback before `data-theme` is stamped), `:root[data-theme="light"]` is `light` and `:root[data-theme="dark"]` is `dark`. Native UI (a `<select>`'s option list, date and time pickers, scrollbars) is drawn from `color-scheme`, and `light dark` follows the OS rather than the theme the user picked, so a dark app theme on a light OS opened light popups. The `:root[data-theme]` selectors (0,2,0) beat an app's own bare `:root { color-scheme }` in any load order, so an app needs no edit; it just stamps `data-theme` (the [`text-size`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/shell/text-size) boot does). These three rules come from [`color-scheme/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/shell/color-scheme), the one source an app without `base` vendors; `base.css` repeats them byte for byte (`tests/unit/styles/test_color_scheme_source.py`), so an app with `base` links nothing more. Proven by `tests/e2e/test_vendored_base.py` on WebKit and Chromium.
 
+- **The scrollbar is thin, with no track or arrows**, on the page and every scroll container, for a fine pointer only. These rules repeat [`scrollbar/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/shell/scrollbar), whose README covers rounded panes (`scroll-inset`) and limits.
+
 ## Required design tokens
 
-None. It inherits whatever the app sets on `body` (normally `--font` and `--ink` from the fleet design system).
+The controls need none: they inherit whatever the app sets on `body`. The scrollbar reads these, each with a fallback:
+
+| Token | Used for |
+| --- | --- |
+| `--muted` | optional, scrollbar thumb colour |
+| `--space-xs` | optional, gap of a rounded pane |
+| `--space-lg` | optional, smallest thumb in a textarea |
+| `--radius` | optional, scrollbar track end margin |
+| `--radius-md` | optional, track end margin of a code listing |
+| `--radius-pill` | optional, thumb corners |
+| `--hit-min` | optional, smallest thumb length |
 
 ## Don't diverge
 

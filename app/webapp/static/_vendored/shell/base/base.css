@@ -31,11 +31,69 @@
  * only as the fallback before `data-theme` is stamped. `:root[...]` (0,2,0)
  * beats an app's bare `:root { color-scheme }` whatever the load order.
  * The source of these three rules is `color-scheme/color-scheme.css`; this
- * block repeats it byte for byte (tests/vendored/test_color_scheme_source.py)
+ * block repeats it byte for byte (tests/unit/styles/test_color_scheme_source.py)
  * so an app that vendors `base` needs no second link. */
 :root { color-scheme: light dark; }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
+
+/* The fleet scrollbar. The source of these rules is `scrollbar/scrollbar.css`;
+ * this block repeats it byte for byte
+ * (tests/unit/styles/test_color_scheme_source.py) so an app that vendors `base`
+ * needs no second link. */
+@media (hover: hover) and (pointer: fine) {
+  :root {
+    --scrollbar-thumb-width: 6px;
+    --scrollbar-thumb: color-mix(in srgb, var(--muted, GrayText) 35%, transparent); /* tint-mix-exempt: a scrollbar thumb is a mark on a clear track; at 16% it cannot be seen */
+    --scrollbar-thumb-hover: color-mix(in srgb, var(--muted, GrayText) 65%, transparent); /* tint-mix-exempt: a scrollbar thumb is a mark on a clear track; at 16% it cannot be seen */
+    --scrollbar-thumb-active: var(--muted, GrayText);
+  }
+
+  /* A full-bleed scroll area has no corner to clear, so its thumb sits flush.
+     A rounded pane takes a gap around the thumb and its track stops short of
+     both ends by the corner radius, so the thumb is no closer to the curve than
+     to the side. Set on every element, so a scroll area nested in a rounded
+     pane does not inherit the pane's gap. */
+  * { --scrollbar-inset: 0px; --scrollbar-track-margin: 0px; }
+  .scroll-inset,
+  .card,
+  dialog,
+  .code-listing pre,
+  textarea { --scrollbar-inset: var(--space-xs, 4px); --scrollbar-track-margin: var(--radius, 16px); }
+  .code-listing pre { --scrollbar-track-margin: var(--radius-md, 12px); }
+  textarea { --scrollbar-track-margin: var(--space-xs, 4px); }
+
+  ::-webkit-scrollbar {
+    width: calc(var(--scrollbar-thumb-width) + 2 * var(--scrollbar-inset));
+    height: calc(var(--scrollbar-thumb-width) + 2 * var(--scrollbar-inset));
+  }
+  ::-webkit-scrollbar-track,
+  ::-webkit-scrollbar-corner { background: transparent; }
+  ::-webkit-scrollbar-track:vertical { margin-block: var(--scrollbar-track-margin); }
+  ::-webkit-scrollbar-track:horizontal { margin-inline: var(--scrollbar-track-margin); }
+  ::-webkit-scrollbar-button { display: none; }
+  /* The transparent border is the gap, and keeps the whole gutter grabbable. */
+  ::-webkit-scrollbar-thumb {
+    border: var(--scrollbar-inset) solid transparent;
+    border-radius: var(--radius-pill, 9999px);
+    background: var(--scrollbar-thumb) padding-box;
+  }
+  ::-webkit-scrollbar-thumb:vertical { min-height: var(--hit-min, 44px); }
+  ::-webkit-scrollbar-thumb:horizontal { min-width: var(--hit-min, 44px); }
+  /* A textarea can be shorter than the usual smallest thumb. */
+  textarea::-webkit-scrollbar-thumb:vertical { min-height: var(--space-lg, 24px); }
+  :hover::-webkit-scrollbar-thumb { background-color: var(--scrollbar-thumb-hover); }
+  ::-webkit-scrollbar-thumb:hover,
+  ::-webkit-scrollbar-thumb:active { background-color: var(--scrollbar-thumb-active); }
+
+  /* Only where the pseudo-elements above do not exist: Chromium ignores them on
+     any element that sets scrollbar-width or scrollbar-color, and its own thin
+     scrollbar keeps the arrows. */
+  @supports not selector(::-webkit-scrollbar) {
+    * { scrollbar-width: thin; scrollbar-color: var(--scrollbar-thumb) transparent; }
+    *:hover { scrollbar-color: var(--scrollbar-thumb-hover) transparent; }
+  }
+}
 
 button,
 input,
