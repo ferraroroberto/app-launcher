@@ -385,16 +385,10 @@ _MARK_GEOMETRY = """el => Array.from(el.querySelectorAll('li.session-item, li.ch
           kebab: box(li.querySelector('.session-kebab')).left - m.right};
 })"""
 
-_TRACKS = """() => ['.lane-ring--header .lane-ring-track', '.context-ring-track'].map((s) => {
-    const style = getComputedStyle(document.querySelector(s));
-    return [style.stroke, style.strokeDasharray];
-  })"""
-
-
 def _check_cpu_figures(authed_page: Page, base_url: str) -> None:
     """Every row has a plain figure (a dash when unknown) beside its status mark,
     in one column clear of the text; a known one opens the processes instead of
-    the session, whose header draws the ring beside the context ring."""
+    the session, whose header shows the same figure beside the context ring."""
     sessions = [
         {**_SESSIONS[1], "session_id": "m-ring", "board_status": "working", "load": _LOAD,
          "chief_lane": True},
@@ -417,7 +411,6 @@ def _check_cpu_figures(authed_page: Page, base_url: str) -> None:
         "title", "30% of machine · 4.8 of 16 cores · 3.2 GB RAM")
     expect(share).to_have_attribute("aria-label", re.compile("Show processes"))
     expect(row.locator('.lifeos-live[data-live="running"]')).to_have_count(1)
-    expect(authed_page.locator("#sessionsList .lane-ring")).to_have_count(0)
     blind = authed_page.locator('#sessionsList li[data-session-id="m-blind"]')
     expect(blind.locator(".lane-share")).to_have_text("\u2013")
     expect(blind.locator(".lane-share")).to_have_attribute("aria-label", "CPU unknown")
@@ -440,19 +433,27 @@ def _check_cpu_figures(authed_page: Page, base_url: str) -> None:
     expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
     authed_page.locator("#laneClose").click()
 
-    # The header shows both rings on a desktop and a phone, in both views.
-    json_route(r".*/api/claude-code/sessions/m-ring/context$",
-               {"percent": 22, "stale": False, "reason": None, "load": _LOAD})
+    # The header shows the row's figure on a desktop and a phone, in both views.
+    context = {"percent": 22, "stale": False, "reason": None, "load": _LOAD}
+    json_route(r".*/api/claude-code/sessions/m-ring/context$", context)
     stub_session_mirror(authed_page)
     open_session_row(authed_page, row)
-    header = authed_page.locator("#laneHeaderRing")
+    header = authed_page.locator("#laneHeaderShare .lane-share")
     for width in (1280, 390):
         authed_page.set_viewport_size({"width": width, "height": 844})
         for mode in ("chat", "terminal"):
             authed_page.locator(f"#sessionMode{mode.title()}").click()
-            expect(header).to_be_visible()
-            expect(header).to_have_text("30")
+            expect(header).to_have_text("30%")
             expect(authed_page.locator("#contextRing")).to_be_visible()
-    header_track, context_track = authed_page.evaluate(_TRACKS)
-    assert header_track == context_track, (header_track, context_track)
-    assert header_track[1] == "none", header_track
+    header.click()
+    expect(sheet.locator("#laneRows li")).to_contain_text("python.exe · pytest")
+    expect(authed_page.locator("#laneOpen")).to_have_text("Done")
+    authed_page.locator("#laneOpen").click()
+    expect(sheet).to_be_hidden()
+    expect(authed_page.locator("#terminalOverlay")).to_be_visible()
+
+    # A reading that goes away is a dash, never a 0% or a kept figure.
+    del context["load"]
+    authed_page.locator("#sessionModeChat").click()
+    expect(header).to_have_text("\u2013")
+    expect(header).to_have_attribute("aria-label", "CPU unknown")

@@ -11,11 +11,12 @@
  * says nothing.
  * An unknown value is an empty muted ring labelled "–" (never 0%), with the
  * reason in its title; a figure that can't be re-read right now stays, marked
- * stale. A detached session has no screen to read and is never asked.
+ * stale. A detached session has no screen to read, and the answer says so.
  *
  * The same read carries the session's CPU and memory (`load`), which the
  * toast adds after the context figure; a desktop shows that toast on hover.
- * The CPU reading also shows as a grey ring after this one (lane-load.js).
+ * The CPU reading also shows as a plain percentage after the ring, on every
+ * session: the element a Sessions row draws (lane-load.js).
  *
  * Polled on its own route, never the transcript, so a window sitting on
  * Terminal still fetches no chat: once on open and on every mode
@@ -25,7 +26,7 @@
 
 import { els, state } from '../state.js';
 import { isDesktopClient, jsonApi, sessionRoute, toast } from '../api.js';
-import { loadToastText, renderHeaderRing } from './lane-load.js';
+import { loadToastText, renderHeaderShare } from './lane-load.js';
 import { contextTier } from '../shared/format.js';
 import { bindLongPressHint } from '../widgets/long-press-hint.js';
 import { startPoll } from '../_vendored/data/poll/poll.js';
@@ -51,7 +52,7 @@ const UNKNOWN_WHY = {
   failed: 'the launcher didn’t answer',
 };
 
-// The session the ring is showing, and the poll that reads it. The id also
+// The session being read, and the poll that reads it. The id also
 // keeps a number read for one session from showing over another.
 let ringSid = null;
 let poll = null;
@@ -93,7 +94,6 @@ function render(percent, stale, reason, load) {
   if (isDesktopClient()) btn.removeAttribute('title');
   else btn.title = btn.dataset.hint;
   btn.setAttribute('aria-label', load ? btn.dataset.hint : label);
-  renderHeaderRing(els.laneHeaderRing, load);
 }
 
 function dropPoll() {
@@ -111,6 +111,7 @@ async function readContext(sid) {
   if (sid !== ringSid) return;   // the overlay moved on meanwhile
   if (body) {
     render(body.percent, body.stale, body.reason, body.load);
+    renderHeaderShare(els.laneHeaderShare, viewSession(), body.load);
   } else {
     // A failed request says nothing about the window: keep the figure shown.
     const shown = els.contextRing.dataset.percent;
@@ -120,22 +121,21 @@ async function readContext(sid) {
   if (body && body.reason === 'session_not_found') dropPoll();
 }
 
-// Called whenever the answer to "which session's ring, if any?" may have
-// changed: open, mode switch, close.
+// Called whenever the answer to "which session, if any?" may have changed:
+// open, mode switch, close. Every session is read for its CPU figure; only the
+// ring agents show the ring.
 export function syncContextRing() {
   const s = viewSession();
-  const sid = ringAllowed(s) ? s.session_id : null;
+  const sid = s ? s.session_id : null;
   if (sid !== ringSid) {
     dropPoll();
     ringSid = sid;
-    if (els.contextRing) els.contextRing.hidden = !sid;
-    renderHeaderRing(els.laneHeaderRing, null);
+    if (els.contextRing) els.contextRing.hidden = !ringAllowed(s);
+    // The row's own reading until the first answer lands.
+    renderHeaderShare(els.laneHeaderShare, s, s && s.load);
     if (sid) {
-      const detached = s.kind === 'remote';
-      render(null, false, detached ? 'detached' : 'loading');
-      if (!detached) {
-        poll = startPoll(function () { return readContext(sid); }, CONTEXT_POLL_MS);
-      }
+      render(null, false, s.kind === 'remote' ? 'detached' : 'loading', s.load);
+      poll = startPoll(function () { return readContext(sid); }, CONTEXT_POLL_MS);
     }
   }
   if (poll) poll.kick();

@@ -332,7 +332,7 @@ export const els = {
   chatPane: document.getElementById('chatPane'),
   chatNote: document.getElementById('chatNote'),
   contextRing: document.getElementById('contextRing'),
-  laneHeaderRing: document.getElementById('laneHeaderRing'),
+  laneHeaderShare: document.getElementById('laneHeaderShare'),
   sessionMode: document.getElementById('sessionMode'),
   sessionModeTerminal: document.getElementById('sessionModeTerminal'),
   sessionModeChat: document.getElementById('sessionModeChat'),
