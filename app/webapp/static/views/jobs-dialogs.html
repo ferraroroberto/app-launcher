@@ -36,130 +36,150 @@
           </button>
         </div>
         <input type="hidden" id="jobIdField">
-        <label class="row">
-          <span>Name</span>
-          <input id="jobNameInput" type="text" class="input-native" required>
-        </label>
-        <label class="row">
-          <span>Kind</span>
-          <select data-track="job-edit.kind" id="jobKindInput" class="select-native">
-            <option value="">Auto (from extension)</option>
-            <option value="python">Python (.py)</option>
-            <option value="batch">Batch (.bat)</option>
-            <option value="powershell">PowerShell (.ps1)</option>
-            <option value="shell-wsl">Shell — WSL (.sh)</option>
-            <option value="inline-shell">Inline shell (body below, no file)</option>
-            <option value="http-check">HTTP check (poll a URL)</option>
-          </select>
-        </label>
-        <label class="row" id="jobScriptRow">
-          <span>Script file</span>
-          <input id="jobScriptInput" type="text" class="input-native"
-                 placeholder="<root>\scripts\run.bat">
-        </label>
-        <div class="job-kind-group" id="jobInlineShellFields" hidden>
-          <label class="row">
-            <span>Script type</span>
-            <select data-track="job-edit.inline-ext" id="jobInlineExtInput" class="select-native">
-              <option value=".ps1">PowerShell (.ps1)</option>
-              <option value=".bat">Batch (.bat)</option>
-              <option value=".sh">Shell — WSL (.sh)</option>
-            </select>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Name</span>
+            <input id="jobNameInput" type="text" class="row-control-input" required>
           </label>
-          <label class="row">
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Kind</span>
+            <select data-track="job-edit.kind" id="jobKindInput" class="settings-row-select">
+              <option value="">Auto</option>
+              <option value="python">Python (.py)</option>
+              <option value="batch">Batch (.bat)</option>
+              <option value="powershell">PowerShell (.ps1)</option>
+              <option value="shell-wsl">Shell — WSL (.sh)</option>
+              <option value="inline-shell">Inline shell</option>
+              <option value="http-check">HTTP check</option>
+            </select>
+            <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+          </label>
+        </div>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control" id="jobScriptRow">
+            <span class="settings-row-label">Script</span>
+            <input id="jobScriptInput" type="text" class="row-control-input"
+                   placeholder="<root>\scripts\run.bat">
+          </label>
+        </div>
+        <div class="job-kind-group" id="jobInlineShellFields" hidden>
+          <div class="row-control-group" data-row-surface="edit">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Type</span>
+              <select data-track="job-edit.inline-ext" id="jobInlineExtInput" class="settings-row-select">
+                <option value=".ps1">PowerShell (.ps1)</option>
+                <option value=".bat">Batch (.bat)</option>
+                <option value=".sh">Shell — WSL (.sh)</option>
+              </select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+          </div>
+          <label class="stacked">
             <span>Script body</span>
             <textarea id="jobInlineBodyInput" class="input-native job-inline-body" rows="6"
                       placeholder="Write-Host 'hi'"></textarea>
           </label>
         </div>
         <div class="job-kind-group" id="jobHttpCheckFields" hidden>
-          <label class="row">
-            <span>URL</span>
-            <input id="jobHttpUrlInput" type="text" class="input-native"
-                   placeholder="https://example.com/health">
+          <div class="row-control-group" data-row-surface="edit">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">URL</span>
+              <input id="jobHttpUrlInput" type="text" class="row-control-input"
+                     placeholder="https://example.com/health">
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Method</span>
+              <select data-track="job-edit.http-method" id="jobHttpMethodInput" class="settings-row-select">
+                <option value="GET">GET</option>
+                <option value="HEAD">HEAD</option>
+                <option value="POST">POST</option>
+              </select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Status</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="100" data-max="599" id="jobHttpExpectStatusInput" placeholder="200" aria-describedby="jobHttpExpectStatusInputError"></span>
+              <span class="row-control-error" id="jobHttpExpectStatusInputError" role="alert" hidden></span>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Timeout</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="1" data-max="120" id="jobHttpTimeoutInput" placeholder="10" aria-describedby="jobHttpTimeoutInputError"><span class="settings-row-unit">s</span></span>
+              <span class="row-control-error" id="jobHttpTimeoutInputError" role="alert" hidden></span>
+            </label>
+          </div>
+        </div>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control" id="jobArgsRow">
+            <span class="settings-row-label">Arguments</span>
+            <input id="jobArgsInput" type="text" class="row-control-input" placeholder="auto">
           </label>
-          <label class="row">
-            <span>Method</span>
-            <select data-track="job-edit.http-method" id="jobHttpMethodInput" class="select-native">
-              <option value="GET">GET</option>
-              <option value="HEAD">HEAD</option>
-              <option value="POST">POST</option>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Schedule</span>
+            <select data-track="job-edit.schedule-type" id="jobScheduleType" class="settings-row-select">
+              <option value="none">Manual only</option>
+              <option value="minutes">Every N minutes</option>
+              <option value="hourly">Every N hours</option>
+              <option value="daily">Daily at HH:MM</option>
+              <option value="daily_times">Daily, many times</option>
+              <option value="weekly">Weekly</option>
+              <option value="monthly">Monthly</option>
+              <option value="once">Once</option>
             </select>
+            <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
           </label>
-          <label class="row">
-            <span>Expected status</span>
-            <input id="jobHttpExpectStatusInput" type="number" class="input-native"
-                   min="100" max="599" placeholder="200">
+          <label class="settings-row row-control" id="jobScheduleOnceRow" hidden>
+            <span class="settings-row-label">At</span>
+            <input id="jobScheduleOnceAt" type="datetime-local" class="row-control-input">
           </label>
-          <label class="row">
-            <span>Timeout (seconds)</span>
-            <input id="jobHttpTimeoutInput" type="number" class="input-native"
-                   min="1" max="120" placeholder="10">
+          <label class="settings-row row-control" id="jobScheduleEveryRow" hidden>
+            <span class="settings-row-label">Every</span>
+            <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="1" data-max="999999" id="jobScheduleEvery" value="1" aria-describedby="jobScheduleEveryError"></span>
+            <span class="row-control-error" id="jobScheduleEveryError" role="alert" hidden></span>
+          </label>
+          <label class="settings-row row-control" id="jobScheduleAtRow" hidden>
+            <span class="settings-row-label">At</span>
+            <input id="jobScheduleAt" type="text" class="row-control-input" placeholder="06:00" pattern="[0-2][0-9]:[0-5][0-9]">
+          </label>
+          <label class="settings-row row-control" id="jobScheduleTimesRow" hidden>
+            <span class="settings-row-label">Times</span>
+            <input id="jobScheduleTimes" type="text" class="row-control-input" placeholder="06:00, 12:00, 18:00">
+          </label>
+          <label class="settings-row row-control" id="jobScheduleDayRow" hidden>
+            <span class="settings-row-label">Day</span>
+            <select data-track="job-edit.schedule-day" id="jobScheduleDay" class="settings-row-select">
+              <option value="MON">Monday</option>
+              <option value="TUE">Tuesday</option>
+              <option value="WED">Wednesday</option>
+              <option value="THU">Thursday</option>
+              <option value="FRI">Friday</option>
+              <option value="SAT">Saturday</option>
+              <option value="SUN">Sunday</option>
+            </select>
+            <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+          </label>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Cooldown</span>
+            <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="0" data-max="86400" id="jobCooldownInput" placeholder="0" aria-describedby="jobCooldownInputError"><span class="settings-row-unit">s</span></span>
+            <span class="row-control-error" id="jobCooldownInputError" role="alert" hidden></span>
+          </label>
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Group</span>
+            <input id="jobMutexGroupInput" type="text" class="row-control-input"
+                   title="Jobs that share a group never run at the same time; the later one waits."
+                   maxlength="32" placeholder="e.g. chrome-profile">
           </label>
         </div>
-        <label class="row" id="jobArgsRow">
-          <span>Arguments (optional)</span>
-          <input id="jobArgsInput" type="text" class="input-native" placeholder="auto">
-        </label>
-        <label class="row">
-          <span>Schedule</span>
-          <select data-track="job-edit.schedule-type" id="jobScheduleType" class="select-native">
-            <option value="none">None (manual only)</option>
-            <option value="minutes">Every N minutes</option>
-            <option value="hourly">Every N hours</option>
-            <option value="daily">Daily at HH:MM</option>
-            <option value="daily_times">Daily at multiple times</option>
-            <option value="weekly">Weekly</option>
-            <option value="monthly">Monthly (first such weekday)</option>
-            <option value="once">Once (specific date + time)</option>
-          </select>
-        </label>
-        <label class="row" id="jobScheduleOnceRow" hidden>
-          <span>At (date + time, fires once)</span>
-          <input id="jobScheduleOnceAt" type="datetime-local" class="input-native">
-        </label>
-        <label class="row" id="jobScheduleEveryRow" hidden>
-          <span>Every</span>
-          <input id="jobScheduleEvery" type="number" class="input-native" min="1" value="1">
-        </label>
-        <label class="row" id="jobScheduleAtRow" hidden>
-          <span>At</span>
-          <input id="jobScheduleAt" type="text" class="input-native" placeholder="06:00" pattern="[0-2][0-9]:[0-5][0-9]">
-        </label>
-        <label class="row" id="jobScheduleTimesRow" hidden>
-          <span>Times, comma-separated</span>
-          <input id="jobScheduleTimes" type="text" class="input-native" placeholder="06:00, 12:00, 18:00">
-        </label>
-        <label class="row" id="jobScheduleDayRow" hidden>
-          <span>Day</span>
-          <select data-track="job-edit.schedule-day" id="jobScheduleDay" class="select-native">
-            <option value="MON">Monday</option>
-            <option value="TUE">Tuesday</option>
-            <option value="WED">Wednesday</option>
-            <option value="THU">Thursday</option>
-            <option value="FRI">Friday</option>
-            <option value="SAT">Saturday</option>
-            <option value="SUN">Sunday</option>
-          </select>
-        </label>
-        <label class="row">
-          <span>Cooldown (seconds, optional)</span>
-          <input id="jobCooldownInput" type="number" class="input-native"
-                 min="0" max="86400" placeholder="0">
-        </label>
-        <label class="row">
-          <span>Exclusive group (optional)</span>
-          <input id="jobMutexGroupInput" type="text" class="input-native"
-                 title="Jobs that share a group never run at the same time; the later one waits."
-                 maxlength="32" placeholder="e.g. chrome-profile">
-        </label>
-        <div class="job-alert-row switch-row">
-          <span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg> Alert to Telegram if failed</span>
-          <button data-track="job-edit.alert-on-failure" type="button" id="jobAlertOnFailureInput" class="toggle" role="switch" aria-checked="false" aria-label="Alert to Telegram if failed"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-        </div>
-        <div class="job-confirm-row switch-row">
-          <span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-triangle-alert"></use></svg> Require confirmation before running</span>
-          <button data-track="job-edit.confirm" type="button" id="jobConfirmInput" class="toggle" role="switch" aria-checked="false" aria-label="Require confirmation before running"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row job-alert-row">
+            <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-bell"></use></svg>
+            <span class="settings-row-label">Telegram on failure</span>
+            <button data-track="job-edit.alert-on-failure" type="button" id="jobAlertOnFailureInput" class="toggle" role="switch" aria-checked="false" aria-label="Alert to Telegram if failed"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          </label>
+          <label class="settings-row job-confirm-row">
+            <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-triangle-alert"></use></svg>
+            <span class="settings-row-label">Confirm before run</span>
+            <button data-track="job-edit.confirm" type="button" id="jobConfirmInput" class="toggle" role="switch" aria-checked="false" aria-label="Require confirmation before running"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          </label>
         </div>
         <section class="dialog-section">
           <h3 class="dialog-section-title">Run on success (chain)</h3>
@@ -187,25 +207,28 @@
             generic POST) instead of a phone tap — gated by its own
             signature, never the app's bearer token.
           </p>
-          <label class="row">
-            <span>Provider</span>
-            <select data-track="job-edit.webhook-provider" id="jobWebhookProvider" class="select-native">
-              <option value="">None (disabled)</option>
-              <option value="github">GitHub</option>
-              <option value="stripe">Stripe</option>
-              <option value="generic">Generic</option>
-            </select>
-          </label>
-          <label class="row" id="jobWebhookSecretRow" hidden>
-            <span>Secret</span>
-            <input id="jobWebhookSecretInput" type="text" class="input-native"
-                   placeholder="literal value or $secret:key">
-          </label>
-          <label class="row" id="jobWebhookEventsRow" hidden>
-            <span>Only these events (comma-separated; empty means all)</span>
-            <input id="jobWebhookEventsInput" type="text" class="input-native"
-                   placeholder="push, pull_request">
-          </label>
+          <div class="row-control-group" data-row-surface="edit">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Provider</span>
+              <select data-track="job-edit.webhook-provider" id="jobWebhookProvider" class="settings-row-select">
+                <option value="">Off</option>
+                <option value="github">GitHub</option>
+                <option value="stripe">Stripe</option>
+                <option value="generic">Generic</option>
+              </select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+            <label class="settings-row row-control" id="jobWebhookSecretRow" hidden>
+              <span class="settings-row-label">Secret</span>
+              <input id="jobWebhookSecretInput" type="text" class="row-control-input"
+                     placeholder="literal value or $secret:key">
+            </label>
+            <label class="settings-row row-control" id="jobWebhookEventsRow" hidden>
+              <span class="settings-row-label">Events</span>
+              <input id="jobWebhookEventsInput" type="text" class="row-control-input"
+                     placeholder="push, pull_request">
+            </label>
+          </div>
           <div id="jobWebhookMappingSection" hidden>
             <p class="dialog-section-hint">
               Map payload fields (JSONPath, e.g. <code>$.repository.full_name</code>)
@@ -232,10 +255,13 @@
           </button>
         </div>
         <p id="jobRunDialogStaleNote" class="muted small" hidden></p>
-        <div id="jobRunDialogFields"></div>
-        <div class="job-run-dryrow switch-row">
-          <span><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-flask-conical"></use></svg> Dry run — scripts that support it skip their side effects</span>
-          <button data-track="job-run.dry-run" type="button" id="jobRunDialogDryRun" class="toggle" role="switch" aria-checked="false" aria-label="Dry run"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        <div id="jobRunDialogFields" class="row-control-group" data-row-surface="edit"></div>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row job-run-dryrow">
+            <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-flask-conical"></use></svg>
+            <span class="settings-row-text"><span class="settings-row-label">Dry run</span><span class="settings-row-hint">Supported scripts skip side effects</span></span>
+            <button data-track="job-run.dry-run" type="button" id="jobRunDialogDryRun" class="toggle" role="switch" aria-checked="false" aria-label="Dry run"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          </label>
         </div>
         <div class="detail-actions">
           <button data-track="job-run.run" type="submit" class="button-primary detail-save-btn"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-play"></use></svg> Run</button>

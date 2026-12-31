@@ -1,6 +1,6 @@
 <!-- Fleet editor modal — markup skeleton (copy and adapt). Link modal.css
-     together with select-native.css, button.css and icon-button.css (it reuses
-     their recipes).
+     together with settings-group.css, row-control.css, button.css and
+     icon-button.css (it reuses their recipes).
      A native <dialog>: open with el.showModal(), close with el.close().
      The fleet nav hides itself automatically while it is open
      (body:has(dialog[open]) — see the nav component). -->
@@ -14,16 +14,19 @@
       </button>
     </div>
 
-    <div class="row">
-      <span>Name</span>
-      <input class="input-native" type="text" value="Living room">
-    </div>
-    <div class="row">
-      <span>Mode</span>
-      <select class="select-native">
-        <option>Auto</option>
-        <option>Manual</option>
-      </select>
+    <div class="row-control-group" data-row-surface="edit">
+      <label class="settings-row row-control">
+        <span class="settings-row-label">Name</span>
+        <input class="row-control-input" type="text" value="Living room">
+      </label>
+      <label class="settings-row row-control">
+        <span class="settings-row-label">Mode</span>
+        <select class="settings-row-select">
+          <option>Auto</option>
+          <option>Manual</option>
+        </select>
+        <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+      </label>
     </div>
 
     <div class="detail-actions">

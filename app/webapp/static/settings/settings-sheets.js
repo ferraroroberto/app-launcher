@@ -34,6 +34,7 @@ import { wireHubUrl } from './hub-url.js';
 import { wireMirrorBrowser } from './mirror-browser.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { setSwitch } from '../_vendored/controls/switch/switch.js';
+import { bindNumberRow, readNumberRow, showNumberRow } from '../_vendored/controls/row-control/number-row.js';
 import { fetchApps } from '../apps/apps.js';
 import { fetchSkills } from '../skill-repo/skill-repo.js';
 import { profileNeedsSetup } from './telegram-setup.js';
@@ -335,26 +336,12 @@ function setFieldError(input, message) {
   }
 }
 
-// A whole number inside the field's own min/max (the server enforces the
-// same range); null after saying what is wrong.
-function wholeNumberIn(input, name) {
-  const min = Number(input.min);
-  const max = Number(input.max);
-  const value = Number(input.value);
-  if (input.value.trim() === '' || !Number.isInteger(value) || value < min || value > max) {
-    const message = name + ' must be a whole number between ' + min + ' and ' + max + '.';
-    setFieldError(input, message);
-    toast(message, 'error');
-    return null;
-  }
-  return value;
-}
-
 async function saveConfigField(input, patch, message, after) {
   setFieldError(input, '');
   if (!(await patchConfig(patch))) {
     // patchConfig already toasted the server's reason.
     setFieldError(input, 'Not saved. Check the value and try again.');
+    delete input.dataset.saved;  // the same number must save on the next try
     return;
   }
   toast(message, 'good');
@@ -521,9 +508,7 @@ function wireFields() {
   NUMBER_FIELDS.forEach(function (f) {
     const input = document.getElementById(f[0]);
     if (!input) return;
-    input.addEventListener('change', function () {
-      const value = wholeNumberIn(input, f[2]);
-      if (value === null) return;
+    bindNumberRow(input, function (value) {
       saveConfigField(input, { [f[1]]: value }, f[2] + ' saved.');
     });
   });
@@ -577,20 +562,20 @@ function renderChiefFields(cfg) {
   if (els.gateRemoteModeSelect) els.gateRemoteModeSelect.value = cfg.gate_remote_mode || 'off';
   const gates = els.gateMaxLocal;
   if (gates && gates !== document.activeElement && cfg.gate_max_local != null) {
-    gates.value = String(cfg.gate_max_local);
+    showNumberRow(gates, cfg.gate_max_local);
   }
   renderGateHosts();
   const cap = els.chiefWorkerCap;
   if (!cap) return;
-  if (cfg.chief_worker_cap_min != null) cap.min = cfg.chief_worker_cap_min;
-  if (cfg.chief_worker_cap_max != null) cap.max = cfg.chief_worker_cap_max;
+  if (cfg.chief_worker_cap_min != null) cap.dataset.min = cfg.chief_worker_cap_min;
+  if (cfg.chief_worker_cap_max != null) cap.dataset.max = cfg.chief_worker_cap_max;
   if (els.chiefWorkerCapHelp && cfg.chief_worker_cap_min != null && cfg.chief_worker_cap_max != null) {
     els.chiefWorkerCapHelp.textContent = 'The only limit on how many workers the chief runs at once, from '
       + cfg.chief_worker_cap_min + ' to ' + cfg.chief_worker_cap_max
       + '. 0: the chief starts no lanes on its own.';
   }
   if (cap !== document.activeElement && cfg.chief_worker_cap != null) {
-    cap.value = String(cfg.chief_worker_cap);
+    showNumberRow(cap, cfg.chief_worker_cap);
   }
 }
 
@@ -598,10 +583,10 @@ async function putChiefSettings(patch, message, input) {
   try {
     await terminalJsonApi('/api/board/chief/settings', { method: 'PUT', body: patch });
   } catch (exc) {
-    if (input) setFieldError(input, 'Not saved. Check the value and try again.');
     apiFailToast('Chief settings save failed', exc);
     // Put the controls back on what is stored.
     await fetchConfig().catch(function () {});
+    if (input) setFieldError(input, 'Not saved. Check the value and try again.');
     return;
   }
   if (input) setFieldError(input, '');
@@ -619,9 +604,7 @@ function wireChiefGates() {
   }
   const max = els.gateMaxLocal;
   if (max) {
-    max.addEventListener('change', function () {
-      const value = wholeNumberIn(max, 'Max gates at once');
-      if (value === null) return;
+    bindNumberRow(max, function (value) {
       putChiefSettings({ gate_max_local: value }, 'Gate limit saved.', max);
     });
   }
@@ -637,9 +620,7 @@ function wireChief() {
     chiefModelCombo.setValue('fable');
   }
   if (els.chiefWorkerCap) {
-    els.chiefWorkerCap.addEventListener('change', function () {
-      const value = wholeNumberIn(els.chiefWorkerCap, 'Worker cap');
-      if (value === null) return;
+    bindNumberRow(els.chiefWorkerCap, function (value) {
       putChiefSettings({ worker_cap: value }, 'Worker cap saved.', els.chiefWorkerCap);
     });
   }
@@ -660,17 +641,15 @@ function wireChief() {
   // Off stores 0; on stores the percent in the field.
   toggle.addEventListener('click', async function () {
     const on = toggle.getAttribute('aria-checked') !== 'true';
-    const value = on ? wholeNumberIn(field, 'Compact at context use') : 0;
-    if (value === null) return;
+    const value = on ? readNumberRow(field) : 0;
+    if (value === undefined) return;
     setFieldError(field, '');
     if (await patchConfig({ chief_auto_compact_threshold: value })) {
       toast(on ? 'Chief auto-compact on at ' + value + '%.' : 'Chief auto-compact off.', 'good');
     }
   });
-  field.addEventListener('change', function () {
+  bindNumberRow(field, function (value) {
     if (toggle.getAttribute('aria-checked') !== 'true') return;
-    const value = wholeNumberIn(field, 'Compact at context use');
-    if (value === null) return;
     saveConfigField(field, { chief_auto_compact_threshold: value },
       'Chief auto-compact at ' + value + '%.');
   });

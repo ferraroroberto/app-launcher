@@ -113,7 +113,7 @@ function fillContextSelect() {
     contextSelect.appendChild(option);
   });
   contextSelect.value = tiers.some(function (t) { return t.value === keep; }) ? keep : '';
-  const host = contextSelect.closest('.opt-row');
+  const host = contextSelect.closest('.row-control');
   if (host) host.hidden = !tiers.length;
 }
 
@@ -144,7 +144,7 @@ function presetList() {
 function renderRow(preset) {
   const li = el('li', 'launch-preset-row');
   const text = el('div', 'launch-preset-text');
-  const name = el('input', 'input-native launch-preset-name');
+  const name = el('input', 'launch-preset-name');
   name.type = 'text';
   name.value = preset.name;
   name.maxLength = 40;

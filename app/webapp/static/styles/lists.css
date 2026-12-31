@@ -120,15 +120,6 @@
 }
 
 /* ---------- claude / antigravity option rows ---------- */
-.opt-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 10px;
-}
-.opt-row .select-native { flex: 1; min-width: 0; }
-.opt-row .input-native { flex: 1; min-width: 0; }
-.opt-row .model-combo { flex: 1; min-width: 0; }
 .model-combo--settings .model-combo-trigger {
   flex: 1;
   min-width: 0;
@@ -136,15 +127,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.opt-name {
-  font-size: var(--font-caption);
-  color: var(--muted);
-  width: 56px;
-  flex-shrink: 0;
-}
-/* The vendored segmented control sits in an .opt-row beside its label:
-   it takes the row's remaining width, and the row owns the spacing. */
-.opt-row .segmented { flex: 1; min-width: 0; }
 /* A control stacked under its label keeps the 12px the retired range-tabs row
    carried before the line of help below it. */
 .stacked > .segmented { margin-bottom: 12px; }

@@ -1,6 +1,6 @@
 # `security-settings` — the Security group and its Set password sheet
 
-The fleet's one place to change an app's password: a **Security** group in Settings, in the same place in every app, whose **Password** row shows whether a password is stored (Set, or Not set in the attention tone) and opens a **Set password** sheet. The owner types the new password twice and saves; the sheet then says when the new password applies and, when the app needs a restart for it, offers **Restart now** through the app's own declared restart. Built on [`settings-group`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/surfaces/settings-group), [`modal`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/surfaces/modal), [`button`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/button) and [`select-native`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/select-native), with its default fetchers from [`page-foot`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/shell/page-foot)'s `restart-sheet.js`, which must sit beside it. The group is also where the app's other security rows go (remote access, tokens).
+The fleet's one place to change an app's password: a **Security** group in Settings, in the same place in every app, whose **Password** row shows whether a password is stored (Set, or Not set in the attention tone) and opens a **Set password** sheet. The owner types the new password twice and saves; the sheet then says when the new password applies and, when the app needs a restart for it, offers **Restart now** through the app's own declared restart. Built on [`settings-group`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/surfaces/settings-group), [`modal`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/surfaces/modal), [`button`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/button) and [`row-control`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/row-control), with its default fetchers from [`page-foot`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/shell/page-foot)'s `restart-sheet.js`, which must sit beside it. The group is also where the app's other security rows go (remote access, tokens).
 
 It replaces running `python -m src.password set` in a terminal for everyday use. The script stays as the fallback: both write the same hash file through `src/password.py`, so each accepts what the other set.
 
@@ -34,10 +34,10 @@ The conventions ratchet's `password-input-vendored` rule ([docs/ratchets/code/co
    ```
 3. Link the CSS with its companions, and keep `i-lock`, `i-chevron-right` and `i-x` in the app's icons sprite:
    ```html
-   <link rel="stylesheet" href="/static/_vendored/controls/select-native/select-native.css">
    <link rel="stylesheet" href="/static/_vendored/controls/button/button.css">
    <link rel="stylesheet" href="/static/_vendored/surfaces/modal/modal.css">
    <link rel="stylesheet" href="/static/_vendored/surfaces/settings-group/settings-group.css">
+   <link rel="stylesheet" href="/static/_vendored/controls/row-control/row-control.css">
    <link rel="stylesheet" href="/static/_vendored/access/security-settings/security-settings.css">
    ```
 4. Paste `security-settings.html` into the Settings page as its own group, move the app's existing security rows (remote access, tokens) into it, and bind the row with the app's authorized fetchers and its restart:
@@ -70,7 +70,7 @@ Nothing else is configurable: the title, the labels, the messages and the markup
 
 - **Opens** with `showModal()`, focused on the New password field, both fields empty. The × and Esc close it, except while a save is pending. Closing it, by any path, clears both fields.
 - **Both fields share one width.** The labels sit in one fixed column, never wrapped, and each input fills the rest of its row, at phone and desktop widths.
-- **The minimum is 8 characters.** A line under the New password field says so and the field carries `minlength`. A shorter entry is refused before any request, with that field selected; the server enforces the same floor.
+- **The minimum is 8 characters.** A line under the two fields says so and the field carries `minlength`. A shorter entry is refused before any request, with that field selected; the server enforces the same floor.
 - **Save** stays disabled until both fields have text. Entries that differ are refused before any request, with the Confirm field selected. While the request is pending Save reads "Saving…", is disabled with `aria-busy="true"`, and both fields are read-only.
 - **Errors** are one line of `danger-text` under the fields (`role="alert"`). The server's own `detail` text is never shown:
 

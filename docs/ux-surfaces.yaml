@@ -2525,7 +2525,7 @@ surfaces:
     holds:
       - a name and a kind, script, inline or HTTP, with the fields of that kind
       - arguments and a schedule type, from manual to monthly on the first such weekday, with the fields that type needs
-      - a cooldown, a mutex group, Alert to Telegram if failed and Require confirmation before running
+      - a cooldown, a mutex group, the Telegram on failure and Confirm before run switches
       - chains to run on success and on failure
       - optional parameters with an Add parameter button
       - a webhook provider with a secret, events and mappings
@@ -3526,20 +3526,20 @@ surfaces:
       - Chief settings in the chief's row menu
     holds:
       - "the chief's model and the worker cap, 0 to 10 (0: the chief starts no lanes on its own)"
-      - Count only chief-dispatched sessions
+      - Chief sessions only, a switch for what the worker cap counts
       - "Automations, one switch each: Doorbell, Auto-drain queue, Chief job failures, Chief CI failures, Job self-heal, Weekly proposals, Ask when a lane is free, Batch confirm by voice, Grok Bot and Grok auto-switch"
-      - "Fallback check (minutes, 0 = off): the launcher's backup wake for the chief"
+      - "Fallback check, in minutes (0 = off): the launcher's backup wake for the chief"
       - "Autopilot (Off, Dry run or On, off by default): the launcher closes out a finished lane without waking the chief"
       - "Queue triggers, each off by default: Label (with its label name), Red CI and Schedule (with its entries, one per line: daily or a weekday, a time, the issue, an optional brief)"
       - "Timings, one number each: Re-ring after, Re-offer mail after, Hold turn end once per and Stall watchdog"
       - "Admission, one number each: Heavy lanes max, CPU busy above and Free memory needed, then a read-only line on what counts as heavy"
-      - "Gates: Run gates on other machines (Off, When this PC is busy or Always), Max gates at once on this PC, the gate hosts (alias and SSH destination, each with a Test button that runs the gate runner's smoke test and answers Passed, Failed or Unknown, or Reachable, Not reachable or Unknown when the runner is not on this PC, and a kebab; a mac host known only from this PC's Mac pre-merge setting is listed with no address and no kebab), a form with Add host, and a link to the gate host install guide"
+      - "Gates: Remote gates (Off, When this PC is busy or Always), Gates at once, the gate hosts (alias and SSH destination, each with a Test button that runs the gate runner's smoke test and answers Passed, Failed or Unknown, or Reachable, Not reachable or Unknown when the runner is not on this PC, and a kebab; a mac host known only from this PC's Mac pre-merge setting is listed with no address and no kebab), a form with Add host, and an Install a gate host link"
       - a one-line explanation under every control
       - "How the chief works, read-only: the loop strip (Lane ends, Doorbell, Inbox, Verify, Stop and plan, Drain next)"
       - "Right now: the live values (worker cap, doorbell, fallback ring, auto-drain, compact and the four timings), each a button to its setting"
       - "Voice settings, read-only: every voice connector and batch confirm setting with its value now and where in Settings it is set"
       - "Asks you when, Never does and the fixed safety rules with their numbers"
-      - "Grok Bot directive and Chief prompt, each with an Open button"
+      - "Grok Bot directive and Chief prompt, each with an Open link"
     links:
       - to: settings.document
         via: Open on Grok Bot directive or Chief prompt
@@ -3569,7 +3569,7 @@ surfaces:
       - Settings › Connections › Telegram
     holds:
       - the bots, with a green dot while one runs, "Not listening" when a running bot's plugin server is gone and a "Needs you" chip when the automatic restart did not bring it back
-      - "Sessions: the switch that hides Telegram sessions from the Board and the session list"
+      - "Sessions: the Hide from Board and Auto-start sessions switches and the default Model"
       - the checks, the profiles, the skills a bot can bind, the setup steps and what to do if the bot does not answer
     states:
       - No bots yet, with the step that adds them
@@ -3590,7 +3590,7 @@ surfaces:
     holds:
       - Restart bot
       - the bot's name, skill and model
-      - "Earlier conversations: Relay, Offer a resume when a chat starts and the idle close time"
+      - "Earlier conversations: Relay, Offer a resume and the idle close time"
       - the bot's status, with a Listening check while it runs
     does:
       - a running bot picks up a new skill or model when it restarts

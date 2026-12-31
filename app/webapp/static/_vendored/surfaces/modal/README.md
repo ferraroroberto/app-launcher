@@ -34,8 +34,9 @@ The fleet's canonical **editor modal**: a native `<dialog>` with a `heading-lg` 
       <h2 tabindex="-1" autofocus>Title</h2>
       <button class="icon-button detail-close" aria-label="Close">…×…</button>
     </div>
-    <div class="row"><span>Label</span> <input class="input-native"></div>
-    <div class="row"><span>Label</span> <select class="select-native">…</select></div>
+    <div class="row-control-group" data-row-surface="edit">
+      <label class="settings-row row-control">…</label>
+    </div>
     <div class="detail-actions">
       <button class="button-primary detail-save-btn">Save</button>
     </div>
@@ -43,7 +44,8 @@ The fleet's canonical **editor modal**: a native `<dialog>` with a `heading-lg` 
 </dialog>
 ```
 
-- The row **label** is the row's first `span` child (`.detail-card .row > span:first-child`): `ink`, weight 600. Any other `span` in the row (a muted note, a fix-it line) is not styled by the modal and keeps your own class's colour and weight. Put the label first and give secondary text its own class.
+- **A field in a sheet is a [`row-control`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/row-control) row**, in a `.row-control-group`: no box, the whole row the target. `.row` stays for a label beside something that is not a field; one that still holds an `.input-native` or `.select-native` is what the design lint's `row-box` contract finds.
+- The `.row` **label** is the row's first `span` child (`.detail-card .row > span:first-child`): `ink`, weight 600. Any other `span` in the row (a muted note, a fix-it line) is not styled by the modal and keeps your own class's colour and weight. Put the label first and give secondary text its own class.
 - Use the **native** dialog API (`showModal()`/`close()`) — never a hand-rolled overlay (the shadcn Dialog rule in `design.md`).
 - The **title takes focus on open**: `<h2 tabindex="-1" autofocus>`. The keyboard stays down on a phone and the sheet is announced to a screen reader. A title is not a control, so `modal.css` removes the app-wide `:focus-visible` ring from `dialog h2[tabindex="-1"]` and from nothing else — every control in the dialog keeps its ring. Do not add a local `h2:focus` override.
 - Exactly **one** primary action; it starts `disabled` until something changes.

@@ -13,6 +13,7 @@ import { fetchAgenda } from './jobs-agenda.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { setSwitch, switchEl } from '../_vendored/controls/switch/switch.js';
+import { bindNumberRow, readNumberRow, showNumberRow } from '../_vendored/controls/row-control/number-row.js';
 
 // --------------------------------------------------- chain checklist (dialog)
 //
@@ -69,25 +70,59 @@ function readChainList(host, kind) {
 
 const PARAM_KINDS = ['string', 'int', 'enum', 'bool', 'date'];
 
-function renderParamRow(param) {
+// A field of the dialog's editors as a borderless row (controls/row-control).
+function fieldRow(labelText, control, tail) {
+  const row = document.createElement('label');
+  row.className = 'settings-row row-control';
+  const label = document.createElement('span');
+  label.className = 'settings-row-label';
+  label.textContent = labelText;
+  row.append(label, control);
+  if (control.tagName === 'SELECT') {
+    control.className = 'settings-row-select';
+    row.insertAdjacentHTML('beforeend', icon('chevron-down', 'settings-row-chevron'));
+  }
+  if (tail) row.appendChild(tail);
+  return row;
+}
+
+function textInput(role, placeholder, value) {
+  const inp = document.createElement('input');
+  inp.type = 'text';
+  inp.className = 'row-control-input';
+  inp.placeholder = placeholder;
+  inp.dataset.role = role;
+  inp.value = value == null ? '' : String(value);
+  return inp;
+}
+
+// The caller sets the tracking id: a usage id is a literal, never a variable.
+function removeButton(rmBtn, title, item) {
+  rmBtn.type = 'button';
+  rmBtn.className = 'icon-button danger';
+  rmBtn.innerHTML = icon('x');
+  rmBtn.title = title;
+  rmBtn.setAttribute('aria-label', title);
+  rmBtn.addEventListener('click', function () { item.remove(); });
+  return rmBtn;
+}
+
+// One list item: a hairline box holding the editor's rows.
+function editorItem(role, rows) {
   const li = document.createElement('li');
   li.className = 'job-param-row';
-  li.dataset.role = 'job-param-row';
+  li.dataset.role = role;
+  const group = document.createElement('div');
+  group.className = 'row-control-group';
+  group.dataset.rowSurface = 'edit';
+  group.append(...rows);
+  li.appendChild(group);
+  return li;
+}
 
-  const head = document.createElement('div');
-  head.className = 'job-param-row-head';
-
-  const nameInput = document.createElement('input');
-  nameInput.type = 'text';
-  nameInput.className = 'input-native';
-  nameInput.placeholder = 'name (snake_case)';
-  nameInput.dataset.role = 'param-name';
-  nameInput.value = (param && param.name) || '';
-  head.appendChild(nameInput);
-
+function renderParamRow(param) {
   const kindSel = document.createElement('select');
   kindSel.dataset.track = 'job-edit.param-kind';
-  kindSel.className = 'select-native';
   kindSel.dataset.role = 'param-kind';
   PARAM_KINDS.forEach(function (k) {
     const opt = document.createElement('option');
@@ -96,44 +131,21 @@ function renderParamRow(param) {
     kindSel.appendChild(opt);
   });
   kindSel.value = (param && param.kind) || 'string';
-  head.appendChild(kindSel);
 
   const rmBtn = document.createElement('button');
   rmBtn.dataset.track = 'job-edit.param-remove';
-  rmBtn.type = 'button';
-  rmBtn.className = 'icon-button danger';
-  rmBtn.innerHTML = icon('x');
-  rmBtn.title = 'Remove parameter';
-  rmBtn.setAttribute('aria-label', 'Remove parameter');
-  rmBtn.addEventListener('click', function () { li.remove(); });
-  head.appendChild(rmBtn);
-
-  li.appendChild(head);
-
-  const grid = document.createElement('div');
-  grid.className = 'job-param-row-grid';
-
-  function makeField(role, placeholder, value) {
-    const inp = document.createElement('input');
-    inp.type = 'text';
-    inp.className = 'input-native';
-    inp.placeholder = placeholder;
-    inp.dataset.role = role;
-    inp.value = value == null ? '' : String(value);
-    return inp;
-  }
-
-  grid.appendChild(makeField('param-flag', '--flag (optional)',
-    param && param.flag));
-  grid.appendChild(makeField('param-env', 'ENV_VAR (optional)',
-    param && param.env));
-  grid.appendChild(makeField('param-default', 'default (optional)',
-    param && (param.default == null ? '' : param.default)));
-  grid.appendChild(makeField('param-options',
-    'enum options, comma-separated',
-    param && param.options ? param.options.join(', ') : ''));
-
-  li.appendChild(grid);
+  const p = param || {};
+  const li = editorItem('job-param-row', []);
+  const name = textInput('param-name', 'snake_case', p.name);
+  li.firstChild.append(
+    fieldRow('Name', name, removeButton(rmBtn, 'Remove parameter', li)),
+    fieldRow('Kind', kindSel),
+    fieldRow('Flag', textInput('param-flag', '--flag (optional)', p.flag)),
+    fieldRow('Env var', textInput('param-env', 'ENV_VAR (optional)', p.env)),
+    fieldRow('Default', textInput('param-default', 'optional', p.default)),
+    fieldRow('Options', textInput('param-options', 'enum, comma-separated',
+      p.options ? p.options.join(', ') : '')),
+  );
   return li;
 }
 
@@ -198,40 +210,14 @@ function readParamsEditor() {
 // ------------------------------------------------------ webhook editor
 
 function renderMappingRow(name, path) {
-  const li = document.createElement('li');
-  li.className = 'job-param-row';
-  li.dataset.role = 'job-webhook-mapping-row';
-
-  const head = document.createElement('div');
-  head.className = 'job-param-row-head';
-
-  const nameInput = document.createElement('input');
-  nameInput.type = 'text';
-  nameInput.className = 'input-native';
-  nameInput.placeholder = 'param name';
-  nameInput.dataset.role = 'mapping-name';
-  nameInput.value = name || '';
-  head.appendChild(nameInput);
-
-  const pathInput = document.createElement('input');
-  pathInput.type = 'text';
-  pathInput.className = 'input-native';
-  pathInput.placeholder = '$.repository.full_name';
-  pathInput.dataset.role = 'mapping-path';
-  pathInput.value = path || '';
-  head.appendChild(pathInput);
-
+  const li = editorItem('job-webhook-mapping-row', []);
   const rmBtn = document.createElement('button');
   rmBtn.dataset.track = 'job-edit.mapping-remove';
-  rmBtn.type = 'button';
-  rmBtn.className = 'icon-button danger';
-  rmBtn.innerHTML = icon('x');
-  rmBtn.title = 'Remove mapping';
-  rmBtn.setAttribute('aria-label', 'Remove mapping');
-  rmBtn.addEventListener('click', function () { li.remove(); });
-  head.appendChild(rmBtn);
-
-  li.appendChild(head);
+  li.firstChild.append(
+    fieldRow('Parameter', textInput('mapping-name', 'param name', name),
+      removeButton(rmBtn, 'Remove mapping', li)),
+    fieldRow('Path', textInput('mapping-path', '$.repository.full_name', path)),
+  );
   return li;
 }
 
@@ -312,6 +298,7 @@ export function openRunDialog(job, prefill, staleKeys) {
 
   const host = els.jobRunDialogFields;
   host.innerHTML = '';
+  host.hidden = !(job.params || []).length;
   (job.params || []).forEach(function (p) {
     host.appendChild(renderRunDialogField(p, prefill));
   });
@@ -321,19 +308,12 @@ export function openRunDialog(job, prefill, staleKeys) {
 }
 
 function renderRunDialogField(param, prefill) {
-  const label = document.createElement('label');
-  label.className = 'row';
-
-  const span = document.createElement('span');
   let title = param.name;
   if (param.flag) title += ' (' + param.flag + ')';
   else if (param.env) title += ' ($' + param.env + ')';
   if (param.required && (param.default === undefined || param.default === null)) {
     title += ' *';
   }
-  span.textContent = title;
-  label.appendChild(span);
-
   const initial = (prefill && Object.prototype.hasOwnProperty.call(prefill, param.name))
     ? prefill[param.name]
     : (param.default !== undefined && param.default !== null ? param.default : null);
@@ -342,7 +322,6 @@ function renderRunDialogField(param, prefill) {
   if (param.kind === 'enum') {
     input = document.createElement('select');
     input.dataset.track = 'job-run.param-select';
-    input.className = 'select-native';
     (param.options || []).forEach(function (opt) {
       const o = document.createElement('option');
       o.value = opt;
@@ -357,17 +336,15 @@ function renderRunDialogField(param, prefill) {
     });
   } else {
     input = document.createElement('input');
-    input.type = param.kind === 'date' ? 'date'
-      : param.kind === 'int' ? 'number'
-      : 'text';
-    input.className = 'input-native';
+    input.type = param.kind === 'date' ? 'date' : 'text';
+    input.className = 'row-control-input';
+    if (param.kind === 'int') input.inputMode = 'numeric';
     if (initial != null) input.value = String(initial);
     if (param.required) input.required = true;
   }
   input.dataset.paramName = param.name;
   input.dataset.paramKind = param.kind;
-  label.appendChild(input);
-  return label;
+  return fieldRow(title, input);
 }
 
 function readRunDialogValues() {
@@ -457,19 +434,19 @@ export function openJobDialog(job) {
     els.jobHttpMethodInput.value = kindConfig.method || 'GET';
   }
   if (els.jobHttpExpectStatusInput) {
-    els.jobHttpExpectStatusInput.value = kindConfig.expect_status || '';
+    showNumberRow(els.jobHttpExpectStatusInput, kindConfig.expect_status || '');
   }
   if (els.jobHttpTimeoutInput) {
-    els.jobHttpTimeoutInput.value = kindConfig.timeout || '';
+    showNumberRow(els.jobHttpTimeoutInput, kindConfig.timeout || '');
   }
   syncKindFields();
 
   const sched = (job && job.schedule) || { type: 'none' };
   els.jobScheduleType.value = sched.type || 'none';
   if (sched.type === 'minutes' || sched.type === 'hourly') {
-    els.jobScheduleEvery.value = sched.every || 1;
+    showNumberRow(els.jobScheduleEvery, sched.every || 1);
   } else {
-    els.jobScheduleEvery.value = 1;
+    showNumberRow(els.jobScheduleEvery, 1);
   }
   if (sched.type === 'daily' || sched.type === 'weekly' || sched.type === 'monthly') {
     els.jobScheduleAt.value = typeof sched.at === 'string' ? sched.at : '';
@@ -490,7 +467,7 @@ export function openJobDialog(job) {
 
   if (els.jobCooldownInput) {
     const cd = job && Number.isFinite(job.cooldown_seconds) ? job.cooldown_seconds : 0;
-    els.jobCooldownInput.value = cd > 0 ? String(cd) : '';
+    showNumberRow(els.jobCooldownInput, cd > 0 ? cd : '');
   }
   if (els.jobMutexGroupInput) {
     els.jobMutexGroupInput.value = (job && job.mutex_group) || '';
@@ -558,8 +535,8 @@ function buildSchedule() {
   const t = els.jobScheduleType.value;
   if (t === 'none') return { type: 'none' };
   if (t === 'minutes' || t === 'hourly') {
-    const every = parseInt(els.jobScheduleEvery.value, 10);
-    if (!Number.isFinite(every) || every <= 0) throw new Error('Every must be > 0');
+    const every = readNumberRow(els.jobScheduleEvery);
+    if (every === undefined) throw new Error('Every must be > 0');
     return { type: t, every: every };
   }
   if (t === 'daily') {
@@ -649,14 +626,14 @@ function buildKindFields() {
     if (method && method !== 'GET') kindConfig.method = method;
     const statusRaw = els.jobHttpExpectStatusInput ? els.jobHttpExpectStatusInput.value.trim() : '';
     if (statusRaw) {
-      const status = parseInt(statusRaw, 10);
-      if (!Number.isFinite(status)) throw new Error('Expected status must be a number');
+      const status = readNumberRow(els.jobHttpExpectStatusInput);
+      if (status === undefined) throw new Error('Expected status must be a number from 100 to 599');
       kindConfig.expect_status = status;
     }
     const timeoutRaw = els.jobHttpTimeoutInput ? els.jobHttpTimeoutInput.value.trim() : '';
     if (timeoutRaw) {
-      const timeout = parseFloat(timeoutRaw);
-      if (!Number.isFinite(timeout)) throw new Error('Timeout must be a number');
+      const timeout = readNumberRow(els.jobHttpTimeoutInput);
+      if (timeout === undefined) throw new Error('Timeout must be a number from 1 to 120');
       kindConfig.timeout = timeout;
     }
     return { kind: kind, script_path: '', kind_config: kindConfig };
@@ -686,10 +663,8 @@ function buildJobPayload() {
   // cap (>86400) we let the server reject so the limit lives in one place.
   const cdRaw = els.jobCooldownInput ? els.jobCooldownInput.value.trim() : '';
   if (cdRaw) {
-    const cd = parseInt(cdRaw, 10);
-    if (!Number.isFinite(cd) || cd < 0) {
-      throw new Error('Cooldown must be a non-negative integer');
-    }
+    const cd = readNumberRow(els.jobCooldownInput);
+    if (cd === undefined) throw new Error('Cooldown must be a whole number from 0 to 86400');
     if (cd > 0) payload.cooldown_seconds = cd;
     else if (dialogTargetId) payload.cooldown_seconds = null;  // clear on edit
   } else if (dialogTargetId) {
@@ -781,6 +756,7 @@ async function saveJobAnyway() {
 // -------------------------------------------------------------- wiring
 
 export function wireJobDialogs() {
+  bindNumberRow(els.jobScheduleEvery, function () {});
   if (els.jobsAddBtn) {
     els.jobsAddBtn.addEventListener('click', function () { openJobDialog(null); });
   }

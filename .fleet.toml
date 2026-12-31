@@ -1487,6 +1487,14 @@ detail = "editor-modal(s) with no max-height + internal scroll — a tall form j
 reason = "#screenView is the full-viewport Screen viewer (inset 0, 100dvh), not an editor modal: its one field is the hidden key-capture input, so no conditional rows can make it jump"
 record = "https://github.com/ferraroroberto/app-launcher/issues/1634"
 
+# The vendored settings-group and row-control redefine --muted on a filled row in dark only;
+# the lint reads that row-scoped value as the theme token.
+[[design.accepted]]
+check  = "token-values"
+detail = "1 design token(s) off the spec (design.md Colors): --muted (dark) is var(--row-muted-hover), colors.fg-muted is #7d8590"
+reason = "row-scoped override in the vendored settings-group, not the theme token"
+record = "https://github.com/ferraroroberto/project-scaffolding/issues/1540"
+
 # design-lint contract finding (/design-sync, #2349) examined and accepted: the Inspiration
 # sheet is a Settings sub-sheet whose header already carries the back chevron and the
 # square x close; its three Cancel buttons belong to the inline add-source forms in the body.
@@ -1992,7 +2000,7 @@ baseline = ".ratchets/start-here.json"
 
 [design_lint_ratchet]
 enabled = true
-switch_on = ["palette-role", "shadow-layer", "decorative-gradient", "tint-mix", "radius-role", "accent-stripe", "padded-counter", "overline-caps", "js-color-literal"]
+switch_on = ["palette-role", "shadow-layer", "decorative-gradient", "tint-mix", "radius-role", "accent-stripe", "padded-counter", "overline-caps", "js-color-literal", "row-box"]
 
 # ---------------------------------------------------------------------------
 # [listing_shuffle] -- tests/listing_shuffle/_listing_shuffle.py, registered by
