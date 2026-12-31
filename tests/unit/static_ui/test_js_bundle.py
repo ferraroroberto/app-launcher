@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import threading
 from pathlib import Path
 
@@ -17,6 +18,7 @@ from src.static_bundles.js_bundle import (
     build_js_bundle,
     bundle_key,
     link_js_bundle,
+    read_previous_js_bundle,
 )
 from src.static_versioning import compute_asset_hashes, fleet_hash_of
 
@@ -107,7 +109,41 @@ def test_a_restart_on_the_same_sources_reads_the_cache(tmp_path: Path) -> None:
     assert len(calls) == 1
     build_js_bundle(static, cache, "feedf00d", run=_fake_esbuild(calls))
     assert len(calls) == 2
-    assert sorted(p.name for p in cache.iterdir()) == [bundle_key("feedf00d")]
+
+
+def test_the_sweep_keeps_exactly_the_current_and_the_previous_build(tmp_path: Path) -> None:
+    static, cache = _tree(tmp_path), tmp_path / "cache"
+
+    def build(fleet: str, at: int) -> None:
+        build_js_bundle(static, cache, fleet, run=_fake_esbuild([]))
+        # Explicit times: builds this close together can share a clock tick.
+        os.utime(cache / bundle_key(fleet) / ".complete", (at, at))
+
+    def kept() -> set:
+        return {p.name for p in cache.iterdir()}
+
+    build("aaaaaaaa", 1000)
+    build("bbbbbbbb", 2000)
+    assert kept() == {bundle_key("aaaaaaaa"), bundle_key("bbbbbbbb")}
+    # Going back to a kept build makes it the newest, so the other one is "previous".
+    build("aaaaaaaa", 3000)
+    other = cache / f"{bundle_key('dddddddd')}.tmp-1-x"
+    other.mkdir()
+    build("cccccccc", 4000)
+    assert kept() == {bundle_key("aaaaaaaa"), bundle_key("cccccccc"), other.name}
+
+    stamp, served = read_previous_js_bundle(static, cache, "cccccccc")
+    assert stamp == "aaaaaaaa"
+    # Stamped as its own build: an open page's modules stay single instances.
+    assert served["lazy-BBBB.js"][0] == b'import "./chunk-AAAA.js?v=aaaaaaaa";\n'
+
+
+def test_a_previous_build_that_does_not_name_its_hash_is_not_served(tmp_path: Path) -> None:
+    static, cache = _tree(tmp_path), tmp_path / "cache"
+    assert read_previous_js_bundle(static, cache, _FLEET) is None
+    build_js_bundle(static, cache, "feedf00d", run=_fake_esbuild([]))
+    (cache / bundle_key("feedf00d") / ".complete").write_text(bundle_key("feedf00d"), encoding="utf-8")
+    assert read_previous_js_bundle(static, cache, _FLEET) is None
 
 
 def test_a_failed_build_leaves_no_cache_behind(tmp_path: Path) -> None:
@@ -140,6 +176,7 @@ def test_the_pinned_esbuild_bundles_a_lazy_view_as_its_own_chunk(tmp_path: Path)
 
 def _start(monkeypatch: pytest.MonkeyPatch, build) -> tuple:
     monkeypatch.setattr(server_mod, "build_js_bundle", build)
+    monkeypatch.setattr(server_mod, "read_previous_js_bundle", lambda *args: None)
     app = FastAPI()
     app.state.asset_fleet_hash = _FLEET
     hashes = {"main.js": _FLEET}
@@ -159,6 +196,17 @@ def test_the_server_serves_the_bundle_and_404s_the_rest(monkeypatch: pytest.Monk
     assert resp.headers["content-type"].startswith("text/javascript")
     assert "immutable" in resp.headers["cache-control"]
     assert client.get(f"/static/{js_bundle.BUNDLE_DIR}/nope.js").status_code == 404
+
+
+def test_the_server_serves_the_previous_build_under_its_own_stamp(monkeypatch: pytest.MonkeyPatch) -> None:
+    app, _, thread = _start(monkeypatch, lambda *args: {"main.js": (b"new", "text/javascript")})
+    thread.join(timeout=10)
+    app.state.js_bundle_previous = ("feedf00d", {"old-CCCC.js": (b"old", "text/javascript")})
+    client = TestClient(app)
+    base = f"/static/{js_bundle.BUNDLE_DIR}"
+    assert client.get(f"{base}/old-CCCC.js?v=feedf00d").content == b"old"
+    assert client.get(f"{base}/main.js?v={_FLEET}").content == b"new"
+    assert client.get(f"{base}/old-CCCC.js?v=deadbeef").status_code == 404
 
 
 def test_a_failed_build_falls_back_to_the_separate_modules(monkeypatch: pytest.MonkeyPatch) -> None:

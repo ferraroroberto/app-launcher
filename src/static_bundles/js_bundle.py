@@ -11,7 +11,9 @@ own chunks. Contributors run no build step: the server builds, as it does
 
 The source files stay the source of truth. A build is cached on disk under
 its key (the fleet hash, so any module edit rebuilds) and a restart with no
-asset change reads the cache. When Node or esbuild is unavailable the build
+asset change reads the cache. The build before it is kept and stays
+servable, because a page opened on it still lazy-imports its chunks by their
+old names until it reloads. When Node or esbuild is unavailable the build
 returns ``None`` and the page loads the separate modules, so a failed build
 costs speed, not function.
 
@@ -112,10 +114,27 @@ def _is_complete(folder: Path) -> bool:
     return (folder / _COMPLETE_MARKER).is_file() and (folder / ENTRY).is_file()
 
 
-def _build_into_cache(static_dir: Path, cache_root: Path, key: str, run: Runner) -> Path:
-    """The cache folder holding the build for ``key``, building it first when absent or damaged."""
+def _mark_complete(folder: Path, fleet_hash: str) -> None:
+    """Write the marker. It names the stamp a later build serves this one under,
+    and its mtime says when this build was last the current one."""
+    runtime_files.save_text(folder / _COMPLETE_MARKER, fleet_hash)
+
+
+def _previous_build(cache_root: Path, key: str) -> Optional[Path]:
+    """The complete build other than ``key`` that was current most recently."""
+    if not cache_root.is_dir():
+        return None
+    others = [p for p in cache_root.iterdir()
+              if p.name != key and ".tmp-" not in p.name and _is_complete(p)]
+    return max(others, key=lambda p: (p / _COMPLETE_MARKER).stat().st_mtime_ns, default=None)
+
+
+def _build_into_cache(static_dir: Path, cache_root: Path, fleet_hash: str, run: Runner) -> Path:
+    """The cache folder holding this source state's build, building it first when absent or damaged."""
+    key = bundle_key(fleet_hash)
     dest = cache_root / key
     if _is_complete(dest):
+        _mark_complete(dest, fleet_hash)
         return dest
     runtime_files.make_dirs(cache_root)
     # Unique per build, so builds in other processes never share or remove it;
@@ -126,7 +145,7 @@ def _build_into_cache(static_dir: Path, cache_root: Path, key: str, run: Runner)
         run(static_dir, tmp)
         if not (tmp / ENTRY).is_file():
             raise BundleError(f"esbuild wrote no {ENTRY}")
-        runtime_files.save_text(tmp / _COMPLETE_MARKER, key)
+        _mark_complete(tmp, fleet_hash)
         if not _is_complete(dest):
             _remove_tree(dest)
             try:
@@ -137,8 +156,12 @@ def _build_into_cache(static_dir: Path, cache_root: Path, key: str, run: Runner)
                     raise
     finally:
         _remove_tree(tmp)
+    keep = {key}
+    previous = _previous_build(cache_root, key)
+    if previous is not None:
+        keep.add(previous.name)
     for stale in cache_root.iterdir():
-        if stale.name != key and ".tmp-" not in stale.name:
+        if stale.name not in keep and ".tmp-" not in stale.name:
             _remove_tree(stale)
     return dest
 
@@ -175,12 +198,33 @@ def build_js_bundle(static_dir: Path, cache_root: Path, fleet_hash: str,
     if not fleet_hash or not (static_dir / ENTRY).is_file():
         return None
     with _BUILD_LOCK:
-        served = _read_bundle(static_dir, _build_into_cache(static_dir, cache_root, bundle_key(fleet_hash), run),
-                              fleet_hash)
+        served = _read_bundle(static_dir, _build_into_cache(static_dir, cache_root, fleet_hash, run), fleet_hash)
     if ENTRY not in served:
         # Linked anyway, every page would load a 404 and run no script.
         raise BundleError(f"the bundle has no {ENTRY}")
     return served
+
+
+def read_previous_js_bundle(static_dir: Path, cache_root: Path,
+                            fleet_hash: str) -> Optional[Tuple[str, Dict[str, Tuple[bytes, str]]]]:
+    """``(its fleet hash, its files)`` for the build before ``fleet_hash``'s, or ``None``.
+
+    Stamped with its own hash, so a chunk an open page loads resolves its
+    imports to the modules that page already holds. ``None`` too for a folder
+    whose marker does not name the hash it was built from.
+    """
+    with _BUILD_LOCK:
+        try:
+            folder = _previous_build(cache_root, bundle_key(fleet_hash))
+            if folder is None:
+                return None
+            stamp = (folder / _COMPLETE_MARKER).read_text(encoding="utf-8").strip()
+            if bundle_key(stamp) != folder.name:
+                return None
+            return stamp, _read_bundle(static_dir, folder, stamp)
+        except (OSError, ValueError) as exc:
+            _log.warning("⚠️ could not read the previous ES-module bundle; an open page must reload: %s", exc)
+            return None
 
 
 def _read_bundle(static_dir: Path, out_dir: Path, fleet_hash: str) -> Dict[str, Tuple[bytes, str]]:

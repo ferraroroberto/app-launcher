@@ -25,6 +25,7 @@ import { patchConfig } from '../settings/claude-options.js';
 import { fetchApps, launchApp, renderApps } from './apps.js';
 import { openSettingsAt } from '../tabs.js';
 import { canPull, fetchAll, pullProject, syncAll, wireGitSync } from './git-sync.js';
+import { offerReload } from '../shell/stale-chunk.js';
 
 // ------------------------------------------- Coding row button visibility
 // The row strip grew to one button per registered agent plus GitHub plus the
@@ -603,6 +604,7 @@ function wirePackagesCard() {
   if (!card) return;
   card.addEventListener('toggle', function () {
     import('./package-sync.js')
+      .catch(offerReload)
       .then(function (m) { m.wirePackageSync(card); })
       .catch(function (exc) { apiFailToast('Could not load Packages', exc); });
   }, { once: true });
