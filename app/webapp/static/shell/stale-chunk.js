@@ -20,11 +20,10 @@ async function serverMovedOn() {
   }
 }
 
-function button(className, track, html, onClick) {
+function button(className, html, onClick) {
   const el = document.createElement('button');
   el.type = 'button';
   el.className = className;
-  el.dataset.track = track;
   el.innerHTML = html;
   el.addEventListener('click', onClick);
   return el;
@@ -45,13 +44,12 @@ function showPrompt() {
   const text = document.createElement('span');
   text.className = 'build-prompt-text';
   text.textContent = 'New version available';
-  const close = button('icon-button build-prompt-dismiss', 'build.dismiss', icon('x'), function () { root.hidden = true; });
+  const reload = button('button-primary build-prompt-reload', 'Reload', function () { location.reload(); });
+  reload.dataset.track = 'build.reload';
+  const close = button('icon-button build-prompt-dismiss', icon('x'), function () { root.hidden = true; });
+  close.dataset.track = 'build.dismiss';
   close.setAttribute('aria-label', 'Dismiss');
-  root.append(
-    text,
-    button('button-primary build-prompt-reload', 'build.reload', 'Reload', function () { location.reload(); }),
-    close,
-  );
+  root.append(text, reload, close);
   document.body.appendChild(root);
 }
 
