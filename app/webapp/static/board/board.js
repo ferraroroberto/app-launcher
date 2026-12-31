@@ -197,6 +197,25 @@ function sessionChips(card, parts, chief, agentId, agentLabel) {
   return chips;
 }
 
+// "repo · status" as two boxes, so on a meta too short for both the status
+// word moves to the next line whole and the repo name alone is ever cut. The
+// text reads the same; the stylesheet hangs the separator outside its line.
+function splitRepoStatus(meta, repo, status) {
+  const name = document.createElement('span');
+  name.className = 'board-meta-repo';
+  name.textContent = repo;
+  name.title = repo;
+  const sep = document.createElement('span');
+  sep.className = 'board-meta-sep';
+  sep.textContent = ' · ';
+  const word = document.createElement('span');
+  word.className = 'board-meta-status';
+  word.append(sep, status);
+  const text = meta.querySelector('.action-row-meta-text');
+  text.classList.add('board-meta-split');
+  text.replaceChildren(name, word);
+}
+
 // `openItem` is the open drawer's current <li> when renderBoard() can keep it
 // the card's fresh header is swapped into it instead of a new drawer.
 function renderSessionCard(card, openItem) {
@@ -247,6 +266,7 @@ function renderSessionCard(card, openItem) {
   row.main.classList.add('board-card', 'board-card-session');
   row.title.classList.add('board-card-title');
   if (row.meta) row.meta.classList.add('board-card-meta');
+  if (row.meta && card.project && parts.status) splitRepoStatus(row.meta, card.project, parts.status);
   const said = appendSummary(row.title.parentNode, card, chief);
   const named = row.main.getAttribute('aria-label');
   if (said.length && named) row.main.setAttribute('aria-label', [named].concat(said).join(', '));
