@@ -20,15 +20,6 @@ async function serverMovedOn() {
   }
 }
 
-function button(className, html, onClick) {
-  const el = document.createElement('button');
-  el.type = 'button';
-  el.className = className;
-  el.innerHTML = html;
-  el.addEventListener('click', onClick);
-  return el;
-}
-
 function showPrompt() {
   const shown = document.getElementById('buildPrompt');
   if (shown) {
@@ -41,15 +32,13 @@ function showPrompt() {
   root.className = 'toast build-prompt from-chunk';
   root.dataset.surface = 'app.update-banner';
   root.setAttribute('role', 'status');
-  const text = document.createElement('span');
-  text.className = 'build-prompt-text';
-  text.textContent = 'New version available';
-  const reload = button('button-primary build-prompt-reload', 'Reload', function () { location.reload(); });
-  reload.dataset.track = 'build.reload';
-  const close = button('icon-button build-prompt-dismiss', icon('x'), function () { root.hidden = true; });
-  close.dataset.track = 'build.dismiss';
-  close.setAttribute('aria-label', 'Dismiss');
-  root.append(text, reload, close);
+  root.innerHTML =
+    '<span class="build-prompt-text">New version available</span>' +
+    '<button data-track="build.reload" type="button" class="button-primary build-prompt-reload">Reload</button>' +
+    '<button data-track="build.dismiss" type="button" class="icon-button build-prompt-dismiss" aria-label="Dismiss">' +
+    icon('x') + '</button>';
+  root.querySelector('.build-prompt-reload').addEventListener('click', function () { location.reload(); });
+  root.querySelector('.build-prompt-dismiss').addEventListener('click', function () { root.hidden = true; });
   document.body.appendChild(root);
 }
 
