@@ -114,7 +114,7 @@ def cloudflared_tail(tunnel: Tunnel) -> Dict[str, Any]:
             continue
         except OSError as exc:
             logger.warning(f"⚠️ cloudflared log for {tunnel.id} unreadable: {exc}")
-            return {"found": False, "lines": [], "error": str(exc)}
+            return {"found": False, "lines": [], "error": "the log could not be read"}
         lines = text.splitlines()
         if size > TAIL_BYTES and lines:
             lines = lines[1:]  # the first line was cut mid-way by the seek

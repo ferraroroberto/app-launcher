@@ -241,6 +241,7 @@ def probe(
     except outbox.OutboxRefusal as exc:
         if exc.reason == "not_a_file":
             return _probe_folder(text, project_dir, roots)
+        # security-exempt: the refusal's own authored sentence, never another exception's text
         return {"ok": False, "reason": exc.reason, "message": exc.message}
     return {"ok": True, "path": str(resolved), "name": resolved.name, "kind": kind, "size": size}
 
@@ -249,6 +250,7 @@ def _probe_folder(path: str, project_dir: Optional[str], roots: List[Path]) -> D
     try:
         folder = locate_folder(path, project_dir, roots)
     except outbox.OutboxRefusal as exc:
+        # security-exempt: the refusal's own authored sentence, never another exception's text
         return {"ok": False, "reason": exc.reason, "message": exc.message}
     return {"ok": True, "path": str(folder), "name": folder.name or str(folder), "kind": "folder", "size": 0}
 

@@ -95,6 +95,7 @@ def _apply(cfg: WebappConfig, ans: Dict[str, Any]) -> Dict[str, Any]:
         owner_checks.answer(cfg.fleet_config_dir, ans, comment=comment)
     except (owner_checks.OwnerCheckError, github_client.GhError, OSError) as exc:
         logger.warning("⚠️ owner check %s: %s not applied: %s", ans["ref"], ans["answer"], exc)
+        # security-exempt: only the signed-in owner sees why their own answer did not save, and needs it to retry
         return {"ref": ans["ref"], "answer": ans["answer"], "ok": False, "error": str(exc)}
     return {"ref": ans["ref"], "answer": ans["answer"], "ok": True}
 
