@@ -129,6 +129,7 @@ def _console_writer_loop(console: Any, chunks: Any) -> None:
     spins a core and holds the stream lock the interpreter needs to exit.
     A chunk boundary can fall anywhere, so the tail is carried to the next.
     """
+    # probe-fake-exempt: console output only; the process-tree sampler is untouched
     decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     broken = False
     while True:
