@@ -43,9 +43,9 @@ class TestRunSchtasksContract:
         def _spy(argv, **kwargs):
             seen.update(kwargs)
             seen["argv"] = argv
-            return SimpleNamespace(returncode=0, stdout="", stderr="")
+            return SimpleNamespace(returncode=0, communicate=lambda timeout: ("", ""))
 
-        monkeypatch.setattr(jobs_schtasks.subprocess, "run", _spy)
+        monkeypatch.setattr(jobs_schtasks, "_popen", _spy)
         jobs_schtasks._run_schtasks(["schtasks", "/Query"])
 
         assert seen["encoding"] == jobs_schtasks.SCHTASKS_ENCODING == "oem"
@@ -129,18 +129,39 @@ def _repo_root():
 
 
 class TestRunSchtasksTimeout:
-    def test_hung_schtasks_returns_its_own_failed_result(self, monkeypatch, caplog):
-        seen = {}
+    @pytest.mark.parametrize("pipe_stays_open", [False, True])
+    def test_hung_schtasks_returns_its_own_failed_result(
+        self, monkeypatch, caplog, pipe_stays_open
+    ):
+        """Every wait is bounded, the one after the kill included."""
+        waits, killed = [], []
 
-        def _hang(argv, **kwargs):
-            seen.update(kwargs)
-            raise subprocess.TimeoutExpired(argv, kwargs["timeout"])
+        def _communicate(input=None, timeout=None):
+            assert timeout is not None, "an unbounded wait can hold the thread forever"
+            waits.append(timeout)
+            if not killed or pipe_stays_open:
+                raise subprocess.TimeoutExpired("schtasks", timeout)
+            return "", ""
 
-        monkeypatch.setattr(jobs_schtasks.subprocess, "run", _hang)
+        class _Child:
+            pid = 1
+            communicate = staticmethod(_communicate)
+
+            def __init__(self, argv, **_kwargs): ...
+            def __enter__(self): return self
+            def __exit__(self, *_exc): return False
+            def kill(self): killed.append(True)
+
+        # Both names, so a call that goes through `subprocess.run` is judged too.
+        monkeypatch.setattr(jobs_schtasks.subprocess, "Popen", _Child)
+        monkeypatch.setattr(jobs_schtasks, "_popen", _Child)
         with caplog.at_level(logging.WARNING):
             proc = jobs_schtasks._run_schtasks(["schtasks", "/Query"])
 
-        assert seen["timeout"] == jobs_schtasks.SCHTASKS_TIMEOUT_S
+        assert killed
+        assert waits == [
+            jobs_schtasks.SCHTASKS_TIMEOUT_S, jobs_schtasks.SCHTASKS_REAP_WAIT_S
+        ]
         assert proc.returncode == jobs_schtasks.SCHTASKS_TIMEOUT_RC
         assert "timed out" in proc.stderr
         assert any("timed out" in r.getMessage() for r in caplog.records)
