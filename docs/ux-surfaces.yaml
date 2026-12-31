@@ -1909,6 +1909,7 @@ surfaces:
     holds:
       - the live sessions that are working or about to be, including the chief, as session rows, counted in the card's summary
       - on every session row, a chip naming its agent and model, accented while the lane runs on Neon
+      - a session row too narrow for its repo and status moves the status word to the next line whole, and cuts only a repo name longer than a line
       - on a Claude session's row, its issue ahead of its name when it works one, its state as a chip, one line on what it is doing (Doing) or why it stopped (Stopped), and an open button for its PR when it opened one
     does:
       - tap a row opens its drawer

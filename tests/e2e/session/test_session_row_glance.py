@@ -146,6 +146,63 @@ def _assert_two_line_row(geom: dict, what: str, avatar: int) -> None:
         assert c["inside"] and c["whole"], f"{what}: chip {c['text']!r} is cut"
 
 
+# Whether the status words are drawn whole: on one line, with no box above them
+# clipping. Overflow is read from scroll widths because WebKit reports the rects
+# of ellipsized text already cut to the box.
+_STATUS_WORDS = """el => {
+  if (!el.isConnected) return null;
+  const meta = el.querySelector('.board-card-meta');
+  if (!meta || !meta.clientWidth) return null;
+  const walk = document.createTreeWalker(meta, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walk.nextNode()) && !node.data.includes('waiting on task'));
+  if (!node) return null;
+  const range = document.createRange();
+  const at = node.data.indexOf('waiting on task');
+  range.setStart(node, at);
+  range.setEnd(node, at + 'waiting on task'.length);
+  let whole = range.getClientRects().length === 1;
+  for (let box = node.parentElement; box !== meta.parentElement; box = box.parentElement) {
+    const style = getComputedStyle(box);
+    if (style.display === 'contents' || style.overflowX === 'visible') continue;
+    whole = whole && box.scrollWidth <= box.clientWidth;
+  }
+  const lines = meta.getBoundingClientRect().height
+    / parseFloat(getComputedStyle(meta).lineHeight);
+  return {whole, lines: Math.round(lines)};
+}"""
+
+
+def _assert_status_word_whole_beside_a_long_repo_name(
+    authed_page: Page, base_url: str
+) -> None:
+    """At 390px a long repo name never cuts the Board row's status word."""
+    authed_page.set_viewport_size({"width": 390, "height": 844})
+    repos = {
+        "b-short": "demo",
+        # Fits a line alone, not beside the status words.
+        "b-long": "a-rather-long-sample-repository-name",
+        # Longer than a line: the name is what gets cut.
+        "b-over": "a-rather-long-sample-repository-name-that-outruns-a-phone-line",
+    }
+    board = {**_BOARD, "columns": {**_BOARD["columns"], "your_turn": [], "claude_turn": [
+        _card(sid, "waiting-on-task", project=repo, model="Sonnet")
+        for sid, repo in repos.items()
+    ]}}
+    authed_page.route(re.compile(r".*/api/board(\?.*)?$"), lambda route: route.fulfill(
+        status=200, content_type="application/json", body=_json.dumps(board)))
+    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    authed_page.locator("#tabBoard").click()
+
+    for sid, repo in repos.items():
+        row = authed_page.locator(f'#boardColumns li.board-item[data-session-id="{sid}"]')
+        expect(row.locator(".board-card-meta .action-row-meta-text")).to_have_text(
+            f"{repo} · waiting on task")
+        got = stable_eval(row, _STATUS_WORDS)
+        assert got["whole"] is True, (sid, got)
+        assert got["lines"] == (1 if sid == "b-short" else 2), (sid, got)
+
+
 @pytest.mark.iphone
 def test_code_rows_and_board_cards_share_the_session_row(
     authed_page: Page, base_url: str
@@ -214,6 +271,7 @@ def test_code_rows_and_board_cards_share_the_session_row(
     authed_page.locator("#tabClaude").click()
     _check_marks_swipes_and_hover(authed_page, base_url)
     _check_cpu_ring(authed_page, base_url)
+    _assert_status_word_whole_beside_a_long_repo_name(authed_page, base_url)
 
 
 # Each row's status, and the mark it must draw (None: no mark).

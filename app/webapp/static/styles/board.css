@@ -563,6 +563,25 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
   margin: 0;
   text-align: center;
 }
+/* A session row's "repo · status" joins the wrapping meta as two items. */
+.board-item-session .action-row-meta-text.board-meta-split { display: contents; }
+.board-meta-repo {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-meta-status {
+  position: relative;
+  flex: none;
+  white-space: nowrap;
+}
+.board-meta-sep {
+  position: absolute;
+  right: 100%;
+  width: 12px;
+  text-align: center;
+}
 .board-card-summary,
 .board-card-needs {
   color: var(--muted);
