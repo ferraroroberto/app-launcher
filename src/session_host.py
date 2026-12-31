@@ -128,7 +128,7 @@ _PROMPT_TITLE_BUF_MAX = 400
 # launcher-supported agents without depending on agent-native OSC support.
 # Kept in-memory on the session object (like live_title/prompt_title) rather
 # than persisted: it dies with the session, so it needs no cleanup/pruning.
-_MANUAL_TITLE_MAX_CHARS = 60
+_MANUAL_TITLE_MAX_CHARS = 500
 
 # Beat between the three keystrokes STOP_QUIT types. The quit
 # command is ESC, then "/quit", then the submitting CR — three separate
@@ -965,7 +965,10 @@ class SessionManager:
         session = self.get(session_id)
         if session is None:
             return None
-        session.manual_title = title.strip()[:_MANUAL_TITLE_MAX_CHARS]
+        name = title.strip()
+        if len(name) > _MANUAL_TITLE_MAX_CHARS:
+            name = name[:_MANUAL_TITLE_MAX_CHARS - 1].rstrip() + "…"
+        session.manual_title = name
         return session
 
     def reap_dead(self) -> List[Any]:

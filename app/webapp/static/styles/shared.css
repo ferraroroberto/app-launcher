@@ -576,3 +576,22 @@ textarea.input-native { height: auto; }
 .build-prompt.from-chunk ~ .build-prompt {
   display: none;
 }
+
+/* The whole of a shortened name, on hover (widgets/name-reveal.js). */
+.name-popover {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  box-sizing: border-box;
+  max-width: min(420px, calc(100vw - 12px));
+  padding: 8px 12px;
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow);
+  font-size: var(--font-label);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}

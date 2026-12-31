@@ -12,6 +12,11 @@ view is full-bleed. On a desktop-width window the view either docks beside the
 list or covers a page with the tab bar above it; there the glyph box and the
 type match, and position is not comparable. Hermetic: the sessions fetch is
 mocked before ``goto`` (#510).
+
+A name too long for its box ends in "…" in the Sessions list and the session
+header and can still be read whole: a mouse gets a popover on hover, a touch
+screen a toast on tap, and a tap elsewhere on the row still opens the session.
+A name that fits shows nothing extra.
 """
 from __future__ import annotations
 
@@ -58,6 +63,10 @@ _MEASURE = """el => {
           font: [cs.fontFamily, cs.fontSize, cs.fontWeight, cs.color].join('|')};
 }"""
 
+_LONG = ("demo#52 Data model: real links between companies, offers, contacts, "
+         "interviews and every follow-up that is still waiting for an answer")
+_CLIPPED = "el => el.scrollWidth > el.clientWidth && getComputedStyle(el).textOverflow === 'ellipsis'"
+
 
 def _near(a: float, b: float, what: str, leg: str) -> None:
     assert abs(a - b) <= _TOL, f"{what}: {a} vs the Code header's {b} on {leg}"
@@ -89,6 +98,57 @@ def _check_open_session(page: Page, want: dict, sid: str, mode: str, name: str, 
     expect(page.locator("#terminalOverlay")).to_be_hidden()
 
 
+def _check_shortened_name(page: Page, base_url: str, touch: bool) -> None:
+    _mock_sessions(page, [
+        dict(_PLAIN_SESSION, session_id="s-long", manual_title=_LONG),
+        dict(_PLAIN_SESSION, session_id="s-short", manual_title="demo#1 short"),
+    ])
+    stub_session_mirror(page)
+    page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    apply_matrix_leg(page, 390 if touch else 1000, "light")
+
+    name = page.locator('#sessionsList li[data-session-id="s-long"] .name')
+    short = page.locator('#sessionsList li[data-session-id="s-short"] .name')
+    popover, toast = page.locator(".name-popover"), page.locator("#toast")
+    overlay = page.locator("#terminalOverlay")
+    expect(name).to_have_text(_LONG)
+    expect(name).to_be_visible()
+    assert stable_eval(name, _CLIPPED), "the long name must end in an ellipsis"
+    expect(page.get_by_role("button", name=f"Open {_LONG}")).to_have_count(1)
+
+    def reveal(target) -> None:
+        if touch:
+            target.tap()
+            expect(toast).to_have_text(_LONG)
+            expect(popover).to_be_hidden()
+        else:
+            target.hover()
+            expect(popover).to_be_visible()
+            expect(popover).to_have_text(_LONG)
+            page.mouse.move(0, 0)
+            expect(popover).to_be_hidden()
+
+    reveal(name)
+    expect(overlay).to_be_hidden()
+
+    if not touch:
+        short.hover()
+        expect(popover).to_be_hidden()
+    short.click()  # a name that fits is part of the row
+    expect(overlay).to_be_visible()
+    page.locator("#terminalBack").click()
+    expect(overlay).to_be_hidden()
+
+    page.locator('#sessionsList li[data-session-id="s-long"] .action-row-meta').click()
+    expect(overlay).to_be_visible()
+    header = page.locator("#terminalTitle .terminal-title-text")
+    expect(header).to_have_text(_LONG)
+    assert stable_eval(header, _CLIPPED), "the header name must end in an ellipsis"
+    if touch:
+        page.evaluate("() => { document.getElementById('toast').hidden = true; }")
+    reveal(header)
+
+
 def test_session_bar_title_lands_on_the_code_header(
     authed_page: Page, base_url: str, browser_name: str,
 ) -> None:
@@ -108,3 +168,4 @@ def test_session_bar_title_lands_on_the_code_header(
                     _check_open_session(
                         authed_page, want, sid, mode,
                         f"{width}px-{theme} {sid} {mode}", phone)
+    _check_shortened_name(authed_page, base_url, phone)
