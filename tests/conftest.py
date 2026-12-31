@@ -88,8 +88,8 @@ _live_state_guard.install()
 # to LAUNCHER_VERIFY_PROGRESS_LOG when the pre-ship gate sets it. Re-exported so
 # pytest registers the hooks from this conftest; the summary is written from
 # `pytest_sessionfinish` below.
-from tests import _progress_log  # noqa: E402
 from src.jobs.schedule import schtasks as jobs_schtasks  # noqa: E402
+from tests import _progress_log  # noqa: E402
 from tests._credential_hygiene import pytest_runtest_makereport  # noqa: E402,F401
 from tests._fixture_auth import AUTH, FIXTURE_TOKEN  # noqa: E402
 from tests._hot_poll_deadline import _no_hot_poll_deadline, real_hot_poll_deadline  # noqa: E402,F401
