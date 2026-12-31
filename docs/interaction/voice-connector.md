@@ -97,6 +97,7 @@ Every read tool is a thin wrapper over one or two launcher routes. Answers are s
 | Tool | Does |
 |---|---|
 | `send_message(session, text)` | Sends the text, under the sender tag, to a session or `chief`. Answers `delivery`: `delivered`, `queued` (the session is busy and takes it when its turn ends), `unconfirmed` or `failed`. It answers as soon as the delivery is known and never carries the session's reply: the `wait_for_reply` that follows a delivered message brings it, reading from where the session stood before the send, so a reply written between the two calls is not missed |
+| `message_chief(text)` | `send_message` with the session fixed to the chief, so a voice client finds it by name: the same gate, sender tag, verdicts and refusals. With no chief running it says why and sends nothing. The call log records it as `message_chief` |
 | `start_session(project, agent?, model?, effort?)` | Starts a coding session in a Coding project, as the Coding tab does (`POST /api/apps/{id}/launch`). A bare model is taken as the agent's (`opus` → `claude:opus`) |
 | `resume_session(project, conversation)` | Starts a Claude session on one past conversation, named by its number from `list_past_conversations` or by its title |
 | `start_chief` | Makes sure the chief runs (`POST /api/board/chief/ensure` with `resume`); a running chief is kept, never restarted |

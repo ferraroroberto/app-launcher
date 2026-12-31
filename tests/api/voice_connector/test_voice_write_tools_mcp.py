@@ -29,6 +29,7 @@ from tests.unit.voice_connector.test_app_domains import FakeApp, source
 #: One valid call per write tool; each would reach a launcher write route.
 WRITE_CALLS = {
     "send_message": {"session": "chief", "text": "report the plan"},
+    "message_chief": {"text": "report the plan"},
     "start_session": {"project": "demo"},
     "resume_session": {"project": "demo", "conversation": "1"},
     "start_chief": {},
@@ -180,6 +181,21 @@ def test_a_delivered_message_answers_at_once_and_the_next_wait_brings_the_reply(
     assert line["response"]["delivery"] == "delivered"
     reply = _result(s.call("wait_for_reply", {"session": "chief"}))
     assert reply["text"] == "The plan has two lanes." and reply["timed_out"] is False
+
+
+def test_message_chief_is_send_message_to_chief(client, key, launcher, armed_path, call_log):
+    armed.arm(armed_path)
+    s = Session(client, key)
+    _result(s.call("send_message", WRITE_CALLS["send_message"]))
+    _result(s.call("message_chief", WRITE_CALLS["message_chief"]))
+    assert len(launcher.writes) == 2 and launcher.writes[0] == launcher.writes[1]
+    line = _log_lines(call_log)[-1]
+    assert (line["tool"], line["action"], line["session"]) == ("message_chief", "message_chief", CHIEF_SID[:8])
+
+    launcher.sessions = launcher.sessions[1:]
+    refused = s.call("message_chief", WRITE_CALLS["message_chief"])
+    assert refused["isError"] is True and "chief is not running" in _text(refused)
+    assert len(launcher.writes) == 2
 
 
 def test_a_queued_message_says_queued(client, key, launcher, armed_path, call_log):
