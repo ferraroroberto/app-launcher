@@ -557,8 +557,7 @@ surfaces:
     title: Whole session name
     root: data-surface
     walk:
-      from: code.sessions
-      skip: it opens on a mouse hover over a shortened name
+      none: it opens on a mouse hover over a shortened name
     reach:
       - with a mouse, rest on a session name ending in an ellipsis, in the Sessions card or the session view's header
       - on a touch screen, tap such a name; the whole name shows as a toast instead
