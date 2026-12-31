@@ -98,8 +98,8 @@ class TestNativeSessionNameFlags:
     def test_shell_unsafe_title_skips_native_name(self):
         assert agents.native_session_name_flags_for("claude", "name & command") == ""
 
-    def test_native_name_matches_launcher_title_cap(self):
-        expected = "x" * 60
+    def test_a_long_native_name_is_shortened_with_an_ellipsis(self):
+        expected = "x" * 59 + "…"
         assert (
             agents.native_session_name_flags_for("claude", "x" * 70)
             == f'--name "{expected}"'

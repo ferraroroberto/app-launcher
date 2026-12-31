@@ -78,8 +78,17 @@ def test_rename_strips_and_caps_length():
 
     mgr.rename(session.session_id, "  " + ("x" * (_MANUAL_TITLE_MAX_CHARS + 20)) + "  ")
 
-    assert len(session.manual_title) == _MANUAL_TITLE_MAX_CHARS
-    assert session.manual_title == "x" * _MANUAL_TITLE_MAX_CHARS
+    assert session.manual_title == "x" * (_MANUAL_TITLE_MAX_CHARS - 1) + "…"
+
+
+def test_rename_keeps_a_long_lane_name_whole():
+    mgr = SessionManager()
+    session = _make_pty_session(mgr)
+    name = "demo#52 Data model: real links between companies, offers and contacts"
+
+    mgr.rename(session.session_id, name)
+
+    assert session.manual_title == name
 
 
 def test_rename_unknown_session_returns_none():

@@ -39,6 +39,7 @@ import { revealInCard } from '../widgets/dom-utils.js';
 import { CHIEF_KILL_CONFIRM, CHIEF_RESTART_CONFIRM, channelKillConfirm, channelSessionName, isChannelSession, isChiefSession } from '../shared/session-kinds.js';
 import { fmtDuration } from '../shared/format.js';
 import { projectFolder, sessionTitle } from '../shared/session-title.js';
+import { revealClippedName } from '../widgets/name-reveal.js';
 import { SubmitState, submitState } from '../chat/submit-state.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
@@ -275,6 +276,7 @@ function sessionRow(s) {
     row.li.setAttribute('aria-current', 'true');
   }
   row.title.classList.add('name');
+  revealClippedName(row.title);
   row.main.classList.add('session-open');
   row.main.dataset.track = 'sessions.open';
   row.main.dataset.kind = remote ? 'remote' : 'pty';
