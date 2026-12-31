@@ -198,6 +198,7 @@ def _assert_status_word_whole_beside_a_long_repo_name(
         row = authed_page.locator(f'#boardColumns li.board-item[data-session-id="{sid}"]')
         expect(row.locator(".board-card-meta .action-row-meta-text")).to_have_text(
             f"{repo} · waiting on task")
+        expect(row.locator(".board-meta-repo")).to_have_attribute("title", repo)
         got = stable_eval(row, _STATUS_WORDS)
         assert got["whole"] is True, (sid, got)
         assert got["lines"] == (1 if sid == "b-short" else 2), (sid, got)

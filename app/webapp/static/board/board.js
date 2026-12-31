@@ -204,6 +204,7 @@ function splitRepoStatus(meta, repo, status) {
   const name = document.createElement('span');
   name.className = 'board-meta-repo';
   name.textContent = repo;
+  name.title = repo;
   const sep = document.createElement('span');
   sep.className = 'board-meta-sep';
   sep.textContent = ' · ';
