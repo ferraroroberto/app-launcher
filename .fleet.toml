@@ -76,7 +76,7 @@ text-size = { src = "app/webapp/static/_vendored/shell/text-size", sha = "f6ffc0
 segmented = { src = "app/webapp/static/_vendored/controls/segmented", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/controls/segmented" }
 base = { src = "app/webapp/static/_vendored/shell/base", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/shell/base" }
 action-row = { src = "app/webapp/static/_vendored/controls/action-row", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/controls/action-row" }
-row-menu = { src = "app/webapp/static/_vendored/controls/row-menu", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/controls/row-menu" }
+row-menu = { src = "app/webapp/static/_vendored/controls/row-menu", sha = "1d8ac5a15009237b10eef26e5c3a3bc6e64fccd7", dest = "app/webapp/static/_vendored/controls/row-menu" }
 recorder = { src = "app/webapp/static/_vendored/controls/recorder", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/controls/recorder" }
 # Every vendored web component above is byte-identical to the scaffold and declared;
 # tests/unit/repo/test_vendored_manifest.py pins that. icons joined on 2026-10-15 (the owner's
@@ -1765,6 +1765,12 @@ path       = "app/webapp/routers/sessions/session_model_switch/__init__.py"
 function   = "_switch_codex"
 interval_s = 0.5
 why        = "bounded wait in the background task of one owner-tapped model switch for the agent to confirm the new model; ends after 10 s"
+
+[[request_budget.loops]]
+path       = "app/webapp/compact_quit.py"
+function   = "_wait_then_quit"
+interval_s = 2
+why        = "bounded wait in the background task of one owner-tapped Compact and quit for the transcript to record the compaction; it must quit while nobody watches, and ends after 10 min"
 
 [[request_budget.loops]]
 path       = "app/webapp/server.py"

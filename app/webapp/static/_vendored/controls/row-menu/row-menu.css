@@ -118,7 +118,7 @@
   .row-menu-item[aria-disabled="true"]:hover { background: transparent; }
 }
 
-/* A destructive item: last, after a divider, in the danger text colour. Never a
+/* A destructive item: in the last block, in the danger text colour. Never a
  * filled or tinted red button (the action-row contract); any confirm is the
  * caller's, in onTap. */
 .row-menu-item.row-menu-danger { color: var(--danger-text); }

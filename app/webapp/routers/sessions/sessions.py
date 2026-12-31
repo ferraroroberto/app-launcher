@@ -37,7 +37,7 @@ from starlette.websockets import WebSocketDisconnect
 from websockets.asyncio.client import connect as ws_connect
 from websockets.exceptions import InvalidHandshake
 
-from app.webapp import session_delivery
+from app.webapp import compact_quit, session_delivery
 from app.webapp.hot_poll import BuildSteps, hot_poll
 from app.webapp.route_pools import OUTBOUND, SESSION_HOST, run_on
 from app.webapp.routers._helpers import (
@@ -253,6 +253,7 @@ async def _build_sessions_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[
             sess["chief_lane"] = lane_handover.managed_state(sess, managed)
             sess["model_switch"] = switches.get(str(sess.get("session_id")))
             sess["load"] = loads.get(str(sess.get("session_id")))
+            sess["compact_quit"] = compact_quit.status(str(sess.get("session_id")))
             # A session-host that predates the composer fields sends none: that
             # is unknown, never "nothing typed".
             sess.setdefault("composer_dirty", None)
@@ -276,6 +277,14 @@ async def stop_claude_session(sid: str, request: Request) -> Dict[str, Any]:
     cfg: WebappConfig = request.app.state.webapp_config
     body = await maybe_json(request)
     mode = str(body.get("mode") or "quit")
+    try:
+        return await quit_session(cfg, sid, mode, client_ip(request))
+    except session_client.SessionHostError as exc:
+        raise HTTPException(status_code=exc.status, detail=str(exc))
+
+
+async def quit_session(cfg: WebappConfig, sid: str, mode: str, client: str) -> Dict[str, Any]:
+    """The stop path: close the mirror window, stop on the session-host, audit."""
     # Every stop now closes the window, so
     # always Win32-close the PC mirror window. close_mirror_window
     # first tries the HWND stashed at spawn time, then falls back to a fresh
@@ -299,15 +308,12 @@ async def stop_claude_session(sid: str, request: Request) -> Dict[str, Any]:
         )
     except Exception as exc:  # noqa: BLE001
         logger.warning(f"🛑 mirror window close raised for {sid[:8]}: {exc}")
-    try:
-        result = await run_on(SESSION_HOST,
-            session_client.stop, cfg.session_host_port, sid, mode
-        )
-    except session_client.SessionHostError as exc:
-        raise HTTPException(status_code=exc.status, detail=str(exc))
+    result = await run_on(SESSION_HOST,
+        session_client.stop, cfg.session_host_port, sid, mode
+    )
     await audit_off_loop(
         audit.audit_event,
-        "session_stop", session=sid, mode=mode, client=client_ip(request),
+        "session_stop", session=sid, mode=mode, client=client,
     )
     await audit_off_loop(audit.session_log, sid, "stop", mode=mode)
     return result

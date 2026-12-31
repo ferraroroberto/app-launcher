@@ -1,6 +1,6 @@
 # `row-menu` — the kebab's floating action list
 
-One anchor button per list row (the 44px kebab of an `action-row`, or any button) opens a vertical list of icon + label actions. **The list is data the app passes in** — the component hard-codes no item — so an app can let its user choose what the kebab holds. The open menu escapes every scrolling ancestor (a sideways column carousel, a card with overflow), follows the menu-button keyboard pattern, and keeps a destructive action last, after a divider, in `danger-text` (the `action-row` contract, the fleet design system). Normalized from a shipped `row-menu.js`; a second app's row redesign builds its first kebab on it (`project-scaffolding#317`).
+One anchor button per list row (the 44px kebab of an `action-row`, or any button) opens a vertical list of icon + label actions. **The list is data the app passes in** — the component hard-codes no item — so an app can let its user choose what the kebab holds. The open menu escapes every scrolling ancestor (a sideways column carousel, a card with overflow), follows the menu-button keyboard pattern, draws a divider between item groups, and keeps a destructive action last, after a divider, in `danger-text` (the `action-row` contract, the fleet design system). Normalized from a shipped `row-menu.js`; a second app's row redesign builds its first kebab on it (`project-scaffolding#317`).
 
 ## Spec scope: desktop menus and the multi-column sheet
 
@@ -68,10 +68,28 @@ function renderRows(rows) {
 | `glyph` | A sprite name from `icons/` without the `i-` prefix; no glyph, no icon. |
 | `brand` | The id of the app's own SVG `<symbol>` (a brand mark, e.g. `b-github`), drawn instead of `glyph` as `<svg class="row-menu-brand"><use href="#b-github">`, 18px, greyed while the item is disabled. The symbol is the app's to define. |
 | `danger` | Destructive: moved after a divider to the end, in `--danger-text`. Any confirm is yours, inside `onTap`. |
+| `group` | A short name. Items sharing it sit together (see [Groups](#groups)). |
 | `disabled` | Stays visible and focusable with `aria-disabled="true"`, muted, and does nothing when chosen. |
 | `hint` | The `title` shown on a disabled item, to say why. |
 | `hidden` | Left out of the menu this time (detached, so a count of the menu's buttons sees only what is offered). |
 | `dataset` | `data-*` attributes on the row, for your own hooks. |
+
+### Groups
+
+A long menu reads in blocks when its items name a `group`, with one divider between adjacent blocks:
+
+- Items keep the caller's order inside their group, and groups follow their first appearance. Items with no `group` form one group together.
+- `danger` items form the last block. A safe item naming a `danger` item's group joins that block above it, in the normal text colour (`Compact and quit` above `Stop`). Items with no `group` never join it.
+- Only the items shown on this open count: a group whose items are all `hidden` draws no divider, and a hidden `danger` item takes no group mate to the end.
+
+```js
+rowMenu.attach(row.id, kebab, [
+  { label: 'Open', group: 'view', onTap: () => open(row) },
+  { label: 'Rename', group: 'edit', onTap: () => rename(row) },
+  { label: 'Compact and quit', group: 'end', onTap: () => compactAndQuit(row) },
+  { label: 'Stop', group: 'end', danger: true, onTap: () => confirmStop(row) },
+]);
+```
 
 ### Placement
 
