@@ -455,14 +455,7 @@ def _page(
     # message, which the agent may still be appending to. No lines at all (an
     # empty file, or one holding only blanks) still needs a cursor a live
     # read can resume from, and that is the end of the file.
-    idx = _pending_from(collected, build, line_key) if collected else None
-    tail = collected[idx][0] if idx is not None else size
-    if size - tail > REQUEST_BYTE_CAP:
-        # A call further back than one live read may go: a cursor on it would
-        # make every tick reset. The page holds the pair whole, so the live
-        # read starts after the newest line, or on it while it is half written.
-        offset, raw = collected[-1]
-        tail = size if offset + len(raw.encode("utf-8")) < size else offset
+    tail = _page_tail(collected, size, build, line_key)
     # A turn keeps its offset — the copy-full-text route needs it to
     # ask for the uncapped entry; the folded kinds have no such use and stay
     # unexposed, same as before. The exception is the live tail: every
@@ -486,6 +479,20 @@ def _page(
 
 
 # --------------------------------------------------------------- live tail
+
+
+def _page_tail(lines: List[Line], size: int, build: EntryBuilder, line_key: LineKey) -> int:
+    """The cursor a page ending at ``size`` hands the live read."""
+    if not lines:
+        return size
+    tail = lines[_pending_from(lines, build, line_key)][0]
+    if size - tail <= REQUEST_BYTE_CAP:
+        return tail
+    # A call further back than one live read may go: a cursor on it would make
+    # every tick reset. The page holds the pair whole, so the live read starts
+    # after the newest line, or on it while it is half written.
+    offset, raw = lines[-1]
+    return size if offset + len(raw.encode("utf-8")) < size else offset
 
 
 def _pending_from(lines: List[Line], build: EntryBuilder, line_key: LineKey) -> int:
