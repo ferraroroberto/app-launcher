@@ -112,7 +112,8 @@ def _check_shortened_name(page: Page, base_url: str, touch: bool) -> None:
     popover, toast = page.locator(".name-popover"), page.locator("#toast")
     overlay = page.locator("#terminalOverlay")
     expect(name).to_have_text(_LONG)
-    assert name.evaluate(_CLIPPED), "the long name must end in an ellipsis"
+    expect(name).to_be_visible()
+    assert stable_eval(name, _CLIPPED), "the long name must end in an ellipsis"
     expect(page.get_by_role("button", name=f"Open {_LONG}")).to_have_count(1)
 
     def reveal(target) -> None:
@@ -142,7 +143,7 @@ def _check_shortened_name(page: Page, base_url: str, touch: bool) -> None:
     expect(overlay).to_be_visible()
     header = page.locator("#terminalTitle .terminal-title-text")
     expect(header).to_have_text(_LONG)
-    assert header.evaluate(_CLIPPED), "the header name must end in an ellipsis"
+    assert stable_eval(header, _CLIPPED), "the header name must end in an ellipsis"
     if touch:
         page.evaluate("() => { document.getElementById('toast').hidden = true; }")
     reveal(header)
