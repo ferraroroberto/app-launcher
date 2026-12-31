@@ -174,8 +174,8 @@ def main(argv: List[str]) -> None:
     import chief_managed
     import chief_plan
 
-    from chief import admission, dispatch, drain, launcher, rails
-
+    from chief import admission, dispatch, launcher, rails
+    from chief.drain import drain
 
     seen = json.load(sys.stdin)
     doc = chief_plan.load(Path(plan_file))
