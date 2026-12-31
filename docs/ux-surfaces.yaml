@@ -249,6 +249,7 @@ surfaces:
       state: update-deployed
     reach:
       - appears when the server reports a build newer than the one this page booted with
+      - appears at once when a part of the page loaded on first use fails to load from such a build
     holds:
       - the text New version available
       - a Reload button

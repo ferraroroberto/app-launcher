@@ -570,3 +570,9 @@ textarea.input-native { height: auto; }
 .action-row { position: relative; }
 .action-row > .toggle { flex: none; margin: 0 6px; }
 
+
+/* shell/stale-chunk.js raised the reload prompt first: the build watch's own
+   copy must not stack over it, nor bring back one that was dismissed. */
+.build-prompt.from-chunk ~ .build-prompt {
+  display: none;
+}

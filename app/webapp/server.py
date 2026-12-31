@@ -133,7 +133,13 @@ from src.ports import listeners as port_listeners
 from src.request_timing import RequestTimingMiddleware, default_executor
 from src.runtime_data import runtime_db_path
 from src.snapshots import read_snapshot
-from src.static_bundles.js_bundle import BUNDLE_DIR, ENTRY, BundleError, build_js_bundle
+from src.static_bundles.js_bundle import (
+    BUNDLE_DIR,
+    ENTRY,
+    BundleError,
+    build_js_bundle,
+    read_previous_js_bundle,
+)
 from src.static_versioning import (
     compute_asset_hashes,
     fleet_hash_of,
@@ -269,12 +275,13 @@ def _start_js_bundle_build(app: FastAPI, asset_hashes: Dict[str, str]) -> Option
     when there is nothing to bundle.
     """
     app.state.js_bundle = None
+    app.state.js_bundle_previous = None
     if not asset_hashes:
         return None
     fleet = app.state.asset_fleet_hash
     finished = threading.Event()
 
-    def _serve_js_bundle(name: str) -> Response:
+    def _serve_js_bundle(name: str, v: str = "") -> Response:
         bundle = app.state.js_bundle
         if bundle is None:
             if finished.is_set():
@@ -283,6 +290,10 @@ def _start_js_bundle_build(app: FastAPI, asset_hashes: Dict[str, str]) -> Option
             # build runs; a retryable answer, never cached, keeps it from
             # reading as a missing file.
             return Response(status_code=503, headers={"Retry-After": "2", "Cache-Control": "no-store"})
+        # A page opened on the previous build asks under that build's stamp.
+        previous = app.state.js_bundle_previous
+        if previous is not None and v == previous[0]:
+            bundle = previous[1]
         if name not in bundle:
             return Response(status_code=404)
         body, media_type = bundle[name]
@@ -305,6 +316,8 @@ def _start_js_bundle_build(app: FastAPI, asset_hashes: Dict[str, str]) -> Option
         bundle = build_js_bundle(STATIC_DIR, PROJECT_ROOT / "webapp" / BUNDLE_DIR, fleet)
         if bundle is None:
             return
+        app.state.js_bundle_previous = read_previous_js_bundle(
+            STATIC_DIR, PROJECT_ROOT / "webapp" / BUNDLE_DIR, fleet)
         asset_hashes[f"{BUNDLE_DIR}/{ENTRY}"] = fleet
         app.state.js_bundle = bundle
         size = sum(len(body) for name, (body, _) in bundle.items() if name.endswith(".js"))

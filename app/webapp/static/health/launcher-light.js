@@ -14,6 +14,7 @@
 
 import { AuthRequiredError, toast } from '../api.js';
 import { fmtCardStamp } from '../shared/format.js';
+import { offerReload } from '../shell/stale-chunk.js';
 
 const WORDS = { ok: 'all good', attention: 'needs a look', danger: 'session host not answering', unknown: 'not known' };
 
@@ -74,7 +75,7 @@ export function wireLauncherLight() {
   render();
   document.querySelectorAll('.health-light').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      loadSheet().then(function () { sheet.openLauncherSheet(view); })
+      loadSheet().catch(offerReload).then(function () { sheet.openLauncherSheet(view); })
         .catch(function () { toast('Launcher ' + words(), 'error'); });
     });
   });

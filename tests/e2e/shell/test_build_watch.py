@@ -92,3 +92,11 @@ def test_a_newer_build_raises_a_reload_and_unknown_never_does(
     expect(prompt).to_be_visible()
     with page.expect_navigation():
         prompt.get_by_role("button", name="Reload").click()
+
+    # The reloaded page, a build behind again: a lazy chunk that is gone raises
+    # the same prompt at once, not a raw module error.
+    page.route(re.compile(r".*/package-sync(-[A-Z0-9]{8})?\.js(\?.*)?$"), lambda route: route.fulfill(status=404))
+    expect(prompt).to_have_count(0)
+    page.locator("#packageSyncCard > summary").click()
+    expect(prompt).to_be_visible()
+    expect(page.get_by_text("Could not load Packages")).to_have_count(0)
