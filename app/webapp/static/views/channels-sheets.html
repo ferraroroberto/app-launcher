@@ -1,0 +1,169 @@
+    <!-- Telegram channels (#1369): read-only status + setup guide for the
+         Telegram profiles (#1366), and since #1439 the one place a broken
+         profile or a profile problem is reported. telegram-setup.js renders
+         it from GET /api/skill-repo/channels; it only reports booleans and
+         names — never a path, a token or a file's content. -->
+    <dialog id="channelsSheet" class="detail-dialog settings-sheet" data-surface="settings.channels" data-track-view="sheet.channels" aria-labelledby="channelsSheetTitle">
+      <div class="detail-card">
+        <div class="detail-header settings-sheet-head">
+          <button data-track="channels.back" type="button" class="icon-button settings-sheet-back" data-sheet-back aria-label="Back to Settings" title="Back to Settings"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg></button>
+          <h2 id="channelsSheetTitle" tabindex="-1" autofocus>Telegram</h2>
+          <button data-track="channels.close" type="button" class="icon-button detail-close" data-sheet-close aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="settings-sheet-body">
+          <h4 class="context-filter-subhead">Bots</h4>
+          <div id="channelBots" class="settings-group--nested" aria-label="Telegram bots"></div>
+          <p id="channelBotsEmpty" class="empty muted small" hidden>No bots yet — step 4 below adds them.</p>
+          <p class="field-help">A green dot: the bot is running. Tap a bot to change its settings.</p>
+          <h4 class="context-filter-subhead">Sessions</h4>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Hide from Board</span>
+              <button data-track="channels.hide-sessions" type="button" id="hideChannelSessionsToggle" class="toggle" role="switch" aria-checked="true" aria-label="Hide Telegram sessions from the Board and session list" aria-describedby="hideChannelSessionsHelp" title="Hide Telegram sessions from the Board and session list"><span class="knob"></span><span class="toggle-label">ON</span></button>
+            </label>
+          </div>
+          <p id="hideChannelSessionsHelp" class="field-help">A Telegram session serves someone through their own chat, and stopping it cuts that chat off. On, those sessions leave the Board and the session list; one line there says how many are running and opens a read-only list — no Stop, no delete. The fleet chief also stays out of the Board's lanes and its waiting count; its row stays in the session list. Off, they show and behave like any other session.</p>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Auto-start sessions</span>
+              <button data-track="channels.autostart-sessions" type="button" id="autostartChannelSessionsToggle" class="toggle" role="switch" aria-checked="false" aria-label="Start Telegram sessions automatically" aria-describedby="autostartChannelSessionsHelp" title="Start Telegram sessions automatically"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
+          </div>
+          <p id="autostartChannelSessionsHelp" class="field-help">After a restart of the PC every Telegram session is gone, and its bot stays silent until someone starts it. On, the launcher starts each ready profile when it starts itself — a fresh session in the profile's skill, with the Claude model from Settings. A profile that is already running, or not ready, is left alone.</p>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Model</span>
+              <select data-track="channels.model" id="channelModelSelect" class="settings-row-select" aria-describedby="channelModelHelp">
+                <option value="sonnet">Sonnet</option>
+                <option value="opus">Opus</option>
+                <option value="fable">Fable</option>
+              </select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+          </div>
+          <p id="channelModelHelp" class="field-help">The Claude model a bot starts on when it has none of its own. Applies the next time a bot starts.</p>
+          <p class="muted small">Give a Life OS skill its own Telegram bot, so a chat can talk to that skill. Each bot needs its own profile; on the Life tab its skill then wears a send glyph, green while the bot runs, and the skill's menu starts or opens it. A bot's settings change above; adding or removing a bot stays a file edit (step 4 below).</p>
+          <h4 class="context-filter-subhead">Checks</h4>
+          <ul id="channelChecks" class="card-list channel-check-list" aria-label="Telegram setup checks"></ul>
+          <h4 class="context-filter-subhead">Profiles</h4>
+          <ul id="channelProfileChecks" class="card-list channel-check-list" aria-label="Telegram profiles"></ul>
+          <p id="channelProfilesEmpty" class="empty muted small">No profiles yet — step 4 below adds them.</p>
+          <p id="channelProfileProblems" class="field-help" role="status" hidden></p>
+          <h4 class="context-filter-subhead">Skills you can bind</h4>
+          <p class="muted small">A profile's <code>skill</code> is one of these Life OS skill folders.</p>
+          <p id="channelSkills" class="channel-skill-chips"></p>
+          <h4 class="context-filter-subhead">Setup, in order</h4>
+          <ol class="channel-steps">
+            <li>In <strong>@BotFather</strong> send <code>/newbot</code> to create <strong>one bot per profile</strong> and copy each token (for a group chat also send <code>/setprivacy</code> and choose Disable). A bot token allows only one listener, so two sessions on one bot fight — never share one.</li>
+            <li>Install the plugin once in the Life OS project: <code>/plugin install telegram@claude-plugins-official</code>. It needs <strong>Bun</strong> on your PATH (<code>bun --version</code> should print a number); the checks above show both.</li>
+            <li>Give each bot its own folder — <code>~/.claude/channels/telegram-&lt;id&gt;</code> — and put its token there yourself: create a file named exactly <code>.env</code> in it with one line, <code>TELEGRAM_BOT_TOKEN=&lt;token&gt;</code>. Edit it in an editor, not in a chat — the launcher never reads it. In Notepad pick <em>Save as type: All files</em>, or it saves <code>.env.txt</code> and the plugin never sees it.</li>
+            <li>Copy <code>config/channel_profiles.sample.json</code> to <code>config/channel_profiles.json</code> (machine-local, gitignored) and list each profile: <code>id</code> (a lowercase slug), <code>label</code>, <code>skill</code> (lowercase, exactly one of the chips above) and <code>state_dir</code> (the folder from step 3 as an absolute path that exists, with forward slashes; two profiles may not share one). It holds names and paths only, never a token. <strong>Re-check</strong> below says what each row still needs.</li>
+            <li>Make sure nothing else claims the token. <strong>An ambient <code>TELEGRAM_BOT_TOKEN</code> beats every profile's <code>.env</code></strong>: if one is set in Claude's <code>env</code> block (<code>~/.claude/settings.json</code>) or in the system environment, every profile listens on that one bot and yours never answers. Remove it there and keep it where its own tool reads it (fleet hooks read fleet-config's gitignored <code>.env</code>). Then give the plugin's default folder, <code>~/.claude/channels/telegram/.env</code>, a token of a bot no profile uses: an ordinary Life OS session starts the plugin too, and a failed start is remembered for about 15 minutes, during which profile sessions skip the plugin.</li>
+            <li>Tap <strong>Re-check</strong> (every row should read Ready), then on the Life tab open the menu of the profile's skill and tap <strong>Start on Telegram</strong>. Then <strong>DM the bot itself</strong>, not a group: it replies with a 6-character code, good for 1 hour. In that profile's terminal run <code>/telegram:access pair &lt;code&gt;</code>; the bot answers “Paired!”. Pairing is per person, not per chat: each extra person (say, your wife) DMs the bot themselves and you pair their code in the same terminal. Everyone paired shares that one session and its context. The policy stays <code>pairing</code>, so a stranger only ever gets a code you can ignore; a group is ignored until you add it with <code>/telegram:access group add &lt;group id&gt;</code>.</li>
+          </ol>
+          <h4 class="context-filter-subhead">If the bot doesn't answer</h4>
+          <ul class="channel-steps">
+            <li><strong>No reply to <code>/start</code> or a message.</strong> The plugin isn't listening to this bot. In the profile's folder, no <code>bot.pid</code> means the plugin never started with it (see the next point); a <code>bot.pid</code> and still silence means another token overrides it (step 5).</li>
+            <li><strong>“failed to connect” or “Skipping connection (recent failure cached…)” at session start.</strong> Claude remembers a failed plugin start for about 15 minutes. Wait it out, then stop and start the profile; the default-folder token in step 5 stops it recurring.</li>
+            <li><strong>Paired, but no “Paired!” message.</strong> An <code>approved/&lt;your id&gt;</code> file left in the folder means the plugin server isn't running; fix the start above and the message goes out within seconds.</li>
+            <li><strong>No code arrives.</strong> You messaged a group instead of the bot's own chat, or it already sent the code twice (it then goes quiet; the code lasts an hour).</li>
+          </ul>
+          <div class="row settings-actions">
+            <button data-track="channels.recheck" id="channelRecheck" type="button" class="button-tint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg> Re-check</button>
+          </div>
+        </div>
+        <div class="detail-actions">
+          <button data-track="channels.done" type="button" class="button-primary detail-save-btn" data-sheet-close>Done</button>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- One Telegram bot's settings (#1904), opened from the Bots group above.
+         telegram-bots.js fills it from the same GET /api/skill-repo/channels
+         payload and saves each field through PATCH /api/skill-repo/channels/{id}.
+         Names and booleans only: never a path or a token. -->
+    <dialog id="channelBotSheet" class="detail-dialog settings-sheet" data-surface="settings.channel-bot" data-track-view="sheet.channel-bot" aria-labelledby="channelBotSheetTitle">
+      <div class="detail-card">
+        <div class="detail-header settings-sheet-head">
+          <button data-track="channel-bot.back" type="button" class="icon-button settings-sheet-back" data-sheet-back aria-label="Back to Telegram" title="Back to Telegram"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg></button>
+          <h2 id="channelBotSheetTitle" tabindex="-1" autofocus>Bot</h2>
+          <button data-track="channel-bot.close" type="button" class="icon-button detail-close" data-sheet-close aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <div class="settings-sheet-body">
+          <div id="botRestartBanner" class="bot-banner" role="status" hidden>
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-triangle-alert"></use></svg>
+            <div><strong>Restart to apply</strong><span id="botRestartText"></span></div>
+          </div>
+          <div id="botRestartRow" class="row settings-actions" hidden>
+            <button data-track="channel-bot.restart" id="botRestartBtn" type="button" class="button-tint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg> Restart bot</button>
+          </div>
+          <p id="botRestartHelp" class="field-help" hidden>The bot quits and starts again with its current settings, in a fresh conversation. It restarts only when you tap this.</p>
+
+          <h4 class="context-filter-subhead">Bot</h4>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Name</span>
+              <input id="botNameInput" type="text" class="row-control-input" maxlength="60" autocomplete="off" aria-describedby="botNameHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+          </div>
+          <p id="botNameError" class="field-error" role="alert" hidden></p>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Skill</span>
+              <select data-track="channel-bot.skill" id="botSkillSelect" class="settings-row-select" aria-describedby="botNameHelp"></select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+          </div>
+          <p id="botSkillError" class="field-error" role="alert" hidden></p>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Model</span>
+              <select data-track="channel-bot.model" id="botModelSelect" class="settings-row-select" aria-describedby="botNameHelp"></select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+          </div>
+          <p id="botModelError" class="field-error" role="alert" hidden></p>
+          <p id="botNameHelp" class="field-help">The name saves now. A running bot picks up a new skill or model when it restarts.</p>
+
+          <h4 class="context-filter-subhead">Earlier conversations</h4>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Relay</span>
+              <button data-track="channel-bot.relay" type="button" id="botRelayToggle" class="toggle" role="switch" aria-checked="false" aria-label="Relay" aria-describedby="botRelayHelp" title="Let the bot find, reopen and message this skill's earlier conversations"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
+          </div>
+          <p id="botRelayHelp" class="field-help">Lets the bot find, reopen and message this skill's earlier conversations. A running bot picks it up when it restarts.</p>
+          <p id="botRelayError" class="field-error" role="alert" hidden></p>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Offer a resume</span>
+              <button data-track="channel-bot.resume-offer" type="button" id="botResumeToggle" class="toggle" role="switch" aria-checked="true" aria-label="Offer a resume when a chat starts" aria-describedby="botResumeHelp" title="Offer a resume when a chat starts"><span class="knob"></span><span class="toggle-label">ON</span></button>
+            </label>
+          </div>
+          <p id="botResumeHelp" class="field-help">Takes effect now.</p>
+          <p id="botResumeError" class="field-error" role="alert" hidden></p>
+          <div class="stacked">
+            <span id="botIdleLabel">Close a reopened conversation after no activity for</span>
+            <div id="botIdleSeg" class="segmented" role="group" aria-labelledby="botIdleLabel" aria-describedby="botIdleHelp">
+              <button data-track="channel-bot.resume-off" type="button" class="segmented-item" aria-pressed="false" data-value="0">Off</button>
+              <button data-track="channel-bot.resume-30m" type="button" class="segmented-item" aria-pressed="false" data-value="30">30 min</button>
+              <button data-track="channel-bot.resume-1h" type="button" class="segmented-item" aria-pressed="false" data-value="60">1 h</button>
+              <button data-track="channel-bot.resume-2h" type="button" class="segmented-item" aria-pressed="false" data-value="120">2 h</button>
+            </div>
+          </div>
+          <p id="botIdleHelp" class="field-help">Takes effect now, no restart.</p>
+          <p id="botIdleError" class="field-error" role="alert" hidden></p>
+
+          <h4 class="context-filter-subhead">Status</h4>
+          <ul id="botStatus" class="card-list channel-check-list" aria-label="Bot status"></ul>
+        </div>
+        <div class="detail-actions">
+          <button data-track="channel-bot.done" type="button" class="button-primary detail-save-btn" data-sheet-close>Done</button>
+        </div>
+      </div>
+    </dialog>

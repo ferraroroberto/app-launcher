@@ -547,6 +547,8 @@ builders = [
   "app/webapp/static/chat/ask-option.js:askOption",
   "app/webapp/static/shared/model-choices.js:modelPickRow",
 ]
+# A vendored markup skeleton is never served: its controls are samples to copy.
+exclude = ["app/webapp/static/_vendored/controls/row-control/row-control.html"]
 
 # [ux_surface_ratchet] -- fleet_ratchets.ux_surface_ratchet (with its readers
 # fleet_ratchets.usage_track_scan and fleet_ratchets.ux_surface_map) fails when the web app's HTML or
