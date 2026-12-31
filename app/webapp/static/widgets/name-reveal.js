@@ -52,15 +52,20 @@ function show(el) {
 }
 
 // `el` is the one-line, ellipsized element holding the whole name as its text.
+// Its `title` offers that text to anything that reads the markup; a pointer
+// swaps the native tooltip for the popover, or for nothing when the name fits.
 export function revealClippedName(el) {
-  el.removeAttribute('title');
+  el.title = el.textContent;
   el.addEventListener('pointerenter', function (ev) {
     if (ev.pointerType === 'touch' || !hasHover()) return;
     if (!isClipped(el)) { el.removeAttribute('title'); return; }
     el.title = ''; // no native tooltip over the popover, the row's included
     show(el);
   });
-  el.addEventListener('pointerleave', hide);
+  el.addEventListener('pointerleave', function () {
+    el.title = el.textContent;
+    hide();
+  });
   el.addEventListener('click', function (ev) {
     if (hasHover() || !isClipped(el)) return; // the tap goes on to the row
     ev.preventDefault();
