@@ -24,6 +24,7 @@ the console, on the child's pipes, or on the root logger — see
 
 from __future__ import annotations
 
+import codecs
 import logging
 import queue
 import subprocess
@@ -122,20 +123,26 @@ def _console_writer_loop(console: Any, chunks: Any) -> None:
     ``OSError``/``ValueError``; from then on the loop keeps consuming the
     queue but discards it, so the producer's non-blocking put never
     depends on this thread's health.
+
+    Only whole UTF-8 characters are written: on a Windows console,
+    ``flush()`` of a buffer ending part-way through one never returns — it
+    spins a core and holds the stream lock the interpreter needs to exit.
+    A chunk boundary can fall anywhere, so the tail is carried to the next.
     """
+    decoder = codecs.getincrementaldecoder("utf-8")(errors="replace")
     broken = False
     while True:
         chunk = chunks.get()
+        text = decoder.decode(chunk or b"", final=chunk is None)
+        if text and not broken:
+            try:
+                console.write(text.encode("utf-8"))
+                console.flush()
+            except (OSError, ValueError):
+                # Broken / closed console — stop teeing, keep filling the log.
+                broken = True
         if chunk is None:
             return
-        if broken:
-            continue
-        try:
-            console.write(chunk)
-            console.flush()
-        except (OSError, ValueError):
-            # Broken / closed console — stop teeing, keep filling the log.
-            broken = True
 
 
 def tee_pipe_to_file_and_console(pipe: Any, fh: Any) -> None:

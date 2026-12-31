@@ -48,6 +48,10 @@ _SCHEDULER_LOG_PATH = (
     Path(__file__).resolve().parent.parent.parent / "webapp" / "jobs-scheduler.log"
 )
 
+_JOB_RUNNER_LOG_PATH = (
+    Path(__file__).resolve().parent.parent.parent / "webapp" / "jobs-runner.log"
+)
+
 _WARNINGS_LOG_PATH = (
     Path(__file__).resolve().parent.parent.parent / "webapp" / "webapp-warnings.log"
 )
@@ -153,6 +157,13 @@ def ensure_scheduler_log_handler() -> None:
     one-shot cleanup alike. A lost entry shows only when its Job stops firing,
     so the line has to outlive the process and Windows' own event log."""
     ensure_file_log_handler(_SCHEDULER_LOG_PATH, logging.getLogger("src.jobs.schedule.schtasks"))
+
+
+def ensure_job_runner_log_handler(target: logging.Logger) -> None:
+    """Persist the executor's last line of each run to ``webapp/jobs-runner.log``:
+    a runner still alive after it is stuck on the way out, and its console or
+    ``pythonw`` keeps no record that it got that far."""
+    ensure_file_log_handler(_JOB_RUNNER_LOG_PATH, target)
 
 
 def ensure_warning_log_handler() -> None:

@@ -284,6 +284,7 @@
     "tests/unit/jobs/test_jobs_spawn_seam.py": 0,
     "tests/unit/jobs/test_jobs_stats.py": 0,
     "tests/unit/jobs/test_run_job_chain.py": 4,
+    "tests/unit/jobs/test_run_job_console_exit.py": 1,
     "tests/unit/jobs/test_run_job_cooldown.py": 2,
     "tests/unit/jobs/test_run_job_dry_run.py": 2,
     "tests/unit/jobs/test_run_job_env.py": 3,
