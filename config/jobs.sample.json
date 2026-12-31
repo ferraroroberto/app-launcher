@@ -117,6 +117,14 @@
       "rerun_safe": true
     },
     {
+      "id": "listsync-log-prune",
+      "name": "Weekly OneDrive ListSync Log Prune",
+      "script_path": "C:\\path\\to\\your\\projects-root\\fleet-config\\skills\\_lib\\listsync_prune.py",
+      "args": "",
+      "schedule": { "type": "weekly", "day": "WED", "at": "05:30" },
+      "alert_on_failure": true
+    },
+    {
       "id": "hwinfo-refresh",
       "name": "HWiNFO refresh (sample, powershell kind)",
       "script_path": "C:\\path\\to\\your\\projects-root\\automation\\system\\hwinfo_refresh.ps1",
