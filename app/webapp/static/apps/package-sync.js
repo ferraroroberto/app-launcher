@@ -197,7 +197,7 @@ function rowItem(row, note) {
     userTitle: true,
     // A no-break space before each dot, so a wrapped line never starts with one.
     // "up to date" is said only of a row whose app is known to run that release too.
-    meta: [said, liveWords(row), state || liveWords(row) ? '' : stateWords(row), row.pinned, row.package,
+    meta: [said, state || liveWords(row) ? '' : stateWords(row), row.pinned, row.package, liveWords(row),
       row.local_pinned ? 'this checkout still pins ' + row.local_pinned : '', row.state === 'current' ? '' : prWords(row.pr),
       row.settings_error, note].filter(Boolean).join(SEP),
     chips: chips,
