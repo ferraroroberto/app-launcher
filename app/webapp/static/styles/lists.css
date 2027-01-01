@@ -94,6 +94,8 @@
 /* Inline code is the `code-inline` chip: mono at 0.875em of the line around
    it on `neutral-soft`, never caption-sized and never `--card-off` (true
    black inside a dark card). */
+/* A hint standing directly in a sheet's body shares the help lines' edge. */
+.settings-sheet-body > .opt-hint { margin-inline: 0; }
 .opt-hint code {
   background: var(--neutral-soft);
   border-radius: var(--radius-code);
