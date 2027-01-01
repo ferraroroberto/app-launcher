@@ -135,7 +135,7 @@ function liveRow(s) {
       onTap: stop.onCommit,
     },
     {
-      dataset: { item: 'lifeos-live-pin', track: 'life-os.live-pin' },
+      dataset: { item: 'lifeos-live-pin', track: 'life-os.live-pin' }, // term-app-exempt: the control's own ids
       glyph: pin.glyph, label: pin.label, disabled: pin.disabled, hint: pin.reason,
       onTap: pin.onCommit,
     },
