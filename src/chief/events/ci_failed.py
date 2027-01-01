@@ -40,6 +40,7 @@ from typing import Any, Dict, List, Optional, Tuple
 from src import instance_role, runtime_files, web_push
 from src._json_io import atomic_write_json, read_json_or
 from src.board.ci import ci_runs
+from src.chief.events import ci_bumps
 from src.chief.events.job_failed import chief_live
 from src.chief_session_end import EVENT_VERSION
 from src.chief_session_end import publish as publish_event
@@ -67,10 +68,12 @@ def read_seen(path: Optional[Path] = None) -> Dict[str, List[int]]:
     }
 
 
-def build_event(repo: str, red: Dict[str, Any], *, now: Optional[datetime] = None) -> Dict[str, Any]:
+def build_event(
+    repo: str, red: Dict[str, Any], *, bumps: ci_bumps.Bumps = None, now: Optional[datetime] = None,
+) -> Dict[str, Any]:
     host = red.get("host")
     stamp = (now or datetime.now(timezone.utc)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    return {
+    event = {
         "v": EVENT_VERSION,
         "id": uuid.uuid4().hex,
         "kind": KIND,
@@ -98,6 +101,10 @@ def build_event(repo: str, red: Dict[str, Any], *, now: Optional[datetime] = Non
             if host else _EXCERPT_UNAVAILABLE
         ),
     }
+    # Absent means no bump since the last green run; unread is ``unknown``.
+    if bumps:
+        event["package_bumps"] = bumps
+    return event
 
 
 def _may_publish(cfg: Any) -> bool:
@@ -153,7 +160,8 @@ def observe(cfg: Any, results: Dict[str, Dict[str, Any]], *, path: Optional[Path
         if fresh and _may_publish(cfg):
             for key, repo, red in fresh:
                 try:
-                    published.append(publish_event(Path(cfg.chief_inbox_dir), build_event(repo, red)))
+                    event = build_event(repo, red, bumps=ci_bumps.since_green(cfg.github_owner, repo, red))
+                    published.append(publish_event(Path(cfg.chief_inbox_dir), event))
                 except Exception as exc:  # noqa: BLE001 — best effort, logged
                     logger.warning(f"⚠️ ci-failed event for {repo} run {red.get('run_id')} not published: {exc}")
                     seen[key] = [i for i in seen[key] if i != red.get("run_id")]

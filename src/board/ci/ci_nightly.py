@@ -41,7 +41,8 @@ def adopter_reds(host: str, run: Dict[str, Any], jobs: List[Dict[str, Any]]) -> 
     """One entry per failed adopter job of ``host``'s green ``run``.
 
     Each is a :func:`src.board.ci.ci_runs.summarize` entry plus ``repo`` (the
-    adopter), ``host`` and ``legs`` (the failed legs). ``head_sha`` is
+    adopter), ``host``, ``legs`` (the failed legs) and ``started_at`` (the
+    job's). ``head_sha`` is
     ``None``: the run's commit is the host's, not the adopter's tested one.
     """
     reds = []
@@ -64,5 +65,6 @@ def adopter_reds(host: str, run: Dict[str, Any], jobs: List[Dict[str, Any]]) -> 
             "conclusion": job.get("conclusion"),
             "created_at": run.get("created_at"),
             "red_since": run.get("created_at"),
+            "started_at": job.get("started_at"),
         })
     return reds
