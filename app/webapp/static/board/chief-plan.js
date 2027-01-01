@@ -256,6 +256,9 @@ function isParked(q) {
 // writes `trigger`); a value this list lacks shows as written.
 const TRIGGER_WORDS = { label: 'by label', ci: 'by red CI', schedule: 'by schedule' };
 
+// The reader's `no_brief`: a queued row nothing can start.
+const NO_BRIEF_REASON = 'This row cannot start until it has a brief.';
+
 // A queue row: the issue title leads, the meta is `repo#N` (then the model,
 // then the trigger that queued it),
 // and the chief's note is the row's hover text and, on a tap, its sheet:
@@ -271,6 +274,7 @@ function queueRow(q) {
     title: q.title || label,
     meta: meta,
     note: q.note || '',
+    noBrief: !!q.no_brief,
     status: q.status,
     model: q.model,
     url: q.ref_url,
@@ -297,7 +301,7 @@ function planLaneRow(l) {
 // card's rows are): line 1 the title, on its own so it reads in full; line 2
 // the meta pieces joined by " · " with the chief's optional model word
 // among them, the status chip at the right end of that line. A held row adds
-// a third line, why it is held right now. A row with a note or a hold opens the note's sheet on a tap, which offers the link; a row with only
+// a third line, why it is held right now. A row with no brief adds a "No brief" chip. A row with a note, a hold or no brief opens the note's sheet on a tap, which offers the link; a row with only
 // a link (`url`, resolved by the reader from its `repo#N`) opens it. Either
 // carries the trailing chevron that says so; a row with neither reports and
 // does nothing.
@@ -320,30 +324,39 @@ function planRow(o) {
   }
   const name = o.ref || o.title;
   const hold = o.hold || null;
-  const detail = o.note || hold;
+  const noBrief = o.noBrief ? NO_BRIEF_REASON : '';
+  const detail = o.note || hold || noBrief;
   let open = null;
   if (detail) {
     open = function () {
       openPlanNoteSheet({
         title: o.title, ref: o.ref, model: o.model, status: o.status,
-        tone: PLAN_TONES[o.status], note: o.note, hold: hold, url: o.url,
+        tone: PLAN_TONES[o.status], note: o.note, noBrief: noBrief, hold: hold,
+        url: o.url,
       });
     };
   } else if (o.url) {
     open = function () { window.open(o.url, '_blank', 'noopener'); };
   }
+  const chips = o.status ? [statusMark(o.status)] : [];
+  if (noBrief) {
+    const mark = chip('No brief', 'attention', 'board-plan-no-brief');
+    mark.title = noBrief;
+    chips.push(mark);
+  }
   const row = actionRow({
     className: 'board-item board-plan-row' + (open ? ' is-link' : ''),
     title: o.title,
     meta: pieces.length ? ' ' : '',
-    chips: o.status ? [statusMark(o.status)] : [],
+    chips: chips,
     label: hold ? 'Why ' + name + ' is held: ' + (hold.live || hold.reason || hold.clears)
+      : noBrief ? 'No brief on ' + name + ': ' + noBrief + (o.note ? ' Note: ' + o.note : '')
       : o.note ? 'Read the note on ' + name + ': ' + o.note : 'Open ' + name + ' on GitHub',
     onMain: open,
     inert: !open,
     trailing: open ? chevron('chevron-right', open) : null,
   });
-  if (detail) row.main.title = o.note || hold.reason || hold.live;
+  if (detail) row.main.title = o.note || (hold ? hold.reason || hold.live : noBrief);
   // The pieces take the place of the meta text, so the line still
   // ellipsizes as one and the chip never does.
   const text = row.meta && row.meta.querySelector('.action-row-meta-text');
@@ -353,7 +366,7 @@ function planRow(o) {
       if (i) text.appendChild(document.createTextNode(' · '));
       text.appendChild(typeof p === 'string' ? document.createTextNode(p) : p);
     });
-    if (detail) {
+    if (o.note || hold) {
       const glyph = document.createElement('span');
       glyph.className = 'board-plan-note-glyph';
       glyph.setAttribute('aria-hidden', 'true');
@@ -451,6 +464,14 @@ function sentGroup(sent) {
   })] : [];
 }
 
+// The header's count of queued rows with no brief, folded or open.
+function setBriefless(n) {
+  const el = els.boardChiefPlan && els.boardChiefPlan.querySelector('.board-plan-briefless');
+  if (!el) return;
+  el.textContent = n ? n + ' without a brief' : '';
+  el.hidden = !n;
+}
+
 export function renderChiefPlan(body, liveRead) {
   const host = els.boardColumns && els.boardColumns.querySelector('.board-plan-body');
   if (!host) return;
@@ -466,6 +487,9 @@ export function renderChiefPlan(body, liveRead) {
   setLaneException(els.boardChiefPlan,
     pending ? plural(pending, 'question', 'questions') + ' for you' : '',
     'attention');
+  const planned = plan.state === 'ok'
+    ? (plan.queue || []).filter(function (q) { return planRowShown(q, filter); }) : [];
+  setBriefless(planned.filter(function (q) { return q.no_brief; }).length);
   // Each queue row is grouped by its issue's Backlog bucket; null before the
   // Backlog has any.
   const backlog = (body && body.columns && body.columns.backlog) || [];
@@ -530,7 +554,6 @@ export function renderChiefPlan(body, liveRead) {
     }
     // Unfiltered, the Queued heading shows even when empty, as it always has;
     // a filter that empties it hides it, as the columns do.
-    const planned = (plan.queue || []).filter(function (q) { return planRowShown(q, filter); });
     const finished = (plan.history || []).filter(function (q) { return planRowShown(q, filter); });
     nodes.push.apply(nodes, index ? bucketedQueue(planned, finished, index, filter)
       : unbucketedQueue(planned, finished, filter));

@@ -108,7 +108,8 @@ def test_chief_plan_reader_is_tolerant(tmp_path: Path):
             {"repo": "automation", "ref": "#135", "title": "parking burst trial", "status": "someday",
              "note": "", "model": "", "trigger": "", "reason": "", "clears": "", "live": "", "closed_at": "", "ref_url": ""},
             {"repo": "automation", "ref": "#136", "title": "no model", "status": "queued",
-             "note": "", "model": "", "trigger": "", "reason": "", "clears": "", "live": "", "closed_at": "", "ref_url": ""},
+             "note": "", "model": "", "trigger": "", "reason": "", "clears": "", "live": "", "closed_at": "", "ref_url": "",
+             "no_brief": True},
         ],
         "history": [],
         # An old text-only item reads as a free-text question (#1295).
@@ -126,6 +127,24 @@ def test_chief_plan_reader_is_tolerant(tmp_path: Path):
         assert chief_plan.read_chief_plan(f) == {"state": "unreadable"}, bad
     f.write_bytes(b"\xff\xfe not utf-8")
     assert chief_plan.read_chief_plan(f) == {"state": "unreadable"}
+
+
+def test_chief_plan_marks_only_a_queued_row_without_a_brief(tmp_path: Path):
+    """#3665: `queued` with no usable brief is flagged; a briefed row and every
+    other status are not, and the brief's path never leaves the reader."""
+    row = {"repo": "demo-app", "title": "t", "status": "queued"}
+    f = tmp_path / "chief-plan.json"
+    f.write_text(json.dumps({"version": 1, "queue": [
+        {**row, "ref": "#1"},
+        {**row, "ref": "#2", "brief": "  "},
+        {**row, "ref": "#3", "brief": 5},
+        {**row, "ref": "#4", "brief": "briefs/demo.md"},
+        {**row, "ref": "#5", "status": "parked"},
+        {**row, "ref": "#6", "status": "building"},
+    ]}), encoding="utf-8")
+    queue = chief_plan.read_chief_plan(f)["queue"]
+    assert [r["ref"] for r in queue if r.get("no_brief")] == ["#1", "#2", "#3"]
+    assert not any("brief" in r for r in queue)
 
 
 def test_chief_plan_finished_rows_read_as_history_and_still_push(tmp_path: Path):
