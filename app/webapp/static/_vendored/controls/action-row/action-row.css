@@ -461,7 +461,7 @@
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 0 6px;
+  padding: 0 6px;   /* button-padding-exempt: a pane of fixed width, its label needs the room */
   border: 0;
   background: transparent;
   color: inherit;

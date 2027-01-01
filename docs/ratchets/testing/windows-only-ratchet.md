@@ -98,4 +98,4 @@ Then `scripts/tools/adopt_ratchets.py <target> --ratchets windows_only` copies t
 
 ## Tests
 
-`tests/ratchets/test_windows_only_ratchet.py`: each rule on in-memory test modules, including the reference install-lookup test before and after its marker and a test that only fakes Windows; every mode on a throwaway git repo; the not-confirmed exits; and this repo's own adoption.
+`tests/unit/ratchets/testing/test_windows_only_ratchet.py`: each rule on in-memory test modules, including the reference install-lookup test before and after its marker and a test that only fakes Windows; every mode on a throwaway git repo; the not-confirmed exits; and this repo's own adoption.

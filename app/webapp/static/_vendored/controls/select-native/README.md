@@ -2,6 +2,8 @@
 
 The fleet's canonical **native `<select>`**: whose visible control is the `control` token (36px) inside a 44px hit box, so a row of inline controls (select / input / toggle) lines up on one line — canvas-subtle fill, `control-border` border, `rounded.md` corners, label-size text. Contract: the fleet design system → "Base UI" → **Select** (sized to `control`, 36px), and the `control` component token. Normalized from a shipped `styles.css` `.select-native`.
 
+Inside a list, a settings group, a drawer or a sheet a field has no box: use [`row-control`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/row-control). This box is for a control that stands on its own, outside any row.
+
 ## Files
 
 | File | Role |

@@ -71,7 +71,7 @@
   min-width: var(--hit-min, 44px);
   height: var(--hit-min, 44px);
   margin: 0 -3px;
-  padding: 0 3px;
+  padding: 0 3px;   /* button-padding-exempt: reads as the line's text; the margin takes the 3px back */
   border: 0;
   border-radius: var(--radius-sm, 8px);
   background: transparent;

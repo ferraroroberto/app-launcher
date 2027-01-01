@@ -70,8 +70,8 @@
   width: var(--icon-title);
   height: var(--icon-title);
 }
-/* A tint over the track, not --state-hover: that grey is the track's own. */
 @media (hover: hover) and (pointer: fine) {
+  /* hover-state-exempt: a tint over the track, because --state-hover is the track's own grey */
   .segmented-item:not(:disabled):not([aria-pressed="true"]):hover {
     background: color-mix(in srgb, var(--muted) 10%, transparent);
   }

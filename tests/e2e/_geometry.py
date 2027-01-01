@@ -32,9 +32,10 @@ from playwright.sync_api import Locator, Page
 
 # Visual box + per-side hit-area expansion. A pseudo-element counts as a
 # hit-area only when it is a real box (`content` set) positioned over the
-# element (`position: absolute`); each negative computed inset side grows the
-# effective rect outward by its magnitude (the `.hit-target` pattern — e.g.
-# a 34px visual control with `::before { inset: -5px }` hits 44px effective).
+# element (`position: absolute`). Its insets count from the padding box, so a
+# side grows the effective rect by the negative inset less that side's border
+# width (the `.hit-target` pattern — e.g. a borderless 34px control with
+# `::before { inset: -5px }` hits 44px effective, a 1px-bordered one 42px).
 #
 # Public because it has a second consumer: fleet-config's /design-review
 # (`skills/_lib/design_review/walk.py`) imports it from the scaffold checkout
@@ -44,12 +45,14 @@ from playwright.sync_api import Locator, Page
 EFFECTIVE_RECT_JS = """el => {
   const rect = el.getBoundingClientRect();
   const expansion = { left: 0, right: 0, top: 0, bottom: 0 };
+  const own = getComputedStyle(el);
   for (const which of ['::before', '::after']) {
     const pseudo = getComputedStyle(el, which);
     if (pseudo.content === 'none' || pseudo.position !== 'absolute') continue;
     for (const side of ['left', 'right', 'top', 'bottom']) {
       const parsed = parseFloat(pseudo[side]);
-      const grow = Number.isFinite(parsed) && parsed < 0 ? -parsed : 0;
+      const border = parseFloat(own.getPropertyValue(`border-${side}-width`)) || 0;
+      const grow = Number.isFinite(parsed) ? Math.max(0, -parsed - border) : 0;
       expansion[side] = Math.max(expansion[side], grow);
     }
   }

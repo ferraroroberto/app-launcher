@@ -107,4 +107,4 @@ Then `scripts/tools/adopt_ratchets.py <target> --ratchets probe_fake` copies the
 
 ## Tests
 
-`tests/ratchets/probe_fake/test_probe_fake_ratchet.py`: the reference case (a probe change with no fake change is red, then green once the fake moves with it), one hit per missing platform, a platform named only in a skip or a docstring, reaching a probe through a string, both exemptions and a bare marker, an untracked new probe, every mode with the diff hit never baselined, the not-confirmed exits, bad configuration, and this repo's own baseline.
+`tests/unit/ratchets/testing/test_probe_fake_ratchet.py`: the reference case (a probe change with no fake change is red, then green once the fake moves with it), one hit per missing platform, a platform named only in a skip or a docstring, reaching a probe through a string, both exemptions and a bare marker, an untracked new probe, every mode with the diff hit never baselined, the not-confirmed exits, bad configuration, and this repo's own baseline.

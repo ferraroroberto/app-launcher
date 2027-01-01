@@ -20,7 +20,7 @@
     for every tray. `app/tray/single_instance.py` is a separate vendored
     primitive (imported Python that ships with each app, not a shelled-to
     helper) and also stays in project-scaffolding.
-    Full reasoning: project-scaffolding's docs/windows-tray.md and its ADR on
+    Full reasoning: project-scaffolding's docs/processes/windows-tray.md and its ADR on
     runtime dependencies of the fleet apps.
 
     Why a committed .ps1 instead of cmd-side lifecycle logic: the old batch shape first embedded CIM/port logic
@@ -39,7 +39,7 @@
     workflow skills enforce the PowerShell path.
 
     Keep this file ASCII-only: a stray non-ASCII char breaks Windows PowerShell
-    5.1 parsing (scaffold docs/windows-tray.md, "Platform gotcha").
+    5.1 parsing (scaffold docs/processes/windows-tray.md, "Platform gotcha").
 
     Usage (from tray.bat):
       detect  -> emits the matching tray PIDs, one per line (empty if none):
@@ -116,7 +116,7 @@ param(
 # Windows venvs a venv-launched pythonw.exe re-execs the base interpreter, so the
 # image path reports the shared base python while only the CommandLine still
 # carries the .venv path; an image-path guard never matches the real process and
-# the operation silently no-ops. (scaffold docs/windows-tray.md)
+# the operation silently no-ops. (scaffold docs/processes/windows-tray.md)
 # The venv launcher of a base Python before 3.14 goes one step further: it re-execs with the
 # base exe as argv[0], so the re-exec'd process names no checkout at all and is recognised
 # through its parent instead (Test-IsVenvReexec).

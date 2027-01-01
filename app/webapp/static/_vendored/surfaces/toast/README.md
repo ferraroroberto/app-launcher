@@ -66,6 +66,7 @@ showToast('Snoozed', undefined, { action: { label: 'Undo', onClick: undo } }); /
 | `--font-label` | `0.875rem` | text size |
 | `--hit-min` | `44px` | the action button's minimum height (falls back to 44px) |
 | `--bottom-tabs-height` / `--bottom-tabs-margin` | `61px` / `21px` | optional; fall back to the nav's own defaults |
+| `--layout-rail` | `80px` | optional; in the wide layout the toast centres past the left rail (falls back to the nav's own default) |
 
 ## Error contrast
 
