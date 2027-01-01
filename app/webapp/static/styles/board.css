@@ -137,6 +137,7 @@
   font-weight: 400;
 }
 .board-lane-exception[data-tone="attention"] { color: var(--attention-text); }
+.board-plan-briefless { color: var(--attention-text); }
 .board-lane-exception[data-tone="danger"] { color: var(--danger-text); }
 details:not([open]) > .collapse-summary .board-lane-exception:not([hidden]) { display: inline; }
 details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden])) .board-count { display: none; }

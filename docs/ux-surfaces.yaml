@@ -1833,11 +1833,12 @@ surfaces:
       - the plan as Questions, Lanes, Queued, In progress and Parked groups of issue rows, each foldable
       - a held row's live state on a third line, starting with unknown when its blocker could not be read
       - a queued row a trigger added says which one, by label, by red CI or by schedule
+      - a queued row with no brief wears a No brief chip, with the reason on hover, and the card's header counts them, folded or open
       - the questions the chief waits on you for, counted in the Board header and the nav badge
       - a question row's text, with its issue ref and the day it was asked on the line under it
       - a Sent answers group, a row per answer sent from the Board until it lands, the same on every device
     does:
-      - tap a row with a note glyph opens its plan note
+      - tap a row with a note glyph or a No brief chip opens its plan note
       - tap a question opens the answer sheet
       - on a phone, swipe a question left or right to Remove it, with no message to the chief; an Undo toast holds the removal for six seconds before it is written
       - Retry on a failed sent answer resends that answer alone
@@ -1864,8 +1865,10 @@ surfaces:
       trigger: ".board-plan-row:has(.board-plan-note-glyph) .action-row-main"
     reach:
       - a plan row with the note glyph, one that carries a note or is held
+      - a queued row with the No brief chip
     holds:
       - the row's note in full
+      - on a queued row with no brief, why it cannot start (headed No brief when it has no note)
       - on a held row, headed Held, its live state, the reason and what clears it
       - an Open on GitHub button
 

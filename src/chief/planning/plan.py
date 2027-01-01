@@ -24,7 +24,8 @@ a string reads as blank. A queue row may also carry ``trigger`` (``label`` | ``c
 ``schedule``), the event that queued it without anyone asking, read the same way.
 So are a held row's ``reason`` (why), ``clears`` (the condition that releases it)
 and ``live`` (that condition's state as of the last plan write, starting with
-``unknown`` when it could not be read).
+``unknown`` when it could not be read). A ``queued`` row whose ``brief`` is
+blank or not a string carries ``no_brief: true``.
 
 Finished rows (merged or closed) are read as ``history``, never as ``queue``.
 A file no writer has touched since the writer began moving them still holds them
@@ -41,7 +42,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Sequence
 
 from src.chief.hook_state import NEEDS_FLEET_CONFIG, missing_note
-from src.chief.planning.queue_status import FINISHED, queue_status
+from src.chief.planning.queue_status import FINISHED, QueueStatus, queue_status
 
 logger = logging.getLogger(__name__)
 
@@ -50,7 +51,7 @@ SUPPORTED_VERSION = 1
 _LANE_FIELDS = ("repo", "session", "item", "status", "model")
 _QUEUE_FIELDS = (
     "repo", "ref", "title", "status", "note", "model", "trigger", "reason", "clears", "live",
-    "closed_at",
+    "closed_at", "brief",
 )
 # What the backlog buckets read off a queue row: the card above has no use
 # for why a row is parked or what it waits for.
@@ -61,7 +62,9 @@ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _WAITING_FIELDS = ("text", "ref", "repo", "detail", "recommendation")
 # Read only when the chief wrote a string: a number here is a wrong type, not
 # a label to show.
-_STRING_ONLY_FIELDS = frozenset({"model", "trigger", "reason", "clears", "live", "closed_at"})
+_STRING_ONLY_FIELDS = frozenset(
+    {"model", "trigger", "reason", "clears", "live", "closed_at", "brief"}
+)
 MAX_OPTIONS = 4
 _REF = re.compile(r"^([A-Za-z0-9._-]*)#(\d+)$")
 
@@ -90,6 +93,14 @@ def _rows(value: Any, fields: Sequence[str]) -> List[Dict[str, str]]:
         for entry in value
         if isinstance(entry, Mapping)
     ]
+
+
+def _mark_briefless(rows: List[Dict[str, Any]]) -> None:
+    """Flag each ``queued`` row with no brief as ``no_brief``: nothing can
+    start it. The brief is a path on this machine, so it is not passed on."""
+    for row in rows:
+        if not row.pop("brief") and queue_status(row) is QueueStatus.QUEUED:
+            row["no_brief"] = True
 
 
 def _wrong_type(value: Any) -> bool:
@@ -212,6 +223,7 @@ def read_chief_plan(path: Path, github_owner: str = "") -> Dict[str, Any]:
     # a question or a lane alone keeps the plan readable.
     if not (rows or lanes or waiting):
         return {"state": "empty"}
+    _mark_briefless(rows)
     for row in rows:
         row["ref_url"] = ref_url(row["ref"], row["repo"], github_owner)
     for lane in lanes:
