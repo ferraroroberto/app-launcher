@@ -459,7 +459,7 @@
   text-overflow: ellipsis;
 }
 .tr-md .tr-file-chip:active { text-decoration: underline; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .tr-md .tr-file-chip:hover { text-decoration: underline; }
 }
 /* A named file the app won't open (out of reach, or not there): the file

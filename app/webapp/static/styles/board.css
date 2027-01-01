@@ -69,7 +69,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.board-repo-list li[data-repo]:hover,
+@media (hover: hover) and (pointer: fine) {
+  .board-repo-list li[data-repo]:hover { background: var(--card); color: var(--accent); }
+}
 .board-repo-list li[aria-selected="true"] { background: var(--card); color: var(--accent); }
 /* The keyboard's row reads apart from the committed pick. */
 .board-repo-list li[data-active="true"] { background: var(--accent-soft); color: var(--accent-text); }
@@ -214,7 +216,12 @@ details:not([open]) > .collapse-summary:has(.board-lane-exception:not([hidden]))
   cursor: pointer;
   white-space: nowrap;
 }
-.model-combo-menu button:not(.toggle):hover,
+@media (hover: hover) and (pointer: fine) {
+  .model-combo-menu button:not(.toggle):hover {
+    background: var(--card);
+    color: var(--accent);
+  }
+}
 .model-combo-menu button:not(.toggle):focus-visible,
 .model-combo-menu button[aria-selected="true"] {
   background: var(--card);

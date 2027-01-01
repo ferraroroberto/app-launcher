@@ -423,7 +423,9 @@ html:has(#paneSettings[open]) { scrollbar-gutter: auto; }
 .document-body li { margin: 0; padding-left: 0; }
 .document-body li + li { margin-top: 0.25em; }
 .document-body a { color: var(--accent-text); text-decoration: none; }
-.document-body a:hover { text-decoration: underline; }
+@media (hover: hover) and (pointer: fine) {
+  .document-body a:hover { text-decoration: underline; }
+}
 .document-body code { padding: 0.2em 0.4em; font-size: 85%; }
 .document-body .md-block { background: var(--card-2); }
 .document-body .md-block pre.md-code { padding: 16px; line-height: 1.45; }

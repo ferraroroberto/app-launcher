@@ -85,7 +85,7 @@
   cursor: pointer;
 }
 .tr-step-line::-webkit-details-marker { display: none; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .tr-step-line:hover { background: var(--neutral-soft); }
 }
 .tr-step-chevron {
