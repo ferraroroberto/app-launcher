@@ -523,7 +523,6 @@
     "tests/unit/static_ui/test_static_trim.py": 285,
     "tests/unit/static_ui/test_static_versioning.py": 0,
     "tests/unit/static_ui/test_stylesheet_bundle.py": 0,
-    "tests/unit/static_ui/test_swipe_row.py": 1,
     "tests/unit/static_ui/test_syntax_tint.py": 1,
     "tests/unit/static_ui/test_terminal_keys_bytes.py": 1,
     "tests/unit/static_ui/test_time_stamp.py": 1,

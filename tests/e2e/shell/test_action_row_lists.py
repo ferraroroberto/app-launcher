@@ -27,7 +27,7 @@ pytestmark = pytest.mark.smoke
 # level down; its panes are reached by a swipe, never a direct tap.
 _ROW_SHAPE = """
 (sel) => Array.from(document.querySelectorAll(sel)).map((li) => {
-  const row = li.querySelector(':scope > .swipe-track > .swipe-surface') || li;
+  const row = li.querySelector(':scope > .action-row-swipe-track > .action-row-swipe-surface') || li;
   return {
     id: li.dataset.id,
     main: row.querySelectorAll(':scope > .action-row-main').length,

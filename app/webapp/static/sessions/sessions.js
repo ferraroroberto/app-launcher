@@ -44,12 +44,12 @@ import { SubmitState, submitState } from '../chat/submit-state.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
-import { attentionChip, chip, sessionMarkState, sessionRowMeta, sessionStatusParts } from '../widgets/glance.js';
+import { MARK_WORDS, attentionChip, chip, sessionMarkState, sessionRowMeta, sessionStatusParts } from '../widgets/glance.js';
 import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
-import { statusMark } from '../widgets/status-mark.js';
+import { statusMark } from '../_vendored/controls/action-row/status-mark.js';
 import { laneShare, wireLaneLoad } from './lane-load.js';
 import { renderCpu } from './cpu-section.js';
-import { swipeInProgress } from '../widgets/swipe-row.js';
+import { swipeInProgress } from '../_vendored/controls/action-row/swipe.js';
 import { renderUsage } from '../widgets/usage-meter.js';
 import { confirmAndRestart } from '../shared/session-restart.js';
 import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
@@ -301,12 +301,12 @@ function sessionTrail(s, isChief, remote) {
   return trail;
 }
 
-// A sent Stop outranks the status, and a detached row has no mark. A tap on the
-// mark is a tap on the row.
+// A sent Stop outranks the status; a detached or idle row has no mark. A tap on
+// the mark is a tap on the row.
 function sessionMark(s, isChief, remote) {
   let state = stopping.has(s.session_id) ? 'stopping' : '';
-  if (!state && !remote) state = sessionMarkState(s.board_status, isChief) || 'idle';
-  const mark = statusMark(state);
+  if (!state && !remote) state = sessionMarkState(s.board_status, isChief);
+  const mark = statusMark(state, MARK_WORDS[state]);
   if (mark) mark.addEventListener('click', function () { openSession(s); });
   return mark;
 }

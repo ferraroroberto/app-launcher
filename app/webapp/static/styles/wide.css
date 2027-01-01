@@ -100,7 +100,7 @@
     font-size: var(--font-body-sm);
   }
   /* The row whose session is in the view keeps the accent-soft tint. */
-  #sessionsList li.session-item[aria-current="true"] .swipe-surface {
+  #sessionsList li.session-item[aria-current="true"] .action-row-swipe-surface {
     background: var(--accent-soft);
     --muted: var(--accent-text);
   }
@@ -304,6 +304,6 @@
     font-size: var(--font-body-sm);
   }
   /* The row whose conversation is in the pane keeps the accent-soft tint. */
-  .lifeos-convo-list .lifeos-convo-row.is-selected .swipe-surface { background: var(--accent-soft); }
+  .lifeos-convo-list .lifeos-convo-row.is-selected .action-row-swipe-surface { background: var(--accent-soft); }
   .lifeos-convo-list .lifeos-convo-row.is-selected .action-row-meta { color: var(--accent-text); }
 }

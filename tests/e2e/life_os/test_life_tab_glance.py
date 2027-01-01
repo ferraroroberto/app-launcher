@@ -817,12 +817,12 @@ def _start_new_ignores_the_resume_switch(page: Page, posted: list) -> None:
 
 # --------------------------------------------- swipe actions (#1503, step D)
 # Playwright's touch emulation only taps, so these drive synthetic pointer
-# events through the real handlers (swipe-row.js); the thresholds themselves
-# are pinned under plain Node (tests/js/swipe_row.test.mjs). Moves are spaced
+# events through the real handlers (swipe.js); the thresholds themselves
+# belong to the vendored component. Moves are spaced
 # in time so a partial swipe is slow, not a flick.
 _SWIPE = """async ({ id, dx, dy, startX, type, steps, pause }) => {
   const li = document.querySelector(`#lifeOsList li[data-id="${id}"]`);
-  const surface = li.querySelector('.swipe-surface');
+  const surface = li.querySelector('.action-row-swipe-surface');
   const r = surface.getBoundingClientRect();
   const x0 = startX == null ? r.left + r.width / 2 : startX;
   const y0 = r.top + r.height / 2;
@@ -835,7 +835,7 @@ _SWIPE = """async ({ id, dx, dy, startX, type, steps, pause }) => {
     await new Promise((done) => setTimeout(done, pause));
     fire('pointermove', x0 + dx * i / steps, y0 + dy * i / steps);
   }
-  const during = { side: li.dataset.swipe || '', armed: li.classList.contains('is-armed') };
+  const during = { side: li.dataset.swipe || '', armed: li.classList.contains('is-swipe-armed') };
   fire('pointerup', x0 + dx, y0 + dy);
   return { during, after: li.dataset.swipe || '', width: r.width };
 }"""
@@ -882,8 +882,8 @@ def test_a_swipe_resumes_or_rests_on_new_and_never_starts_from_a_scroll_a_mouse_
     row = _row(page, "garden-notes")
     expect(row).to_have_class(re.compile(r"\bhas-swipe\b"))
     # The panes are behind the surface, hidden, and out of reach of AT.
-    expect(row.locator(".swipe-pane--leading")).to_have_attribute("aria-hidden", "true")
-    expect(row.locator(".swipe-pane-btn").first).to_have_attribute("tabindex", "-1")
+    expect(row.locator(".action-row-swipe-pane[data-side=leading]")).to_have_attribute("aria-hidden", "true")
+    expect(row.locator(".action-row-swipe-btn").first).to_have_attribute("tabindex", "-1")
 
     # A full swipe right arms before release, then resumes the newest
     # conversation directly: no model, no picker.
@@ -899,13 +899,13 @@ def test_a_swipe_resumes_or_rests_on_new_and_never_starts_from_a_scroll_a_mouse_
     partial = _swipe(page, "garden-notes", -100)
     assert partial["during"] == {"side": "trailing", "armed": False}, partial
     assert partial["after"] == "trailing", partial
-    pane = row.locator(".swipe-pane--trailing")
+    pane = row.locator(".action-row-swipe-pane[data-side=trailing]")
     expect(pane).to_be_visible()
     expect(pane).to_contain_text("New")
     flush_requests(page)
     assert launched == [], launched
     # A tap on the pane commits: a new conversation, the Resume switch ignored.
-    pane.locator(".swipe-pane-btn").click()
+    pane.locator(".action-row-swipe-btn").click()
     wait_until(page, lambda: len(launched) == 1, "the launch POST")
     assert launched[0] == {"mode": "remote", "model": "claude:sonnet", "resume": False}, launched
     expect(row).not_to_have_attribute("data-swipe", re.compile(".*"))
@@ -924,7 +924,7 @@ def test_a_swipe_resumes_or_rests_on_new_and_never_starts_from_a_scroll_a_mouse_
     blocked = _swipe(page, "yoga-log", 330, pause=16)
     assert blocked["during"] == {"side": "leading", "armed": False}, blocked
     assert blocked["after"] == "leading", blocked
-    expect(_row(page, "yoga-log").locator(".swipe-pane--leading")).to_contain_text(
+    expect(_row(page, "yoga-log").locator(".action-row-swipe-pane[data-side=leading]")).to_contain_text(
         "No conversation yet")
     flush_requests(page)
     assert len(resumed) == 1 and len(launched) == 1, (resumed, launched)
