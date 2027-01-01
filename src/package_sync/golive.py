@@ -31,7 +31,7 @@ from src.notifications import build_telegram_notifier_from_config
 from src.package_sync import journal, live, preflight
 from src.package_sync.move import Context, child_env
 from src.package_sync.origin import base_of, listed_pin
-from src.package_sync.pins import pinned, released_versions, version, SourceError
+from src.package_sync.pins import SourceError, pinned, released_versions, version
 from src.package_sync.repos import PinnedRepo
 from src.package_sync.restart import RestartError, install_requirements
 from src.runtime_data import runtime_data_dir
