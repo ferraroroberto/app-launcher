@@ -345,6 +345,7 @@
     "tests/unit/monitoring/test_launcher_health.py": 0,
     "tests/unit/monitoring/test_pc_alerts.py": 0,
     "tests/unit/monitoring/test_webapp_stderr.py": 8,
+    "tests/unit/package_sync/test_golive.py": 132,
     "tests/unit/package_sync/test_package_sync.py": 0,
     "tests/unit/package_sync/test_package_sync_failure.py": 0,
     "tests/unit/package_sync/test_package_sync_run.py": 1336,
