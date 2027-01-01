@@ -394,14 +394,14 @@
   .action-row-status[data-status="running"]::before { animation: none; }
 }
 
-/* Secondary text on a filled row: --muted alone falls under 4.5:1 on the dark
- * hover surface (4.08) and on the selected tint in both themes (4.17 light,
+/* Secondary text on a filled row: --muted alone falls to 4.5:1 or under on the
+ * hover fill (4.50 light, 4.08 dark) and on the selected tint (4.17 light,
  * 3.81 dark), so it steps toward --ink there. Resolved where the theme's own
  * tokens are set, because a row that redefines --muted cannot also read it. */
 :root,
 [data-theme] {
-  --row-muted-hover: color-mix(in srgb, var(--ink) 12%, var(--muted));
-  --row-muted-selected: color-mix(in srgb, var(--ink) 20%, var(--muted));
+  --row-muted-hover: var(--state-hover-muted, color-mix(in srgb, var(--ink) 12%, var(--muted)));
+  --row-muted-selected: var(--state-selected-muted, color-mix(in srgb, var(--ink) 20%, var(--muted)));
 }
 
 /* ---------- Opt-in: swipe actions (swipe.js) ----------
@@ -490,19 +490,22 @@
 /* ---------- Opt-in: whole-row hover ----------
  * `.row-hover` on any row element: an .action-row, another list's <li>, a
  * <tr>. The pointer lifts the whole row, on devices that can hover only, so a
- * tap never leaves a stuck lift. `.is-open` (its detail is showing) holds the
- * lift on every device; `.is-selected` takes the accent tint and comes last,
- * so it wins over both and stays under the cursor. */
+ * tap never leaves a stuck lift. `.is-open` (its detail is showing) is the
+ * selected state, as `.is-selected` is: the accent tint, on every device. It
+ * comes last, so it stays under the cursor. */
 @media (hover: hover) and (pointer: fine) {
-  .row-hover:hover { --row-fill: var(--card-2); background-color: var(--row-fill); }
-  [data-theme="dark"] .row-hover:hover { --muted: var(--row-muted-hover); }
+  .row-hover:hover {
+    --row-fill: var(--state-hover, var(--card-2));
+    --muted: var(--row-muted-hover);
+    background-color: var(--row-fill);
+  }
 }
-.row-hover.is-open { --row-fill: var(--card-2); background-color: var(--row-fill); }
-[data-theme="dark"] .row-hover.is-open { --muted: var(--row-muted-hover); }
-.row-hover.is-selected,
-.row-hover.is-selected:hover { --row-fill: var(--accent-soft); background-color: var(--row-fill); }
-:is(:root, [data-theme]) .row-hover.is-selected,
-:is(:root, [data-theme]) .row-hover.is-selected:hover { --muted: var(--row-muted-selected); }
+.row-hover:is(.is-open, .is-selected),
+.row-hover:is(.is-open, .is-selected):hover {
+  --row-fill: var(--state-selected, var(--accent-soft));
+  --muted: var(--row-muted-selected);
+  background-color: var(--row-fill);
+}
 
 /* A fill or a pane follows the card's rounded corners. The clip would cut a
  * ring drawn outside the main button, so in these rows it is drawn inside. */

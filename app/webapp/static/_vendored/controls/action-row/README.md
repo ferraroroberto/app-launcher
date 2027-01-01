@@ -167,12 +167,11 @@ Add `row-hover` to any row element that opens or does something: an `.action-row
 
 | State | Class | Fill |
 | --- | --- | --- |
-| Under the pointer | `row-hover` (`:hover`) | `--card-2`, only on `(hover: hover) and (pointer: fine)`, so a tap leaves nothing stuck |
-| Its detail is showing | `is-open` | `--card-2`, held on every device |
-| Selected | `is-selected` | `--accent-soft`; wins over both, and stays under the cursor |
+| Under the pointer | `row-hover` (`:hover`) | `--state-hover`, only on `(hover: hover) and (pointer: fine)`, so a tap leaves nothing stuck |
+| Its detail is showing | `is-open` | `--state-selected`, as a selected row: open means selected |
+| Selected | `is-selected` | `--state-selected`; wins over hover, and stays under the cursor |
 
-- **Muted text stays at 4.5:1.** On the dark lift and on the selected tint the row's `--muted` steps toward `--ink`, so everything in the row that is drawn in `--muted` follows.
-- **An open row that should read as selected** carries `is-selected` as well; the tint wins.
+- **Muted text stays at 4.5:1.** On the hover fill and on the selected tint the row's `--muted` steps toward `--ink`, so everything in the row that is drawn in `--muted` follows.
 - **The fill follows the card's corners.** `.card.action-list` clips a list with a `row-hover` or a swipe row, and the last row needs no extra padding. In another rounded group, set `overflow: hidden` on the group.
 - **A cell with a background of its own covers the fill.** Give it `background: var(--row-fill, var(--card))`, which is the row's current fill.
 
@@ -217,7 +216,9 @@ This component ships the **anchor**, not the floating menu. The shared implement
 | `--attention` | `#9a6700` | pressed favorite |
 | `--control-border` | `#818b98` | filter boundary |
 | `--card` | `#ffffff` | filter fill, avatar badge ring; the swipe surface and its danger label |
-| `--card-2` | `#f6f8fa` | hover and open fill (only with `row-hover`) |
+| `--state-hover`, `--state-hover-muted` (optional, falls back to `--card-2`) | `#eaeef2` | hover fill and its secondary text (only with `row-hover`) |
+| `--state-selected`, `--state-selected-muted` (optional, falls back to `--accent-soft`) | `var(--accent-soft)` | selected and open fill and its secondary text (only with `row-hover`) |
+| `--card-2` | `#f6f8fa` | hover fill where `--state-hover` is not defined |
 | `--accent-fill`, `--accent-fg` | `#0969da`, `#ffffff` | the accent swipe pane (only with swipe) |
 | `--font-caption` | `0.75rem` | swipe pane label, the unknown mark (only with those parts) |
 | `--neutral-soft` | `color-mix(in srgb, var(--muted) 16%, transparent)` | avatar fill (only with an avatar) |
