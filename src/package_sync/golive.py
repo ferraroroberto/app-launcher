@@ -219,6 +219,10 @@ def sweep(
             prior = attempts.get((row.id, row.package.name, pin))
             if prior and prior.get("outcome") in _NO_RETRY:
                 continue
+            # Restarted for this pin already with the release in place: a reading that still says
+            # behind must not restart the app again every sweep.
+            if prior and prior.get("outcome") == DONE and state.installed == pin:
+                continue
             out = go_live(replace(row), pin, ctx, app, was=state.installed, **steps)
         except Exception as exc:  # noqa: BLE001 -- one repo must not stop the others
             logger.exception("❌ package go-live: %s stopped", row.name)

@@ -79,6 +79,7 @@ With **Go live automatically** on (the default), the canonical webapp checks eve
 | app not running | pulled and installed; nothing to restart |
 | a running app with no `tray.bat`, no declared port, or not on Windows | installed; you restart it |
 | install failed, or the restart did not serve the new commit | not tried again for that pin; a restart also sends a Telegram alert naming the bump |
+| restarted and confirmed, yet still read as behind | not restarted again for that pin; the row keeps the reading |
 
 The app's port and version path come from the repo's `.fleet.toml` (`[install.endpoint]`, else `port` and `/api/version`). Every attempt is journalled. A run started while a bump is going live is refused.
 

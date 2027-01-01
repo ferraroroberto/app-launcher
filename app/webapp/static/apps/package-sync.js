@@ -114,8 +114,9 @@ function liveWords(row) {
   if (!live || live.state === 'live') return '';
   const serves = live.served ? ', app serves ' + live.served : '';
   const tried = live.attempt ? '. Go live: ' + live.attempt.reason : '';
-  return (live.state === 'behind' ? 'not live' : 'live state unknown') + ': ' + live.why +
-    ' (pinned ' + live.pin + ', installed ' + release(live) + serves + ')' + tried;
+  // A row that is behind carries both versions on its chip; an unknown one has no such chip.
+  const read = live.state === 'behind' ? '' : ' (pinned ' + live.pin + ', installed ' + release(live) + ')';
+  return (live.state === 'behind' ? 'not live' : 'live state unknown') + ': ' + live.why + read + serves + tried;
 }
 
 function liveChip(row) {

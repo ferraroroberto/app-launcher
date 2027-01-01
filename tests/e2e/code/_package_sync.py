@@ -211,7 +211,7 @@ def check_package_sync(page: Page) -> None:
     card.locator("summary").click()
     expect(card.locator(".action-row-meta").first).to_have_text("1.0.0 · fleet-helpersbehind: 1.0.0 to 1.1.0")
     expect(card.locator("#packageSyncOut .action-row-meta")).to_contain_text(
-        "not live: 1.0.0 is installed, 1.1.0 is pinned (pinned 1.1.0, installed 1.0.0, app serves abc1234)")
+        "not live: 1.0.0 is installed, 1.1.0 is pinned, app serves abc1234")
     expect(card.locator("#packageSyncOut")).to_contain_text("installed 1.0.0, pinned 1.1.0")
     expect(card.locator("#packageSyncOut")).not_to_contain_text("up to date")
     expect(card.get_by_role("switch", name="Go live automatically")).to_have_attribute("aria-checked", "true")

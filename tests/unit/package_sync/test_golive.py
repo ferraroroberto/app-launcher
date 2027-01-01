@@ -106,6 +106,22 @@ def test_a_restart_that_serves_the_old_commit_alerts_once_naming_the_bump(tmp_pa
     assert journal.read(tmp_path / "journal.jsonl")[-1]["outcome"] == golive.FAILED
 
 
+def test_a_proven_restart_is_never_repeated_for_the_same_pin(tmp_path, behind, monkeypatch):
+    restarts = []
+
+    def restart(*_):
+        restarts.append(1)
+        return golive.Outcome(golive.DONE, "restarted")
+
+    _sweep(tmp_path, behind, monkeypatch, restart)
+    # The app still reads as behind (here: it names no commit that pins the new release).
+    monkeypatch.setattr(golive.live, "assess",
+                        lambda row, pin, app: live.Live(live.BEHIND, pin, installed=pin))
+    golive.sweep([_row(behind)], _ctx(tmp_path), tmp_path, None, restart=restart)
+
+    assert restarts == [1]
+
+
 def test_a_session_mid_turn_leaves_the_checkout_alone_and_says_why(tmp_path, behind, monkeypatch):
     session = {"project_dir": str(behind), "turn_status": "working", "alive": True}
 
