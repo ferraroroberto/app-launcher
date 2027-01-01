@@ -202,6 +202,10 @@ textarea.input-native { height: auto; }
 #chiefSheet { --number-row-width: var(--hit-min); }
 /* A short link still has a full-width target, its word ending where values end. */
 .settings-row .row-control-links > * { min-width: var(--hit-min); justify-content: flex-end; }
+/* A switch in a label row: the button must be the tap's own target. setSwitch
+   redraws its children during the click, and WebKit, finding the tapped node
+   detached, clicks the button a second time through the label. */
+.settings-row > .toggle > * { pointer-events: none; }
 /* A segmented control beside its label takes what the label leaves. */
 .settings-row > .segmented { flex: 0 1 auto; min-width: 0; margin-left: auto; }
 /* A model picker is a phrasing-only combo, not a select: drawn as the row's
