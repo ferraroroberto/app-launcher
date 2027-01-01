@@ -135,7 +135,7 @@ def _git(repo: Path, args: Sequence[str], step: str, *, network: bool = False) -
     return proc.stdout.strip()
 
 
-def _child_env(ctx: Context, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
+def child_env(ctx: Context, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     """The webapp's environment without its own interpreter settings, so the repo's tools are its own."""
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME", "VIRTUAL_ENV")}
     env.update({"PYTHONUTF8": "1", "PYTHONUNBUFFERED": "1", "GIT_TERMINAL_PROMPT": "0"})
@@ -162,7 +162,7 @@ def run_command(argv: Sequence[str], cwd: Path, timeout: int, log: Optional[Path
     try:
         proc = subprocess.Popen(
             list(argv), cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL,
-            text=True, encoding="utf-8", errors="replace", env=_child_env(ctx, extra_env), creationflags=NO_WINDOW,
+            text=True, encoding="utf-8", errors="replace", env=child_env(ctx, extra_env), creationflags=NO_WINDOW,
         )
     except OSError as exc:
         return None, f"{argv[0]} could not run: {exc}"

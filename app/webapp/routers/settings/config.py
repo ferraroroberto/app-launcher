@@ -90,6 +90,7 @@ def _chief_automations_payload(cfg: WebappConfig) -> Dict[str, Any]:
         "chief_auto_drain": cfg.chief_auto_drain,
         # Failed Job runs and red main-branch CI reach the chief mailbox; on by default.
         "chief_job_failures": cfg.chief_job_failures,
+        "package_go_live": cfg.package_go_live,
         "chief_ci_failures": cfg.chief_ci_failures,
         # Chief automations fleet-config reads; off by default.
         "chief_job_self_heal": cfg.chief_job_self_heal,
@@ -481,6 +482,7 @@ _SWITCH_KEYS = (
     "chief_trigger_label",
     "chief_trigger_ci",
     "chief_trigger_schedule",
+    "package_go_live",
     "grokbot_enabled",
     "life_os_refresh_skill_instructions",
     "life_os_calendar_allow_create",
@@ -537,6 +539,7 @@ _PATCH_KEYS = frozenset({
     "chief_auto_drain",
     "chief_job_failures",
     "chief_ci_failures",
+    "package_go_live",
     "chief_job_self_heal",
     "chief_weekly_proposals",
     "chief_ask_when_lane_free",

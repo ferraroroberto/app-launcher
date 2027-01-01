@@ -28,6 +28,7 @@ from app.webapp import (
     chief_fallback,
     coding_flow_tick,
     loop_lag,
+    package_go_live,
     quota_cache,
     relay_idle_close,
     supervisor,
@@ -671,6 +672,9 @@ def _canonical_loops(app: FastAPI) -> List[asyncio.Task]:
     # The Coding page's event store: an hourly read of GitHub and the lane
     # files. Canonical only, so a gate webapp never calls GitHub.
     tasks.append(asyncio.create_task(coding_flow_tick.tick_forever(app)))
+    # Merged runtime package bumps: pull, install and restart the repo. Canonical
+    # only, so a gate or worktree webapp never moves or restarts a real checkout.
+    tasks.append(asyncio.create_task(package_go_live.tick_forever(app)))
     # A name given to a session before its conversation was recorded becomes
     # that conversation's title. Canonical only: it writes into Life OS.
     tasks.append(asyncio.create_task(life_os_names.tick_forever(app)))
