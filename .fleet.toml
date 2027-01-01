@@ -1473,6 +1473,12 @@ synthetic = true
 # design-review issue, listed under "## Accepted" instead of "## Findings".
 # The owner's #1238 decisions, 2026-09-25.
 [[design.accepted]]
+check  = "vendored-tokens"
+detail = "undefined, component fallback used: data-structure --state-focus (var(--card-2)), --state-hover (var(--card-2)), --state-pressed (var(--card-2)); row-menu --state-focus (var(--neutral-soft)), --state-hover (var(--neutral-soft)) | not in the README token table (fix upstream in project-scaffolding): action-row reads --hit-min; base reads --row-sm; build-watch reads --bg, --icon-btn-box, --tabbar-bg; empty-state reads --card-off; nav reads --ink, --nav-fade-on, --pill-w, --pill-x; rec-wave reads --rec-wave-height; row-control reads --font-body, --font-body-sm, --hit-min, --icon-btn-box, --icon-btn-gap, --icon-inline, --icon-title, --row-muted-hover, --settings-pad, --space-sm; row-menu reads --card, --neutral-soft; settings-group reads --icon-btn-box"
+reason = "the vendored CSS carries its own fallback; the README token tables are the scaffold's to fix"
+record = "https://github.com/ferraroroberto/project-scaffolding/issues/1540"
+
+[[design.accepted]]
 rule   = "LAYOUT-02"
 reason = "the Board's repo filter in the dispatch bar covers the long list, and Backlog starts folded on the phone"
 record = "https://github.com/ferraroroberto/app-launcher/issues/1238#issuecomment-5837905876"

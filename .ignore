@@ -69,11 +69,19 @@
 /scripts/unit_ledger_pytest.py
 /scripts/weekly_burst.py
 /setup.bat
+/src/build_info.py
+/src/google_connection_routes.py
 /src/installer.py
 /src/installer_declaration.py
 /src/installer_inplace.py
 /src/installer_migrate.py
+/src/password.py
 /src/ports_scan.py
+/src/safe_files/safe_body.py
+/src/schema_routes.py
+/src/security_routes.py
+/src/self_restart.py
+/src/self_update.py
 /tests/e2e/_browser_sweep.py
 /tests/e2e/_geometry.py
 /tests/e2e/_layout_lint.py
@@ -83,4 +91,5 @@
 /tests/e2e/budget/_request_budget.py
 /tests/host/_synthetic_host.py
 /tests/listing_shuffle/_listing_shuffle.py
+/tests/unit/security/README.md
 # END vendored-copies
