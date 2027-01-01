@@ -93,6 +93,8 @@ _CLIPPED_ROWS = """
     const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (!node.textContent.trim()) continue;
+      // A folded section's text keeps its boxes but is never drawn.
+      if (!node.parentElement.checkVisibility()) continue;
       let owner = node.parentElement;
       while (owner !== el && !clips(owner)) owner = owner.parentElement;
       if (owner !== el) continue;

@@ -129,9 +129,10 @@ def _rows_mark_their_session_and_keep_the_opened_one_filled(page: Page) -> None:
     _close_sheet(page)
     expect(page.locator("#lifeOsConvoList .is-selected .action-row-title")).to_have_text("bean rows")
     fill = page.evaluate(
-        "() => { const p = document.createElement('i'); p.style.background = 'var(--line-muted)';"
-        " document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; }")
-    expect(rows.nth(0).locator(".swipe-surface")).to_have_css("background-color", fill)
+        "() => { const p = document.createElement('i'); p.style.boxShadow = 'inset 0 0 0 100vmax var(--state-selected)';"
+        " document.body.append(p); const c = getComputedStyle(p).boxShadow; p.remove(); return c; }")
+    # The sliding surface is opaque, so the row's fill is its inset shadow.
+    expect(rows.nth(0).locator(".swipe-surface")).to_have_css("box-shadow", fill)
     # Another one opened takes the fill; one with no session says nothing about one.
     _open_sheet(page, 2)
     expect(page.locator("#lifeOsConvoSheetLive")).to_be_hidden()
