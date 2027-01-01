@@ -6,6 +6,15 @@
  * pull requests); those are not moves and are never counted.
  */
 
+import { fmtDuration } from '../shared/format.js';
+
+// What a run says its current item is doing, with how long that step has run.
+export function stepWords(run) {
+  if (!run || !run.step) return '';
+  const since = Date.parse(run.step_at) / 1000;
+  return since ? run.step + ', ' + fmtDuration(since, { fromEpoch: true, granular: true }) : run.step;
+}
+
 // The separator of the server's `current` label (src/package_sync/run.py).
 export const SEP = '\u00a0· ';
 

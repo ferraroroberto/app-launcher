@@ -6,6 +6,7 @@ the branch, the merge and the push all run for real on throwaway repos.
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 from typing import List
 
@@ -85,6 +86,29 @@ def test_a_passing_move_merges_and_leaves_no_branch(tmp_path, installs):
     assert (res.outcome, res.kind) == ("merged", "patch"), res.reason
     assert _pin_on(repo, "main") == "1.0.1" and _pin_on(tmp_path / "origins" / "merges.git", "main") == "1.0.1"
     assert git(repo, "branch", "--show-current") == "main" and not git(repo, "branch", "--list", "package-sync/*")
+
+
+def test_a_move_says_each_phase_as_it_starts(tmp_path, installs):
+    said: List[str] = []
+    ctx = _ctx(tmp_path)
+    ctx.say = said.append
+    res = move(row_of(make_repo(tmp_path, make_source(tmp_path))), "1.0.1", VERSIONS, ctx)
+    assert res.outcome == "merged", res.reason
+    assert said == ["cutting the branch", "installing fleet-ratchets 1.0.1",
+                    "running its gate (the [ratchets_update] gate)", "merging"]
+
+
+def test_a_repeated_step_keeps_when_it_began_and_a_new_one_restarts_it():
+    progress = RunProgress()
+    progress.begin(1)
+    progress.started("a", "waiting")
+    first = progress.snapshot()["step_at"]
+    progress.started("a", "waiting")
+    assert progress.snapshot()["step_at"] == first
+    progress.started("a", "merging")
+    assert progress.snapshot()["step_at"] > first
+    progress.finish()
+    assert not {"step", "step_at"} & set(progress.snapshot())
 
 
 def test_a_passing_release_with_no_changelog_entry_stays_on_its_branch(tmp_path, installs):
@@ -291,7 +315,7 @@ def test_an_unknown_gate_runs_twice_then_says_its_cause_and_next_step(tmp_path, 
     res = move(row_of(repo), "1.0.1", VERSIONS, ctx)
     assert res.outcome == "unknown" and _pin_on(repo, "main") == "1.0.0"
     assert res.cause == cause and cause in res.reason and "run twice" in res.reason and step in res.next_step
-    assert said[-1] == "running its gate once more"
+    assert said[-2:] == ["running its gate once more", "putting its .venv back"]
     prompt = res.to_dict()["fix_prompt"]
     for words in ("sample-app", "fleet-ratchets 1.0.0 to 1.0.1", res.branch, cause, res.next_step):
         assert words in prompt
@@ -414,8 +438,16 @@ def test_an_origin_that_cannot_be_fetched_skips_the_repo_as_unknown(tmp_path, in
     assert installs == []
 
 
-def test_a_refused_commit_leaves_the_checkout_as_it_was(tmp_path, installs):
-    """A commit hook or a missing git identity refuses the pin commit: nothing may stay behind."""
+def test_a_refused_commit_leaves_the_checkout_as_it_was(tmp_path, installs, monkeypatch):
+    """A commit hook or a missing git identity refuses the pin commit: nothing may stay behind, on an old git too."""
+    real = move_mod.run_git_proc
+
+    def no_restore(repo, args, **kwargs):
+        if args[0] == "restore":  # git older than 2.23 has no such command
+            return subprocess.CompletedProcess(args, 1, "", "git: 'restore' is not a git command.")
+        return real(repo, args, **kwargs)
+
+    monkeypatch.setattr(move_mod, "run_git_proc", no_restore)
     repo = make_repo(tmp_path, make_source(tmp_path))
     hook = repo / ".git" / "hooks" / "pre-commit"
     hook.write_text("#!/bin/sh\necho blocked >&2\nexit 1\n", encoding="utf-8", newline="\n")

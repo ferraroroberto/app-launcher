@@ -23,7 +23,7 @@ import { setSwitch } from '../_vendored/controls/switch/switch.js';
 import { wireConfigSwitch } from '../settings/claude-options.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
-import { SEP, keyOf, movable, planSections, runSections, tried } from './package-sync-sections.js';
+import { SEP, keyOf, movable, planSections, runSections, stepWords, tried } from './package-sync-sections.js';
 
 const LIST_PATH = '/api/package-sync';
 // A run's count moves once a repo's gate ends, minutes apart; a second keeps the step current.
@@ -595,7 +595,7 @@ function renderSheet() {
       intro.textContent = (s.total ? 'Updating ' + s.step + ' of ' + s.total + ' package moves. ' + COUNTED
         : 'Checking the pins; no package move to make.') + ' You can close this sheet; the run goes on.';
       moveLines = s.moves.map(resultLine);
-      if (s.current) moveLines.push(stepLine(r.current, 'running', r.step));
+      if (s.current) moveLines.push(stepLine(r.current, 'running', stepWords(r)));
       moveLines.push(...s.waiting.map(function (w) { return pendingLine(w.name, w.package, w.from, targetOf(w)); }));
       el('packageSyncSummary').hidden = true;
     } else {
