@@ -49,7 +49,8 @@ def _reading(level: str, cpu, reason=None) -> dict:
     return {
         "level": level,
         "reason": reason,
-        "cpu_percent": cpu,
+        "cpu": {"state": "ok", "percent": round(cpu), "owners": []} if known
+        else {"state": "unknown", "percent": None, "owners": None},
         "memory": {"used_bytes": 48 * 1024**3, "total_bytes": 64 * 1024**3, "percent": 75.0}
         if known else None,
         "top": [
@@ -394,8 +395,18 @@ def _assert_an_unreadable_sample_says_why_in_the_sheet(page: Page, current: dict
     reading = page.locator("#paneClaude > .home-head .cpu-reading")
     expect(reading).to_have_text("–")
     reading.click()
-    expect(page.locator("#cpuSheetBody [data-row='cpu']")).to_contain_text("Last reading is too old")
-    expect(page.locator("#cpuSheetBody [data-row^='top-']")).to_have_count(0)
+    expect(page.locator("#cpuSheetBody [data-row='cpu']")).to_contain_text("No reading from local-llm-hub")
+    expect(page.locator("#cpuSheetBody [data-row='top-none']")).to_contain_text("Last reading is too old")
+    expect(page.locator("#cpuSheetBody [data-row^='top-']:not([data-row='top-none'])")).to_have_count(0)
+    page.locator("#cpuSheetClose").click()
+
+    # No hub reading beside a good sample: a dash, never the sample's number.
+    current["body"] = {**_reading("normal", 20.0), "cpu": {"state": "unknown"}}
+    _poll(page)
+    expect(reading).to_have_text("–")
+    reading.click()
+    expect(page.locator("#cpuSheetBody [data-row='cpu']")).to_contain_text("No reading from local-llm-hub")
+    expect(page.locator("#cpuSheetBody [data-row='top-0']")).to_be_visible()
     page.locator("#cpuSheetClose").click()
 
 

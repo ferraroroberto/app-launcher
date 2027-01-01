@@ -220,7 +220,7 @@ quality presets + per-stage times for the readout (#1721)"]
 Screen clipboard: the one clipboard seam, text to the PC only,
 reached through the input session, never logged (#1719)"]
     DESKCUR["desktop/cursor.py\nScreen cursor: GetCursorInfo to 0-1 + shape name,\nsent on change, never a bitmap (#1598)"]
-    SYSLOAD["system_load.py\nheader CPU reading: one shared sampler,\none-syscall process snapshot,\ncached behind /api/system/load (#1522)"]
+    SYSLOAD["system_load.py\nheader process rows, memory and level: one shared sampler,\none-syscall process snapshot,\ncached behind /api/system/load; the percent is the hub's (monitoring/lane_load.py)"]
     PORTLIST["ports/listeners.py\nApps tab other-ports list: one background scan,\ncached behind /api/ports/probe (#2634)"]
     APPLINKS["ports/app_links.py
 the host and scheme of every app link:

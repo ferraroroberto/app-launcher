@@ -415,9 +415,13 @@ def test_the_route_answers_from_the_cache_without_touching_psutil(webapp_client,
     for name in ("cpu_times", "cpu_percent", "virtual_memory", "process_iter", "cpu_count", "Process"):
         monkeypatch.setattr(sl.psutil, name, forbidden)
     monkeypatch.setattr(sl, "_process_times", forbidden)
+    # Never the live hub.
+    hub = {"state": "ok", "percent": 31, "owners": []}
+    monkeypatch.setattr("src.monitoring.lane_load.machine", lambda base_url: hub)
     body = client.get("/api/system/load").json()
     assert body["level"] == "normal"
-    assert body["cpu_percent"] == 55.0
+    # The sample was 55% busy: the number shown is the hub's, and only the hub's.
+    assert body["cpu"] == hub and "cpu_percent" not in body
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="the one-call snapshot is Windows-only")

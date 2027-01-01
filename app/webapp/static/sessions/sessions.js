@@ -48,7 +48,6 @@ import { MARK_WORDS, attentionChip, chip, sessionMarkState, sessionRowMeta, sess
 import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
 import { statusMark } from '../_vendored/controls/action-row/status-mark.js';
 import { laneShare, wireLaneLoad } from './lane-load.js';
-import { renderCpu } from './cpu-section.js';
 import { swipeInProgress } from '../_vendored/controls/action-row/swipe.js';
 import { renderUsage } from '../widgets/usage-meter.js';
 import { confirmAndRestart } from '../shared/session-restart.js';
@@ -590,7 +589,6 @@ function applySessions(body) {
   state.ownerChecks = typeof body.owner_checks === 'number' ? body.owner_checks : null;
   if (sessionsKnown()) setAsyncState(els.sessionsState, 'ready');
   renderSessions();
-  renderCpu(body.cpu);
 }
 
 // A list (live or last-known) is on screen; before that a redraw would only
@@ -618,8 +616,6 @@ async function readSessions() {
   } catch (exc) {
     // Sessions polling is best-effort — don't spam toasts.
     logPollFailure('sessions fetch failed', exc);
-    // An old figure would pass for the machine's load now.
-    renderCpu(null);
     failedFetchState(els.sessionsState, sessionsKnown(), state.sessionsReadAt, 'the sessions', retrySessions);
     return false;
   }

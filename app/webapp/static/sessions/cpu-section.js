@@ -1,6 +1,7 @@
 /* The folded CPU section of the Sessions card: the machine's CPU and its split
- * by owner, as `cpu` on the sessions list. The figures are the hub's; nothing is
- * measured or added up here. Open or folded lasts only as long as the page.
+ * by owner. It draws the `cpu` of the header's own reading (system-load.js), so
+ * the two always show one sample. The figures are the hub's; nothing is measured
+ * or added up here. Open or folded lasts only as long as the page.
  */
 
 const NAMES = { lane: 'Lanes', job: 'Jobs', app: 'Apps', other: 'Other', idle: 'Idle' };

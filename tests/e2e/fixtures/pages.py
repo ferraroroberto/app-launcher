@@ -243,7 +243,7 @@ def authed_page(context: BrowserContext) -> Iterator[Page]:
 _QUIET_SYSTEM_HEALTH = json.dumps({"verdict": "ok", "why": None, "reason": None, "fix": None})
 
 _QUIET_SYSTEM_LOAD = json.dumps({
-    "level": "normal", "reason": None, "cpu_percent": 12.0,
+    "level": "normal", "reason": None, "cpu": {"state": "ok", "percent": 12, "owners": []},
     "memory": {"used_bytes": 8 * 1024**3, "total_bytes": 32 * 1024**3, "percent": 25.0},
     "top": [], "cores": 8, "age_seconds": 1.0,
     "launcher": {

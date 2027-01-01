@@ -121,4 +121,32 @@ def test_the_machine_split_is_the_hubs_totals_or_wholly_unknown(
     else:
         assert got["state"] == "ok" and got["percent"] == 60
         assert [(o["id"], o["percent"]) for o in got["owners"]] == [
-            ("lane", 20.0), ("job", 1.0), ("app", 30.0), ("other", 9.0), ("idle", 40.0)]
+            ("lane", 20), ("job", 1), ("app", 30), ("other", 9), ("idle", 40)]
+
+
+def test_the_shown_shares_add_up_to_the_shown_percent(monkeypatch: pytest.MonkeyPatch) -> None:
+    lane_load.reset()
+    # Rounded one by one these read 12 + 33 + 20, one over the 64% shown.
+    split = {"lane": 11.6, "job": 0.2, "app": 32.6, "other": 19.5, "unknown": 0.0, "unseen": 0.0, "idle": 36.1}
+    body = {"state": "ok", "sampled_at": 1.0, "lanes": [], "machine": {"cpu_percent": 63.9},
+            "owners": {k: {"cpu_percent": v} for k, v in split.items()}}
+    monkeypatch.setattr(lane_load.hub_lanes, "lanes", lambda base: body)
+    got = lane_load.machine(HUB, now=0.0)
+    lane_load.reset()
+    shares = {o["id"]: o["percent"] for o in got["owners"]}
+    assert got["percent"] == 64 and shares["idle"] == 36
+    assert shares["lane"] + shares["app"] + shares["other"] == 64
+    assert shares["job"] == 0.2, "under a point stays visible as <1%"
+
+
+@pytest.mark.parametrize("cpu, other", [
+    ({"state": "ok", "percent": 50}, 6.0),
+    ({"state": "ok", "percent": 5}, 0.0),
+    ({"state": "unknown", "percent": None}, None),
+])
+def test_the_headers_reading_takes_the_percent_from_the_hub_only(cpu, other) -> None:
+    sampled = {"level": "normal", "cpu_percent": 81.0, "cores": 16, "top": [{"cores": 2.0}],
+               "other_cores": 10.96}
+    body = lane_load.header_reading(sampled, cpu)
+    assert "cpu_percent" not in body, "the sampler's percent must never stand in"
+    assert body["cpu"] == cpu and body["other_cores"] == other

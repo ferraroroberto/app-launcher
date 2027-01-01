@@ -130,7 +130,11 @@ _MOCKS = {
     # The host may be in a Remote Desktop session, which adds a Settings line.
     "/api/desktop-session": {"state": "local", "this_pc": True},
     r"/api/version": {"git_sha": "0000000", "built_at": "2026-01-15 08:00"},
-    r"/api/system/load": {"level": "normal", "reason": None, "cpu_percent": 12.0, "cores": 8, "top": [],
+    r"/api/system/load": {"level": "normal", "reason": None, "cores": 8, "top": [],
+                          "cpu": {"state": "ok", "percent": 56, "owners": [
+                              {"id": "lane", "percent": 22}, {"id": "job", "percent": 4},
+                              {"id": "app", "percent": 21}, {"id": "other", "percent": 9},
+                              {"id": "idle", "percent": 44}]},
                           "memory": {"used_bytes": 8 * 1024**3, "total_bytes": 32 * 1024**3, "percent": 25.0},
                           "age_seconds": 1.0,
                           "launcher": {"level": "ok", "why": None, "session_host": {"state": "ok"},
@@ -138,9 +142,7 @@ _MOCKS = {
     r"/api/system/health": {"verdict": "ok", "why": None, "reason": None, "fix": None},
     r"/api/rate-limits": {"quota_lines": []},
     r"/api/context-filter": {},
-    r"/api/claude-code/sessions": {"sessions": _SESSIONS, "cpu": {"state": "ok", "percent": 56, "owners": [
-        {"id": "lane", "percent": 22}, {"id": "job", "percent": 4}, {"id": "app", "percent": 21},
-        {"id": "other", "percent": 9}, {"id": "idle", "percent": 44}]}},
+    r"/api/claude-code/sessions": {"sessions": _SESSIONS},
     r"/api/claude-code/sessions/s-alpha/context": {
         "percent": 22, "stale": False, "reason": None, "load": _LOAD},
     r"/api/claude-code/git-status": {"projects": []},
