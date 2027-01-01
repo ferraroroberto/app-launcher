@@ -351,12 +351,6 @@
 .tr-edited-line > .tr-edited-row { flex: 1; min-width: 0; width: auto; }
 .tr-edited-chev { flex: none; display: inline-flex; color: var(--muted); }
 .tr-edited-chev .icon { width: var(--icon-inline); height: var(--icon-inline); }
-.tr-edited-head:active,
-.tr-edited-row:active { background: var(--neutral-soft); }
-@media (hover: hover) {
-  .tr-edited-head:hover,
-  .tr-edited-row:hover { background: var(--neutral-soft); }
-}
 /* The margin leaves room for the ghost button's 44px tap target. */
 .tr-edited-more {
   display: block;

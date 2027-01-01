@@ -44,7 +44,7 @@ The fleet's **Settings page**: a full page opened from the header gear, never a 
 - **The group label sits outside and above its card**: `.settings-group-label`, muted, sentence case, 16px/700, about 30px above each group after the first. It is never all caps; the `overline` role is the date-group header only, never a Settings label.
 - **A row** is `.settings-row`: `.settings-row-icon` (the lead glyph, `--icon-title`), `.settings-row-label`, then one trailing item. The label never wraps and keeps its whole width up to 70% of the row; the trailing item takes the rest, so a long value ellipsizes first. A row with one muted hint line wraps the two in `.settings-row-text` (`.settings-row-label` + `.settings-row-hint`). A row may drop the lead glyph.
 - **The first and last visible rows take the card's 20px corners on their outer edge** (`border-radius: inherit`; a lone row gets all four, a `hidden` row is skipped, a middle row stays square), so the row's fill and the current tint follow the card's curve instead of being clipped by it.
-- **Hover, press and keyboard focus are one fill of the whole row** (`--card-2`), never a ring, on the row or on the control inside it. Hover applies only where the pointer can hover. In dark the row's muted text steps toward the ink while it is filled, to stay over 4.5:1.
+- **Hover, press and keyboard focus are one fill of the whole row** (`--state-hover`), never a ring, on the row or on the control inside it. Hover applies only where the pointer can hover. The row's muted text steps toward the ink while it is filled, to stay over 4.5:1.
 - **Every trailing item ends on the card's inner edge** (16px in, symmetric with the left), whatever the variant.
 - **Separators** run from the row's title to the card's inner edge: past the lead glyph when the row has one, from the label when it has none. The first row has none.
 - **Trailing variants** (one per row):
@@ -97,7 +97,8 @@ An app whose Settings is a pane of `overline` headers adopts the page this way: 
 | `--bg` | `#ffffff` | header; the dark canvas |
 | `--card` | `#ffffff` | the cards; the light canvas's base |
 | `--line-muted` | `#d8dee4` | the separator between rows |
-| `--card-2` | `#f6f8fa` | the hovered, pressed or focused row |
+| `--state-hover`, `--state-focus`, `--state-hover-muted` (optional, falls back to `--card-2`) | `#eaeef2` | the hovered, pressed or focused row and its secondary text |
+| `--card-2` | `#f6f8fa` | the same row where the state tokens are not defined |
 | `--accent-soft`, `--accent-text` | mixed / `#0550ae` | the selected row on a wide screen |
 | `--attention-text`, `--danger-text` | `#7d4e00` / `#a40e26` | a toned value |
 | `--control-h`, `--row-sm`, `--row-md` | `36px` / `44px` / `52px` | number field's visible height, select height, row and header height |

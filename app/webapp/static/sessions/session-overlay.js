@@ -204,11 +204,13 @@ export function setSessionMode(mode) {
 }
 
 // The wide layout's list-and-detail: the row whose session is in the
-// docked view keeps the accent tint. The mark is harmless below 1100px,
-// where the view covers the list; CSS only paints it at the wide query.
+// docked view keeps the open row's accent tint (`is-selected`). Below 1100px
+// the view covers the list.
 export function markSelectedSession(sid) {
   document.querySelectorAll('#sessionsList li.session-item').forEach(function (li) {
-    if (sid && li.dataset.sessionId === sid) li.setAttribute('aria-current', 'true');
+    const on = !!sid && li.dataset.sessionId === sid;
+    li.classList.toggle('is-selected', on);
+    if (on) li.setAttribute('aria-current', 'true');
     else li.removeAttribute('aria-current');
   });
 }

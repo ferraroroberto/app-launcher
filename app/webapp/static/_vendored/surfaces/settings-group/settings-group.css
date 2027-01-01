@@ -180,21 +180,27 @@ label.settings-row { cursor: pointer; }
    ring, on the row or on the control inside it. Hover needs a pointer that can
    hover, so a tap never leaves a stuck fill. */
 @media (hover: hover) and (pointer: fine) {
-  :is(button, label).settings-row:not(:disabled):hover { background: var(--card-2); }
+  :is(button, label).settings-row:not(:disabled):hover { background: var(--state-hover, var(--card-2)); }
 }
-:is(button, label).settings-row:is(:active, :focus-visible, :has(:focus-visible)) { background: var(--card-2); }
+:is(button, label).settings-row:is(:active, :focus-visible, :has(:focus-visible)) { background: var(--state-focus, var(--card-2)); }
 button.settings-row:focus-visible,
 label.settings-row :focus-visible { outline: none; }
-/* Dark: --muted falls under 4.5:1 on the fill, so it steps toward --ink there.
+/* --muted falls to 4.5:1 or under on the fill, so it steps toward --ink there.
    Resolved where the theme's own tokens are set, because a row that redefines
    --muted cannot also read it. action-row.css declares the same value. */
 :root,
-[data-theme] { --row-muted-hover: color-mix(in srgb, var(--ink) 12%, var(--muted)); }
-[data-theme="dark"] :is(button, label).settings-row:is(:hover, :active, :focus-visible, :has(:focus-visible)) { --muted: var(--row-muted-hover); }
+[data-theme] { --row-muted-hover: var(--state-hover-muted, color-mix(in srgb, var(--ink) 12%, var(--muted))); }
+:is(button, label).settings-row:is(:active, :focus-visible, :has(:focus-visible)) { --muted: var(--row-muted-hover); }
+@media (hover: hover) and (pointer: fine) {
+  :is(button, label).settings-row:hover { --muted: var(--row-muted-hover); }
+}
 /* The row whose sheet is up beside it on a wide screen; muted text on the tint
  * falls under AA, so its glyphs and plain value take accent-text. */
 .settings-row[aria-current="true"],
-:is(button, label).settings-row[aria-current="true"]:is(:hover, :active, :focus-visible) { background: var(--accent-soft); }
+:is(button, label).settings-row[aria-current="true"]:is(:active, :focus-visible) { background: var(--accent-soft); }
+@media (hover: hover) and (pointer: fine) {
+  :is(button, label).settings-row[aria-current="true"]:not(:disabled):hover { background: var(--accent-soft); }
+}
 .settings-row[aria-current="true"] :is(.settings-row-value:not([data-tone]), .settings-row-icon, .settings-row-chevron) {
   color: var(--accent-text);
 }

@@ -35,7 +35,6 @@
 }
 .drill-row:has(.srow-meta) { min-height: var(--row-lg); }
 .drill-row[hidden] { display: none; }
-.drill-row:active { background: var(--accent-soft); }
 .drill-row .avatar-glyph { color: var(--accent); }
 .drill-row-chevron {
   flex: none;
@@ -196,7 +195,6 @@
    nothing on tap, so no pointer and no pressed fill. Trailing: the row's one
    other trailing item keeps its own width. */
 .action-row-main.is-inert { cursor: default; }
-.action-row-main.is-inert:active { background: transparent; }
 .action-row > .action-row-trailing { flex: none; }
 
 /* The Projects toolbar is the launch toolbar alone; the git refresh rides

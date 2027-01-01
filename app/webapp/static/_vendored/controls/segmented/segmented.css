@@ -70,8 +70,11 @@
   width: var(--icon-title);
   height: var(--icon-title);
 }
-.segmented-item:not(:disabled):not([aria-pressed="true"]):hover {
-  background: color-mix(in srgb, var(--muted) 10%, transparent);
+/* A tint over the track, not --state-hover: that grey is the track's own. */
+@media (hover: hover) and (pointer: fine) {
+  .segmented-item:not(:disabled):not([aria-pressed="true"]):hover {
+    background: color-mix(in srgb, var(--muted) 10%, transparent);
+  }
 }
 .segmented-item:active:not(:disabled) { transform: scale(0.96); }
 

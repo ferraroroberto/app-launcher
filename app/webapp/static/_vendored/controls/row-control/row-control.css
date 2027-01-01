@@ -28,9 +28,9 @@
 /* A row that is neither a label nor a button (a date row, a row with its own
    trailing button) fills like one that is. */
 @media (hover: hover) and (pointer: fine) {
-  .row-control:not(:disabled):hover { background: var(--card-2); }
+  .row-control:not(:disabled):hover { background: var(--state-hover, var(--card-2)); }
 }
-.row-control:has(:focus-visible) { background: var(--card-2); }
+.row-control:has(:focus-visible) { background: var(--state-focus, var(--card-2)); }
 
 /* ------------------------------------------------------------------ picker */
 
@@ -151,9 +151,12 @@
 
 .row-control-group { border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; }
 
-/* Dark: the muted text drops under 4.5:1 on the fill, so it steps toward the
+/* The muted text drops to 4.5:1 or under on the fill, so it steps toward the
    ink while the row is filled. */
-[data-theme="dark"] .row-control:is(:hover, :active, :focus-within) { --muted: var(--row-muted-hover); }
+.row-control:is(:active, :focus-within) { --muted: var(--row-muted-hover); }
+@media (hover: hover) and (pointer: fine) {
+  .row-control:hover { --muted: var(--row-muted-hover); }
+}
 
 /* ------------------------------------------------------ dense edit surface */
 

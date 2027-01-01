@@ -19,3 +19,15 @@ def stylesheet_text() -> str:
     names = _STYLES_LINK.findall(index)
     assert names, "index.html links no styles/*.css"
     return "".join((STATIC / name).read_text(encoding="utf-8") for name in names).replace("\r\n", "\n")
+
+
+def theme_tokens(selector: str) -> dict[str, str]:
+    """The tokens ``selector`` declares: the shared token file's, then the app's own, which load after it."""
+    shared = (STATIC / "_vendored" / "shell" / "tokens" / "tokens.css").read_text(encoding="utf-8")
+    got: dict[str, str] = {}
+    for css in (shared, stylesheet_text()):
+        bare = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+        block = re.search(r"(?m)^" + re.escape(selector) + r"\s*\{([^{}]*)\}", bare)
+        assert block, f"no top-level {selector} rule"
+        got.update({k: v.strip() for k, v in re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", block.group(1))})
+    return got
