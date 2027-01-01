@@ -194,6 +194,7 @@ def _check_offers(page: Page, sheet, answer) -> None:
 
 def check_package_sync(page: Page) -> None:
     running = {**_IDLE, "total": 6, "current": _label("alpha-site", "fleet-helpers"), "started_at": "s",
+               "step": "running its gate (verify-before-ship)", "step_at": "2026-01-01T00:00:00Z",
                "items": _ITEMS}
     progress = {"now": running}
 
@@ -237,6 +238,8 @@ def check_package_sync(page: Page) -> None:
     expect(sheet.locator("#packageSyncSheetIn > li")).to_have_count(5)
     expect(sheet.locator("#packageSyncSheetIn > li").first).to_contain_text("alpha-site · fleet-helpers · 1.0.0 → 1.1.0")
     expect(sheet.locator("#packageSyncConfirm")).to_be_disabled()
+    expect(sheet.locator("#packageSyncSheetIn > li").first).to_contain_text(
+        re.compile(r"running its gate \(verify-before-ship\), \d"))
 
     _check_closed_run(page, card, sheet, progress, running)
 

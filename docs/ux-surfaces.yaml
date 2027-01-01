@@ -831,7 +831,7 @@ surfaces:
     holds:
       - "three labelled sections: Package sources, In this update and Not in this update, the last two with their row counts"
       - the plan, one line per package move with its versions, and every other pin with why it will not move
-      - during a run, how far it is in package moves and what that counts (one per repo and package), the finished, running and waiting moves in run order, naming the update bot's superseded PRs it closed or could not confirm closed
+      - during a run, how far it is in package moves and what that counts (one per repo and package), the finished, running and waiting moves in run order, the running one with the step it is on and how long that step has run, naming the update bot's superseded PRs it closed or could not confirm closed
       - after it, In this update opens with the totals per result naming each repo, package and versions (updated folded), then one line per move, those that need a person first; Not in this update gives the rest with their reasons
       - on a failed repo that kept its branch, its failing checks folded, Copy fix prompt and Send to chief; on an unknown one, its cause, a Next line and the same two buttons
     does:
