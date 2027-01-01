@@ -15,9 +15,9 @@ import { actionRow, ACTION_ROW_MENU } from '../widgets/action-rows.js';
 import { fmtDuration } from '../shared/format.js';
 import { sessionTitle } from '../shared/session-title.js';
 import { fetchSessions, openSession, openSessionRename } from '../sessions/sessions.js';
-import { liveMark } from './convo-list.js';
+import { drawHeldConvoList, liveMark } from './convo-list.js';
 import { stopSessionIds, toggleConvoPin } from './convo-sheet.js';
-import { swipeInProgress } from '../widgets/swipe-row.js';
+import { swipeInProgress } from '../_vendored/controls/action-row/swipe.js';
 
 const POLL_MS = 5000;
 const STATE_WORDS = { running: 'Running', waiting: 'Waiting for you', unknown: 'Status not known' };
@@ -153,6 +153,7 @@ function paint() {
     els.lifeOsLiveList.replaceChildren.apply(els.lifeOsLiveList, items);
     menu.endRender();
   }
+  drawHeldConvoList();
   onPaint();
 }
 

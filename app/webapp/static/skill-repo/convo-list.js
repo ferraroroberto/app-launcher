@@ -7,7 +7,9 @@
 import { els } from '../state.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { actionRow } from '../widgets/action-rows.js';
-import { isMarkState, statusMark } from '../widgets/status-mark.js';
+import { isStatus, statusMark } from '../_vendored/controls/action-row/status-mark.js';
+import { swipeInProgress } from '../_vendored/controls/action-row/swipe.js';
+import { MARK_WORDS } from '../widgets/glance.js';
 import { tieredItems } from './convo-match-tier.js';
 import { attachRowMenu, endRowMenus } from './convo-menu.js';
 import {
@@ -19,12 +21,13 @@ import { convoId, convoName, convoSummary, convoWhen } from './convo-text.js';
 // The row's live state. Anything the server did not say in its own words is
 // not known, and never reads as "no session".
 export function liveState(r) {
-  return r.live === 'none' || isMarkState(r.live) ? r.live : 'unknown';
+  return r.live === 'none' || isStatus(r.live) ? r.live : 'unknown';
 }
 
 // The status mark, or null when no session is attached.
 export function liveMark(r) {
-  return statusMark(liveState(r));
+  const state = liveState(r);
+  return statusMark(state, MARK_WORDS[state]);
 }
 
 // The conversation whose sheet was last opened; its row keeps the fill until
@@ -111,11 +114,21 @@ function groupHead(text, glyph) {
   return li;
 }
 
+// A draw skipped because a row was under a finger or resting open.
+let held = null;
+
+// Make that draw once no row is; live-now.js asks on each of its polls.
+export function drawHeldConvoList() {
+  if (held) renderConvoList(held.rows, held.opts);
+}
+
 // Draw `rows`, already in order. opts: `scoped` (one skill's list, so a row
 // need not name it), `created` (the date shown is the creation date), `byRank`
 // (the server's own order) and `sortName`, the sub-heading over the rest once
 // some are pinned.
 export function renderConvoList(rows, opts) {
+  held = swipeInProgress(els.lifeOsConvoList) ? { rows: rows, opts: opts } : null;
+  if (held) return;
   const toItem = function (r, chips) { return convoRow(r, chips, opts); };
   const pinned = rows.filter(function (r) { return r.pinned; });
   const rest = rows.filter(function (r) { return !r.pinned; });

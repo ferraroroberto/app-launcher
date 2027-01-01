@@ -18,6 +18,8 @@ from tests.e2e.board._chief_support import (
     _route_plan_from,
     _route_voice,
 )
+from tests.e2e.fixtures.waits import flush_requests
+from tests.e2e.life_os.test_life_os_conversation_list import _SWIPE
 
 pytestmark = pytest.mark.smoke
 
@@ -26,6 +28,8 @@ _UNDO_MS = 6000
 _STAMP = "2026-09-27T09:00:00Z"
 # board-answers.js ARM_MS: a first tap on the trash only arms it for this long.
 _ARM_MS = 4000
+# Past the Board's poll period.
+_POLL_MS = 6000
 
 
 def _remove_twice(block) -> None:
@@ -137,3 +141,21 @@ def test_remove_question_undo_then_write_with_no_chief_message(
     # plan, so it is guarded by the newer stamp, not the one the sheet opened on.
     assert calls[1] == ("q-days", {"updated_at": "2026-09-27T09:05:00Z"}), calls
     assert chief_posts == [], "removing a question sends the chief nothing"
+
+    # A row resting open on its swipe pane outlives the poll that changes the plan.
+    dialog.locator("#chiefAnswersClose").click()
+    expect(dialog).to_be_hidden()
+    out = page.evaluate(_SWIPE, {"index": 0, "dx": -100, "type": "touch",
+                                 "rows": "#boardChiefPlan .board-plan-waiting"})
+    assert out["after"] == "trailing", out
+    current["waiting"] = current["waiting"][:1]
+    current["plan"] = _plan_with(tmp_path, current["waiting"], updated_at="2026-09-27T09:10:00Z")
+    with page.expect_response(re.compile(r".*/api/board/chief-plan$")):
+        page.clock.run_for(_POLL_MS)
+    flush_requests(page)
+    expect(rows).to_have_count(2)
+    expect(rows.first).to_have_attribute("data-swipe", "trailing")
+    # A tap elsewhere closes it, and the next poll draws.
+    page.locator("body").dispatch_event("pointerdown")
+    _fake_clock.advance(page, _POLL_MS)
+    expect(rows).to_have_count(1)

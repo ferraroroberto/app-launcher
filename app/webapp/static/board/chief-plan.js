@@ -8,6 +8,7 @@ import { els, state } from '../state.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { chip, stateWord } from '../widgets/glance.js';
 import { actionRow } from '../widgets/action-rows.js';
+import { swipeInProgress } from '../_vendored/controls/action-row/swipe.js';
 import { openChiefAnswers, openOwnerAnswers, syncChiefAnswers } from './board-answers.js';
 import { agoText, newestDateFirst, plural, shortDate } from '../shared/format.js';
 import { answeredKeys, isRemoving, itemKey, removingIds } from './chief-keys.js';
@@ -473,7 +474,8 @@ export function renderChiefPlan(body, liveRead) {
   const sent = shownJobs(allJobs(body && body.answer_jobs));
   // Rebuilt only when what it shows changes, not on every 5 s poll.
   const sig = JSON.stringify([plan, run, age, answered, filter, index, sent, removingIds()]);
-  if (host.dataset.sig === sig) return;
+  // A question row under a finger, or resting open, stays; the next poll draws.
+  if (host.dataset.sig === sig || swipeInProgress(host)) return;
   host.dataset.sig = sig;
   host.dataset.state = plan.state;
   const nodes = sentGroup(sent);
