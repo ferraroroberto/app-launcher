@@ -292,6 +292,8 @@
 /* The same mark leading its words in the sheet. */
 .lifeos-sheet-live { display: flex; align-items: center; gap: 6px; }
 .lifeos-sheet-live[hidden] { display: none; }
+/* The shared mark ends a row with an inset; here the gap before the words is the line's. */
+.lifeos-sheet-live .action-row-status { margin: 0; }
 .lifeos-sheet-live[data-live="running"] { color: var(--success-text); font-weight: 600; }
 .lifeos-sheet-live .action-row-status[data-status="running"]::before {
   border-color: color-mix(in srgb, var(--success) 28%, transparent);
