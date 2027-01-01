@@ -2880,7 +2880,7 @@ surfaces:
     reach:
       - the kebab of a row under Live now
     holds:
-      - Open and Rename
+      - Stop, Pin or Unpin its saved conversation (greyed with the reason when there is none), Open and Rename
     links:
       - to: terminal.rename-dialog
         via: Rename

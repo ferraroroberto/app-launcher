@@ -95,11 +95,21 @@ function pinSwipe(s) {
   return spec;
 }
 
+function stopSwipe(s) {
+  return {
+    label: 'Stop', glyph: 'octagon-x', tone: 'danger',
+    onCommit: function () { stopSessionIds([s.session_id]); },
+  };
+}
+
 function liveRow(s) {
   const title = liveTitle(s);
   const open = function () { openLive(s); };
   const mark = liveMark({ live: s.state });
   if (mark) mark.addEventListener('click', open);
+  // One spec each for the swipe and the menu item, the mouse's route to it.
+  const stop = stopSwipe(s);
+  const pin = pinSwipe(s);
   const row = actionRow({
     id: s.session_id,
     className: 'lifeos-live-row',
@@ -115,15 +125,20 @@ function liveRow(s) {
     trailing: mark,
     kebabClass: 'lifeos-menu-anchor',
     kebabLabel: 'Session actions',
-    swipe: {
-      leading: {
-        label: 'Stop', glyph: 'octagon-x', tone: 'danger',
-        onCommit: function () { stopSessionIds([s.session_id]); },
-      },
-      trailing: pinSwipe(s),
-    },
+    swipe: { leading: stop, trailing: pin },
   });
   menu.attach(s.session_id, row.kebab, [
+    {
+      // Not `danger`: the menu would sink it below the others, and it leads.
+      dataset: { item: 'lifeos-live-stop', track: 'life-os.live-stop' }, // term-app-exempt: the control's own ids
+      glyph: stop.glyph, label: stop.label,
+      onTap: stop.onCommit,
+    },
+    {
+      dataset: { item: 'lifeos-live-pin', track: 'life-os.live-pin' },
+      glyph: pin.glyph, label: pin.label, disabled: pin.disabled, hint: pin.reason,
+      onTap: pin.onCommit,
+    },
     {
       dataset: { item: 'lifeos-live-open', track: 'life-os.live-open' },
       glyph: 'messages-square', label: 'Open',

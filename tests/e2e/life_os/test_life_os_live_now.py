@@ -216,6 +216,10 @@ def test_the_group_says_what_it_knows_then_renames_and_opens(
     authed_page.locator("#tabLifeOS").click()
     authed_page.locator("#lifeOsLiveList .action-row-kebab").click()
     surface(authed_page, "lifeos.live-menu")
+    # Both swipe actions are in the menu too: a mouse never swipes.
+    menu = open_row_menu(authed_page)
+    expect(menu.locator("[data-item=lifeos-live-stop]")).to_be_enabled()
+    expect(menu.locator("[data-item=lifeos-live-pin]")).to_be_visible()
     open_row_menu(authed_page).locator("[data-item=lifeos-live-rename]").click()
     field = authed_page.locator("#sessionRenameInput")
     expect(field).to_have_value("journal-daily")
