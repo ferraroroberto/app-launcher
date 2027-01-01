@@ -507,8 +507,10 @@ body.terminal-open {
 /* Dictation unavailable, on aria-disabled so a tap still lands and says why.
    The field-boundary grey, a step quieter than a live glyph: the hairline colour a
    disabled icon takes all but vanishes on dark, and an unseen mic reads as a missing one. */
-.icon-button.compose-record[aria-disabled="true"],
-.icon-button.compose-record[aria-disabled="true"]:hover { color: var(--control-border); cursor: default; }
+.icon-button.compose-record[aria-disabled="true"] { color: var(--control-border); cursor: default; }
+@media (hover: hover) and (pointer: fine) {
+  .icon-button.compose-record[aria-disabled="true"]:hover { color: var(--control-border); cursor: default; }
+}
 /* Arming: the tap landed and the mic is starting — an
    hourglass in the accent, so a second tap is not needed to find out. */
 .compose-record.arming { color: var(--accent-text); cursor: progress; }
