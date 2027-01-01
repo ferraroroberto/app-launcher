@@ -521,7 +521,7 @@ surfaces:
     reach:
       - the second card of the Code tab
     holds:
-      - one row per running session with the title, a line of folder, model, status, age and uptime, a plain CPU percentage, a status mark and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
+      - one row per running session with the title, a line of folder, model, status, age and uptime, a plain CPU percentage, a status mark (none while idle or detached) and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
       - the mark is a spinner while the agent works, a blue dot while it waits for you, a pause symbol while it is idle, a red dot after a Stop until the row leaves, a question mark when the status cannot be read, and nothing when detached
       - the CPU percentage is the session's share of all the machine's cores, in tabular figures, and a dash when it is unknown
       - the chief's row first, with Start while it is stopped
@@ -2880,7 +2880,7 @@ surfaces:
     reach:
       - the kebab of a row under Live now
     holds:
-      - Open and Rename
+      - Stop, Pin or Unpin its saved conversation (greyed with the reason when there is none), Open and Rename
     links:
       - to: terminal.rename-dialog
         via: Rename

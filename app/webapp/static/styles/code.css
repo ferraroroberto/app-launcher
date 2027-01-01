@@ -192,7 +192,7 @@ html[data-usage-shows=""] .usage-card { display: none; }
    a 28px slot, so figures and marks each share one centre line. */
 .session-trail { display: flex; flex: none; align-items: center; gap: 4px; }
 .session-mark-slot { display: flex; flex: none; justify-content: center; width: 28px; }
-#sessionsList .lifeos-live { width: 28px; }
+#sessionsList .action-row-status { width: 28px; margin: 0; }
 /* The stopped chief's Start stands on the mark's line: its 44px target reaches
    back over the row, never over the kebab. */
 #sessionsList .chief-verb { width: 28px; }

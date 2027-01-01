@@ -180,7 +180,7 @@ def test_life_os_conversations_empty_state_when_no_index(
 _MEASURE_ROWS = """root => {
   const sizes = new Set();
   root.querySelectorAll('.lifeos-convo-row *').forEach(el => {
-    if (el.closest('.swipe-pane')) return;
+    if (el.closest('.action-row-swipe-pane')) return;
     if ([...el.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())) {
       sizes.add(getComputedStyle(el).fontSize);
     }
