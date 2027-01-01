@@ -1,0 +1,36 @@
+/* Fleet design tokens, wide gamut: the same colours for a P3 screen.
+ *
+ * GENERATED from design-source.json by scripts/tools/tokens_gen.py. Do not edit.
+ *
+ * VENDORED VERBATIM from project-scaffolding. Optional: link it right after
+ * tokens.css.
+ */
+
+@media (color-gamut: p3) {
+  :root {
+    --accent: oklch(0.52 0.18 256);
+    --accent-fill: oklch(0.52 0.18 256);
+    --success: oklch(0.55 0.14 150);
+    --danger: oklch(0.55 0.20 25);
+    --deficit: oklch(0.55 0.20 25);
+    --attention: oklch(0.55 0.11 80);
+    --tile-green: oklch(0.57 0.15 150);
+    --tile-blue: oklch(0.52 0.18 256);
+    --tile-purple: oklch(0.55 0.22 295);
+    --tile-orange: oklch(0.56 0.16 50);
+    --tile-yellow: oklch(0.66 0.13 85);
+  }
+  [data-theme="dark"] {
+    --accent: oklch(0.64 0.18 256);
+    --accent-fill: oklch(0.57 0.21 260);
+    --success: oklch(0.72 0.18 150);
+    --danger: oklch(0.68 0.20 25);
+    --deficit: oklch(0.68 0.20 25);
+    --attention: oklch(0.77 0.13 85);
+    --tile-green: oklch(0.55 0.17 146);
+    --tile-blue: oklch(0.57 0.21 260);
+    --tile-purple: oklch(0.58 0.23 296);
+    --tile-orange: oklch(0.57 0.17 45);
+    --tile-yellow: oklch(0.57 0.13 75);
+  }
+}

@@ -40,7 +40,10 @@
  * a switch, a value, a stepper or a segmented verb cluster, a sibling of the
  * main button so a press on it never opens the row's detail sheet. Every
  * rule below that serves them is new and selects only their own classes, so
- * a row without them renders exactly as before.
+ * a row without them renders exactly as before. The same holds for the two
+ * opt-in parts further down: the status mark (status-mark.js) and swipe actions
+ * (swipe.js). The whole-row states at the end of the file need no opt-in: a row
+ * whose main part is a button or a link has them.
  */
 
 /* The rows are full-bleed, so the card that holds them drops its padding.
@@ -86,7 +89,6 @@
   text-decoration: none;
   cursor: pointer;
 }
-.action-row-main:active { background: var(--accent-soft); }
 
 .action-row-title {
   display: block;
@@ -234,12 +236,11 @@
  * at rest, a checked one when pressed: the glyph's shape is the channel that
  * reads without hue, and icon-button's pressed colour (accent-text) is the
  * second. The caller flips aria-pressed only. The pressed colour holds under
- * hover (icon-button's hover would otherwise win, and a tap leaves a sticky
- * hover on a phone), as the favorite's does. */
+ * hover (icon-button's hover would otherwise win), as the favorite's does. */
 .action-row-check .action-row-check-on { display: none; }
-.action-row .action-row-check[aria-pressed="true"],
-.action-row .action-row-check[aria-pressed="true"]:not(:disabled):hover {
-  color: var(--accent-text);
+.action-row .action-row-check[aria-pressed="true"] { color: var(--accent-text); }
+@media (hover: hover) and (pointer: fine) {
+  .action-row .action-row-check[aria-pressed="true"]:not(:disabled):hover { color: var(--accent-text); }
 }
 .action-row-check[aria-pressed="true"] .action-row-check-off { display: none; }
 .action-row-check[aria-pressed="true"] .action-row-check-on { display: inline-block; }
@@ -250,9 +251,9 @@
  * only. `.action-row` in the selectors lifts them above icon-button's own
  * pressed/hover colours whatever the link order. */
 .action-row-fav .action-row-fav-on { display: none; }
-.action-row .action-row-fav[aria-pressed="true"],
-.action-row .action-row-fav[aria-pressed="true"]:not(:disabled):hover {
-  color: var(--attention);
+.action-row .action-row-fav[aria-pressed="true"] { color: var(--attention); }
+@media (hover: hover) and (pointer: fine) {
+  .action-row .action-row-fav[aria-pressed="true"]:not(:disabled):hover { color: var(--attention); }
 }
 .action-row-fav[aria-pressed="true"] .action-row-fav-off { display: none; }
 .action-row-fav[aria-pressed="true"] .action-row-fav-on { display: inline-block; }
@@ -265,9 +266,9 @@
  * kept as an alias that renders identically so an app that still emits it
  * does not break on re-vendoring; new markup omits it. */
 
-.action-row .action-row-kebab[aria-expanded="true"],
-.action-row .action-row-kebab[aria-expanded="true"]:not(:disabled):hover {
-  color: var(--accent);
+.action-row .action-row-kebab[aria-expanded="true"] { color: var(--accent); }
+@media (hover: hover) and (pointer: fine) {
+  .action-row .action-row-kebab[aria-expanded="true"]:not(:disabled):hover { color: var(--accent); }
 }
 
 /* The one trailing item in place of the kebab: a switch (.toggle), a value, a
@@ -332,3 +333,200 @@
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
+
+/* ---------- Opt-in: status mark (status-mark.js) ----------
+ * One small mark between the text and the kebab. It has no legend, so its
+ * words are its accessible name and tooltip: they, not the colour, are what
+ * tells the two dots (waiting, stopping) apart. */
+.action-row-status {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: var(--icon-inline);
+  height: var(--icon-inline);
+}
+/* No kebab after it: line up with the text column's inset, as a trailing item does. */
+.action-row-status:last-child { margin-right: 10px; }
+.action-row-status::before { box-sizing: border-box; }
+.action-row-status[data-status="running"]::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--control-border);
+  border-top-color: var(--ink);
+  border-radius: 50%;
+  animation: action-row-status-spin 0.8s linear infinite;
+}
+.action-row-status[data-status="waiting"]::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+.action-row-status[data-status="stopping"]::before {
+  content: "";
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--deficit);
+}
+/* Drawn as text, not a sprite glyph: a missing glyph would leave the one state
+ * that means "could not tell" blank, which reads as nothing running. */
+.action-row-status[data-status="unknown"]::before {
+  content: "?";
+  content: "?" / "";
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  color: var(--muted);
+  font-size: var(--font-caption);
+  font-weight: 700;
+  line-height: 1;
+}
+@keyframes action-row-status-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .action-row-status[data-status="running"]::before { animation: none; }
+}
+
+/* Secondary text on a filled row: --muted alone falls to 4.5:1 or under on the
+ * hover fill (4.50 light, 4.08 dark) and on the selected tint (4.17 light,
+ * 3.81 dark), so it steps toward --ink there. Resolved where the theme's own
+ * tokens are set, because a row that redefines --muted cannot also read it. */
+:root,
+[data-theme] {
+  --row-muted-hover: var(--state-hover-muted, color-mix(in srgb, var(--ink) 12%, var(--muted)));
+  --row-muted-selected: var(--state-selected-muted, color-mix(in srgb, var(--ink) 20%, var(--muted)));
+  --row-muted-pressed: var(--state-pressed-muted, color-mix(in srgb, var(--ink) 25%, var(--muted)));
+}
+
+/* ---------- Opt-in: swipe actions (swipe.js) ----------
+ * The row's content is one opaque surface that slides over two panes; the
+ * track clips both. The surface takes the row's inline padding and leaves
+ * vertical pans to the browser, so scrolling the list is never blocked. It has
+ * no z-index: a stacking context would put a menu opened from the row under
+ * the rows after it. */
+.action-row.has-swipe { padding: 0; }
+.action-row-swipe-track {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  overflow: hidden;
+}
+.action-row-swipe-surface {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  padding: 0 4px;
+  /* An opaque card, so a pane never shows through; the row's state fill, which
+   * may be translucent, is laid over it as an inset shadow. */
+  background: var(--card);
+  box-shadow: inset 0 0 0 100vmax var(--row-fill, transparent);
+  touch-action: pan-y;
+  transition: transform 0.2s ease-out;
+}
+.action-row.is-swiping .action-row-swipe-surface { transition: none; }
+.action-row-swipe-pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  visibility: hidden;
+}
+.action-row-swipe-pane[data-side="trailing"] { justify-content: flex-end; }
+.action-row[data-swipe="leading"] .action-row-swipe-pane[data-side="leading"],
+.action-row[data-swipe="trailing"] .action-row-swipe-pane[data-side="trailing"] { visibility: visible; }
+.action-row-swipe-pane[data-tone="accent"] { background: var(--accent-fill); color: var(--accent-fg); }
+/* --card, not --accent-fg: white is under 4.5:1 on the dark --deficit. */
+.action-row-swipe-pane[data-tone="danger"] { background: var(--deficit); color: var(--card); }
+.action-row-swipe-pane[data-tone="neutral"] {
+  background: color-mix(in srgb, var(--muted) 30%, var(--card));
+  color: var(--ink);
+}
+.action-row-swipe-pane.is-disabled {
+  background: color-mix(in srgb, var(--muted) 16%, var(--card));
+  color: var(--row-muted-selected);
+}
+.action-row-swipe-btn {
+  width: 88px;                 /* row-swipe.paneWidth; swipe.js rests the row at it */
+  min-height: var(--row-sm);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 0 6px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: var(--font-caption);
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.action-row-swipe-pane.is-disabled .action-row-swipe-btn { cursor: default; }
+.action-row-swipe-btn .icon {
+  width: var(--bottom-tabs-icon, 20px);
+  height: var(--bottom-tabs-icon, 20px);
+  transition: transform 0.15s ease-out;
+}
+/* Past the full-swipe line the glyph grows, so a release there is seen to
+ * commit before it does. */
+.action-row.is-swipe-armed .action-row-swipe-btn .icon { transform: scale(1.3); }
+@media (prefers-reduced-motion: reduce) {
+  .action-row-swipe-surface,
+  .action-row-swipe-btn .icon { transition: none; }
+}
+
+/* ---------- Whole-row states ----------
+ * A row that opens or does something fills as a whole. An .action-row has the
+ * states when its main part is a <button> or an <a href> that is not disabled;
+ * a row of facts has none. `.row-hover` gives them to any other row element:
+ * another list's <li>, a <tr>. Its one opening control is then `.row-main`, and
+ * a row that is itself the control needs none.
+ *
+ * Weakest first: hover, selected, keyboard focus, pressed. Hover only where
+ * there is a pointer, so a tap never leaves a stuck fill. */
+@media (hover: hover) and (pointer: fine) {
+  .row-hover:hover,
+  .action-row:where(:has(:is(button, a[href]).action-row-main:not(:disabled, [aria-disabled="true"]))):hover {
+    --row-fill: var(--state-hover, var(--card-2));
+    --muted: var(--row-muted-hover);
+    background-color: var(--row-fill);
+  }
+}
+/* `.is-open` (its detail is showing) is the selected state, as `.is-selected`
+ * is: the accent tint, on every device and under the cursor. */
+:is(.action-row, .row-hover):is(.is-open, .is-selected) {
+  --row-fill: var(--state-selected, var(--accent-soft));
+  --muted: var(--row-muted-selected);
+  background-color: var(--row-fill);
+}
+/* Focus wins over the tint: with no ring, a tab stop that kept the tint would
+ * be invisible. */
+:is(.action-row, .row-hover):is(:focus-visible, :has(:is(.action-row-main, .row-main):focus-visible)) {
+  --row-fill: var(--state-focus, var(--card-2));
+  --muted: var(--row-muted-hover);
+  background-color: var(--row-fill);
+  outline: none;
+}
+/* A press on another control in the row is that control's, not the row's. */
+.row-hover:active:not(:has(:is(a, button, input, select, textarea, label):not(.action-row-main, .row-main):active)),
+.action-row:has(:is(button, a[href]).action-row-main:not(:disabled, [aria-disabled="true"]):active) {
+  --row-fill: var(--state-pressed, var(--card-2));
+  --muted: var(--row-muted-pressed);
+  background-color: var(--row-fill);
+}
+/* The row paints the state, so the control inside it draws no ring. */
+:is(.action-row-main, .row-main):focus-visible { outline: none; }
+
+/* A fill or a pane follows the card's rounded corners. */
+.card.action-list { overflow: hidden; }

@@ -97,7 +97,7 @@
 
 /* Hover only where there is a pointer: on touch a sticky :hover would leave the
  * last-tapped row tinted. */
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .row-menu-item:hover { background: var(--accent-soft); }
 }
 /* Keyboard focus: the ring sits inside the row, so the menu's padding and
@@ -114,7 +114,7 @@
   color: var(--muted);
   cursor: default;
 }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .row-menu-item[aria-disabled="true"]:hover { background: transparent; }
 }
 

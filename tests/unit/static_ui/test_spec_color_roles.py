@@ -8,7 +8,7 @@ input boundary, 3:1 against the card) and ``neutral-soft`` (the chip fill), and
 these names, so a theme that doesn't define one hands those components an
 unset variable.
 
-This file pins three things in the app's stylesheets:
+This file pins three things in the shared token file and the app's stylesheets:
 
 - each role is defined in both themes at the spec value;
 - no rule sets a base hue as text over that hue's own tint;
@@ -22,7 +22,9 @@ from __future__ import annotations
 
 import re
 
-from tests._css import stylesheet_text
+from tests._css import STATIC, stylesheet_text
+
+_TOKENS = STATIC / "_vendored" / "shell" / "tokens" / "tokens.css"
 
 # design.md / design.dark.md colors (fleet-config#963) and typography.body-sm (#992).
 _LIGHT = {
@@ -51,25 +53,24 @@ def _css() -> str:
     return re.sub(r"/\*.*?\*/", "", stylesheet_text(), flags=re.S)
 
 
-def _block(selector: str) -> str:
-    """The body of the first top-level rule whose selector is exactly ``selector``."""
-    m = re.search(r"(?m)^" + re.escape(selector) + r"\s*\{([^{}]*)\}", _css())
-    assert m, f"no top-level {selector} rule in the stylesheets"
-    return m.group(1)
-
-
-def _decls(body: str) -> dict:
-    return {k.strip(): v.strip() for k, v in re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", body)}
+def _roles(selector: str) -> dict:
+    """What ``selector`` declares in the shared token file, then in the app's own sheets, which load after it."""
+    got = {}
+    for css in (re.sub(r"/\*.*?\*/", "", _TOKENS.read_text(encoding="utf-8"), flags=re.S), _css()):
+        m = re.search(r"(?m)^" + re.escape(selector) + r"\s*\{([^{}]*)\}", css)
+        assert m, f"no top-level {selector} rule"
+        got.update({k.strip(): v.strip() for k, v in re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", m.group(1))})
+    return got
 
 
 def test_light_theme_defines_the_spec_roles() -> None:
-    got = _decls(_block(":root"))
+    got = _roles(":root")
     wrong = {k: got.get(k) for k, v in _LIGHT.items() if got.get(k) != v}
     assert not wrong, f":root role values off the spec (got): {wrong}"
 
 
 def test_dark_theme_defines_the_spec_roles() -> None:
-    got = _decls(_block('[data-theme="dark"]'))
+    got = _roles('[data-theme="dark"]')
     wrong = {k: got.get(k) for k, v in _DARK.items() if got.get(k) != v}
     assert not wrong, f'[data-theme="dark"] role values off the spec (got): {wrong}'
 

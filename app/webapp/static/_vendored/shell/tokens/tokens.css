@@ -1,0 +1,159 @@
+/* Fleet design tokens: every shared colour, size, state, motion and layer value.
+ *
+ * GENERATED from design-source.json by scripts/tools/tokens_gen.py. Do not edit.
+ *
+ * VENDORED VERBATIM from project-scaffolding. Link it before every other
+ * stylesheet: an app's own `:root` value then wins, so linking it changes
+ * nothing the app already defines.
+ */
+
+:root {
+  --bg: #ffffff;
+  --card: #ffffff;
+  --card-off: #f6f8fa;
+  --card-2: var(--card-off);
+  --input-bg: var(--card-off);
+  --ink: #1f2328;
+  --muted: #656d76;
+  --line: #d1d9e0;
+  --line-muted: #d8dee4;
+  --control-border: #818b98;
+  --accent: #0969da;
+  --accent-fg: #ffffff;
+  --accent-fill: #0969da;
+  --accent-text: #0550ae;
+  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
+  --accent-border-soft: color-mix(in srgb, var(--accent) 24%, transparent);
+  --accent-border-strong: color-mix(in srgb, var(--accent) 28%, transparent);
+  --neutral-soft: color-mix(in srgb, var(--muted) 16%, transparent);
+  --success: #1a7f37;
+  --success-text: #116329;
+  --danger: #cf222e;
+  --deficit: #cf222e;
+  --danger-text: #a40e26;
+  --attention: #9a6700;
+  --attention-text: #7d4e00;
+  --toggle-knob: var(--accent-fg);
+  --tile-green: #1f883d;
+  --tile-blue: #0969da;
+  --tile-purple: #8250df;
+  --tile-orange: #bc4c00;
+  --tile-yellow: #bf8700;
+  --tabbar-bg: rgba(255, 255, 255, 0.62);
+  --tabbar-border: rgba(0, 0, 0, 0.08);
+  --tabbar-pill: rgba(0, 0, 0, 0.07);
+  --shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
+  --segment-shadow: 0 1px 3px rgba(31, 35, 40, 0.18);
+  --tabbar-shadow: 0 8px 28px -6px rgba(20, 24, 40, 0.2), 0 1px 4px rgba(20, 24, 40, 0.06);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius: 16px;
+  --radius-group: 20px;
+  --radius-nav: 30px;
+  --radius-code: 6px;
+  --radius-pill: 9999px;
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --gap: 12px;
+  --space-md: 16px;
+  --space-lg: 24px;
+  --space-xl: 32px;
+  --row-sm: 44px;
+  --row-md: 52px;
+  --row-lg: 60px;
+  --control-h: 36px;
+  --hit-min: 44px;
+  --icon-inline: 16px;
+  --icon-title: 18px;
+  --icon-feature: 24px;
+  --tile-size: 48px;
+  --layout-measure: 772px;
+  --layout-rail: 80px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-heading-xl: 2rem;
+  --font-heading-lg: 1.5rem;
+  --font-heading-md: 1.25rem;
+  --font-body: 1rem;
+  --font-body-sm: 0.875rem;
+  --font-label: 0.875rem;
+  --font-caption: 0.75rem;
+  --motion-fast: 150ms;
+  --motion-base: 200ms;
+  --motion-slow: 500ms;
+  --motion-ease: cubic-bezier(0, 0, 0.58, 1);
+  --motion-spring: cubic-bezier(0.3, 1.35, 0.5, 1);
+  --layer-sticky: 4;
+  --layer-nav-fade: 110;
+  --layer-nav: 120;
+  --layer-menu: 200;
+  --layer-toast: 400;
+  --state-hover: #eaeef2;
+  --state-hover-muted: color-mix(in srgb, var(--ink) 12%, var(--muted));
+  --state-pressed: #dfe4ea;
+  --state-pressed-muted: color-mix(in srgb, var(--ink) 25%, var(--muted));
+  --state-selected: var(--accent-soft);
+  --state-selected-text: var(--accent-text);
+  --state-selected-muted: color-mix(in srgb, var(--ink) 20%, var(--muted));
+  --state-focus: var(--state-hover);
+  --state-disabled: var(--input-bg);
+  --state-disabled-text: var(--muted);
+  --state-disabled-line: var(--line);
+  --focus-ring: 2px solid var(--accent);
+  --focus-offset: 2px;
+  --button-h: var(--control-h);
+  --button-pad-block: var(--space-sm);
+  --button-pad-inline: var(--gap);
+  --button-h-lg: 48px;
+  --button-pad-block-lg: var(--gap);
+  --button-pad-inline-lg: var(--space-md);
+  --scrollbar-thumb-width: 6px;
+  --scrollbar-thumb: color-mix(in srgb, var(--muted) 35%, transparent); /* tint-mix-exempt: a scrollbar thumb is a mark on a clear track; at 16% it cannot be seen */
+  --scrollbar-thumb-hover: color-mix(in srgb, var(--muted) 65%, transparent); /* tint-mix-exempt: a scrollbar thumb is a mark on a clear track; at 16% it cannot be seen */
+  --scrollbar-thumb-active: var(--muted);
+}
+
+[data-theme="dark"] {
+  --bg: #0d1117;
+  --card: #161b22;
+  --card-off: #010409;
+  --card-2: var(--line-muted);
+  --input-bg: var(--line-muted);
+  --ink: #e6edf3;
+  --muted: #7d8590;
+  --line: #30363d;
+  --line-muted: #21262d;
+  --control-border: #6e7681;
+  --accent: #2f81f7;
+  --accent-fg: #ffffff;
+  --accent-fill: #1f6feb;
+  --accent-text: #58a6ff;
+  --success: #3fb950;
+  --success-text: #56d364;
+  --danger: #f85149;
+  --deficit: #f85149;
+  --danger-text: #ff7b72;
+  --attention: #d29922;
+  --attention-text: #e3b341;
+  --tile-green: #238636;
+  --tile-blue: #1f6feb;
+  --tile-purple: #8957e5;
+  --tile-orange: #bd561d;
+  --tile-yellow: #9e6a03;
+  --tabbar-bg: rgba(42, 45, 52, 0.55);
+  --tabbar-border: rgba(255, 255, 255, 0.14);
+  --tabbar-pill: rgba(255, 255, 255, 0.14);
+  --shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
+  --segment-shadow: 0 1px 3px rgba(1, 4, 9, 0.6);
+  --tabbar-shadow: 0 10px 30px -6px rgba(1, 4, 9, 0.6);
+  --state-hover: #21262d;
+  --state-pressed: #2a3038;
+}
+
+/* A transition timed by a token ends at once for someone who asked for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-fast: 0.01ms;
+    --motion-base: 0.01ms;
+    --motion-slow: 0.01ms;
+  }
+}

@@ -155,7 +155,6 @@ html[data-usage-shows=""] .usage-card { display: none; }
 /* The list card is full-bleed, so the row takes no body inset of its own. */
 .card.action-list > .collapse-body > .channel-row { margin-inline: 0; }
 .channel-row[hidden] { display: none; }
-.channel-row:active { background: var(--card-2); }
 .channel-row .avatar-glyph { color: var(--accent); }
 .sessions-card #sessionsList:empty + .channel-row { border-top: 0; }
 

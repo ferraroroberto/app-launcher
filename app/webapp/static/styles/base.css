@@ -3,57 +3,17 @@
  */
 
 /* ============================================================ design tokens
-   Fleet design system (~/.claude/design.md + design.dark.md, canonical spec
-   ferraroroberto/fleet-config). Token
-   *names* are this app's; their *values* are the spec's. Light = :root,
-   dark = [data-theme="dark"] (stamped pre-paint by the index.html boot
-   script — localStorage override, prefers-color-scheme fallback). P3
-   wide-gamut (oklch) twins override the saturated tokens behind
-   @media (color-gamut: p3) below. */
+   The palette, type, spacing and radii come from the vendored tokens.css,
+   linked first; only this app's own names are here. Light = :root, dark =
+   [data-theme="dark"] (stamped pre-paint by the index.html boot script). */
 :root {
-  /* colors — neutrals */
-  --bg: #ffffff;             /* canvas (page background) */
-  --card: #ffffff;           /* elevated card surface */
-  --card-2: var(--card-off);         /* elevation-2: hover/active + raised chrome */
-  --card-off: #f6f8fa;       /* canvas-subtle: inset chips / code blocks */
-  --fg: #1f2328;             /* primary text */
-  --ink: #1f2328;            /* vendored card.css token name (== --fg) */
-  --muted: #656d76;          /* fg-muted (secondary text) */
-  --line: #d1d9e0;           /* border — default hairline, the dominant border */
-  --line-muted: #d8dee4;     /* border-muted — quieter ghost-toggle border */
-  /* colors — accent + status (status colors signal state only) */
-  --accent: #0969da;
-  --accent-fg: #ffffff;      /* text/icon on an accent (or danger) fill */
-  --accent-fill: #0969da;    /* solid primary fill (button-primary) */
-  --accent-text: #0550ae;    /* accent TEXT on an accent-soft tint */
-  --success: #1a7f37;
-  --attention: #9a6700;
+  --fg: var(--ink);          /* primary text */
   --attention-fg: var(--card); /* text on an attention fill, both themes: white here, near-black in dark */
-  --danger: #cf222e;
-  /* Status TEXT on its own 16% tint (badge, banner, destructive tint): the
-     base hue drops under AA there, so text takes these and the base stays
-     for fills, dots, icons and borders. sRGB-only on
-     purpose -- each holds a verified ratio. */
-  --success-text: #116329;
-  --danger-text: #a40e26;
-  --attention-text: #7d4e00;
-  /* Neutral control surfaces: input/select boundary + switch off-track
-     (3:1 vs --card, WCAG 1.4.11; card hairlines keep --line), and the chip /
-     filter-pill fill, whose text is --fg (--muted drops under AA on it). */
-  --control-border: #818b98;
-  --neutral-soft: color-mix(in srgb, var(--muted) 16%, transparent);
   /* Status tints, the spec's one 16% mix: a badge, a banner, a destructive press. */
   --success-soft: color-mix(in srgb, var(--success) 16%, transparent);
   --attention-soft: color-mix(in srgb, var(--attention) 16%, transparent);
   --danger-soft: color-mix(in srgb, var(--danger) 16%, transparent);
   --star: var(--tile-yellow); /* favorite-star gold */
-  /* The spec's tile fills. The History sheet's --brand-* tokens point at
-     them, so an agent's mark and its chart segment share one fill. */
-  --tile-green: #1f883d;
-  --tile-blue: #0969da;
-  --tile-purple: #8250df;
-  --tile-orange: #bc4c00;
-  --tile-yellow: #bf8700;
   --code-fg: var(--fg);      /* text inside a code/output inset */
   /* Unified-diff lines: the status tint behind the status text, and the
      accent for a hunk header. */
@@ -86,98 +46,25 @@
   --lightbox-bg: rgba(0, 0, 0, 0.92); /* palette-role-exempt: lies over any page, in both themes */
   --lightbox-fg: #ffffff; /* palette-role-exempt: lies over any page, in both themes */
   --dialog-scrim: rgba(0, 0, 0, 0.55); /* palette-role-exempt: lies over any page, in both themes */
-  /* elevation — cards lean on surface + hairline. Only a layer that floats
-     over other content casts a shadow, through one of three tokens: menus,
-     popovers and toasts (--shadow), the bottom bar (--tabbar-shadow) and a
-     segmented control's raised choice (--segment-shadow). */
-  --shadow: 0 8px 24px rgba(31, 35, 40, 0.12);
-  --segment-shadow: 0 1px 3px rgba(31, 35, 40, 0.18); /* the vendored segmented control's value */
-  --tabbar-bg: rgba(255, 255, 255, 0.62);
-  --tabbar-border: rgba(0, 0, 0, 0.08);
-  --tabbar-pill: rgba(0, 0, 0, 0.07);
-  --tabbar-shadow: 0 8px 28px -6px rgba(20, 24, 40, 0.2), 0 1px 4px rgba(20, 24, 40, 0.06);
-  /* Brand-colour alpha overlays derive from the tokens above (color-mix
-     against transparent, the spec's form) so a tint never forks from its
-     base colour. */
-  /* Accent-ghost button recipe (the home app's Net-tab .big-btn):
-     soft accent tint + accent text + soft accent border — no solid fills.
-     Derived from --accent so both themes ride. */
-  --accent-soft: color-mix(in srgb, var(--accent) 16%, transparent);
-  --accent-border-soft: color-mix(in srgb, var(--accent) 24%, transparent);
-  --accent-border-strong: color-mix(in srgb, var(--accent) 28%, transparent);
   /* Vendored button.css's danger-tier token names — this app's
      equivalent status color is --danger, so alias rather than fork a second
-     red. Lazily re-resolves per theme same as the accent-soft trio above. */
+     red. Lazily re-resolves per theme same as the tints above. */
   --deficit: var(--danger);
   --deficit-soft: var(--danger-soft);
-  --deficit-border-soft: color-mix(in srgb, var(--danger) 24%, transparent);
-  /* radii (rounded scale) — theme-independent */
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius: 16px;            /* rounded.lg — cards */
-  --radius-code: 6px;        /* components.code-inline: a code chip inside a line of text */
-  --radius-pill: 9999px;
-  --radius-nav: 30px;        /* the floating bottom-tab bar */
-  /* spacing scale + the uniform gutter (between cards and from page edges) */
-  --space-xs: 4px;
-  --space-sm: 8px;
-  --space-md: 16px;
-  --space-lg: 24px;
-  --space-xl: 32px;
-  --gap: 12px;
   /* desktop placement (design.md layout.*): the centred column below
      the wide breakpoint, and the nav rail at and above it. The breakpoint
      itself is the literal (min-width: 1100px) and (pointer: fine) — a media
      query can't read a custom property. */
-  --layout-measure: 772px;
   --measure: var(--layout-measure); /* the name the vendored components read */
-  --layout-rail: 80px;
-  /* typography roles — system stack; the six sizes cover every text need
-     (nav labels keep the vendored nav-tabs.css's phone-validated 11px
-     default via --bottom-tabs-label) */
-  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --font-heading-xl: 2rem;
-  --font-heading-lg: 1.5rem;
-  --font-heading-md: 1.25rem; /* design.md heading-md: a section title inside a view, e.g. a reply's `##` */
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
-  --font-body: 1rem;
-  --font-body-sm: 0.875rem;  /* every secondary line: paths, status, row meta, helper copy */
-  --font-label: 0.875rem;
-  --font-caption: 0.75rem;
   /* design.md code-listing: 13px, the one sanctioned off-scale size, for mono
      listings only -- a fenced block (.md-block) and a diff (.chg-diff) */
   --font-code: 13px;
-  /* shared inline-control height (select / input / compact buttons) */
-  --control-h: 36px;
-  /* The one control fill: every text field, the composer and a
-     disabled button inside a card paint this, never `--card-off` (true black
-     in dark). Light keeps canvas-subtle; dark overrides to
-     border-muted below. The vendored select-native/modal fill with it too
-. `--card-off` stays for off-card wells. */
-  --input-bg: var(--card-off);
-  /* unified row-height scale for repeated list rows: sm =
-     utility/action targets (iOS 44px tap minimum), md = single-line rows,
-     lg = the standard two-line row (name + meta). Every list row height
-     derives from these three — no more per-tab ad hoc values. */
-  --row-sm: 44px;
-  --row-md: 52px;
-  --row-lg: 60px;
-  /* components.hit-target.min: the 44px effective pointer-target floor the
-     vendored icon-button sizes its invisible target against. */
-  --hit-min: 44px;
-  /* canonical icon-size steps — emoji glyph buttons size via font-size */
-  --icon-inline: 16px;
   /* Lucide chevron-down (the sprite's i-chevron-down) for a CSS-only caret:
      a pseudo-element cannot <use> a sprite symbol, so it masks this. */
   --chevron-down-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
-  --icon-title: 18px;
-  --icon-feature: 24px;
-  /* home-head's toggles and the modal close are icon buttons: a glyph on
-     nothing at rest, so no fill in either theme. */
-  --close-bg: transparent;
   /* Vendored switch.css contract; its off-track
      is --control-border and its on-track is --accent-fill. */
-  --toggle-knob: var(--accent-fg);
   color-scheme: light;
   /* --bottom-tabs-* geometry (height/margin/pill-height/padding/gap/label)
      is intentionally undefined here — nav-tabs.css's own canonical
@@ -190,39 +77,7 @@
 }
 
 [data-theme="dark"] {
-  --bg: #0d1117;             /* canvas (GitHub dark canvas) */
-  --card: #161b22;           /* elevated card surface */
-  --card-2: var(--line-muted);         /* elevation-2: hover/active + raised chrome */
-  --card-off: #010409;       /* canvas-subtle: true-black inset */
-  --fg: #e6edf3;
-  --ink: #e6edf3;
-  --muted: #7d8590;
-  --line: #30363d;
-  --line-muted: #21262d;
-  --input-bg: var(--line-muted); /* control fill, not true black */
-  --accent: #2f81f7;
-  --accent-fg: #ffffff;
-  --accent-fill: #1f6feb;    /* one step below --accent so white text holds AA */
-  --accent-text: #58a6ff;
-  --success: #3fb950;
-  --attention: #d29922;
-  --danger: #f85149;
-  --success-text: #56d364;
-  --danger-text: #ff7b72;
-  --attention-text: #e3b341;
-  --control-border: #6e7681;
-  --tile-green: #238636;
-  --tile-blue: #1f6feb;
-  --tile-purple: #8957e5;
-  --tile-orange: #bd561d;
-  --tile-yellow: #9e6a03;
   /* Depth on a near-black canvas comes from surface lightness, not shadow. */
-  --shadow: 0 8px 24px rgba(1, 4, 9, 0.6);
-  --tabbar-bg: rgba(42, 45, 52, 0.55);
-  --tabbar-border: rgba(255, 255, 255, 0.14);
-  --tabbar-pill: rgba(255, 255, 255, 0.14);
-  --tabbar-shadow: 0 10px 30px -6px rgba(1, 4, 9, 0.6);
-  --segment-shadow: 0 1px 3px rgba(1, 4, 9, 0.6);
   --toggle-knob: var(--ink);
   color-scheme: dark;
 }

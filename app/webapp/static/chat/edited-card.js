@@ -139,7 +139,7 @@ export function renderEditedCard(files, opts) {
   const head = document.createElement('button');
   head.dataset.track = 'edited.open-changes';
   head.type = 'button';
-  head.className = 'tr-edited-head';
+  head.className = 'tr-edited-head row-hover';
   head.setAttribute('aria-label', 'Open Changed files for this turn');
   head.insertAdjacentHTML('beforeend', icon('file-diff'));
   const title = document.createElement('span');
@@ -156,7 +156,7 @@ export function renderEditedCard(files, opts) {
     const row = document.createElement('button');
     row.dataset.track = 'edited.file';
     row.type = 'button';
-    row.className = 'tr-edited-row';
+    row.className = 'tr-edited-row row-hover';
     row.dataset.path = f.path;
     row.append(
       fileBadge(f.status),

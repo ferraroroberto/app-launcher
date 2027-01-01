@@ -29,8 +29,9 @@
 /* Swipe actions on a row (swipe-row.js, action-rows.js `swipe`).
    The row's content is one opaque surface that slides over two panes; the
    track clips both, so the row's own kebab menu is never clipped. The
-   surface takes the row's inline padding and lets vertical pans through
-   (touch-action: pan-y), so scrolling the list is never blocked. */
+   surface takes the row's inline padding, draws the row's state fill
+   (`--row-fill`, the vendored action-row's) over its card, and lets vertical
+   pans through (touch-action: pan-y), so scrolling the list is never blocked. */
 .action-row.has-swipe { padding: 0; }
 .swipe-track {
   position: relative;
@@ -49,6 +50,7 @@
   align-items: center;
   padding: 0 4px;
   background: var(--card);
+  box-shadow: inset 0 0 0 100vmax var(--row-fill, transparent); /* shadow-layer-exempt: the row's fill, not a shadow */
   touch-action: pan-y;
   transition: transform 0.2s ease-out;
 }
@@ -407,15 +409,6 @@
   border-color: color-mix(in srgb, var(--success) 28%, transparent);
   border-top-color: var(--success);
 }
-/* The last-opened row: a rounded fill inset from the card's edge, its text
-   staying on the other rows' line. The meta takes the full text colour, since
-   muted falls under 4.5:1 on this fill. */
-.lifeos-convo-row.is-selected .swipe-track { margin-inline: 6px; border-radius: var(--radius-md); }
-.lifeos-convo-row.is-selected .swipe-surface { padding: 0; background: var(--line-muted); }
-.lifeos-convo-row.is-selected .action-row-main { padding-inline-start: 8px; }
-.lifeos-convo-row.is-selected .action-row-meta { color: var(--fg); }
-.lifeos-convo-row.is-selected,
-.lifeos-convo-row.is-selected + .action-row { border-top-color: transparent; }
 /* Why Resume can't run is a sentence: it takes the glyph's room in the pane. */
 .lifeos-convo-row .swipe-pane.is-disabled .icon { display: none; }
 .lifeos-convo-row .swipe-pane.is-disabled .swipe-pane-label {
@@ -425,19 +418,6 @@
   line-clamp: 4;
   overflow: hidden;
   line-height: 1.1;
-}
-/* Whole-row hover, pointer devices only: task-os's row hover (--card-2), on
-   the conversation rows and the Code tab's session rows. The last-opened and
-   docked rows keep their own fill. */
-@media (hover: hover) and (pointer: fine) {
-  .lifeos-convo-row:not(.is-selected):hover .swipe-surface,
-  .session-item:not([aria-current="true"]):hover .swipe-surface,
-  .chief-stopped-row:hover,
-  .sessions-card .channel-row:hover { background: var(--card-2); }
-  /* Dark only: muted text falls under 4.5:1 on --card-2, so it steps toward
-     the full text colour there. */
-  /* tint-mix-exempt: a text colour, not a tinted fill */
-  :root[data-theme="dark"] :is(.lifeos-convo-row:not(.is-selected), .session-item:not([aria-current="true"]), .chief-stopped-row, .channel-row):hover :is(.action-row-meta, .srow-meta) { color: color-mix(in srgb, var(--fg) 12%, var(--muted)); }
 }
 /* "Pinned" and the sort's name over the two halves of the list. */
 .lifeos-convo-subhead {
