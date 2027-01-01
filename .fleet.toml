@@ -996,6 +996,14 @@ path = "src/_json_io.py"
 label = "session-host/launcher"
 [[e2e.rule]]
 tier = "full"
+path = "src/build_info.py"
+label = "session-host/launcher"
+[[e2e.rule]]
+tier = "full"
+path = "src/safe_files/safe_body.py"
+label = "session-host/launcher"
+[[e2e.rule]]
+tier = "full"
 path = "src/agents.py"
 label = "session-host/launcher"
 [[e2e.rule]]

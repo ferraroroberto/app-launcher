@@ -16,6 +16,7 @@ from src.git_utils import run_git
 ROOT = Path(__file__).resolve().parent.parent.parent.parent
 PROD_SUFFIXES = {".py", ".js", ".mjs", ".html", ".css", ".ps1", ".bat", ".json", ".toml", ".yml", ".mmd"}
 ALLOWED_ORPHANS = {  # ``path:name`` -> why production not naming it is fine
+    "src/self_update.py:helpers_behind_pin": "vendored byte for byte: an adopter calls it at Pull time, this one does not",
     "src/clients/github.py:reset_cache": "test seam: empties the module-level cache between tests",
     "src/session_view/reading/link_titles.py:reset_title_cache": "test seam: empties the link-title cache between tests",
     "src/board/owner/owner_checks.py:reset_owner_cache": "test seam: empties the owner-check cache between tests",
