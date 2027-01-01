@@ -22,9 +22,7 @@ from __future__ import annotations
 
 import re
 
-from tests._css import STATIC, stylesheet_text
-
-_TOKENS = STATIC / "_vendored" / "shell" / "tokens" / "tokens.css"
+from tests._css import stylesheet_text, theme_tokens
 
 # design.md / design.dark.md colors (fleet-config#963) and typography.body-sm (#992).
 _LIGHT = {
@@ -53,24 +51,14 @@ def _css() -> str:
     return re.sub(r"/\*.*?\*/", "", stylesheet_text(), flags=re.S)
 
 
-def _roles(selector: str) -> dict:
-    """What ``selector`` declares in the shared token file, then in the app's own sheets, which load after it."""
-    got = {}
-    for css in (re.sub(r"/\*.*?\*/", "", _TOKENS.read_text(encoding="utf-8"), flags=re.S), _css()):
-        m = re.search(r"(?m)^" + re.escape(selector) + r"\s*\{([^{}]*)\}", css)
-        assert m, f"no top-level {selector} rule"
-        got.update({k.strip(): v.strip() for k, v in re.findall(r"(--[\w-]+)\s*:\s*([^;]+);", m.group(1))})
-    return got
-
-
-def test_light_theme_defines_the_spec_roles() -> None:
-    got = _roles(":root")
+def test_light_theme_defines_the_spectheme_tokens() -> None:
+    got = theme_tokens(":root")
     wrong = {k: got.get(k) for k, v in _LIGHT.items() if got.get(k) != v}
     assert not wrong, f":root role values off the spec (got): {wrong}"
 
 
-def test_dark_theme_defines_the_spec_roles() -> None:
-    got = _roles('[data-theme="dark"]')
+def test_dark_theme_defines_the_spectheme_tokens() -> None:
+    got = theme_tokens('[data-theme="dark"]')
     wrong = {k: got.get(k) for k, v in _DARK.items() if got.get(k) != v}
     assert not wrong, f'[data-theme="dark"] role values off the spec (got): {wrong}'
 
