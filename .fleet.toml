@@ -77,6 +77,7 @@ card = { src = "app/webapp/static/_vendored/surfaces/card", sha = "f6ffc0d8d840c
 disclosure = { src = "app/webapp/static/_vendored/surfaces/disclosure", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/surfaces/disclosure" }
 home-head = { src = "app/webapp/static/_vendored/shell/home-head", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "app/webapp/static/_vendored/shell/home-head" }
 nav = { src = "app/webapp/static/_vendored/shell/nav", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/shell/nav" }
+tokens = { src = "app/webapp/static/_vendored/shell/tokens", sha = "c30f4fc902bce4f2f882abdd1a0412338d2f2a14", dest = "app/webapp/static/_vendored/shell/tokens" }
 select-native = { src = "app/webapp/static/_vendored/controls/select-native", sha = "2f4d8ccd3ac3f3cfe2c37ee590c5e72d20a3aefb", dest = "app/webapp/static/_vendored/controls/select-native" }
 empty-state = { src = "app/webapp/static/_vendored/surfaces/empty-state", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/surfaces/empty-state" }
 modal = { src = "app/webapp/static/_vendored/surfaces/modal", sha = "899dc0b11bb27b2a3ffe0c3ef193cb3841372e1c", dest = "app/webapp/static/_vendored/surfaces/modal" }

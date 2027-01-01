@@ -569,8 +569,7 @@ textarea.input-native { height: auto; }
 }
 /* The open menu's anchor keeps the accent while hovered: the vendored
    icon-button's hover colour outranks the vendored `.row-menu-anchor`
-   rule, so these restate it more specifically. */
-.app-item .row-actions .row-menu-anchor[aria-expanded="true"],
+   rule, so this restates it more specifically. */
 .terminal-bar .row-menu-anchor[aria-expanded="true"] {
   color: var(--accent);
 }

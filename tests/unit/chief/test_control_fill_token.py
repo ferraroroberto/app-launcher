@@ -14,7 +14,7 @@ import re
 
 import pytest
 
-from tests._css import stylesheet_text
+from tests._css import stylesheet_text, theme_tokens
 
 # Selectors whose background is the control fill. ``--card-off`` stays for
 # off-card wells (code blocks, the segmented track), so it is not listed.
@@ -48,9 +48,7 @@ def test_control_paints_the_shared_fill(selector: str) -> None:
 
 def _dark_token(name: str) -> str:
     """``name`` in the dark block, followed through ``var()`` to its value."""
-    dark = re.search(r'\[data-theme="dark"\]\s*\{([^{}]*)\}', _css())
-    assert dark, "dark token block not found"
-    tokens = dict(re.findall(r"(--[\w-]+):\s*([^;]+);", dark.group(1)))
+    tokens = theme_tokens('[data-theme="dark"]')
     value = tokens.get(name)
     assert value, f"dark block does not define {name}"
     while (ref := re.fullmatch(r"var\((--[\w-]+)\)", value.strip())):
@@ -67,6 +65,4 @@ def test_dark_control_fill_is_not_true_black() -> None:
 
 
 def test_light_control_fill_is_unchanged() -> None:
-    root = re.search(r":root\s*\{(.*?)\n\}", _css(), flags=re.S)
-    assert root, ":root block not found"
-    assert re.search(r"--input-bg:\s*var\(--card-off\);", root.group(1))
+    assert theme_tokens(":root")["--input-bg"] == "var(--card-off)"

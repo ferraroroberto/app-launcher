@@ -182,6 +182,8 @@ def test_launcher_contract_end_to_end() -> None:
         board = get("/api/board")
         github_cards = [c for col in ("backlog", "other", "done") for c in board["columns"][col] if c.get("kind") != "job"]
         assert github_cards and {c["repo"] for c in github_cards} == {synthetic_gh.REPO}, sorted({c["repo"] for c in github_cards})
+        # #3640: the walk reaches the queue sheet through a Not planned row's menu.
+        assert [c["number"] for c in board["columns"]["backlog"] if c.get("bucket") == "not_planned"] == [14]
         assert [j["id"] for j in get("/api/jobs")["jobs"]] == ["synthetic-weekly-report"]
     finally:
         proc.stdin.close()

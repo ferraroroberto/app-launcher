@@ -1,0 +1,695 @@
+{
+  "$description": "Fleet design tokens, the source of tokens.css and tokens-p3.css. Edit this file, then run scripts/tools/tokens_gen.py.",
+  "base": {
+    "$description": "Base tier: the raw palette. Never emitted; a meaning token refers to it.",
+    "light": {
+      "$type": "color",
+      "white": { "$value": { "colorSpace": "srgb", "components": [1.0, 1.0, 1.0], "hex": "#ffffff" } },
+      "gray-1": { "$value": { "colorSpace": "srgb", "components": [0.9647, 0.9725, 0.9804], "hex": "#f6f8fa" } },
+      "gray-2": { "$value": { "colorSpace": "srgb", "components": [0.9176, 0.9333, 0.949], "hex": "#eaeef2" } },
+      "gray-3": { "$value": { "colorSpace": "srgb", "components": [0.8745, 0.8941, 0.9176], "hex": "#dfe4ea" } },
+      "gray-4": { "$value": { "colorSpace": "srgb", "components": [0.8471, 0.8706, 0.8941], "hex": "#d8dee4" } },
+      "gray-5": { "$value": { "colorSpace": "srgb", "components": [0.8196, 0.851, 0.8784], "hex": "#d1d9e0" } },
+      "gray-6": { "$value": { "colorSpace": "srgb", "components": [0.5059, 0.5451, 0.5961], "hex": "#818b98" } },
+      "gray-7": { "$value": { "colorSpace": "srgb", "components": [0.3961, 0.4275, 0.4627], "hex": "#656d76" } },
+      "gray-9": { "$value": { "colorSpace": "srgb", "components": [0.1216, 0.1373, 0.1569], "hex": "#1f2328" } },
+      "blue-5": { "$value": { "colorSpace": "srgb", "components": [0.0353, 0.4118, 0.8549], "hex": "#0969da" } },
+      "blue-6": { "$value": { "colorSpace": "srgb", "components": [0.0196, 0.3137, 0.6824], "hex": "#0550ae" } },
+      "green-4": { "$value": { "colorSpace": "srgb", "components": [0.1216, 0.5333, 0.2392], "hex": "#1f883d" } },
+      "green-5": { "$value": { "colorSpace": "srgb", "components": [0.102, 0.498, 0.2157], "hex": "#1a7f37" } },
+      "green-6": { "$value": { "colorSpace": "srgb", "components": [0.0667, 0.3882, 0.1608], "hex": "#116329" } },
+      "red-5": { "$value": { "colorSpace": "srgb", "components": [0.8118, 0.1333, 0.1804], "hex": "#cf222e" } },
+      "red-6": { "$value": { "colorSpace": "srgb", "components": [0.6431, 0.0549, 0.149], "hex": "#a40e26" } },
+      "amber-4": { "$value": { "colorSpace": "srgb", "components": [0.749, 0.5294, 0.0], "hex": "#bf8700" } },
+      "amber-5": { "$value": { "colorSpace": "srgb", "components": [0.6039, 0.4039, 0.0], "hex": "#9a6700" } },
+      "amber-6": { "$value": { "colorSpace": "srgb", "components": [0.4902, 0.3059, 0.0], "hex": "#7d4e00" } },
+      "purple-5": { "$value": { "colorSpace": "srgb", "components": [0.5098, 0.3137, 0.8745], "hex": "#8250df" } },
+      "orange-5": { "$value": { "colorSpace": "srgb", "components": [0.7373, 0.298, 0.0], "hex": "#bc4c00" } }
+    },
+    "dark": {
+      "$type": "color",
+      "white": { "$value": { "colorSpace": "srgb", "components": [1.0, 1.0, 1.0], "hex": "#ffffff" } },
+      "gray-0": { "$value": { "colorSpace": "srgb", "components": [0.0039, 0.0157, 0.0353], "hex": "#010409" } },
+      "gray-1": { "$value": { "colorSpace": "srgb", "components": [0.051, 0.0667, 0.0902], "hex": "#0d1117" } },
+      "gray-2": { "$value": { "colorSpace": "srgb", "components": [0.0863, 0.1059, 0.1333], "hex": "#161b22" } },
+      "gray-3": { "$value": { "colorSpace": "srgb", "components": [0.1294, 0.149, 0.1765], "hex": "#21262d" } },
+      "gray-4": { "$value": { "colorSpace": "srgb", "components": [0.1647, 0.1882, 0.2196], "hex": "#2a3038" } },
+      "gray-5": { "$value": { "colorSpace": "srgb", "components": [0.1882, 0.2118, 0.2392], "hex": "#30363d" } },
+      "gray-6": { "$value": { "colorSpace": "srgb", "components": [0.4314, 0.4627, 0.5059], "hex": "#6e7681" } },
+      "gray-7": { "$value": { "colorSpace": "srgb", "components": [0.4902, 0.5216, 0.5647], "hex": "#7d8590" } },
+      "gray-9": { "$value": { "colorSpace": "srgb", "components": [0.902, 0.9294, 0.9529], "hex": "#e6edf3" } },
+      "blue-4": { "$value": { "colorSpace": "srgb", "components": [0.3451, 0.651, 1.0], "hex": "#58a6ff" } },
+      "blue-5": { "$value": { "colorSpace": "srgb", "components": [0.1843, 0.5059, 0.9686], "hex": "#2f81f7" } },
+      "blue-6": { "$value": { "colorSpace": "srgb", "components": [0.1216, 0.4353, 0.9216], "hex": "#1f6feb" } },
+      "green-3": { "$value": { "colorSpace": "srgb", "components": [0.3373, 0.8275, 0.3922], "hex": "#56d364" } },
+      "green-4": { "$value": { "colorSpace": "srgb", "components": [0.2471, 0.7255, 0.3137], "hex": "#3fb950" } },
+      "green-6": { "$value": { "colorSpace": "srgb", "components": [0.1373, 0.5255, 0.2118], "hex": "#238636" } },
+      "red-3": { "$value": { "colorSpace": "srgb", "components": [1.0, 0.4824, 0.4471], "hex": "#ff7b72" } },
+      "red-4": { "$value": { "colorSpace": "srgb", "components": [0.9725, 0.3176, 0.2863], "hex": "#f85149" } },
+      "amber-3": { "$value": { "colorSpace": "srgb", "components": [0.8902, 0.702, 0.2549], "hex": "#e3b341" } },
+      "amber-4": { "$value": { "colorSpace": "srgb", "components": [0.8235, 0.6, 0.1333], "hex": "#d29922" } },
+      "amber-6": { "$value": { "colorSpace": "srgb", "components": [0.6196, 0.4157, 0.0118], "hex": "#9e6a03" } },
+      "purple-5": { "$value": { "colorSpace": "srgb", "components": [0.5373, 0.3412, 0.898], "hex": "#8957e5" } },
+      "orange-5": { "$value": { "colorSpace": "srgb", "components": [0.7412, 0.3373, 0.1137], "hex": "#bd561d" } }
+    }
+  },
+  "color": {
+    "$type": "color",
+    "bg": {
+      "$value": "{base.light.white}",
+      "$description": "Page background.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--bg", "dark": "{base.dark.gray-1}" }
+      }
+    },
+    "card": {
+      "$value": "{base.light.white}",
+      "$description": "Raised surface.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--card", "dark": "{base.dark.gray-2}" }
+      }
+    },
+    "card-off": {
+      "$value": "{base.light.gray-1}",
+      "$description": "Inset surface.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--card-off", "dark": "{base.dark.gray-0}" }
+      }
+    },
+    "card-2": {
+      "$value": "{color.card-off}",
+      "$description": "Raised one step above a card: the menu surface. Not a hover fill.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--card-2", "dark": "{color.line-muted}" }
+      }
+    },
+    "input-bg": {
+      "$value": "{color.card-off}",
+      "$description": "Field and disabled-control fill.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--input-bg", "dark": "{color.line-muted}" }
+      }
+    },
+    "ink": {
+      "$value": "{base.light.gray-9}",
+      "$description": "Primary text.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--ink", "dark": "{base.dark.gray-9}" }
+      }
+    },
+    "muted": {
+      "$value": "{base.light.gray-7}",
+      "$description": "Secondary text.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--muted", "dark": "{base.dark.gray-7}" }
+      }
+    },
+    "line": {
+      "$value": "{base.light.gray-5}",
+      "$description": "Hairline.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--line", "dark": "{base.dark.gray-5}" }
+      }
+    },
+    "line-muted": {
+      "$value": "{base.light.gray-4}",
+      "$description": "Quieter hairline, inside a card.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--line-muted", "dark": "{base.dark.gray-3}" }
+      }
+    },
+    "control-border": {
+      "$value": "{base.light.gray-6}",
+      "$description": "Field boundary, switch off-track.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--control-border", "dark": "{base.dark.gray-6}" }
+      }
+    },
+    "accent": {
+      "$value": "{base.light.blue-5}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--accent", "dark": "{base.dark.blue-5}", "p3": { "light": "oklch(0.52 0.18 256)", "dark": "oklch(0.64 0.18 256)" } }
+      }
+    },
+    "accent-fg": {
+      "$value": "{base.light.white}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--accent-fg", "dark": "{base.dark.white}" }
+      }
+    },
+    "accent-fill": {
+      "$value": "{base.light.blue-5}",
+      "$description": "Solid primary fill.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--accent-fill", "dark": "{base.dark.blue-6}", "p3": { "light": "oklch(0.52 0.18 256)", "dark": "oklch(0.57 0.21 260)" } }
+      }
+    },
+    "accent-text": {
+      "$value": "{base.light.blue-6}",
+      "$description": "Accent text on the accent tint.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--accent-text", "dark": "{base.dark.blue-4}" }
+      }
+    },
+    "accent-soft": {
+      "$value": { "colorSpace": "srgb", "components": [0.0353, 0.4118, 0.8549], "alpha": 0.16, "hex": "#0969da" },
+      "$extensions": {
+        "fleet.tokens": { "css": "--accent-soft", "mix": { "of": "color.accent", "with": "transparent", "percent": 16 } }
+      }
+    },
+    "accent-border-soft": {
+      "$value": { "colorSpace": "srgb", "components": [0.0353, 0.4118, 0.8549], "alpha": 0.24, "hex": "#0969da" },
+      "$extensions": {
+        "fleet.tokens": { "css": "--accent-border-soft", "mix": { "of": "color.accent", "with": "transparent", "percent": 24 } }
+      }
+    },
+    "accent-border-strong": {
+      "$value": { "colorSpace": "srgb", "components": [0.0353, 0.4118, 0.8549], "alpha": 0.28, "hex": "#0969da" },
+      "$extensions": {
+        "fleet.tokens": { "css": "--accent-border-strong", "mix": { "of": "color.accent", "with": "transparent", "percent": 28 } }
+      }
+    },
+    "neutral-soft": {
+      "$value": { "colorSpace": "srgb", "components": [0.3961, 0.4275, 0.4627], "alpha": 0.16, "hex": "#656d76" },
+      "$extensions": {
+        "fleet.tokens": { "css": "--neutral-soft", "mix": { "of": "color.muted", "with": "transparent", "percent": 16 } }
+      }
+    },
+    "success": {
+      "$value": "{base.light.green-5}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--success", "dark": "{base.dark.green-4}", "p3": { "light": "oklch(0.55 0.14 150)", "dark": "oklch(0.72 0.18 150)" } }
+      }
+    },
+    "success-text": {
+      "$value": "{base.light.green-6}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--success-text", "dark": "{base.dark.green-3}" }
+      }
+    },
+    "danger": {
+      "$value": "{base.light.red-5}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--danger", "dark": "{base.dark.red-4}", "p3": { "light": "oklch(0.55 0.20 25)", "dark": "oklch(0.68 0.20 25)" } }
+      }
+    },
+    "deficit": {
+      "$value": "{base.light.red-5}",
+      "$description": "The same colour as danger, under the name the components read.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--deficit", "dark": "{base.dark.red-4}", "p3": { "light": "oklch(0.55 0.20 25)", "dark": "oklch(0.68 0.20 25)" } }
+      }
+    },
+    "danger-text": {
+      "$value": "{base.light.red-6}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--danger-text", "dark": "{base.dark.red-3}" }
+      }
+    },
+    "attention": {
+      "$value": "{base.light.amber-5}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--attention", "dark": "{base.dark.amber-4}", "p3": { "light": "oklch(0.55 0.11 80)", "dark": "oklch(0.77 0.13 85)" } }
+      }
+    },
+    "attention-text": {
+      "$value": "{base.light.amber-6}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--attention-text", "dark": "{base.dark.amber-3}" }
+      }
+    },
+    "toggle-knob": {
+      "$value": "{color.accent-fg}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--toggle-knob" }
+      }
+    },
+    "tile-green": {
+      "$value": "{base.light.green-4}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--tile-green", "dark": "{base.dark.green-6}", "p3": { "light": "oklch(0.57 0.15 150)", "dark": "oklch(0.55 0.17 146)" } }
+      }
+    },
+    "tile-blue": {
+      "$value": "{base.light.blue-5}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--tile-blue", "dark": "{base.dark.blue-6}", "p3": { "light": "oklch(0.52 0.18 256)", "dark": "oklch(0.57 0.21 260)" } }
+      }
+    },
+    "tile-purple": {
+      "$value": "{base.light.purple-5}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--tile-purple", "dark": "{base.dark.purple-5}", "p3": { "light": "oklch(0.55 0.22 295)", "dark": "oklch(0.58 0.23 296)" } }
+      }
+    },
+    "tile-orange": {
+      "$value": "{base.light.orange-5}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--tile-orange", "dark": "{base.dark.orange-5}", "p3": { "light": "oklch(0.56 0.16 50)", "dark": "oklch(0.57 0.17 45)" } }
+      }
+    },
+    "tile-yellow": {
+      "$value": "{base.light.amber-4}",
+      "$extensions": {
+        "fleet.tokens": { "css": "--tile-yellow", "dark": "{base.dark.amber-6}", "p3": { "light": "oklch(0.66 0.13 85)", "dark": "oklch(0.57 0.13 75)" } }
+      }
+    },
+    "tabbar-bg": {
+      "$value": { "colorSpace": "srgb", "components": [1.0, 1.0, 1.0], "alpha": 0.62, "hex": "#ffffff" },
+      "$extensions": {
+        "fleet.tokens": { "css": "--tabbar-bg", "dark": { "colorSpace": "srgb", "components": [0.1647, 0.1765, 0.2039], "alpha": 0.55, "hex": "#2a2d34" } }
+      }
+    },
+    "tabbar-border": {
+      "$value": { "colorSpace": "srgb", "components": [0.0, 0.0, 0.0], "alpha": 0.08, "hex": "#000000" },
+      "$extensions": {
+        "fleet.tokens": { "css": "--tabbar-border", "dark": { "colorSpace": "srgb", "components": [1.0, 1.0, 1.0], "alpha": 0.14, "hex": "#ffffff" } }
+      }
+    },
+    "tabbar-pill": {
+      "$value": { "colorSpace": "srgb", "components": [0.0, 0.0, 0.0], "alpha": 0.07, "hex": "#000000" },
+      "$extensions": {
+        "fleet.tokens": { "css": "--tabbar-pill", "dark": { "colorSpace": "srgb", "components": [1.0, 1.0, 1.0], "alpha": 0.14, "hex": "#ffffff" } }
+      }
+    }
+  },
+  "shadow": {
+    "$type": "shadow",
+    "card": {
+      "$value": {
+        "color": { "colorSpace": "srgb", "components": [0.1216, 0.1373, 0.1569], "alpha": 0.12, "hex": "#1f2328" },
+        "offsetX": { "value": 0, "unit": "px" },
+        "offsetY": { "value": 8, "unit": "px" },
+        "blur": { "value": 24, "unit": "px" },
+        "spread": { "value": 0, "unit": "px" }
+      },
+      "$extensions": {
+        "fleet.tokens": {
+          "css": "--shadow",
+          "dark": {
+            "color": { "colorSpace": "srgb", "components": [0.0039, 0.0157, 0.0353], "alpha": 0.6, "hex": "#010409" },
+            "offsetX": { "value": 0, "unit": "px" },
+            "offsetY": { "value": 8, "unit": "px" },
+            "blur": { "value": 24, "unit": "px" },
+            "spread": { "value": 0, "unit": "px" }
+          }
+        }
+      }
+    },
+    "segment": {
+      "$value": {
+        "color": { "colorSpace": "srgb", "components": [0.1216, 0.1373, 0.1569], "alpha": 0.18, "hex": "#1f2328" },
+        "offsetX": { "value": 0, "unit": "px" },
+        "offsetY": { "value": 1, "unit": "px" },
+        "blur": { "value": 3, "unit": "px" },
+        "spread": { "value": 0, "unit": "px" }
+      },
+      "$extensions": {
+        "fleet.tokens": {
+          "css": "--segment-shadow",
+          "dark": {
+            "color": { "colorSpace": "srgb", "components": [0.0039, 0.0157, 0.0353], "alpha": 0.6, "hex": "#010409" },
+            "offsetX": { "value": 0, "unit": "px" },
+            "offsetY": { "value": 1, "unit": "px" },
+            "blur": { "value": 3, "unit": "px" },
+            "spread": { "value": 0, "unit": "px" }
+          }
+        }
+      }
+    },
+    "tabbar": {
+      "$value": [
+        {
+          "color": { "colorSpace": "srgb", "components": [0.0784, 0.0941, 0.1569], "alpha": 0.2, "hex": "#141828" },
+          "offsetX": { "value": 0, "unit": "px" },
+          "offsetY": { "value": 8, "unit": "px" },
+          "blur": { "value": 28, "unit": "px" },
+          "spread": { "value": -6, "unit": "px" }
+        },
+        {
+          "color": { "colorSpace": "srgb", "components": [0.0784, 0.0941, 0.1569], "alpha": 0.06, "hex": "#141828" },
+          "offsetX": { "value": 0, "unit": "px" },
+          "offsetY": { "value": 1, "unit": "px" },
+          "blur": { "value": 4, "unit": "px" },
+          "spread": { "value": 0, "unit": "px" }
+        }
+      ],
+      "$extensions": {
+        "fleet.tokens": {
+          "css": "--tabbar-shadow",
+          "dark": {
+            "color": { "colorSpace": "srgb", "components": [0.0039, 0.0157, 0.0353], "alpha": 0.6, "hex": "#010409" },
+            "offsetX": { "value": 0, "unit": "px" },
+            "offsetY": { "value": 10, "unit": "px" },
+            "blur": { "value": 30, "unit": "px" },
+            "spread": { "value": -6, "unit": "px" }
+          }
+        }
+      }
+    }
+  },
+  "radius": {
+    "$type": "dimension",
+    "sm": {
+      "$value": { "value": 8, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--radius-sm" } }
+    },
+    "md": {
+      "$value": { "value": 12, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--radius-md" } }
+    },
+    "lg": {
+      "$value": { "value": 16, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--radius" } }
+    },
+    "group": {
+      "$value": { "value": 20, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--radius-group" } }
+    },
+    "nav": {
+      "$value": { "value": 30, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--radius-nav" } }
+    },
+    "code": {
+      "$value": { "value": 6, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--radius-code" } }
+    },
+    "pill": {
+      "$value": { "value": 9999, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--radius-pill" } }
+    }
+  },
+  "space": {
+    "$type": "dimension",
+    "xs": {
+      "$value": { "value": 4, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--space-xs" } }
+    },
+    "sm": {
+      "$value": { "value": 8, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--space-sm" } }
+    },
+    "gutter": {
+      "$value": { "value": 12, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--gap" } }
+    },
+    "md": {
+      "$value": { "value": 16, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--space-md" } }
+    },
+    "lg": {
+      "$value": { "value": 24, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--space-lg" } }
+    },
+    "xl": {
+      "$value": { "value": 32, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--space-xl" } }
+    }
+  },
+  "size": {
+    "$type": "dimension",
+    "row-sm": {
+      "$value": { "value": 44, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--row-sm" } }
+    },
+    "row-md": {
+      "$value": { "value": 52, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--row-md" } }
+    },
+    "row-lg": {
+      "$value": { "value": 60, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--row-lg" } }
+    },
+    "control": {
+      "$value": { "value": 36, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--control-h" } }
+    },
+    "hit-min": {
+      "$value": { "value": 44, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--hit-min" } }
+    },
+    "icon-inline": {
+      "$value": { "value": 16, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--icon-inline" } }
+    },
+    "icon-title": {
+      "$value": { "value": 18, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--icon-title" } }
+    },
+    "icon-feature": {
+      "$value": { "value": 24, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--icon-feature" } }
+    },
+    "tile": {
+      "$value": { "value": 48, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--tile-size" } }
+    },
+    "measure": {
+      "$value": { "value": 772, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--layout-measure" } }
+    },
+    "rail": {
+      "$value": { "value": 80, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--layout-rail" } }
+    }
+  },
+  "font": {
+    "family": {
+      "$type": "fontFamily",
+      "$value": ["system-ui", "-apple-system", "Segoe UI", "Roboto", "sans-serif"],
+      "$extensions": { "fleet.tokens": { "css": "--font" } }
+    },
+    "size": {
+      "$type": "dimension",
+      "heading-xl": {
+        "$value": { "value": 2, "unit": "rem" },
+        "$extensions": { "fleet.tokens": { "css": "--font-heading-xl" } }
+      },
+      "heading-lg": {
+        "$value": { "value": 1.5, "unit": "rem" },
+        "$extensions": { "fleet.tokens": { "css": "--font-heading-lg" } }
+      },
+      "heading-md": {
+        "$value": { "value": 1.25, "unit": "rem" },
+        "$extensions": { "fleet.tokens": { "css": "--font-heading-md" } }
+      },
+      "body": {
+        "$value": { "value": 1, "unit": "rem" },
+        "$extensions": { "fleet.tokens": { "css": "--font-body" } }
+      },
+      "body-sm": {
+        "$value": { "value": 0.875, "unit": "rem" },
+        "$extensions": { "fleet.tokens": { "css": "--font-body-sm" } }
+      },
+      "label": {
+        "$value": { "value": 0.875, "unit": "rem" },
+        "$extensions": { "fleet.tokens": { "css": "--font-label" } }
+      },
+      "caption": {
+        "$value": { "value": 0.75, "unit": "rem" },
+        "$extensions": { "fleet.tokens": { "css": "--font-caption" } }
+      }
+    }
+  },
+  "motion": {
+    "duration": {
+      "$type": "duration",
+      "fast": {
+        "$value": { "value": 150, "unit": "ms" },
+        "$description": "A control changing state.",
+        "$extensions": { "fleet.tokens": { "css": "--motion-fast" } }
+      },
+      "base": {
+        "$value": { "value": 200, "unit": "ms" },
+        "$description": "Something small moving.",
+        "$extensions": { "fleet.tokens": { "css": "--motion-base" } }
+      },
+      "slow": {
+        "$value": { "value": 500, "unit": "ms" },
+        "$description": "The nav capsule's slide.",
+        "$extensions": { "fleet.tokens": { "css": "--motion-slow" } }
+      }
+    },
+    "ease": {
+      "$type": "cubicBezier",
+      "out": {
+        "$value": [0, 0, 0.58, 1],
+        "$extensions": { "fleet.tokens": { "css": "--motion-ease" } }
+      },
+      "spring": {
+        "$value": [0.3, 1.35, 0.5, 1],
+        "$extensions": { "fleet.tokens": { "css": "--motion-spring" } }
+      }
+    }
+  },
+  "layer": {
+    "$type": "number",
+    "sticky": {
+      "$value": 4,
+      "$description": "A header that stays over its own list.",
+      "$extensions": { "fleet.tokens": { "css": "--layer-sticky" } }
+    },
+    "nav-fade": {
+      "$value": 110,
+      "$description": "The fades beside the nav pill.",
+      "$extensions": { "fleet.tokens": { "css": "--layer-nav-fade" } }
+    },
+    "nav": {
+      "$value": 120,
+      "$description": "The nav pill.",
+      "$extensions": { "fleet.tokens": { "css": "--layer-nav" } }
+    },
+    "menu": {
+      "$value": 200,
+      "$description": "A floating menu, over the nav.",
+      "$extensions": { "fleet.tokens": { "css": "--layer-menu" } }
+    },
+    "toast": {
+      "$value": 400,
+      "$description": "The toast, over everything but a modal dialog.",
+      "$extensions": { "fleet.tokens": { "css": "--layer-toast" } }
+    }
+  },
+  "state": {
+    "$description": "What a control or row looks like while something happens to it. Hover is this grey and nothing else; open means selected.",
+    "$type": "color",
+    "hover": {
+      "$value": "{base.light.gray-2}",
+      "$description": "The one hover fill.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--state-hover", "dark": "{base.dark.gray-3}" }
+      }
+    },
+    "hover-muted": {
+      "$value": { "colorSpace": "srgb", "components": [0.3647, 0.3922, 0.4275], "hex": "#5d646d" },
+      "$description": "Secondary text on the hover fill.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--state-hover-muted", "mix": { "of": "color.ink", "with": "color.muted", "percent": 12 } }
+      }
+    },
+    "pressed": {
+      "$value": "{base.light.gray-3}",
+      "$description": "One step past hover, while held.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--state-pressed", "dark": "{base.dark.gray-4}" }
+      }
+    },
+    "pressed-muted": {
+      "$value": { "colorSpace": "srgb", "components": [0.3294, 0.3569, 0.3882], "hex": "#545b63" },
+      "$description": "Secondary text on the pressed fill.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--state-pressed-muted", "mix": { "of": "color.ink", "with": "color.muted", "percent": 25 } }
+      }
+    },
+    "selected": {
+      "$value": "{color.accent-soft}",
+      "$description": "Selected, and open: its detail is showing.",
+      "$extensions": { "fleet.tokens": { "css": "--state-selected" } }
+    },
+    "selected-text": {
+      "$value": "{color.accent-text}",
+      "$description": "Accent text on the selected fill.",
+      "$extensions": { "fleet.tokens": { "css": "--state-selected-text" } }
+    },
+    "selected-muted": {
+      "$value": { "colorSpace": "srgb", "components": [0.3412, 0.3686, 0.4], "hex": "#575e66" },
+      "$description": "Secondary text on the selected fill.",
+      "$extensions": {
+        "fleet.tokens": { "css": "--state-selected-muted", "mix": { "of": "color.ink", "with": "color.muted", "percent": 20 } }
+      }
+    },
+    "focus": {
+      "$value": "{state.hover}",
+      "$description": "A row or option with keyboard focus: the hover fill, no ring.",
+      "$extensions": { "fleet.tokens": { "css": "--state-focus" } }
+    },
+    "disabled": {
+      "$value": "{color.input-bg}",
+      "$extensions": { "fleet.tokens": { "css": "--state-disabled" } }
+    },
+    "disabled-text": {
+      "$value": "{color.muted}",
+      "$description": "Under 4.5:1 in dark; WCAG 1.4.3 exempts inactive controls.",
+      "$extensions": { "fleet.tokens": { "css": "--state-disabled-text" } }
+    },
+    "disabled-line": {
+      "$value": "{color.line}",
+      "$extensions": { "fleet.tokens": { "css": "--state-disabled-line" } }
+    }
+  },
+  "component": {
+    "$description": "Component tier: one component's own values, made of meaning tokens.",
+    "focus-ring": {
+      "$type": "border",
+      "$value": { "color": "{color.accent}", "width": { "value": 2, "unit": "px" }, "style": "solid" },
+      "$description": "Every focusable control that is not a row or an option.",
+      "$extensions": { "fleet.tokens": { "css": "--focus-ring" } }
+    },
+    "focus-offset": {
+      "$type": "dimension",
+      "$value": { "value": 2, "unit": "px" },
+      "$extensions": { "fleet.tokens": { "css": "--focus-offset" } }
+    },
+    "button": {
+      "$type": "dimension",
+      "height": {
+        "$value": "{size.control}",
+        "$extensions": { "fleet.tokens": { "css": "--button-h" } }
+      },
+      "pad-block": {
+        "$value": "{space.sm}",
+        "$extensions": { "fleet.tokens": { "css": "--button-pad-block" } }
+      },
+      "pad-inline": {
+        "$value": "{space.gutter}",
+        "$extensions": { "fleet.tokens": { "css": "--button-pad-inline" } }
+      },
+      "height-lg": {
+        "$value": { "value": 48, "unit": "px" },
+        "$extensions": { "fleet.tokens": { "css": "--button-h-lg" } }
+      },
+      "pad-block-lg": {
+        "$value": "{space.gutter}",
+        "$extensions": { "fleet.tokens": { "css": "--button-pad-block-lg" } }
+      },
+      "pad-inline-lg": {
+        "$value": "{space.md}",
+        "$extensions": { "fleet.tokens": { "css": "--button-pad-inline-lg" } }
+      }
+    },
+    "scrollbar": {
+      "width": {
+        "$type": "dimension",
+        "$value": { "value": 6, "unit": "px" },
+        "$extensions": { "fleet.tokens": { "css": "--scrollbar-thumb-width" } }
+      },
+      "thumb": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.3961, 0.4275, 0.4627], "alpha": 0.35, "hex": "#656d76" },
+        "$extensions": {
+          "fleet.tokens": {
+            "css": "--scrollbar-thumb",
+            "mix": { "of": "color.muted", "with": "transparent", "percent": 35 },
+            "exempt": "a scrollbar thumb is a mark on a clear track; at 16% it cannot be seen"
+          }
+        }
+      },
+      "thumb-hover": {
+        "$type": "color",
+        "$value": { "colorSpace": "srgb", "components": [0.3961, 0.4275, 0.4627], "alpha": 0.65, "hex": "#656d76" },
+        "$extensions": {
+          "fleet.tokens": {
+            "css": "--scrollbar-thumb-hover",
+            "mix": { "of": "color.muted", "with": "transparent", "percent": 65 },
+            "exempt": "a scrollbar thumb is a mark on a clear track; at 16% it cannot be seen"
+          }
+        }
+      },
+      "thumb-active": {
+        "$type": "color",
+        "$value": "{color.muted}",
+        "$extensions": { "fleet.tokens": { "css": "--scrollbar-thumb-active" } }
+      }
+    }
+  }
+}

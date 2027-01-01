@@ -536,7 +536,7 @@ function foldRow(count) {
   const btn = document.createElement('button');
   btn.dataset.track = 'life-os.skills-fold';
   btn.type = 'button';
-  btn.className = 'drill-row lifeos-fold-btn';
+  btn.className = 'drill-row row-hover lifeos-fold-btn';
   btn.setAttribute('aria-expanded', skillsUnfolded ? 'true' : 'false');
   const text = document.createElement('span');
   text.className = 'srow-text';

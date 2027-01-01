@@ -15,6 +15,7 @@ from playwright.sync_api import Page, expect
 
 from src.board.cards import backlog_buckets
 from src.chief.planning import plan as chief_plan
+from tests.e2e._surface import surface
 from tests.e2e.board._chief_support import _CHIEF_CARD
 from tests.e2e.board._support import (
     _board_payload,
@@ -142,6 +143,7 @@ def _not_planned_goes_to_the_queue(page: Page, current: dict) -> None:
     page.locator('.row-menu [data-item="board-issue-queue"]').click()
     expect(dialog.locator("#boardQueueNote")).to_have_text("Chief not running.")
     expect(send).to_be_disabled()
+    surface(page, "board.queue-sheet")
     dialog.locator("#boardQueueClose").click()
 
     current["body"] = copy.deepcopy(payload)
