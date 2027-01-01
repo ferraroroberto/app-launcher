@@ -39,6 +39,8 @@ Wall-clock time is never a rule. The weekly burst records the medians; nothing f
 
 The pass is matched to the fix by time (a ledger pass after the fix commit's date), not by tree hash, so run the gate on the branch that carries the fix before relying on it. A commit history git cannot read yields no named fixes: the flake stays open, never closed.
 
+**Covered lines.** Only tracked files outside `unit_roots` count, and never the spawn probe's own file (`spawn_probe/sitecustomize.py`): the probe records itself while it runs, so its lines say nothing about a unit. A repo needs no `unit_roots` entry for the probe folder.
+
 **Red before the fix.** Run the new test on the pre-fix tree through the wrapper with `FLEET_GATE_ONLY=<unit>`; its failing row, on a tree the fix then changes, is the evidence.
 
 **Sole kill.** Reached only by a new unit that showed none of the three other kinds of evidence. The ratchet makes up to `mutant_cap` mutants, one operator flip each (a comparison, `and`/`or`, `True`/`False`, an integer plus one, a returned value), inside function bodies, on lines the diff touches and the unit covers. It runs the unit and every unit that could notice against each mutant: the units the coverage map says cover the line, the other units still without evidence, and the units the diff declares or edits. A mutant that only the new unit fails on is evidence. A mutant that survives, equivalent or not, is no evidence either way: a unit fails here only because it has no evidence at all.

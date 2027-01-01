@@ -59,8 +59,10 @@
 }
 
 /* States change the glyph colour only — never a fill. */
-.icon-button:not(:disabled):hover { color: var(--ink); }
-.icon-button.danger:not(:disabled):hover { color: var(--danger-text); }
+@media (hover: hover) and (pointer: fine) {
+  .icon-button:not(:disabled):hover { color: var(--ink); }
+  .icon-button.danger:not(:disabled):hover { color: var(--danger-text); }
+}
 .icon-button[aria-pressed="true"] { color: var(--accent-text); }
 .icon-button:disabled { color: var(--line); cursor: default; }
 

@@ -35,11 +35,24 @@ button.google-connection-row:disabled:active { background: transparent; }
   color: var(--danger-text);
 }
 
-/* In the sheet a value may wrap: nothing there is ever cut off. */
+/* The sheet's rows share one key column sized to the longest key, so every
+   value starts beside its key and takes the width left over. A value may wrap:
+   nothing there is ever cut off. */
+.google-connection-sheet .settings-sheet-body {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-content: start;
+  column-gap: 12px;
+}
+.google-connection-sheet .settings-sheet-body > * { grid-column: 1 / -1; }
+.google-connection-sheet .settings-sheet-body > .row {
+  display: grid;
+  grid-template-columns: subgrid;
+}
 .google-connection-sheet .google-connection-status { display: flex; }
+.google-connection-status .google-connection-chip { margin-left: 0; }
 .google-connection-value {
   min-width: 0;
-  text-align: right;
   overflow-wrap: anywhere;
   color: var(--muted);
 }

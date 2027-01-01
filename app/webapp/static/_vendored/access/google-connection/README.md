@@ -52,6 +52,7 @@ Every app that holds a Google grant shows it the same way: a **Settings group "G
 - **Healthy is not a chip**, as in the design system's one tone map: only an exception wears one.
 - **No secret is sent or shown.** The reply carries the masked account, short scope names, the last-use time and the declared command: never a token, its path or an error's text.
 - **No poll.** `refresh()` costs one live Google call per connection; call it when Settings opens.
+- In the sheet the keys share one column sized to the longest, and each value starts beside its key.
 - `Not known` stands for a value that could not be read, including an account the grant cannot name.
 - Usage ids are constants: the rows `settings.google`, the sheet's view `settings.google`.
 

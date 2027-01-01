@@ -98,10 +98,18 @@ dialog.detail-dialog.settings-sheet.data-structure-sheet {
   text-align: left;
 }
 .schema-list > :first-child { border-top: 0; }
-button.schema-row { cursor: pointer; }
-button.schema-row:active:not(:disabled) { background: var(--card-2); }
+/* The fill reaches the sheet's edges, across the body's 18px inset. */
+button.schema-row {
+  cursor: pointer;
+  background: var(--row-fill, transparent);
+  box-shadow: -18px 0 0 var(--row-fill, transparent), 18px 0 0 var(--row-fill, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  button.schema-row:not(:disabled):hover { --row-fill: var(--state-hover, var(--card-2)); --muted: var(--row-muted-hover); }
+}
+button.schema-row:focus-visible { --row-fill: var(--state-focus, var(--card-2)); --muted: var(--row-muted-hover); outline: none; }
+button.schema-row:active:not(:disabled) { --row-fill: var(--state-pressed, var(--card-2)); --muted: var(--row-muted-hover); }
 button.schema-row:disabled { cursor: default; }
-button.schema-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
 .schema-row-text { display: flex; flex: 1 1 auto; flex-direction: column; min-width: 0; }
 .schema-row-name { font-weight: 600; overflow-wrap: anywhere; }
 .schema-row-note,

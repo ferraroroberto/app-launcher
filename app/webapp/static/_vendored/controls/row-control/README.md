@@ -34,12 +34,12 @@ Two fields keep their capsule: a message or comment **composer** and a **search*
 | Links | `<div class="settings-row row-control">` | `.row-control-links` holding [`reference-link`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/reference-link)s |
 | Add | `<button>` or `<label>` with `row-control-add` | a plus, then the words, or an `input.row-control-input` |
 
-- **One fill, no ring.** Hover, press and keyboard focus fill the whole row with `--card-2`. Nothing in the row draws an outline.
+- **One fill, no ring.** Hover, press and keyboard focus fill the whole row with `--state-hover`. Nothing in the row draws an outline.
 - **The glyph says what the row does**, so colour is never the only cue. Glyphs are inline Lucide SVG with `aria-hidden`.
 - **A number is text with a keypad**: `type="text"` with `inputmode="numeric"` or `"decimal"`, its limits in `data-min` and `data-max`. `type="number"` changes its value on a wheel scroll. It is checked when the field is left; a refused one stays, with the reason under the row, and is not saved. Show a stored value with `showNumberRow`, which is also what Escape puts back.
 - **A short fixed set of numbers is a picker**, and a continuous range is a slider with its value beside it.
 - **A date row opens the native picker** from anywhere on it, and the keyboard still types into the text input. The app parses what is typed.
-- In a drawer or a sheet, wrap a run of rows in `.row-control-group`, which draws the hairline box. Place it on `--card`: on `--card-2` the fill does not show.
+- In a drawer or a sheet, wrap a run of rows in `.row-control-group`, which draws the hairline box. Place it on `--card`: on `--card-2` the fill hardly shows.
 
 ## Surfaces
 
@@ -60,7 +60,8 @@ Those of `settings-group`, and:
 | Token | Light value | Used for |
 | --- | --- | --- |
 | `--number-row-width` (optional, fallback `6ch`) | `6ch` | a number's width |
-| `--card-2` | `#f6f8fa` | the filled row |
+| `--state-hover`, `--state-focus` (optional, falls back to `--card-2`) | `#eaeef2` | the filled row |
+| `--card-2` | `#f6f8fa` | the filled row where the state tokens are not defined |
 | `--danger-text` | `#a40e26` | a refused number and its reason |
 | `--line`, `--radius` | `#d1d9e0` / `16px` | the group's outline |
 | `--space-xs`, `--row-sm` | `4px` / `44px` | value ↔ unit gap, the edit surface's row height |

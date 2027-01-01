@@ -14,9 +14,15 @@ foreground is counted on its own. The fleet's rules (docs/polling-budget.md):
     assert_request_budget(reading, visible_budget(REPO_ROOT))
 
 The page clock is stopped before the visible minute, so a page timer fires only
-inside a counted minute's steps, and each minute ends on quiet traffic before the
-count moves on: a read a visible minute started is never counted as hidden,
-however slow the machine.
+inside a counted minute's steps, and each counted phase (the two minutes and the
+return) ends on quiet traffic before the count moves on: a read a visible minute
+started is never counted as hidden, and one the driver hears of late still lands
+in the phase that sent it.
+
+A test that asserts a catch-up read names its path, and the return then waits for
+that request itself, however long the machine takes to announce it:
+
+    reading = measure_request_budget(page, url, catch_up_reads=("/api/board",))
 
 A fake clock belongs to the whole browser context, so the probe resumes it on every
 exit, a raised one included: page timers run again afterwards. It cannot be taken
@@ -171,7 +177,7 @@ class _Counter:
     def wait_for_boot(self) -> None:
         """Wait (real time) until no API request has started or finished for `BOOT_QUIET_S`.
 
-        Ends a boot and each counted minute. The window opens at the call, so a request
+        Ends a boot and each counted phase. The window opens at the call, so a request
         event the driver has not delivered yet still lands in the phase that is ending.
         """
         self.last_activity = time.monotonic()
@@ -183,6 +189,16 @@ class _Counter:
                 )
             self.page.wait_for_timeout(10)
         self.settle()
+
+    def wait_for_reads(self, paths: tuple[str, ...]) -> None:
+        """Wait (real time) until the current phase has counted a request of each of `paths`."""
+        deadline = time.monotonic() + SETTLE_TIMEOUT_S
+        while missing := [path for path in paths if self.phase is not None and not self.phase[path]]:
+            if time.monotonic() > deadline:
+                raise RequestBudgetUnknown(
+                    f"NOT CONFIRMED: no catch-up read of {', '.join(missing)} within {SETTLE_TIMEOUT_S}s of the return"
+                )
+            self.page.wait_for_timeout(10)
 
     def stop_clock(self) -> None:
         """Stop the page clock: from here a page timer fires only inside `advance`."""
@@ -223,6 +239,7 @@ def measure_request_budget(
     api_prefix: str = "/api/",
     stream_paths: tuple[str, ...] = (),
     hidden_flushes: tuple[str, ...] = (),
+    catch_up_reads: tuple[str, ...] = (),
     step_ms: int = DEFAULT_STEP_MS,
     minute_ms: int = MINUTE_MS,
 ) -> BudgetReading:
@@ -235,10 +252,13 @@ def measure_request_budget(
     Each path in `hidden_flushes` may be requested once as the page turns hidden, before
     the page clock moves; that request is reported in `flushed`. A second one, or one a
     timer sends later, is a hidden request.
+
+    Each path in `catch_up_reads` is one the return to the foreground must request: the
+    probe waits for that request, and one that never comes raises `RequestBudgetUnknown`.
     """
     page.clock.install()
     with _resumed_clock(page):
-        return _count_phases(page, url, api_prefix, stream_paths, hidden_flushes, step_ms, minute_ms)
+        return _count_phases(page, url, api_prefix, stream_paths, hidden_flushes, catch_up_reads, step_ms, minute_ms)
 
 
 def _count_phases(
@@ -247,6 +267,7 @@ def _count_phases(
     api_prefix: str,
     stream_paths: tuple[str, ...],
     hidden_flushes: tuple[str, ...],
+    catch_up_reads: tuple[str, ...],
     step_ms: int,
     minute_ms: int,
 ) -> BudgetReading:
@@ -278,7 +299,8 @@ def _count_phases(
         reading.hidden[urlsplit(stream.url).path] += 1
     counter.phase = reading.catch_up
     page.evaluate("() => window.__requestBudgetSetHidden(false)")
-    counter.settle()
+    counter.wait_for_reads(catch_up_reads)
+    counter.wait_for_boot()
     counter.phase = None
     return reading
 
