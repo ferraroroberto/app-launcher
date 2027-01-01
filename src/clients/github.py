@@ -796,6 +796,54 @@ def run_jobs(owner: str, repo: str, run_id: object) -> List[Dict[str, Any]]:
     return [j for j in jobs if isinstance(j, dict)]
 
 
+def commit_titles_between(owner: str, repo: str, base: str, head: str) -> List[str]:
+    """The first lines of the commits in ``head`` but not in ``base``, oldest first.
+
+    :class:`GhError` when the range did not read whole, or ``head`` does not
+    contain ``base``: a partial range would call a missing commit absent.
+    """
+    if not all(_SAFE_NAME.match(part) for part in (owner, repo, base, head)):
+        raise GhError(f"unsafe commit range {owner}/{repo} {base}...{head}")
+    out = _run_gh(["api", f"repos/{owner}/{repo}/compare/{base}...{head}"])
+    try:
+        data = json.loads(out or "{}")
+    except ValueError as exc:
+        raise GhError(f"gh api compare for {repo}: unparseable JSON: {exc}") from exc
+    commits = data.get("commits") if isinstance(data, dict) else None
+    if (
+        not isinstance(commits, list)
+        or data.get("status") not in ("ahead", "identical")
+        or data.get("total_commits") != len(commits)
+    ):
+        raise GhError(f"gh api compare for {repo}: no complete commit range")
+    return [_commit_title(repo, c) for c in commits]
+
+
+def commit_titles_in_window(owner: str, repo: str, since: str, until: str) -> List[str]:
+    """The first lines of the default branch's commits in the window, oldest first.
+
+    :class:`GhError` when the window did not read whole (a full page may be cut).
+    """
+    if not (_SAFE_NAME.match(repo) and _SAFE_NAME.match(owner)):
+        raise GhError(f"unsafe repo name {owner}/{repo}")
+    query = urllib.parse.urlencode({"since": since, "until": until, "per_page": 100})
+    out = _run_gh(["api", f"repos/{owner}/{repo}/commits?{query}"])
+    try:
+        data = json.loads(out or "null")
+    except ValueError as exc:
+        raise GhError(f"gh api commits for {repo}: unparseable JSON: {exc}") from exc
+    if not isinstance(data, list) or len(data) >= 100:
+        raise GhError(f"gh api commits for {repo}: no complete commit list")
+    return [_commit_title(repo, c) for c in reversed(data)]
+
+
+def _commit_title(repo: str, row: Any) -> str:
+    try:
+        return str(row["commit"]["message"]).partition("\n")[0].strip()
+    except (KeyError, TypeError) as exc:
+        raise GhError(f"gh api commits for {repo}: a commit without a message") from exc
+
+
 def workflow_states(owner: str, repo: str) -> Dict[Any, str]:
     """Each workflow's Actions ``state`` (``active``, ``disabled_manually``,
     ``deleted``, ...) keyed by its id, in one ``gh api`` call.

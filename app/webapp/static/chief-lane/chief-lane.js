@@ -9,6 +9,7 @@
  * answers `needs_issue` and the small dialog asks for the number. */
 
 import { els } from '../state.js';
+import { readNumberRow, showNumberRow } from '../_vendored/controls/row-control/number-row.js';
 import { apiFailToast, sessionRoute, toast } from '../api.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { fetchSessions } from '../sessions/sessions.js';
@@ -69,7 +70,7 @@ export function releaseFromChief(s) {
 function askIssue(s, repo) {
   asking = s;
   els.chiefLaneRepo.textContent = repo;
-  els.chiefLaneNumber.value = '';
+  showNumberRow(els.chiefLaneNumber, '');
   els.chiefLaneDialog.showModal();
 }
 
@@ -77,8 +78,8 @@ export function wireChiefLane() {
   els.chiefLaneClose.addEventListener('click', function () { els.chiefLaneDialog.close(); });
   els.chiefLaneForm.addEventListener('submit', async function (ev) {
     ev.preventDefault();
-    const number = parseInt(els.chiefLaneNumber.value, 10);
-    if (!asking || !(number > 0)) return;
+    const number = readNumberRow(els.chiefLaneNumber);
+    if (!asking || number === undefined) return;
     els.chiefLaneSubmit.disabled = true;
     const settled = await post(asking, { action: 'hand', number: number });
     els.chiefLaneSubmit.disabled = false;

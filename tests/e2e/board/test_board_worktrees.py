@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from datetime import datetime
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -23,6 +24,11 @@ from tests.e2e.board._chief_support import (
 from tests.e2e.fixtures.ui import open_row_menu
 
 pytestmark = pytest.mark.smoke
+
+# The page writes a date's year only when it is not the current one, so the
+# clock is pinned on each side of that rule around the fixture's 2026 dates.
+_SAME_YEAR = datetime(2026, 12, 15, 12, 0)
+_LATER_YEAR = datetime(2027, 1, 15, 12, 0)
 
 
 def _item(wid: str, number: int, **extra) -> dict:
@@ -40,11 +46,21 @@ def _menu(page: Page, row):
     return open_row_menu(page)
 
 
+def _open_worktrees(page: Page, base_url: str, now: datetime):
+    """The Board's card, expanded, as read on ``now``."""
+    page.clock.set_fixed_time(now)
+    _open_board(page, base_url)
+    card = page.locator("#boardWorktrees")
+    expect(card.locator(".board-worktrees-count")).to_have_text("2")
+    card.locator("summary").click()
+    return card
+
+
 def _assert_menus_say_why(page: Page, rows) -> None:
     """Why each is still here is the menu's header, so the row keeps one meta line."""
     expect(_menu(page, rows.nth(1))).to_contain_text("PR state not established")
     page.keyboard.press("Escape")
-    expect(_menu(page, rows.first)).to_contain_text("Issue closed 21 Nov, nothing pushed")
+    expect(_menu(page, rows.first)).to_contain_text("Issue closed 21 Nov 2026, nothing pushed")
     surface(page, "board.worktree-menu")
     page.keyboard.press("Escape")
 
@@ -90,12 +106,12 @@ def test_leftover_worktrees_are_read_kept_and_removed_only_after_asking(
         "id": "aaa", "name": "demo-repo-wt-12", "branch": "feat/12", "counts": {"files": 1},
         "files": [{"path": "a.txt", "status": "M", "staged": False}],
     }))
-    _open_board(page, base_url)
-
-    card = page.locator("#boardWorktrees")
-    expect(card.locator(".board-worktrees-count")).to_have_text("2")
-    card.locator("summary").click()
+    card = _open_worktrees(page, base_url, _SAME_YEAR)
     rows = card.locator(".board-worktree")
+    expect(_menu(page, rows.first)).to_contain_text("Issue closed 21 Nov, nothing pushed")
+    page.keyboard.press("Escape")
+
+    card = _open_worktrees(page, base_url, _LATER_YEAR)
     expect(rows.first).to_contain_text("demo-repo, #12")
     expect(rows.first).to_contain_text("4 files changed, 2 unpushed commits")
     expect(rows.nth(1)).to_contain_text("Unknown")

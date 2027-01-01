@@ -96,7 +96,7 @@ request stats: src/request_timing.py (vendored), src/request_health"]
       R_APPS["apps.py — /api/apps (Apps tab)\n+ apps_perf.py — /api/apps/perf (phone-speed results from the perf ledger)"]
       R_SESS["sessions.py — /api/claude-code/sessions, WS\n+ voice_ocr_tts.py (transcribe/ocr/tts)"]
       R_CC["claude_code.py — favorites, flags, git-status, VS Code open"]
-      R_PACKAGES["package_sync/ — /api/package-sync*\nwhich projects pin a fleet package, how far behind, the update bot's PR;\nmove each through its own gate (src/package_sync)"]
+      R_PACKAGES["package_sync/ — /api/package-sync*\nwhich projects pin a fleet package, how far behind, the update bot's PR;\nmove each through its own gate (src/package_sync);\npackage_go_live.py pulls, installs and restarts merged runtime bumps"]
       R_TRANSCRIPT["session_transcript.py — /api/claude-code/sessions/{sid}/transcript\npaginated typed transcript page (#953)\n+ session_outbox_routes.py (agent-sent files, #1530;\na file a reply names: probe + read-only bytes)\n+ /background-tasks (a Claude session's launched tasks and their output tail)
 + /links (every URL a session mentioned, grouped)"]
       R_SESSLOAD["session_load.py — /api/claude-code/sessions/{sid}/load\nthe session's CPU share and its lane's processes, from the hub\n(src/monitoring/lane_load.py)"]
@@ -220,7 +220,7 @@ quality presets + per-stage times for the readout (#1721)"]
 Screen clipboard: the one clipboard seam, text to the PC only,
 reached through the input session, never logged (#1719)"]
     DESKCUR["desktop/cursor.py\nScreen cursor: GetCursorInfo to 0-1 + shape name,\nsent on change, never a bitmap (#1598)"]
-    SYSLOAD["system_load.py\nheader CPU reading: one shared sampler,\none-syscall process snapshot,\ncached behind /api/system/load (#1522)"]
+    SYSLOAD["system_load.py\nheader process rows, memory and level: one shared sampler,\none-syscall process snapshot,\ncached behind /api/system/load; the percent is the hub's (monitoring/lane_load.py)"]
     PORTLIST["ports/listeners.py\nApps tab other-ports list: one background scan,\ncached behind /api/ports/probe (#2634)"]
     APPLINKS["ports/app_links.py
 the host and scheme of every app link:
@@ -241,7 +241,7 @@ read over loopback and cached behind /api/system/health"]
     MACHCRIT["chief/machine_critical.py
 act on ports or commit in the hub verdict,
 one machine-critical chief mailbox event per incident"]
-    CIRUNS["board/ci_runs.py + ci_nightly.py + chief/ci_failed.py\nred default-branch CI per fleet repo and nightly adopter,\nci-failed chief mailbox events"]
+    CIRUNS["board/ci_runs.py + ci_nightly.py + chief/ci_failed.py\nred default-branch CI per fleet repo and nightly adopter,\nci-failed chief mailbox events (ci_bumps.py names the bump)"]
     VIEWREFRESH["board/view_refresh.py\none single-flight GitHub refresh\nper TTL while a Board is viewed"]
     NOTIFY["notifications.py\nPushover/Telegram on job failure"]
     WEBAPPCFG["webapp_config.py\nconfig/webapp_config.json"]

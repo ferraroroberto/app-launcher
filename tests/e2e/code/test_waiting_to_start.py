@@ -62,15 +62,18 @@ def test_waiting_to_start_folds_and_says_why(authed_page: Page, base_url: str) -
 
 
 def _check_cpu_fold(authed_page: Page, base_url: str) -> None:
-    """Folded by default with the total on show; open, the owners; unknown is never 0%."""
-    body = {"sessions": [], "cpu": _TOTALS}
-    authed_page.route(re.compile(r".*/api/claude-code/sessions$"), lambda route: route.fulfill(
+    """Folded by default with the total on show; open, the owners; unknown is never 0%.
+    The header and the section are drawn from one answer, so they agree."""
+    body = {"level": "normal", "reason": None, "cpu": _TOTALS, "top": [], "cores": 8}
+    authed_page.route(re.compile(r".*/api/system/load$"), lambda route: route.fulfill(
         status=200, content_type="application/json", body=json.dumps(body)))
     authed_page.set_viewport_size({"width": 390, "height": 844})
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
     fold = authed_page.locator(".sessions-card #cpuFold")
     rows = fold.locator("li.cpu-owner")
     expect(fold.locator("#cpuFoldLine")).to_have_text("56% of this PC")
+    header = authed_page.locator("#paneClaude > .home-head .cpu-reading")
+    expect(header).to_have_text("56%")
     expect(rows.first).to_be_hidden()
     # After the session rows, before Waiting to start.
     assert fold.evaluate("el => el.previousElementSibling.id === 'sessionsEmpty'"
@@ -95,5 +98,6 @@ def _check_cpu_fold(authed_page: Page, base_url: str) -> None:
     body["cpu"] = {"state": "unknown", "percent": None, "owners": None}
     authed_page.reload(wait_until="domcontentloaded")
     expect(fold.locator("#cpuFoldLine")).to_have_text("unknown")
+    expect(header).to_have_text("–")
     expect(rows).to_have_count(0)
     expect(bar).to_be_hidden()

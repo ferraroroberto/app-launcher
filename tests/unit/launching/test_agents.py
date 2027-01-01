@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from src import agents
+from src.session_host import _validate_flags
 
 
 class TestCommandFor:
@@ -98,12 +99,10 @@ class TestNativeSessionNameFlags:
     def test_shell_unsafe_title_skips_native_name(self):
         assert agents.native_session_name_flags_for("claude", "name & command") == ""
 
-    def test_a_long_native_name_is_shortened_with_an_ellipsis(self):
-        expected = "x" * 59 + "…"
-        assert (
-            agents.native_session_name_flags_for("claude", "x" * 70)
-            == f'--name "{expected}"'
-        )
+    def test_a_long_native_name_is_shortened_and_accepted_by_the_session_host(self):
+        flags = agents.native_session_name_flags_for("claude", "x" * 70)
+        assert flags == f'--name "{"x" * 57}..."'
+        _validate_flags(flags)
 
 
 class TestIsInstalled:

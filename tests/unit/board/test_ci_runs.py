@@ -72,6 +72,7 @@ def _cfg(tmp_path, **over):
         chief_inbox_dir=str(tmp_path / "chief-inbox"),
         sessions_state_file=str(tmp_path / "sessions-state.json"),
         session_host_port=54321,
+        github_owner=OWNER,
     )
     base.update(over)
     return SimpleNamespace(**base)
@@ -211,6 +212,43 @@ def test_first_sweep_never_backfills_then_new_failure_publishes_once(tmp_path, f
     assert len(_events(cfg)) == 2
 
 
+@pytest.mark.parametrize("titles,expected", [
+    (
+        ["chore: bump fleet-ratchets to 1.0.0 (#1)", "fix: other", "chore: bump fleet-ratchets to 2.0.0 (#2)"],
+        [{"package": "fleet-ratchets", "version": "2.0.0"}],
+    ),
+    (["fix: other", "chore: bump the timeout to be safe"], None),
+    (ci_runs.github_client.GhError("HTTP 502"), "unknown"),
+])
+def test_event_names_the_bumps_since_the_last_green_run(tmp_path, fleet, chief, monkeypatch, titles, expected):
+    ranges = []
+
+    def between(owner, repo, base, head):
+        ranges.append((base, head))
+        if isinstance(titles, Exception):
+            raise titles
+        return titles
+
+    monkeypatch.setattr(ci_runs.github_client, "commit_titles_between", between)
+    cfg = _cfg(tmp_path)
+    _sweep(fleet, cfg)
+    red = _run(3, "failure")
+    fleet.runs["alpha"] = [red, _run(2, "failure"), {**_run(1, "success"), "head_sha": "aaa111"}]
+    _sweep(fleet, cfg)
+    [event] = _events(cfg)
+    assert event.get("package_bumps") == expected
+    assert ("package_bumps" in event) is (expected is not None)
+    assert ranges == [("aaa111", red["head_sha"])]
+
+
+def test_no_green_run_in_view_is_unknown(tmp_path, fleet, chief):
+    cfg = _cfg(tmp_path)
+    _sweep(fleet, cfg)
+    fleet.runs["alpha"] = [_run(3, "failure")]
+    _sweep(fleet, cfg)
+    assert [e["package_bumps"] for e in _events(cfg)] == ["unknown"]
+
+
 def test_switch_off_publishes_nothing_and_does_not_backfill_on(tmp_path, fleet, chief):
     cfg = _cfg(tmp_path, chief_ci_failures=False)
     _sweep(fleet, cfg)
@@ -309,6 +347,29 @@ def test_red_nightly_stays_the_hosts(tmp_path, fleet, chief, jobs):
     assert [(e["repo"], e["run_id"], e["failed_jobs"]) for e in _events(cfg)] == [("alpha", 61, [])]
     assert [c["repo"] for c in ci_runs.board_cards(snap)] == ["alpha"]
     assert jobs.calls == []
+
+
+def test_adopter_event_names_bumps_since_its_last_green_job(tmp_path, fleet, chief, monkeypatch):
+    nights = {
+        71: [{**_job("beta", "failure"), "started_at": "2026-11-11T01:00:00Z"}],
+        70: [_job("beta", "failure")],
+        69: [{**_job("beta", "success"), "started_at": "2026-11-09T01:00:00Z"}],
+    }
+    windows = []
+
+    def in_window(owner, repo, since, until):
+        windows.append((repo, since, until))
+        return ["chore: bump fleet-helpers to 1.4.0 (#5)"]
+
+    monkeypatch.setattr(ci_runs.github_client, "run_jobs", lambda o, r, run_id: nights[run_id])
+    monkeypatch.setattr(ci_runs.github_client, "commit_titles_in_window", in_window)
+    cfg = _cfg(tmp_path)
+    _sweep(fleet, cfg)
+    fleet.runs["alpha"] = [_nightly(71, "success"), _nightly(70, "success"), _nightly(69, "success")]
+    _sweep(fleet, cfg)
+    [event] = _events(cfg)
+    assert event["package_bumps"] == [{"package": "fleet-helpers", "version": "1.4.0"}]
+    assert windows == [("beta", "2026-11-09T01:00:00Z", "2026-11-11T01:00:00Z")]
 
 
 def test_first_sight_of_the_host_records_adopter_reds_without_publishing(tmp_path, fleet, chief, jobs):

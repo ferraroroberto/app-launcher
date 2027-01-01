@@ -48,6 +48,9 @@
  * dialog included (measured as COMP-08); status colors
  * never fill a non-status button.
  *
+ * Two sizes, each a height and a padding from the design tokens: large
+ * (primary, tint) and control height (ghost, surface).
+ *
  * No :focus-visible rule here — the app-wide tokenized ring
  * (`:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }`)
  * already covers every interactive element (design.md's focus contract); a
@@ -55,8 +58,10 @@
  */
 
 .button-primary {
-  min-height: 48px;   /* spec value (design.md components.button-primary);
-                          the modal's footer primary inherits it. */
+  /* The large size's height; the modal's footer primary inherits it. No block
+     padding: the label takes the page's line-height, which would grow the box. */
+  min-height: var(--button-h-lg, 48px);
+  padding: 0 var(--button-pad-inline-lg, 16px);
   border: 1px solid var(--accent-border-strong);
   border-radius: var(--radius-md);
   background: var(--accent-fill);
@@ -71,8 +76,8 @@
   color: var(--accent-text);
   border: 1px solid var(--accent-border-soft);
   border-radius: var(--radius-md);
-  padding: 13px;
-  min-height: 48px;
+  padding: var(--button-pad-block-lg, 12px) var(--button-pad-inline-lg, 16px);
+  min-height: var(--button-h-lg, 48px);
   font: inherit;
   line-height: normal;
   font-size: var(--font-body);
@@ -100,8 +105,8 @@
   background: transparent;
   color: var(--muted);
   border: 1px solid var(--line);
-  min-height: var(--control-h);
-  padding: 6px 10px;
+  min-height: var(--button-h, var(--control-h));
+  padding: var(--button-pad-block, 8px) var(--button-pad-inline, 12px);
   font: inherit;
   line-height: normal;
   font-size: var(--font-caption);
@@ -117,19 +122,17 @@
   background: var(--input-bg, var(--card-off));
   border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  height: var(--control-h);
-  padding: 0 10px;
-  color: var(--muted);
+  height: var(--button-h, var(--control-h));
+  padding: 0 var(--button-pad-inline, 12px);
+  /* fg in both themes: the muted label is the disabled recipe's, so an enabled
+     one would read as disabled. */
+  color: var(--ink);
   font: inherit;
   line-height: normal;
   font-size: var(--font-label);
   font-weight: 600;
   cursor: pointer;
 }
-/* Dark label is fg (12.88:1 on the control fill); fg-muted would be 4.08:1
-   Sits before the disabled rule so that stays muted. */
-[data-theme="dark"] .button-surface { color: var(--ink); }
-
 /* Both sit at the 36px control height; this grows the tap target to 44px
  * vertically without inflating the visual button. The inset counts from the
  * padding box, inside the 1px border (34 + 2x5). Vertical only, so

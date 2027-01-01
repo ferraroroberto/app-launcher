@@ -1,8 +1,10 @@
 """Package sync: which repos pin a versioned fleet package, and moving them to its latest release.
 
-``GET  /api/package-sync``               -> ``{packages: [{name, latest, error, repos}], repos: [{id, name, package,
+``GET  /api/package-sync``               -> ``{go_live, packages: [{name, latest, error, repos}], repos: [{id, name, package,
                                             pinned, latest, state, part, settings_error, source_error,
-                                            revert_to, pr: {state, number, url, to, why}}], prs_read_at, run}``
+                                            revert_to, pr: {state, number, url, to, why}, live}], prs_read_at, run}``
+                                            (``live``, runtime rows only: ``{state, pin, installed, served,
+                                            running, why, attempt}``, ``src/package_sync/live.py``)
                                             (``?refresh=1`` reads the package sources again)
 ``GET  /api/package-sync-progress``      -> the running (or last) run: ``done`` of ``total``, ``current``, ``results``,
                                             ``items`` (the pins it walks: ``{id, name, package, from, to}``)
@@ -28,6 +30,8 @@ start answers 409. The list and the progress are token-gated; starting a run and
 an app are passkey-gated, as is filing a fix (``src/middleware/routes.py``), because a run commits, installs,
 runs each repo's gate and pushes with this computer's git sign-in.
 
+Merged runtime bumps go live from :func:`go_live_beat`, on the canonical webapp's own tick.
+
 A disposable test instance sets ``LAUNCHER_PACKAGE_SYNC_READ_ONLY=1``: every ``POST`` answers 403.
 """
 
@@ -36,6 +40,7 @@ from __future__ import annotations
 import logging
 import os
 from concurrent.futures import Future
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
@@ -49,9 +54,11 @@ from src.chief.events import fix_filed
 from src.clients import github as github_client
 from src.clients import github_issues
 from src.clients import session as session_client
-from src.package_sync import READ_ONLY_ENV, failure, journal
+from src.package_sync import READ_ONLY_ENV, failure, golive, journal, live
 from src.package_sync.listing import clear_versions, listing, rows
 from src.package_sync.move import SKIPPED, Context
+from src.package_sync.origin import listed_pin
+from src.package_sync.preflight import process_rows
 from src.package_sync.repos import PinnedRepo, find
 from src.package_sync.restart import RestartError, restart
 from src.package_sync.run import Item, run_all
@@ -83,10 +90,32 @@ _BUSY = "an update is already running; wait for it to finish"
 
 def _read(cfg: WebappConfig, refresh: bool) -> Dict[str, Any]:
     pinned = rows(cfg.projects_dir, cfg.projects_ignore)
-    return listing(
+    body = listing(
         pinned, Path(cfg.projects_dir), github_client.snapshot(), cfg.github_owner,
         github_client.PR_LIMIT, refresh,
     )
+    _add_live(body["repos"], [row for row in pinned if row.package.runtime])
+    return {**body, "go_live": cfg.package_go_live}
+
+
+def _add_live(listed: List[Dict[str, Any]], runtime: List[PinnedRepo]) -> None:
+    """Each runtime row's installed release, served commit and the last go-live attempt on its pin."""
+    if not runtime:
+        return
+    ports = live.listening_ports()
+    processes = lru_cache(maxsize=1)(process_rows)  # one walk for the whole list
+    attempts = golive.last_attempts(journal.read())
+    rows_by_key = {(row.id, row.package.name): row for row in runtime}
+    for item in listed:
+        row = rows_by_key.get((item["id"], item["package"]))
+        if row is None:
+            continue
+        pin = listed_pin(row)[0]
+        state = live.assess(row, pin, live.app_of(row, ports, processes)).to_dict()
+        tried = attempts.get((row.id, row.package.name, pin))
+        if tried and state["state"] != live.LIVE:
+            state["attempt"] = {"outcome": tried.get("outcome"), "reason": tried.get("reason")}
+        item["live"] = state
 
 
 def _sessions(cfg: WebappConfig) -> Optional[List[Dict[str, Any]]]:
@@ -116,6 +145,8 @@ def _start(cfg: WebappConfig, items: List[Item], *, carried: Sequence[Dict[str, 
     """
     if _running():
         raise HTTPException(status_code=409, detail=_BUSY)
+    if golive.LOCK.locked():
+        raise HTTPException(status_code=409, detail="a merged bump is going live; try again in a few minutes")
     # What the run walks, so the page can name the moves still waiting; ``to`` is None for the latest release.
     _RUN.begin(len(items), results=carried, items=[
         {"id": row.id, "name": row.name, "package": row.package.name, "from": row.pinned, "to": target}
@@ -135,6 +166,19 @@ def _start(cfg: WebappConfig, items: List[Item], *, carried: Sequence[Dict[str, 
     _FLIGHT.add(future)
     future.add_done_callback(_done)
     return _snapshot()
+
+
+def go_live_beat(cfg: WebappConfig) -> None:
+    """One sweep of the merged runtime bumps, unless the switch is off or a run is out."""
+    if not cfg.package_go_live or os.environ.get(READ_ONLY_ENV) == "1" or not golive.LOCK.acquire(blocking=False):
+        return
+    try:
+        if _running():
+            return
+        ctx = Context(sessions=lambda: _sessions(cfg), own_root=repo_root())
+        golive.sweep(rows(cfg.projects_dir, cfg.projects_ignore), ctx, Path(cfg.projects_dir), cfg)
+    finally:
+        golive.LOCK.release()
 
 
 @router.get("/api/package-sync")

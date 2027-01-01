@@ -107,7 +107,7 @@ surfaces:
       - the tab's name and icon
       - one context line that names only the exceptions in their tone colour, in a compact form when the full one does not fit
       - the launcher health light left of the CPU reading, a green dot, amber triangle, red square or hollow ring for good, needs a look, not answering and not known
-      - the CPU reading, a muted percentage whose colour is the PC's health (amber after 2 minutes averaging 80% or more or when the hub says watch, red after 5 minutes at 95% or more or when the hub says act), or a dash when no sample was taken
+      - the CPU reading, the whole PC's CPU as local-llm-hub measures it, a muted percentage whose colour is the PC's health (amber after 2 minutes averaging 80% or more or when the hub says watch, red after 5 minutes at 95% or more or when the hub says act), or a dash when there is no reading from local-llm-hub
       - the theme toggle
       - the Settings gear
     does:
@@ -183,7 +183,8 @@ surfaces:
       - Done closes
     states:
       - Cleared instead of OK, naming the condition, while a cleared one is still over its limit and nothing else is flagged
-      - a dash instead of a number when the server could not take a sample
+      - a dash in the header and No reading from local-llm-hub on the CPU row when the hub gives no figure, the server's own sample never standing in
+      - a Processes row saying why when the server could not take a sample
       - Not available under Top memory users when the hub sends no readable list, never an empty section
       - no disk rows when the hub sends none, and Not confirmed on a disk the hub could not judge, never a healthy-looking row
       - Unknown instead of an address, with Copy disabled, when the PC's address could not be read
@@ -521,7 +522,7 @@ surfaces:
     reach:
       - the second card of the Code tab
     holds:
-      - one row per running session with the title, a line of folder, model, status, age and uptime, a plain CPU percentage, a status mark and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
+      - one row per running session with the title, a line of folder, model, status, age and uptime, a plain CPU percentage, a status mark (none while idle or detached) and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
       - the mark is a spinner while the agent works, a blue dot while it waits for you, a pause symbol while it is idle, a red dot after a Stop until the row leaves, a question mark when the status cannot be read, and nothing when detached
       - the CPU percentage is the session's share of all the machine's cores, in tabular figures, and a dash when it is unknown
       - the chief's row first, with Start while it is stopped
@@ -582,7 +583,7 @@ surfaces:
     reach:
       - under the session rows of the Sessions card, above Waiting to start, folded until tapped
     holds:
-      - a summary that always shows, the share of this PC's CPU in use
+      - a summary that always shows, the share of this PC's CPU in use, the same reading as the page header's
       - one bar split into Lanes, Jobs, Apps and Other, the rest of the bar idle
       - one row each for Lanes, Jobs, Apps, Other and Idle with its share
     does:
@@ -794,6 +795,8 @@ surfaces:
     holds:
       - the heading's count of repos behind, or how far an update run is, in package moves
       - an Update button with the count of package moves it would make, and Refresh (check for new versions)
+      - "a Go live automatically switch: a merged runtime bump is pulled, installed and restarted without a tap"
+      - "on a runtime row whose app is not live, both releases (installed and pinned), the commit the app serves and the last go-live reason; a fact that cannot be read says live unknown"
       - "a Package sources section: one line per known package with its latest release, why it could not be read, or that no project on this computer uses it"
       - "the repo rows split into In this update (the moves planned, running or last made) and Not in this update (up to date, skipped or unknown, each saying why), each heading with its count"
       - 'one row per project and package it pins - the version it is on, one chip (up to date, behind with both versions, local checkout behind origin, version unknown, updated or gate failed), the last run''s reason where it did not update, and the update bot''s PR (open with a link, or unknown with why)'
@@ -802,6 +805,7 @@ surfaces:
     does:
       - reads on open and on Refresh, which checks for new versions; a toast says it is refreshing, then what it found or that it failed
       - Update opens the run sheet for a run that merges every pass whose release has a changelog entry, majors included
+      - the Go live automatically switch saves at once
       - a row's link button opens the bump pull request
       - a row's revert button asks once, then moves that repo back
       - a behind row's update button asks once, then moves only that package in only that repo and opens the run sheet; during a run it says one is already running
@@ -1740,8 +1744,10 @@ surfaces:
     root: data-surface
     walk:
       state: initial
-      from: board.issue-menu
-      trigger: '.row-menu [data-item="board-issue-queue"]'
+      from: board.backlog
+      trigger:
+        - ".board-bucket[data-bucket='not_planned'] .board-issue-kebab"
+        - '.row-menu [data-item="board-issue-queue"]'
     reach:
       - Send to queue in a Not planned row's menu
       - Select in the Backlog's Not planned group, tick the issues (or Select all), then Send to queue
@@ -2525,7 +2531,7 @@ surfaces:
     holds:
       - a name and a kind, script, inline or HTTP, with the fields of that kind
       - arguments and a schedule type, from manual to monthly on the first such weekday, with the fields that type needs
-      - a cooldown, a mutex group, Alert to Telegram if failed and Require confirmation before running
+      - a cooldown, a mutex group, the Telegram on failure and Confirm before run switches
       - chains to run on success and on failure
       - optional parameters with an Add parameter button
       - a webhook provider with a secret, events and mappings
@@ -2877,7 +2883,7 @@ surfaces:
     reach:
       - the kebab of a row under Live now
     holds:
-      - Open and Rename
+      - Stop, Pin or Unpin its saved conversation (greyed with the reason when there is none), Open and Rename
     links:
       - to: terminal.rename-dialog
         via: Rename
@@ -3526,20 +3532,20 @@ surfaces:
       - Chief settings in the chief's row menu
     holds:
       - "the chief's model and the worker cap, 0 to 10 (0: the chief starts no lanes on its own)"
-      - Count only chief-dispatched sessions
+      - Chief sessions only, a switch for what the worker cap counts
       - "Automations, one switch each: Doorbell, Auto-drain queue, Chief job failures, Chief CI failures, Job self-heal, Weekly proposals, Ask when a lane is free, Batch confirm by voice, Grok Bot and Grok auto-switch"
-      - "Fallback check (minutes, 0 = off): the launcher's backup wake for the chief"
+      - "Fallback, in minutes (0 = off): the launcher's backup wake for the chief"
       - "Autopilot (Off, Dry run or On, off by default): the launcher closes out a finished lane without waking the chief"
       - "Queue triggers, each off by default: Label (with its label name), Red CI and Schedule (with its entries, one per line: daily or a weekday, a time, the issue, an optional brief)"
-      - "Timings, one number each: Re-ring after, Re-offer mail after, Hold turn end once per and Stall watchdog"
-      - "Admission, one number each: Heavy lanes max, CPU busy above and Free memory needed, then a read-only line on what counts as heavy"
-      - "Gates: Run gates on other machines (Off, When this PC is busy or Always), Max gates at once on this PC, the gate hosts (alias and SSH destination, each with a Test button that runs the gate runner's smoke test and answers Passed, Failed or Unknown, or Reachable, Not reachable or Unknown when the runner is not on this PC, and a kebab; a mac host known only from this PC's Mac pre-merge setting is listed with no address and no kebab), a form with Add host, and a link to the gate host install guide"
+      - "Timings, one number each: Re-ring after, Re-offer, Hold turn and Stall after"
+      - "Admission, one number each: Heavy lanes, CPU limit and Free memory, then a read-only line on what counts as heavy"
+      - "Gates: Remote gates (Off, When this PC is busy or Always), Gates at once, the gate hosts (alias and SSH destination, each with a Test button that runs the gate runner's smoke test and answers Passed, Failed or Unknown, or Reachable, Not reachable or Unknown when the runner is not on this PC, and a kebab; a mac host known only from this PC's Mac pre-merge setting is listed with no address and no kebab), a form with Add host, and an Install a gate host link"
       - a one-line explanation under every control
       - "How the chief works, read-only: the loop strip (Lane ends, Doorbell, Inbox, Verify, Stop and plan, Drain next)"
       - "Right now: the live values (worker cap, doorbell, fallback ring, auto-drain, compact and the four timings), each a button to its setting"
       - "Voice settings, read-only: every voice connector and batch confirm setting with its value now and where in Settings it is set"
       - "Asks you when, Never does and the fixed safety rules with their numbers"
-      - "Grok Bot directive and Chief prompt, each with an Open button"
+      - "Grok Bot directive and Chief prompt, each with an Open link"
     links:
       - to: settings.document
         via: Open on Grok Bot directive or Chief prompt
@@ -3569,7 +3575,7 @@ surfaces:
       - Settings › Connections › Telegram
     holds:
       - the bots, with a green dot while one runs, "Not listening" when a running bot's plugin server is gone and a "Needs you" chip when the automatic restart did not bring it back
-      - "Sessions: the switch that hides Telegram sessions from the Board and the session list"
+      - "Sessions: the Hide from Board and Auto-start sessions switches and the default Model"
       - the checks, the profiles, the skills a bot can bind, the setup steps and what to do if the bot does not answer
     states:
       - No bots yet, with the step that adds them
@@ -3590,7 +3596,7 @@ surfaces:
     holds:
       - Restart bot
       - the bot's name, skill and model
-      - "Earlier conversations: Relay, Offer a resume when a chat starts and the idle close time"
+      - "Earlier conversations: Relay, Offer a resume and the idle close time"
       - the bot's status, with a Listening check while it runs
     does:
       - a running bot picks up a new skill or model when it restarts

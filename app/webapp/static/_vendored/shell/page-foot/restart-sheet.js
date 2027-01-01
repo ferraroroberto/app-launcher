@@ -190,6 +190,23 @@ function closeIcon() {
     '<path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 }
 
+// The picker as a borderless row (controls/row-control): the label names it.
+function pickerRow(picker) {
+  const row = document.createElement('label');
+  row.className = 'settings-row row-control';
+  const label = document.createElement('span');
+  label.className = 'settings-row-label';
+  label.textContent = 'What to restart';
+  row.append(label, picker);
+  row.insertAdjacentHTML('beforeend', '<svg class="icon settings-row-chevron" viewBox="0 0 24 24" aria-hidden="true" ' +
+    'fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="m6 9 6 6 6-6"/></svg>');
+  const group = document.createElement('div');
+  group.className = 'row-control-group restart-sheet-target';
+  group.append(row);
+  return group;
+}
+
 function buildSheet(targets) {
   const dialog = document.createElement('dialog');
   dialog.className = 'detail-dialog restart-sheet';
@@ -218,16 +235,15 @@ function buildSheet(targets) {
   let picker = null;
   if (targets.length > 1) {
     picker = document.createElement('select');
-    picker.className = 'select-native';
+    picker.className = 'settings-row-select';
     picker.dataset.track = 'build.restart-target';
-    picker.setAttribute('aria-label', 'What to restart');
     for (const target of targets) {
       const option = document.createElement('option');
       option.value = target.id;
       option.textContent = target.label;
       picker.append(option);
     }
-    card.append(picker);
+    card.append(pickerRow(picker));
   }
 
   const update = buildUpdateBlock();

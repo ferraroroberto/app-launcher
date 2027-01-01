@@ -557,7 +557,7 @@ def test_chief_sheet_switches_and_auto_compact_threshold_save_and_reload(
 
     field.fill("5")
     field.press("Tab")
-    expect(page.locator("#toast")).to_contain_text("between 10 and 90")
+    expect(page.locator("#chiefAutoCompactThresholdError")).to_contain_text("from 10 to 90")
     expect(field).to_have_attribute("aria-invalid", "true")
     assert posts == [], posts
 

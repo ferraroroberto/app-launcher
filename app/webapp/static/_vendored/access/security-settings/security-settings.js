@@ -58,13 +58,15 @@ const MARKUP = `
   <div class="settings-sheet-body">
     <p class="security-password-hint"></p>
     <div class="security-password-fields">
-      <label class="row"><span>New password</span>
-        <input class="input-native security-password-new" type="password" name="new-password"
-               autocomplete="new-password" data-track="security.password.new"></label>
+      <div class="row-control-group">
+        <label class="settings-row row-control"><span class="settings-row-label">New password</span>
+          <input class="row-control-input security-password-new" type="password" name="new-password"
+                 autocomplete="new-password" data-track="security.password.new"></label>
+        <label class="settings-row row-control"><span class="settings-row-label">Confirm</span>
+          <input class="row-control-input security-password-confirm" type="password" name="confirm-password"
+                 autocomplete="new-password" data-track="security.password.confirm"></label>
+      </div>
       <p class="security-password-minimum"></p>
-      <label class="row"><span>Confirm</span>
-        <input class="input-native security-password-confirm" type="password" name="confirm-password"
-               autocomplete="new-password" data-track="security.password.confirm"></label>
     </div>
     <p class="security-password-error" role="alert" hidden></p>
   </div>

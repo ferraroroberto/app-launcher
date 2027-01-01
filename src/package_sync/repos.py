@@ -30,6 +30,7 @@ class Settings:
     base: str = ""  # empty: the repo's default branch
     gate: Tuple[str, ...] = ()  # empty: the repo's verify-before-ship script, else its ratchets
     gate_timeout: int = DEFAULT_GATE_TIMEOUT_S
+    restart_confirm: bool = False  # its restart waits for the owner, so a bump never restarts it
     error: str = ""  # why the table could not be read
 
 
@@ -73,7 +74,11 @@ def read_settings(repo: Path, name: str) -> Settings:
         timeout = table.get("gate_timeout", DEFAULT_GATE_TIMEOUT_S)
         if not isinstance(timeout, int) or isinstance(timeout, bool) or timeout <= 0:
             raise ValueError(f"[{name}] gate_timeout must be a positive number of seconds")
+        confirm = table.get("restart_confirm", False)
+        if not isinstance(confirm, bool):
+            raise ValueError(f"[{name}] restart_confirm must be true or false")
         return Settings(
+            restart_confirm=confirm,
             requirements=_str(table, name, "requirements", DEFAULT_REQUIREMENTS),
             source=_str(table, name, "source", ""),
             base=_str(table, name, "base", ""),

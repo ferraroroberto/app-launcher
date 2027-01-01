@@ -112,7 +112,11 @@ const IN_TURN_STATUSES = new Set(['working', 'tool-pending', 'waiting-on-task'])
 // At the prompt with nothing pending: no mark.
 const UNMARKED_STATUSES = new Set(['idle']);
 
-// The status mark (widgets/status-mark.js) a session's Board status asks for:
+// The app's own words for a state of the vendored status mark; the others keep
+// the component's.
+export const MARK_WORDS = { unknown: 'Couldn’t check for a running session' };
+
+// The status mark (the vendored status-mark.js) a session's Board status asks for:
 // 'running', 'waiting' (the turn ended and it waits for the owner), '' when
 // idle, or 'unknown' when the status could not be established, which is never
 // drawn as idle. The chief's "standing by" is idle.

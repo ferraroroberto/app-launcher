@@ -24,6 +24,7 @@
 import { apiFailToast, toast } from '../api.js';
 import { state } from '../state.js';
 import { el } from '../widgets/dom-utils.js';
+import { icon } from '../_vendored/shell/icons/icons.js';
 import { chip } from '../widgets/glance.js';
 import { startWorkTimer } from '../voice/voice.js';
 import { recheckDictation } from '../shared/voice-gate.js';
@@ -181,7 +182,7 @@ function repoPicker(draft, suggested) {
   const projects = (state.apps || [])
     .filter(function (a) { return a.kind === 'claude-code'; })
     .map(function (a) { return String(a.name); });
-  const select = el('select', 'select-native idea-sheet-repo');
+  const select = el('select', 'settings-row-select idea-sheet-repo');
   select.setAttribute('aria-label', 'Repo to file the issue in');
   select.dataset.track = 'idea-sheet.repo';
   select.appendChild(new Option('Pick a repo', ''));
@@ -193,7 +194,14 @@ function repoPicker(draft, suggested) {
     draft.repo = select.value;
     syncActions();
   });
-  return select;
+  const group = el('div', 'row-control-group');
+  group.dataset.rowSurface = 'edit';
+  const row = el('label', 'settings-row row-control');
+  row.appendChild(el('span', 'settings-row-label', 'Repo'));
+  row.appendChild(select);
+  row.insertAdjacentHTML('beforeend', icon('chevron-down', 'settings-row-chevron'));
+  group.appendChild(row);
+  return group;
 }
 
 function decisionBlock(entry, draft) {

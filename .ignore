@@ -11,6 +11,8 @@
 /app/webapp/static/_vendored/controls/mic-notice
 /app/webapp/static/_vendored/controls/rec-wave
 /app/webapp/static/_vendored/controls/recorder
+/app/webapp/static/_vendored/controls/reference-link
+/app/webapp/static/_vendored/controls/row-control
 /app/webapp/static/_vendored/controls/row-menu
 /app/webapp/static/_vendored/controls/segmented
 /app/webapp/static/_vendored/controls/select-native

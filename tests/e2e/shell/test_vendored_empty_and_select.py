@@ -59,20 +59,19 @@ def _assert_selects_wear_the_vendored_control_recipe(page: Page) -> None:
     """Formerly ``test_selects_wear_the_vendored_control_recipe``, read in the
     open job editor.
 
-    A <select> is a control, not a text input: the height has to come from
-    `height` (iOS Safari ignores `min-height` on a select). Which height
-    depends on where it stands, and #1124 settled that: the component's 36px
-    is the inline-toolbar-control contract, while a select standing as a
-    stacked form field is a row the user taps and takes the 44px touch
-    floor."""
+    A <select> in a row is the borderless row control (controls/row-control):
+    no box of its own, the whole 44px row the target. One outside a row keeps
+    the vendored select-native."""
     select = page.locator("#jobKindInput")
     expect(select).to_be_visible()
-    expect(select).to_have_class(re.compile(r"\bselect-native\b"))
-    expect(select).to_have_css("height", "44px")
-    # Every select in the app shares that one recipe.
+    expect(select).to_have_class(re.compile(r"\bsettings-row-select\b"))
+    expect(select).to_have_css("border-top-width", "0px")
+    row = page.locator("#jobDialog label.row-control", has=select)
+    assert row.bounding_box()["height"] >= 43.5
+    # Every select in the app wears one of the two vendored recipes.
     assert page.evaluate(
         "() => Array.from(document.querySelectorAll('select'))"
-        ".filter((s) => !s.classList.contains('select-native')).length"
+        ".filter((s) => !s.matches('.select-native, .settings-row-select')).length"
     ) == 0, "a <select> is still wearing the text-input recipe"
 
 
@@ -91,7 +90,7 @@ def _assert_editor_dialog_wears_the_vendored_modal_shell(page: Page) -> None:
     expect(dialog.locator(".detail-header .detail-close")).to_have_count(1)
 
     # Label and value share one line: their boxes overlap vertically.
-    label = dialog.locator(".row", has=page.locator("#jobNameInput")).locator("span").first
+    label = dialog.locator(".row-control", has=page.locator("#jobNameInput")).locator("span").first
     name_box, label_box = page.locator("#jobNameInput").bounding_box(), label.bounding_box()
     assert name_box and label_box
     assert label_box["y"] < name_box["y"] + name_box["height"] and name_box["y"] < label_box["y"] + label_box["height"], (

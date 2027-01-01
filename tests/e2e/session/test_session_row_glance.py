@@ -280,15 +280,15 @@ def test_code_rows_and_board_cards_share_the_session_row(
 _MARKS = [
     ("m-work", {"board_status": "working"}, "running"),
     ("m-wait", {"board_status": "awaiting-input"}, "waiting"),
-    ("m-idle", {"board_status": "idle"}, "idle"),
+    ("m-idle", {"board_status": "idle"}, None),
     ("m-remote", {"board_status": "working", "kind": "remote"}, None),
     ("m-unread", {"board_status": None}, "unknown"),
 ]
 
-# Synthetic touch pointer events through the real handlers (swipe-row.js);
+# Synthetic touch pointer events through the real handlers (swipe.js);
 # Playwright's touch emulation only taps.
 _SWIPE = """async (el, dx) => {
-  const surface = el.querySelector('.swipe-surface');
+  const surface = el.querySelector('.action-row-swipe-surface');
   const r = surface.getBoundingClientRect();
   const x0 = r.left + r.width / 2;
   const y = r.top + r.height / 2;
@@ -330,9 +330,9 @@ def _check_marks_swipes_and_hover(authed_page: Page, base_url: str) -> None:
     for sid, _, mark in _MARKS:
         expect(row(sid)).to_be_visible(timeout=10_000)
         if mark is None:
-            expect(row(sid).locator(".lifeos-live")).to_have_count(0)
+            expect(row(sid).locator(".action-row-status")).to_have_count(0)
         else:
-            expect(row(sid).locator(f'.lifeos-live[data-live="{mark}"]')).to_have_attribute(
+            expect(row(sid).locator(f'.action-row-status[data-status="{mark}"]')).to_have_attribute(
                 "aria-label", re.compile(r"\S"))
     # The kebabs share one column, marked row or not, running chief or not.
     edges = stable_eval(authed_page.locator("#sessionsList"), """el => Array.from(
@@ -349,12 +349,12 @@ def _check_marks_swipes_and_hover(authed_page: Page, base_url: str) -> None:
     row("m-work").evaluate(_SWIPE, 330)
     wait_until(authed_page, lambda: len(stops) == 1, "the stop POST")
     assert stops[0].endswith("/m-work/stop")
-    expect(row("m-work").locator('.lifeos-live[data-live="stopping"]')).to_have_attribute(
+    expect(row("m-work").locator('.action-row-status[data-status="stopping"]')).to_have_attribute(
         "aria-label", "Stopping")
 
     # A pointer device highlights the whole row; a touch screen has no hover.
     if authed_page.evaluate("matchMedia('(hover: hover) and (pointer: fine)').matches"):
-        surface_of = row("m-wait").locator(".swipe-surface")
+        surface_of = row("m-wait").locator(".action-row-swipe-surface")
         fill = "el => getComputedStyle(el).backgroundColor"
         resting = surface_of.evaluate(fill)
         row("m-wait").locator(".session-kebab").hover()
@@ -371,7 +371,7 @@ _PROCESSES = {"load": _LOAD, "state": "ok", "total": 1, "processes": [
 # between the text column's end and what the mark draws.
 _MARK_GEOMETRY = """el => Array.from(el.querySelectorAll('li.session-item, li.chief-stopped-row'), li => {
   const box = (e) => e.getBoundingClientRect();
-  const mark = li.querySelector('.lifeos-live, .chief-verb');
+  const mark = li.querySelector('.session-mark-slot, .chief-verb');
   const share = li.querySelector('.lane-share');
   const m = box(mark), row = box(li);
   const main = li.querySelector('.action-row-main');
@@ -410,7 +410,7 @@ def _check_cpu_figures(authed_page: Page, base_url: str) -> None:
     expect(share).to_have_attribute(
         "title", "30% of machine · 4.8 of 16 cores · 3.2 GB RAM")
     expect(share).to_have_attribute("aria-label", re.compile("Show processes"))
-    expect(row.locator('.lifeos-live[data-live="running"]')).to_have_count(1)
+    expect(row.locator('.action-row-status[data-status="running"]')).to_have_count(1)
     blind = authed_page.locator('#sessionsList li[data-session-id="m-blind"]')
     expect(blind.locator(".lane-share")).to_have_text("\u2013")
     expect(blind.locator(".lane-share")).to_have_attribute("aria-label", "CPU unknown")

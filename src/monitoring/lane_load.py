@@ -10,7 +10,8 @@ that is off, on another machine, unreachable or itself ``unknown``, and a
 session whose lane is not listed all give ``None``, never zero.
 
 :func:`machine` passes on the hub's totals for the whole machine by owner,
-from the latest sample, unsmoothed.
+from the latest sample, unsmoothed. It is the only source of the machine's CPU
+percent on the page: :func:`header_reading` puts it into the header's reading.
 
 The figure is the mean of the samples of the last :data:`SMOOTH_SECONDS`.
 ``hot`` turns on above :data:`HOT_ABOVE` and off only below
@@ -243,13 +244,40 @@ def machine(base_url: str, now: Optional[float] = None) -> Dict[str, Any]:
     total = _percent_of(body.get("machine"))
     if not isinstance(owners, dict) or total is None:
         return unknown
-    split: List[Dict[str, Any]] = []
+    sums: Dict[str, float] = {}
     for group, kinds in _OWNER_GROUPS:
         parts = [_percent_of(owners.get(kind)) for kind in kinds]
         if any(part is None for part in parts):
             return unknown
-        split.append({"id": group, "percent": round(sum(parts), 1)})
-    return {"state": "ok", "percent": round(total), "owners": split}
+        sums[group] = sum(parts)
+    return {"state": "ok", "percent": round(total), "owners": _whole_shares(sums, round(total))}
+
+
+def _whole_shares(sums: Mapping[str, float], percent: int) -> List[Dict[str, Any]]:
+    """Whole-number shares that add up to the number shown: the busy owners to
+    ``percent``, idle to the rest. The largest fractions take the spare points.
+    A share under one point that takes none stays as read, shown as "<1%"."""
+    busy = [group for group in sums if group != "idle"]
+    shares = {group: int(sums[group]) for group in busy}
+    spare = max(0, percent - sum(shares.values()))
+    for group in sorted(busy, key=lambda g: sums[g] - shares[g], reverse=True)[:spare]:
+        shares[group] += 1
+    out = [{"id": group, "percent": shares[group] or round(sums[group], 1)} for group in busy]
+    return out + [{"id": "idle", "percent": 100 - percent}]
+
+
+def header_reading(sampled: Mapping[str, Any], cpu: Mapping[str, Any]) -> Dict[str, Any]:
+    """The ``GET /api/system/load`` body: the sampler's rows and level around the
+    hub's ``cpu``. The sampler's own percent is dropped, never a fallback, and
+    "everything else" is what the rows leave of the hub's total."""
+    body = {key: value for key, value in sampled.items() if key != "cpu_percent"}
+    cores = body.get("cores")
+    body["other_cores"] = None
+    if cpu.get("state") == "ok" and cores:
+        listed = sum(row["cores"] for row in body.get("top") or [])
+        body["other_cores"] = round(max(0.0, cpu["percent"] * cores / 100.0 - listed), 2)
+    body["cpu"] = dict(cpu)
+    return body
 
 
 def processes(base_url: str, sid: str) -> Dict[str, Any]:

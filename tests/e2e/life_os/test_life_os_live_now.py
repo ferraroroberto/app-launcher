@@ -8,9 +8,10 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e import _fake_clock
 from tests.e2e._surface import surface
 from tests.e2e.fixtures.ui import open_row_menu
-from tests.e2e.fixtures.waits import wait_until
+from tests.e2e.fixtures.waits import flush_requests, wait_until
 from tests.e2e.life_os._support import (
     _RESUMABLE_SID,
     _convo_rows,
@@ -116,9 +117,30 @@ def _a_live_row_swipes_to_pin_and_stop(page: Page, live: list) -> None:
         "side": "trailing", "label": "Not saved yet", "after": "trailing"}
     assert _swipe(page, 1, -330) == {"side": "trailing", "label": "Pin", "after": ""}
     wait_until(page, lambda: pins == [{"file": "trip.md", "pinned": True}], "the swiped pin")
-    expect(page.locator("#lifeOsLiveList .swipe-pane--trailing").nth(1)).to_have_text("Unpin")
+    expect(page.locator("#lifeOsLiveList .action-row-swipe-pane[data-side=trailing]").nth(1)).to_have_text("Unpin")
     assert _swipe(page, 1, 330) == {"side": "leading", "label": "Stop", "after": ""}
     wait_until(page, lambda: stops == ["s-named"], "the swiped stop")
+
+
+def _a_row_resting_open_holds_the_list(page: Page, live: list) -> None:
+    """A session ending redraws the list under the group, but not while one of
+    its rows rests open; the next poll after it closes draws."""
+    rows = _convo_rows(page)
+    out = page.evaluate(_SWIPE, {"index": 0, "dx": -100, "type": "touch"})
+    assert out["after"] == "trailing", out
+    ended = live[:]
+    live.clear()
+    with page.expect_response(re.compile(r".*/api/skill-repo/live$")):
+        page.clock.run_for(6000)
+    flush_requests(page)
+    expect(rows).to_have_count(1)
+    expect(rows.first).to_have_attribute("data-swipe", "trailing")
+    page.locator("body").dispatch_event("pointerdown")
+    _fake_clock.advance(page, 6000)
+    expect(rows).not_to_have_count(1)
+    live.extend(ended)
+    _fake_clock.advance(page, 6000)
+    expect(rows).to_have_count(1)
 
 
 @pytest.mark.iphone
@@ -135,6 +157,7 @@ def test_live_sessions_lead_the_tab_and_leave_the_list(authed_page: Page, base_u
                  pin={"skill": "journal-daily", "file": "trip.md", "pinned": False}),
     ]
     _mock_live(authed_page, live)
+    _fake_clock.install(authed_page)
     _open_life(authed_page, base_url)
 
     rows = authed_page.locator("#lifeOsLiveList .lifeos-live-row")
@@ -150,6 +173,8 @@ def test_live_sessions_lead_the_tab_and_leave_the_list(authed_page: Page, base_u
     expect(rows).to_have_count(1)
     expect(_convo_rows(authed_page).locator(".action-row-title")).to_have_text(
         ["an early trial run"])
+
+    _a_row_resting_open_holds_the_list(authed_page, live)
 
     _back_returns_to_the_opener(authed_page, base_url)
 
@@ -191,6 +216,10 @@ def test_the_group_says_what_it_knows_then_renames_and_opens(
     authed_page.locator("#tabLifeOS").click()
     authed_page.locator("#lifeOsLiveList .action-row-kebab").click()
     surface(authed_page, "lifeos.live-menu")
+    # Both swipe actions are in the menu too: a mouse never swipes.
+    menu = open_row_menu(authed_page)
+    expect(menu.locator("[data-item=lifeos-live-stop]")).to_be_enabled()
+    expect(menu.locator("[data-item=lifeos-live-pin]")).to_be_visible()
     open_row_menu(authed_page).locator("[data-item=lifeos-live-rename]").click()
     field = authed_page.locator("#sessionRenameInput")
     expect(field).to_have_value("journal-daily")

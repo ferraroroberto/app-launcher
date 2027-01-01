@@ -112,7 +112,7 @@ _SHEET_DATA_CONTROL = {"passkeysSheet": "#webauthnDevices .icon-button"}
 _VIEWS = Path(__file__).resolve().parents[3] / "app/webapp/static/views"
 _SHEET_IDS = [
     sheet_id
-    for name in ("settings-sheets.html", "chief-sheet.html", "diagnostics-sheet.html")
+    for name in ("settings-sheets.html", "channels-sheets.html", "chief-sheet.html", "diagnostics-sheet.html")
     for sheet_id in re.findall(
         r'<dialog id="(\w+)" class="detail-dialog settings-sheet"',
         (_VIEWS / name).read_text(encoding="utf-8"),
