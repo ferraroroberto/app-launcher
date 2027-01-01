@@ -147,7 +147,9 @@ def summarize(
     """The red workflows among ``runs`` (newest first): one entry per workflow.
 
     Each entry is the workflow's latest finished run, with ``red_since`` the
-    creation time of the oldest failure in its unbroken red streak. A workflow
+    creation time of the oldest failure in its unbroken red streak and
+    ``green_sha`` the commit of the green run before it (``None`` when ``runs``
+    holds none). A workflow
     that ``states`` (workflow id to Actions state) lists as anything but
     ``active`` is dropped: no newer run can clear its last red one. A workflow
     ``states`` does not name, or no ``states`` at all, keeps its entry.
@@ -160,8 +162,10 @@ def summarize(
         if states and states.get(latest.get("workflow_id"), _ACTIVE) != _ACTIVE:
             continue
         streak_start = latest
+        green_sha = None
         for run in decisive[1:]:
             if run.get("conclusion") not in RED_CONCLUSIONS:
+                green_sha = run.get("head_sha")
                 break
             streak_start = run
         red.append({
@@ -173,6 +177,7 @@ def summarize(
             "conclusion": latest.get("conclusion"),
             "created_at": latest.get("created_at"),
             "red_since": streak_start.get("created_at"),
+            "green_sha": green_sha,
         })
     return red
 
@@ -202,10 +207,11 @@ def _read_adopters(owner: str, repo: str, runs: List[Dict[str, Any]]) -> Dict[st
     ``adopters_error`` means the job list did not read, so the adopters' state
     is unknown rather than clean.
     """
-    latest = next((
-        decisive[0] for decisive in _decisive_runs(runs).values()
+    nights = next((
+        decisive for decisive in _decisive_runs(runs).values()
         if decisive[0].get("path") == ci_nightly.WORKFLOW_PATH
-    ), None)
+    ), [])
+    latest = nights[0] if nights else None
     if latest is None or latest.get("conclusion") not in _GREEN_CONCLUSIONS:
         return {}
     try:
@@ -214,6 +220,8 @@ def _read_adopters(owner: str, repo: str, runs: List[Dict[str, Any]]) -> Dict[st
         logger.warning("⚠️ CI runs: %s nightly run %s jobs unread: %s", repo, latest.get("id"), exc)
         return {"adopters_error": f"nightly adopter jobs not read: {exc}"}
     reds = ci_nightly.adopter_reds(repo, latest, jobs)
+    for red in reds:
+        red["earlier_runs"] = [night.get("id") for night in nights[1:]]
     if not reds:
         return {}
     try:
