@@ -23,6 +23,7 @@ from app.webapp.route_pools import APP_PROBES, OUTBOUND, SESSION_HOST, run_on
 from app.webapp.routers._helpers import PROJECT_ROOT, STATIC_DIR, maybe_json
 from app.webapp.shell_html import assemble_shell, shell_stat_key
 from src import (
+    fake_machine,
     instance_role,
     process_auto_restart,
     process_restart,
@@ -41,7 +42,7 @@ from src.hub_endpoint import SOURCE_UNKNOWN
 from src.launching.vscode_workspace import is_vscode_installed
 from src.middleware import is_pc_itself
 from src.middleware.trust import is_browser_on_this_pc
-from src.monitoring import launcher_health, pc_alerts
+from src.monitoring import lane_load, launcher_health, pc_alerts
 from src.ports.app_links import (
     app_url,
     forget_gone_listeners,
@@ -357,10 +358,24 @@ async def agents() -> Dict[str, Any]:
 @router.get("/api/system/load")
 async def system_load_reading(request: Request) -> Dict[str, Any]:
     """The page header's CPU reading, and under ``launcher`` the facts behind its
-    health light: both cached answers, never a scan on request, so a session host
-    that hangs never holds up the reading. A read also keeps both awake."""
+    health light. ``cpu`` is the hub's machine reading (briefly cached), behind
+    both the header's percent and the Sessions card's CPU section; the rest is
+    cached here, never a scan on request, so a session host that hangs never
+    holds up the reading. A read also keeps both caches awake."""
     launcher = launcher_health_cache(request.app).peek() or {"level": "unknown", "why": "warming"}
-    return {**system_load.read(), "launcher": launcher}
+    cpu = await run_on(OUTBOUND, _machine_cpu, request.app.state.webapp_config)
+    return {**lane_load.header_reading(system_load.read(), cpu), "launcher": launcher}
+
+
+def _machine_cpu(cfg: WebappConfig) -> Dict[str, Any]:
+    """The hub's whole-machine CPU split by owner, or ``unknown``."""
+    if fake_machine.enabled():
+        return fake_machine.machine_cpu()
+    try:
+        return lane_load.machine(hub_url.base_url(cfg))
+    except Exception as exc:
+        _log.warning(f"⚠️ machine CPU unavailable: {exc.__class__.__name__}")
+        return {"state": "unknown", "percent": None, "owners": None}
 
 
 def launcher_health_cache(app: Any) -> DemandCache[Dict[str, Any]]:

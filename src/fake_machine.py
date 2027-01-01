@@ -35,8 +35,14 @@ def port_owners() -> List[PortOwner]:
     ]
 
 
+def machine_cpu() -> Dict[str, Any]:
+    """A calm, fixed hub machine reading, shaped like ``lane_load.machine``."""
+    split = {"lane": 6, "job": 1, "app": 3, "other": 2, "idle": 88}
+    return {"state": "ok", "percent": 12, "owners": [{"id": k, "percent": v} for k, v in split.items()]}
+
+
 def load_reading() -> Dict[str, Any]:
-    """A calm, fixed ``GET /api/system/load`` body, shaped like ``system_load.read``."""
+    """A calm, fixed sampler reading, shaped like ``system_load.read``."""
     return {
         "level": "normal",
         "reason": None,

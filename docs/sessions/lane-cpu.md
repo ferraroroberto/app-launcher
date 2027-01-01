@@ -13,12 +13,12 @@ The launcher averages the samples of the last 10 seconds. A reading is marked `h
 ## Where it shows
 
 - **A session row** has a plain percentage before its status mark. Hovering says the share, the cores and the memory; a tap or click opens the lane's processes.
-- **The CPU fold**, under the rows and above Waiting to start, is folded until tapped. Its summary is the whole machine's figure; open, it has one bar split by owner and a row each for Lanes, Jobs, Apps, Other and Idle. These are the hub's `machine` and `owners` totals from its latest sample, sent as `cpu` on `GET /api/claude-code/sessions`. Other is the hub's `other`, `unknown` and `unseen` together.
+- **The CPU fold**, under the rows and above Waiting to start, is folded until tapped. Its summary is the whole machine's figure; open, it has one bar split by owner and a row each for Lanes, Jobs, Apps, Other and Idle. These are the hub's `machine` and `owners` totals from its latest sample, sent as `cpu` on `GET /api/system/load`, the page header's own reading, so the header and the fold always show one sample. Shares are whole numbers that add up to the total shown. Other is the hub's `other`, `unknown` and `unseen` together.
 - **The session view** adds the reading to the context ring's toast (tap on a phone; hover or click on a desktop) and shows the row's plain percentage beside the context ring, a dash when unknown, on every session. A tap or click opens the lane's processes.
 
 ## Unknown
 
-A missing reading is never drawn as 0: the row shows a dash and the toast says it is unknown. The CPU fold says unknown when any of the hub's totals is missing, and when the sessions read fails. A reading is also missing when the hub is off, unreachable or itself unsure, and when the hub address in Settings is not loopback, since a hub elsewhere measures another machine.
+A missing reading is never drawn as 0: the row shows a dash and the toast says it is unknown. The CPU fold says unknown when any of the hub's totals is missing, and when the header's read fails. A reading is also missing when the hub is off, unreachable or itself unsure, and when the hub address in Settings is not loopback, since a hub elsewhere measures another machine.
 
 ## Processes
 

@@ -131,12 +131,14 @@ async def test_the_load_route_never_waits_for_the_facts(monkeypatch):
         return {"level": "ok", "why": None}
 
     monkeypatch.setattr(launcher_health, "read", held)
+    # Never the live hub.
+    monkeypatch.setattr("src.monitoring.lane_load.machine", lambda base_url: {"state": "unknown"})
     app = SimpleNamespace(state=SimpleNamespace(webapp_config=_ON))
     request = SimpleNamespace(app=app)
     try:
         first = await misc.system_load_reading(request)
         assert first["launcher"] == {"level": "unknown", "why": "warming"}
-        assert "cpu_percent" in first
+        assert first["cpu"] == {"state": "unknown"} and "cpu_percent" not in first
     finally:
         release.set()
     await misc.launcher_health_cache(app).get()

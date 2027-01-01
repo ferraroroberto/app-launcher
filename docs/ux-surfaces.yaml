@@ -107,7 +107,7 @@ surfaces:
       - the tab's name and icon
       - one context line that names only the exceptions in their tone colour, in a compact form when the full one does not fit
       - the launcher health light left of the CPU reading, a green dot, amber triangle, red square or hollow ring for good, needs a look, not answering and not known
-      - the CPU reading, a muted percentage whose colour is the PC's health (amber after 2 minutes averaging 80% or more or when the hub says watch, red after 5 minutes at 95% or more or when the hub says act), or a dash when no sample was taken
+      - the CPU reading, the whole PC's CPU as local-llm-hub measures it, a muted percentage whose colour is the PC's health (amber after 2 minutes averaging 80% or more or when the hub says watch, red after 5 minutes at 95% or more or when the hub says act), or a dash when there is no reading from local-llm-hub
       - the theme toggle
       - the Settings gear
     does:
@@ -183,7 +183,8 @@ surfaces:
       - Done closes
     states:
       - Cleared instead of OK, naming the condition, while a cleared one is still over its limit and nothing else is flagged
-      - a dash instead of a number when the server could not take a sample
+      - a dash in the header and No reading from local-llm-hub on the CPU row when the hub gives no figure, the server's own sample never standing in
+      - a Processes row saying why when the server could not take a sample
       - Not available under Top memory users when the hub sends no readable list, never an empty section
       - no disk rows when the hub sends none, and Not confirmed on a disk the hub could not judge, never a healthy-looking row
       - Unknown instead of an address, with Copy disabled, when the PC's address could not be read
@@ -582,7 +583,7 @@ surfaces:
     reach:
       - under the session rows of the Sessions card, above Waiting to start, folded until tapped
     holds:
-      - a summary that always shows, the share of this PC's CPU in use
+      - a summary that always shows, the share of this PC's CPU in use, the same reading as the page header's
       - one bar split into Lanes, Jobs, Apps and Other, the rest of the bar idle
       - one row each for Lanes, Jobs, Apps, Other and Idle with its share
     does:
