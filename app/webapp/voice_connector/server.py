@@ -22,6 +22,8 @@ Run: ``python scripts/launcher.py voice-connector`` (the tray does this while
 from __future__ import annotations
 
 import datetime
+import hashlib
+import json
 import logging
 import time
 from collections import OrderedDict
@@ -298,10 +300,23 @@ def _in_thread(fn: Callable[..., Dict[str, Any]], *args: Any) -> Callable[[], Aw
 
 
 _READ = ToolAnnotations(read_only_hint=True, open_world_hint=False)
-# Added to wait_for_reply's description when the owner switched steps on, so
-# the assistant knows a timed-out wait is progress to speak and to call again.
-_STEPS_NOTE = (", or sooner while it works once there is something to report; steps lists every step since the last update, and if it is still working, message says "
-               "for how long and what it did: speak that and call wait_for_reply again, until it finishes")
+# wait_for_reply's description is fixed text: a client may ask for permission
+# again when a tool's definition changes, so what depends on settings goes in
+# the instructions (:func:`_wait_note`).
+_WAIT_DESCRIPTION = ("Wait for a session to finish its turn, then give what it wrote; without timeout_s it waits "
+                     "the owner's set time, and if it answers while the session is still working, tell the owner "
+                     "and call wait_for_reply again, until it finishes.")
+
+
+def _wait_note(reply_timeout_s: float, show_steps: bool) -> str:
+    """The instructions' sentences on how a wait behaves under the current
+    settings; with steps on, that a wait can answer early with progress."""
+    note = f" wait_for_reply given no timeout_s waits {int(reply_timeout_s)} s."
+    if show_steps:
+        note += (" It answers sooner while the session works once there is something to report: steps lists "
+                 "every step since the last update, and if it is still working, message says for how long and "
+                 "what it did: speak that and call wait_for_reply again.")
+    return note
 
 
 def _register_conversation_reads(server: MCPServer, call_log: CallLog, vendor: str, fetch: Fetch) -> None:
@@ -377,10 +392,7 @@ def _register_session_reads(server: MCPServer, call_log: CallLog, vendor: str, f
             request={"session": session, "cursor": cursor,
                      **{key: value for key, value in asked.items() if value is not None}})
 
-    @server.tool(description=(f"Wait for a session to finish its turn, then give what it wrote; without "
-                              f"timeout_s it waits the owner's set time ({int(reply_timeout_s)} s)"
-                              + (_STEPS_NOTE if show_steps else "") + "."),
-                 annotations=_READ)
+    @server.tool(description=_WAIT_DESCRIPTION, annotations=_READ)
     async def wait_for_reply(session: str, ctx: Context, timeout_s: Optional[float] = None) -> Dict[str, Any]:
         async def body() -> Dict[str, Any]:
             pace = await anyio.to_thread.run_sync(paced)
@@ -470,7 +482,8 @@ def build_vendor_server(
     server = NoticingServer(
         name="voice-connector", version=version, vendor=vendor, notice_queue=notice_queue,
         memory_path=memory_path,
-        instructions=INSTRUCTIONS + domain_tools.instructions(domains) + (NOTICES_NOTE if notice_queue else ""))
+        instructions=(INSTRUCTIONS + _wait_note(reply_timeout_s, show_steps) + domain_tools.instructions(domains)
+                      + (NOTICES_NOTE if notice_queue else "")))
     ctx = WriteContext(vendor=vendor, call_log=call_log, fetch=fetch, post=post,
                        rate=rate or RateLimit(), armed_path=armed_path, domains=domains,
                        batching_on=batching_on or batching.enabled, memory_path=memory_path,
@@ -538,11 +551,13 @@ class AccessGate:
         self,
         app: ASGIApp,
         *,
+        servers: Iterable[MCPServer],
         verifier: AccessVerifier,
         call_log: CallLog,
         vendors: Iterable[str],
     ) -> None:
         self._app = app
+        self.servers = tuple(servers)
         self._verifier = verifier
         self._call_log = call_log
         self._vendors = frozenset(vendors)
@@ -603,7 +618,7 @@ def create_app(
     memory_path: Optional[Path] = None,
     paced: Optional[Callable[[], pacing.Pacing]] = None,
     hub: Optional[HubMachine] = None,
-) -> ASGIApp:
+) -> AccessGate:
     """The gated ASGI app serving one MCP endpoint per switched-on vendor.
     ``fetch`` and ``post`` are how the tools reach the launcher
     (``LauncherClient.get`` and ``.post``); ``armed_path`` is the armed
@@ -624,17 +639,21 @@ def create_app(
         notice_queue = None
     elif notice_queue is None:
         notice_queue = NoticeQueue()
-    sub_apps = [
+    servers = [
         build_vendor_server(
             vendor, call_log, version, fetch, post, rate=rate, armed_path=armed_path,
             reply_timeout_s=cfg.reply_timeout_s, show_steps=cfg.show_steps, domains=domains,
             notice_queue=notice_queue, batching_on=batching_on, memory_path=memory_path, paced=paced, hub=hub,
-        ).streamable_http_app(
+        )
+        for vendor in vendors
+    ]
+    sub_apps = [
+        server.streamable_http_app(
             streamable_http_path=f"/{vendor}/mcp",
             transport_security=security,
             host=LOOPBACK,
         )
-        for vendor in vendors
+        for vendor, server in zip(vendors, servers)
     ]
 
     @asynccontextmanager
@@ -651,7 +670,15 @@ def create_app(
 
     # security-exempt: every response is an MCP JSON or event-stream reply to a vendor's server-to-server call behind AccessGate, never a document a browser could frame or sniff
     inner = Starlette(routes=[route for sub in sub_apps for route in sub.routes], lifespan=lifespan)
-    return AccessGate(inner, verifier=verifier, call_log=call_log, vendors=vendors)
+    return AccessGate(inner, servers=servers, verifier=verifier, call_log=call_log, vendors=vendors)
+
+
+async def tool_list_hash(server: MCPServer) -> str:
+    """A short hash of everything ``tools/list`` tells a client, so two starts
+    can be compared for a changed definition."""
+    listed = sorted((tool.model_dump(mode="json", by_alias=True, exclude_none=True)
+                     for tool in await server.list_tools()), key=lambda tool: tool["name"])
+    return hashlib.sha256(json.dumps(listed, sort_keys=True).encode("utf-8")).hexdigest()[:12]
 
 
 def domain_sources(cfg: VoiceConnectorConfig, call_log: CallLog,
@@ -701,10 +728,12 @@ def run_voice_connector(cfg: VoiceConnectorConfig, webapp_port: int) -> int:
         post=launcher.post,
         domains=domains,
     )
+    # Every vendor's server lists the same tools, so one hash stands for all.
+    tools_hash = anyio.run(tool_list_hash, app.servers[0])
     logger.info(
         f"🎙️ voice connector {version} on http://{LOOPBACK}:{cfg.port} for "
         f"{', '.join(sorted(cfg.vendors))}, app domains: {', '.join(domains) or 'none'}, "
-        f"updates: {', '.join(sorted(cfg.notify)) or 'off'} (log: {call_log.path})"
+        f"updates: {', '.join(sorted(cfg.notify)) or 'off'}, tools: {tools_hash} (log: {call_log.path})"
     )
     uvicorn.run(app, host=LOOPBACK, port=cfg.port, log_level="warning")
     return 0
