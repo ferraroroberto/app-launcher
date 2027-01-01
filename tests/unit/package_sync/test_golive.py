@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 
 from src import restart_check
-from src.package_sync import golive, journal, live
+from src.package_sync import golive, journal, live, preflight
 from src.package_sync.move import Context
 from src.package_sync.repos import pinned_repos
 from src.scanner import ProjectDir
@@ -173,3 +173,24 @@ def test_only_a_proven_restart_passes(tmp_path, monkeypatch, code, outcome, aler
     out = golive.restart_app(tmp_path, 8999, "/api/version", {})
 
     assert (out.outcome, out.alert) == (outcome, alert)
+
+
+@pytest.mark.parametrize("age, state", [(60, live.LIVE), (-60, live.BEHIND), (None, live.UNKNOWN)])
+def test_only_a_python_process_older_than_the_install_keeps_a_portless_repo_from_live(behind, age, state):
+    (behind / ".fleet.toml").unlink()
+    _install(behind, NEW)
+    installed_at = live.installed_release(_row(behind))[1]
+    started = 0.0 if age is None else installed_at + age
+    process = preflight.ProcessRow(41, "python.exe", str(behind), "", started)
+
+    app = live.app_of(_row(behind), set(), lambda: [process])
+
+    assert live.assess(_row(behind), NEW, app).state == state
+
+
+def test_a_script_that_ended_during_the_install_leaves_no_restart_to_the_owner(tmp_path, behind, monkeypatch):
+    # The earlier read saw a process; by the time the release is in, none is listed.
+    monkeypatch.setattr(golive.live, "listening_ports", lambda: set())
+    app = live.App("unknown", why="a Python process runs from it", since=1.0)
+
+    assert golive.go_live(_row(behind), NEW, _ctx(tmp_path), app).outcome == golive.DONE
