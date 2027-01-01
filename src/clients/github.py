@@ -550,6 +550,50 @@ def _connection_page(connection: Any) -> Tuple[List[Dict[str, Any]], Optional[st
     return nodes, (str(cursor) if cursor else None)
 
 
+def _history_args(
+    owner: str,
+    name: str,
+    active: Sequence[str],
+    cursors: Dict[str, Optional[str]],
+    since_text: Optional[str],
+) -> List[str]:
+    """The ``gh`` arguments for one page of the connections in ``active``."""
+    args = ["api", "graphql", "-f", f"query={_history_query(active)}",
+            "-f", f"owner={owner}", "-f", f"name={name}"]
+    if since_text and "c" in active:
+        args += ["-f", f"csince={since_text}"]
+    if since_text and "i" in active:
+        args += ["-f", f"isince={since_text}"]
+    for key in active:
+        if cursors[key]:
+            args += ["-f", f"{key}after={cursors[key]}"]
+    return args
+
+
+def _read_connection(
+    key: str, repo: Dict[str, Any], since_text: Optional[str], result: Dict[str, Any]
+) -> Optional[str]:
+    """Add one connection's page to ``result``; returns its next cursor, None when done."""
+    if key == "c":
+        head = (((repo.get("c") or {}).get("target")) or {}).get("history")
+        nodes, cursor = _connection_page(head)
+        result["commits"] += [
+            (n["committedDate"], int(n.get("additions") or 0), int(n.get("deletions") or 0))
+            for n in nodes if n.get("committedDate")
+        ]
+    elif key == "p":
+        nodes, cursor = _connection_page(repo.get("p"))
+        result["merged"] += [n["mergedAt"] for n in nodes if n.get("mergedAt")]
+        # Newest-updated first: a page ending before ``since`` is the last that matters.
+        if since_text and nodes and str(nodes[-1].get("updatedAt") or "") < since_text:
+            cursor = None
+    else:
+        nodes, cursor = _connection_page(repo.get("i"))
+        result["opened"] += [n["createdAt"] for n in nodes if n.get("createdAt")]
+        result["closed"] += [n["closedAt"] for n in nodes if n.get("closedAt")]
+    return cursor
+
+
 def repo_history(
     owner: str, name: str, since: Optional[datetime] = None
 ) -> Dict[str, Any]:
@@ -575,15 +619,7 @@ def repo_history(
     for _ in range(_HISTORY_MAX_PAGES):
         if not active:
             return result
-        args = ["api", "graphql", "-f", f"query={_history_query(active)}",
-                "-f", f"owner={owner}", "-f", f"name={name}"]
-        if since_text and "c" in active:
-            args += ["-f", f"csince={since_text}"]
-        if since_text and "i" in active:
-            args += ["-f", f"isince={since_text}"]
-        for key in active:
-            if cursors[key]:
-                args += ["-f", f"{key}after={cursors[key]}"]
+        args = _history_args(owner, name, active, cursors, since_text)
         try:
             body = json.loads(_run_gh(args) or "{}")
         except ValueError as exc:
@@ -594,28 +630,9 @@ def repo_history(
             raise GhError(f"{owner}/{name} is not readable with this token")
         points = (data.get("rateLimit") or {}).get("remaining")
         result["remaining"] = points if isinstance(points, int) else result["remaining"]
-        still: List[str] = []
         for key in active:
-            if key == "c":
-                head = (((repo.get("c") or {}).get("target")) or {}).get("history")
-                nodes, cursors["c"] = _connection_page(head)
-                result["commits"] += [
-                    (n["committedDate"], int(n.get("additions") or 0), int(n.get("deletions") or 0))
-                    for n in nodes if n.get("committedDate")
-                ]
-            elif key == "p":
-                nodes, cursors["p"] = _connection_page(repo.get("p"))
-                result["merged"] += [n["mergedAt"] for n in nodes if n.get("mergedAt")]
-                # Newest-updated first: a page ending before ``since`` is the last that matters.
-                if since_text and nodes and str(nodes[-1].get("updatedAt") or "") < since_text:
-                    cursors["p"] = None
-            else:
-                nodes, cursors["i"] = _connection_page(repo.get("i"))
-                result["opened"] += [n["createdAt"] for n in nodes if n.get("createdAt")]
-                result["closed"] += [n["closedAt"] for n in nodes if n.get("closedAt")]
-            if cursors[key]:
-                still.append(key)
-        active = still
+            cursors[key] = _read_connection(key, repo, since_text, result)
+        active = [key for key in active if cursors[key]]
     raise GhError(f"{owner}/{name}: history exceeded {_HISTORY_MAX_PAGES} pages")
 
 
