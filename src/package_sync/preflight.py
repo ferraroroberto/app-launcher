@@ -39,6 +39,7 @@ class ProcessRow:
     name: str
     cwd: str  # empty when it could not be read
     exe: str  # empty when it could not be read
+    started: float = 0.0  # epoch seconds; 0 when it could not be read
 
 
 def process_rows() -> Optional[List[ProcessRow]]:
@@ -47,12 +48,13 @@ def process_rows() -> Optional[List[ProcessRow]]:
         return None
     rows: List[ProcessRow] = []
     me = os.getpid()
-    for proc in psutil.process_iter(["pid", "name", "exe", "cwd"]):
+    for proc in psutil.process_iter(["pid", "name", "exe", "cwd", "create_time"]):
         info = proc.info
         if info.get("pid") == me:
             continue
         rows.append(ProcessRow(int(info.get("pid") or 0), str(info.get("name") or ""),
-                               str(info.get("cwd") or ""), str(info.get("exe") or "")))
+                               str(info.get("cwd") or ""), str(info.get("exe") or ""),
+                               float(info.get("create_time") or 0.0)))
     return rows
 
 

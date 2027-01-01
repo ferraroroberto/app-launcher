@@ -43,6 +43,9 @@ class App:
     sha: str = ""
     built_at: str = ""
     why: str = ""
+    # Set when only Python processes with no port to ask make it ``unknown``: the oldest one's
+    # start in epoch seconds, 0 when a start could not be read.
+    since: Optional[float] = None
 
 
 @dataclass(frozen=True)
@@ -127,8 +130,10 @@ def app_of(
     rows = processes()
     if rows is None:
         return App("unknown", port, why="the running processes could not be read")
-    if any(r.name.lower().startswith("python") for r in preflight.served_from(row.path, rows)):
-        return App("unknown", port, why="a Python process runs from it, but no declared port answers for it")
+    starts = [r.started for r in preflight.served_from(row.path, rows) if r.name.lower().startswith("python")]
+    if starts:
+        return App("unknown", port, why="a Python process runs from it, but no declared port answers for it",
+                   since=min(starts))
     return App("none", port, endpoint.version_path if endpoint else "")
 
 
@@ -151,7 +156,14 @@ def assess(row: PinnedRepo, pin: str, app: App) -> Live:
     if version(release) > version(pin):
         return Live(UNKNOWN, why=f"{release} is installed, which is past the pinned {pin}", **base)
     if app.state == "unknown":
-        return Live(UNKNOWN, why=app.why, **base)
+        if not app.since:
+            return Live(UNKNOWN, why=app.why, **base)
+        # A process started since the install imports the new release: a passing script, or an app
+        # already restarted. Only one older than the install can still hold the old one.
+        if app.since < installed_at:
+            return Live(BEHIND, why=f"a Python process started before {release} was installed still runs from it; "
+                                    "restart it", **base)
+        return Live(LIVE, **base)
     if app.state == "none":
         return Live(LIVE, **base)
     text = run_git(row.path, ["show", f"{app.sha}:{row.settings.requirements}"])

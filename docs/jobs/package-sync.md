@@ -70,6 +70,8 @@ When a run skipped anything, the report's button is **Retry skipped (N)**. It ru
 
 A merge moves the pin on the base and nothing else: the checkout, its `.venv` and the running app keep the old release. For a runtime package the card shows all three (the pin on the base, the release installed in the `.venv`, the commit the running app serves). A row is live only when each is read and agrees, and the app started after the install. Anything unread is **live unknown**, never up to date.
 
+A repo with no port that answers is judged by its Python processes. One started before the install, and still running, may hold the old release, so the row is behind and the restart is yours. Ones started since (short helper scripts, or an app already restarted) import the new release, so they do not hold the row back.
+
 With **Go live automatically** on (the default), the canonical webapp checks every 15 minutes, whoever merged the bump. A repo that is behind goes through the run's preflight (clean checkout on its base, no session mid-turn), a guarded fast-forward, `pip install -r` into its `.venv`, then its own `tray.bat --restart`, which passes only when a new process serves the checkout's commit (`src/restart_check.py`). This app restarts itself the same way, detached, and last.
 
 | Case | What happens |

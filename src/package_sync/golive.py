@@ -161,6 +161,10 @@ def go_live(
         release, _, why = live.installed_release(row)
         if release != pin:
             return Outcome(FAILED, why or f"the install left {release}, not {pin}")
+    if app.since is not None:  # a passing script may have ended: ask again with the release in place
+        app = live.app_of(row, live.listening_ports(), ctx.processes)
+        if app.since is not None and live.assess(row, pin, app).state == live.LIVE:
+            return Outcome(DONE, "installed; nothing running from it predates the install, so nothing to restart")
     if app.state == "none":
         return Outcome(DONE, "installed; its app is not running, so nothing to restart")
     if app.state != "served":
