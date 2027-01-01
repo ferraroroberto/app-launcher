@@ -1744,8 +1744,10 @@ surfaces:
     root: data-surface
     walk:
       state: initial
-      from: board.issue-menu
-      trigger: '.row-menu [data-item="board-issue-queue"]'
+      from: board.backlog
+      trigger:
+        - ".board-bucket[data-bucket='not_planned'] .board-issue-kebab"
+        - '.row-menu [data-item="board-issue-queue"]'
     reach:
       - Send to queue in a Not planned row's menu
       - Select in the Backlog's Not planned group, tick the issues (or Select all), then Send to queue
