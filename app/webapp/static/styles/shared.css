@@ -17,7 +17,6 @@
 .token-meta { min-width: 0; flex: 1; overflow-wrap: anywhere; }
 #tokenMintValue { flex: 1; min-width: 0; font-family: ui-monospace, monospace; }
 #tokenMintUrl { overflow-wrap: anywhere; }
-.settings-switch-row { margin: 4px 0 10px; }
 .settings-sheet .stacked {
   display: flex;
   flex-direction: column;
@@ -50,10 +49,9 @@
   overflow-wrap: anywhere;
 }
 .outbox-roots .icon-button { --icon-btn-box: var(--hit-min); flex: none; }
-.outbox-root-add { margin: 10px 0; }
+.row.outbox-root-add { margin: 10px 0; }
 /* A skill source's folders under its name: one line each, long paths broken, not cut. */
 .skill-source-line { display: block; overflow-wrap: anywhere; }
-.outbox-root-add .input-native { flex: 1; min-width: 0; }
 .outbox-root-add .button-tint { flex: none; width: auto; }
 /* A gate host's Test button and its answer (gate-hosts-settings.js). */
 .gate-host-test { flex: none; width: auto; min-height: var(--hit-min); }
@@ -75,6 +73,18 @@
   border-bottom: 1px solid var(--line);
 }
 .launch-presets > li:first-child { border-top: 1px solid var(--line); }
+.launch-presets > li:has(:focus-visible) { background: var(--card-2); }
+/* The name is edited in place: no box, the row's hairlines are its edges. */
+.launch-preset-name {
+  min-height: var(--row-sm);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--font-body);
+}
+.launch-preset-name:focus-visible { outline: none; }
 .launch-preset-text {
   flex: 1;
   min-width: 0;
@@ -184,9 +194,43 @@
 /* A multi-line body can't share a line with its label: stack that one row. */
 .detail-card .row:has(> textarea) { flex-direction: column; align-items: stretch; }
 textarea.input-native { height: auto; }
-/* The chief's model picker is a phrasing-only combo, not a select:
-   give it the modal's value-column width. */
-.detail-card .row .model-combo { min-width: 55%; }
+/* A run of rows in a sheet (controls/row-control), spaced from the text around it. */
+.detail-card .row-control-group { margin: 8px 0; }
+.detail-card .row-control-group[hidden] { display: none; }
+/* Settings > Chief's numbers run to four digits: a narrower number keeps the
+   whole label on a 320px screen at Large text. */
+#chiefSheet { --number-row-width: var(--hit-min); }
+/* A short link still has a full-width target, its word ending where values end. */
+.settings-row .row-control-links > * { min-width: var(--hit-min); justify-content: flex-end; }
+/* A switch in a label row: the button must be the tap's own target. setSwitch
+   redraws its children during the click, and WebKit, finding the tapped node
+   detached, clicks the button a second time through the label. */
+.settings-row > .toggle > * { pointer-events: none; }
+/* A segmented control beside its label takes what the label leaves. */
+.settings-row > .segmented { flex: 0 1 auto; min-width: 0; margin-left: auto; }
+/* A model picker is a phrasing-only combo, not a select: drawn as the row's
+   muted value, its hit area and chevron measured from the row. The open menu is
+   portalled, so the static wrapper does not move it. */
+.row-control > .model-combo { position: static; min-width: 0; margin-left: auto; }
+.row-control .model-combo-trigger {
+  position: static;
+  max-width: 100%;
+  height: var(--hit-min);
+  padding: 0 var(--space-lg) 0 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--font-body);
+}
+.row-control .model-combo-trigger::before { inset: 0; }
+.row-control > .model-combo::after { right: var(--settings-pad, 16px); }
+/* iOS keeps its own date and time chrome, which centres the value. */
+.row-control > .row-control-input:is([type="time"], [type="date"], [type="datetime-local"]) {
+  -webkit-appearance: none;
+  appearance: none;
+  min-width: 0;
+}
+.row-control > .row-control-input::-webkit-date-and-time-value { min-height: 0; margin: 0; text-align: right; }
 /* Footer: the job editor can show a warn-tier "Save anyway" above the
    primary, so the footer stacks; the primary can lead with a glyph (Run). */
 .detail-actions { display: flex; flex-direction: column; gap: 8px; }
@@ -279,30 +323,6 @@ textarea.input-native { height: auto; }
   border-color: color-mix(in srgb, var(--attention) 24%, transparent);
 }
 
-/* Dry-run toggle in the run-now dialog + confirm-on-fire toggle in the
-   job editor — role="switch" rows, styled as a
-   full modal row (44px tap target on a top divider). */
-.job-run-dryrow,
-.job-confirm-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  width: 100%;
-  min-height: 44px;
-  margin: 0;
-  padding: 12px 0;
-  font-size: var(--font-label);
-  color: var(--fg);
-  background: none;
-  border-top: 1px solid var(--line-muted);
-  text-align: left;
-}
-.job-run-dryrow code {
-  background: var(--card-off);
-  padding: 1px 4px;
-  border-radius: var(--radius-code);
-}
-
 /* Save-time pre-flight problems — rendered inline in the job
  * dialog above the actions row. Errors block the save (red); warnings
  * save once acknowledged via "Save anyway" (amber). */
@@ -390,17 +410,6 @@ textarea.input-native { height: auto; }
   background: var(--card-off);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-}
-.job-param-row-head {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.job-param-row-head .input-native { flex: 1; }
-.job-param-row-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
   gap: 6px;
 }
 .job-param-row .danger { color: var(--danger-text); }

@@ -12,10 +12,11 @@ The fleet's **Settings page**: a full page opened from the header gear, never a 
 ## How to vendor
 
 1. Copy this `settings-group/` folder **verbatim** into your app's static dir (`app/webapp/static/_vendored/surfaces/settings-group/`). Do **not** edit `settings-group.css` per-app.
-2. Vendor `card/`, `switch/`, `icon-button/`, `modal/`, `button/` and `icons/` too: a group is a `.card`, the inline boolean is the vendored switch, the close is an icon-button, a detail sheet is the vendored modal, its Done is `button-primary`, the glyphs come from the sprite.
+2. Vendor `row-control/`, `card/`, `switch/`, `icon-button/`, `modal/`, `button/` and `icons/` too: a row that holds a field is a [`row-control`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/row-control), a group is a `.card`, the inline boolean is the vendored switch, the close is an icon-button, a detail sheet is the vendored modal, its Done is `button-primary`, the glyphs come from the sprite.
 3. Link the CSS after `card.css`, `switch.css` and `modal.css`:
    ```html
    <link rel="stylesheet" href="/static/_vendored/surfaces/settings-group/settings-group.css">
+   <link rel="stylesheet" href="/static/_vendored/controls/row-control/row-control.css">
    ```
 4. Paste the skeleton once: the page `<dialog>` with its header, then one label + card per group, keeping the row variants you need. Open it with `showModal()` from the header gear and close it from its close button (Esc closes it too). Wire each control in your own JS (save as it changes, text and numbers on blur, with a `toast`).
 
@@ -42,8 +43,8 @@ The fleet's **Settings page**: a full page opened from the header gear, never a 
 - **Geometry** (390px phone): cards at x 20–370 with 20px corners and no border, content at 36–354; at 1440px cards at 354–1086. The header title, the group labels, the row glyphs and the footnote all start on the content edge.
 - **The group label sits outside and above its card**: `.settings-group-label`, muted, sentence case, 16px/700, about 30px above each group after the first. It is never all caps; the `overline` role is the date-group header only, never a Settings label.
 - **A row** is `.settings-row`: `.settings-row-icon` (the lead glyph, `--icon-title`), `.settings-row-label`, then one trailing item. The label never wraps and keeps its whole width up to 70% of the row; the trailing item takes the rest, so a long value ellipsizes first. A row with one muted hint line wraps the two in `.settings-row-text` (`.settings-row-label` + `.settings-row-hint`). A row may drop the lead glyph.
-- **The first and last visible rows take the card's 20px corners on their outer edge** (`border-radius: inherit`; a lone row gets all four, a `hidden` row is skipped, a middle row stays square), so a keyboard focus ring, the pressed fill and the current tint follow the card's curve instead of being clipped by it.
-- **A keyboard-focused row's ring is never crossed by a separator**: its own separator (top edge) and the next row's (bottom edge) are transparent while `:focus-visible` shows, so the 2px inset ring is unbroken on a first, middle or last row.
+- **The first and last visible rows take the card's 20px corners on their outer edge** (`border-radius: inherit`; a lone row gets all four, a `hidden` row is skipped, a middle row stays square), so the row's fill and the current tint follow the card's curve instead of being clipped by it.
+- **Hover, press and keyboard focus are one fill of the whole row** (`--card-2`), never a ring, on the row or on the control inside it. Hover applies only where the pointer can hover. In dark the row's muted text steps toward the ink while it is filled, to stay over 4.5:1.
 - **Every trailing item ends on the card's inner edge** (16px in, symmetric with the left), whatever the variant.
 - **Separators** run from the row's title to the card's inner edge: past the lead glyph when the row has one, from the label when it has none. The first row has none.
 - **Trailing variants** (one per row):
@@ -51,17 +52,18 @@ The fleet's **Settings page**: a full page opened from the header gear, never a 
   | Variant | Element | Trailing markup |
   | --- | --- | --- |
   | Value + chevron (opens a sheet) | `<button class="settings-row" aria-haspopup="dialog">` | `.settings-row-value` + `.settings-row-chevron` (`#i-chevron-right`) |
-  | Select (a picker in place) | `<label class="settings-row">` | `<select class="settings-row-select">` + `.settings-row-chevron` (`#i-chevron-down`) |
+  | Select (a picker in place) | `<label class="settings-row row-control">` | `<select class="settings-row-select">` + `.settings-row-chevron` (`#i-chevron-down`) |
   | Switch | `<label class="settings-row">` | the vendored `.toggle` switch; the label names it and a tap anywhere on the row toggles it |
-  | Number field | `<label class="settings-row">` | `.settings-row-number` holding `<input class="settings-row-input" type="number" inputmode="numeric">` + `.settings-row-unit` |
+  | Number | `<label class="settings-row row-control">` | `.settings-row-number` holding `<input class="settings-row-input" type="text" inputmode="numeric">` + `.settings-row-unit`, then `.settings-row-chevron` (`#i-pencil`) and the `.row-control-error` line |
 
 - **A value that can be cut off carries a `title` with its full text** (a path, a long name), so the ellipsis never hides it for good.
-- **A value is never boxed.** The value is muted text, and a select inside a row is `.settings-row-select` (borderless, muted, right-aligned), never a bordered `.select-native` pill. Keep `.select-native` for forms and modal rows.
-- **A number field is 80px wide in every app**, at the body size (16px, so iOS never zooms on focus), figures right-aligned in `tabular-nums`, with its unit after it in `.settings-row-unit`, and no prefix sign. Its box is the `--hit-min` floor (44px) tall on every pointer, because an input cannot grow its hit area with a `::before`: the visible 36px control is the padding box inside a transparent vertical band, and its boundary is an inset shadow.
+- **A value is never boxed.** The value is muted text, and a select inside a row is `.settings-row-select` (borderless, muted, right-aligned), never a bordered `.select-native` pill. The [design lint ratchet](https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/ratchets/web/design-lint-ratchet.md)'s `row-box` contract fails a boxed one.
+- **A number is borderless too**, at the body size (16px, so iOS never zooms on focus), figures right-aligned in `tabular-nums`, with its unit after it in `.settings-row-unit`, and no prefix sign. A row without `row-control` keeps the boxed 80px field until its app moves over.
+- **Every editable row ends in exactly one glyph**: chevron-down (picker), the switch, or a pencil (number). Read-only facts go in a group of their own labelled **Info**, last on the page; a destructive action stands alone below it.
 - **Tone:** `data-tone="attention"` or `data-tone="danger"` on `.settings-row-value` for an exception only (a failing check, a setting that needs you). A health check that passes reads as a plain value.
 - **Wide layout:** `aria-current="true"` on the row whose sheet is open beside the list tints it `accent-soft` and moves its value and glyphs to `accent-text`.
 - A row that acts on tap (Delete all…) carries no chevron. A control changed often (Text size, a segmented mode) is placed in a row without a value or chevron.
-- **The footnote** (`.settings-footnote`) sits on the canvas under its card, on the content edge.
+- **The footnote** (`.settings-footnote`) sits on the canvas under its card, on the content edge, in the group label's ink so it clears AA there.
 - Usage tracking: each interactive control carries a constant `data-track`, and the page and each sheet a constant `data-track-view`, as everywhere in the fleet.
 
 ## Detail sheets
@@ -95,8 +97,7 @@ An app whose Settings is a pane of `overline` headers adopts the page this way: 
 | `--bg` | `#ffffff` | header; the dark canvas |
 | `--card` | `#ffffff` | the cards; the light canvas's base |
 | `--line-muted` | `#d8dee4` | the separator between rows |
-| `--card-2` | `#f6f8fa` | the pressed row |
-| `--accent` | `#0969da` | focus ring |
+| `--card-2` | `#f6f8fa` | the hovered, pressed or focused row |
 | `--accent-soft`, `--accent-text` | mixed / `#0550ae` | the selected row on a wide screen |
 | `--attention-text`, `--danger-text` | `#7d4e00` / `#a40e26` | a toned value |
 | `--control-h`, `--row-sm`, `--row-md` | `36px` / `44px` / `52px` | number field's visible height, select height, row and header height |

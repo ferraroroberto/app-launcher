@@ -125,21 +125,23 @@
         </div>
         <div class="settings-sheet-body">
           <div id="usageShows" role="group" aria-label="Usage shows" aria-describedby="usageShowsHelp">
-            <div class="switch-row settings-switch-row">
-              <span>Claude</span>
-              <button data-track="usage-shows.claude" type="button" class="toggle" role="switch" data-provider="claude" aria-checked="false" aria-label="Show Claude in the usage meter"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-            </div>
-            <div class="switch-row settings-switch-row">
-              <span>Codex</span>
-              <button data-track="usage-shows.codex" type="button" class="toggle" role="switch" data-provider="codex" aria-checked="false" aria-label="Show Codex in the usage meter"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-            </div>
-            <div class="switch-row settings-switch-row">
-              <span>Grok</span>
-              <button data-track="usage-shows.grok" type="button" class="toggle" role="switch" data-provider="grok" aria-checked="false" aria-label="Show Grok in the usage meter"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-            </div>
-            <div class="switch-row settings-switch-row">
-              <span>Antigravity</span>
-              <button data-track="usage-shows.antigravity" type="button" class="toggle" role="switch" data-provider="antigravity" aria-checked="false" aria-label="Show Antigravity in the usage meter"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            <div class="row-control-group" data-row-surface="settings">
+              <label class="settings-row">
+                <span class="settings-row-label">Claude</span>
+                <button data-track="usage-shows.claude" type="button" class="toggle" role="switch" data-provider="claude" aria-checked="false" aria-label="Show Claude in the usage meter"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+              </label>
+              <label class="settings-row">
+                <span class="settings-row-label">Codex</span>
+                <button data-track="usage-shows.codex" type="button" class="toggle" role="switch" data-provider="codex" aria-checked="false" aria-label="Show Codex in the usage meter"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+              </label>
+              <label class="settings-row">
+                <span class="settings-row-label">Grok</span>
+                <button data-track="usage-shows.grok" type="button" class="toggle" role="switch" data-provider="grok" aria-checked="false" aria-label="Show Grok in the usage meter"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+              </label>
+              <label class="settings-row">
+                <span class="settings-row-label">Antigravity</span>
+                <button data-track="usage-shows.antigravity" type="button" class="toggle" role="switch" data-provider="antigravity" aria-checked="false" aria-label="Show Antigravity in the usage meter"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+              </label>
             </div>
           </div>
           <p id="usageShowsHelp" class="field-help">Which providers the Usage card draws; all off hides the card. Antigravity shows its Gemini weekly and five-hour limits. Grok shares no limits with scripts, so its row shows today's spend, never a bar. Each switch saves at once and applies on every device.</p>
@@ -163,10 +165,13 @@
         <div class="opt-group">
           <h3 class="opt-group-title">Favorite agent</h3>
           <p class="opt-hint">The one agent that keeps its own launch button on every project row. Every other visible agent moves into the row&rsquo;s <svg class="icon" aria-label="more actions" role="img" focusable="false"><use href="#i-ellipsis-vertical"></use></svg> menu, one tap deeper.</p>
-          <div class="opt-row">
-            <span class="opt-name">Agent</span>
-            <select data-track="launch-defaults.favorite-agent" id="codingFavoriteAgent" class="select-native"
-                    aria-label="Favorite agent"></select>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Agent</span>
+              <select data-track="launch-defaults.favorite-agent" id="codingFavoriteAgent" class="settings-row-select"
+                      aria-label="Favorite agent"></select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
           </div>
         </div>
         <div class="opt-group">
@@ -183,22 +188,30 @@
           <h3 class="opt-group-title">Launch presets</h3>
           <p class="opt-hint">A named model with the effort it runs at, such as Opus at Extra high, and for a model with a larger context window (Codex), the window it opens with. The Coding and Life OS launch dropdowns offer each one beside Default; picking one sets the model and launches at its effort. Default keeps the model dropdown&rsquo;s pick and the saved effort.</p>
           <ul id="launchPresetList" class="card-list launch-presets" aria-label="Launch presets"></ul>
-          <div class="opt-row">
-            <span class="opt-name">Name</span>
-            <input id="launchPresetName" type="text" class="input-native" maxlength="40" aria-label="New preset name" aria-describedby="launchPresetNameHelp" autocomplete="off" placeholder="Opus deep">
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Name</span>
+              <input id="launchPresetName" type="text" class="row-control-input" maxlength="40" aria-label="New preset name" aria-describedby="launchPresetNameHelp" autocomplete="off" placeholder="Opus deep">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
           </div>
           <p id="launchPresetNameHelp" class="field-help">What the launch dropdowns call it; up to 40 characters, each name used once.</p>
-          <div class="opt-row">
-            <span class="opt-name">Model</span>
-            <select data-track="launch-presets.model" id="launchPresetModel" class="select-native" aria-label="New preset model"></select>
-          </div>
-          <div class="opt-row">
-            <span class="opt-name">Effort</span>
-            <select data-track="launch-presets.effort" id="launchPresetEffort" class="select-native" aria-label="New preset effort"></select>
-          </div>
-          <div class="opt-row" hidden>
-            <span class="opt-name">Context</span>
-            <select data-track="launch-presets.context" id="launchPresetContext" class="select-native" aria-label="New preset context"></select>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Model</span>
+              <select data-track="launch-presets.model" id="launchPresetModel" class="settings-row-select" aria-label="New preset model"></select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Effort</span>
+              <select data-track="launch-presets.effort" id="launchPresetEffort" class="settings-row-select" aria-label="New preset effort"></select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+            <label class="settings-row row-control" hidden>
+              <span class="settings-row-label">Context</span>
+              <select data-track="launch-presets.context" id="launchPresetContext" class="settings-row-select" aria-label="New preset context"></select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
           </div>
           <div class="row launch-preset-add">
             <button data-track="launch-presets.add" id="launchPresetAdd" type="button" class="button-tint">Add preset</button>
@@ -265,94 +278,127 @@
         </div>
         <div class="settings-sheet-body">
         <div class="opt-group" data-agent-group="claude" hidden>
-          <div class="opt-row">
-            <span class="opt-name">Model</span>
-            <span id="claudeModel" class="model-combo model-combo--settings" data-value="sonnet">
-              <button data-track="agent.claude-model" type="button" class="model-combo-trigger" aria-label="Claude model" aria-haspopup="listbox"
-                      aria-expanded="false" aria-controls="claudeModelMenu">Sonnet</button>
-              <span id="claudeModelMenu" class="model-combo-menu" role="listbox"
-                    aria-label="Claude model" hidden></span>
-            </span>
-          </div>
-          <div class="opt-row">
-            <span class="opt-name">Effort</span>
-            <select data-track="agent.claude-effort" id="claudeEffort" class="select-native" aria-label="Effort"></select>
-          </div>
-          <div class="opt-row">
-            <span class="opt-name">Permission</span>
-            <div id="claudePermission" class="segmented" role="group" aria-label="Permission mode"></div>
+          <div class="row-control-group" data-row-surface="settings">
+            <div class="settings-row row-control">
+              <span class="settings-row-label">Model</span>
+              <span id="claudeModel" class="model-combo model-combo--settings" data-value="sonnet">
+                <button data-track="agent.claude-model" type="button" class="model-combo-trigger" aria-label="Claude model" aria-haspopup="listbox"
+                        aria-expanded="false" aria-controls="claudeModelMenu">Sonnet</button>
+                <span id="claudeModelMenu" class="model-combo-menu" role="listbox"
+                      aria-label="Claude model" hidden></span>
+              </span>
+            </div>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Effort</span>
+              <select data-track="agent.claude-effort" id="claudeEffort" class="settings-row-select" aria-label="Effort"></select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+            <div class="settings-row row-control">
+              <span class="settings-row-label">Permission</span>
+              <div id="claudePermission" class="segmented" role="group" aria-label="Permission mode"></div>
+            </div>
           </div>
           <div class="toggles">
-            <span class="switch-row"><span>Verbose</span><button data-track="agent.claude-verbose" type="button" id="claudeVerbose" class="toggle" role="switch" aria-checked="false" aria-label="Verbose output"><span class="knob"></span><span class="toggle-label">OFF</span></button></span>
-            <span class="switch-row"><span>Debug</span><button data-track="agent.claude-debug" type="button" id="claudeDebug" class="toggle" role="switch" aria-checked="false" aria-label="Debug output"><span class="knob"></span><span class="toggle-label">OFF</span></button></span>
+            <div class="row-control-group" data-row-surface="settings">
+              <label class="settings-row">
+                <span class="settings-row-label">Verbose</span>
+                <button data-track="agent.claude-verbose" type="button" id="claudeVerbose" class="toggle" role="switch" aria-checked="false" aria-label="Verbose output"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+              </label>
+              <label class="settings-row">
+                <span class="settings-row-label">Debug</span>
+                <button data-track="agent.claude-debug" type="button" id="claudeDebug" class="toggle" role="switch" aria-checked="false" aria-label="Debug output"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+              </label>
+            </div>
           </div>
           <pre id="claudeFlagsPreview" class="flags-preview">claude …</pre>
         </div>
         <div class="opt-group" data-agent-group="codex" hidden>
-          <div class="opt-row">
-            <span class="opt-name">Model</span>
-            <span id="codexModel" class="model-combo model-combo--settings" data-value="gpt-6-luna">
-              <button data-track="agent.codex-model" type="button" class="model-combo-trigger" aria-label="Codex model" aria-haspopup="listbox"
-                      aria-expanded="false" aria-controls="codexModelMenu">Luna</button>
-              <span id="codexModelMenu" class="model-combo-menu" role="listbox"
-                    aria-label="Codex model" hidden></span>
-            </span>
-          </div>
-          <div class="opt-row">
-            <span class="opt-name">Reasoning</span>
-            <select data-track="agent.codex-effort" id="codexEffort" class="select-native" aria-label="Codex reasoning"></select>
-          </div>
-          <div class="opt-row">
-            <span class="opt-name">Permission</span>
-            <div id="codexPermission" class="segmented" role="group" aria-label="Codex permission mode"></div>
+          <div class="row-control-group" data-row-surface="settings">
+            <div class="settings-row row-control">
+              <span class="settings-row-label">Model</span>
+              <span id="codexModel" class="model-combo model-combo--settings" data-value="gpt-6-luna">
+                <button data-track="agent.codex-model" type="button" class="model-combo-trigger" aria-label="Codex model" aria-haspopup="listbox"
+                        aria-expanded="false" aria-controls="codexModelMenu">Luna</button>
+                <span id="codexModelMenu" class="model-combo-menu" role="listbox"
+                      aria-label="Codex model" hidden></span>
+              </span>
+            </div>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Reasoning</span>
+              <select data-track="agent.codex-effort" id="codexEffort" class="settings-row-select" aria-label="Codex reasoning"></select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+            <div class="settings-row row-control">
+              <span class="settings-row-label">Permission</span>
+              <div id="codexPermission" class="segmented" role="group" aria-label="Codex permission mode"></div>
+            </div>
           </div>
           <p class="opt-hint">Runs on your ChatGPT-plan login (<code>codex login</code>). Model and compatible reasoning effort are passed explicitly; each model remembers its last effort. Luna defaults to Extra High.</p>
           <pre id="codexFlagsPreview" class="flags-preview">codex</pre>
         </div>
         <div class="opt-group" data-agent-group="antigravity" hidden>
           <div class="toggles">
-            <span class="switch-row"><span>Skip permission prompts</span><button data-track="agent.antigravity-skip-permissions" type="button" id="antigravitySkipPerms" class="toggle" role="switch" aria-checked="false" aria-label="Skip Antigravity permission prompts"><span class="knob"></span><span class="toggle-label">OFF</span></button></span>
-            <span class="switch-row"><span>Sandbox</span><button data-track="agent.antigravity-sandbox" type="button" id="antigravitySandbox" class="toggle" role="switch" aria-checked="false" aria-label="Antigravity sandbox"><span class="knob"></span><span class="toggle-label">OFF</span></button></span>
+            <div class="row-control-group" data-row-surface="settings">
+              <label class="settings-row">
+                <span class="settings-row-label">Skip permission prompts</span>
+                <button data-track="agent.antigravity-skip-permissions" type="button" id="antigravitySkipPerms" class="toggle" role="switch" aria-checked="false" aria-label="Skip Antigravity permission prompts"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+              </label>
+              <label class="settings-row">
+                <span class="settings-row-label">Sandbox</span>
+                <button data-track="agent.antigravity-sandbox" type="button" id="antigravitySandbox" class="toggle" role="switch" aria-checked="false" aria-label="Antigravity sandbox"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+              </label>
+            </div>
           </div>
           <p class="opt-hint">Model is chosen with <code>/model</code> inside the session — the Antigravity CLI has no launch-time model flag.</p>
           <pre id="antigravityFlagsPreview" class="flags-preview">agy</pre>
         </div>
         <div class="opt-group" data-agent-group="copilot" hidden>
           <div class="toggles">
-            <span class="switch-row"><span>Skip permission prompts</span><button data-track="agent.copilot-skip-permissions" type="button" id="copilotSkipPerms" class="toggle" role="switch" aria-checked="false" aria-label="Skip Copilot permission prompts"><span class="knob"></span><span class="toggle-label">OFF</span></button></span>
+            <div class="row-control-group" data-row-surface="settings">
+              <label class="settings-row">
+                <span class="settings-row-label">Skip permission prompts</span>
+                <button data-track="agent.copilot-skip-permissions" type="button" id="copilotSkipPerms" class="toggle" role="switch" aria-checked="false" aria-label="Skip Copilot permission prompts"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+              </label>
+            </div>
           </div>
           <p class="opt-hint">Sign in with <code>/login</code> inside the session. Model is chosen with <code>/model</code> in-session (<code>/config model</code> sets the default) — the launcher sends no model flag, because Copilot decides per launch what your account may use and quietly falls back when it refuses.</p>
           <pre id="copilotFlagsPreview" class="flags-preview">copilot</pre>
         </div>
         <div class="opt-group" data-agent-group="pi" hidden>
-          <div class="opt-row">
-            <span class="opt-name">Model</span>
-            <span id="piModel" class="model-combo model-combo--settings" data-value="">
-              <button data-track="agent.pi-model" type="button" class="model-combo-trigger" aria-label="Pi model" aria-haspopup="listbox"
-                      aria-expanded="false" aria-controls="piModelMenu">Model</button>
-              <span id="piModelMenu" class="model-combo-menu" role="listbox"
-                    aria-label="Pi model" hidden></span>
-            </span>
-          </div>
-          <div class="opt-row">
-            <span class="opt-name">Effort</span>
-            <select data-track="agent.pi-effort" id="piEffort" class="select-native" aria-label="Pi reasoning"></select>
-          </div>
-          <div class="opt-row">
-            <span class="opt-name">Project trust</span>
-            <div id="piTrust" class="segmented" role="group" aria-label="Pi project trust"></div>
+          <div class="row-control-group" data-row-surface="settings">
+            <div class="settings-row row-control">
+              <span class="settings-row-label">Model</span>
+              <span id="piModel" class="model-combo model-combo--settings" data-value="">
+                <button data-track="agent.pi-model" type="button" class="model-combo-trigger" aria-label="Pi model" aria-haspopup="listbox"
+                        aria-expanded="false" aria-controls="piModelMenu">Model</button>
+                <span id="piModelMenu" class="model-combo-menu" role="listbox"
+                      aria-label="Pi model" hidden></span>
+              </span>
+            </div>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Effort</span>
+              <select data-track="agent.pi-effort" id="piEffort" class="settings-row-select" aria-label="Pi reasoning"></select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+            <div class="settings-row row-control">
+              <span class="settings-row-label">Project trust</span>
+              <div id="piTrust" class="segmented" role="group" aria-label="Pi project trust"></div>
+            </div>
           </div>
           <p class="opt-hint"><strong>Opus</strong>/<strong>Sonnet</strong>/<strong>Fable</strong> run on your <strong>Claude subscription</strong> (<code>claude-agent-sdk</code>); <strong>Luna</strong>/<strong>Terra</strong>/<strong>Sol</strong> run on your <strong>ChatGPT plan</strong> (<code>openai-codex</code>) — no API credits either way. Unavailable rollout models stay disabled. Effort is per model and maps to <code>--thinking</code>.</p>
           <pre id="piFlagsPreview" class="flags-preview">pi</pre>
         </div>
         <div class="opt-group" data-agent-group="grok" hidden>
-          <div class="opt-row">
-            <span class="opt-name">Reasoning</span>
-            <select data-track="agent.grok-effort" id="grokEffort" class="select-native" aria-label="Grok reasoning"></select>
-          </div>
-          <div class="opt-row">
-            <span class="opt-name">Permission</span>
-            <div id="grokPermission" class="segmented" role="group" aria-label="Grok permission mode"></div>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Reasoning</span>
+              <select data-track="agent.grok-effort" id="grokEffort" class="settings-row-select" aria-label="Grok reasoning"></select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+            <div class="settings-row row-control">
+              <span class="settings-row-label">Permission</span>
+              <div id="grokPermission" class="segmented" role="group" aria-label="Grok permission mode"></div>
+            </div>
           </div>
           <p class="opt-hint">Runs on your <code>grok.com</code> login (<code>grok login</code>) — model stays the account default (<code>grok-4.7</code> today, the one <code>grok models</code> marks default); the tiers map to <code>--reasoning-effort</code>.</p>
           <pre id="grokFlagsPreview" class="flags-preview">grok</pre>
@@ -360,156 +406,6 @@
         </div>
         <div class="detail-actions">
           <button data-track="agent.done" type="button" class="button-primary detail-save-btn" data-sheet-close>Done</button>
-        </div>
-      </div>
-    </dialog>
-
-    <!-- Telegram channels (#1369): read-only status + setup guide for the
-         Telegram profiles (#1366), and since #1439 the one place a broken
-         profile or a profile problem is reported. telegram-setup.js renders
-         it from GET /api/skill-repo/channels; it only reports booleans and
-         names — never a path, a token or a file's content. -->
-    <dialog id="channelsSheet" class="detail-dialog settings-sheet" data-surface="settings.channels" data-track-view="sheet.channels" aria-labelledby="channelsSheetTitle">
-      <div class="detail-card">
-        <div class="detail-header settings-sheet-head">
-          <button data-track="channels.back" type="button" class="icon-button settings-sheet-back" data-sheet-back aria-label="Back to Settings" title="Back to Settings"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg></button>
-          <h2 id="channelsSheetTitle" tabindex="-1" autofocus>Telegram</h2>
-          <button data-track="channels.close" type="button" class="icon-button detail-close" data-sheet-close aria-label="Close">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
-          </button>
-        </div>
-        <div class="settings-sheet-body">
-          <h4 class="context-filter-subhead">Bots</h4>
-          <div id="channelBots" class="settings-group--nested" aria-label="Telegram bots"></div>
-          <p id="channelBotsEmpty" class="empty muted small" hidden>No bots yet — step 4 below adds them.</p>
-          <p class="field-help">A green dot: the bot is running. Tap a bot to change its settings.</p>
-          <h4 class="context-filter-subhead">Sessions</h4>
-          <div class="switch-row settings-switch-row">
-            <span>Hide Telegram sessions from the Board and session list</span>
-            <button data-track="channels.hide-sessions" type="button" id="hideChannelSessionsToggle" class="toggle" role="switch" aria-checked="true" aria-label="Hide Telegram sessions from the Board and session list" aria-describedby="hideChannelSessionsHelp" title="Hide Telegram sessions from the Board and session list"><span class="knob"></span><span class="toggle-label">ON</span></button>
-          </div>
-          <p id="hideChannelSessionsHelp" class="field-help">A Telegram session serves someone through their own chat, and stopping it cuts that chat off. On, those sessions leave the Board and the session list; one line there says how many are running and opens a read-only list — no Stop, no delete. The fleet chief also stays out of the Board's lanes and its waiting count; its row stays in the session list. Off, they show and behave like any other session.</p>
-          <div class="switch-row settings-switch-row">
-            <span>Start Telegram sessions automatically</span>
-            <button data-track="channels.autostart-sessions" type="button" id="autostartChannelSessionsToggle" class="toggle" role="switch" aria-checked="false" aria-label="Start Telegram sessions automatically" aria-describedby="autostartChannelSessionsHelp" title="Start Telegram sessions automatically"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-          </div>
-          <p id="autostartChannelSessionsHelp" class="field-help">After a restart of the PC every Telegram session is gone, and its bot stays silent until someone starts it. On, the launcher starts each ready profile when it starts itself — a fresh session in the profile's skill, with the Claude model from Settings. A profile that is already running, or not ready, is left alone.</p>
-          <label class="row">
-            <span>Model</span>
-            <select data-track="channels.model" id="channelModelSelect" class="select-native" aria-describedby="channelModelHelp">
-              <option value="sonnet">Sonnet</option>
-              <option value="opus">Opus</option>
-              <option value="fable">Fable</option>
-            </select>
-          </label>
-          <p id="channelModelHelp" class="field-help">The Claude model a bot starts on when it has none of its own. Applies the next time a bot starts.</p>
-          <p class="muted small">Give a Life OS skill its own Telegram bot, so a chat can talk to that skill. Each bot needs its own profile; on the Life tab its skill then wears a send glyph, green while the bot runs, and the skill's menu starts or opens it. A bot's settings change above; adding or removing a bot stays a file edit (step 4 below).</p>
-          <h4 class="context-filter-subhead">Checks</h4>
-          <ul id="channelChecks" class="card-list channel-check-list" aria-label="Telegram setup checks"></ul>
-          <h4 class="context-filter-subhead">Profiles</h4>
-          <ul id="channelProfileChecks" class="card-list channel-check-list" aria-label="Telegram profiles"></ul>
-          <p id="channelProfilesEmpty" class="empty muted small">No profiles yet — step 4 below adds them.</p>
-          <p id="channelProfileProblems" class="field-help" role="status" hidden></p>
-          <h4 class="context-filter-subhead">Skills you can bind</h4>
-          <p class="muted small">A profile's <code>skill</code> is one of these Life OS skill folders.</p>
-          <p id="channelSkills" class="channel-skill-chips"></p>
-          <h4 class="context-filter-subhead">Setup, in order</h4>
-          <ol class="channel-steps">
-            <li>In <strong>@BotFather</strong> send <code>/newbot</code> to create <strong>one bot per profile</strong> and copy each token (for a group chat also send <code>/setprivacy</code> and choose Disable). A bot token allows only one listener, so two sessions on one bot fight — never share one.</li>
-            <li>Install the plugin once in the Life OS project: <code>/plugin install telegram@claude-plugins-official</code>. It needs <strong>Bun</strong> on your PATH (<code>bun --version</code> should print a number); the checks above show both.</li>
-            <li>Give each bot its own folder — <code>~/.claude/channels/telegram-&lt;id&gt;</code> — and put its token there yourself: create a file named exactly <code>.env</code> in it with one line, <code>TELEGRAM_BOT_TOKEN=&lt;token&gt;</code>. Edit it in an editor, not in a chat — the launcher never reads it. In Notepad pick <em>Save as type: All files</em>, or it saves <code>.env.txt</code> and the plugin never sees it.</li>
-            <li>Copy <code>config/channel_profiles.sample.json</code> to <code>config/channel_profiles.json</code> (machine-local, gitignored) and list each profile: <code>id</code> (a lowercase slug), <code>label</code>, <code>skill</code> (lowercase, exactly one of the chips above) and <code>state_dir</code> (the folder from step 3 as an absolute path that exists, with forward slashes; two profiles may not share one). It holds names and paths only, never a token. <strong>Re-check</strong> below says what each row still needs.</li>
-            <li>Make sure nothing else claims the token. <strong>An ambient <code>TELEGRAM_BOT_TOKEN</code> beats every profile's <code>.env</code></strong>: if one is set in Claude's <code>env</code> block (<code>~/.claude/settings.json</code>) or in the system environment, every profile listens on that one bot and yours never answers. Remove it there and keep it where its own tool reads it (fleet hooks read fleet-config's gitignored <code>.env</code>). Then give the plugin's default folder, <code>~/.claude/channels/telegram/.env</code>, a token of a bot no profile uses: an ordinary Life OS session starts the plugin too, and a failed start is remembered for about 15 minutes, during which profile sessions skip the plugin.</li>
-            <li>Tap <strong>Re-check</strong> (every row should read Ready), then on the Life tab open the menu of the profile's skill and tap <strong>Start on Telegram</strong>. Then <strong>DM the bot itself</strong>, not a group: it replies with a 6-character code, good for 1 hour. In that profile's terminal run <code>/telegram:access pair &lt;code&gt;</code>; the bot answers “Paired!”. Pairing is per person, not per chat: each extra person (say, your wife) DMs the bot themselves and you pair their code in the same terminal. Everyone paired shares that one session and its context. The policy stays <code>pairing</code>, so a stranger only ever gets a code you can ignore; a group is ignored until you add it with <code>/telegram:access group add &lt;group id&gt;</code>.</li>
-          </ol>
-          <h4 class="context-filter-subhead">If the bot doesn't answer</h4>
-          <ul class="channel-steps">
-            <li><strong>No reply to <code>/start</code> or a message.</strong> The plugin isn't listening to this bot. In the profile's folder, no <code>bot.pid</code> means the plugin never started with it (see the next point); a <code>bot.pid</code> and still silence means another token overrides it (step 5).</li>
-            <li><strong>“failed to connect” or “Skipping connection (recent failure cached…)” at session start.</strong> Claude remembers a failed plugin start for about 15 minutes. Wait it out, then stop and start the profile; the default-folder token in step 5 stops it recurring.</li>
-            <li><strong>Paired, but no “Paired!” message.</strong> An <code>approved/&lt;your id&gt;</code> file left in the folder means the plugin server isn't running; fix the start above and the message goes out within seconds.</li>
-            <li><strong>No code arrives.</strong> You messaged a group instead of the bot's own chat, or it already sent the code twice (it then goes quiet; the code lasts an hour).</li>
-          </ul>
-          <div class="row settings-actions">
-            <button data-track="channels.recheck" id="channelRecheck" type="button" class="button-tint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg> Re-check</button>
-          </div>
-        </div>
-        <div class="detail-actions">
-          <button data-track="channels.done" type="button" class="button-primary detail-save-btn" data-sheet-close>Done</button>
-        </div>
-      </div>
-    </dialog>
-
-    <!-- One Telegram bot's settings (#1904), opened from the Bots group above.
-         telegram-bots.js fills it from the same GET /api/skill-repo/channels
-         payload and saves each field through PATCH /api/skill-repo/channels/{id}.
-         Names and booleans only: never a path or a token. -->
-    <dialog id="channelBotSheet" class="detail-dialog settings-sheet" data-surface="settings.channel-bot" data-track-view="sheet.channel-bot" aria-labelledby="channelBotSheetTitle">
-      <div class="detail-card">
-        <div class="detail-header settings-sheet-head">
-          <button data-track="channel-bot.back" type="button" class="icon-button settings-sheet-back" data-sheet-back aria-label="Back to Telegram" title="Back to Telegram"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-left"></use></svg></button>
-          <h2 id="channelBotSheetTitle" tabindex="-1" autofocus>Bot</h2>
-          <button data-track="channel-bot.close" type="button" class="icon-button detail-close" data-sheet-close aria-label="Close">
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
-          </button>
-        </div>
-        <div class="settings-sheet-body">
-          <div id="botRestartBanner" class="bot-banner" role="status" hidden>
-            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-triangle-alert"></use></svg>
-            <div><strong>Restart to apply</strong><span id="botRestartText"></span></div>
-          </div>
-          <div id="botRestartRow" class="row settings-actions" hidden>
-            <button data-track="channel-bot.restart" id="botRestartBtn" type="button" class="button-tint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-refresh-cw"></use></svg> Restart bot</button>
-          </div>
-          <p id="botRestartHelp" class="field-help" hidden>The bot quits and starts again with its current settings, in a fresh conversation. It restarts only when you tap this.</p>
-
-          <h4 class="context-filter-subhead">Bot</h4>
-          <label class="row">
-            <span>Name</span>
-            <input id="botNameInput" type="text" class="input-native" maxlength="60" autocomplete="off" aria-describedby="botNameHelp">
-          </label>
-          <p id="botNameError" class="field-error" role="alert" hidden></p>
-          <label class="row">
-            <span>Skill</span>
-            <select data-track="channel-bot.skill" id="botSkillSelect" class="select-native" aria-describedby="botNameHelp"></select>
-          </label>
-          <p id="botSkillError" class="field-error" role="alert" hidden></p>
-          <label class="row">
-            <span>Model</span>
-            <select data-track="channel-bot.model" id="botModelSelect" class="select-native" aria-describedby="botNameHelp"></select>
-          </label>
-          <p id="botModelError" class="field-error" role="alert" hidden></p>
-          <p id="botNameHelp" class="field-help">The name saves now. A running bot picks up a new skill or model when it restarts.</p>
-
-          <h4 class="context-filter-subhead">Earlier conversations</h4>
-          <div class="row">
-            <span>Relay</span>
-            <button data-track="channel-bot.relay" type="button" id="botRelayToggle" class="toggle" role="switch" aria-checked="false" aria-label="Relay" aria-describedby="botRelayHelp" title="Let the bot find, reopen and message this skill's earlier conversations"><span class="knob"></span><span class="toggle-label">OFF</span></button>
-          </div>
-          <p id="botRelayHelp" class="field-help">Lets the bot find, reopen and message this skill's earlier conversations. A running bot picks it up when it restarts.</p>
-          <p id="botRelayError" class="field-error" role="alert" hidden></p>
-          <div class="row">
-            <span>Offer a resume when a chat starts</span>
-            <button data-track="channel-bot.resume-offer" type="button" id="botResumeToggle" class="toggle" role="switch" aria-checked="true" aria-label="Offer a resume when a chat starts" aria-describedby="botResumeHelp" title="Offer a resume when a chat starts"><span class="knob"></span><span class="toggle-label">ON</span></button>
-          </div>
-          <p id="botResumeHelp" class="field-help">Takes effect now.</p>
-          <p id="botResumeError" class="field-error" role="alert" hidden></p>
-          <div class="stacked">
-            <span id="botIdleLabel">Close a reopened conversation after no activity for</span>
-            <div id="botIdleSeg" class="segmented" role="group" aria-labelledby="botIdleLabel" aria-describedby="botIdleHelp">
-              <button data-track="channel-bot.resume-off" type="button" class="segmented-item" aria-pressed="false" data-value="0">Off</button>
-              <button data-track="channel-bot.resume-30m" type="button" class="segmented-item" aria-pressed="false" data-value="30">30 min</button>
-              <button data-track="channel-bot.resume-1h" type="button" class="segmented-item" aria-pressed="false" data-value="60">1 h</button>
-              <button data-track="channel-bot.resume-2h" type="button" class="segmented-item" aria-pressed="false" data-value="120">2 h</button>
-            </div>
-          </div>
-          <p id="botIdleHelp" class="field-help">Takes effect now, no restart.</p>
-          <p id="botIdleError" class="field-error" role="alert" hidden></p>
-
-          <h4 class="context-filter-subhead">Status</h4>
-          <ul id="botStatus" class="card-list channel-check-list" aria-label="Bot status"></ul>
-        </div>
-        <div class="detail-actions">
-          <button data-track="channel-bot.done" type="button" class="button-primary detail-save-btn" data-sheet-close>Done</button>
         </div>
       </div>
     </dialog>
@@ -659,22 +555,29 @@
             <p class="empty-state-message">No tokens yet.</p>
             <button data-track="tokens.empty-create" type="button" id="tokensEmptyAction" class="empty-state-action">Create a token</button>
           </div>
-          <label class="stacked">
-            <span>Label</span>
-            <input id="tokenLabelInput" type="text" class="input-native" placeholder="Stream Deck — daily reporting">
-          </label>
-          <label class="stacked">
-            <span>Job it can run</span>
-            <select data-track="tokens.job" id="tokenJobSelect" class="select-native"></select>
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Label</span>
+              <input id="tokenLabelInput" type="text" class="row-control-input" placeholder="Stream Deck — daily reporting">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Job it can run</span>
+              <select data-track="tokens.job" id="tokenJobSelect" class="settings-row-select"></select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+          </div>
           <div class="row settings-actions">
             <button data-track="tokens.create" id="tokenMintBtn" type="button" class="button-tint"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-lock"></use></svg> Create token</button>
           </div>
           <div id="tokenMintResult" class="stacked" hidden>
             <span class="muted small">Copy it now — it is shown only once.</span>
-            <div class="row">
-              <input id="tokenMintValue" type="text" class="input-native" readonly>
-              <button data-track="tokens.copy" id="tokenCopyBtn" type="button" class="button-surface"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg> Copy</button>
+            <div class="row-control-group" data-row-surface="edit">
+              <div class="settings-row row-control">
+                <span class="settings-row-label">Token</span>
+                <input id="tokenMintValue" type="text" class="row-control-input" readonly aria-label="New token">
+                <button data-track="tokens.copy" id="tokenCopyBtn" type="button" class="icon-button" aria-label="Copy" title="Copy"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg></button>
+              </div>
             </div>
             <span id="tokenMintUrl" class="muted small"></span>
           </div>
@@ -688,9 +591,12 @@
             </div>
             <div id="delegateTokenResult" class="stacked" hidden>
               <span id="delegateTokenValueHelp" class="field-help">Copy it now — it is shown only once.</span>
-              <div class="row">
-                <input id="delegateTokenValue" type="text" class="input-native" readonly aria-label="Delegate token" aria-describedby="delegateTokenValueHelp">
-                <button data-track="tokens.delegate-copy" id="delegateTokenCopyBtn" type="button" class="button-surface"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg> Copy</button>
+              <div class="row-control-group" data-row-surface="edit">
+                <div class="settings-row row-control">
+                  <span class="settings-row-label">Token</span>
+                  <input id="delegateTokenValue" type="text" class="row-control-input" readonly aria-label="Delegate token" aria-describedby="delegateTokenValueHelp">
+                  <button data-track="tokens.delegate-copy" id="delegateTokenCopyBtn" type="button" class="icon-button" aria-label="Copy" title="Copy"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-clipboard"></use></svg></button>
+                </div>
               </div>
             </div>
           </div>
@@ -711,10 +617,13 @@
           </button>
         </div>
         <div class="settings-sheet-body">
-          <label class="stacked">
-            <span>Projects folder</span>
-            <input id="projectsDir" type="text" class="input-native" aria-describedby="projectsDirHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Projects folder</span>
+              <input id="projectsDir" type="text" class="row-control-input" aria-describedby="projectsDirHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+          </div>
           <p id="projectsDirHelp" class="field-help">Where Code looks for projects: each folder inside it is one.</p>
           <label class="stacked">
             <span>Hidden projects</span>
@@ -722,50 +631,67 @@
                     placeholder="archive&#10;*-old&#10;scratch"></textarea>
           </label>
           <p id="projectsIgnoreHelp" class="field-help">Folders Code leaves out, one per line. A * matches anything, so *-old hides every name ending in -old.</p>
-          <label class="stacked">
-            <span>Apps folder</span>
-            <input id="appsScanRoot" type="text" class="input-native" aria-describedby="appsScanRootHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Apps folder</span>
+              <input id="appsScanRoot" type="text" class="row-control-input" aria-describedby="appsScanRootHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+          </div>
           <p id="appsScanRootHelp" class="field-help">Where the Apps tab's Scan for new apps looks for apps to add.</p>
-          <label class="stacked">
-            <span>Life OS folder</span>
-            <input id="lifeOsDir" type="text" class="input-native" aria-describedby="lifeOsDirHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Life OS folder</span>
+              <input id="lifeOsDir" type="text" class="row-control-input" aria-describedby="lifeOsDirHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+          </div>
           <p id="lifeOsDirHelp" class="field-help">Your Life OS copy, which the Life OS tab reads.</p>
           <div class="stacked">
             <span id="skillSourcesLabel">Skill sources</span>
             <ul id="skillSourcesList" class="card-list outbox-roots" aria-labelledby="skillSourcesLabel"></ul>
           </div>
-          <label class="stacked">
-            <span>Source name</span>
-            <input id="skillSourceLabel" type="text" class="input-native" maxlength="40" autocomplete="off" aria-describedby="skillSourcesHelp">
-          </label>
-          <label class="stacked">
-            <span>Skills folder</span>
-            <input id="skillSourceSkillsDir" type="text" class="input-native" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="skillSourcesHelp">
-          </label>
-          <label class="stacked">
-            <span>Working folder</span>
-            <input id="skillSourceCwd" type="text" class="input-native" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="skillSourcesHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Source name</span>
+              <input id="skillSourceLabel" type="text" class="row-control-input" maxlength="40" autocomplete="off" aria-describedby="skillSourcesHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Skills folder</span>
+              <input id="skillSourceSkillsDir" type="text" class="row-control-input" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="skillSourcesHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Working folder</span>
+              <input id="skillSourceCwd" type="text" class="row-control-input" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="skillSourcesHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+          </div>
           <div class="row outbox-root-add">
             <button data-track="folders.skill-source-add" id="skillSourceAdd" type="button" class="button-tint">Add source</button>
             <button data-track="folders.skill-source-cancel" id="skillSourceCancel" type="button" class="button-surface" hidden>Cancel</button>
           </div>
           <p id="skillSourceError" class="field-error" role="alert" hidden></p>
           <p id="skillSourcesHelp" class="field-help">Each source is a checkout whose <code>.claude/skills</code> the Life tab lists as its own group, beside Life OS; a skill from it starts in its working folder. Both folders must exist.</p>
-          <label class="stacked">
-            <span>fleet-config folder</span>
-            <input id="fleetConfigDir" type="text" class="input-native" aria-describedby="fleetConfigDirHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">fleet-config folder</span>
+              <input id="fleetConfigDir" type="text" class="row-control-input" aria-describedby="fleetConfigDirHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+          </div>
           <p id="fleetConfigDirHelp" class="field-help">Your fleet-config copy. The Board, session state, Life OS conversations and the fleet chief read from it.</p>
           <div class="stacked">
             <span id="outboxRootsLabel">Chat file folders</span>
             <ul id="outboxRootsList" class="card-list outbox-roots" aria-labelledby="outboxRootsLabel"></ul>
           </div>
-          <div class="row outbox-root-add">
-            <input id="outboxRootInput" type="text" class="input-native" placeholder="C:\Drop or %USERPROFILE%\Drop" aria-label="Add a chat file folder" aria-describedby="outboxRootsHelp" autocomplete="off" autocapitalize="off" spellcheck="false">
-            <button data-track="folders.outbox-add" id="outboxRootAdd" type="button" class="button-tint">Add</button>
+          <div class="row-control-group" data-row-surface="settings">
+            <div class="settings-row row-control row-control-add outbox-root-add">
+              <svg class="icon settings-row-icon" aria-hidden="true" focusable="false"><use href="#i-plus"></use></svg>
+              <input id="outboxRootInput" type="text" class="row-control-input" placeholder="C:\Drop or %USERPROFILE%\Drop" aria-label="Add a chat file folder" aria-describedby="outboxRootsHelp" autocomplete="off" autocapitalize="off" spellcheck="false">
+              <button data-track="folders.outbox-add" id="outboxRootAdd" type="button" class="button-tint">Add</button>
+            </div>
           </div>
           <p id="outboxRootsHelp" class="field-help">The session's own folder is always allowed. These are extra folders an agent may send files from.</p>
         </div>
@@ -812,18 +738,22 @@
           </button>
         </div>
         <div class="settings-sheet-body">
-          <div class="row">
-            <span>Restart at night</span>
-            <button data-track="pc-load.auto-restart" type="button" id="processAutoRestartToggle" class="toggle" role="switch" aria-checked="false" aria-label="Restart a flagged process at night" aria-describedby="processAutoRestartHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Restart at night</span>
+              <button data-track="pc-load.auto-restart" type="button" id="processAutoRestartToggle" class="toggle" role="switch" aria-checked="false" aria-label="Restart a flagged process at night" aria-describedby="processAutoRestartHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">From</span>
+              <input id="processAutoRestartStart" type="time" class="row-control-input" aria-describedby="processAutoRestartHelp" required>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Until</span>
+              <input id="processAutoRestartEnd" type="time" class="row-control-input" aria-describedby="processAutoRestartHelp" required>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
           </div>
-          <label class="stacked">
-            <span>From</span>
-            <input id="processAutoRestartStart" type="time" class="input-native" aria-describedby="processAutoRestartHelp" required>
-          </label>
-          <label class="stacked">
-            <span>Until</span>
-            <input id="processAutoRestartEnd" type="time" class="input-native" aria-describedby="processAutoRestartHelp" required>
-          </label>
           <p id="processAutoRestartHelp" class="field-help">When PC health flags a process this app can restart (Elgato Wave Link, the Stream Deck HWiNFO plugin), restart it by itself between these times, once per process per night. The window can cross midnight. Outside it, or while the health reading is unknown, nothing restarts; use Restart in the CPU sheet.</p>
         </div>
         <div class="detail-actions">
@@ -842,15 +772,20 @@
           </button>
         </div>
         <div class="settings-sheet-body">
-          <div class="switch-row settings-switch-row">
-            <span>Use a local hub</span>
-            <button data-track="hub.enabled" type="button" id="llmHubEnabledToggle" class="toggle" role="switch" aria-checked="true" aria-label="Use a local hub" aria-describedby="llmHubSource"><span class="knob"></span><span class="toggle-label">ON</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Use a local hub</span>
+              <button data-track="hub.enabled" type="button" id="llmHubEnabledToggle" class="toggle" role="switch" aria-checked="true" aria-label="Use a local hub" aria-describedby="llmHubSource"><span class="knob"></span><span class="toggle-label">ON</span></button>
+            </label>
           </div>
           <p id="llmHubSource" class="field-help"></p>
-          <label class="stacked">
-            <span>Hub address</span>
-            <input id="llmHubUrl" type="url" class="input-native" inputmode="url" placeholder="Automatic" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="llmHubUrlHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Hub address</span>
+              <input id="llmHubUrl" type="url" class="row-control-input" inputmode="url" placeholder="Automatic" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="llmHubUrlHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+          </div>
           <p id="llmHubUrlHelp" class="field-help">Where the local LLM hub runs, on this PC or your home network. It feeds the PC health colour of the header's CPU number and the Read aloud voice. Checked against the hub before it is saved; leave it empty to use this PC's own address.</p>
           <p id="llmHubUrlError" class="field-error" role="alert" hidden></p>
           <button data-track="hub.use-local" id="llmHubUseLocal" type="button" class="button-tint">Use the local hub</button>
@@ -871,24 +806,36 @@
           </button>
         </div>
         <div class="settings-sheet-body">
-          <label class="stacked">
-            <span>Terminal history (lines)</span>
-            <input id="terminalHistoryLines" type="number" class="input-native" aria-describedby="terminalHistoryLinesHelp" step="100" inputmode="numeric">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">History</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="0" data-max="999999" id="terminalHistoryLines" aria-describedby="terminalHistoryLinesError" aria-details="terminalHistoryLinesHelp"><span class="settings-row-unit">lines</span></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="terminalHistoryLinesError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="terminalHistoryLinesHelp" class="field-help">How much a full-screen agent such as Codex keeps to redraw when you reconnect.</p>
-          <label class="stacked">
-            <span>Large file limit (MB)</span>
-            <input id="largeUploadMaxMb" type="number" class="input-native" aria-describedby="largeUploadMaxMbHelp" step="1" inputmode="numeric">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">File limit</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="0" data-max="999999" id="largeUploadMaxMb" aria-describedby="largeUploadMaxMbError" aria-details="largeUploadMaxMbHelp"><span class="settings-row-unit">MB</span></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="largeUploadMaxMbError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="largeUploadMaxMbHelp" class="field-help">The biggest file Attach large file takes. It is stored on this PC for the agent to use by path, never read into its context.</p>
-          <div class="row">
-            <span>Allow the private network</span>
-            <button type="button" id="terminalPrivateLanToggle" data-track="terminal.private-lan" class="toggle" role="switch" aria-checked="false" aria-label="Allow the private network on terminal routes without Tailscale" aria-describedby="terminalPrivateLanHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Private network</span>
+              <button type="button" id="terminalPrivateLanToggle" data-track="terminal.private-lan" class="toggle" role="switch" aria-checked="false" aria-label="Allow the private network on terminal routes without Tailscale" aria-describedby="terminalPrivateLanHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
           </div>
           <p id="terminalPrivateLanHelp" class="field-help">Off, the terminal, transcripts and uploads open only over Tailscale. On, a device on a trusted private network can reach them without it; the token and passkey still apply.</p>
-          <div class="row">
-            <span>Also allow screen view without Tailscale</span>
-            <button type="button" id="screenPrivateLanToggle" data-track="terminal.screen-private-lan" class="toggle" role="switch" aria-checked="false" aria-label="Also allow the screen view without Tailscale" aria-describedby="screenPrivateLanHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Screen view too</span>
+              <button type="button" id="screenPrivateLanToggle" data-track="terminal.screen-private-lan" class="toggle" role="switch" aria-checked="false" aria-label="Also allow the screen view without Tailscale" aria-describedby="screenPrivateLanHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
           </div>
           <p id="screenPrivateLanHelp" class="field-help">The screen view shows this PC’s whole desktop, so it has its own switch and works only while the one above is on.</p>
         </div>

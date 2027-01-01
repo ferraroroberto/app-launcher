@@ -658,7 +658,7 @@ Both modes **bypass cooldown and the mutex queue** — a dry run is an explicit 
 
 ## Confirm-on-fire
 
-A job can carry an optional `confirm: true` flag (the **⚠️ Require confirmation before running** checkbox in the editor). When set, a manual fire must be explicit:
+A job can carry an optional `confirm: true` flag (the **⚠️ Confirm before run** switch in the editor). When set, a manual fire must be explicit:
 
 - `POST /api/jobs/<id>/run` returns `403 {"detail": "confirmation required"}` unless the request carries `?confirmed=1`. This keeps the gate honest against a direct curl or a stray Stream Deck press — a Stream Deck button targeting a `confirm` job has to bake `?confirmed=1` in deliberately.
 - The UI's run-now path (Run now in the kebab or the job sheet, and the run-now dialog's Run button) asks through the vendored confirm sheet and then sends `?confirmed=1`.
@@ -898,7 +898,7 @@ A third channel in the same hook, independent of both pushes: a failed run (exit
 
 ### Per-job Telegram alerts
 
-`notify_on_failure` above is global — every job, one shared Pushover channel. A job can additionally carry an `alert_on_failure: true` flag (the **🔔 Alert to Telegram if failed** toggle in the editor, sitting just above **Require confirmation before running**) that fires a Telegram message on *that job's* failed runs only, independent of the global switch — opt-in per job so a shared Telegram chat isn't spammed by every job's failures.
+`notify_on_failure` above is global — every job, one shared Pushover channel. A job can additionally carry an `alert_on_failure: true` flag (the **🔔 Telegram on failure** switch in the editor, sitting just above **Require confirmation before running**) that fires a Telegram message on *that job's* failed runs only, independent of the global switch — opt-in per job so a shared Telegram chat isn't spammed by every job's failures.
 
 The channel is the fleet's vendored `src/notify/` Telegram primitive (byte-identical to `whatsapp-radar` and `home-automation`'s copies, sourced from `project-scaffolding`) — one Bot API `sendMessage` HTTPS POST via stdlib `urllib`. Set both credentials in `config/webapp_config.json`: <!-- term-app-exempt: the sister app this launcher works with -->
 

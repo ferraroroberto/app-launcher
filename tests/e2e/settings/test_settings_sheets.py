@@ -626,7 +626,7 @@ def _assert_pc_load_saves_the_night_restart_switch_and_window(
     expect(page.locator("#processAutoRestartStart")).to_have_value("21:00")
     for time_field in ("#processAutoRestartStart", "#processAutoRestartEnd"):
         expect(page.locator(time_field)).to_have_css("height", "44px")
-        expect(page.locator(time_field)).to_have_css("text-align", "start")
+        expect(page.locator(time_field)).to_have_css("text-align", "right")
     toggle.click()
     expect(toggle).to_have_attribute("aria-checked", "true")
     page.locator("#processAutoRestartEnd").fill("06:30")

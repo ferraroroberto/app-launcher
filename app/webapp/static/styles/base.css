@@ -165,6 +165,8 @@
   /* components.hit-target.min: the 44px effective pointer-target floor the
      vendored icon-button sizes its invisible target against. */
   --hit-min: 44px;
+  /* The pitch of two side-by-side icon buttons (row-control.css). */
+  --icon-btn-gap: 16px;
   /* canonical icon-size steps — emoji glyph buttons size via font-size */
   --icon-inline: 16px;
   /* Lucide chevron-down (the sprite's i-chevron-down) for a CSS-only caret:

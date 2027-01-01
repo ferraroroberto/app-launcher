@@ -30,8 +30,10 @@ class _ChiefSheet(HTMLParser):
                 tag == "button" and a.get("role") != "option"
             )
             if is_control:
+                # A number row's aria-describedby is its error line (number-row.js),
+                # so it names its help line through aria-details.
                 self.controls.append((a.get("data-track") or a.get("id") or tag,
-                                      a.get("aria-describedby")))
+                                      a.get("aria-details") or a.get("aria-describedby")))
         elif a.get("class") == "settings-sheet-body" and self._in_chief:
             self.depth = 1
         if tag == "dialog":

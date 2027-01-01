@@ -1,0 +1,67 @@
+<!-- Fleet row-control — markup skeleton (copy and adapt). Needs settings-group/
+     and icons/ beside it, and icon-button/ for the date row. The rows sit in a
+     `.settings-group` card or, in a drawer or sheet, in a `.row-control-group`. -->
+<div class="row-control-group" data-row-surface="edit">
+
+  <!-- Picker: the native select covers the row. -->
+  <label class="settings-row row-control">
+    <svg class="icon settings-row-icon" aria-hidden="true"><use href="#i-folder"></use></svg>
+    <span class="settings-row-label">Project</span>
+    <select class="settings-row-select">
+      <option>Garden</option>
+      <option>Kitchen</option>
+    </select>
+    <svg class="icon settings-row-chevron" aria-hidden="true"><use href="#i-chevron-down"></use></svg>
+  </label>
+
+  <!-- Number: bindNumberRow(input, onSave). On a settings surface it ends in a
+       pencil, <svg class="icon settings-row-chevron">…#i-pencil…</svg>. -->
+  <label class="settings-row row-control">
+    <svg class="icon settings-row-icon" aria-hidden="true"><use href="#i-timer"></use></svg>
+    <span class="settings-row-label">Every</span>
+    <span class="settings-row-number">
+      <input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="1" data-max="99" value="2"
+             aria-describedby="everyError">
+      <span class="settings-row-unit">weeks</span>
+    </span>
+    <span class="row-control-error" id="everyError" role="alert" hidden></span>
+  </label>
+
+  <!-- Text: an empty one shows its placeholder in the value's colour. -->
+  <label class="settings-row row-control">
+    <svg class="icon settings-row-icon" aria-hidden="true"><use href="#i-code-xml"></use></svg>
+    <span class="settings-row-label">Code</span>
+    <input class="row-control-input" type="text" placeholder="None">
+  </label>
+
+  <!-- Date: bindDateRow(row, onPick). A <div>, so a click does not also go to
+       the text input. -->
+  <div class="settings-row row-control row-control-dated">
+    <svg class="icon settings-row-icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg>
+    <span class="settings-row-label">Starts</span>
+    <input class="row-control-input" type="text" placeholder="No date" aria-label="Starts">
+    <button type="button" class="icon-button" aria-label="Pick a start date">
+      <svg class="icon" aria-hidden="true"><use href="#i-calendar-days"></use></svg>
+    </button>
+    <input class="row-control-date" type="date" tabindex="-1" aria-hidden="true">
+  </div>
+
+  <!-- Links: each ends where the values end. -->
+  <div class="settings-row row-control">
+    <svg class="icon settings-row-icon" aria-hidden="true"><use href="#i-link"></use></svg>
+    <span class="settings-row-label">Links</span>
+    <span class="row-control-links">
+      <a class="reference-link" href="#">Planting plan</a>
+    </span>
+  </div>
+
+  <!-- Add: a button that opens a picker, or an input typed in place. -->
+  <button type="button" class="settings-row row-control row-control-add">
+    <svg class="icon settings-row-icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+    <span class="settings-row-label">Add blocker</span>
+  </button>
+  <label class="settings-row row-control row-control-add">
+    <svg class="icon settings-row-icon" aria-hidden="true"><use href="#i-plus"></use></svg>
+    <input class="row-control-input" type="text" placeholder="Add child task" aria-label="Add child task">
+  </label>
+</div>

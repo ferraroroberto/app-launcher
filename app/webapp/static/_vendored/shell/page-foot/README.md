@@ -112,7 +112,7 @@ initRestartSheet();   // or initRestartSheet({ fetchJson: jsonApi }) when reads 
 
 Each time the sheet opens it re-reads `GET /api/restart` and takes the targets' labels and warnings from that answer, with the confirm button held until the read lands, so the warning shown is the one true at that moment and an adopter needs no re-read of its own. A failed re-read keeps the list the page loaded with. Targets that appear or disappear after page load are not picked up until the next load.
 
-The sheet needs the `modal`, `button`, `icon-button` and (with a picker) `select-native` stylesheets. Add `app.restart-sheet` to the app's UX surface map.
+The sheet needs the `modal`, `button`, `icon-button` and (with a picker) `settings-group` and `row-control` stylesheets; without the last two its picker is an unstyled native select. Add `app.restart-sheet` to the app's UX surface map.
 
 ### Check for an update
 
@@ -195,7 +195,7 @@ An unknown result is never shown as success. Pinned by `tests/unit/shell/test_re
 With the restart on, the readout is a control, and an adopter's tests see it:
 
 - **The hit area grows upward only.** `restart-sheet.css` makes the 44px target with a `::after` that extends above the readout and never below it, so a footer flush at the window bottom (`margin-block-end: 0`) adds no page scroll and needs no `--hit-min` override. A tap-target helper that only reads a `::before` expansion does not see this `::after` one: read both (`tests/e2e/_geometry.py` `EFFECTIVE_RECT_JS` does).
-- **Space above a tappable readout.** While the readout is tappable the footer's top margin is `--hit-min` + 2px − 1.1em (about 33px at the default text size, never under `--space-md`), which holds the whole upward growth and one pixel more, so the target does not cover the control above even flush, in a column with no gap. The extra pixel is for layout snapping the margin down to its 1/64px grid; an app that carries that pixel as a local rule drops it. A footer with no restart route keeps `--space-md`. The rule is `.page-foot:has(.page-foot-restart)`, so it outranks an app's plain `.page-foot` margin; an app that added a top-margin override to clear the target drops it.
+- **Space above a tappable readout.** While the readout is tappable the footer's top margin is `--hit-min` + 2px − 1.1em + `--space-sm` (about 41px at the default text size, never under `--space-md`), which holds the whole upward growth, one pixel more and the downward growth of a control above (up to 8px for a 28px box), so neither target covers the other even flush, in a column with no gap. The extra pixel is for layout snapping the margin down to its 1/64px grid; an app that carries that pixel as a local rule drops it. A footer with no restart route keeps `--space-md`. The rule is `.page-foot:has(.page-foot-restart)`, so it outranks an app's plain `.page-foot` margin; an app that added a top-margin override to clear the target drops it.
 - **The readout is focusable and a button.** It carries `tabindex="0"` and `role="button"`, and the closed restart sheet is a `<dialog>` in the page. A generic locator such as `dialog .detail-save-btn` or `.detail-dialog h2` also matches the closed restart dialog (a strict-mode collision), and a count of all `dialog` elements is no longer zero. Scope such locators to the dialog under test (an id or `[open]`).
 
 ## Required design tokens
@@ -205,6 +205,7 @@ With the restart on, the readout is a control, and an adopter's tests see it:
 | `--muted` | `#656d76` | readout text color |
 | `--font-caption` | `0.75rem` | readout text size (falls back to `0.75rem`) |
 | `--space-md` | `16px` | outer vertical margin, and the floor of a tappable footer's top margin (falls back to `16px`) |
+| `--space-sm` | `8px` | part of a tappable footer's top margin, for the control above (falls back to `8px`) |
 | `--space-xs` | `4px` | outer horizontal margin (falls back to `4px`) |
 | `--ink` | `#1f2328` | restart sheet status text |
 | `--danger-text` | `#a40e26` | restart sheet warning and failure text |

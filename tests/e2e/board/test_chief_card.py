@@ -277,8 +277,8 @@ def test_chief_settings_sheet_roundtrip(
     # Out of range: nothing is sent, the toast and the field say why.
     cap.fill("11")
     cap.blur()
-    expect(authed_page.locator("#toast")).to_contain_text(
-        "Worker cap must be a whole number between 0 and 10."
+    expect(authed_page.locator("#chiefWorkerCapError")).to_have_text(
+        "Enter a whole number from 0 to 10"
     )
     expect(cap).to_have_attribute("aria-invalid", "true")
     flush_requests(authed_page)

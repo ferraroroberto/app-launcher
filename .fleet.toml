@@ -70,7 +70,7 @@ home-head = { src = "app/webapp/static/_vendored/shell/home-head", sha = "1d30f1
 nav = { src = "app/webapp/static/_vendored/shell/nav", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/shell/nav" }
 select-native = { src = "app/webapp/static/_vendored/controls/select-native", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/controls/select-native" }
 empty-state = { src = "app/webapp/static/_vendored/surfaces/empty-state", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/surfaces/empty-state" }
-modal = { src = "app/webapp/static/_vendored/surfaces/modal", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/surfaces/modal" }
+modal = { src = "app/webapp/static/_vendored/surfaces/modal", sha = "899dc0b11bb27b2a3ffe0c3ef193cb3841372e1c", dest = "app/webapp/static/_vendored/surfaces/modal" }
 sign-in = { src = "app/webapp/static/_vendored/access/sign-in", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/access/sign-in" }
 text-size = { src = "app/webapp/static/_vendored/shell/text-size", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/text-size" }
 segmented = { src = "app/webapp/static/_vendored/controls/segmented", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/controls/segmented" }
@@ -99,10 +99,12 @@ single_instance = { src = "app/tray/single_instance.py", sha = "f911e1c5adc679fe
 shot_capture = { src = "tests/e2e/_shot.py", sha = "160b54e2e0bcf76541d0a5f9bb4d6265dd493c31", dest = "tests/e2e/_shot.py" }
 shot_baseline = { src = "scripts/shot_baseline.py", sha = "4a06ca84fc9c5005d4be7fa505c9d0e7c0472dba", dest = "scripts/shot_baseline.py" }
 layout_lint = { src = "tests/e2e/_layout_lint.py", sha = "d650fd33d779c20a27a13456156b87924b6c097c", dest = "tests/e2e/_layout_lint.py" }
-page-foot = { src = "app/webapp/static/_vendored/shell/page-foot", sha = "787b06d2f76f03fad7849815cba83bfaf839a75b", dest = "app/webapp/static/_vendored/shell/page-foot" }
-security-settings = { src = "app/webapp/static/_vendored/access/security-settings", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/access/security-settings" }
+page-foot = { src = "app/webapp/static/_vendored/shell/page-foot", sha = "899dc0b11bb27b2a3ffe0c3ef193cb3841372e1c", dest = "app/webapp/static/_vendored/shell/page-foot" }
+security-settings = { src = "app/webapp/static/_vendored/access/security-settings", sha = "899dc0b11bb27b2a3ffe0c3ef193cb3841372e1c", dest = "app/webapp/static/_vendored/access/security-settings" }
 auto-update = { src = "app/webapp/static/_vendored/shell/auto-update", sha = "f6ffc0d8d840ca89022d25caaac45503a7fd80f5", dest = "app/webapp/static/_vendored/shell/auto-update" }
-settings-group = { src = "app/webapp/static/_vendored/surfaces/settings-group", sha = "48b1b06f32df629857132b4ef51f2e48d342c001", dest = "app/webapp/static/_vendored/surfaces/settings-group" }
+settings-group = { src = "app/webapp/static/_vendored/surfaces/settings-group", sha = "899dc0b11bb27b2a3ffe0c3ef193cb3841372e1c", dest = "app/webapp/static/_vendored/surfaces/settings-group" }
+reference-link = { src = "app/webapp/static/_vendored/controls/reference-link", sha = "899dc0b11bb27b2a3ffe0c3ef193cb3841372e1c", dest = "app/webapp/static/_vendored/controls/reference-link" }
+row-control = { src = "app/webapp/static/_vendored/controls/row-control", sha = "899dc0b11bb27b2a3ffe0c3ef193cb3841372e1c", dest = "app/webapp/static/_vendored/controls/row-control" }
 listing_shuffle = { src = "tests/listing_shuffle/_listing_shuffle.py", sha = "664b8614e3277c6bc93a4bc44dedbf7afe990338", dest = "tests/listing_shuffle/_listing_shuffle.py" }
 webapp_serve = { src = "app/webapp/serve.py", sha = "0b042f2c679a234c62b96f005e62dae5d3075a73", dest = "app/webapp/serve.py" }
 tray_watchdog = { src = "app/tray/watchdog.py", sha = "072d7355da45001255c3d53db00f80c3a3393900", dest = "app/tray/watchdog.py" }
@@ -547,6 +549,8 @@ builders = [
   "app/webapp/static/chat/ask-option.js:askOption",
   "app/webapp/static/shared/model-choices.js:modelPickRow",
 ]
+# A vendored markup skeleton is never served: its controls are samples to copy.
+exclude = ["app/webapp/static/_vendored/controls/row-control/row-control.html"]
 
 # [ux_surface_ratchet] -- fleet_ratchets.ux_surface_ratchet (with its readers
 # fleet_ratchets.usage_track_scan and fleet_ratchets.ux_surface_map) fails when the web app's HTML or
@@ -1487,6 +1491,14 @@ detail = "editor-modal(s) with no max-height + internal scroll — a tall form j
 reason = "#screenView is the full-viewport Screen viewer (inset 0, 100dvh), not an editor modal: its one field is the hidden key-capture input, so no conditional rows can make it jump"
 record = "https://github.com/ferraroroberto/app-launcher/issues/1634"
 
+# The vendored settings-group and row-control redefine --muted on a filled row in dark only;
+# the lint reads that row-scoped value as the theme token.
+[[design.accepted]]
+check  = "token-values"
+detail = "1 design token(s) off the spec (design.md Colors): --muted (dark) is var(--row-muted-hover), colors.fg-muted is #7d8590"
+reason = "row-scoped override in the vendored settings-group, not the theme token"
+record = "https://github.com/ferraroroberto/project-scaffolding/issues/1540"
+
 # design-lint contract finding (/design-sync, #2349) examined and accepted: the Inspiration
 # sheet is a Settings sub-sheet whose header already carries the back chevron and the
 # square x close; its three Cancel buttons belong to the inline add-source forms in the body.
@@ -1992,7 +2004,7 @@ baseline = ".ratchets/start-here.json"
 
 [design_lint_ratchet]
 enabled = true
-switch_on = ["palette-role", "shadow-layer", "decorative-gradient", "tint-mix", "radius-role", "accent-stripe", "padded-counter", "overline-caps", "js-color-literal"]
+switch_on = ["palette-role", "shadow-layer", "decorative-gradient", "tint-mix", "radius-role", "accent-stripe", "padded-counter", "overline-caps", "js-color-literal", "row-box"]
 
 # ---------------------------------------------------------------------------
 # [listing_shuffle] -- tests/listing_shuffle/_listing_shuffle.py, registered by

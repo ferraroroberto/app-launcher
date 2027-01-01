@@ -14,8 +14,8 @@
  * sentence case, 16px/700, never all caps (the overline role is the date-group
  * header only). Each row is a lead `icons.size.title` glyph, a label, then one
  * trailing item: a muted value and a chevron (the row opens a sheet), a native
- * select drawn the same way, a `switch`, or a compact number field with its
- * unit. Every trailing item ends on the card's inner edge, symmetric with the
+ * select drawn the same way, a `switch`, or a number field with its unit. A row
+ * that holds a field is a `row-control` too (controls/row-control). Every trailing item ends on the card's inner edge, symmetric with the
  * left; the separator runs from the row title to that edge. The label never
  * wraps and never gives way first: the value ellipsizes before it.
  */
@@ -160,14 +160,8 @@ dialog.settings-page::backdrop { background: var(--settings-canvas); }
 .settings-row + .settings-row:has(> .settings-row-icon)::before {
   left: calc(var(--settings-pad, 16px) + var(--icon-title) + 12px);
 }
-/* A focused row's 2px inset ring and a 1px separator share a band, and the
-   separator paints over the outline. Both separators that touch the ring, the
-   row's own on its top edge and the next row's on its bottom edge, step aside
-   while it shows, so the ring stays unbroken. */
-button.settings-row:focus-visible::before,
-button.settings-row:focus-visible + .settings-row::before { background: transparent; }
-/* The card clips its rows to its 20px corners, so a square row's inset focus
-   ring, pressed fill and current tint lose their corners there. The first and
+/* The card clips its rows to its 20px corners, so a square row's fill and
+   current tint lose their corners there. The first and
    last visible rows take the card's radius on their outer corners; a lone row
    gets all four, a middle row stays square. A `hidden` row is skipped, so the
    visible edge rows still count. */
@@ -182,15 +176,25 @@ button.settings-row:focus-visible + .settings-row::before { background: transpar
 /* A row that opens something, or toggles its switch from anywhere on it. */
 button.settings-row,
 label.settings-row { cursor: pointer; }
-button.settings-row:active,
-label.settings-row:active { background: var(--card-2); }
-button.settings-row:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+/* Hover, press and keyboard focus are one fill of the whole row and never a
+   ring, on the row or on the control inside it. Hover needs a pointer that can
+   hover, so a tap never leaves a stuck fill. */
+@media (hover: hover) and (pointer: fine) {
+  :is(button, label).settings-row:not(:disabled):hover { background: var(--card-2); }
 }
+:is(button, label).settings-row:is(:active, :focus-visible, :has(:focus-visible)) { background: var(--card-2); }
+button.settings-row:focus-visible,
+label.settings-row :focus-visible { outline: none; }
+/* Dark: --muted falls under 4.5:1 on the fill, so it steps toward --ink there.
+   Resolved where the theme's own tokens are set, because a row that redefines
+   --muted cannot also read it. action-row.css declares the same value. */
+:root,
+[data-theme] { --row-muted-hover: color-mix(in srgb, var(--ink) 12%, var(--muted)); }
+[data-theme="dark"] :is(button, label).settings-row:is(:hover, :active, :focus-visible, :has(:focus-visible)) { --muted: var(--row-muted-hover); }
 /* The row whose sheet is up beside it on a wide screen; muted text on the tint
  * falls under AA, so its glyphs and plain value take accent-text. */
-.settings-row[aria-current="true"] { background: var(--accent-soft); }
+.settings-row[aria-current="true"],
+:is(button, label).settings-row[aria-current="true"]:is(:hover, :active, :focus-visible) { background: var(--accent-soft); }
 .settings-row[aria-current="true"] :is(.settings-row-value:not([data-tone]), .settings-row-icon, .settings-row-chevron) {
   color: var(--accent-text);
 }
@@ -284,16 +288,13 @@ button.settings-row:focus-visible {
   overflow: hidden;   /* WebKit draws a long value past the select's own box once the row shrinks it, widening the row */
   cursor: pointer;
 }
-.settings-row-select:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-  border-radius: var(--radius-md);
-}
 /* The select's own chevron points down: it opens a picker in place, not a sheet. */
 .settings-row-select + .settings-row-chevron { margin-left: -8px; pointer-events: none; }
 
-/* A compact number field and its unit: one fixed width in every app, the
- * body size (16px, so iOS never zooms on focus), figures right-aligned. */
+/* A number field and its unit: the body size (16px, so iOS never zooms on
+ * focus), figures right-aligned. The row takes `row-control` as well
+ * (row-control.css), which drops this box; a row without it keeps the boxed
+ * 80px field until its app moves over. */
 .settings-row-number {
   flex: none;
   display: inline-flex;
@@ -304,7 +305,8 @@ button.settings-row:focus-visible {
  * grow its target); the visible 36px control is its padding box inside a
  * transparent vertical band, and the 1px boundary is an inset shadow. Same
  * recipe as the native input in a modal row. The band is derived here from
- * --hit-min and --control-h, so an adopter declares nothing extra. */
+ * --hit-min and --control-h, so an adopter declares nothing extra.
+ * row-box-exempt: the field of a row that has not taken row-control yet */
 .settings-row-input {
   --settings-input-inset: calc((var(--hit-min, 44px) - var(--control-h)) / 2);
   box-sizing: border-box;
@@ -326,7 +328,6 @@ button.settings-row:focus-visible {
   text-align: right;
   -moz-appearance: textfield;
 }
-.settings-row-input:focus-visible { outline-offset: calc(2px - var(--settings-input-inset)); }
 .settings-row-input::-webkit-outer-spin-button,
 .settings-row-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 .settings-row-unit {
@@ -334,12 +335,14 @@ button.settings-row:focus-visible {
   font-size: var(--font-body-sm);
   color: var(--muted);
 }
-/* A note under a group, on the canvas at the content edge; it wraps, unlike a row. */
+/* A note under a group, on the canvas at the content edge; it wraps, unlike a
+   row. On the page it takes the group label's ink, which clears AA on the sunk
+   canvas; off the page that variable is unset and the note stays --muted. */
 .settings-footnote {
   margin: var(--space-sm) var(--settings-pad, 16px) 0;
   font-size: var(--font-body-sm);
   line-height: 1.4;
-  color: var(--muted);
+  color: var(--settings-label, var(--muted));
 }
 
 /* ------------------------------------------------------------ detail sheet */

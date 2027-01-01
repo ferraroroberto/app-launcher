@@ -4,9 +4,9 @@
  * security-settings.js builds the markup this styles.
  *
  * Requires settings-group.css (the row and the `.settings-sheet` detail sheet),
- * modal.css (the <dialog> shell, header, `.row` field rows and footer),
- * button.css (`.button-primary`, `.button-ghost`), select-native.css (the
- * `.input-native` field) and the icons sprite's `i-x`. Only what the sheet adds
+ * row-control.css (the borderless field rows and their group), modal.css (the
+ * <dialog> shell, header and footer), button.css (`.button-primary`,
+ * `.button-ghost`) and the icons sprite's `i-x`. Only what the sheet adds
  * lives here: the hint line, the field rows' shared label column, the
  * minimum-length line, the error line and the stacked footer.
  */
@@ -19,22 +19,16 @@
 
 .security-password .security-password-fields[hidden] { display: none; }
 
-/* Both field rows share one label column and the inputs fill the rest, so the
-   longer "New password" label neither wraps nor leaves its input narrower than
-   Confirm's. The modal's 55% input floor is what let the label squeeze the
-   input; the column is wide enough for the label at the bold row weight. */
-.security-password .row > span:first-child {
-  flex: 0 0 8.5rem;
-  white-space: nowrap;
-}
-.security-password .row .input-native {
-  flex: 1 1 0;
-  min-width: 0;
-}
+/* Both field rows share one label column, so the two values start and end on
+   the same lines; it is wide enough for "New password" at the row weight. */
+.security-password .settings-row > .settings-row-label { flex: 0 0 8.5rem; }
+/* Repeated from row-control.css: an app that has not linked it yet still gets
+   a field that fits its row. */
+.security-password .row-control-input { flex: 1 1 0; min-width: 0; }
 
-/* The minimum length, under the New password field it describes. */
+/* The minimum length, under the fields it applies to. */
 .security-password .security-password-minimum {
-  margin: 0 0 var(--space-sm);
+  margin: var(--space-sm) 0;
   color: var(--muted);
   font-size: var(--font-body-sm);
 }
