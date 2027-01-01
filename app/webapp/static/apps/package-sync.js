@@ -19,6 +19,8 @@ import { icon } from '../_vendored/shell/icons/icons.js';
 import { startPoll } from '../_vendored/data/poll/poll.js';
 import { hideToast } from '../_vendored/surfaces/toast/toast.js';
 import { openRestartSheet } from '../_vendored/shell/page-foot/restart-sheet.js';
+import { setSwitch } from '../_vendored/controls/switch/switch.js';
+import { wireConfigSwitch } from '../settings/claude-options.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { safeUrl } from '../_vendored/data/safe-link/safe-link.js';
 import { SEP, keyOf, movable, planSections, runSections, tried } from './package-sync-sections.js';
@@ -102,12 +104,33 @@ function revertButton(row) {
   return btn;
 }
 
+function release(live) {
+  return live.installed || 'unknown';
+}
+
+// Where a runtime row's app stands against the base's pin; nothing to say once it is live.
+function liveWords(row) {
+  const live = row.live;
+  if (!live || live.state === 'live') return '';
+  const serves = live.served ? ', app serves ' + live.served : '';
+  const tried = live.attempt ? '. Go live: ' + live.attempt.reason : '';
+  return (live.state === 'behind' ? 'not live' : 'live state unknown') + ': ' + live.why +
+    ' (pinned ' + live.pin + ', installed ' + release(live) + serves + ')' + tried;
+}
+
+function liveChip(row) {
+  const live = row.live;
+  if (!live || live.state === 'live') return null;
+  if (live.state === 'unknown') return chip('live unknown', 'attention');
+  return chip('installed ' + release(live) + ', pinned ' + live.pin, 'attention');
+}
+
 // One chip: how the last run ended where it still says something, else where the row stands.
 // None for a row that is up to date: its meta line says so.
 function stateChip(row, x) {
   if (x && x.outcome === 'merged') return chip('updated', 'accent');
   if (x && x.gate_failed) return chip('gate failed', 'danger');
-  return row.state === 'current' ? null : chip(stateWords(row), 'attention');
+  return row.state === 'current' ? liveChip(row) : chip(stateWords(row), 'attention');
 }
 
 // The update bot's open pull request; nothing to say when there is none.
@@ -161,6 +184,7 @@ function rowItem(row, note) {
   const x = lastResult(row);
   const state = stateChip(row, x);
   const chips = state ? [state] : [];
+  if (row.state !== 'current' && row.live && row.live.state === 'behind') chips.push(liveChip(row));
   if (row.pr.state === 'open') chips.push(chip('PR #' + row.pr.number, 'accent'));
   // A merged row's chip says it all, a failed gate's chip names itself; any other outcome
   // carries its word with its reason.
@@ -171,7 +195,8 @@ function rowItem(row, note) {
     title: row.name,
     userTitle: true,
     // A no-break space before each dot, so a wrapped line never starts with one.
-    meta: [said, state ? '' : stateWords(row), row.pinned, row.package,
+    // "up to date" is said only of a row whose app is known to run that release too.
+    meta: [said, liveWords(row), state || liveWords(row) ? '' : stateWords(row), row.pinned, row.package,
       row.local_pinned ? 'this checkout still pins ' + row.local_pinned : '', row.state === 'current' ? '' : prWords(row.pr),
       row.settings_error, note].filter(Boolean).join(SEP),
     chips: chips,
@@ -273,6 +298,7 @@ async function load(refresh) {
     // Start stamps are ISO 8601, so they sort as text.
     if (!view.run || !view.run.started_at || String(body.run.started_at) >= view.run.started_at) view.run = body.run;
     view.listed = true;
+    setSwitch(el('packageGoLiveToggle'), body.go_live !== false);
     if (!view.repos.length) setAsyncState(state, 'empty', {
       message: 'No repo in the projects folder pins a package.', action: 'Check again', onAction: refresh,
     });
@@ -294,7 +320,8 @@ function refreshedWords() {
   const late = view.repos.filter(behind).length;
   const stale = view.repos.filter(function (row) { return row.state === 'stale'; }).length;
   const unknown = view.repos.filter(function (row) { return row.state === 'unknown'; }).length;
-  return [late ? late + ' behind' : '', stale ? stale + ' local behind origin' : '', unknown ? unknown + ' unknown' : ''].filter(Boolean).join(', ') || 'all up to date';
+  const dark = view.repos.filter(function (row) { return row.live && row.live.state !== 'live'; }).length;
+  return [dark ? dark + ' not confirmed live' : '', late ? late + ' behind' : '', stale ? stale + ' local behind origin' : '', unknown ? unknown + ' unknown' : ''].filter(Boolean).join(', ') || 'all up to date';
 }
 
 // A tap's read: reading every source takes seconds, so a toast says it is running and then how it ended.
@@ -695,6 +722,13 @@ export function wirePackageSync(host) {
     '<button id="packageSyncGo" data-track="package-sync.update" type="button" class="button-surface" disabled>Update</button>' +
     '<button id="packageSyncRefresh" data-track="package-sync.refresh" type="button" class="button-surface git-refresh-btn" ' +
     'title="Check for new versions" aria-label="Refresh: check for new versions">' + icon('refresh-cw') + ' Refresh</button></div>' +
+    '<div class="row-control-group" data-row-surface="settings"><label class="settings-row">' +
+    '<span class="settings-row-label">Go live automatically</span>' +
+    '<button data-track="package-sync.go-live" type="button" id="packageGoLiveToggle" class="toggle" role="switch" ' +
+    'aria-checked="true" aria-label="Go live automatically" aria-describedby="packageGoLiveHelp">' +
+    '<span class="knob"></span><span class="toggle-label">ON</span></button></label></div>' +
+    '<p id="packageGoLiveHelp" class="field-help">A merged runtime bump is pulled, installed and restarted on ' +
+    'this computer, once the checkout is clean and no session in it is mid-turn.</p>' +
     '<div id="packageSyncState" class="empty-state" role="status" aria-live="polite" hidden></div>' +
     '<h3 id="packageSyncSourcesHead" class="overline" hidden>Package sources</h3><div id="packageSyncSources"></div>' +
     '<h3 id="packageSyncInHead" class="overline" hidden></h3>' +
@@ -704,6 +738,7 @@ export function wirePackageSync(host) {
     '<p id="packageSyncFooter" class="group-footer" hidden></p>';
   el('packageSyncGo').addEventListener('click', onTap);
   el('packageSyncRefresh').addEventListener('click', refresh);
+  wireConfigSwitch(el('packageGoLiveToggle'), 'package_go_live', { label: 'Go live automatically' });
   card.addEventListener('toggle', function () { if (card.open) load(false); });
   if (card.open) load(false);
 }

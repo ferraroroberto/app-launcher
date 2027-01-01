@@ -372,6 +372,9 @@ class WebappConfig:
     # run; on by default, written only while a chief is live.
     chief_job_failures: bool = True
     chief_ci_failures: bool = True
+    # A merged runtime package bump goes live on its own: pull, install, the repo's
+    # own restart (src/package_sync/golive.py). The Packages card turns it off.
+    package_go_live: bool = True
     # Two switches fleet-config's chief reads over loopback from
     # GET /api/board/chief/settings; the app starts nothing for either. Off
     # by default: each lets the chief act on its own, so the owner opts in.

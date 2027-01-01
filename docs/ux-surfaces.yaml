@@ -794,6 +794,8 @@ surfaces:
     holds:
       - the heading's count of repos behind, or how far an update run is, in package moves
       - an Update button with the count of package moves it would make, and Refresh (check for new versions)
+      - "a Go live automatically switch: a merged runtime bump is pulled, installed and restarted without a tap"
+      - "on a runtime row whose app is not live, both releases (installed and pinned), the commit the app serves and the last go-live reason; a fact that cannot be read says live unknown"
       - "a Package sources section: one line per known package with its latest release, why it could not be read, or that no project on this computer uses it"
       - "the repo rows split into In this update (the moves planned, running or last made) and Not in this update (up to date, skipped or unknown, each saying why), each heading with its count"
       - 'one row per project and package it pins - the version it is on, one chip (up to date, behind with both versions, local checkout behind origin, version unknown, updated or gate failed), the last run''s reason where it did not update, and the update bot''s PR (open with a link, or unknown with why)'
@@ -802,6 +804,7 @@ surfaces:
     does:
       - reads on open and on Refresh, which checks for new versions; a toast says it is refreshing, then what it found or that it failed
       - Update opens the run sheet for a run that merges every pass whose release has a changelog entry, majors included
+      - the Go live automatically switch saves at once
       - a row's link button opens the bump pull request
       - a row's revert button asks once, then moves that repo back
       - a behind row's update button asks once, then moves only that package in only that repo and opens the run sheet; during a run it says one is already running

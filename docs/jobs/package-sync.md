@@ -1,6 +1,6 @@
 # Package sync
 
-Package sync moves every repo that pins a versioned fleet package to a new release from one place, the **Packages** card on the Code tab. Each repo's own gate decides, and nothing restarts without your tap. The table in `src/package_sync/pins.py` lists the packages:
+Package sync moves every repo that pins a versioned fleet package to a new release from one place, the **Packages** card on the Code tab. Each repo's own gate decides. A run restarts nothing without your tap; a merged runtime bump then goes live on its own (below). The table in `src/package_sync/pins.py` lists the packages:
 
 | Package | Read by | Settings table | Running app |
 |---|---|---|---|
@@ -36,6 +36,7 @@ The release list is the source repo's `<tag prefix><X.Y.Z>` tags, read with `git
 | `requirements` | `requirements.txt` | the file holding the pin line |
 | `source` | the package's own repo | where the release tags are read (a URL or a local folder) |
 | `base` | the repo's default branch | the branch the move starts from and merges into |
+| `restart_confirm` | `false` | `true`: a merged runtime bump is never restarted on its own |
 | `gate` | see below | the gate command; `{python}` is the repo's `.venv` interpreter |
 | `gate_timeout` | `3600` | seconds before the gate is reported unknown |
 
@@ -65,9 +66,25 @@ A result still unknown names its cause (the time limit and the stage it was in, 
 
 When a run skipped anything, the report's button is **Retry skipped (N)**. It runs only those repo and package pairs and keeps the other results in the report. A repo whose session is mid-turn is taken once that turn ends; after 10 minutes with none becoming free, the rest are skipped again. It never moves a repo under a working session. It is passkey-gated.
 
+## Going live
+
+A merge moves the pin on the base and nothing else: the checkout, its `.venv` and the running app keep the old release. For a runtime package the card shows all three (the pin on the base, the release installed in the `.venv`, the commit the running app serves). A row is live only when each is read and agrees, and the app started after the install. Anything unread is **live unknown**, never up to date.
+
+With **Go live automatically** on (the default), the canonical webapp checks every 15 minutes, whoever merged the bump. A repo that is behind goes through the run's preflight (clean checkout on its base, no session mid-turn), a guarded fast-forward, `pip install -r` into its `.venv`, then its own `tray.bat --restart`, which passes only when a new process serves the checkout's commit (`src/restart_check.py`). This app restarts itself the same way, detached, and last.
+
+| Case | What happens |
+|---|---|
+| dirty, off its base, diverged, or a session mid-turn | skipped with the reason, tried again at the next check |
+| `restart_confirm = true` in the repo's `[helpers_update]` table | left to you |
+| app not running | pulled and installed; nothing to restart |
+| a running app with no `tray.bat`, no declared port, or not on Windows | installed; you restart it |
+| install failed, or the restart did not serve the new commit | not tried again for that pin; a restart also sends a Telegram alert naming the bump |
+
+The app's port and version path come from the repo's `.fleet.toml` (`[install.endpoint]`, else `port` and `/api/version`). Every attempt is journalled. A run started while a bump is going live is refused.
+
 ## Restart
 
-A merged move of a runtime package, where a Python process started from the checkout is running, says so on its result and offers **Restart…**:
+With **Go live automatically** off, a merged move of a runtime package, where a Python process started from the checkout is running, says so on its result and offers **Restart…**:
 
 - **This app** opens its own restart sheet: the app (default), the app and the session host, or neither.
 - **Another repo with `tray.bat`** (Windows) asks once, installs its requirements into its `.venv`, then runs `tray.bat --restart`. A failed install refuses the restart. Cancel means not now.

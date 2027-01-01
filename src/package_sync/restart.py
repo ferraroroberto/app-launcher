@@ -24,18 +24,8 @@ class RestartError(RuntimeError):
     """Why the restart was refused or is not confirmed; the message is the one the page shows."""
 
 
-def restart(row: PinnedRepo, target: str, ctx: Context) -> None:
-    """Restart ``row``'s app onto ``target``; :class:`RestartError` when it must not or did not."""
-    base = row.settings.base or git_status(row.path).default_branch or "main"
-    on = checkout_head(row.path)[0]
-    if on != base:
-        raise RestartError(f"not restarted: the checkout is on {on or 'an unreadable branch'}, not {base}")
-    try:
-        pin = pinned(row.package, (row.path / row.settings.requirements).read_text(encoding="utf-8"))
-    except (OSError, UnicodeDecodeError) as exc:
-        raise RestartError(f"not restarted: its requirements could not be read ({exc})") from exc
-    if pin != target:
-        raise RestartError(f"not restarted: it pins {pin or 'no version'}, not {target}")
+def install_requirements(row: PinnedRepo, ctx: Context) -> None:
+    """The repo's requirements into its own ``.venv``; :class:`RestartError` when that fails."""
     python = venv_python(row.path)
     if not python.is_file():
         raise RestartError("not restarted: the repo has no .venv to install into")
@@ -48,6 +38,21 @@ def restart(row: PinnedRepo, target: str, ctx: Context) -> None:
             lines = [line.strip() for line in out.splitlines() if line.strip()]
             said = lines[-1] if lines else ("timed out" if code is None else f"exit {code}")
             raise RestartError(f"not restarted: installing {name} failed: {said}")
+
+
+def restart(row: PinnedRepo, target: str, ctx: Context) -> None:
+    """Restart ``row``'s app onto ``target``; :class:`RestartError` when it must not or did not."""
+    base = row.settings.base or git_status(row.path).default_branch or "main"
+    on = checkout_head(row.path)[0]
+    if on != base:
+        raise RestartError(f"not restarted: the checkout is on {on or 'an unreadable branch'}, not {base}")
+    try:
+        pin = pinned(row.package, (row.path / row.settings.requirements).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError) as exc:
+        raise RestartError(f"not restarted: its requirements could not be read ({exc})") from exc
+    if pin != target:
+        raise RestartError(f"not restarted: it pins {pin or 'no version'}, not {target}")
+    install_requirements(row, ctx)
     try:
         code = restart_tray_bat(row.path / "tray.bat")
     except subprocess.TimeoutExpired as exc:

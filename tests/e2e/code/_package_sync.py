@@ -36,7 +36,10 @@ _ROWS = [
     _behind("epsilon-box", "fleet-ratchets"),
     {"id": "gamma-lab", "name": "gamma-lab", "package": "fleet-ratchets", "pinned": "1.1.0", "latest": "1.1.0",
      "state": "current", "part": "", "settings_error": None, "source_error": None,
-     "revert_to": None, "pr": {"state": "none"}},
+     "revert_to": None, "pr": {"state": "none"},
+     # Pinned on the latest release, its app still on the one before: never "up to date".
+     "live": {"state": "behind", "pin": "1.1.0", "installed": "1.0.0", "served": "abc1234", "running": True,
+              "why": "1.0.0 is installed, 1.1.0 is pinned"}},
 ]
 _ITEMS = [{"id": r["id"], "name": r["name"], "package": r["package"], "from": r["pinned"], "to": None} for r in _ROWS]
 
@@ -112,7 +115,7 @@ def _check_refresh_toast(page: Page, card, answer) -> None:
     for reply, said in (
         (lambda route: route.fulfill(status=500, content_type="application/json", body='{"detail": "no network"}'),
          "Refresh failed: no network"),
-        (answer({"packages": _PACKAGES, "repos": _ROWS, "run": _IDLE}), "Refreshed: 5 behind"),
+        (answer({"packages": _PACKAGES, "repos": _ROWS, "run": _IDLE}), "Refreshed: 1 not confirmed live, 5 behind"),
     ):
         button.click()
         expect(toast).to_have_text("Refreshing state…")
@@ -207,7 +210,11 @@ def check_package_sync(page: Page) -> None:
     card = page.locator("#packageSyncCard")
     card.locator("summary").click()
     expect(card.locator(".action-row-meta").first).to_have_text("1.0.0 · fleet-helpersbehind: 1.0.0 to 1.1.0")
-    expect(card.locator("#packageSyncOut .action-row-meta")).to_have_text("up to date · 1.1.0 · fleet-ratchets")
+    expect(card.locator("#packageSyncOut .action-row-meta")).to_contain_text(
+        "not live: 1.0.0 is installed, 1.1.0 is pinned (pinned 1.1.0, installed 1.0.0, app serves abc1234)")
+    expect(card.locator("#packageSyncOut")).to_contain_text("installed 1.0.0, pinned 1.1.0")
+    expect(card.locator("#packageSyncOut")).not_to_contain_text("up to date")
+    expect(card.get_by_role("switch", name="Go live automatically")).to_have_attribute("aria-checked", "true")
     expect(card.locator("#packageSyncInHead")).to_have_text("In this update · 5 package moves")
     expect(card.locator("#packageSyncGo")).to_have_text("Update 5")
     expect(card.locator(".card-toolbar button")).to_have_count(2)
