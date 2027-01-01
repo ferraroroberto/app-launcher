@@ -30,7 +30,7 @@ The repo declares the argv of a short, disposable start in `smoke`. It runs from
 
 Two kinds of smoke:
 
-- **A server** (`ready_path` set): the smoke is started, `GET http://127.0.0.1:{port}<ready_path>` is polled until it answers 200 within `timeout_s`, the server keeps running `settle_s` more seconds so its start-up writes land, and is stopped. The argv must take `{port}`.
+- **A server** (`ready_path` set): the smoke is started, `GET 127.0.0.1:{port}<ready_path>` is polled over HTTP and then HTTPS until one answers 200 within `timeout_s` (an app may serve TLS with a self-signed certificate, so the certificate of this loopback instance is not verified, and no proxy is used), the server keeps running `settle_s` more seconds so its start-up writes land, and is stopped. The argv must take `{port}`.
 - **A command** (`ready_path` absent): the smoke runs to completion within `timeout_s` and must exit 0, for a repo whose start is a one-shot (a CLI, a pipeline's dry run, a restart script with a `--dry-run`).
 
 Never point `smoke` at the live tray or its restart recipe: the check boots its own copy. The restart path of a tray app is covered by the same boot, since a restart is a stop plus this start.
@@ -92,4 +92,4 @@ Then `scripts/tools/adopt_ratchets.py <target> --ratchets clean_tree` copies the
 
 ## Tests
 
-`tests/ratchets/test_clean_tree_ratchet.py`: the porcelain parser and the before/after comparison; the config; every mode on a throwaway git repo with a one-line smoke script, covering a tracked write, an untracked and an ignored file, work in progress, a re-run of a red check, a server smoke that boots on its own port and data dir; the not-confirmed exits (a smoke that fails, hangs, dies or never answers, git that cannot list); and this repo's own adoption.
+`tests/unit/ratchets/machine/test_clean_tree_ratchet.py`: the porcelain parser and the before/after comparison; the config; every mode on a throwaway git repo with a one-line smoke script, covering a tracked write, an untracked and an ignored file, work in progress, a re-run of a red check, a server smoke that boots on its own port and data dir, over HTTP and over self-signed HTTPS; the not-confirmed exits (a smoke that fails, hangs, dies or never answers, git that cannot list); and this repo's own adoption.

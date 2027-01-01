@@ -12,7 +12,7 @@ The spec also defines a multi-column variant (a grouped sheet such as a keyboard
 
 | File | Role |
 | --- | --- |
-| `row-menu.css` | Visual contract: the raised surface, 44px rows, hover/focus/disabled/danger states. References design tokens only. |
+| `row-menu.css` | Visual contract: the raised surface, 44px rows, hover/focus/disabled/danger states (hover and keyboard focus are the one grey, `--state-hover`). References design tokens only. |
 | `row-menu.js` | ESM `createRowMenu(opts)` → `attach` / `endRender` / `close` / `isOpen`. Builds the menu, places it, owns focus and dismissal. |
 | `row-menu.html` | Markup skeleton of the anchor and the menu the script builds (prefer the script). |
 
@@ -118,7 +118,7 @@ An unknown `side` or `align` throws when the controller is created. Whatever the
 - **Placement — one rule for every app.** The open menu is `position: fixed`, mounted on `<body>` (or on the anchor's open `<dialog>`, whose top layer would hide a body child) and placed from the rect of the element it floats against (the anchor by default): on the placement's side, inside the **band** it may use, which is the viewport 8px in from each edge, ending 8px above the vendored nav's floating pill (`nav.tabs`) while the pill shows. When that doesn't fit the band it is mirrored across the element (below and above swap; for `left`, top-aligned and bottom-aligned swap); only when neither fits is it clamped to the band with its height capped and an internal scroll. The desktop bar and the wide rail aren't bottom pills, and a menu in a `<dialog>` (where the pill is hidden and the menu sits in the top layer) keeps the whole viewport. Horizontally it is clamped 8px inside the viewport. It re-fits on resize, on any scroll (capture) and on the visual viewport, so it follows an anchor inside a sideways-scrolling column, is never clipped by it, and a row scrolled down to the pill flips its open menu. It stacks above the pill (`z-index` 200 over the nav's 120).
 - **Dismissal.** Closes on a press outside, on `Escape` (which does not also close a surrounding dialog), on a second tap of the anchor, on choosing an item, and on `Tab`.
 - **Menu-button pattern.** The anchor carries `aria-haspopup="menu"`, `aria-expanded` and `aria-controls`; the list is `role="menu"` of `role="menuitem"` buttons with a roving `tabindex`. `Enter` / `Space` / a tap open it with the first item focused; `ArrowDown` / `ArrowUp` on the anchor open it on the first / last item; inside, `ArrowDown` / `ArrowUp` move (wrapping), `Home` / `End` jump. `Escape`, choosing an item and `Tab` return focus to the anchor, and a press outside leaves focus where the user put it.
-- **Visible focus.** Both the anchor and each row show a 2px `--accent` ring on `:focus-visible`; the row's ring is inset so the menu's border never clips it.
+- **Visible focus.** The anchor shows a 2px `--accent` ring on `:focus-visible`; a row shows the hover fill and no ring.
 
 ## Required design tokens
 
@@ -130,12 +130,13 @@ An unknown `side` or `align` throws when the controller is created. Whatever the
 | `--ink` | `#1f2328` (dark `#e6edf3`) | row text |
 | `--muted` | `#656d76` (dark `#7d8590`) | disabled row, header line |
 | `--danger-text` | `#a40e26` (dark `#ff7b72`) | destructive row |
-| `--accent` / `--accent-soft` | `#0969da` / 16% mix | open anchor, focus ring, hover fill |
+| `--accent` | `#0969da` | open anchor and its focus ring |
+| `--state-hover` / `--state-focus` | `#eaeef2` (dark `#21262d`) | row hover and keyboard focus |
 | `--radius-md`, `--radius-sm` (fallback 8px) | `12px`, `8px` | menu / row corners |
 | `--row-sm`, `--icon-inline`, `--font-body` | `44px`, `16px`, `1rem` | row height, glyph, text |
 | `--font-body-sm` | `0.875rem` | header line |
 
-The spec's token block is `components.row-menu`. This recipe reads the toast's `--shadow` and the card tokens (`project-scaffolding#317`). `--card-2` is not a spec colour: it is an adopter's elevation-2 surface, made the fleet menu surface by the owner's decision (2026-10-13, #362), with the same values as the spec's control fill (`canvas-subtle` light, `border-muted` dark).
+The spec's token block is `components.row-menu`. This recipe reads the toast's `--shadow` and the card tokens (`project-scaffolding#317`). In dark the menu surface is `--card`, because `--card-2` there is the hover grey. `--card-2` is not a spec colour: it is an adopter's elevation-2 surface, made the fleet menu surface by the owner's decision (2026-10-13, #362), with the same values as the spec's control fill (`canvas-subtle` light, `border-muted` dark).
 
 ## The fleet standard (#362)
 

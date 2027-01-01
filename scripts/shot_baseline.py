@@ -411,6 +411,7 @@ def _snapshot(root: Path, cfg: Config, since: float, into: Path) -> list[str]:
     for png in sorted((root / cfg.shots_dir).glob("*.png")):
         if png.stat().st_mtime >= since:
             # runtime-write-exempt: snapshot directory the caller passes in
+            # security-exempt: the setting names the repo's own folder the shots are read from, never where they go
             shutil.copy2(png, into / png.name)
             names.append(png.name)
     return names

@@ -2,11 +2,18 @@
 
 `scripts/design_lint_ratchet.py` is a baseline-and-ratchet stage of the gate. It runs `fleet-config`'s `design_lint` where the design spec applies and fails the change that adds a finding, so a design drift is blocked where it is made instead of found by the weekly `/design-sync` sweep.
 
+It has two profiles, and a repo may use both:
+
+| Profile | Judges | Switched on by |
+|---|---|---|
+| Web | Component contracts and vendored files, through `design_lint` | the `## UX surface` block (or `publishes`, below) |
+| Streamlit | Colours and fonts an app writes beside its theme | `streamlit = ["app"]` in the ratchet's table |
+
 ## Why
 
 `design_lint` is deterministic: the same tree and spec give the same rows. A check like that belongs in the gate. Run weekly, a non-canonical `data-state` value or an in-app edit of a vendored component lands, ships and is only then filed.
 
-## Where it runs
+## Where the web profile runs
 
 Only where `fleet-config`'s `ux_surface.py applies` says the design spec applies (the `## UX surface` block). Elsewhere it prints "not applicable" and passes. The same answer names the surface: a web app is linted against `design.md` and `design.dark.md`, a static site against `design.web.md`.
 
@@ -16,7 +23,7 @@ It needs a fleet machine. The config repo and `project-scaffolding` are found th
 
 ## The repo that publishes the components
 
-An app's contracts skip its `_vendored/` copies, because an app cannot fix them there. The component's own values are therefore judged where it is authored, in `project-scaffolding`, by the same stage in publisher mode:
+An app that serves the components from the installed `fleet-helpers` package is judged on a throwaway copy of its files with the ones it loads in place, so a contract such as `nav-contract` finds them. An app's contracts skip its `_vendored/` copies, because an app cannot fix them there. The component's own values are therefore judged where it is authored, in `project-scaffolding`, by the same stage in publisher mode:
 
 ```toml
 [design_lint_ratchet]
@@ -36,9 +43,48 @@ Where `fleet-config` is missing, publisher mode is not confirmed like any other 
 |---|---|
 | A clone outside the fleet | Red until its owner sets `enabled = false`; the tests that need the real lint are skipped |
 | A remote gate host | The stage is in the `not_run` list of `[ci.remote_gate]`, so the host names it as not run and the PC runs it after the host's pass |
-| The nightly Mac | Nothing: it runs each adopter's tests, never this gate, and the scaffold is not an adopter |
+| The nightly Mac | Nothing: it runs each adopter's tests, never this gate |
 
-## The rules
+## The Streamlit profile
+
+A Streamlit app takes its colours and fonts from `[theme]` in `.streamlit/config.toml`. The profile finds what an app writes around it. Name the folders or files that hold the app's pages:
+
+```toml
+[design_lint_ratchet]
+enabled   = true
+streamlit = ["app"]
+```
+
+Then run `--init`, or `--update-baseline --allow-additions` where a baseline exists. The baseline takes what is there, and a change that adds a finding fails. A named folder with no `.py`, `.css` or `.html` file fails with `EMPTY_SCAN` (exit 4). `_vendored/`, `node_modules/` and `*.min.css` are left out. The profile reads only the repo, so a repo with no `## UX surface` block needs no fleet machine.
+
+| Rule | What fails |
+|---|---|
+| `streamlit-color` | A hex, `rgb()`, `hsl()`, `oklch()` or named colour in CSS, a `style` attribute or a colour attribute such as `fill` |
+| `streamlit-font` | A font family in `font-family`, `font` or `face`, or a style sheet of a font host |
+| `streamlit-theme` | No `.streamlit/config.toml` in the repo has a `[theme]` value |
+| `streamlit-copy` | A function of a shared Streamlit component defined in another module: `stream_to_streamlit` and `render_log_panel` belong to `log_panel.py` |
+
+```python
+# bad
+st.markdown("<b style='color:#1E88E5'>Late</b>", unsafe_allow_html=True)
+
+# fixed: the theme's own value
+accent = st.get_option("theme.primaryColor")
+st.markdown(f"<b style='color:{accent}'>Late</b>", unsafe_allow_html=True)
+```
+
+A Python string is read by its form, not by the call it ends in, so CSS kept in a constant or returned by a helper counts like CSS written inside `st.markdown` or `st.html`. A name, an attribute of an app module or a dict entry put into the string is followed to its literal. A finding is one per rule and file and holds each value with its count, so one colour swapped for another fails and a moved line does not.
+
+A `<rule>-exempt: <reason>` comment on the line, or alone on the line above, exempts that line, or the whole Python string that starts there.
+
+What the profile does not see:
+
+- A colour passed to a widget or a chart (`st.color_picker`, a plot's `marker_color`): that is data, not CSS.
+- A colour that a function call or a loop variable brings into the string, or one built at run time.
+- A style sheet outside the named folders.
+- A copy of a shared component under another name.
+
+## The rules of the web profile
 
 ### `contract`
 
@@ -76,6 +122,75 @@ Then run `--update-baseline --allow-additions` once: the baseline takes what exi
 | `js-color-literal` | No hex, `rgb()`, `hsl()` or `oklch()` literal in an app-authored script string or an inline `style` attribute; a bare hex counts only where it is used as a colour, so an element id, an issue number and a URL fragment pass. A marker above a declaration covers the whole object. One finding per file, like `palette-role` |
 | `padded-counter` | No CSS `decimal-leading-zero`, and no markup or JavaScript text that is only `01` to `09`; clock and date parts and chart labels are left out. One finding per file, like `palette-role` |
 
+### `row-box`
+
+The ratchet reads this opt-in contract itself (`scripts/ratchets/web/design_lint_rows.py`) and judges it like the lint's own, in a web app and in publisher mode. A field in a row is the borderless [`row-control`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/row-control), so it fails:
+
+| Where | What fails |
+|---|---|
+| HTML, or markup in a JavaScript string | A `<select>` or an `<input>` that holds a value, inside a `settings-row`, `action-row` or modal `row` that is not a `row-control` |
+| The same | One in a `row-control` without a row-control field class, or with `type="number"` |
+| The same | A number row with no pencil on a `data-row-surface="settings"`, or with one on an `edit` surface, and any other surface name |
+| CSS | A border, fill, shadow or outline on `.settings-row-select`, `.settings-row-input` or `.row-control-input`, or an outline on a focused row |
+
+```html
+<!-- bad -->
+<div class="row"><span>Mode</span><select class="select-native">…</select></div>
+
+<!-- fixed -->
+<label class="settings-row row-control"><span class="settings-row-label">Mode</span>
+  <select class="settings-row-select">…</select>…chevron-down…</label>
+```
+
+Search fields, checkboxes, sliders and `<textarea>` are left out. One finding per file names each field. A `row-box-exempt: <reason>` comment covers its line, the line below or, above a selector, the whole CSS rule.
+
+### `button-padding`
+
+The ratchet reads this opt-in contract itself too (`scripts/ratchets/web/design_lint_buttons.py`). The shared [button](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/button) takes its padding and height from the `--button-*` tokens, so in a style sheet it fails:
+
+| Where | What fails |
+|---|---|
+| A `button` element, or a class with `btn` or `button` in its name | A raw px value in `padding` or `min-height`. `0` and a px fallback inside `var()` pass |
+| `.button-primary`, `.button-tint`, `.button-ghost`, `.button-surface`, or a class the markup puts beside one | Any `padding`, a token included: the tier owns it |
+| Any rule | A `--button-h…` or `--button-pad…` token given another value |
+
+```css
+/* bad */
+.check-list .button-ghost { padding: 6px 10px; }
+.send-btn { padding: 0 12px; min-height: 36px; }
+
+/* fixed: the tier keeps its padding, and an app's own button reads the tokens */
+.send-btn { padding: 0 var(--button-pad-inline); min-height: var(--button-h); }
+```
+
+The lint's own `vendored-class-override` lets an app restyle one instance through its own class; this contract takes the padding out of that.
+
+The last two rows are an app's only; the publisher is held to the first. A class that holds buttons (`.button-row`, `.btn-group`) and a pseudo-element are left out. One finding per style sheet names each declaration, and a `button-padding-exempt: <reason>` comment works like the one of `row-box`. Not seen: a `style` attribute, a `<style>` block, `height`, a unit other than px, and a button whose class says neither `btn` nor `button` and stands beside no tier in a class list written out in the markup.
+
+### `hover-state`
+
+The ratchet reads this opt-in contract itself too (`scripts/ratchets/web/design_lint_states.py`). Hover is the grey `--state-hover` fill and an open row is the selected accent tint, from the shared [tokens](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/shell/tokens). In a style sheet it fails:
+
+| Where | What fails |
+|---|---|
+| A rule with `:hover` | It is not inside `@media (hover: hover) and (pointer: fine)`, so a tap leaves it stuck |
+| A `background`, or a custom property that ends in `fill` or `bg`, in a `:hover` rule | Any value but `--state-hover` or no fill. A selected element may take `--state-selected` or `--accent-soft`, a pressed or focused one `--state-pressed` |
+| An element with `is-open`, `is-selected`, `aria-current` or a true `aria-selected`, `aria-pressed` or `aria-checked` | A `--state-hover` fill, unless the rule is about focus or a press |
+
+```css
+/* bad */
+.row:hover { background: var(--accent-soft); }
+.row.is-open { background: var(--state-hover); }
+
+/* fixed */
+@media (hover: hover) and (pointer: fine) {
+  .row:hover { background: var(--state-hover); }
+}
+.row.is-open { background: var(--state-selected); }
+```
+
+A fallback inside `var()` passes, and so does a custom property the same file sets to a state token. One finding per style sheet names each rule, and a `hover-state-exempt: <reason>` comment works like the one of `row-box`. Not seen: a hover that changes only the text, border or shadow colour, a scrollbar's colour, a `<style>` block, a state set by script, and a list with no hover rule at all, which the rendered `/design-review` measures.
+
 ### `vendored`
 
 `design_lint vendored` names every vendored UI file that differs from the scaffold's current copy, and reports each as `behind`, `edited`, `deleted` or `unconfirmed` in its `copy_state` key, read from the scaffold's and the app's git history. The lint is the only place that decides; the stage reads the answer, so `/design-sync` and the gate cannot disagree. A `fleet-config` whose lint has no `copy_state` is not confirmed. Differing is not a hit by itself:
@@ -107,6 +222,7 @@ The contracts that are not opt-in read no line marker.
 
 ## What is not checked
 
+- `row-box` does not see a row built with `createElement`, a field whose class is assembled at run time, or a box drawn by an app class the field also carries.
 - `design_lint` cuts long site lists. In a row held to its words, a new item that sorts after a full list is not seen; fewer than the cap, every item is.
 - A non-canonical `data-state` value is counted once however many elements use it, and only in an app that uses the lifecycle vocabulary at all.
 - The `tokens`, `adoption` and `siblings` lenses, and the rendered leg: `/design-sync` and `/design-review` keep them.
@@ -127,11 +243,11 @@ The lint and the spec are read live from `fleet-config`, not vendored. A changed
 | 0 | Pass, not enabled, or not applicable |
 | 1 | A finding the baseline does not hold, the baseline is missing, or `--update-baseline` was refused |
 | 2 | Bad configuration, baseline or arguments |
-| 3 | **Not confirmed**: `fleet-config`, the scaffold checkout, the lint, the spec or git could not answer, the lint reports no `copy_state` or not a contract `switch_on` names, a vendored file cannot be read, or the scaffold is a shallow clone. A failure, never a pass |
+| 3 | **Not confirmed**: a file of the Streamlit app cannot be read or parsed, or `fleet-config`, the scaffold checkout, the lint, the spec or git could not answer, the lint reports no `copy_state` or not a contract `switch_on` names, a vendored file cannot be read, or the scaffold is a shallow clone. A failure, never a pass |
 
 ## The baseline file
 
-`.ratchets/design-lint.json`: `{"version": 1, "entries": [{"key": "contract: <check>" | "vendored: <component>/<file>", "items": {"<item>": N}}]}`, sorted, one entry per line. It only shrinks on its own.
+`.ratchets/design-lint.json`: `{"version": 1, "entries": [{"key": "contract: <check>" | "vendored: <component>/<file>" | "streamlit-<rule>: <file>", "items": {"<item>": N}}]}`, sorted, one entry per line. It only shrinks on its own.
 
 ## Modes
 
@@ -152,5 +268,11 @@ enabled = true
 Run `python scripts/design_lint_ratchet.py --init`, review the baseline, commit it, and add the stage to the gate after the ux surface ratchet. `scripts/tools/adopt_ratchets.py --ratchets design_lint` does these steps. A CI runner without `fleet-config` cannot run it; the local gate is where it holds.
 
 ## Tests
+
+`tests/unit/ratchets/web/test_design_lint_states.py`: the `hover-state` contract on media queries, fills, selected elements and its marker, and a seeded accent hover failing the stage only where it is switched on, with an older hit in the baseline.
+
+`tests/unit/ratchets/web/test_design_lint_buttons.py`: the `button-padding` contract on selectors, values, markup and its marker, and a seeded raw px and a seeded override each failing the stage only where it is switched on, with an older hit in the baseline.
+
+`tests/unit/ratchets/web/test_design_lint_rows.py`: the `row-box` contract on markup, CSS and its marker, and a seeded boxed select failing the stage only where it is switched on.
 
 `tests/unit/ratchets/web/test_design_lint_ratchet.py`: the comparison of contract rows, the not-confirmed paths, the opt-in contracts, publisher mode (a shadow, a tint and a radius seeded into a component each fail the publisher and not an app's contracts), and, on a machine with the real `design_lint`, every vendored verdict against the lint's own answer and a seeded non-canonical state value and a seeded vendored edit each failing.

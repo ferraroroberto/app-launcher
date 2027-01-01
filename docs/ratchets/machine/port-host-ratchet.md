@@ -98,4 +98,4 @@ Then `scripts/tools/adopt_ratchets.py <target> --ratchets port_host` copies the 
 
 ## Tests
 
-`tests/ratchets/test_port_host_ratchet.py`: each rule on in-memory files, including the launcher defaults a side-by-side machine had to edit by hand (a `.bat` port, a session-host port, a tray reclaim list) and the prose, network and loopback cases that must stay clean; the perimeter; every mode on a throwaway git repo; the not-confirmed exits; and this repo's own adoption.
+`tests/unit/ratchets/machine/test_port_host_ratchet.py`: each rule on in-memory files, including the launcher defaults a side-by-side machine had to edit by hand (a `.bat` port, a session-host port, a tray reclaim list) and the prose, network and loopback cases that must stay clean; the perimeter; every mode on a throwaway git repo; the not-confirmed exits; and this repo's own adoption.

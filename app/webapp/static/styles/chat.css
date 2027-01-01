@@ -75,7 +75,7 @@
   color: var(--muted);
   cursor: pointer;
 }
-.session-mode-btn::before { content: ""; position: absolute; inset: -4px 0; }
+.session-mode-btn::before { content: ""; position: absolute; inset: -5px 0; }
 .session-mode-btn .icon { width: 18px; height: 18px; }
 .session-mode-btn[aria-pressed="true"] {
   background: var(--card);

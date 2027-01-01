@@ -37,9 +37,12 @@ skipped):
   * `overlap`: two interactive elements' boxes intersect by more than 1px.
     Nested controls, and a control under a fixed or sticky layer it scrolls
     beneath (the floating nav pill), are not overlaps.
-  * `offscreen`: an interactive element sits partly outside the viewport
-    horizontally (outside a horizontal scroller), or, in a fixed layer, outside
-    it vertically.
+  * `offscreen`: an interactive element no scroll can bring into view: partly
+    outside the viewport horizontally (outside a horizontal scroller), or, in
+    a fixed or sticky layer, outside it vertically with no vertical scroller
+    between it and the layer (a long Settings dialog scrolls, so its rows
+    below the fold are reachable), or cut off by an ancestor that clips without
+    scrolling (`overflow: hidden | clip`) along its containing-block chain.
   * `tap-target`: on a phone viewport, an interactive element's effective box
     (visual box plus `::before`/`::after` hit-area expansion, the `geometry`
     component's rule) is under 44x44px. Inline links inside running text are
@@ -205,6 +208,42 @@ _LINT_BODY_JS = r"""
     }
     return false;
   };
+  // A fixed or sticky layer does not move with the page, so below its viewport
+  // edge a control is reachable only through a vertical scroller between it and
+  // the layer, the layer itself included.
+  const inScrollerY = (el, layer) => {
+    if (el === layer) return false;
+    for (let node = el.parentElement; node && node !== document.body; node = node.parentElement) {
+      const cs = getComputedStyle(node);
+      if ((cs.overflowY === 'auto' || cs.overflowY === 'scroll') && node.scrollHeight > node.clientHeight + 1) return true;
+      if (node === layer) break;
+    }
+    return false;
+  };
+  const clips = value => value === 'hidden' || value === 'clip';
+  // Only these make an ancestor the containing block of an absolutely positioned descendant.
+  const isContainingBlock = cs => cs.position !== 'static' || cs.transform !== 'none' || cs.filter !== 'none'
+    || cs.perspective !== 'none' || /layout|paint|strict|content/.test(cs.contain);
+  // The ancestor that cuts the control off without letting anyone scroll to it.
+  // A placed descendant is clipped by its containing block and what is above
+  // it, not by the in-flow boxes it escapes; a fixed one escapes them all.
+  const clippedBy = (el, rect) => {
+    let placed = getComputedStyle(el).position;
+    if (placed === 'fixed') return null;
+    placed = placed === 'absolute';
+    for (let node = el.parentElement; node && node !== document.body && node !== document.documentElement; node = node.parentElement) {
+      const cs = getComputedStyle(node);
+      if (placed && !isContainingBlock(cs)) continue;
+      const left = node.getBoundingClientRect().left + node.clientLeft;
+      const top = node.getBoundingClientRect().top + node.clientTop;
+      const cutX = clips(cs.overflowX) && (rect.left < left - 1 || rect.right > left + node.clientWidth + 1);
+      const cutY = clips(cs.overflowY) && (rect.top < top - 1 || rect.bottom > top + node.clientHeight + 1);
+      if (cutX || cutY) return node;
+      if (cs.position === 'fixed') return null;
+      placed = cs.position === 'absolute';
+    }
+    return null;
+  };
   const controls = Array.from(document.body.querySelectorAll(INTERACTIVE)).filter(el => isTarget(el) && isVisible(el))
     .map(el => ({ el, rect: el.getBoundingClientRect(), layer: layerOf(el) }));
   for (let i = 0; i < controls.length; i++) {
@@ -220,11 +259,11 @@ _LINT_BODY_JS = r"""
   for (const { el, rect, layer } of controls) {
     if (rect.width <= 1 && rect.height <= 1) continue;
     const outX = rect.left < -1 || rect.right > vw + 1;
-    const outY = layer && (rect.top < -1 || rect.bottom > vh + 1);
-    if ((outX && !inScrollerX(el)) || outY) {
-      add('offscreen', el, `box ${Math.round(rect.left)},${Math.round(rect.top)} to `
-        + `${Math.round(rect.right)},${Math.round(rect.bottom)} in a ${vw}x${vh}px viewport`);
-    }
+    const outY = layer && (rect.top < -1 || rect.bottom > vh + 1) && !inScrollerY(el, layer);
+    const cutBy = clippedBy(el, rect);
+    const box = `box ${Math.round(rect.left)},${Math.round(rect.top)} to ${Math.round(rect.right)},${Math.round(rect.bottom)}`;
+    if (cutBy) add('offscreen', el, `${box}, cut off by ${describe(cutBy)} (overflow hidden or clip)`);
+    else if ((outX && !inScrollerX(el)) || outY) add('offscreen', el, `${box} in a ${vw}x${vh}px viewport`);
   }
   if (opts.phone) {
     for (const { el } of controls) {

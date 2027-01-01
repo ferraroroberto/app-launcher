@@ -35,6 +35,10 @@
   box-shadow: var(--shadow);
 }
 
+/* In dark --card-2 is the hover grey itself, so the menu takes the card there
+ * and the row under the pointer shows. */
+[data-theme="dark"] .row-menu { background: var(--card); }
+
 /* Menu rows: full width, 44px (the touch-target floor), glyph then label,
  * left-aligned. */
 .row-menu-item {
@@ -98,13 +102,12 @@
 /* Hover only where there is a pointer: on touch a sticky :hover would leave the
  * last-tapped row tinted. */
 @media (hover: hover) and (pointer: fine) {
-  .row-menu-item:hover { background: var(--accent-soft); }
+  .row-menu-item:hover { background: var(--state-hover, var(--neutral-soft)); }
 }
-/* Keyboard focus: the ring sits inside the row, so the menu's padding and
- * rounded border never clip it. */
+/* Keyboard focus is the hover fill, never a ring. */
 .row-menu-item:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: -2px;
+  background: var(--state-focus, var(--neutral-soft));
+  outline: none;
 }
 
 /* One shared disabled recipe (design.md button-disabled): flat muted text,
