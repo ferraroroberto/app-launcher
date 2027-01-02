@@ -105,6 +105,8 @@ def _open_in_terminal(page: Page, base_url: str) -> None:
     open_session_row(page, _row(page, _SID), mode="terminal")
 
 
+# A tablet's width: the phone's menu has no Download snapshot.
+@pytest.mark.browser_context_args(viewport={"width": 820, "height": 1180})
 @pytest.mark.iphone
 def test_the_snapshot_holds_the_whole_conversation_and_runs_nothing(
     authed_page: Page, base_url: str, tmp_path: Path

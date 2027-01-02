@@ -23,7 +23,7 @@ import time
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.fixtures.ui import open_session_row, stub_session_mirror
+from tests.e2e.fixtures.ui import is_phone, open_session_row, stub_session_mirror
 from tests.e2e.fixtures.waits import stable_eval, wait_until
 
 pytestmark = pytest.mark.smoke
@@ -442,17 +442,23 @@ def _check_cpu_figures(authed_page: Page, base_url: str) -> None:
         assert all(mark["gap"] >= 8 and mark["kebab"] >= 0 for mark in marks), (width, marks)
         assert len({mark["share"] for mark in marks if mark["share"]}) == 1, (width, marks)
 
-    # A click on a ring does nothing; the row's menu opens the processes.
+    # A click on a ring does nothing; the row's menu opens the processes, except
+    # on a phone, where the session view's menu does.
     sheet = authed_page.locator("#laneSheet")
     share.click()
     ring("m-ring", "context").click()
     expect(sheet).to_be_hidden()
     expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
     row.locator(".session-kebab").click()
-    authed_page.locator('.session-menu [data-item="session-processes-btn"]').click()
-    expect(sheet.locator("#laneRows li")).to_contain_text("python.exe · pytest")
-    expect(sheet.locator("#laneRows li")).to_contain_text("CPU 22% · 900 MB RAM")
-    authed_page.locator("#laneClose").click()
+    processes = authed_page.locator('.session-menu [data-item="session-processes-btn"]')
+    if is_phone(authed_page):
+        expect(processes).to_have_count(0)
+        authed_page.keyboard.press("Escape")
+    else:
+        processes.click()
+        expect(sheet.locator("#laneRows li")).to_contain_text("python.exe · pytest")
+        expect(sheet.locator("#laneRows li")).to_contain_text("CPU 22% · 900 MB RAM")
+        authed_page.locator("#laneClose").click()
 
     # The header shows the row's pair on a desktop and a phone, in both views.
     context = {"percent": 29, "stale": False, "reason": None, "load": _LOAD}

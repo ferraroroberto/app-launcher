@@ -31,7 +31,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e._surface import surface
-from tests.e2e.fixtures.ui import open_row_menu
+from tests.e2e.fixtures.ui import is_phone, open_row_menu
 from tests.e2e.fixtures.waits import (
     OVERLAY_OPEN_MS,
     flush_requests,
@@ -434,7 +434,7 @@ def _assert_partial_read_loads_older_in_chunks(page: Page, diffs: list) -> None:
     _reread(page)
 
     rows = page.locator("#changesList .chg-file")
-    older = page.locator("#changesList .chg-older")
+    older = page.locator("#changesList .chg-partial .chg-older")
     summary = page.locator("#changesList .chg-summary")
     expect(rows).to_have_count(3)
     expect(page.locator("#changesList .chg-partial")).to_contain_text("only part of it was read")
@@ -481,7 +481,8 @@ def _assert_show_repo_diff_says_it_is_repo_wide(authed_page: Page) -> None:
     )
     menu = _menu(authed_page)
     expect(menu.get_by_role("menuitem", name="Changed files")).to_have_count(1)
-    expect(menu.get_by_role("menuitem", name="Show repo diff")).to_have_count(1)
+    own_item = not is_phone(authed_page)
+    expect(menu.get_by_role("menuitem", name="Show repo diff")).to_have_count(1 if own_item else 0)
     menu.get_by_role("menuitem", name="Changed files").click()
     row = authed_page.locator("#changesList .chg-file")
     expect(row.locator(".chg-dir")).to_contain_text("via rm")
@@ -492,5 +493,11 @@ def _assert_show_repo_diff_says_it_is_repo_wide(authed_page: Page) -> None:
     expect(authed_page.locator("#changesList .chg-note")).to_contain_text("includes work from outside this session")
     expect(authed_page.locator("#changesList .chg-file .chg-base")).to_have_text("other.py")
     authed_page.locator("#changesClose").click()
-    _menu(authed_page).get_by_role("menuitem", name="Show repo diff").click()
+    # The link heads the panel too, where a phone finds it.
+    _menu(authed_page).get_by_role("menuitem", name="Changed files").click()
+    authed_page.locator("#changesList .chg-repo-diff").get_by_role("button", name="Show repo diff").click()
+    if own_item:
+        expect(authed_page.locator("#changesTitle")).to_contain_text("Repo diff · Changes demo")
+        authed_page.locator("#changesClose").click()
+        _menu(authed_page).get_by_role("menuitem", name="Show repo diff").click()
     expect(authed_page.locator("#changesTitle")).to_contain_text("Repo diff · Changes demo")

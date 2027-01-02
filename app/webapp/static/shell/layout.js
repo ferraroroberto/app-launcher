@@ -9,6 +9,17 @@
 
 export const WIDE_LAYOUT_QUERY = '(min-width: 1100px) and (pointer: fine)';
 
+// The phone band: the vendored nav's own rule for its floating pill.
+const PHONE_LAYOUT_QUERY = '(pointer: coarse) and (max-width: 520px)';
+
+export function isPhoneLayout() {
+  try {
+    return window.matchMedia(PHONE_LAYOUT_QUERY).matches;
+  } catch (_) {
+    return false;
+  }
+}
+
 export function isWideLayout() {
   try {
     return window.matchMedia(WIDE_LAYOUT_QUERY).matches;

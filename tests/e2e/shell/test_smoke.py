@@ -16,7 +16,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e._surface import surface
-from tests.e2e.fixtures.ui import open_agent_sheet, open_row_menu
+from tests.e2e.fixtures.ui import is_phone, open_agent_sheet, open_row_menu
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
 
@@ -263,7 +263,9 @@ def test_pty_session_renders_with_both_stop_buttons(
         f'#sessionsList li.session-item[data-session-id="{launched_pty_session}"]'
     )
     launched.locator(".session-kebab").click()
-    expect(open_row_menu(authed_page).locator("[data-item=session-copy-path-btn]")).to_be_visible()
+    menu = open_row_menu(authed_page)
+    expect(menu.locator("[data-item=action-stop-close]")).to_be_visible()
+    expect(menu.locator("[data-item=session-copy-path-btn]")).to_have_count(0 if is_phone(authed_page) else 1)
     authed_page.keyboard.press("Escape")
 
 

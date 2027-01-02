@@ -646,11 +646,12 @@ surfaces:
       - the kebab on a session row
     holds:
       - three blocks with a divider between each
-      - first block, Terminal and Chat, Background tasks and Links, Processes while there is a CPU reading, Open in new window
+      - first block, Terminal and Chat, Issue with the repo and number on a session working on one, Brief on a lane started with one, Background tasks and Links, Processes while there is a CPU reading, Open in new window
       - second block, Rename, Copy path and Copy link, Restart on a Claude session the server says can resume, Hand to chief or Release from chief on a session the chief manages
       - last block, Compact on a Claude session, Compact and quit on a full-control Claude session other than the chief's and a Telegram one, then Quit session in danger colour
     does:
       - Compact and quit sends /compact, marks the row compacting until the compaction is recorded, then quits the session; a compaction that fails or does not finish in ten minutes leaves it running and a toast says why
+      - Issue opens the issue on its repo's own host in a new tab
       - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which, with the reason when an Antigravity session has no link
       - Restart asks first, naming the session, then quits it and resumes the same conversation in a new session in the same folder
       - Hand to chief marks the session as the chief's, with the issue its branch or worktree names, and tells the chief; the row then wears a chief chip
@@ -661,9 +662,13 @@ surfaces:
       - a Telegram session asks to confirm, and while Telegram sessions are hidden it cannot be quit from here
       - the chief, a Telegram session, an agent that reports no turn ends and a lane list that cannot be read show neither chief action
       - a detached session, an agent other than Claude, a channel session and a session whose conversation is not known yet show no Restart
+      - a phone leaves out Background tasks, Links, Processes and Copy path so the menu fits without scrolling, and a touch screen leaves out Copy link, which the row's swipe does
+      - a session with no issue, or whose repo has no web host, shows no Issue; one with no brief on file shows no Brief
     links:
       - to: terminal.overlay
         via: Terminal and Chat
+      - to: chat.html-viewer
+        via: Brief
       - to: terminal.bg-tasks-sheet
         via: Background tasks
       - to: terminal.links-sheet
@@ -934,12 +939,14 @@ surfaces:
       - Project menu › Show diff
       - Session menu › Changed files
       - Session menu › Show repo diff
+      - Changed files › Show repo diff
       - Board › Leftover worktrees › See changes
     holds:
       - a bar with the title, a kebab (Re-read, a type filter, and on a project Discard all) and Close
       - a search field over a long session list
       - the changed and untracked files with A, M, D and R badges and added and removed counts
       - on a session's Changed files, a file a shell command removed or moved (rm, git rm, mv, git mv) with a "via" hint, and a footer linking to Show repo diff when a command could not be read
+      - first in a session's Changed files, a Show repo diff link, which is how a phone reaches it
       - from Show repo diff, a note that the list is the whole checkout, including work from outside the session, and no discard
       - on a project, a kebab at the end of each file row
       - each file opens into its diff, with a switch between the diff and the whole file
@@ -1138,6 +1145,7 @@ surfaces:
       - Restart, on a Claude session the server says can resume, and on the chief's its own
       - Hand to chief, or Release from chief on a session the chief manages
       - Rename, Copy link and Copy path
+      - Issue with the repo and number, on a session working on one, and Brief, on a lane started with one
       - Download snapshot, where the agent has a transcript
       - Changed files, Background tasks and Links where the agent supports them
       - Processes, while there is a CPU reading
@@ -1148,12 +1156,20 @@ surfaces:
     does:
       - Compact sends /compact through the same verified route as Send
       - Interrupt presses the agent's interrupt key (Esc, Ctrl+C for Grok) in its terminal, ending its current action with the session left open, and the toast names the key sent
+      - Issue opens the issue on its repo's own host in a new tab
       - every item's tap is counted in the usage log
       - Restart asks first, then resumes the same conversation in a new session and closes the view
       - Quit session ends the session at once and closes the view, asking the confirm dialog only for the chief and for a Telegram session
+    states:
+      - a phone leaves out Copy path and Download snapshot, reaches Show repo diff through Changed files and Summarize and read through Read aloud, and opens the menu without scrolling
+      - an agent with no Changed files keeps Show repo diff on a phone
     links:
       - to: terminal.rename-dialog
         via: Rename
+      - to: chat.html-viewer
+        via: Brief
+      - to: readback.read-aloud-sheet
+        via: Read aloud, on a phone once the hub answers
       - to: terminal.snapshot-sheet
         via: Download snapshot
       - to: code.changes-overlay
@@ -1245,10 +1261,11 @@ surfaces:
     title: Snapshot sheet
     root: data-surface
     walk:
+      state: wide-window
       from: terminal.session-menu
       trigger: '.row-menu [data-item="overlay-snapshot-btn"]'
     reach:
-      - Download snapshot in the session menu, in both modes
+      - Download snapshot in the session menu, in both modes, on any screen but a phone's
     holds:
       - a line saying what the file holds, then its name, message count and size, and anything that could not be read
       - Save snapshot, off until the file is built
@@ -1484,6 +1501,7 @@ surfaces:
     reach:
       - tap an HTML or Markdown file chip in Chat or a Life document
       - tap a viewable file or image in the folder view
+      - Brief in either session menu
     holds:
       - the file's name and the file rendered without scripts, or an image
       - a Download button
@@ -1494,16 +1512,35 @@ surfaces:
     states:
       - a note says it is shown without scripts
 
+  - id: readback.read-aloud-sheet
+    area: terminal
+    title: Read aloud
+    root: data-surface
+    walk:
+      state: summary-stub
+      from: terminal.session-menu
+      trigger: '.row-menu [data-item="overlay-read-aloud-btn"]'
+    reach:
+      - Read aloud in the session menu on a phone, once the hub answers its health probe
+    holds:
+      - Read the last reply, as it was written
+      - Summarize and read, a short version of it
+    does:
+      - either button closes the sheet and starts reading; the header ✕ or a tap outside closes it
+    links:
+      - to: readback.summary-modal
+        via: Summarize and read
+
   - id: readback.summary-modal
     area: terminal
     title: Reply summary
     root: data-surface
     walk:
       state: summary-stub
-      from: terminal.session-menu
-      trigger: '.row-menu [data-item="overlay-summarize-read-btn"]'
+      from: readback.read-aloud-sheet
+      trigger: "#readAloudSummarize"
     reach:
-      - Summarize and read in the session menu
+      - Summarize and read in the session menu, or in the Read aloud sheet on a phone
     holds:
       - the summary text and a close button
       - a footer saying it is reading aloud

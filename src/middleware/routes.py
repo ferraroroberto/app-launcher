@@ -216,6 +216,11 @@ _TERMINAL_GUARD_RULES: Tuple[_TerminalGuardRule, ...] = (
         "diff, read-only: the repo's own contents, as sensitive as the transcript.",
     ),
     (
+        lambda p: p.startswith("/api/claude-code/sessions/") and p.endswith("/brief"),
+        "passkey",
+        "Session brief: the text a lane was dispatched with, as /api/board/playbooks/ guards it.",
+    ),
+    (
         lambda p: p.startswith("/api/claude-code/changes/") and p.endswith("/discard"),
         "passkey",
         "Show changes' discard: throws away working-tree edits and moves files to the "

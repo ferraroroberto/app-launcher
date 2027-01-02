@@ -689,21 +689,34 @@ function renderTurn() {
   showFocus(files, built.rows);
 }
 
+function repoDiffButton(track) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'chg-older';
+  btn.dataset.track = track;
+  btn.textContent = 'Show repo diff';
+  btn.addEventListener('click', function () {
+    if (view) openRepoDiff({ session_id: view.sid }, view.title);
+  });
+  return btn;
+}
+
+// First in a session's list, whatever the list could read: a phone's session
+// menu has no Show repo diff of its own.
+function repoDiffLine() {
+  const box = document.createElement('div');
+  box.className = 'chg-repo-diff';
+  box.appendChild(repoDiffButton('changes.repo-diff'));
+  return box;
+}
+
 // A shell command the fold could not read (a glob, a variable, xargs) may have
 // removed or moved files the list lacks; the repo diff reads the disk instead.
 function unsureNote() {
   const box = document.createElement('div');
   box.className = 'chg-note muted small chg-unsure';
   box.append('A shell command may have removed or moved files this list can’t name. ');
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'chg-older';
-  btn.dataset.track = 'changes.unsure-repo-diff';
-  btn.textContent = 'Show repo diff';
-  btn.addEventListener('click', function () {
-    if (view) openRepoDiff({ session_id: view.sid }, view.title);
-  });
-  box.appendChild(btn);
+  box.appendChild(repoDiffButton('changes.unsure-repo-diff'));
   return box;
 }
 
@@ -712,6 +725,7 @@ function unsureNote() {
 function renderSession(body, refocus) {
   const list = els.changesList;
   list.innerHTML = '';
+  if (view.project) list.appendChild(repoDiffLine());
   const files = body.files || [];
   if (!files.length) {
     showState(icon('file-diff') + '<div>No files changed in this session</div>');
@@ -799,6 +813,7 @@ async function loadSession(seq) {
   if (!body || !body.available) {
     const why = (body && SESSION_REASON[body.reason]) || 'Couldn’t read the transcript';
     showState(icon('file-diff') + '<div>' + escapeHtml(why) + '</div>');
+    if (view.project) els.changesList.replaceChildren(repoDiffLine());
     return;
   }
   view.session = body;

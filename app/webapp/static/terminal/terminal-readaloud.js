@@ -10,7 +10,8 @@
  * first, for hands-free / driving listening. Read aloud turns into "Stop
  * reading" while speech plays, and the ⋮ button pulses green so the state
  * shows with the menu closed. Summarize is offered only once the hub is
- * reachable.
+ * reachable. On a phone the menu has Read aloud alone, and once the hub is
+ * reachable it asks which of the two in a small sheet.
  *
  * Text provider: Terminal mode reads the live xterm scrollback via
  * terminal-readback.js's extractLastReply() — keyed on Claude Code's own
@@ -23,6 +24,7 @@
 import { els, state } from '../state.js';
 import { apiFailToast, readToken, showLogin, toast } from '../api.js';
 import { readTerminalToken } from '../shell/webauthn.js';
+import { isPhoneLayout } from '../shell/layout.js';
 import { inChatMode } from '../sessions/session-overlay.js';
 import { lastAssistantEntryFullText } from '../chat/chat-outbox.js';
 import {
@@ -205,6 +207,23 @@ async function summarizeAndReadLastReply() {
   await readTextAloud(summary, handle, true);
 }
 
+// Whether Read aloud asks first: on a phone it also stands for Summarize & read.
+function offersChoice() {
+  return isPhoneLayout() && _summarizeAvailable;
+}
+
+// The phone's choice sheet. Each button reads inside its own tap, so iOS still
+// lets the audio sound.
+function wireReadAloudSheet() {
+  const sheet = els.readAloudSheet;
+  if (!sheet) return;
+  const close = function () { sheet.close(); };
+  els.readAloudSheetClose.addEventListener('click', close);
+  sheet.addEventListener('click', function (ev) { if (ev.target === sheet) close(); });
+  els.readAloudVerbatim.addEventListener('click', function () { close(); readLastReplyAloud(); });
+  els.readAloudSummarize.addEventListener('click', function () { close(); summarizeAndReadLastReply(); });
+}
+
 // The ⋮ menu's two read-aloud rows. Row-menu runs onTap synchronously inside
 // the click that chose the item, so the read helpers still arm iOS audio in
 // the user gesture.
@@ -218,6 +237,7 @@ export const READ_ALOUD_ITEM = {
   hidden: function () { return !_readAloudAvailable; },
   onTap: function () {
     if (isSpeaking()) stopReading();
+    else if (offersChoice()) els.readAloudSheet.showModal();
     else readLastReplyAloud();
   },
 };
@@ -226,7 +246,7 @@ export const SUMMARIZE_READ_ITEM = {
   dataset: { item: 'overlay-summarize-read-btn', track: 'session.summarize-read' },
   glyph: 'file-text', label: 'Summarize & read',
   ariaLabel: 'Summarize the last reply and read it aloud',
-  hidden: function () { return !_summarizeAvailable || isSpeaking(); },
+  hidden: function () { return isPhoneLayout() || !_summarizeAvailable || isSpeaking(); },
   onTap: summarizeAndReadLastReply,
 };
 
@@ -255,11 +275,12 @@ export function refreshReadAloudAvailability() {
 }
 
 // Single wiring entrypoint for terminal.js's wireTerminal(): the speaking-state
-// sync and the summary modal.
+// sync, the summary modal and the phone's choice sheet.
 export function wireReadAloud() {
   onSpeakingChange(setSpeakingUI);
   // When the reply finishes reading on its own, reset the ⋮ pulse (done by
   // setSpeakingUI(false) via onSpeakingChange) and confirm with a toast.
   onSpeechEnd(function () { toast('Finished reading.', 'good', { icon: 'volume-2' }); });
   wireSummaryModal();
+  wireReadAloudSheet();
 }

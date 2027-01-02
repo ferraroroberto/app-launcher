@@ -133,6 +133,23 @@
     </div>
   </div>
 
+  <!-- Read aloud's choice on a phone, where the session menu has one read-aloud
+       item: the reply as written, or a short summary of it. -->
+  <dialog id="readAloudSheet" class="detail-dialog" data-surface="readback.read-aloud-sheet" data-track-view="sheet.read-aloud" aria-labelledby="readAloudSheetTitle">
+    <div class="detail-card">
+      <div class="detail-header">
+        <h2 id="readAloudSheetTitle" tabindex="-1" autofocus><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-volume-2"></use></svg> Read aloud</h2>
+        <button data-track="read-aloud.close" type="button" id="readAloudSheetClose" class="icon-button detail-close" aria-label="Close">
+          <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+        </button>
+      </div>
+      <div class="detail-actions">
+        <button data-track="read-aloud.verbatim" type="button" id="readAloudVerbatim" class="button-primary detail-save-btn">Read the last reply</button>
+        <button data-track="session.summarize-read" type="button" id="readAloudSummarize" class="button-tint detail-save-btn">Summarize &amp; read</button>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Image lightbox (#173, reused for #1265): a transcript thumbnail
        opens full-screen for pan/zoom; tap anywhere (or ✕) to dismiss. -->
   <div id="imageLightbox" class="image-lightbox" data-surface="chat.lightbox" hidden>

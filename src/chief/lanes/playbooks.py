@@ -9,7 +9,7 @@ touches a ``.json`` file):
 - ``lane-briefs.json``: the brief each issue's lane was last started with, keyed
   ``<repo>#<number>``, bounded to the newest :data:`MAX_LANE_BRIEFS`. It is what
   a Done row's "Save as playbook" copies from, because the lane's own brief file
-  is long gone by then.
+  is long gone by then, and what a session menu's Brief item shows.
 - ``playbooks.json``: the named playbooks. A playbook is plain text, the brief
   as it was saved (editable afterwards), the issue it came from and when it was
   last used to pre-fill a dispatch.
@@ -26,7 +26,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from src import runtime_files
 from src._json_io import atomic_write_json, read_json_or
@@ -40,6 +40,10 @@ MAX_NAME_CHARS = 60
 
 # Two devices saving at once must union, not overwrite each other.
 _lock = threading.Lock()
+
+# The ledger's keys and the file state they were read at: the sessions poll asks
+# for them every few seconds, and the texts behind them run to megabytes.
+_keys_read: Optional[Tuple[Tuple[str, int, int], List[str]]] = None
 
 
 class PlaybookError(ValueError):
@@ -99,8 +103,30 @@ def record_lane_brief(
 
 
 def lane_brief_keys() -> List[str]:
-    """The ``<repo>#<number>`` of every lane whose brief is on file."""
-    return sorted(_read_dict(_lane_file(), "lane briefs"))
+    """The ``<repo>#<number>`` of every lane whose brief is on file.
+
+    The file is read again only once it has changed.
+    """
+    global _keys_read
+    path = _lane_file()
+    try:
+        stat = path.stat()
+    except OSError:
+        return []
+    stamp = (str(path), stat.st_mtime_ns, stat.st_size)
+    known = _keys_read
+    if known is not None and known[0] == stamp:
+        return list(known[1])
+    keys = sorted(_read_dict(path, "lane briefs"))
+    # No keys may be a failed read, which the next call must try again.
+    _keys_read = (stamp, keys) if keys else None
+    return list(keys)
+
+
+def lane_brief(repo: str, number: int) -> Optional[str]:
+    """The brief an issue's lane was last started with, ``None`` when none is on file."""
+    row = _read_dict(_lane_file(), "lane briefs").get(lane_key(repo, number))
+    return row["text"] if row else None
 
 
 # -------------------------------------------------------------- playbooks
