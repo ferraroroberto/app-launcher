@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from datetime import datetime, timezone
 
 from src.usage import antigravity_quota as agy
 
@@ -118,3 +119,29 @@ def test_a_landed_sweep_is_served_until_the_ttl(monkeypatch):
     started = []
     antigravity_quota_line(now=agy._cache["at"] + agy.AGY_USAGE_TTL_SECONDS + 1, start=started.append)
     assert len(started) == 1
+
+
+_NOW = datetime(2030, 1, 5, 12, 0, tzinfo=timezone.utc)
+# A window nobody has used resets a full window from now.
+_UNUSED_WEEKLY = "2030-01-12T12:00:00Z"
+_RUNNING_WEEKLY = "2030-01-08T00:00:00Z"
+
+
+def _weekly(remaining, reset: str) -> dict:
+    parsed = agy.parse_agy_usage(
+        _output(gemini=[_bucket("weekly", remaining, reset)]), now=_NOW)
+    return parsed["gemini"]["weekly"]
+
+
+def test_small_real_use_never_rounds_down_to_zero():
+    assert _weekly(0.9996995, _RUNNING_WEEKLY)["used_percentage"] == 0.1
+
+
+def test_a_running_window_that_reports_no_use_is_unknown_with_a_reason():
+    window = _weekly(1, _RUNNING_WEEKLY)
+    assert window["used_percentage"] is None
+    assert window["reason"] == "running_window_reports_no_use"
+    # An unused window is a true 0%, not an unknown.
+    unused = _weekly(1, _UNUSED_WEEKLY)
+    assert unused["used_percentage"] == 0.0
+    assert "reason" not in unused
