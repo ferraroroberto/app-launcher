@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import './_browser_stubs.mjs';
 
-const { sessionStatusBits, sessionStatusMeta } = await import('../../app/webapp/static/widgets/glance.js');
+const { sessionMarkState, sessionStatusBits, sessionStatusMeta } = await import('../../app/webapp/static/widgets/glance.js');
 
 const MIN = 60;
 const H = 3600;
@@ -41,5 +41,14 @@ assert.deepEqual(sessionStatusBits(undefined, 5 * MIN), []);
 // The row-state hook the Board paints is unchanged.
 assert.equal(sessionStatusMeta('working', false).cls, 'is-working');
 assert.equal(sessionStatusMeta('no-such-status', false).cls, 'is-unknown');
+
+// What the rings draw: finished and idle are their own states, and a status
+// nobody could read is never one of them.
+['working', 'tool-pending', 'waiting-on-task'].forEach((s) => assert.equal(sessionMarkState(s), 'working'));
+['awaiting-input', 'awaiting-decision', 'stalled'].forEach((s) => assert.equal(sessionMarkState(s), 'waiting'));
+assert.equal(sessionMarkState('idle-finished'), 'finished');
+assert.equal(sessionMarkState('idle'), 'idle');
+assert.equal(sessionMarkState('idle-finished', true), 'idle');
+[null, undefined, 'unknown', 'no-such-status'].forEach((s) => assert.equal(sessionMarkState(s), 'unknown'));
 
 console.log('OK');

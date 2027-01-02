@@ -1,13 +1,13 @@
 /* Terminal bar ⋮ session menu + the floating "Latest" pill.
  *
- * The bar carries only ‹ Back · title · context ring (context-ring.js) ·
+ * The bar carries only ‹ Back · title · CPU and context rings (context-ring.js) ·
  * Terminal⇄Chat toggle (* session-overlay.js) · ⋮ — no permanent
  * ✕ Kill or ↓ Jump control, so the bar fits a 390px phone without
  * scrolling.
  *
  *   ⋮ menu — [Interrupt] · [Compact · Compact and quit, Claude sessions only] · [Restart] · [Hand to chief or
  *   Release from chief] · Rename · Copy link · Copy path · Download snapshot · Changed files · Show repo diff · [Background tasks, Claude
- *   sessions only] · Read aloud · [Summarize & read, hub up] · [Hide/Show steps · Hide/Show automatic,
+ *   sessions only] · [Processes, with a CPU reading] · Read aloud · [Summarize & read, hub up] · [Hide/Show steps · Hide/Show automatic,
  *   Chat mode only] · Quit session. Session commands first (mildest to most destructive), view and info next, Quit
  *   session last; their names come from SESSION_COMMANDS (shared/session-kinds.js). Every
  *   item carries a constant data-track id, so each tap lands in the usage log. Copy link is the
@@ -35,6 +35,7 @@ import { canCompactQuit, compactAndQuit, isCompactQuitting } from '../sessions/c
 import { SESSION_COMMANDS, isChiefSession } from '../shared/session-kinds.js';
 import { openRepoDiff, openSessionChanges } from '../changes/changes-overlay.js';
 import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
+import { openLaneProcesses } from '../sessions/lane-load.js';
 import { hasLinks, openLinks } from '../links/links-sheet.js';
 import { canHandToChief, canReleaseFromChief, handToChief, releaseFromChief } from '../chief-lane/chief-lane.js';
 import { openSnapshot } from '../snapshot/snapshot-sheet.js';
@@ -163,6 +164,13 @@ const LINKS_ITEM = {
   },
 };
 
+// Processes: what runs behind the CPU ring, where there is a reading.
+const PROCESSES_ITEM = command('processes', {
+  dataset: { item: 'overlay-processes-btn', track: 'terminal.session-menu.processes' },
+  hidden: function () { const s = currentSession(); return !s || !s.load; },
+  onTap: function () { openLaneProcesses(currentSession()); },
+});
+
 // Chat-only: fold the turns nobody typed (the chief's doorbell, a Stop hook's
 // hold, a compact summary) behind a divider. Sits beside Hide steps, which it
 // works like.
@@ -288,6 +296,7 @@ export function wireTerminalMenu() {
     REPO_DIFF_ITEM,
     BACKGROUND_TASKS_ITEM,
     LINKS_ITEM,
+    PROCESSES_ITEM,
     // Read aloud / Summarize & read (terminal-readaloud.js), in both modes.
     READ_ALOUD_ITEM,
     SUMMARIZE_READ_ITEM,

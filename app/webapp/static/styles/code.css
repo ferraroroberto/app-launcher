@@ -187,30 +187,50 @@ html[data-usage-shows=""] .usage-card { display: none; }
 .next-start-empty[hidden] { display: none; }
 
 
-/* A Sessions row's trailing pair: the plain CPU figure, then the status mark in
-   a 28px slot, so figures and marks each share one centre line. */
-.session-trail { display: flex; flex: none; align-items: center; gap: 4px; }
-.session-mark-slot { display: flex; flex: none; justify-content: center; width: 28px; }
-#sessionsList .action-row-status { width: 28px; margin: 0; }
-/* The stopped chief's Start stands on the mark's line: its 44px target reaches
-   back over the row, never over the kebab. */
-#sessionsList .chief-verb { width: 28px; }
-#sessionsList .chief-verb::before { inset: 0 0 0 -16px; }
-.lane-share {
+/* A session's two rings (session-rings.js), in a Sessions row and in the session
+   view's header: CPU or state, then context. They take no click. */
+.session-rings { display: flex; flex: none; align-items: center; gap: 4px; }
+.session-rings-slot { display: flex; flex: none; align-self: center; }
+.session-rings-slot[hidden] { display: none; }
+.session-ring {
   position: relative;
+  display: grid;
+  place-items: center;
   flex: none;
-  min-width: 4ch;
-  padding: 0;
-  border: 0;
-  background: transparent;
+  width: 26px;
+  height: 26px;
   color: var(--muted);
-  font: inherit;
-  font-size: var(--font-body-sm);
-  font-variant-numeric: tabular-nums;
-  text-align: right;
 }
-button.lane-share { min-height: 44px; cursor: pointer; }
-button.lane-share::before { content: ""; position: absolute; inset: 0 0 0 -10px; }
+.session-ring > * { grid-area: 1 / 1; }
+.session-ring > svg { display: block; width: 100%; height: 100%; fill: none; }
+.session-ring-track { stroke: var(--line); }
+.session-ring-fill { stroke: currentColor; stroke-linecap: butt; }
+.session-ring-label {
+  color: var(--fg);
+  font-size: var(--font-caption);
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.session-ring > .session-ring-icon {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.session-ring[data-ring="context"] { color: var(--fg); }
+.session-ring[data-hot="true"],
+.session-ring[data-tier="warn"] { color: var(--attention); }
+.session-ring[data-tier="danger"],
+.session-ring[data-mark="stopping"] { color: var(--danger); }
+.session-ring[data-stale="true"] .session-ring-fill { opacity: 0.5; }
+/* The stopped chief's Start stands on the context ring's line: its 44px target
+   reaches back over the row, never over the kebab. */
+#sessionsList .chief-verb { width: 26px; }
+#sessionsList .chief-verb::before { inset: 0 0 0 -18px; }
 
 /* The folded CPU section: one bar of the whole machine by owner, then the same
    figures as rows. Idle is the bare track. */
@@ -229,12 +249,6 @@ button.lane-share::before { content: ""; position: absolute; inset: 0 0 0 -10px;
 :is(.cpu-bar, .cpu-owners) [data-owner="other"] { background: var(--muted); }
 :is(.cpu-bar, .cpu-owners) [data-owner="idle"] { background: var(--line); }
 
-/* The session view header's CPU figure. Its tap area stays inside its own box,
-   so it never takes a tap from the context ring beside it. */
-.lane-share-slot { display: flex; flex: none; align-self: center; }
-.lane-share-slot[hidden] { display: none; }
-.lane-share-slot > .lane-share { min-width: 44px; min-height: 44px; text-align: center; }
-.lane-share-slot > button.lane-share::before { inset: 0; }
 .lane-sheet-head { display: flex; flex-direction: column; gap: 2px; margin: 0; }
 .lane-sheet-name { font-weight: 600; overflow-wrap: anywhere; }
 

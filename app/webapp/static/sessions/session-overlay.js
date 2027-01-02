@@ -46,7 +46,7 @@ import {
 import { pinChatToKeyboard } from '../chat/chat-send.js';
 import { applyTermTheme } from '../terminal/terminal-theme.js';
 import { closeTerminalMenu, updateLatestPill } from '../terminal/terminal-bar.js';
-import { syncContextRing, wireContextRing } from './context-ring.js';
+import { renderHeaderRings, syncContextRing } from './context-ring.js';
 import { wireModelChip } from '../terminal/model-chip.js';
 import { refreshTerminalTitle, setTerminalTitleText } from '../terminal/terminal-mirror.js';
 import { setModelSwitchRefresh } from '../terminal/model-chip.js';
@@ -249,6 +249,7 @@ function readViewRow() {
     // The model picker and a pane switch repaint from the view's own session,
     // so it has to carry the new values too.
     Object.assign(view.session, row);
+    renderHeaderRings();
     const t = state.terminal;
     if (!t || t.sid !== row.session_id) {
       setTerminalTitleText(view.session);
@@ -377,7 +378,6 @@ export function wireSessionModeToggle() {
     const tab = ev.detail && ev.detail.tab;
     if (tab !== 'claude' && state.sessionView && isWideLayout()) closeSessionOverlay();
   });
-  wireContextRing();
   wireModelChip();
   if (!els.sessionMode) return;
   bindLongPressHint(els.sessionModeTerminal);

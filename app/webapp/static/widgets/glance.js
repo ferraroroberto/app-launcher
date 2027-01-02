@@ -109,20 +109,21 @@ const CHIEF_STANDING_BY_META = { text: 'standing by', cls: 'is-idle' };
 // The statuses that mean the agent still holds the turn
 // (src/life_os/live_state.py's set, so Code and Life never disagree).
 const IN_TURN_STATUSES = new Set(['working', 'tool-pending', 'waiting-on-task']);
-// At the prompt with nothing pending: no mark.
-const UNMARKED_STATUSES = new Set(['idle']);
+// At the prompt with nothing pending.
+const IDLE_STATUSES = new Set(['idle']);
 
 // The app's own words for a state of the vendored status mark; the others keep
 // the component's.
 export const MARK_WORDS = { unknown: 'Couldn’t check for a running session', stopping: 'Quitting' };
 
-// The status mark (the vendored status-mark.js) a session's Board status asks for:
-// 'running', 'waiting' (the turn ended and it waits for the owner), '' when
-// idle, or 'unknown' when the status could not be established, which is never
-// drawn as idle. The chief's "standing by" is idle.
+// What a session's rings say it is doing (session-rings.js), from its Board
+// status: 'working', 'waiting' (the turn ended and it waits for the owner),
+// 'finished', 'idle', or 'unknown' when the status could not be established,
+// which is never drawn as idle. The chief's "standing by" is idle.
 export function sessionMarkState(status, chief) {
-  if (IN_TURN_STATUSES.has(status)) return 'running';
-  if (UNMARKED_STATUSES.has(status) || (chief && CHIEF_STANDING_BY_STATUSES.has(status))) return '';
+  if (IN_TURN_STATUSES.has(status)) return 'working';
+  if (IDLE_STATUSES.has(status) || (chief && CHIEF_STANDING_BY_STATUSES.has(status))) return 'idle';
+  if (status === 'idle-finished') return 'finished';
   return status !== 'unknown' && Object.prototype.hasOwnProperty.call(STATUS_META, status)
     ? 'waiting' : 'unknown';
 }

@@ -186,6 +186,20 @@ class TestBoardPlacement:
         assert by_id["b"]["board_status"] is None
         assert by_id["b"]["board_age_seconds"] is None
 
+    def test_context_percent_is_the_statuslines_file(self, webapp_client, monkeypatch, tmp_path):
+        from src import board
+        client, cfg, overrides = webapp_client
+        overrides["session"].list_sessions.return_value = list(self._LIVE)
+        monkeypatch.setattr(client.app.state.webapp_config, "sessions_state_file",
+                            str(tmp_path / "sessions-state.json"))
+        monkeypatch.setattr(board, "state_sid_for_session", lambda live, rows, sid: f"conv-{sid}")
+        folder = tmp_path / "session-context"
+        folder.mkdir()
+        (folder / "conv-a.json").write_text('{"used_percentage": 41.6}', encoding="utf-8")
+        sessions = client.get("/api/claude-code/sessions").json()["sessions"]
+        # No file is unknown, never zero.
+        assert {s["session_id"]: s["context_percent"] for s in sessions} == {"a": 42, "b": None}
+
     def test_failed_placement_is_unknown_not_a_500(self, webapp_client, monkeypatch):
         from src import board
 

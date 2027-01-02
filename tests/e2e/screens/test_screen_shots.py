@@ -62,10 +62,10 @@ _SESSIONS = [
     {"session_id": f"s-{name}", "kind": "pty", "agent": "claude", "label": "", "project_dir": f"C:/stub/{name}",
      "name": name, "flags": "", "started_at": NOW - started, "alive": True, "rows": 40, "cols": 120,
      "live_title": "", "prompt_title": f"{name} title", "manual_title": "", "output_chars": 10,
-     "board_column": column, "board_status": status, "load": _LOAD if status == "working" else None}
-    for name, started, column, status in (
-        ("alpha", 600, "claude_turn", "working"), ("beta", 3600, "your_turn", "awaiting-input"),
-        ("gamma-with-a-title-long-enough-to-be-cut-on-a-phone", 7200, "claude_turn", "idle"))
+     "board_column": column, "board_status": status, "load": _LOAD if status == "working" else None, "context_percent": context}
+    for name, started, column, status, context in (
+        ("alpha", 600, "claude_turn", "working", 22), ("beta", 3600, "your_turn", "awaiting-input", 41),
+        ("gamma-with-a-title-long-enough-to-be-cut-on-a-phone", 7200, "claude_turn", "idle", 56))
 ]
 
 _BOARD = {

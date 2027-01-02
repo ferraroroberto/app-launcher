@@ -1,11 +1,10 @@
-/* A session's share of the machine: its CPU figure and the processes behind it.
+/* A session's share of the machine: its CPU figure in words, and the processes
+ * behind it.
  *
  * The reading (`load` on a sessions row and on GET .../context) is the server's:
  * the hub's lane figures, smoothed, with `hot` already decided. A session with
- * no `load` is unknown, never 0%.
- *
- * A Sessions row and the session view's header show the share as the same plain
- * percentage; a tap on it opens the lane's processes (GET .../load), read while
+ * no `load` is unknown, never 0%. session-rings.js draws it; the Processes item
+ * of a session's menus opens the lane's processes (GET .../load), read while
  * the sheet is open.
  */
 
@@ -28,51 +27,6 @@ export function loadText(load) {
   if (!load) return 'CPU and memory unknown';
   return load.percent + '% of machine · ' + load.cores_used + ' of ' + load.cores +
     ' cores · ' + memoryText(load.memory_mb);
-}
-
-// The same words for a toast: a line may break between figures, never inside one.
-export function loadToastText(load) {
-  const text = load ? 'CPU ' + loadText(load) : loadText(null);
-  return text.split(' · ').map(function (part) { return part.replace(/ /g, '\u00a0'); }).join(', ');
-}
-
-// A lane's plain figure. A known one is a button that opens the lane's
-// processes; an unknown one is a dash, never a 0%, and on a row a tap on it is
-// a tap on the row.
-export function laneShare(s, openSession) {
-  const el = document.createElement(s.load ? 'button' : 'span');
-  el.className = 'lane-share';
-  if (!s.load) {
-    el.textContent = '\u2013';
-    el.title = loadText(null);
-    el.setAttribute('role', 'img');
-    el.setAttribute('aria-label', 'CPU unknown');
-    el.addEventListener('click', function () { openSession(s); });
-    return el;
-  }
-  el.type = 'button';
-  el.dataset.track = 'sessions.lane-ring';
-  el.textContent = s.load.percent + '%';
-  el.title = loadText(s.load);
-  el.setAttribute('aria-label', 'CPU ' + loadText(s.load) + '. Show processes');
-  el.addEventListener('click', function () { openLaneProcesses(s); });
-  return el;
-}
-
-// The session view header's figure: the row's own element, rebuilt only when
-// the reading changes so a poll never takes focus off it. A dash has nothing to
-// open there, since the session is already on screen.
-export function renderHeaderShare(el, session, load) {
-  if (!el) return;
-  el.hidden = !session;
-  const key = session ? session.session_id + ' ' + loadText(load) : '';
-  if (el.dataset.reading === key) return;
-  el.dataset.reading = key;
-  if (!session) {
-    el.replaceChildren();
-    return;
-  }
-  el.replaceChildren(laneShare(Object.assign({}, session, { load: load }), function () {}));
 }
 
 // ------------------------------------------------------- the processes sheet

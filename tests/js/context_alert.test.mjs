@@ -21,13 +21,13 @@ assert.equal(contextAlert(undefined), false);
 assert.equal(contextAlert(NaN), false);
 assert.equal(contextAlert('80'), false);
 
-// Colour tiers: orange above 30, red above 50; both edges are exclusive.
+// Colour tiers: orange from 30, red from 50; both edges count.
 assert.equal(contextTier(29), 'good');
-assert.equal(contextTier(30), 'good');
-assert.equal(contextTier(31), 'warn');
+assert.equal(contextTier(29.9), 'good');
+assert.equal(contextTier(30), 'warn');
 assert.equal(contextTier(49), 'warn');
-assert.equal(contextTier(50), 'warn');
-assert.equal(contextTier(51), 'danger');
+assert.equal(contextTier(49.9), 'warn');
+assert.equal(contextTier(50), 'danger');
 assert.equal(contextTier(null), 'muted');
 assert.equal(contextTier(NaN), 'muted');
 

@@ -522,9 +522,9 @@ surfaces:
     reach:
       - the second card of the Code tab
     holds:
-      - one row per running session with the title, a line of folder, model, status, age and uptime, a plain CPU percentage, a status mark (none while idle or detached) and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
-      - the mark is a spinner while the agent works, a blue dot while it waits for you, a pause symbol while it is idle, a red dot after a quit until the row leaves, a question mark when the status cannot be read, and nothing when detached
-      - the CPU percentage is the session's share of all the machine's cores, in tabular figures, and a dash when it is unknown
+      - one row per running session with the title, a line of folder, model, status, age and uptime, two rings (CPU, then context) and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
+      - the first ring is the session's share of all the machine's cores while the agent works, orange when it runs hot and a dash when unknown; otherwise the same track holds a moon while it is idle, a pause sign while it waits for you, a check when it finished, a red cross after a quit until the row leaves, or a question mark when the status cannot be read
+      - the context ring is always shown with its figure inside, neutral under 30, orange from 30 and red from 50, and a dash when it is unknown
       - the chief's row first, with Start while it is stopped
       - a Telegram summary row that counts the hidden channel sessions
       - the CPU fold after the rows
@@ -532,7 +532,7 @@ surfaces:
     does:
       - tap a row opens that session's view
       - each row's kebab opens its menu
-      - tap or click a row's CPU percentage opens its processes; hovering it says the share, the cores and the memory
+      - hovering a ring, or holding a finger on it, says its details (the share, the cores and the memory; the context use); a click on it does nothing
       - on a touch screen a row swipes right to Quit and left to Copy link
       - with a mouse, hovering highlights the whole row
     states:
@@ -646,7 +646,7 @@ surfaces:
       - the kebab on a session row
     holds:
       - three blocks with a divider between each
-      - first block, Terminal and Chat, Background tasks and Links, Open in new window
+      - first block, Terminal and Chat, Background tasks and Links, Processes while there is a CPU reading, Open in new window
       - second block, Rename, Copy path and Copy link, Restart on a Claude session the server says can resume, Hand to chief or Release from chief on a session the chief manages
       - last block, Compact on a Claude session, Compact and quit on a full-control Claude session other than the chief's and a Telegram one, then Quit session in danger colour
     does:
@@ -668,6 +668,8 @@ surfaces:
         via: Background tasks
       - to: terminal.links-sheet
         via: Links
+      - to: code.lane-processes
+        via: Processes
       - to: terminal.rename-dialog
         via: Rename
       - to: chrome.confirm
@@ -719,10 +721,10 @@ surfaces:
     title: Processes of a session
     root: data-surface
     walk:
-      none: "the figure needs a CPU reading from the hub, which a synthetic instance has none of"
+      none: "the menu item needs a CPU reading from the hub, which a synthetic instance has none of"
     reach:
-      - the CPU percentage on a session's row in Code › Sessions
-      - the CPU percentage in an open session's header
+      - Processes in a session row's menu in Code › Sessions
+      - Processes in an open session's actions menu
     holds:
       - the session's title and its share of the machine, cores used and memory
       - its processes, busiest first, each with its CPU share, memory and process id
@@ -1045,7 +1047,7 @@ surfaces:
       - a session drawer's Open on the Board
       - a link that carries a session id
     holds:
-      - a bar with Back, the title, the model chip, the context ring, the session's CPU as a plain percentage beside it (a dash when unknown; a known one opens its processes), a Terminal and Chat switch and the actions menu; the title is an icon (the Code glyph, or the crown for the chief) and the name, in the Code tab header's own type; on a phone the title has its own row above the rest, one line, ellipsized when long, and its icon and name sit exactly where the Code tab's header icon and title sit
+      - a bar with Back, the title, the model chip, the session row's own two rings (CPU or state, then context), a Terminal and Chat switch and the actions menu; the title is an icon (the Code glyph, or the crown for the chief) and the name, in the Code tab header's own type; on a phone the title has its own row above the rest, one line, ellipsized when long, and its icon and name sit exactly where the Code tab's header icon and title sit
       - the Chat pane or the terminal, one at a time
       - the composer under either
       - a status strip with the terminal's state and activity
@@ -1053,7 +1055,7 @@ surfaces:
       - Back closes the view and returns to the tab it was opened from, which its label names (Back to Life), with that tab scrolled where it was; after a link straight to a session it goes to Code
       - the switch changes mode and remembers it per session
       - the title and the model chip follow the session while the view is open, in either mode
-      - a tap on the context ring toasts how full the window is; a Claude or Antigravity session always shows the ring with its percentage beside it, or a dash and the reason while the number is unknown; the ring turns orange above 30% and red above 50%
+      - hovering a ring, or holding a finger on it, says its details, with the reason while the context use is unknown; a click on it does nothing
       - the terminal takes more rows when its box grows; a full-screen agent pans up when it shrinks, as does the PC mirror window
       - opening or returning to the terminal re-fits it to this screen when another device on the same session had resized it
       - a phone takes the terminal's size back when a desktop browser on the same session changed it, so its screen never stays garbled
@@ -1137,6 +1139,7 @@ surfaces:
       - Rename, Copy link and Copy path
       - Download snapshot, where the agent has a transcript
       - Changed files, Background tasks and Links where the agent supports them
+      - Processes, while there is a CPU reading
       - Show repo diff, the session's whole checkout as git sees it
       - Read aloud and Summarize and read
       - in Chat mode, Hide or Show steps and Hide or Show automatic
@@ -1160,6 +1163,8 @@ surfaces:
         via: Background tasks
       - to: terminal.links-sheet
         via: Links
+      - to: code.lane-processes
+        via: Processes
       - to: readback.summary-modal
         via: Summarize and read
       - to: code.hand-to-chief-dialog

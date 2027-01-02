@@ -72,6 +72,7 @@ pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
 # Phone portraits: iPhone 15 Pro Max (the WebKit projection's own), a
 # 6.1" iPhone, and the SE — the narrowest composer the fleet still targets.
 _GEOMETRIES = [(430, 932), (390, 844), (375, 667)]
+_CONTEXT_RING = "#sessionRings [data-ring='context']"
 _BUTTONS = ("composer-mic", "composer-keys", "composer-image", "composer-send")
 
 # Longer than any one-line title on a phone, within the 60 a rename allows.
@@ -251,7 +252,7 @@ def _leg_model_pill_sits_left_of_the_ring_and_the_header_still_fits(
     _open_by_row(page, base_url, sid)
 
     pill = page.locator("#terminalModel")
-    ring = page.locator("#contextRing")
+    ring = page.locator(_CONTEXT_RING)
     expect(pill).to_be_visible()
     expect(pill).to_have_text("Opus")
     expect(ring).to_be_visible()
@@ -268,7 +269,7 @@ def _leg_model_pill_sits_left_of_the_ring_and_the_header_still_fits(
     order = page.eval_on_selector_all(
         "#terminalOverlay .terminal-bar-actions > *", "els => els.map(el => el.id)"
     )
-    assert order[:2] == ["terminalModel", "contextRing"], order
+    assert order[:2] == ["terminalModel", "sessionRings"], order
 
     geo = page.evaluate(
         """() => {
@@ -277,7 +278,7 @@ def _leg_model_pill_sits_left_of_the_ring_and_the_header_still_fits(
           const group = document.querySelector('#terminalOverlay .terminal-bar-actions');
           return {
             vw: window.innerWidth,
-            pill: r('#terminalModel'), ring: r('#contextRing'),
+            pill: r('#terminalModel'), ring: r('#sessionRings'),
             title: r('#terminalTitle'), menu: r('#terminalMenu'),
             back: r('#terminalBack'),
             barScroll: bar.scrollWidth, barClient: bar.clientWidth,
@@ -320,7 +321,7 @@ def _leg_long_title_is_one_line_and_the_bar_lints_clean(
     title = page.locator("#terminalTitle")
     expect(title).to_have_text(_LONG_TITLE)
     expect(page.locator("#terminalModel")).to_be_visible()
-    expect(page.locator("#contextRing")).to_be_visible()
+    expect(page.locator(_CONTEXT_RING)).to_be_visible()
     for theme in ("light", "dark"):
         page.evaluate("(t) => { document.documentElement.dataset.theme = t; }", theme)
         assert bar.evaluate(bar_padding) == phone_padding, f"{theme}: not the desktop padding under a flush title row"
@@ -349,7 +350,7 @@ def _leg_no_pill_when_the_model_is_unknown(
     stubs.model, stubs.percent = None, 42
     _open_by_row(page, base_url, sid)
 
-    expect(page.locator("#contextRing")).to_be_visible()
+    expect(page.locator(_CONTEXT_RING)).to_be_visible()
     pill = page.locator("#terminalModel")
     expect(pill).to_be_hidden()
     expect(pill).to_have_text("")
@@ -472,7 +473,7 @@ def _leg_terminal_bar_buttons_stay_within_viewport(
     and #981 the bar is ‹ Back · title · ring · Terminal⇄Chat · 🔊 · ⋮ and
     `#terminalOverlay .terminal-bar-actions` is `overflow-x: visible` (the
     Life OS bars that share the class keep scrolling, #886). #1223 put the
-    context ring first in the group, a real 44px target like its neighbours.
+    rings first in the group.
     """
     page.set_viewport_size(_NARROW_VIEWPORT)
     stubs.model, stubs.percent = None, 42
@@ -487,14 +488,14 @@ def _leg_terminal_bar_buttons_stay_within_viewport(
     # measurement targets the actual open terminal, not the other (hidden,
     # zero-size) bar sharing the same class names. The context ring draws
     # once its stubbed route has answered, and says what it shows.
-    ring = page.locator("#contextRing")
+    ring = page.locator(_CONTEXT_RING)
     expect(ring).to_be_visible()
     expect(ring).to_have_attribute("aria-label", "Context window 42% used")
     boxes = page.eval_on_selector_all(
         "#terminalOverlay .terminal-bar-actions .term-btn, #sessionMode",
         "els => els.map(el => el.getBoundingClientRect())",
     )
-    assert len(boxes) == 3, "expected the context ring, ⋮ and the mode toggle in the group"
+    assert len(boxes) == 2, "expected ⋮ and the mode toggle in the group"
     for box in boxes:
         assert box["left"] >= 0, f"button left edge {box['left']} clipped before the viewport"
         assert box["right"] <= viewport_width, (
@@ -503,21 +504,19 @@ def _leg_terminal_bar_buttons_stay_within_viewport(
 
     # Back anchors the bar's left edge and ⋮ its right edge (#981); the
     # ring (#1223) and the mode toggle (#982) sit between them, on-screen.
-    for selector in ("#terminalBack", "#contextRing", "#sessionMode", "#terminalMenu"):
+    for selector in ("#terminalBack", "#sessionRings", "#sessionMode", "#terminalMenu"):
         box = page.eval_on_selector(selector, "el => el.getBoundingClientRect()")
         assert box["left"] >= 0
         assert box["right"] <= viewport_width
 
-    # The bar is a cluster, so the ring's 44px is real geometry (design.md
-    # touch targets), not an expanded hit area overlapping the toggle.
-    ring_box = page.eval_on_selector("#contextRing", "el => el.getBoundingClientRect()")
+    ring_box = page.eval_on_selector("#sessionRings", "el => el.getBoundingClientRect()")
     toggle_box = page.eval_on_selector("#sessionMode", "el => el.getBoundingClientRect()")
-    assert ring_box["width"] >= 44 and ring_box["height"] >= 44, f"ring target {ring_box}"
-    assert ring_box["right"] <= toggle_box["left"], "the ring overlaps the mode toggle"
+    assert ring_box["right"] <= toggle_box["left"], "the rings overlap the mode toggle"
 
-    # A tap reads the number out.
+    # The rings take no click: a tap neither toasts nor opens anything.
     ring.click()
-    expect(page.locator("#toast")).to_contain_text("Context window 42% used")
+    expect(page.locator("#toast")).to_be_hidden()
+    expect(page.locator("#laneSheet")).to_be_hidden()
 
 
 def _leg_terminal_bar_fits_at_once_on_default_phone(
@@ -538,33 +537,30 @@ def _leg_terminal_bar_fits_at_once_on_default_phone(
     viewport_width = page.evaluate("window.innerWidth")
 
     # The context ring (#1223) is drawn, here at a danger-tier 87%.
-    ring = page.locator("#contextRing")
+    ring = page.locator(_CONTEXT_RING)
     expect(ring).to_be_visible()
     expect(ring).to_have_attribute("data-tier", "danger")
-    expect(ring).to_have_text("87%")
+    expect(ring).to_have_text("87")
 
     # Equal-size contract: the Back button is the same 44px target as ⋮
-    # (the #496 64px widening is what tipped the row over). The ring is wider,
-    # by its percentage label, and never under the same floor.
+    # (the #496 64px widening is what tipped the row over).
     widths = page.evaluate(
         "() => ['#terminalBack', '#terminalMenu']"
         ".map(s => document.querySelector(s).getBoundingClientRect().width)"
     )
     assert max(widths) - min(widths) <= 1, f"bar buttons unequal widths: {widths}"
     assert min(widths) >= 44, f"a bar button under the 44px target: {widths}"
-    # The toggle and the ring are the same 44px tall as their neighbours
-    # (#982, #1223); the ring leads the group, then the toggle.
+    # The toggle is the same 44px tall as its neighbours (#982); the rings
+    # lead the group, then the toggle.
     toggle = page.eval_on_selector("#sessionMode", "el => el.getBoundingClientRect()")
     assert abs(toggle["height"] - widths[0]) <= 1, f"toggle height {toggle['height']} vs 44px controls"
-    ring_box = page.eval_on_selector("#contextRing", "el => el.getBoundingClientRect()")
-    assert abs(ring_box["height"] - widths[0]) <= 1, f"ring height {ring_box['height']} vs 44px controls"
     # The model pill (#1383) leads the group when a model is known; with none
     # it is hidden and not part of the visible order.
     order = page.eval_on_selector_all(
         "#terminalOverlay .terminal-bar-actions > *:not([hidden])",
         "els => els.map(el => el.id)",
     )
-    assert order[:3] == ["contextRing", "laneHeaderShare", "sessionMode"], order
+    assert order[:2] == ["sessionRings", "sessionMode"], order
 
     # The actions group must not need its scroller on this width…
     group = page.eval_on_selector(

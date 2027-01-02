@@ -15,6 +15,7 @@ export const SESSION_COMMANDS = {
   rename: { glyph: 'pencil', label: 'Rename', ariaLabel: 'Rename session' },
   copyLink: { glyph: 'link', label: 'Copy link', ariaLabel: 'Copy session link' },
   copyPath: { glyph: 'copy', label: 'Copy path', ariaLabel: 'Copy the project path' },
+  processes: { glyph: 'gauge', label: 'Processes', ariaLabel: 'Show processes' },
   quit: { glyph: 'octagon-x', label: 'Quit session', ariaLabel: 'Quit session', danger: true },
 };
 // A row's swipe-right has room for the verb alone.

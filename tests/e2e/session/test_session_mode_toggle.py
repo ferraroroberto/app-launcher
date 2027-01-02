@@ -143,13 +143,12 @@ def _mock_context_unknown(page: Page, calls: list, reason: str = "not_reported")
 
 
 def _expect_unknown_ring(page: Page, why: str) -> None:
-    ring = page.locator("#contextRing")
+    ring = page.locator("#sessionRings [data-ring='context']")
     expect(ring).to_be_visible()
     expect(ring).to_have_text("–")
     expect(ring).to_have_attribute("data-tier", "unknown")
-    expect(ring).to_have_attribute("data-hint", re.compile(why))
-    expect(ring.locator(".context-ring-fill")).to_have_attribute(
-        "stroke-dasharray", re.compile(r"^0\.00 "))
+    expect(ring).to_have_attribute("title", re.compile(why))
+    expect(ring.locator(".session-ring-fill")).to_have_count(0)
 
 
 def _mock_git_status(page: Page) -> None:

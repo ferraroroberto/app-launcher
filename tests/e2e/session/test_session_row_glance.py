@@ -3,7 +3,7 @@
 The Code tab's session rows and the Board's session cards render one
 anatomy of a one-line title and a one-line meta line, chips only for
 exceptions. A Board card leads with the agent's avatar; a Code row (#3517)
-shows no agent and is the Life conversation row: a status mark before the
+shows no agent and is the Life conversation row, its two rings before the
 kebab, swipe right to Stop and left to Copy link. "full control" is gone,
 "detached" is a neutral chip, a stalled Board session carries a danger
 "stalled" chip, and nothing draws a left-edge status border or dims an idle
@@ -276,12 +276,14 @@ def test_code_rows_and_board_cards_share_the_session_row(
     _assert_status_word_whole_beside_a_long_repo_name(authed_page, base_url)
 
 
-# Each row's status, and the mark it must draw (None: no mark).
+# Each row's status, and its first ring: the CPU share while it works, else the
+# icon of its state.
 _MARKS = [
-    ("m-work", {"board_status": "working"}, "running"),
+    ("m-work", {"board_status": "working"}, "cpu"),
     ("m-wait", {"board_status": "awaiting-input"}, "waiting"),
-    ("m-idle", {"board_status": "idle"}, None),
-    ("m-remote", {"board_status": "working", "kind": "remote"}, None),
+    ("m-done", {"board_status": "idle-finished"}, "finished"),
+    ("m-idle", {"board_status": "idle"}, "idle"),
+    ("m-remote", {"board_status": "working", "kind": "remote"}, "cpu"),
     ("m-unread", {"board_status": None}, "unknown"),
 ]
 
@@ -329,12 +331,14 @@ def _check_marks_swipes_and_hover(authed_page: Page, base_url: str) -> None:
 
     for sid, _, mark in _MARKS:
         expect(row(sid)).to_be_visible(timeout=10_000)
-        if mark is None:
-            expect(row(sid).locator(".action-row-status")).to_have_count(0)
-        else:
-            expect(row(sid).locator(f'.action-row-status[data-status="{mark}"]')).to_have_attribute(
-                "aria-label", re.compile(r"\S"))
-    # The kebabs share one column, marked row or not, running chief or not.
+        expect(row(sid).locator(".session-ring")).to_have_count(2)
+        first = row(sid).locator(".session-ring").first
+        expect(first).to_have_attribute(
+            *(("data-ring", "cpu") if mark == "cpu" else ("data-mark", mark)))
+        expect(first).to_have_attribute("aria-label", re.compile(r"\S"))
+        expect(first.locator(".session-ring-icon")).to_have_count(
+            0 if mark in ("cpu", "unknown") else 1)
+    # The kebabs share one column, running chief or not.
     edges = stable_eval(authed_page.locator("#sessionsList"), """el => Array.from(
         el.querySelectorAll('.session-kebab'), k => Math.round(k.getBoundingClientRect().right))""")
     assert len(set(edges)) == 1 and len(edges) == len(_MARKS) + 1, edges
@@ -345,11 +349,11 @@ def _check_marks_swipes_and_hover(authed_page: Page, base_url: str) -> None:
     assert authed_page.evaluate("window.__copied")[0].endswith("?session=m-idle")
     assert stops == []
 
-    # Swipe right stops; the red mark stays for as long as the row does.
+    # Swipe right stops; the quitting mark stays for as long as the row does.
     row("m-work").evaluate(_SWIPE, 330)
     wait_until(authed_page, lambda: len(stops) == 1, "the stop POST")
     assert stops[0].endswith("/m-work/stop")
-    expect(row("m-work").locator('.action-row-status[data-status="stopping"]')).to_have_attribute(
+    expect(row("m-work").locator('.session-ring[data-mark="stopping"]')).to_have_attribute(
         "aria-label", "Quitting")
 
     # A pointer device highlights the whole row; a touch screen has no hover.
@@ -372,8 +376,8 @@ _PROCESSES = {"load": _LOAD, "state": "ok", "total": 1, "processes": [
 # between the text column's end and what the mark draws.
 _MARK_GEOMETRY = """el => Array.from(el.querySelectorAll('li.session-item, li.chief-stopped-row'), li => {
   const box = (e) => e.getBoundingClientRect();
-  const mark = li.querySelector('.session-mark-slot, .chief-verb');
-  const share = li.querySelector('.lane-share');
+  const mark = li.querySelector('[data-ring="context"], .chief-verb');
+  const share = li.querySelector('.session-ring');
   const m = box(mark), row = box(li);
   const main = li.querySelector('.action-row-main');
   const textEnd = box(main).right - parseFloat(getComputedStyle(main).paddingRight);
@@ -387,15 +391,17 @@ _MARK_GEOMETRY = """el => Array.from(el.querySelectorAll('li.session-item, li.ch
 })"""
 
 def _check_cpu_figures(authed_page: Page, base_url: str) -> None:
-    """Every row has a plain figure (a dash when unknown) beside its status mark,
-    in one column clear of the text; a known one opens the processes instead of
-    the session, whose header shows the same figure beside the context ring."""
+    """Every row and the session's header draw one pair of rings, CPU then
+    context, with the figure inside (a dash when unknown) and the details on
+    hover; they take no click, and the menus open the processes."""
     sessions = [
         {**_SESSIONS[1], "session_id": "m-ring", "board_status": "working", "load": _LOAD,
-         "chief_lane": True},
+         "chief_lane": True, "context_percent": 29},
         {**_SESSIONS[1], "session_id": "m-blind", "board_status": "working", "load": None},
-        {**_SESSIONS[1], "session_id": "m-idle", "board_status": "idle", "load": None},
-        {**_SESSIONS[1], "session_id": "m-wait", "board_status": "awaiting-input", "load": None},
+        {**_SESSIONS[1], "session_id": "m-idle", "board_status": "idle", "load": _LOAD,
+         "context_percent": 30},
+        {**_SESSIONS[1], "session_id": "m-wait", "board_status": "awaiting-input", "load": None,
+         "context_percent": 50},
     ]
 
     def json_route(pattern: str, body: dict) -> None:
@@ -405,16 +411,25 @@ def _check_cpu_figures(authed_page: Page, base_url: str) -> None:
     json_route(r".*/api/claude-code/sessions/m-ring/load$", _PROCESSES)
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
+    def ring(sid: str, kind: str):
+        return authed_page.locator(
+            f'#sessionsList li[data-session-id="{sid}"] .session-ring[data-ring="{kind}"]')
+
     row = authed_page.locator('#sessionsList li[data-session-id="m-ring"]')
-    share = row.locator("button.lane-share")
-    expect(share).to_have_text("30%")
-    expect(share).to_have_attribute(
-        "title", "30% of machine · 4.8 of 16 cores · 3.2 GB RAM")
-    expect(share).to_have_attribute("aria-label", re.compile("Show processes"))
-    expect(row.locator('.action-row-status[data-status="running"]')).to_have_count(1)
-    blind = authed_page.locator('#sessionsList li[data-session-id="m-blind"]')
-    expect(blind.locator(".lane-share")).to_have_text("\u2013")
-    expect(blind.locator(".lane-share")).to_have_attribute("aria-label", "CPU unknown")
+    share = ring("m-ring", "cpu")
+    reading = "30% of machine · 4.8 of 16 cores · 3.2 GB RAM"
+    expect(share).to_have_text("30")
+    expect(share).to_have_attribute("data-hot", "true")
+    expect(share).to_have_attribute("title", f"CPU {reading}")
+    expect(ring("m-idle", "state")).to_have_attribute("title", f"Idle · CPU {reading}")
+    expect(ring("m-blind", "cpu")).to_have_text("\u2013")
+    expect(ring("m-blind", "cpu")).to_have_attribute("aria-label", "CPU and memory unknown")
+    expect(ring("m-blind", "context")).to_have_text("\u2013")
+    # The colour steps at exactly 30 and 50.
+    for sid, percent, tier in (("m-ring", 29, "good"), ("m-idle", 30, "warn"), ("m-wait", 50, "danger")):
+        expect(ring(sid, "context")).to_have_text(str(percent))
+        expect(ring(sid, "context")).to_have_attribute("data-tier", tier)
+        expect(ring(sid, "context")).to_have_attribute("title", f"Context window {percent}% used")
 
     for width in (1280, 390):
         authed_page.set_viewport_size({"width": width, "height": 844})
@@ -427,34 +442,43 @@ def _check_cpu_figures(authed_page: Page, base_url: str) -> None:
         assert all(mark["gap"] >= 8 and mark["kebab"] >= 0 for mark in marks), (width, marks)
         assert len({mark["share"] for mark in marks if mark["share"]}) == 1, (width, marks)
 
-    share.click()
+    # A click on a ring does nothing; the row's menu opens the processes.
     sheet = authed_page.locator("#laneSheet")
+    share.click()
+    ring("m-ring", "context").click()
+    expect(sheet).to_be_hidden()
+    expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
+    row.locator(".session-kebab").click()
+    authed_page.locator('.session-menu [data-item="session-processes-btn"]').click()
     expect(sheet.locator("#laneRows li")).to_contain_text("python.exe · pytest")
     expect(sheet.locator("#laneRows li")).to_contain_text("CPU 22% · 900 MB RAM")
-    expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
     authed_page.locator("#laneClose").click()
 
-    # The header shows the row's figure on a desktop and a phone, in both views.
-    context = {"percent": 22, "stale": False, "reason": None, "load": _LOAD}
+    # The header shows the row's pair on a desktop and a phone, in both views.
+    context = {"percent": 29, "stale": False, "reason": None, "load": _LOAD}
     json_route(r".*/api/claude-code/sessions/m-ring/context$", context)
+    row_rings = row.locator(".session-rings").inner_html()
     stub_session_mirror(authed_page)
     open_session_row(authed_page, row)
-    header = authed_page.locator("#laneHeaderShare .lane-share")
+    header = authed_page.locator("#sessionRings .session-rings")
     for width in (1280, 390):
         authed_page.set_viewport_size({"width": width, "height": 844})
         for mode in ("chat", "terminal"):
             authed_page.locator(f"#sessionMode{mode.title()}").click()
-            expect(header).to_have_text("30%")
-            expect(authed_page.locator("#contextRing")).to_be_visible()
-    header.click()
+            expect(header.locator('[data-ring="cpu"]')).to_have_text("30")
+            expect(header.locator('[data-ring="context"]')).to_be_visible()
+    assert header.inner_html() == row_rings
+    header.locator('[data-ring="cpu"]').click()
+    expect(sheet).to_be_hidden()
+    authed_page.locator("#terminalMenu").click()
+    authed_page.locator('.terminal-menu [data-item="overlay-processes-btn"]').click()
     expect(sheet.locator("#laneRows li")).to_contain_text("python.exe · pytest")
     expect(authed_page.locator("#laneOpen")).to_have_text("Done")
     authed_page.locator("#laneOpen").click()
     expect(sheet).to_be_hidden()
     expect(authed_page.locator("#terminalOverlay")).to_be_visible()
 
-    # A reading that goes away is a dash, never a 0% or a kept figure.
+    # A reading that goes away is a dash, never a 0 or a kept figure.
     del context["load"]
     authed_page.locator("#sessionModeChat").click()
-    expect(header).to_have_text("\u2013")
-    expect(header).to_have_attribute("aria-label", "CPU unknown")
+    expect(header.locator('[data-ring="cpu"]')).to_have_text("\u2013")
