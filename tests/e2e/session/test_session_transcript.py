@@ -243,23 +243,24 @@ def test_row_tap_opens_the_session_and_kebab_tap_does_not(
     expect(menu).to_be_visible()
     expect(overlay).to_be_hidden()
 
-    # A full-control Claude row offers all nine, top to bottom (this test runs on
+    # A full-control Claude row offers all ten, top to bottom (this test runs on
     # the desktop projection, the only one that shows Open in a new window).
     # Copy path (#1238 J-10) carries the full project path the row now shortens.
     items = menu.get_by_role("menuitem")
-    expect(items).to_have_count(9)
+    expect(items).to_have_count(10)
     assert [
         (items.nth(i).get_attribute("aria-label") or "").strip()
-        for i in range(9)
+        for i in range(10)
     ] == [
         "Open terminal",
         "Open chat",
         "Show background tasks",
         "Show links",
         "Open in a new window",
-        "Copy the project path",
         "Rename session",
+        "Copy the project path",
         "Copy session link",
+        "Compact the session, then quit it",
         "Stop and kill session",
     ]
     # Stop keeps the hook that tints it danger-red on press.

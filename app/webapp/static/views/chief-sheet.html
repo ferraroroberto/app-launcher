@@ -11,130 +11,178 @@
           </button>
         </div>
         <div class="settings-sheet-body">
-          <div class="row">
-            <span>Model</span>
-            <span id="chiefModelSelect" class="model-combo model-combo--settings" data-value="fable">
-            <button data-track="chief.model" type="button" class="model-combo-trigger" aria-label="Chief model"
-                    aria-describedby="chiefModelHelp"
-                    aria-haspopup="listbox" aria-expanded="false" aria-controls="chiefModelMenu">Fable</button>
-            <span id="chiefModelMenu" class="model-combo-menu" role="listbox"
-                  aria-label="Chief model" hidden>
-              <button data-track="chief.model-sonnet" type="button" role="option" data-value="sonnet" aria-selected="false">Sonnet</button>
-              <button data-track="chief.model-opus" type="button" role="option" data-value="opus" aria-selected="false">Opus</button>
-              <button data-track="chief.model-fable" type="button" role="option" data-value="fable" aria-selected="true">Fable</button>
+          <div class="row-control-group" data-row-surface="settings">
+            <div class="settings-row row-control">
+              <span class="settings-row-label">Model</span>
+              <span id="chiefModelSelect" class="model-combo model-combo--settings" data-value="fable">
+              <button data-track="chief.model" type="button" class="model-combo-trigger" aria-label="Chief model"
+                      aria-describedby="chiefModelHelp"
+                      aria-haspopup="listbox" aria-expanded="false" aria-controls="chiefModelMenu">Fable</button>
+              <span id="chiefModelMenu" class="model-combo-menu" role="listbox"
+                    aria-label="Chief model" hidden>
+                <button data-track="chief.model-sonnet" type="button" role="option" data-value="sonnet" aria-selected="false">Sonnet</button>
+                <button data-track="chief.model-opus" type="button" role="option" data-value="opus" aria-selected="false">Opus</button>
+                <button data-track="chief.model-fable" type="button" role="option" data-value="fable" aria-selected="true">Fable</button>
+              </span>
             </span>
-          </span>
+            </div>
           </div>
           <p id="chiefModelHelp" class="field-help">The model the chief itself runs on. It applies the next time the chief starts; its workers pick their own model per lane.</p>
-          <label class="row">
-            <span>Worker cap</span>
-            <input id="chiefWorkerCap" type="number" class="input-native" inputmode="numeric" step="1" aria-describedby="chiefWorkerCapHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Worker cap</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="0" data-max="999999" id="chiefWorkerCap" aria-describedby="chiefWorkerCapError" aria-details="chiefWorkerCapHelp"></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="chiefWorkerCapError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="chiefWorkerCapHelp" class="field-help">The only limit on how many workers the chief runs at once. 0: the chief starts no lanes on its own.</p>
-          <div class="row">
-            <span>Count only chief-dispatched sessions</span>
-            <button data-track="chief.worker-cap-scope" type="button" id="chiefWorkerCapScopeToggle" class="toggle" role="switch" aria-checked="true" aria-label="Count only chief-dispatched sessions" aria-describedby="chiefWorkerCapScopeHelp" title="Choose which sessions the worker cap counts"><span class="knob"></span><span class="toggle-label">ON</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Chief sessions only</span>
+              <button data-track="chief.worker-cap-scope" type="button" id="chiefWorkerCapScopeToggle" class="toggle" role="switch" aria-checked="true" aria-label="Count only chief-dispatched sessions" aria-describedby="chiefWorkerCapScopeHelp" title="Choose which sessions the worker cap counts"><span class="knob"></span><span class="toggle-label">ON</span></button>
+            </label>
           </div>
           <p id="chiefWorkerCapScopeHelp" class="field-help">On, the cap counts only the sessions the chief started, so the ones you open yourself never use up a slot. Off, it counts every live session. The chief itself and Telegram channel sessions never count.</p>
           <h3 class="opt-group-title" id="chiefAutomationsTitle">Automations</h3>
           <p class="opt-hint">Everything the chief does on its own. Each switch saves when you tap it, and no restart is needed.</p>
-          <div class="row">
-            <span>Doorbell</span>
-            <button data-track="chief.doorbell" type="button" id="chiefDoorbellToggle" class="toggle" role="switch" aria-checked="false" aria-label="Chief doorbell" aria-describedby="chiefDoorbellHelp" title="Wake the chief when workers leave it mail"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Doorbell</span>
+              <button data-track="chief.doorbell" type="button" id="chiefDoorbellToggle" class="toggle" role="switch" aria-checked="false" aria-label="Chief doorbell" aria-describedby="chiefDoorbellHelp" title="Wake the chief when workers leave it mail"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
           </div>
           <p id="chiefDoorbellHelp" class="field-help">Wakes the idle chief within seconds when its mailbox has worker news, by typing one fixed line into its terminal. It never types while the chief is busy or you have a message half-typed. Off, only the fallback check below wakes it.</p>
-          <label class="row">
-            <span>Fallback check (minutes, 0 = off)</span>
-            <input id="chiefFallbackMinutes" type="number" class="input-native" inputmode="numeric" min="0" max="1440" step="1" aria-describedby="chiefFallbackMinutesHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Fallback</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="0" data-max="1440" id="chiefFallbackMinutes" aria-describedby="chiefFallbackMinutesError" aria-details="chiefFallbackMinutesHelp"><span class="settings-row-unit">min</span></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="chiefFallbackMinutesError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="chiefFallbackMinutesHelp" class="field-help">A backup for the doorbell, on even when the doorbell is off. Every this many minutes the launcher wakes the chief once if a mailbox event has waited that long, or a worker slot is free and a queued plan item can start. It follows the doorbell's rules, except that an input line that stays unreadable that long no longer holds it back. 0 turns it off.</p>
-          <div class="row">
-            <span>Auto-drain queue</span>
-            <button data-track="chief.auto-drain" type="button" id="chiefAutoDrainToggle" class="toggle" role="switch" aria-checked="true" aria-label="Auto-drain queue" aria-describedby="chiefAutoDrainHelp" title="Let the chief start unattended audit fixes when a worker slot frees"><span class="knob"></span><span class="toggle-label">ON</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Auto-drain queue</span>
+              <button data-track="chief.auto-drain" type="button" id="chiefAutoDrainToggle" class="toggle" role="switch" aria-checked="true" aria-label="Auto-drain queue" aria-describedby="chiefAutoDrainHelp" title="Let the chief start unattended audit fixes when a worker slot frees"><span class="knob"></span><span class="toggle-label">ON</span></button>
+            </label>
           </div>
           <p id="chiefAutoDrainHelp" class="field-help">The chief adds unattended audit fixes to its plan and starts one whenever a worker slot frees. Off, those issues wait until you ask for them.</p>
-          <label class="row">
-            <span>Autopilot</span>
-            <select data-track="chief.autopilot" id="chiefAutopilotSelect" class="select-native" aria-describedby="chiefAutopilotHelp">
-              <option value="off">Off</option>
-              <option value="dry-run">Dry run</option>
-              <option value="on">On</option>
-            </select>
-          </label>
-          <p id="chiefAutopilotHelp" class="field-help">Lets the launcher close out a finished lane without waking the chief: when a lane's issue is closed by a merged PR and its report shows nothing missing, the launcher stops the lane, marks its plan row merged, sweeps its worktree, then fills free slots from the queue. Anything it cannot confirm, an owner check or a Mac check stays with the chief. Dry run only writes to the journal what it would do. Off, the chief does all of this itself.</p>
-          <div class="row">
-            <span>Auto-compact</span>
-            <button data-track="chief.auto-compact" type="button" id="chiefAutoCompactToggle" class="toggle" role="switch" aria-checked="true" aria-label="Chief auto-compact" aria-describedby="chiefAutoCompactHelp" title="Let the chief compact itself when its context fills"><span class="knob"></span><span class="toggle-label">ON</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Autopilot</span>
+              <select data-track="chief.autopilot" id="chiefAutopilotSelect" class="settings-row-select" aria-describedby="chiefAutopilotHelp">
+                <option value="off">Off</option>
+                <option value="dry-run">Dry run</option>
+                <option value="on">On</option>
+              </select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
           </div>
-          <label class="row">
-            <span>Compact at context use (%)</span>
-            <input id="chiefAutoCompactThreshold" type="number" class="input-native" inputmode="numeric" min="10" max="90" step="5" aria-describedby="chiefAutoCompactHelp">
-          </label>
+          <p id="chiefAutopilotHelp" class="field-help">Lets the launcher close out a finished lane without waking the chief: when a lane's issue is closed by a merged PR and its report shows nothing missing, the launcher stops the lane, marks its plan row merged, sweeps its worktree, then fills free slots from the queue. Anything it cannot confirm, an owner check or a Mac check stays with the chief. Dry run only writes to the journal what it would do. Off, the chief does all of this itself.</p>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Auto-compact</span>
+              <button data-track="chief.auto-compact" type="button" id="chiefAutoCompactToggle" class="toggle" role="switch" aria-checked="true" aria-label="Chief auto-compact" aria-describedby="chiefAutoCompactHelp" title="Let the chief compact itself when its context fills"><span class="knob"></span><span class="toggle-label">ON</span></button>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Compact at</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="10" data-max="90" id="chiefAutoCompactThreshold" aria-describedby="chiefAutoCompactThresholdError" aria-details="chiefAutoCompactHelp"><span class="settings-row-unit">%</span></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="chiefAutoCompactThresholdError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="chiefAutoCompactHelp" class="field-help">The chief compacts its own conversation when its context use reaches this share, from 10 to 90%. Off, it never compacts on its own.</p>
-          <div class="row">
-            <span>Grok for Sonnet lanes</span>
-            <button data-track="chief.grok-auto-switch" type="button" id="grokAutoSwitchToggle" class="toggle" role="switch" aria-checked="false" aria-label="Grok auto-switch" aria-describedby="grokAutoSwitchHelp" title="Launch Sonnet lanes on Grok when Claude's week runs short"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Grok for Sonnet</span>
+              <button data-track="chief.grok-auto-switch" type="button" id="grokAutoSwitchToggle" class="toggle" role="switch" aria-checked="false" aria-label="Grok auto-switch" aria-describedby="grokAutoSwitchHelp" title="Launch Sonnet lanes on Grok when Claude's week runs short"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
           </div>
           <p id="grokAutoSwitchHelp" class="field-help">A Board start asking for Sonnet runs on Grok Build instead when Claude's weekly use is within 5 points of the week's pace or above it. Opus lanes never switch. An unknown Claude reading, Grok not installed, or a repo Grok has not trusted (run <code>grok --trust</code> once in it) keeps the lane on Claude.</p>
-          <div class="row">
-            <span>Job failures</span>
-            <button data-track="chief.job-failures" type="button" id="chiefJobFailuresToggle" class="toggle" role="switch" aria-checked="true" aria-label="Chief job failures" aria-describedby="chiefJobFailuresHelp" title="Tell the chief when a Job run fails"><span class="knob"></span><span class="toggle-label">ON</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Job failures</span>
+              <button data-track="chief.job-failures" type="button" id="chiefJobFailuresToggle" class="toggle" role="switch" aria-checked="true" aria-label="Chief job failures" aria-describedby="chiefJobFailuresHelp" title="Tell the chief when a Job run fails"><span class="knob"></span><span class="toggle-label">ON</span></button>
+            </label>
           </div>
           <p id="chiefJobFailuresHelp" class="field-help">Leaves the chief a mailbox event when a Job run fails, while a chief is running. Off, a failed run only notifies you.</p>
-          <div class="row">
-            <span>CI failures</span>
-            <button data-track="chief.ci-failures" type="button" id="chiefCiFailuresToggle" class="toggle" role="switch" aria-checked="true" aria-label="Chief CI failures" aria-describedby="chiefCiFailuresHelp" title="Tell the chief when GitHub CI fails on a main branch"><span class="knob"></span><span class="toggle-label">ON</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">CI failures</span>
+              <button data-track="chief.ci-failures" type="button" id="chiefCiFailuresToggle" class="toggle" role="switch" aria-checked="true" aria-label="Chief CI failures" aria-describedby="chiefCiFailuresHelp" title="Tell the chief when GitHub CI fails on a main branch"><span class="knob"></span><span class="toggle-label">ON</span></button>
+            </label>
           </div>
           <p id="chiefCiFailuresHelp" class="field-help">Leaves the chief a mailbox event when a GitHub CI run fails on a repo's main branch, while a chief is running. Off, CI shows only on the Board.</p>
-          <div class="row">
-            <span>Job self-heal</span>
-            <button data-track="chief.job-self-heal" type="button" id="chiefJobSelfHealToggle" class="toggle" role="switch" aria-checked="false" aria-label="Job self-heal" aria-describedby="chiefJobSelfHealHelp" title="Let the chief try to repair a failed Job on its own"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Job self-heal</span>
+              <button data-track="chief.job-self-heal" type="button" id="chiefJobSelfHealToggle" class="toggle" role="switch" aria-checked="false" aria-label="Job self-heal" aria-describedby="chiefJobSelfHealHelp" title="Let the chief try to repair a failed Job on its own"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
           </div>
           <p id="chiefJobSelfHealHelp" class="field-help">Lets the chief try to repair a Job that failed, instead of only being told. Off, a failed run is reported and nothing is repaired on its own.</p>
-          <div class="row">
-            <span>Weekly proposals</span>
-            <button data-track="chief.weekly-proposals" type="button" id="chiefWeeklyProposalsToggle" class="toggle" role="switch" aria-checked="false" aria-label="Weekly proposals" aria-describedby="chiefWeeklyProposalsHelp" title="Let the chief draft its weekly proposals"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Weekly proposals</span>
+              <button data-track="chief.weekly-proposals" type="button" id="chiefWeeklyProposalsToggle" class="toggle" role="switch" aria-checked="false" aria-label="Weekly proposals" aria-describedby="chiefWeeklyProposalsHelp" title="Let the chief draft its weekly proposals"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
           </div>
           <p id="chiefWeeklyProposalsHelp" class="field-help">Lets the chief draft its weekly proposals without being asked. Off, it proposes nothing until you ask.</p>
-          <div class="row">
-            <span>Ask when a lane is free</span>
-            <button data-track="chief.ask-when-lane-free" type="button" id="chiefAskWhenLaneFreeToggle" class="toggle" role="switch" aria-checked="false" aria-label="Ask when a lane is free" aria-describedby="chiefAskWhenLaneFreeHelp" title="Let the chief ask what to run when a lane sits free"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Ask when a lane is free</span>
+              <button data-track="chief.ask-when-lane-free" type="button" id="chiefAskWhenLaneFreeToggle" class="toggle" role="switch" aria-checked="false" aria-label="Ask when a lane is free" aria-describedby="chiefAskWhenLaneFreeHelp" title="Let the chief ask what to run when a lane sits free"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
           </div>
           <p id="chiefAskWhenLaneFreeHelp" class="field-help">When on, the chief asks what to run when a lane sits free.</p>
-          <div class="row">
-            <span>Batch confirm by voice</span>
-            <button data-track="chief.voice-batch-confirm" type="button" id="chiefVoiceBatchConfirmToggle" class="toggle" role="switch" aria-checked="true" aria-label="Batch confirm by voice" aria-describedby="chiefVoiceBatchConfirmHelp" title="Confirm routine owner-check answers together by voice"><span class="knob"></span><span class="toggle-label">ON</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Batch confirm by voice</span>
+              <button data-track="chief.voice-batch-confirm" type="button" id="chiefVoiceBatchConfirmToggle" class="toggle" role="switch" aria-checked="true" aria-label="Batch confirm by voice" aria-describedby="chiefVoiceBatchConfirmHelp" title="Confirm routine owner-check answers together by voice"><span class="knob"></span><span class="toggle-label">ON</span></button>
+            </label>
           </div>
           <p id="chiefVoiceBatchConfirmHelp" class="field-help">Through the voice connector, owner checks answered Validated, Done or Pending are read back as one list, and one "confirm" sends them all. A stop, a yolo dispatch, a permission answer, a home or other app action, a chief question and a Problem, Pause or Close answer are still read back and confirmed one by one. Off takes effect on the next voice call; saying "turn batching off" turns it off too.</p>
-          <div class="row">
-            <span>Grok Bot</span>
-            <button data-track="chief.grokbot-enabled" type="button" id="grokbotEnabledToggle" class="toggle" role="switch" aria-checked="true" aria-label="Grok Bot" aria-describedby="grokbotEnabledHelp" title="Turn the Grok Bot ensure Job and relay on or off"><span class="knob"></span><span class="toggle-label">ON</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Grok Bot</span>
+              <button data-track="chief.grokbot-enabled" type="button" id="grokbotEnabledToggle" class="toggle" role="switch" aria-checked="true" aria-label="Grok Bot" aria-describedby="grokbotEnabledHelp" title="Turn the Grok Bot ensure Job and relay on or off"><span class="knob"></span><span class="toggle-label">ON</span></button>
+            </label>
           </div>
           <p id="grokbotEnabledHelp" class="field-help">Lets the Grok Bot ensure Job keep it running and lets its relay send. Off, the Job does nothing, the digest says disabled and the relay refuses to send; reads still work.</p>
-          <div class="row">
-            <span>Grok Bot directive</span>
-            <button data-track="chief.grokbot-directive" type="button" class="button-ghost" data-open-document="grok-bot-skill-pack" aria-haspopup="dialog" aria-describedby="grokbotDirectiveHelp">Open</button>
+          <div class="row-control-group" data-row-surface="settings">
+            <div class="settings-row row-control">
+              <span class="settings-row-label">Grok Bot directive</span>
+              <span class="row-control-links"><button data-track="chief.grokbot-directive" type="button" class="reference-link" data-open-document="grok-bot-skill-pack" aria-haspopup="dialog" aria-describedby="grokbotDirectiveHelp">Open</button></span>
+            </div>
           </div>
           <p id="grokbotDirectiveHelp" class="field-help">The directive Grok Bot runs from, read live from the fleet. Copy it into Grok Bot when its updated time is newer than your pasted copy.</p>
           <h3 class="opt-group-title" id="chiefTriggersTitle">Queue triggers</h3>
           <p class="opt-hint">Events that add an issue to the chief's plan without anyone asking. A trigger only queues a row, marked with what queued it; auto-drain, the worker cap and the chief's rules still decide when it starts. Only issues you opened are queued, never one waiting on you, and a row you remove stays removed.</p>
-          <div class="row">
-            <span>Label</span>
-            <button data-track="chief.trigger-label" type="button" id="chiefTriggerLabelToggle" class="toggle" role="switch" aria-checked="false" aria-label="Label trigger" aria-describedby="chiefTriggerLabelHelp" title="Queue an open issue that carries the label below"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Label</span>
+              <button data-track="chief.trigger-label" type="button" id="chiefTriggerLabelToggle" class="toggle" role="switch" aria-checked="false" aria-label="Label trigger" aria-describedby="chiefTriggerLabelHelp" title="Queue an open issue that carries the label below"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Label name</span>
+              <input id="chiefTriggerLabelName" type="text" class="row-control-input" maxlength="50" autocomplete="off" spellcheck="false" aria-describedby="chiefTriggerLabelHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
           </div>
-          <label class="row">
-            <span>Label name</span>
-            <input id="chiefTriggerLabelName" type="text" class="input-native" maxlength="50" autocomplete="off" spellcheck="false" aria-describedby="chiefTriggerLabelHelp">
-          </label>
           <p id="chiefTriggerLabelHelp" class="field-help">Queues an open issue once it carries this label.</p>
-          <div class="row">
-            <span>Red CI</span>
-            <button data-track="chief.trigger-ci" type="button" id="chiefTriggerCiToggle" class="toggle" role="switch" aria-checked="false" aria-label="Red CI trigger" aria-describedby="chiefTriggerCiHelp" title="Queue one fix when a main-branch workflow turns red"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Red CI</span>
+              <button data-track="chief.trigger-ci" type="button" id="chiefTriggerCiToggle" class="toggle" role="switch" aria-checked="false" aria-label="Red CI trigger" aria-describedby="chiefTriggerCiHelp" title="Queue one fix when a main-branch workflow turns red"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
           </div>
           <p id="chiefTriggerCiHelp" class="field-help">Queues one fix when a workflow on a repo's main branch turns red, once per red streak, unless the nightly red-main issue already covers it. A CI state that cannot be read queues nothing.</p>
-          <div class="row">
-            <span>Schedule</span>
-            <button data-track="chief.trigger-schedule" type="button" id="chiefTriggerScheduleToggle" class="toggle" role="switch" aria-checked="false" aria-label="Schedule trigger" aria-describedby="chiefTriggerScheduleHelp" title="Queue the issues below at their times"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row">
+              <span class="settings-row-label">Schedule</span>
+              <button data-track="chief.trigger-schedule" type="button" id="chiefTriggerScheduleToggle" class="toggle" role="switch" aria-checked="false" aria-label="Schedule trigger" aria-describedby="chiefTriggerScheduleHelp" title="Queue the issues below at their times"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+            </label>
           </div>
           <label class="stacked">
             <span>Schedule entries</span>
@@ -144,42 +192,70 @@
           <p id="chiefTriggerScheduleHelp" class="field-help">One entry per line: daily or a weekday (mon to sun), a 24-hour time, the issue, and optionally a brief file for its lane. Each entry queues its issue at that time.</p>
           <h3 class="opt-group-title" id="chiefTimingsTitle">Timings</h3>
           <p class="opt-hint">How long the chief's helpers wait. Each saves when you leave the field, and the defaults are the values the chief has always used. The re-ring and re-offer times apply at once; the hold and stall times apply once the chief's own tools read them.</p>
-          <label class="row">
-            <span>Re-ring after (seconds)</span>
-            <input id="chiefReringSeconds" type="number" class="input-native" inputmode="numeric" min="30" max="600" step="1" aria-describedby="chiefReringSecondsHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Re-ring after</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="30" data-max="600" id="chiefReringSeconds" aria-describedby="chiefReringSecondsError" aria-details="chiefReringSecondsHelp"><span class="settings-row-unit">s</span></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="chiefReringSecondsError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="chiefReringSecondsHelp" class="field-help">After the doorbell rings, it waits this long. If the chief is still idle with mail waiting, the ring did not land, so it rings again. 30 to 600, default 60.</p>
-          <label class="row">
-            <span>Re-offer mail after (minutes)</span>
-            <input id="chiefReofferMinutes" type="number" class="input-native" inputmode="numeric" min="10" max="120" step="1" aria-describedby="chiefReofferMinutesHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Re-offer</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="10" data-max="120" id="chiefReofferMinutes" aria-describedby="chiefReofferMinutesError" aria-details="chiefReofferMinutesHelp"><span class="settings-row-unit">min</span></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="chiefReofferMinutesError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="chiefReofferMinutesHelp" class="field-help">Mail the chief took but never finished is offered again after this long, because whatever took it is assumed gone. Keep it longer than a busy chief turn. 10 to 120, default 15.</p>
-          <label class="row">
-            <span>Hold turn end once per (minutes)</span>
-            <input id="chiefHoldMinutes" type="number" class="input-native" inputmode="numeric" min="5" max="60" step="1" aria-describedby="chiefHoldMinutesHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Hold turn</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="5" data-max="60" id="chiefHoldMinutes" aria-describedby="chiefHoldMinutesError" aria-details="chiefHoldMinutesHelp"><span class="settings-row-unit">min</span></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="chiefHoldMinutesError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="chiefHoldMinutesHelp" class="field-help">When the chief tries to stop while it should compact, or while worker slots sit free beside queued work, it is held back at most once in this window, so a hold can never loop. 5 to 60, default 10.</p>
-          <label class="row">
-            <span>Stall watchdog (minutes)</span>
-            <input id="chiefStallMinutes" type="number" class="input-native" inputmode="numeric" min="15" max="240" step="1" aria-describedby="chiefStallMinutesHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Stall after</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="15" data-max="240" id="chiefStallMinutes" aria-describedby="chiefStallMinutesError" aria-details="chiefStallMinutesHelp"><span class="settings-row-unit">min</span></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="chiefStallMinutesError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="chiefStallMinutesHelp" class="field-help">An unattended run that prints nothing for this long is stopped as stuck. Long enough for a slow test run. 15 to 240, default 45.</p>
           <h3 class="opt-group-title" id="chiefAdmissionTitle">Admission</h3>
           <p class="opt-hint">Why a worker slot can be free while nothing starts: past the heavy limit, the chief starts only light work, and only while the machine is not busy. Each saves when you leave the field. An unreadable CPU or memory reading counts as busy.</p>
-          <label class="row">
-            <span>Heavy lanes max</span>
-            <input id="admissionHeavyMax" type="number" class="input-native" inputmode="numeric" min="1" max="20" step="1" aria-describedby="admissionHeavyMaxHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Heavy lanes</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="1" data-max="20" id="admissionHeavyMax" aria-describedby="admissionHeavyMaxError" aria-details="admissionHeavyMaxHelp"></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="admissionHeavyMaxError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="admissionHeavyMaxHelp" class="field-help">How many heavy lanes may run at once; past it only light work starts. 1 to 20, default 3. For now the chief's admission rule keeps its own limit of 3; it uses this value once it is updated to read it.</p>
-          <label class="row">
-            <span>CPU busy above (%)</span>
-            <input id="admissionCpuMaxPct" type="number" class="input-native" inputmode="numeric" min="10" max="100" step="1" aria-describedby="admissionCpuMaxPctHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">CPU limit</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="10" data-max="100" id="admissionCpuMaxPct" aria-describedby="admissionCpuMaxPctError" aria-details="admissionCpuMaxPctHelp"><span class="settings-row-unit">%</span></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="admissionCpuMaxPctError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="admissionCpuMaxPctHelp" class="field-help">Past the heavy limit, light work starts only while CPU use is at or under this. 10 to 100, default 75.</p>
-          <label class="row">
-            <span>Free memory needed (GB)</span>
-            <input id="admissionFreeMemMinGb" type="number" class="input-native" inputmode="numeric" min="1" max="256" step="1" aria-describedby="admissionFreeMemMinGbHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Free memory</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="1" data-max="256" id="admissionFreeMemMinGb" aria-describedby="admissionFreeMemMinGbError" aria-details="admissionFreeMemMinGbHelp"><span class="settings-row-unit">GB</span></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="admissionFreeMemMinGbError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="admissionFreeMemMinGbHelp" class="field-help">Past the heavy limit, light work starts only while at least this much memory is free. 1 to 256, default 4.</p>
           <div class="row">
             <span>What counts as heavy</span>
@@ -187,40 +263,53 @@
           <p id="admissionWeightHelp" class="field-help">Heavy: work in a repo with an end-to-end test suite, and a change carried across many repos at once. Light: documentation work (issues labelled <code>documentation</code> or <code>docs</code>), work in a repo without one, and any plan row whose weight is set to light.</p>
           <h3 class="opt-group-title" id="chiefGatesTitle">Gates</h3>
           <p class="opt-hint">Where a repo's checks run before a change ships. The chief's gate tools read these; the launcher runs no gate itself.</p>
-          <label class="row">
-            <span>Run gates on other machines</span>
-            <select data-track="chief.gate-mode" id="gateRemoteModeSelect" class="select-native" aria-describedby="gateRemoteModeHelp">
-              <option value="off">Off</option>
-              <option value="when-busy">When this PC is busy</option>
-              <option value="always">Always</option>
-            </select>
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Remote gates</span>
+              <select data-track="chief.gate-mode" id="gateRemoteModeSelect" class="settings-row-select" aria-describedby="gateRemoteModeHelp">
+                <option value="off">Off</option>
+                <option value="when-busy">When this PC is busy</option>
+                <option value="always">Always</option>
+              </select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
+          </div>
           <p id="gateRemoteModeHelp" class="field-help"><strong>Off</strong>: every gate runs on this PC. <strong>When this PC is busy</strong>: a gate that would wait here goes to a free host. <strong>Always</strong>: a host is tried first. A host that is busy or cannot be reached leaves the gate on this PC. For now the chief's gate tools run everything here; they use this once they are updated to read it.</p>
-          <label class="row">
-            <span>Max gates at once on this PC</span>
-            <input id="gateMaxLocal" type="number" class="input-native" inputmode="numeric" min="1" max="10" step="1" aria-describedby="gateMaxLocalHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Gates at once</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="1" data-max="10" id="gateMaxLocal" aria-describedby="gateMaxLocalError" aria-details="gateMaxLocalHelp"></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="gateMaxLocalError" role="alert" hidden></span>
+            </label>
+          </div>
           <p id="gateMaxLocalHelp" class="field-help">1 to 10, default 2. For now the gate tools keep their own limit of 2.</p>
           <div class="stacked">
             <span id="gateHostsLabel">Gate hosts</span>
             <ul id="gateHostsList" class="card-list outbox-roots" aria-labelledby="gateHostsLabel"></ul>
           </div>
-          <label class="stacked">
-            <span>Host alias</span>
-            <input id="gateHostAlias" type="text" class="input-native" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="gateHostsHelp">
-          </label>
-          <label class="stacked">
-            <span>SSH destination</span>
-            <input id="gateHostDestination" type="text" class="input-native" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="user@host" aria-describedby="gateHostsHelp">
-          </label>
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Host alias</span>
+              <input id="gateHostAlias" type="text" class="row-control-input" maxlength="32" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="gateHostsHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+            <label class="settings-row row-control">
+              <span class="settings-row-label">SSH destination</span>
+              <input id="gateHostDestination" type="text" class="row-control-input" maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="user@host" aria-describedby="gateHostsHelp">
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+            </label>
+          </div>
           <div class="row outbox-root-add">
             <button data-track="chief.gate-host-add" id="gateHostAdd" type="button" class="button-tint" aria-describedby="gateHostsHelp">Add host</button>
           </div>
           <p id="gateHostError" class="field-error" role="alert" hidden></p>
           <p id="gateHostsHelp" class="field-help">Machines this PC reaches over SSH with a key, never a password. The list stays on this PC. Gates use these hosts once routing is on. Test runs the gate runner's smoke test on the host; a first run can take a few minutes.</p>
-          <div class="row">
-            <span>How to install a gate host</span>
-            <a data-track="chief.gate-guide" class="button-ghost" href="https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/testing/remote-gate-hosts.md" target="_blank" rel="noopener">Open</a>
+          <div class="row-control-group" data-row-surface="settings">
+            <div class="settings-row row-control">
+              <span class="settings-row-label">Install a gate host</span>
+              <span class="row-control-links"><a data-track="chief.gate-guide" class="reference-link" href="https://github.com/ferraroroberto/project-scaffolding/blob/main/docs/testing/remote-gate-hosts.md" target="_blank" rel="noopener">Open</a></span>
+            </div>
           </div>
           <h3 class="opt-group-title" id="chiefRulesTitle">How the chief works</h3>
           <!-- Drawn by settings/chief-explainer.js from GET /api/config/chief-explainer. -->
@@ -241,9 +330,11 @@
             <p class="opt-hint">Safety rules, shown so you know what to expect. They cannot be changed.</p>
             <ul id="chiefRules" class="channel-steps chief-rules" aria-labelledby="chiefFixedTitle"></ul>
           </div>
-          <div class="row">
-            <span>Chief prompt</span>
-            <button data-track="chief.prompt" type="button" class="button-ghost" data-open-document="chief-prompt" aria-haspopup="dialog" aria-describedby="chiefPromptHelp">Open</button>
+          <div class="row-control-group" data-row-surface="settings">
+            <div class="settings-row row-control">
+              <span class="settings-row-label">Chief prompt</span>
+              <span class="row-control-links"><button data-track="chief.prompt" type="button" class="reference-link" data-open-document="chief-prompt" aria-haspopup="dialog" aria-describedby="chiefPromptHelp">Open</button></span>
+            </div>
           </div>
           <p id="chiefPromptHelp" class="field-help">The prompt the chief starts from, read live from the fleet. Its links open the notes it loads when it needs them.</p>
         </div>

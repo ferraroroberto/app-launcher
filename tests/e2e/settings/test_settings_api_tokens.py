@@ -48,7 +48,6 @@ _JOBS = {
             "stuck": False,
             "queue_depth": 0,
             "run_count": 0,
-            "pinned_count": 0,
             "stats": {
                 "p50": None,
                 "p95": None,

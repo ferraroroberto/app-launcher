@@ -48,6 +48,7 @@
   </script>
   <!-- base.css first: form controls inherit the page font (its README's
        load-order contract, project-scaffolding#266). -->
+  <link rel="stylesheet" href="/static/_vendored/shell/tokens/tokens.css">
   <link rel="stylesheet" href="/static/_vendored/shell/base/base.css">
   <link rel="stylesheet" href="/static/_vendored/surfaces/card/card.css">
   <!-- home-head.css overrides the card's own padding for the 52px header row
@@ -62,6 +63,8 @@
   <link rel="stylesheet" href="/static/_vendored/controls/segmented/segmented.css">
   <link rel="stylesheet" href="/static/_vendored/surfaces/modal/modal.css">
   <link rel="stylesheet" href="/static/_vendored/surfaces/settings-group/settings-group.css">
+  <link rel="stylesheet" href="/static/_vendored/controls/row-control/row-control.css">
+  <link rel="stylesheet" href="/static/_vendored/controls/reference-link/reference-link.css">
   <link rel="stylesheet" href="/static/_vendored/access/security-settings/security-settings.css">
   <link rel="stylesheet" href="/static/_vendored/access/sign-in/sign-in.css">
   <link rel="stylesheet" href="/static/_vendored/controls/action-row/action-row.css">
@@ -723,6 +726,7 @@
     <!-- @include views/settings-pane.html -->
 
     <!-- @include views/settings-sheets.html -->
+    <!-- @include views/channels-sheets.html -->
     <!-- @include views/tunnels-sheets.html -->
     <!-- @include views/voice-connector-sheet.html -->
     <!-- @include views/chief-sheet.html -->
@@ -750,6 +754,7 @@
     <!-- @include views/board-plan-note-dialog.html -->
     <!-- @include views/board-plan-refine-dialog.html -->
     <!-- @include views/board-proof-fix-dialog.html -->
+    <!-- @include views/board-queue-dialog.html -->
 
     <!-- @include views/usage-sheets.html -->
     <!-- @include views/progress-sheet.html -->

@@ -107,7 +107,7 @@ surfaces:
       - the tab's name and icon
       - one context line that names only the exceptions in their tone colour, in a compact form when the full one does not fit
       - the launcher health light left of the CPU reading, a green dot, amber triangle, red square or hollow ring for good, needs a look, not answering and not known
-      - the CPU reading, a muted percentage whose colour is the PC's health (amber after 2 minutes averaging 80% or more or when the hub says watch, red after 5 minutes at 95% or more or when the hub says act), or a dash when no sample was taken
+      - the CPU reading, the whole PC's CPU as local-llm-hub measures it, a muted percentage whose colour is the PC's health (amber after 2 minutes averaging 80% or more or when the hub says watch, red after 5 minutes at 95% or more or when the hub says act), or a dash when there is no reading from local-llm-hub
       - the theme toggle
       - the Settings gear
     does:
@@ -183,7 +183,8 @@ surfaces:
       - Done closes
     states:
       - Cleared instead of OK, naming the condition, while a cleared one is still over its limit and nothing else is flagged
-      - a dash instead of a number when the server could not take a sample
+      - a dash in the header and No reading from local-llm-hub on the CPU row when the hub gives no figure, the server's own sample never standing in
+      - a Processes row saying why when the server could not take a sample
       - Not available under Top memory users when the hub sends no readable list, never an empty section
       - no disk rows when the hub sends none, and Not confirmed on a disk the hub could not judge, never a healthy-looking row
       - Unknown instead of an address, with Copy disabled, when the PC's address could not be read
@@ -249,6 +250,7 @@ surfaces:
       state: update-deployed
     reach:
       - appears when the server reports a build newer than the one this page booted with
+      - appears at once when a part of the page loaded on first use fails to load from such a build
     holds:
       - the text New version available
       - a Reload button
@@ -394,6 +396,8 @@ surfaces:
         via: Usage card
       - to: code.sessions
         via: Sessions card
+      - to: code.gates
+        via: Gates card
       - to: code.projects
         via: Projects card
       - to: code.detail-empty
@@ -518,13 +522,17 @@ surfaces:
     reach:
       - the second card of the Code tab
     holds:
-      - one row per running session with the title, a line of folder, model, status, age and uptime, a status mark and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
-      - the mark is a spinner while the agent works, a blue dot while it waits for you, a red dot after a Stop until the row leaves, a question mark when the status cannot be read, and nothing when idle or detached
+      - one row per running session with the title, a line of folder, model, status, age and uptime, a plain CPU percentage, a status mark (none while idle or detached) and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
+      - the mark is a spinner while the agent works, a blue dot while it waits for you, a pause symbol while it is idle, a red dot after a Stop until the row leaves, a question mark when the status cannot be read, and nothing when detached
+      - the CPU percentage is the session's share of all the machine's cores, in tabular figures, and a dash when it is unknown
       - the chief's row first, with Start while it is stopped
       - a Telegram summary row that counts the hidden channel sessions
+      - the CPU fold after the rows
+      - the Waiting to start fold, last
     does:
       - tap a row opens that session's view
       - each row's kebab opens its menu
+      - tap or click a row's CPU percentage opens its processes; hovering it says the share, the cores and the memory
       - on a touch screen a row swipes right to Stop and left to Copy link
       - with a mouse, hovering highlights the whole row
     states:
@@ -543,6 +551,89 @@ surfaces:
         via: Telegram row
       - to: code.projects
         via: Show projects
+      - to: code.sessions-cpu
+        via: CPU fold
+      - to: code.waiting-to-start
+        via: Waiting to start fold
+
+  - id: code.name-popover
+    area: code
+    title: Whole session name
+    root: data-surface
+    walk:
+      none: it opens on a mouse hover over a shortened name
+    reach:
+      - with a mouse, rest on a session name ending in an ellipsis, in the Sessions card or the session view's header
+    holds:
+      - the whole name of the session
+    does:
+      - moving off the name closes the popover
+      - a tap or click on the row, the name included, opens the session
+    states:
+      - a name that fits shows no popover
+      - a touch screen has no popover
+
+  - id: code.sessions-cpu
+    area: code
+    title: CPU by owner
+    root: data-surface
+    walk:
+      state: initial
+      from: code.sessions
+    reach:
+      - under the session rows of the Sessions card, above Waiting to start, folded until tapped
+    holds:
+      - a summary that always shows, the share of this PC's CPU in use, the same reading as the page header's
+      - one bar split into Lanes, Jobs, Apps and Other, the rest of the bar idle
+      - one row each for Lanes, Jobs, Apps, Other and Idle with its share
+    does:
+      - folds and opens from its summary; it stays as left until the page is reloaded
+    states:
+      - "loading: reading…, until the first read answers"
+      - "unknown: the summary says unknown and a line says there is no reading from local-llm-hub, never 0%"
+
+  - id: code.waiting-to-start
+    area: code
+    title: Waiting to start
+    root: data-surface
+    walk:
+      state: initial
+      from: code.sessions
+    reach:
+      - the last part of the Sessions card, folded until tapped
+    holds:
+      - a summary that always shows, the live lanes of the worker cap, the free slots and, when nothing can start, what holds the queue
+      - one grey row per queued lane that would start next, never more than the free slots and one per repo, with the issue title and a line of repo#N and the plain reason it has not started, or starts next
+    does:
+      - folds and opens from its summary; its rows do nothing
+    states:
+      - "loading: reading…, until the first read answers"
+      - "empty: Every lane is in use, or No queued work can start now"
+      - "off: the summary says auto-drain is off or the worker cap is 0, and nothing is listed"
+      - "unknown: not known right now, never an empty queue"
+      - absent on a PC with no fleet-config folder
+    why: it answers why fewer lanes build than the cap allows
+
+  - id: code.gates
+    area: code
+    title: Gates card
+    root: data-surface
+    walk:
+      state: initial
+      from: code.tab
+    reach:
+      - the card under Sessions on the Code tab, open until folded
+    holds:
+      - one row per gate starting, running or queued on this PC, ordered running, starting, waiting then unknown, this PC before a gate host, oldest first, titled with its repo and, in a lane worktree, its issue
+      - each row's line says starting (checks before the queue), running or waiting for a slot, the time since it started, local or the gate host, and its published stage with N of M (or stage unknown), else how far along it is against the repo's usual duration, or no history
+      - the count of gates in the title
+    does:
+      - folds and opens from its title; its rows do nothing
+    states:
+      - "loading: Reading gates…, until the first read answers"
+      - "empty: No gate running, only after a read returned none"
+      - "unknown: a line saying the gate files could not be read, never No gate running"
+      - "error: Could not load the gates, with a Retry button; a later failed read keeps the last list under a line saying live data is unavailable"
 
   - id: code.session-menu
     area: code
@@ -554,15 +645,12 @@ surfaces:
     reach:
       - the kebab on a session row
     holds:
-      - Terminal and Chat
-      - Background tasks and Links
-      - Open in new window
-      - Copy path
-      - Rename and Copy link
-      - Restart, on a Claude session the server says can resume
-      - Hand to chief, or Release from chief on a session the chief manages
-      - Stop, last, behind a divider
+      - three blocks with a divider between each
+      - first block, Terminal and Chat, Background tasks and Links, Open in new window
+      - second block, Rename, Copy path and Copy link, Restart on a Claude session the server says can resume, Hand to chief or Release from chief on a session the chief manages
+      - last block, Compact and quit on a full-control Claude session other than the chief's and a Telegram one, then Stop in danger colour
     does:
+      - Compact and quit sends /compact, marks the row compacting until the compaction is recorded, then quits the session; a compaction that fails or does not finish in ten minutes leaves it running and a toast says why
       - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which, with the reason when an Antigravity session has no link
       - Restart asks first, naming the session, then quits it and resumes the same conversation in a new session in the same folder
       - Hand to chief marks the session as the chief's, with the issue its branch or worktree names, and tells the chief; the row then wears a chief chip
@@ -625,6 +713,25 @@ surfaces:
       - to: chrome.confirm
         via: Restart or Stop
 
+  - id: code.lane-processes
+    area: code
+    title: Processes of a session
+    root: data-surface
+    walk:
+      none: "the figure needs a CPU reading from the hub, which a synthetic instance has none of"
+    reach:
+      - the CPU percentage on a session's row in Code › Sessions
+      - the CPU percentage in an open session's header
+    holds:
+      - the session's title and its share of the machine, cores used and memory
+      - its processes, busiest first, each with its CPU share, memory and process id
+    does:
+      - Open session opens that session's view (Done, when it is already the one on screen); the header ✕ closes
+    states:
+      - "loading: Reading processes…"
+      - "empty: No processes in this lane"
+      - "error: The processes can't be read right now"
+
   - id: code.channel-list
     area: code
     title: Telegram sessions list
@@ -636,7 +743,7 @@ surfaces:
     reach:
       - the Telegram summary row in the Sessions card
     holds:
-      - a read-only list of the running Telegram channel sessions
+      - a read-only list of the running Telegram channel sessions, each with its context use (orange above 30%, red above 50%)
     does:
       - Done closes; there is no Stop or delete here by design
     states:
@@ -688,6 +795,8 @@ surfaces:
     holds:
       - the heading's count of repos behind, or how far an update run is, in package moves
       - an Update button with the count of package moves it would make, and Refresh (check for new versions)
+      - "a Go live automatically switch: a merged runtime bump is pulled, installed and restarted without a tap"
+      - "on a runtime row whose app is not live, both releases (installed and pinned), the commit the app serves and the last go-live reason; a fact that cannot be read says live unknown"
       - "a Package sources section: one line per known package with its latest release, why it could not be read, or that no project on this computer uses it"
       - "the repo rows split into In this update (the moves planned, running or last made) and Not in this update (up to date, skipped or unknown, each saying why), each heading with its count"
       - 'one row per project and package it pins - the version it is on, one chip (up to date, behind with both versions, local checkout behind origin, version unknown, updated or gate failed), the last run''s reason where it did not update, and the update bot''s PR (open with a link, or unknown with why)'
@@ -696,6 +805,7 @@ surfaces:
     does:
       - reads on open and on Refresh, which checks for new versions; a toast says it is refreshing, then what it found or that it failed
       - Update opens the run sheet for a run that merges every pass whose release has a changelog entry, majors included
+      - the Go live automatically switch saves at once
       - a row's link button opens the bump pull request
       - a row's revert button asks once, then moves that repo back
       - a behind row's update button asks once, then moves only that package in only that repo and opens the run sheet; during a run it says one is already running
@@ -721,7 +831,7 @@ surfaces:
     holds:
       - "three labelled sections: Package sources, In this update and Not in this update, the last two with their row counts"
       - the plan, one line per package move with its versions, and every other pin with why it will not move
-      - during a run, how far it is in package moves and what that counts (one per repo and package), the finished, running and waiting moves in run order, naming the update bot's superseded PRs it closed or could not confirm closed
+      - during a run, how far it is in package moves and what that counts (one per repo and package), the finished, running and waiting moves in run order, the running one with the step it is on and how long that step has run, naming the update bot's superseded PRs it closed or could not confirm closed
       - after it, In this update opens with the totals per result naming each repo, package and versions (updated folded), then one line per move, those that need a person first; Not in this update gives the rest with their reasons
       - on a failed repo that kept its branch, its failing checks folded, Copy fix prompt and Send to chief; on an unknown one, its cause, a Next line and the same two buttons
     does:
@@ -934,15 +1044,15 @@ surfaces:
       - a session drawer's Open on the Board
       - a link that carries a session id
     holds:
-      - a bar with Back, the title, the model chip, the context ring, a Terminal and Chat switch and the actions menu; the title is an icon (the Code glyph, or the crown for the chief) and the name, in the Code tab header's own type; on a phone the title has its own row above the rest, one line, ellipsized when long, and its icon and name sit exactly where the Code tab's header icon and title sit
+      - a bar with Back, the title, the model chip, the context ring, the session's CPU as a plain percentage beside it (a dash when unknown; a known one opens its processes), a Terminal and Chat switch and the actions menu; the title is an icon (the Code glyph, or the crown for the chief) and the name, in the Code tab header's own type; on a phone the title has its own row above the rest, one line, ellipsized when long, and its icon and name sit exactly where the Code tab's header icon and title sit
       - the Chat pane or the terminal, one at a time
       - the composer under either
       - a status strip with the terminal's state and activity
     does:
-      - Back closes the view
+      - Back closes the view and returns to the tab it was opened from, which its label names (Back to Life), with that tab scrolled where it was; after a link straight to a session it goes to Code
       - the switch changes mode and remembers it per session
       - the title and the model chip follow the session while the view is open, in either mode
-      - a tap on the context ring toasts how full the window is; a Claude or Antigravity session always shows the ring with its percentage beside it, or a dash and the reason while the number is unknown
+      - a tap on the context ring toasts how full the window is; a Claude or Antigravity session always shows the ring with its percentage beside it, or a dash and the reason while the number is unknown; the ring turns orange above 30% and red above 50%
       - the terminal takes more rows when its box grows; a full-screen agent pans up when it shrinks, as does the PC mirror window
       - opening or returning to the terminal re-fits it to this screen when another device on the same session had resized it
       - a phone takes the terminal's size back when a desktop browser on the same session changed it, so its screen never stays garbled
@@ -1573,6 +1683,8 @@ surfaces:
         via: Start with
       - to: board.issue-menu
         via: row kebab
+      - to: board.queue-sheet
+        via: Not planned's Select, then Send to queue
 
   - id: board.worktree-menu
     area: board
@@ -1619,9 +1731,32 @@ surfaces:
       - Copy link
       - Start with playbook, once a playbook exists
       - Open in Jobs, on a job's own row
+      - Send to queue, on a Not planned row
     links:
       - to: board.playbook-start
         via: Start with playbook
+      - to: board.queue-sheet
+        via: Send to queue
+
+  - id: board.queue-sheet
+    area: board
+    title: Send to queue sheet
+    root: data-surface
+    walk:
+      state: initial
+      from: board.backlog
+      trigger:
+        - ".board-bucket[data-bucket='not_planned'] .board-issue-kebab"
+        - '.row-menu [data-item="board-issue-queue"]'
+    reach:
+      - Send to queue in a Not planned row's menu
+      - Select in the Backlog's Not planned group, tick the issues (or Select all), then Send to queue
+    holds:
+      - the picked issues, in the order picked
+      - Back of the queue (the default) or Front of the queue
+      - a Send button, disabled with the reason while the chief is not running
+    does:
+      - Send tells the chief in one message which issues to queue and at which end; the chief writes the plan, and a row leaves Not planned once the plan holds it
 
   - id: board.digest
     area: board
@@ -1698,11 +1833,12 @@ surfaces:
       - the plan as Questions, Lanes, Queued, In progress and Parked groups of issue rows, each foldable
       - a held row's live state on a third line, starting with unknown when its blocker could not be read
       - a queued row a trigger added says which one, by label, by red CI or by schedule
+      - a queued row with no brief wears a No brief chip, with the reason on hover, and the card's header counts them, folded or open
       - the questions the chief waits on you for, counted in the Board header and the nav badge
       - a question row's text, with its issue ref and the day it was asked on the line under it
       - a Sent answers group, a row per answer sent from the Board until it lands, the same on every device
     does:
-      - tap a row with a note glyph opens its plan note
+      - tap a row with a note glyph or a No brief chip opens its plan note
       - tap a question opens the answer sheet
       - on a phone, swipe a question left or right to Remove it, with no message to the chief; an Undo toast holds the removal for six seconds before it is written
       - Retry on a failed sent answer resends that answer alone
@@ -1729,8 +1865,10 @@ surfaces:
       trigger: ".board-plan-row:has(.board-plan-note-glyph) .action-row-main"
     reach:
       - a plan row with the note glyph, one that carries a note or is held
+      - a queued row with the No brief chip
     holds:
       - the row's note in full
+      - on a queued row with no brief, why it cannot start (headed No brief when it has no note)
       - on a held row, headed Held, its live state, the reason and what clears it
       - an Open on GitHub button
 
@@ -1846,6 +1984,7 @@ surfaces:
     holds:
       - the live sessions that are working or about to be, including the chief, as session rows, counted in the card's summary
       - on every session row, a chip naming its agent and model, accented while the lane runs on Neon
+      - a session row too narrow for its repo and status moves the status word to the next line whole, and cuts only a repo name longer than a line
       - on a Claude session's row, its issue ahead of its name when it works one, its state as a chip, one line on what it is doing (Doing) or why it stopped (Stopped), and an open button for its PR when it opened one
     does:
       - tap a row opens its drawer
@@ -2038,7 +2177,7 @@ surfaces:
     reach:
       - the PRs and jobs card on the Board
     holds:
-      - first any supervised part that is not ok (the session host, a channel bot's plugin server, a coding session that died without a clean end), then open PRs, then today's failed, unconfirmed and stuck job runs, then red CI (a repo's own red in the Mac nightly counts as its red CI)
+      - first any supervised part that is not ok (the session host, a channel bot's plugin server, a coding session that died without a clean end), then today's failed, unconfirmed and stuck job runs, then red CI (a repo's own red in the Mac nightly counts as its red CI), then open PRs
     does:
       - tap a PR opens it on GitHub; tap a job run opens that job in Jobs
       - a flagged session host's copy button copies the command that restarts it; the app never restarts it on its own
@@ -2352,7 +2491,7 @@ surfaces:
     holds:
       - the job's details and flags
       - Kill stuck run, when a live run is stuck
-      - recent runs, each with its output, that can be pinned and re-run
+      - recent runs as one-line rows, each with its output; a job with params can re-run one
       - a run that started more than 15 minutes after its fire says how long it waited, and behind which job
       - a Run now button
     does:
@@ -2395,7 +2534,7 @@ surfaces:
     holds:
       - a name and a kind, script, inline or HTTP, with the fields of that kind
       - arguments and a schedule type, from manual to monthly on the first such weekday, with the fields that type needs
-      - a cooldown, a mutex group, Alert to Telegram if failed and Require confirmation before running
+      - a cooldown, a mutex group, the Telegram on failure and Confirm before run switches
       - chains to run on success and on failure
       - optional parameters with an Add parameter button
       - a webhook provider with a secret, events and mappings
@@ -2726,12 +2865,16 @@ surfaces:
       - one row per live session, newest first, with its name (the skill's until it has one), running or waiting, the age of that state and a kebab
     does:
       - a row opens that session on the Code tab
+      - on a touch screen a swipe right stops the session and a swipe left pins or unpins its saved conversation
     states:
+      - "Pin is disabled with the reason Not saved yet until Life OS records the conversation, or Not checked when that can't be read"
       - "hidden with nothing running, and during a search"
       - "session host unreadable: Couldn’t check for running sessions"
     links:
       - to: lifeos.live-menu
         via: row kebab
+      - to: input.swipe-row
+        via: swipe a row
 
   - id: lifeos.live-menu
     area: lifeos
@@ -2743,7 +2886,7 @@ surfaces:
     reach:
       - the kebab of a row under Live now
     holds:
-      - Open on Code and Rename
+      - Stop, Pin or Unpin its saved conversation (greyed with the reason when there is none), Open and Rename
     links:
       - to: terminal.rename-dialog
         via: Rename
@@ -3392,20 +3535,20 @@ surfaces:
       - Chief settings in the chief's row menu
     holds:
       - "the chief's model and the worker cap, 0 to 10 (0: the chief starts no lanes on its own)"
-      - Count only chief-dispatched sessions
+      - Chief sessions only, a switch for what the worker cap counts
       - "Automations, one switch each: Doorbell, Auto-drain queue, Chief job failures, Chief CI failures, Job self-heal, Weekly proposals, Ask when a lane is free, Batch confirm by voice, Grok Bot and Grok auto-switch"
-      - "Fallback check (minutes, 0 = off): the launcher's backup wake for the chief"
+      - "Fallback, in minutes (0 = off): the launcher's backup wake for the chief"
       - "Autopilot (Off, Dry run or On, off by default): the launcher closes out a finished lane without waking the chief"
       - "Queue triggers, each off by default: Label (with its label name), Red CI and Schedule (with its entries, one per line: daily or a weekday, a time, the issue, an optional brief)"
-      - "Timings, one number each: Re-ring after, Re-offer mail after, Hold turn end once per and Stall watchdog"
-      - "Admission, one number each: Heavy lanes max, CPU busy above and Free memory needed, then a read-only line on what counts as heavy"
-      - "Gates: Run gates on other machines (Off, When this PC is busy or Always), Max gates at once on this PC, the gate hosts (alias and SSH destination, each with a Test button that runs the gate runner's smoke test and answers Passed, Failed or Unknown, or Reachable, Not reachable or Unknown when the runner is not on this PC, and a kebab; a mac host known only from this PC's Mac pre-merge setting is listed with no address and no kebab), a form with Add host, and a link to the gate host install guide"
+      - "Timings, one number each: Re-ring after, Re-offer, Hold turn and Stall after"
+      - "Admission, one number each: Heavy lanes, CPU limit and Free memory, then a read-only line on what counts as heavy"
+      - "Gates: Remote gates (Off, When this PC is busy or Always), Gates at once, the gate hosts (alias and SSH destination, each with a Test button that runs the gate runner's smoke test and answers Passed, Failed or Unknown, or Reachable, Not reachable or Unknown when the runner is not on this PC, and a kebab; a mac host known only from this PC's Mac pre-merge setting is listed with no address and no kebab), a form with Add host, and an Install a gate host link"
       - a one-line explanation under every control
       - "How the chief works, read-only: the loop strip (Lane ends, Doorbell, Inbox, Verify, Stop and plan, Drain next)"
       - "Right now: the live values (worker cap, doorbell, fallback ring, auto-drain, compact and the four timings), each a button to its setting"
       - "Voice settings, read-only: every voice connector and batch confirm setting with its value now and where in Settings it is set"
       - "Asks you when, Never does and the fixed safety rules with their numbers"
-      - "Grok Bot directive and Chief prompt, each with an Open button"
+      - "Grok Bot directive and Chief prompt, each with an Open link"
     links:
       - to: settings.document
         via: Open on Grok Bot directive or Chief prompt
@@ -3435,7 +3578,7 @@ surfaces:
       - Settings › Connections › Telegram
     holds:
       - the bots, with a green dot while one runs, "Not listening" when a running bot's plugin server is gone and a "Needs you" chip when the automatic restart did not bring it back
-      - "Sessions: the switch that hides Telegram sessions from the Board and the session list"
+      - "Sessions: the Hide from Board and Auto-start sessions switches and the default Model"
       - the checks, the profiles, the skills a bot can bind, the setup steps and what to do if the bot does not answer
     states:
       - No bots yet, with the step that adds them
@@ -3456,7 +3599,7 @@ surfaces:
     holds:
       - Restart bot
       - the bot's name, skill and model
-      - "Earlier conversations: Relay, Offer a resume when a chat starts and the idle close time"
+      - "Earlier conversations: Relay, Offer a resume and the idle close time"
       - the bot's status, with a Listening check while it runs
     does:
       - a running bot picks up a new skill or model when it restarts
@@ -3898,15 +4041,16 @@ surfaces:
 
   - id: input.swipe-row
     area: input
-    title: Skill row swipe
+    title: Row swipe
     root:
-      none: a gesture on a Life skill row, drawn inside the row.
+      none: a gesture on a list row, drawn inside the row.
     walk:
       none: "a swipe, and a walk only clicks"
     reach:
       - swipe a skill row on a touch screen
     holds:
-      - a swipe right resumes the newest conversation, a swipe left starts a new one
+      - on a skill row, a swipe right resumes the newest conversation, a swipe left starts a new one
+      - on a Live now row, a swipe right stops the session, a swipe left pins its conversation
     does:
       - past the full-swipe line a release commits the action; short of it the row rests open on its pane
     states:

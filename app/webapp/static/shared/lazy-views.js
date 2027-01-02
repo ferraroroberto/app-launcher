@@ -16,6 +16,7 @@
  * goes through loadView() or ifViewLoaded(). */
 
 import { state } from '../state.js';
+import { offerReload } from '../shell/stale-chunk.js';
 
 // Each view's loader wires it once; open() is its first data read, which
 // its own tab-click listener repeats on later visits.
@@ -24,6 +25,7 @@ const VIEWS = {
     pane: 'paneBoard',
     load: function () {
       return Promise.all([import('../board/board.js'), import('../board/board-dispatch.js')])
+        .catch(offerReload)
         .then(function (mods) {
           const view = { board: mods[0], dispatch: mods[1] };
           view.board.wireBoard();
@@ -37,7 +39,7 @@ const VIEWS = {
   jobs: {
     pane: 'paneJobs',
     load: function () {
-      return import('../jobs/jobs.js').then(function (jobs) {
+      return import('../jobs/jobs.js').catch(offerReload).then(function (jobs) {
         jobs.wireJobs();
         return { jobs: jobs };
       });
@@ -48,7 +50,7 @@ const VIEWS = {
   flow: {
     pane: 'paneFlow',
     load: function () {
-      return import('../coding-flow/page.js').then(function (page) {
+      return import('../coding-flow/page.js').catch(offerReload).then(function (page) {
         page.wireFlowPage();
         return { page: page };
       });

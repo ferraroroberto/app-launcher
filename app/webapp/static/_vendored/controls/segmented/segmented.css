@@ -70,8 +70,11 @@
   width: var(--icon-title);
   height: var(--icon-title);
 }
-.segmented-item:not(:disabled):not([aria-pressed="true"]):hover {
-  background: color-mix(in srgb, var(--muted) 10%, transparent);
+@media (hover: hover) and (pointer: fine) {
+  /* hover-state-exempt: a tint over the track, because --state-hover is the track's own grey */
+  .segmented-item:not(:disabled):not([aria-pressed="true"]):hover {
+    background: color-mix(in srgb, var(--muted) 10%, transparent);
+  }
 }
 .segmented-item:active:not(:disabled) { transform: scale(0.96); }
 
@@ -79,7 +82,7 @@
  * shadow), not a hue, is what says which one is on. */
 .segmented-item[aria-pressed="true"] {
   background: var(--card);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+  box-shadow: var(--segment-shadow, 0 1px 3px rgba(31, 35, 40, 0.18));
 }
 /* Dark: `card` is darker than the track (the track is a muted tint over the
  * card), so the card fill would read pressed in, not raised. The selection takes the same muted

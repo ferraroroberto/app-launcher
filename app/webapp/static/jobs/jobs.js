@@ -92,7 +92,10 @@ function appendRow(host, job) {
   const li = renderJobRow(job, rowHandlers);
   // The row whose job is in the docked detail pane keeps the accent-soft
   // tint (design.md master-detail).
-  if (state.sheetJob === job.id) li.setAttribute('aria-current', 'true');
+  if (state.sheetJob === job.id) {
+    li.classList.add('is-selected');
+    li.setAttribute('aria-current', 'true');
+  }
   host.appendChild(rowFrom(li, job));
 }
 
@@ -435,7 +438,6 @@ function redrawRunsList(jobId, runs) {
   runs.forEach(function (r) {
     list.appendChild(renderRunRow(jobId, r, job, declaredNames, {
       onSelect: function (runId) { selectRun(jobId, runId); },
-      onPin: function (run) { toggleRunPin(jobId, run); },
       onRerun: runJobNow,
     }));
   });
@@ -715,30 +717,6 @@ function stopLiveStream() {
   if (socket && (socket.readyState === WebSocket.CONNECTING ||
                  socket.readyState === WebSocket.OPEN)) {
     socket.close(1000, 'view changed');
-  }
-}
-
-async function toggleRunPin(jobId, run) {
-  const next = !run.pinned;
-  try {
-    await jsonApi(
-      '/api/jobs/' + encodeURIComponent(jobId) + '/runs/' + encodeURIComponent(run.run_id),
-      {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pinned: next }),
-      }
-    );
-    run.pinned = next;
-    const job = findJob(jobId);
-    if (job) {
-      job.pinned_count = Math.max(0, (job.pinned_count || 0) + (next ? 1 : -1));
-      refreshSheetDetails(job);
-    }
-    redrawRunsList(jobId, state.jobRuns[jobId] || []);
-    toast(next ? 'Run pinned.' : 'Run unpinned.', 'good', next ? { icon: 'pin' } : undefined);
-  } catch (exc) {
-    apiFailToast('Pin update failed', exc);
   }
 }
 

@@ -249,6 +249,12 @@ def test_board_drawer_chat_opens_chat_mode_for_the_same_session(
     assert transcript_calls, "Chat mode never read the session's transcript"
     assert all("/sessions/s-wait/" in u for u in transcript_calls)
 
+    # #3549: Back returns to the Board, though a wide window docked on Code.
+    back = authed_page.locator("#terminalBack")
+    expect(back).to_have_attribute("aria-label", "Back to Board")
+    back.click()
+    expect(authed_page.locator("#tabBoard")).to_have_attribute("aria-selected", "true")
+
 
 def test_board_drawer_survives_a_board_poll_mid_interaction(
     authed_page: Page, base_url: str

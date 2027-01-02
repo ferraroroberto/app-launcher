@@ -253,6 +253,8 @@ export { toast };
 export function apiFailToast(prefix, exc, opts) {
   if (exc instanceof AuthRequiredError) return;
   if (exc && exc.status === 401) { showLogin(); return; }
+  // shell/stale-chunk.js already put the reload prompt up for this one.
+  if (exc && exc.reloadOffered) return;
   const msg = (exc && exc.message) || exc;
   toast(prefix ? prefix + ': ' + msg : String(msg), 'error', opts);
 }

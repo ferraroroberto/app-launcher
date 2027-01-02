@@ -1,36 +1,28 @@
-"""Artifacts, pinning, and live output for Jobs-tab run records."""
+"""Artifacts, live output and running processes of Jobs-tab run records."""
 
 from __future__ import annotations
 
 import asyncio
-from typing import Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 
-from fastapi import APIRouter, HTTPException, Request, WebSocket
+from fastapi import APIRouter, HTTPException, WebSocket
 from fastapi.responses import FileResponse
 from starlette.websockets import WebSocketDisconnect
 
 from app.webapp.route_pools import JOBS_FILES, run_on
-from app.webapp.routers._helpers import known_run_dir, maybe_json
+from app.webapp.routers._helpers import known_run_dir
 from src import jobs as jobs_mod
+from src.jobs.run.running import running_job_roots
 from src.middleware import is_pc_itself, trust
 from src.middleware.credentials import ws_ticket
 
 router = APIRouter()
 
 
-@router.put("/api/jobs/{job_id}/runs/{run_id}")
-async def update_job_run(job_id: str, run_id: str, request: Request) -> dict:
-    """Update the keep-forever flag on one canonical run record."""
-    run_dir = known_run_dir(job_id, run_id)
-    if run_dir is None:
-        raise HTTPException(status_code=404, detail="unknown job or run")
-    body = await maybe_json(request)
-    if set(body) != {"pinned"} or not isinstance(body.get("pinned"), bool):
-        raise HTTPException(status_code=400, detail="body must be {pinned: bool}")
-    await run_on(JOBS_FILES, jobs_mod.write_run_json, run_dir, pinned=body["pinned"])
-    record = await run_on(JOBS_FILES, jobs_mod.read_run, run_dir)
-    record.setdefault("run_id", run_id)
-    return {"run": record}
+@router.get("/api/jobs/running")
+async def get_running_jobs() -> Dict[str, Any]:
+    """Root pid and create time of each running Job (see ``src.jobs.run.running``)."""
+    return await run_on(JOBS_FILES, running_job_roots)
 
 
 @router.get("/api/jobs/{job_id}/runs/{run_id}/artifacts/{filename:path}")

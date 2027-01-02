@@ -173,9 +173,6 @@
   list-style: none;
   margin: 0 0 10px;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
 }
 .jobs-runs-list > li {
   display: flex;
@@ -183,20 +180,20 @@
   gap: 4px;
   min-width: 0;
 }
+.jobs-runs-list > li + li { border-top: 1px solid var(--line-muted); }
 .jobs-run-btn {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
+  padding: 0 4px;
   background: transparent;
-  border: 1px solid var(--line);
-  border-radius: var(--radius-md);
+  border: 0;
   color: var(--fg);
   font: inherit;
   font-size: var(--font-caption);
   line-height: 1.3;
   text-align: left;
-  min-height: 40px;
+  min-height: var(--row-sm);
   flex: 1 1 auto;
   min-width: 0;
 }
@@ -212,20 +209,18 @@
 .jobs-run-btn .jobs-run-meta {
   flex: 1;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--muted);
   font-size: var(--font-body-sm);
 }
-.jobs-run-btn.selected {
-  border-color: var(--accent);
-  background: var(--accent-soft);
-}
+.jobs-run-btn.selected { background: var(--accent-soft); }
 .jobs-run-btn.selected .jobs-run-meta { color: var(--fg); }
-/* A run row's icon buttons (pin, re-run) are the vendored icon-button at the
-   44px floor: `stretch` in the row makes the button its full height, so the
-   centred glyph sits on the row's middle line. A pinned run's glyph takes
-   the accent: on, without a box. */
+/* A run row's Re-run is the vendored icon-button at the 44px floor: `stretch`
+   in the row makes the button its full height, so the centred glyph sits on
+   the row's middle line. */
 .jobs-runs-list > li > .icon-button { --icon-btn-box: var(--hit-min); }
-.jobs-runs-list > li > .jobs-pin-btn.selected { color: var(--accent); }
 
 .jobs-output-label {
   margin: 4px 0 6px;
@@ -269,6 +264,10 @@
   font-size: var(--font-body-sm);
 }
 .jobs-artifacts a {
+  text-decoration: none;
+  align-self: stretch;
+  min-width: 0;
+  line-height: var(--hit-min);
   color: var(--accent);
   overflow: hidden;
   text-overflow: ellipsis;

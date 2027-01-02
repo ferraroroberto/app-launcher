@@ -14,6 +14,9 @@ from websockets.exceptions import InvalidHandshake
 
 from tests._pc_trust import treat_testclient_as_pc
 
+#: No session: nothing to join.
+_EMPTY = {"sessions": [], "chief_questions": 0, "owner_checks": None, "stale": False}
+
 
 class TestListSessions:
     def test_empty_list_when_session_host_returns_none(self, webapp_client):
@@ -23,7 +26,7 @@ class TestListSessions:
         assert resp.status_code == 200
         body = resp.json()
         assert body.pop("age_seconds") >= 0
-        assert body == {"sessions": [], "chief_questions": 0, "owner_checks": None, "stale": False}
+        assert body == _EMPTY
 
     def test_lists_sessions_from_session_host(self, webapp_client):
         client, _, overrides = webapp_client
@@ -79,7 +82,7 @@ class TestListSessions:
         assert resp.status_code == 200
         body = resp.json()
         assert body.pop("age_seconds") >= 0
-        assert body == {"sessions": [], "chief_questions": 0, "owner_checks": None, "stale": False}
+        assert body == _EMPTY
 
 
 class TestSharedSessionName:
@@ -149,7 +152,7 @@ class TestSharedSessionName:
         assert resp.status_code == 200
         body = resp.json()
         assert body.pop("age_seconds") >= 0
-        assert body == {"sessions": [], "chief_questions": 0, "owner_checks": None, "stale": False}
+        assert body == _EMPTY
 
 
 class TestBoardPlacement:

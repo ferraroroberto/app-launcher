@@ -308,6 +308,8 @@ def is_safe_command_text(text: str, extra_chars: str) -> bool:
 # and ``=`` (a title has no legitimate use for it; keeping the set tight
 # costs nothing here).
 _SAFE_TITLE_CHARS = " .,:;()[]{}_-/#?"
+# The agent's picker shows a short name; the launcher's own label keeps it whole.
+_NATIVE_NAME_MAX_CHARS = 60
 
 
 def native_session_name_flags_for(agent_id: str, title: str) -> str:
@@ -319,7 +321,10 @@ def native_session_name_flags_for(agent_id: str, title: str) -> str:
     safe source of truth. Unsupported agents also return an empty string.
     """
     agent = SESSION_HOST_AGENTS.get(agent_id)
-    clean = title.strip()[:60]
+    clean = title.strip()
+    if len(clean) > _NATIVE_NAME_MAX_CHARS:
+        # ASCII dots: the session host's flag allowlist has no "…".
+        clean = clean[:_NATIVE_NAME_MAX_CHARS - 3].rstrip() + "..."
     if not agent or not agent.native_name_flag or not clean:
         return ""
     if not is_safe_command_text(clean, _SAFE_TITLE_CHARS):

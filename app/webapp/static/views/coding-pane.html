@@ -95,7 +95,7 @@
         <ul id="sessionsList" class="card-list action-rows" aria-label="Running sessions"></ul>
         <!-- Telegram channel sessions hidden from the list above (#1384): one
              flat row that opens the read-only list. channel-sessions.js. -->
-        <button type="button" id="sessionsChannelSummary" data-track="channel-summary" class="channel-row" aria-haspopup="dialog" hidden>
+        <button type="button" id="sessionsChannelSummary" data-track="channel-summary" class="channel-row row-hover" aria-haspopup="dialog" hidden>
           <span class="avatar session-avatar channel-row-avatar" data-badge="none">
             <svg class="icon avatar-glyph" aria-hidden="true" focusable="false"><use href="#i-send-horizontal"></use></svg>
           </span>
@@ -116,6 +116,57 @@
           <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-terminal"></use></svg>
           <p class="empty-state-message">No sessions launched from here yet.</p>
           <button data-track="coding.empty-show-projects" type="button" id="sessionsEmptyAction" class="empty-state-action">Show projects</button>
+        </div>
+        <!-- CPU (cpu-section.js): the hub's figures for the whole machine,
+             folded until tapped; the summary is the total. -->
+        <details id="cpuFold" class="next-start cpu-fold" data-surface="code.sessions-cpu">
+          <summary data-track="coding.fold-cpu" class="next-start-summary">
+            <span class="next-start-text">
+              <span class="overline">CPU</span>
+              <span id="cpuFoldLine" class="next-start-line">reading…</span>
+            </span>
+            <span class="next-start-chevron" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg></span>
+          </summary>
+          <div id="cpuBar" class="cpu-bar" role="img" hidden></div>
+          <ul id="cpuOwners" class="cpu-owners" aria-label="CPU by owner"></ul>
+          <p id="cpuUnknown" class="next-start-empty">Reading the CPU figures…</p>
+        </details>
+        <!-- Waiting to start (next-start.js): the queued lanes that start next
+             and what holds each. Folded until tapped; the summary always shows. -->
+        <details id="nextStart" class="next-start" data-surface="code.waiting-to-start">
+          <summary data-track="coding.fold-waiting-to-start" class="next-start-summary">
+            <span class="next-start-text">
+              <span class="overline">Waiting to start</span>
+              <span id="nextStartSummary" class="next-start-line">reading…</span>
+            </span>
+            <span class="next-start-chevron" aria-hidden="true"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-chevron-right"></use></svg></span>
+          </summary>
+          <ul id="nextStartList" class="card-list action-rows" aria-label="Waiting to start"></ul>
+          <p id="nextStartEmpty" class="next-start-empty">Reading what starts next…</p>
+        </details>
+        </div>
+      </details>
+
+      <!-- Gates: what is loading the machine. One row per gate running or
+           queued, read by gates-card.js; "No gate running" is a live read's
+           answer only. -->
+      <details data-surface="code.gates" class="card card--collapsible action-list gates-card" open>
+        <summary data-track="coding.fold-gates" class="collapse-summary">
+          <span class="collapse-main">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg>
+            <h3 id="gatesTitle" class="collapse-title">Gates</h3>
+          </span>
+          <span class="collapse-chevron" aria-hidden="true">›</span>
+        </summary>
+        <div class="collapse-body">
+        <ul id="gatesList" class="card-list action-rows" aria-label="Gates"></ul>
+        <div id="gatesState" class="empty-state" data-state="loading" role="status">
+          <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg>
+          <p class="empty-state-message">Reading gates…</p>
+        </div>
+        <div id="gatesEmpty" class="empty-state" hidden>
+          <svg class="icon empty-state-icon" aria-hidden="true" focusable="false"><use href="#i-hourglass"></use></svg>
+          <p class="empty-state-message">No gate running</p>
         </div>
         </div>
       </details>

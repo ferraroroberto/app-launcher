@@ -17,7 +17,7 @@
 
 import { apiFailToast, toast } from '../api.js';
 import { state } from '../state.js';
-import { openSessionOverlay } from '../sessions/session-overlay.js';
+import { forgetSessionOrigin, openSessionOverlay } from '../sessions/session-overlay.js';
 import { fetchSessions } from '../sessions/sessions.js';
 import { usage } from '../shell/usage.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
@@ -64,6 +64,7 @@ async function launchResumed(link, found, t0) {
   });
   if (!body || !body.session) throw new Error('The launch returned no session');
   openSessionOverlay(body.session);
+  forgetSessionOrigin();
   fetchSessions().catch(function () {});
   usage.track('resume-link.launched');
   console.info('[resume-link] launched ' + link.id.slice(0, 8) + ': overlay open in ' + elapsed(t0) + ' ms');
@@ -88,6 +89,7 @@ export async function openResumeLink(link) {
     const found = await terminalJsonApi('/api/claude-code/resolve-conversation/' + link.id + q);
     if (found.live_sid) {
       openSessionOverlay(listedSession(found.live_sid, found.session));
+      forgetSessionOrigin();
       usage.track('resume-link.live');
       console.info('[resume-link] live ' + link.id.slice(0, 8) + ': overlay open in ' + elapsed(t0) + ' ms');
     } else if (found.busy) {

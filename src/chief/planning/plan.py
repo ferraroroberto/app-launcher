@@ -4,7 +4,7 @@ The chief records its lanes, its queue and what waits on the owner in
 ``~/.claude/hooks/state/chief-plan.json`` (format v1, written only through
 fleet-config's ``chief_ops.py plan`` helper). This module is the app's reader,
 and it is tolerant by contract: unknown fields are dropped, a missing file or
-a plan with no queue rows, lanes or questions is ``empty``, and anything it
+a plan with no rows, lanes or questions is ``empty``, and anything it
 cannot trust is ``unreadable`` — never an exception, never an error toast. Status values pass through
 unvalidated; the card shows an unknown one as a neutral chip.
 
@@ -24,7 +24,13 @@ a string reads as blank. A queue row may also carry ``trigger`` (``label`` | ``c
 ``schedule``), the event that queued it without anyone asking, read the same way.
 So are a held row's ``reason`` (why), ``clears`` (the condition that releases it)
 and ``live`` (that condition's state as of the last plan write, starting with
-``unknown`` when it could not be read).
+``unknown`` when it could not be read). A ``queued`` row whose ``brief`` is
+blank or not a string carries ``no_brief: true``.
+
+Finished rows (merged or closed) are read as ``history``, never as ``queue``.
+A file no writer has touched since the writer began moving them still holds them
+in ``queue``, so a row's status decides, not the list it sits in. A finished
+row may carry ``closed_at`` (UTC ISO 8601), blank when the writer set none.
 """
 
 from __future__ import annotations
@@ -36,6 +42,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Sequence
 
 from src.chief.hook_state import NEEDS_FLEET_CONFIG, missing_note
+from src.chief.planning.queue_status import FINISHED, QueueStatus, queue_status
 
 logger = logging.getLogger(__name__)
 
@@ -44,6 +51,7 @@ SUPPORTED_VERSION = 1
 _LANE_FIELDS = ("repo", "session", "item", "status", "model")
 _QUEUE_FIELDS = (
     "repo", "ref", "title", "status", "note", "model", "trigger", "reason", "clears", "live",
+    "closed_at", "brief",
 )
 # What the backlog buckets read off a queue row: the card above has no use
 # for why a row is parked or what it waits for.
@@ -54,7 +62,9 @@ _DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 _WAITING_FIELDS = ("text", "ref", "repo", "detail", "recommendation")
 # Read only when the chief wrote a string: a number here is a wrong type, not
 # a label to show.
-_STRING_ONLY_FIELDS = frozenset({"model", "trigger", "reason", "clears", "live"})
+_STRING_ONLY_FIELDS = frozenset(
+    {"model", "trigger", "reason", "clears", "live", "closed_at", "brief"}
+)
 MAX_OPTIONS = 4
 _REF = re.compile(r"^([A-Za-z0-9._-]*)#(\d+)$")
 
@@ -83,6 +93,14 @@ def _rows(value: Any, fields: Sequence[str]) -> List[Dict[str, str]]:
         for entry in value
         if isinstance(entry, Mapping)
     ]
+
+
+def _mark_briefless(rows: List[Dict[str, Any]]) -> None:
+    """Flag each ``queued`` row with no brief as ``no_brief``: nothing can
+    start it. The brief is a path on this machine, so it is not passed on."""
+    for row in rows:
+        if not row.pop("brief") and queue_status(row) is QueueStatus.QUEUED:
+            row["no_brief"] = True
 
 
 def _wrong_type(value: Any) -> bool:
@@ -188,7 +206,7 @@ def read_chief_plan(path: Path, github_owner: str = "") -> Dict[str, Any]:
     ``{"state": "unreadable"}``. ``github_owner`` resolves question and
     queue-row refs to links; without it they stay plain text.
 
-    ``empty``: no file, or no queue rows, lanes or questions. ``unreadable``: see
+    ``empty``: no file, or no rows (live or finished), lanes or questions. ``unreadable``: see
     :func:`_load_plan`.
     """
     data = _load_plan(path)
@@ -196,14 +214,17 @@ def read_chief_plan(path: Path, github_owner: str = "") -> Dict[str, Any]:
         return {"state": "unknown", "note": NEEDS_FLEET_CONFIG}
     if isinstance(data, str):
         return {"state": data}
-    queue = _rows(data.get("queue"), _QUEUE_FIELDS)
+    rows = _rows(data.get("queue"), _QUEUE_FIELDS) + _rows(data.get("history"), _QUEUE_FIELDS)
+    queue = [row for row in rows if queue_status(row) not in FINISHED]
+    history = [row for row in rows if queue_status(row) in FINISHED]
     lanes = _rows(data.get("lanes"), _LANE_FIELDS)
     waiting = _waiting(data.get("waiting_on_roberto"), github_owner)
     # A chief with nothing queued is exactly when it asks what to work on, so
     # a question or a lane alone keeps the plan readable.
-    if not (queue or lanes or waiting):
+    if not (rows or lanes or waiting):
         return {"state": "empty"}
-    for row in queue:
+    _mark_briefless(rows)
+    for row in rows:
         row["ref_url"] = ref_url(row["ref"], row["repo"], github_owner)
     for lane in lanes:
         lane["ref_url"] = ref_url(lane["item"], lane["repo"], github_owner)
@@ -212,6 +233,7 @@ def read_chief_plan(path: Path, github_owner: str = "") -> Dict[str, Any]:
         "updated_at": _text(data.get("updated_at")),
         "lanes": lanes,
         "queue": queue,
+        "history": history,
         "waiting_on_roberto": waiting,
     }
 

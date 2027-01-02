@@ -149,9 +149,11 @@
         </div>
         <div id="screenPreset" class="segmented screen-preset" role="group" aria-label="Quality preset"></div>
         <p id="screenPresetNote" class="settings-footnote" aria-live="polite"></p>
-        <div class="switch-row settings-switch-row">
-          <span>Readout</span>
-          <button data-track="screen-quality.readout-toggle" type="button" id="screenReadoutToggle" class="toggle" role="switch" aria-checked="false" aria-label="Readout" aria-describedby="screenReadoutHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row">
+            <span class="settings-row-label">Readout</span>
+            <button data-track="screen-quality.readout-toggle" type="button" id="screenReadoutToggle" class="toggle" role="switch" aria-checked="false" aria-label="Readout" aria-describedby="screenReadoutHelp"><span class="knob"></span><span class="toggle-label">OFF</span></button>
+          </label>
         </div>
         <p id="screenReadoutHelp" class="field-help">Shows frames a second, data a second, the average frame size and the time from confirming a frame to the next one arriving, plus how long the PC takes to grab, compare, resize and encode.</p>
         <div class="detail-actions">
@@ -263,10 +265,13 @@
             <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
           </button>
         </div>
-        <label class="row">
-          <span>Issue number</span>
-          <input id="chiefLaneNumber" type="number" class="input-native" inputmode="numeric" min="1" step="1" required autofocus aria-describedby="chiefLaneHelp">
-        </label>
+        <div class="row-control-group" data-row-surface="edit">
+          <label class="settings-row row-control">
+            <span class="settings-row-label">Issue number</span>
+            <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="1" data-max="999999" id="chiefLaneNumber" required autofocus aria-describedby="chiefLaneNumberError" aria-details="chiefLaneHelp"></span>
+            <span class="row-control-error" id="chiefLaneNumberError" role="alert" hidden></span>
+          </label>
+        </div>
         <p id="chiefLaneHelp" class="field-help">This session's branch names no issue. Which <span id="chiefLaneRepo"></span> issue is it working on?</p>
         <div class="detail-actions">
           <button data-track="hand-to-chief.submit" type="submit" id="chiefLaneSubmit" class="button-primary detail-save-btn">Hand to chief</button>
@@ -295,3 +300,22 @@
       </form>
     </dialog>
 
+    <!-- The processes behind a session row's CPU percentage (sessions/lane-load.js).
+         Read-only: header close plus one full-width action. -->
+    <dialog id="laneSheet" class="detail-dialog" data-surface="code.lane-processes" data-track-view="sheet.lane-processes" aria-labelledby="laneTitle">
+      <div class="detail-card">
+        <div class="detail-header">
+          <h2 id="laneTitle"><svg class="icon" aria-hidden="true" focusable="false"><use href="#i-gauge"></use></svg> Processes</h2>
+          <button data-track="lane-processes.close" type="button" id="laneClose" class="icon-button detail-close" aria-label="Close">
+            <svg class="icon" aria-hidden="true" focusable="false"><use href="#i-x"></use></svg>
+          </button>
+        </div>
+        <p class="lane-sheet-head"><span id="laneName" class="lane-sheet-name" data-user-content></span><span id="laneSummary" class="muted small"></span></p>
+        <div id="laneState" role="status" aria-live="polite" hidden></div>
+        <ul id="laneRows" class="card-list action-rows" aria-label="Processes of this session"></ul>
+        <p id="laneMore" class="muted small" hidden></p>
+        <div class="detail-actions">
+          <button data-track="lane-processes.open" type="button" id="laneOpen" class="button-primary detail-save-btn">Open session</button>
+        </div>
+      </div>
+    </dialog>

@@ -807,17 +807,9 @@ async def rename_conversation(skill_id: str, request: Request) -> Dict[str, Any]
 # digest topic, which is no name to hand a session, and a cleared session name
 # only reverts that session to its automatic title.
 
-# The session host's own cap (``src.session_host._MANUAL_TITLE_MAX_CHARS``); that
-# module hosts the PTY stack, so the value is pinned by a test, not imported.
-_SESSION_NAME_MAX_CHARS = 60
-
-
 def session_name_for(title: str) -> str:
-    """A Life OS title as a session name: whole when it fits, else cut with an ellipsis."""
-    name = " ".join(title.split())
-    if len(name) <= _SESSION_NAME_MAX_CHARS:
-        return name
-    return name[:_SESSION_NAME_MAX_CHARS - 1].rstrip() + "…"
+    """A Life OS title as a session name, whole; the session host owns the length bound."""
+    return " ".join(title.split())
 
 
 async def sync_title_to_sessions(

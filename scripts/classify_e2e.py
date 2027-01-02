@@ -12,12 +12,13 @@ declared per-project in that repo's own `.fleet.toml` under an `[e2e]` table
 (see the `[e2e]` block in this repo's own `.fleet.toml` for a worked example,
 and `docs/e2e-routing.md` for the schema reference). This module only
 supplies the mechanism: load the declared rules, classify the diff against
-them in order, first match wins.
+them in order, first match wins. The one built-in is `_NEVER_UI`, the paths no
+browser loads, for a repo whose rules do not name them.
 
 Tiers:
 
-  * ``skip``    every changed path matched a declared "none" rule (no
-                browser impact) -> no browser suite runs.
+  * ``skip``    every changed path matched a declared "none" rule or is in
+                `_NEVER_UI` (no browser impact) -> no browser suite runs.
   * ``static``  the worst-matching path is a declared "static" rule (e.g. an
                 image asset or an inert vendored HTML fragment) -> a narrow
                 smoke target, declared as ``static_pytest_target``.
@@ -153,6 +154,9 @@ def _str_list(raw: object) -> tuple[str, ...] | None:
 
 
 _SURFACE_NAME = re.compile(r"[A-Za-z0-9_.-]+")
+# Paths no browser ever loads, so every repo routes them without a rule of its
+# own. `.ignore` only steers search tools, and a re-vendor regenerates it.
+_NEVER_UI = frozenset({".ignore"})
 # The files that define routing itself; a diff touching either never narrows.
 _ROUTING_SOURCES = frozenset({".fleet.toml", "scripts/classify_e2e.py"})
 
@@ -280,13 +284,16 @@ def _classify_one(path: str, rules: list[Rule]) -> tuple[Category, str]:
     """Map one repo-relative (posix) path to its coverage category + label.
 
     Rules are tried in declaration order, first match wins. A path matching
-    no rule at all is the fail-safe: treated as FULL, labelled "unclassified".
+    no rule is NONE when it is in `_NEVER_UI`; any other is the fail-safe:
+    treated as FULL, labelled "unclassified".
     """
     name = path.rsplit("/", 1)[-1]
     ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
     for rule in rules:
         if rule.matches(path, ext):
             return rule.tier, rule.label
+    if path in _NEVER_UI:
+        return Category.NONE, "never-ui"
     return Category.FULL, "unclassified"
 
 

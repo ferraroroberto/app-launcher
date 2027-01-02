@@ -99,11 +99,6 @@
     max-width: 36ch;
     font-size: var(--font-body-sm);
   }
-  /* The row whose session is in the view keeps the accent-soft tint. */
-  #sessionsList li.session-item[aria-current="true"] .swipe-surface {
-    background: var(--accent-soft);
-    --muted: var(--accent-text);
-  }
 }
 
 /* ---------- wide layout: Jobs tab list-and-detail ---------- */
@@ -155,11 +150,6 @@
     line-height: 1.2;
   }
   .job-week-body { max-width: var(--layout-measure); }
-  /* The row whose job is in the pane keeps the accent-soft tint. */
-  #jobsList li.job-row[aria-current="true"] {
-    background: var(--accent-soft);
-    --muted: var(--accent-text);
-  }
 }
 
 /* ---------- wide layout: Apps tab in two columns ---------- */
@@ -303,7 +293,4 @@
     max-width: 36ch;
     font-size: var(--font-body-sm);
   }
-  /* The row whose conversation is in the pane keeps the accent-soft tint. */
-  .lifeos-convo-list .lifeos-convo-row.is-selected .swipe-surface { background: var(--accent-soft); }
-  .lifeos-convo-list .lifeos-convo-row.is-selected .action-row-meta { color: var(--accent-text); }
 }

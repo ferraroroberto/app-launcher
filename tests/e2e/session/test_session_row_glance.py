@@ -23,6 +23,7 @@ import time
 import pytest
 from playwright.sync_api import Page, expect
 
+from tests.e2e.fixtures.ui import open_session_row, stub_session_mirror
 from tests.e2e.fixtures.waits import stable_eval, wait_until
 
 pytestmark = pytest.mark.smoke
@@ -146,6 +147,64 @@ def _assert_two_line_row(geom: dict, what: str, avatar: int) -> None:
         assert c["inside"] and c["whole"], f"{what}: chip {c['text']!r} is cut"
 
 
+# Whether the status words are drawn whole: on one line, with no box above them
+# clipping. Overflow is read from scroll widths because WebKit reports the rects
+# of ellipsized text already cut to the box.
+_STATUS_WORDS = """el => {
+  if (!el.isConnected) return null;
+  const meta = el.querySelector('.board-card-meta');
+  if (!meta || !meta.clientWidth) return null;
+  const walk = document.createTreeWalker(meta, NodeFilter.SHOW_TEXT);
+  let node;
+  while ((node = walk.nextNode()) && !node.data.includes('waiting on task'));
+  if (!node) return null;
+  const range = document.createRange();
+  const at = node.data.indexOf('waiting on task');
+  range.setStart(node, at);
+  range.setEnd(node, at + 'waiting on task'.length);
+  let whole = range.getClientRects().length === 1;
+  for (let box = node.parentElement; box !== meta.parentElement; box = box.parentElement) {
+    const style = getComputedStyle(box);
+    if (style.display === 'contents' || style.overflowX === 'visible') continue;
+    whole = whole && box.scrollWidth <= box.clientWidth;
+  }
+  const lines = meta.getBoundingClientRect().height
+    / parseFloat(getComputedStyle(meta).lineHeight);
+  return {whole, lines: Math.round(lines)};
+}"""
+
+
+def _assert_status_word_whole_beside_a_long_repo_name(
+    authed_page: Page, base_url: str
+) -> None:
+    """At 390px a long repo name never cuts the Board row's status word."""
+    authed_page.set_viewport_size({"width": 390, "height": 844})
+    repos = {
+        "b-short": "demo",
+        # Fits a line alone, not beside the status words.
+        "b-long": "a-rather-long-sample-repository-name",
+        # Longer than a line: the name is what gets cut.
+        "b-over": "a-rather-long-sample-repository-name-that-outruns-a-phone-line",
+    }
+    board = {**_BOARD, "columns": {**_BOARD["columns"], "your_turn": [], "claude_turn": [
+        _card(sid, "waiting-on-task", project=repo, model="Sonnet")
+        for sid, repo in repos.items()
+    ]}}
+    authed_page.route(re.compile(r".*/api/board(\?.*)?$"), lambda route: route.fulfill(
+        status=200, content_type="application/json", body=_json.dumps(board)))
+    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+    authed_page.locator("#tabBoard").click()
+
+    for sid, repo in repos.items():
+        row = authed_page.locator(f'#boardColumns li.board-item[data-session-id="{sid}"]')
+        expect(row.locator(".board-card-meta .action-row-meta-text")).to_have_text(
+            f"{repo} · waiting on task")
+        expect(row.locator(".board-meta-repo")).to_have_attribute("title", repo)
+        got = stable_eval(row, _STATUS_WORDS)
+        assert got["whole"] is True, (sid, got)
+        assert got["lines"] == (1 if sid == "b-short" else 2), (sid, got)
+
+
 @pytest.mark.iphone
 def test_code_rows_and_board_cards_share_the_session_row(
     authed_page: Page, base_url: str
@@ -213,6 +272,8 @@ def test_code_rows_and_board_cards_share_the_session_row(
 
     authed_page.locator("#tabClaude").click()
     _check_marks_swipes_and_hover(authed_page, base_url)
+    _check_cpu_figures(authed_page, base_url)
+    _assert_status_word_whole_beside_a_long_repo_name(authed_page, base_url)
 
 
 # Each row's status, and the mark it must draw (None: no mark).
@@ -224,10 +285,10 @@ _MARKS = [
     ("m-unread", {"board_status": None}, "unknown"),
 ]
 
-# Synthetic touch pointer events through the real handlers (swipe-row.js);
+# Synthetic touch pointer events through the real handlers (swipe.js);
 # Playwright's touch emulation only taps.
 _SWIPE = """async (el, dx) => {
-  const surface = el.querySelector('.swipe-surface');
+  const surface = el.querySelector('.action-row-swipe-surface');
   const r = surface.getBoundingClientRect();
   const x0 = r.left + r.width / 2;
   const y = r.top + r.height / 2;
@@ -269,9 +330,9 @@ def _check_marks_swipes_and_hover(authed_page: Page, base_url: str) -> None:
     for sid, _, mark in _MARKS:
         expect(row(sid)).to_be_visible(timeout=10_000)
         if mark is None:
-            expect(row(sid).locator(".lifeos-live")).to_have_count(0)
+            expect(row(sid).locator(".action-row-status")).to_have_count(0)
         else:
-            expect(row(sid).locator(f'.lifeos-live[data-live="{mark}"]')).to_have_attribute(
+            expect(row(sid).locator(f'.action-row-status[data-status="{mark}"]')).to_have_attribute(
                 "aria-label", re.compile(r"\S"))
     # The kebabs share one column, marked row or not, running chief or not.
     edges = stable_eval(authed_page.locator("#sessionsList"), """el => Array.from(
@@ -288,13 +349,111 @@ def _check_marks_swipes_and_hover(authed_page: Page, base_url: str) -> None:
     row("m-work").evaluate(_SWIPE, 330)
     wait_until(authed_page, lambda: len(stops) == 1, "the stop POST")
     assert stops[0].endswith("/m-work/stop")
-    expect(row("m-work").locator('.lifeos-live[data-live="stopping"]')).to_have_attribute(
+    expect(row("m-work").locator('.action-row-status[data-status="stopping"]')).to_have_attribute(
         "aria-label", "Stopping")
 
     # A pointer device highlights the whole row; a touch screen has no hover.
     if authed_page.evaluate("matchMedia('(hover: hover) and (pointer: fine)').matches"):
-        surface_of = row("m-wait").locator(".swipe-surface")
+        surface_of = row("m-wait").locator(".action-row-swipe-surface")
         fill = "el => getComputedStyle(el).backgroundColor"
         resting = surface_of.evaluate(fill)
         row("m-wait").locator(".session-kebab").hover()
         wait_until(authed_page, lambda: surface_of.evaluate(fill) != resting, "the row hover fill")
+
+
+# A working row's CPU reading (the server's, already smoothed).
+_LOAD = {"percent": 30, "hot": True, "cores_used": 4.8, "cores": 16, "memory_mb": 3277}
+_PROCESSES = {"load": _LOAD, "state": "ok", "total": 1, "processes": [
+    {"pid": 11, "name": "python.exe", "entry": "pytest", "cpu_percent": 22.0, "memory_mb": 900}]}
+
+
+# A row's mark against its own row and text: where its centre sits, and the room
+# between the text column's end and what the mark draws.
+_MARK_GEOMETRY = """el => Array.from(el.querySelectorAll('li.session-item, li.chief-stopped-row'), li => {
+  const box = (e) => e.getBoundingClientRect();
+  const mark = li.querySelector('.session-mark-slot, .chief-verb');
+  const share = li.querySelector('.lane-share');
+  const m = box(mark), row = box(li);
+  const main = li.querySelector('.action-row-main');
+  const textEnd = box(main).right - parseFloat(getComputedStyle(main).paddingRight);
+  const drawn = box(mark.querySelector('svg') || mark);
+  return {sid: li.dataset.sessionId,
+          x: Math.round(m.left + m.width / 2),
+          y: Math.round(m.top + m.height / 2 - (row.top + row.height / 2)),
+          gap: (share ? box(share) : drawn).left - textEnd,
+          share: share ? Math.round(box(share).right) : null,
+          kebab: box(li.querySelector('.session-kebab')).left - m.right};
+})"""
+
+def _check_cpu_figures(authed_page: Page, base_url: str) -> None:
+    """Every row has a plain figure (a dash when unknown) beside its status mark,
+    in one column clear of the text; a known one opens the processes instead of
+    the session, whose header shows the same figure beside the context ring."""
+    sessions = [
+        {**_SESSIONS[1], "session_id": "m-ring", "board_status": "working", "load": _LOAD,
+         "chief_lane": True},
+        {**_SESSIONS[1], "session_id": "m-blind", "board_status": "working", "load": None},
+        {**_SESSIONS[1], "session_id": "m-idle", "board_status": "idle", "load": None},
+        {**_SESSIONS[1], "session_id": "m-wait", "board_status": "awaiting-input", "load": None},
+    ]
+
+    def json_route(pattern: str, body: dict) -> None:
+        authed_page.route(re.compile(pattern), lambda route: route.fulfill(
+            status=200, content_type="application/json", body=_json.dumps(body)))
+    json_route(r".*/api/claude-code/sessions$", {"sessions": sessions})
+    json_route(r".*/api/claude-code/sessions/m-ring/load$", _PROCESSES)
+    authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
+
+    row = authed_page.locator('#sessionsList li[data-session-id="m-ring"]')
+    share = row.locator("button.lane-share")
+    expect(share).to_have_text("30%")
+    expect(share).to_have_attribute(
+        "title", "30% of machine · 4.8 of 16 cores · 3.2 GB RAM")
+    expect(share).to_have_attribute("aria-label", re.compile("Show processes"))
+    expect(row.locator('.action-row-status[data-status="running"]')).to_have_count(1)
+    blind = authed_page.locator('#sessionsList li[data-session-id="m-blind"]')
+    expect(blind.locator(".lane-share")).to_have_text("\u2013")
+    expect(blind.locator(".lane-share")).to_have_attribute("aria-label", "CPU unknown")
+
+    for width in (1280, 390):
+        authed_page.set_viewport_size({"width": width, "height": 844})
+        marks = stable_eval(authed_page.locator("#sessionsList"), _MARK_GEOMETRY)
+        # The stopped chief's Start is a row's mark too.
+        assert len(marks) == len(sessions) + 1, marks
+        assert len({mark["x"] for mark in marks}) == 1, (width, marks)
+        assert all(abs(mark["y"]) <= 1 for mark in marks), (width, marks)
+        # 8px is --space-sm.
+        assert all(mark["gap"] >= 8 and mark["kebab"] >= 0 for mark in marks), (width, marks)
+        assert len({mark["share"] for mark in marks if mark["share"]}) == 1, (width, marks)
+
+    share.click()
+    sheet = authed_page.locator("#laneSheet")
+    expect(sheet.locator("#laneRows li")).to_contain_text("python.exe · pytest")
+    expect(sheet.locator("#laneRows li")).to_contain_text("CPU 22% · 900 MB RAM")
+    expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
+    authed_page.locator("#laneClose").click()
+
+    # The header shows the row's figure on a desktop and a phone, in both views.
+    context = {"percent": 22, "stale": False, "reason": None, "load": _LOAD}
+    json_route(r".*/api/claude-code/sessions/m-ring/context$", context)
+    stub_session_mirror(authed_page)
+    open_session_row(authed_page, row)
+    header = authed_page.locator("#laneHeaderShare .lane-share")
+    for width in (1280, 390):
+        authed_page.set_viewport_size({"width": width, "height": 844})
+        for mode in ("chat", "terminal"):
+            authed_page.locator(f"#sessionMode{mode.title()}").click()
+            expect(header).to_have_text("30%")
+            expect(authed_page.locator("#contextRing")).to_be_visible()
+    header.click()
+    expect(sheet.locator("#laneRows li")).to_contain_text("python.exe · pytest")
+    expect(authed_page.locator("#laneOpen")).to_have_text("Done")
+    authed_page.locator("#laneOpen").click()
+    expect(sheet).to_be_hidden()
+    expect(authed_page.locator("#terminalOverlay")).to_be_visible()
+
+    # A reading that goes away is a dash, never a 0% or a kept figure.
+    del context["load"]
+    authed_page.locator("#sessionModeChat").click()
+    expect(header).to_have_text("\u2013")
+    expect(header).to_have_attribute("aria-label", "CPU unknown")

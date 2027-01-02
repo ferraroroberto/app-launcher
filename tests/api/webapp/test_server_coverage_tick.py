@@ -181,7 +181,7 @@ class TestLifespanGate:
                     "src.process_auto_restart", "src.chief.events.machine_critical",
                     "src.board.live.state_reconcile", "src.desktop.prevent_lock",
                     "app.webapp.web_push_watch", "app.webapp.tunnel_expiry",
-                    "app.webapp.coding_flow_tick",
+                    "app.webapp.coding_flow_tick", "app.webapp.package_go_live",
                     "app.webapp.routers.life_os.life_os_names"):
                 self.doorbell_ticks.append(task)
                 self.canonical_modules.append(module)
@@ -269,12 +269,12 @@ class TestLifespanGate:
         assert self.lag_ticks[0].cancelled()
 
     async def test_polled_snapshots_refresh_on_every_instance(self, monkeypatch):
-        """/api/version, the health light, the channel list, the context filter and the quota rows are read on
-        every instance, so their snapshots tick on every instance (each only rebuilds while its
+        """/api/version, the health light, the channel list, the context filter, the quota rows and
+        the next lanes to start are read on every instance, so their snapshots tick on every instance (each only rebuilds while its
         route is polled) and are cancelled with the lifespan."""
         monkeypatch.setenv(SESSION_HOST_PORT_ENV, "54321")  # disposable
         await self._run_lifespan(_app(), monkeypatch)
-        assert len(self.demand_ticks) == 5
+        assert len(self.demand_ticks) == 6
         assert all(task.cancelled() for task in self.demand_ticks)
 
     async def test_git_fetch_cadence_never_starts_on_a_disposable_instance(self, monkeypatch):
@@ -315,11 +315,11 @@ class TestLifespanGate:
         assert state_ticks() == []
 
     @pytest.mark.parametrize("loop", [
-        "src.desktop.prevent_lock", "app.webapp.coding_flow_tick",
+        "src.desktop.prevent_lock", "app.webapp.coding_flow_tick", "app.webapp.package_go_live",
         "app.webapp.routers.life_os.life_os_names",
     ])
     async def test_a_loop_that_acts_on_the_real_box_is_canonical_only(self, monkeypatch, loop):
-        """One moves the real pointer, one reads GitHub, one writes into Life OS: a gate webapp runs none."""
+        """One moves the pointer, one reads GitHub, one restarts apps, one writes into Life OS: a gate webapp runs none."""
         monkeypatch.delenv(SESSION_HOST_PORT_ENV, raising=False)
 
         def loop_ticks():

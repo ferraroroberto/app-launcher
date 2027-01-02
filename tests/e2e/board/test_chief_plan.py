@@ -10,6 +10,7 @@ from playwright.sync_api import Page, expect
 
 from src.chief.planning import plan as chief_plan
 from tests.e2e import _fake_clock
+from tests.e2e._geometry import apply_matrix_leg
 from tests.e2e.board._chief_support import (
     _QUESTIONS,
     _board_payload,
@@ -517,7 +518,7 @@ def test_plan_sections_split_queue_from_parked_and_rows_open_their_issue(
 def test_clear_merged_button_clears_only_merged_rows(
     authed_page: Page, base_url: str, tmp_path
 ) -> None:
-    """#1866: "Clear merged (N)" shows only while merged rows exist; the tap
+    """#1866, #3584: "Clear merged (N)" shows only while merged rows exist; the tap
     posts the prune, toasts the count and the re-read card drops those rows
     and the button. Lanes, other rows and questions stay. While the POST is in
     flight a toast says so and the button is busy and off, across a poll's
@@ -527,14 +528,17 @@ def test_clear_merged_button_clears_only_merged_rows(
     rows = [
         {"repo": "app-launcher", "ref": "#1", "title": "shipped one", "status": "merged"},
         {"repo": "app-launcher", "ref": "#2", "title": "in flight", "status": "building"},
+    ]
+    history = [
         {"repo": "fleet-config", "ref": "#3", "title": "shipped two", "status": "merged"},
+        {"repo": "fleet-config", "ref": "#4", "title": "dropped", "status": "closed"},
     ]
 
     def write_plan(updated_at: str) -> dict:
         f.write_text(_json.dumps({
             "version": 1, "updated_at": updated_at,
             "lanes": [{"repo": "app-launcher", "session": "s-a", "item": "#2", "status": "building"}],
-            "queue": rows, "waiting_on_roberto": _QUESTIONS,
+            "queue": rows, "history": history, "waiting_on_roberto": _QUESTIONS,
         }), encoding="utf-8")
         return chief_plan.read_chief_plan(f, "octo")
 
@@ -544,6 +548,7 @@ def test_clear_merged_button_clears_only_merged_rows(
 
     def _prune(route) -> None:
         rows[:] = [r for r in rows if r["status"] != "merged"]
+        history[:] = [r for r in history if r["status"] != "merged"]
         current["plan"] = write_plan("2026-10-25T09:05:00Z")
         route.fulfill(json={"pruned": 2})
 
@@ -553,6 +558,8 @@ def test_clear_merged_button_clears_only_merged_rows(
     plan_body = authed_page.locator("#boardChiefPlan .board-plan-body")
     button = plan_body.locator(".board-clear")
     expect(button).to_have_text("Clear merged (2)")
+    for heading in ("Closed (3)", "Queue (1)"):
+        expect(plan_body.locator("summary", has_text=heading)).to_be_visible()
     box = stable_read(button.bounding_box)
     assert box and box["height"] >= 44, f"clear button under the 44px tap floor: {box}"
 
@@ -805,6 +812,46 @@ def _check_held_rows(page: Page, current: dict, tmp_path) -> None:
     expect(sheet.locator(".plan-note-facts dd").last).to_have_text("mini is online on Tailscale")
 
 
+def _check_briefless_rows(page: Page, current: dict, tmp_path) -> None:
+    """#3665: only a brief-less `queued` row wears the chip; the header counts
+    them, open and folded; a tap says why the row cannot start. Phone and
+    desktop widths, light and dark."""
+    f = tmp_path / "chief-plan.json"
+    queued = {"repo": "app-launcher", "status": "queued"}
+    f.write_text(_json.dumps({
+        "version": 1, "updated_at": "2026-09-27T10:00:00Z", "lanes": [],
+        "queue": [
+            {**queued, "ref": "#1", "title": "Stuck row"},
+            {**queued, "ref": "#2", "title": "Ready row", "brief": "briefs/demo.md"},
+            {**queued, "ref": "#3", "title": "Set aside", "status": "parked"},
+        ],
+    }), encoding="utf-8")
+    current["plan"] = chief_plan.read_chief_plan(f, "octo")
+    page.keyboard.press("Escape")
+    page.locator("#boardRefresh").click()
+
+    reason = "This row cannot start until it has a brief."
+    card = page.locator("#boardChiefPlan")
+    stuck = card.locator("li.board-plan-row", has_text="Stuck row")
+    chip = card.locator(".board-plan-no-brief")
+    count = card.locator(".board-plan-briefless")
+    sheet = page.locator("#planNoteDialog")
+    for width, theme in ((390, "light"), (390, "dark"), (1280, "light"), (1280, "dark")):
+        apply_matrix_leg(page, width, theme)
+        expect(chip).to_have_count(1)
+        expect(stuck.locator(".board-plan-no-brief")).to_be_visible()
+        expect(chip).to_have_attribute("title", reason)
+        expect(count).to_have_text("1 without a brief")
+        stuck.locator(".action-row-main").click()
+        expect(sheet.locator("#planNoteHeading")).to_have_text("No brief")
+        expect(sheet.locator(".plan-note-no-brief")).to_have_text(reason)
+        sheet.locator("#planNoteClose").click()
+        card.locator("summary").first.click()
+        expect(chip).to_be_hidden()
+        expect(count).to_be_visible()
+        card.locator("summary").first.click()
+
+
 @pytest.mark.iphone
 def test_a_noted_plan_row_opens_its_note_sheet(
     authed_page: Page, base_url: str, tmp_path
@@ -813,7 +860,8 @@ def test_a_noted_plan_row_opens_its_note_sheet(
     the note glyph and opens a sheet with the note in full, never the issue;
     the sheet's Open on GitHub opens the issue, and ✕, a backdrop tap and
     Escape close it. A row without a note still opens GitHub on a tap. Both
-    paths, light and dark. Then the held rows (`_check_held_rows`)."""
+    paths, light and dark. Then the held rows (`_check_held_rows`) and
+    the rows with no brief (`_check_briefless_rows`)."""
     authed_page.add_init_script(
         "window.__opened = [];"
         " window.open = function (u) { window.__opened.push(u); return null; };")
@@ -891,3 +939,4 @@ def test_a_noted_plan_row_opens_its_note_sheet(
         assert opened()[-1] == "https://github.com/octo/app-launcher/issues/1500"
 
     _check_held_rows(authed_page, current, tmp_path)
+    _check_briefless_rows(authed_page, current, tmp_path)

@@ -7,8 +7,8 @@
  * Your turn (stalled/awaiting-decision/awaiting-input sessions — a split
  * of the old undifferentiated needs-you, sharpened by a
  * tool-pending carve-out — then the owner checks, board/owner/owner-checks.js),
- * PRs and jobs (open PRs + failed/unconfirmed/stuck
- * jobs), Done today (closed issues today). Each lane
+ * PRs and jobs (failed/unconfirmed/stuck jobs and red
+ * CI, then open PRs), Done today (closed issues today). Each lane
  * is a collapsible section card like every other tab's — stacked on
  * the phone, side by side on the desktop grid — with its count in the
  * summary, or a folded lane's exception ("1 failing").
@@ -74,7 +74,7 @@ import {
   buildDrawer, drawerId, drawerShape, endDrawerRender, openDrawerItem, refreshSteerRow,
   steerChip, syncDrawerLifecycle,
 } from './drawer.js';
-import { openOwnerAnswersAt, renderChiefPlan } from './chief-plan.js';
+import { chiefRunState, openOwnerAnswersAt, renderChiefPlan } from './chief-plan.js';
 import { ownerNeedsCount, renderOwnerChecks } from './owner/owner-checks.js';
 import { placePlanGate, planGateEl, prunePlanGates } from './plan-gate.js';
 import { permissionGateEl, prunePermissionGates } from './permission-gate.js';
@@ -100,6 +100,9 @@ import {
   bucketChipEls, bucketNodes, hasBuckets, notPlannedCount,
 } from './backlog-buckets.js';
 import { sizeLaneGrid, watchLaneGrid } from './lane-grid.js';
+import {
+  isSelecting, pickRow, queueMenuItem, syncQueuePicks, syncQueueSheet, wireQueueSend,
+} from './queue-send.js';
 
 // `gh` marks where a column's cards come from: 'all' columns are GitHub-only,
 // so before the cache is loaded their count is unknown, never zero; 'part'
@@ -194,6 +197,25 @@ function sessionChips(card, parts, chief, agentId, agentLabel) {
   return chips;
 }
 
+// "repo · status" as two boxes, so on a meta too short for both the status
+// word moves to the next line whole and the repo name alone is ever cut. The
+// text reads the same; the stylesheet hangs the separator outside its line.
+function splitRepoStatus(meta, repo, status) {
+  const name = document.createElement('span');
+  name.className = 'board-meta-repo';
+  name.textContent = repo;
+  name.title = repo;
+  const sep = document.createElement('span');
+  sep.className = 'board-meta-sep';
+  sep.textContent = ' · ';
+  const word = document.createElement('span');
+  word.className = 'board-meta-status';
+  word.append(sep, status);
+  const text = meta.querySelector('.action-row-meta-text');
+  text.classList.add('board-meta-split');
+  text.replaceChildren(name, word);
+}
+
 // `openItem` is the open drawer's current <li> when renderBoard() can keep it
 // the card's fresh header is swapped into it instead of a new drawer.
 function renderSessionCard(card, openItem) {
@@ -244,6 +266,7 @@ function renderSessionCard(card, openItem) {
   row.main.classList.add('board-card', 'board-card-session');
   row.title.classList.add('board-card-title');
   if (row.meta) row.meta.classList.add('board-card-meta');
+  if (row.meta && card.project && parts.status) splitRepoStatus(row.meta, card.project, parts.status);
   const said = appendSummary(row.title.parentNode, card, chief);
   const named = row.main.getAttribute('aria-label');
   if (said.length && named) row.main.setAttribute('aria-label', [named].concat(said).join(', '));
@@ -361,6 +384,7 @@ function stampEl(text) {
 }
 
 function renderIssueCard(card) {
+  if (card.bucket === 'not_planned' && isSelecting()) return pickRow(card, bucketChipEls(card));
   // Claim owner liveness: a dead claim is a provably gone lane — not in
   // progress, startable again; an unknown one keeps the in-progress lock but
   // says the owner could not be verified.
@@ -410,6 +434,7 @@ function renderIssueCard(card) {
     (claimUnverified ? ' (owner unverified)' : '');
   const kebab = row.kebab;
   issueMenu.attach(card.repo + '#' + card.number, kebab, [
+    queueMenuItem(card),
     {
       dataset: { item: 'board-issue-yolo' }, glyph: 'zap',
       label: 'YOLO (start and ship)', ariaLabel: 'YOLO issue #' + card.number + ' (start and ship)',
@@ -549,7 +574,9 @@ export function renderDoneCard(card, stampRef) {
 // from outside the card.
 function renderCard(colKey, card, openItem) {
   let outside = null;
-  if (colKey === 'backlog') outside = [repoInProjects(card.repo), !!playbookCount()];
+  // Picks are not stamped: queue-send paints them in place, so the drawn row
+  // still equals its rebuilt twin and keeps focus across a poll.
+  if (colKey === 'backlog') outside = [repoInProjects(card.repo), !!playbookCount(), isSelecting()];
   if (colKey === 'done') outside = canSaveAsPlaybook(card);
   return rowFrom(buildCard(colKey, card, openItem),
     [Object.assign({}, card, { age_seconds: undefined }), outside]);
@@ -809,6 +836,8 @@ export function renderBoard() {
   prunePlanGates(visible.your_turn.concat(visible.claude_turn));
   prunePermissionGates(visible.your_turn.concat(visible.claude_turn));
   const owner = renderOwnerChecks(body, openOwnerAnswersAt);
+  syncQueuePicks(visible.backlog);
+  syncQueueSheet(chiefRunState(body, liveRead));
   COLUMNS.forEach(function (col) {
     renderLane(col, visible[col.key], openItem, body, ghLoaded, liveRead,
       col.key === 'your_turn' ? owner : 0);
@@ -962,6 +991,7 @@ export function wireBoard() {
   wirePlaybooks();
   wireJournal();
   wireDigest();
+  wireQueueSend();
   openDesktopColumns();
   watchLaneGrid(els.boardColumns);
   wireFoldAll(els.boardFoldAll, els.boardColumns);

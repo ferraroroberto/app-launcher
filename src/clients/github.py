@@ -550,6 +550,50 @@ def _connection_page(connection: Any) -> Tuple[List[Dict[str, Any]], Optional[st
     return nodes, (str(cursor) if cursor else None)
 
 
+def _history_args(
+    owner: str,
+    name: str,
+    active: Sequence[str],
+    cursors: Dict[str, Optional[str]],
+    since_text: Optional[str],
+) -> List[str]:
+    """The ``gh`` arguments for one page of the connections in ``active``."""
+    args = ["api", "graphql", "-f", f"query={_history_query(active)}",
+            "-f", f"owner={owner}", "-f", f"name={name}"]
+    if since_text and "c" in active:
+        args += ["-f", f"csince={since_text}"]
+    if since_text and "i" in active:
+        args += ["-f", f"isince={since_text}"]
+    for key in active:
+        if cursors[key]:
+            args += ["-f", f"{key}after={cursors[key]}"]
+    return args
+
+
+def _read_connection(
+    key: str, repo: Dict[str, Any], since_text: Optional[str], result: Dict[str, Any]
+) -> Optional[str]:
+    """Add one connection's page to ``result``; returns its next cursor, None when done."""
+    if key == "c":
+        head = (((repo.get("c") or {}).get("target")) or {}).get("history")
+        nodes, cursor = _connection_page(head)
+        result["commits"] += [
+            (n["committedDate"], int(n.get("additions") or 0), int(n.get("deletions") or 0))
+            for n in nodes if n.get("committedDate")
+        ]
+    elif key == "p":
+        nodes, cursor = _connection_page(repo.get("p"))
+        result["merged"] += [n["mergedAt"] for n in nodes if n.get("mergedAt")]
+        # Newest-updated first: a page ending before ``since`` is the last that matters.
+        if since_text and nodes and str(nodes[-1].get("updatedAt") or "") < since_text:
+            cursor = None
+    else:
+        nodes, cursor = _connection_page(repo.get("i"))
+        result["opened"] += [n["createdAt"] for n in nodes if n.get("createdAt")]
+        result["closed"] += [n["closedAt"] for n in nodes if n.get("closedAt")]
+    return cursor
+
+
 def repo_history(
     owner: str, name: str, since: Optional[datetime] = None
 ) -> Dict[str, Any]:
@@ -575,15 +619,7 @@ def repo_history(
     for _ in range(_HISTORY_MAX_PAGES):
         if not active:
             return result
-        args = ["api", "graphql", "-f", f"query={_history_query(active)}",
-                "-f", f"owner={owner}", "-f", f"name={name}"]
-        if since_text and "c" in active:
-            args += ["-f", f"csince={since_text}"]
-        if since_text and "i" in active:
-            args += ["-f", f"isince={since_text}"]
-        for key in active:
-            if cursors[key]:
-                args += ["-f", f"{key}after={cursors[key]}"]
+        args = _history_args(owner, name, active, cursors, since_text)
         try:
             body = json.loads(_run_gh(args) or "{}")
         except ValueError as exc:
@@ -594,28 +630,9 @@ def repo_history(
             raise GhError(f"{owner}/{name} is not readable with this token")
         points = (data.get("rateLimit") or {}).get("remaining")
         result["remaining"] = points if isinstance(points, int) else result["remaining"]
-        still: List[str] = []
         for key in active:
-            if key == "c":
-                head = (((repo.get("c") or {}).get("target")) or {}).get("history")
-                nodes, cursors["c"] = _connection_page(head)
-                result["commits"] += [
-                    (n["committedDate"], int(n.get("additions") or 0), int(n.get("deletions") or 0))
-                    for n in nodes if n.get("committedDate")
-                ]
-            elif key == "p":
-                nodes, cursors["p"] = _connection_page(repo.get("p"))
-                result["merged"] += [n["mergedAt"] for n in nodes if n.get("mergedAt")]
-                # Newest-updated first: a page ending before ``since`` is the last that matters.
-                if since_text and nodes and str(nodes[-1].get("updatedAt") or "") < since_text:
-                    cursors["p"] = None
-            else:
-                nodes, cursors["i"] = _connection_page(repo.get("i"))
-                result["opened"] += [n["createdAt"] for n in nodes if n.get("createdAt")]
-                result["closed"] += [n["closedAt"] for n in nodes if n.get("closedAt")]
-            if cursors[key]:
-                still.append(key)
-        active = still
+            cursors[key] = _read_connection(key, repo, since_text, result)
+        active = [key for key in active if cursors[key]]
     raise GhError(f"{owner}/{name}: history exceeded {_HISTORY_MAX_PAGES} pages")
 
 
@@ -794,6 +811,54 @@ def run_jobs(owner: str, repo: str, run_id: object) -> List[Dict[str, Any]]:
     if not isinstance(jobs, list) or data.get("total_count", 0) > len(jobs):
         raise GhError(f"gh api jobs for {repo}: no complete jobs list")
     return [j for j in jobs if isinstance(j, dict)]
+
+
+def commit_titles_between(owner: str, repo: str, base: str, head: str) -> List[str]:
+    """The first lines of the commits in ``head`` but not in ``base``, oldest first.
+
+    :class:`GhError` when the range did not read whole, or ``head`` does not
+    contain ``base``: a partial range would call a missing commit absent.
+    """
+    if not all(_SAFE_NAME.match(part) for part in (owner, repo, base, head)):
+        raise GhError(f"unsafe commit range {owner}/{repo} {base}...{head}")
+    out = _run_gh(["api", f"repos/{owner}/{repo}/compare/{base}...{head}"])
+    try:
+        data = json.loads(out or "{}")
+    except ValueError as exc:
+        raise GhError(f"gh api compare for {repo}: unparseable JSON: {exc}") from exc
+    commits = data.get("commits") if isinstance(data, dict) else None
+    if (
+        not isinstance(commits, list)
+        or data.get("status") not in ("ahead", "identical")
+        or data.get("total_commits") != len(commits)
+    ):
+        raise GhError(f"gh api compare for {repo}: no complete commit range")
+    return [_commit_title(repo, c) for c in commits]
+
+
+def commit_titles_in_window(owner: str, repo: str, since: str, until: str) -> List[str]:
+    """The first lines of the default branch's commits in the window, oldest first.
+
+    :class:`GhError` when the window did not read whole (a full page may be cut).
+    """
+    if not (_SAFE_NAME.match(repo) and _SAFE_NAME.match(owner)):
+        raise GhError(f"unsafe repo name {owner}/{repo}")
+    query = urllib.parse.urlencode({"since": since, "until": until, "per_page": 100})
+    out = _run_gh(["api", f"repos/{owner}/{repo}/commits?{query}"])
+    try:
+        data = json.loads(out or "null")
+    except ValueError as exc:
+        raise GhError(f"gh api commits for {repo}: unparseable JSON: {exc}") from exc
+    if not isinstance(data, list) or len(data) >= 100:
+        raise GhError(f"gh api commits for {repo}: no complete commit list")
+    return [_commit_title(repo, c) for c in reversed(data)]
+
+
+def _commit_title(repo: str, row: Any) -> str:
+    try:
+        return str(row["commit"]["message"]).partition("\n")[0].strip()
+    except (KeyError, TypeError) as exc:
+        raise GhError(f"gh api commits for {repo}: a commit without a message") from exc
 
 
 def workflow_states(owner: str, repo: str) -> Dict[Any, str]:

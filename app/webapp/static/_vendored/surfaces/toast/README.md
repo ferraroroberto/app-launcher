@@ -33,6 +33,7 @@ showToast('Sent', undefined, { host: sheetToastEl }); // inside an open modal sh
 showToast('Snoozed', undefined, { action: { label: 'Undo', onClick: undo } }); // one action, 10 s
 ```
 
+- **Centred on the content.** Where `nav-tabs.css` turns the nav into a left rail (a fine pointer from 1100px), the toast centres on the space right of the rail; otherwise on the window. It needs no per-app setting beyond the nav being a direct `<body>` child.
 - **One toast at a time.** A new call replaces the one on screen and restarts the timer. Each sheet toast keeps its own timer.
 - **Plain text only.** The message is written as a text node (inside `span.toast-text`), so server text needs no escaping. A toast carries no HTML; a message that needs more than one line of text and one button is an inline status or a modal.
 - **At most one action.** `opts.action = { label, onClick }` adds one `button-ghost` (`data-track="toast.action"`) after the message, for the undo a reversible command offers. A tap runs `onClick` and hides the toast, unless `onClick` showed a toast of its own (an Undo saying "Restored"), which stays; the toast stays 10 s by default so the offer can be reached. It is never the only way to an outcome, because the toast expires. The page needs the vendored `button` stylesheet.
@@ -60,11 +61,12 @@ showToast('Snoozed', undefined, { action: { label: 'Undo', onClick: undo } }); /
 | `--ink` | `#1f2328` | text |
 | `--deficit` | `#cf222e` (dark `#f85149`) | error border, and the error fill (75% `--deficit` over black) |
 | `--accent-fg` | `#ffffff` | error text |
-| `--shadow` | `0 8px 24px rgba(31,35,40,0.12)` | the theme shadow (falls back to the nav bar's `0 10px 34px rgba(0,0,0,0.5)` if undefined) |
+| `--shadow` | `0 8px 24px rgba(31,35,40,0.12)` | the theme shadow (falls back to the nav bar's `0 10px 34px rgba(1,4,9,0.5)` if undefined) |
 | `--radius-md` | `12px` | corners |
 | `--font-label` | `0.875rem` | text size |
 | `--hit-min` | `44px` | the action button's minimum height (falls back to 44px) |
 | `--bottom-tabs-height` / `--bottom-tabs-margin` | `61px` / `21px` | optional; fall back to the nav's own defaults |
+| `--layout-rail` | `80px` | optional; in the wide layout the toast centres past the left rail (falls back to the nav's own default) |
 
 ## Error contrast
 
@@ -75,7 +77,7 @@ The error fill is opaque: `color-mix(in srgb, var(--deficit) 75%, black)`. `--de
 | Light | `#cf222e` | `#9b1a22` | 8.18:1 |
 | Dark | `#f85149` | `#ba3d37` | 5.52:1 |
 
-The fill is opaque, so the ratio does not depend on the page behind the toast. The former translucent fill measured 3.73:1 (light `--deficit`) and 2.55:1 (dark `--deficit`) over a white page. `tests/test_toast_contrast.py` recomputes the ratio from `toast.css` for both themes over every page ground in the gallery and fails below 4.5:1.
+The fill is opaque, so the ratio does not depend on the page behind the toast. The former translucent fill measured 3.73:1 (light `--deficit`) and 2.55:1 (dark `--deficit`) over a white page. `tests/unit/styles/test_toast_contrast.py` recomputes the ratio from `toast.css` for both themes over every page ground in the gallery and fails below 4.5:1.
 
 ## Don't diverge
 

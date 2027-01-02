@@ -84,8 +84,11 @@ def test_every_settings_field_has_one_help_line() -> None:
     for field in fields:
         if field["attrs"].get("id") in _NO_HELP_LINE:
             continue
-        # The first id is the help line; an inline error line may follow it.
-        help_id = (field["attrs"].get("aria-describedby") or "").split(" ")[0]
+        # The first id is the help line; an inline error line may follow it. A
+        # number row's aria-describedby is its error line (number-row.js), so it
+        # names its help line through aria-details.
+        help_id = (field["attrs"].get("aria-details")
+                   or field["attrs"].get("aria-describedby") or "").split(" ")[0]
         assert help_id, f"#{field['attrs'].get('id')} has no help line"
         help_el = _by_id(tree, help_id)
         assert "field-help" in help_el["attrs"].get("class", "")

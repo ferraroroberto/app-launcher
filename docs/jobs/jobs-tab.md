@@ -144,7 +144,7 @@ A job can carry `"visible": true` (omitted / `false` is the default). It changes
 
 - **Interpreter.** The scheduled task's `/TR` runs under `python.exe` (console subsystem) instead of the default silent `pythonw.exe`, so a console window appears when the task fires in the logged-on session. `src.jobs.task_run_command(job_id, visible=…)` picks the interpreter via `src.jobs.run.spawn.launcher_python(visible=…)`, which resolves the launcher venv's `python.exe`/`pythonw.exe` with a PATH fallback.
 - **Output tee.** The executor spawns the child with `stdout=PIPE` and streams its combined output to **both** `output.log` (the remote run-history record, unchanged) and the launcher's own console (`sys.stdout.buffer`, guarded). A pythonw / detached fire has no console, so the console half is never started while the file half always works. A non-visible job keeps the original direct-to-file spawn — no pipe, no reader, byte-for-byte unchanged.
-- **The console half is best-effort and lossy; the file half is the record.** The thread reading the child's pipe writes to `output.log` and nothing else — console chunks go onto a bounded queue (`_CONSOLE_QUEUE_MAX_CHUNKS`, ~256 KB) drained by a separate daemon thread, and a full queue **drops** the chunk. That is deliberate: a console that stops *draining* — a Windows console put into mark/select mode by a click is the classic trigger — blocks `write()` indefinitely with no exception and no timeout. When that write sits on the reader thread it stops the child's pipe being drained, the pipe fills, and the whole process tree deadlocks — the symptom is a `running` job that never progresses, with `output.log` frozen mid-write. At EOF the reader waits `_CONSOLE_DRAIN_TIMEOUT_SECONDS` for the console writer and then moves on regardless. Dropping is never silent — a run that drops emits a `console tee fell behind — dropped N chunk(s)` warning, from a throwaway thread because the root logger's `StreamHandler` writes to `stderr`, i.e. that same wedged console. So: watch the console for live progress, read `output.log` for what actually happened.
+- **The console half is best-effort and lossy; the file half is the record.** The thread reading the child's pipe writes to `output.log` and nothing else — console chunks go onto a bounded queue (`_CONSOLE_QUEUE_MAX_CHUNKS`, ~256 KB) drained by a separate daemon thread, and a full queue **drops** the chunk. That is deliberate: a console that stops *draining* — a Windows console put into mark/select mode by a click is the classic trigger — blocks `write()` indefinitely with no exception and no timeout. When that write sits on the reader thread it stops the child's pipe being drained, the pipe fills, and the whole process tree deadlocks — the symptom is a `running` job that never progresses, with `output.log` frozen mid-write. At EOF the reader waits `_CONSOLE_DRAIN_TIMEOUT_SECONDS` for the console writer and then moves on regardless. Dropping is never silent — a run that drops emits a `console tee fell behind — dropped N chunk(s)` warning, from a throwaway thread because the root logger's `StreamHandler` writes to `stderr`, i.e. that same wedged console. So: watch the console for live progress, read `output.log` for what actually happened. The console writer only ever writes whole UTF-8 characters, carrying a split one to the next chunk: a Windows console `flush()` of part of a character never returns, which leaves the runner alive and pinning a core after the run is recorded.
 
 `visible` round-trips through `POST`/`PUT` like `confirm` and is omitted from the stored row when false. It only affects **scheduled** fires meaningfully — a webapp/Stream-Deck fire spawns the executor detached with no console regardless, so the tee's console half no-ops there (the log half still works).
 
@@ -568,7 +568,7 @@ and one extra file for a webhook-triggered run:
 
 `run_id` is a sortable timestamp (`YYYYmmddTHHMMSS`); collisions within the same second append `-2`, `-3`, … The executor exports the absolute artifact-directory path as `JOB_ARTIFACT_DIR`; a script copies or writes any CSV, JSON report, image, or other result it wants preserved there. The run detail API lists immediate files as `{name, size, mtime}`, and the guarded download route resolves the requested filename before serving it. Parent traversal and nested paths return HTTP 400.
 
-Unpinned history is pruned to the most recent **20 runs per job** by the executor at the end of each run. A run with `pinned: true` is excluded from that quota and survives until explicitly unpinned; its artifacts follow the run directory, so there is no separate artifact-retention policy.
+History is pruned to the most recent **20 runs per job** by the executor at the end of each run; artifacts follow the run directory, so there is no separate artifact-retention policy. A `run.json` carrying `pinned: true` is excluded from that quota and its run is kept. Nothing sets the flag: it is honoured only on records that already hold it.
 
 ### Sending files to the owner — the job outbox
 
@@ -614,7 +614,7 @@ The owner sees the files on the Jobs tab, with no push: the selected run's panel
 | `watchdog` | bool | executor | `True` only when the executor's last-resort watchdog tore the run down — distinct again from `killed` (a human) and `reaped` (nobody; the executor had already died) |
 | `watchdog_reason` | `"no_output"` \| `"max_runtime"` | executor | Which signal breached. Only written alongside `watchdog: true` |
 | `note` | str | executor | Human one-liner for a non-obvious finalisation — `"cooldown"` on a skipped fire, an invocation error, or `"watchdog: no output for 68min"` |
-| `pinned` | bool | run update endpoint | Keep-forever flag; omitted/false for normal retention |
+| `pinned` | bool | — | Keep-forever flag on older records; nothing writes it, retention honours it |
 
 Plain files remain the canonical store — same pattern as session transcripts and audit logs. A future LLM/human can `cat` a run record without any tooling. `webapp/jobs/_index.sqlite` is only a derived mirror: `runs` stores queryable metadata and `output_fts` maps FTS5 rowids to run rowids for cross-run grep. `src/jobs/history/index.py` rebuilds it from every `run.json` / `output.log` pair when the file is missing, corrupt, or carries an older `PRAGMA user_version`; deleting it and reloading the Jobs tab is the supported repair path. Canonical writes update the mirror after the atomic JSON swap, and finalization captures the completed output plus artifact presence.
 
@@ -658,7 +658,7 @@ Both modes **bypass cooldown and the mutex queue** — a dry run is an explicit 
 
 ## Confirm-on-fire
 
-A job can carry an optional `confirm: true` flag (the **⚠️ Require confirmation before running** checkbox in the editor). When set, a manual fire must be explicit:
+A job can carry an optional `confirm: true` flag (the **⚠️ Confirm before run** switch in the editor). When set, a manual fire must be explicit:
 
 - `POST /api/jobs/<id>/run` returns `403 {"detail": "confirmation required"}` unless the request carries `?confirmed=1`. This keeps the gate honest against a direct curl or a stray Stream Deck press — a Stream Deck button targeting a `confirm` job has to bake `?confirmed=1` in deliberately.
 - The UI's run-now path (Run now in the kebab or the job sheet, and the run-now dialog's Run button) asks through the vendored confirm sheet and then sends `?confirmed=1`.
@@ -679,8 +679,9 @@ A job can carry `rerun_safe: true`, the owner's statement that the fleet chief m
 
 | Route | Auth | Purpose |
 | --- | --- | --- |
-| `GET /api/jobs` | bearer-token | List jobs, decorated with `schedule_chip`, `target_kind`, `next_run`, `next_run_epoch` / `next_run_iso` (computed), `last_run`, `running`, `run_count`, `pinned_count` |
+| `GET /api/jobs` | bearer-token | List jobs, decorated with `schedule_chip`, `target_kind`, `next_run`, `next_run_epoch` / `next_run_iso` (computed), `last_run`, `running`, `run_count` |
 | `GET /api/jobs/agenda?days=7` | bearer-token | Upcoming fires over the next `days` (1..14), grouped client-side: `{occurrences, frequent, days, generated_epoch}` |
+| `GET /api/jobs/running` | bearer-token | Running Jobs' root processes, for local-llm-hub to attribute CPU by process tree: `{jobs: [{job_id, run_id, pid, pid_create_time}], unconfirmed}`. A finished run or a reused pid is left out; `unconfirmed` counts running runs whose process could not be checked |
 | `POST /api/jobs` | bearer-token | Create — body `{name, script_path, args?, schedule?}` |
 | `PUT /api/jobs/<id>` | bearer-token | Edit (re-syncs schtasks) |
 | `DELETE /api/jobs/<id>` | bearer-token | Remove + delete schtasks entries |
@@ -689,7 +690,6 @@ A job can carry `rerun_safe: true`, the owner's statement that the fleet chief m
 | `GET /api/jobs/<id>/runs` | bearer-token | Newest-first run history |
 | `GET /api/jobs/runs/search?q=<text>&job=<id?>&status=<s?>&since=<iso?>` | bearer-token | FTS5 cross-run output search, newest first, with a concise snippet |
 | `GET /api/jobs/<id>/runs/<run_id>` | bearer-token | One run's metadata + output tail (last 64 KB) + artifact list + `webhook_payload` + `sent_files` count |
-| `PUT /api/jobs/<id>/runs/<run_id>` | bearer-token | Set `{pinned: true|false}` |
 | `GET /api/jobs/<id>/runs/<run_id>/artifacts/<filename>` | bearer-token | Download one strictly path-jailed artifact |
 | `POST /api/jobs/<id>/runs/<run_id>/outbox` | **loopback only** | A running Job sends `{path, caption?}` to the owner; see "Sending files to the owner" |
 | `GET /api/jobs/<id>/runs/<run_id>/outbox[/<entry_id>]` | Tailscale + passkey | A run's sent files, and one file's bytes |
@@ -898,7 +898,7 @@ A third channel in the same hook, independent of both pushes: a failed run (exit
 
 ### Per-job Telegram alerts
 
-`notify_on_failure` above is global — every job, one shared Pushover channel. A job can additionally carry an `alert_on_failure: true` flag (the **🔔 Alert to Telegram if failed** toggle in the editor, sitting just above **Require confirmation before running**) that fires a Telegram message on *that job's* failed runs only, independent of the global switch — opt-in per job so a shared Telegram chat isn't spammed by every job's failures.
+`notify_on_failure` above is global — every job, one shared Pushover channel. A job can additionally carry an `alert_on_failure: true` flag (the **🔔 Telegram on failure** switch in the editor, sitting just above **Require confirmation before running**) that fires a Telegram message on *that job's* failed runs only, independent of the global switch — opt-in per job so a shared Telegram chat isn't spammed by every job's failures.
 
 The channel is the fleet's vendored `src/notify/` Telegram primitive (byte-identical to `whatsapp-radar` and `home-automation`'s copies, sourced from `project-scaffolding`) — one Bot API `sendMessage` HTTPS POST via stdlib `urllib`. Set both credentials in `config/webapp_config.json`: <!-- term-app-exempt: the sister app this launcher works with -->
 
@@ -1015,7 +1015,7 @@ The token goes in the header, never the URL: the server reads no credential from
 
 ## Verification
 
-The pre-ship gate (`C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1`) runs the unit suite (`tests/unit/jobs/`, `tests/api/jobs/`) plus the e2e Jobs-tab smoke check in `tests/e2e/shell/test_smoke.py::test_tabs_switch`. All schtasks calls are mocked at the runner-callable seam (`src.jobs._run_schtasks`) so the unit suite never invokes real Task Scheduler.
+The pre-ship gate (`C:/Windows/System32/WindowsPowerShell/v1.0/powershell.exe -File scripts/verify-before-ship.ps1`) runs the unit suite (`tests/unit/jobs/`, `tests/api/jobs/`) plus the e2e Jobs-tab smoke check in `tests/e2e/shell/test_smoke.py::test_tabs_switch`. The unit suite never invokes real Task Scheduler: `tests/conftest.py` replaces the one spawn under `_run_schtasks` (`src.jobs.schedule.schtasks._popen`), so a query a test does not mock reads as a host with no `schtasks`.
 
 Live verification after restart of `:8445`:
 

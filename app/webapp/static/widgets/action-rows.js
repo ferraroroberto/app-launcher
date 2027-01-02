@@ -9,7 +9,7 @@
  */
 
 import { icon } from '../_vendored/shell/icons/icons.js';
-import { attachSwipe } from './swipe-row.js';
+import { attachSwipe } from '../_vendored/controls/action-row/swipe.js';
 
 // A snake_case token in a row title (an issue named after a module, a test)
 // is the system's word, so it is drawn as the `code-inline` chip, never as
@@ -56,11 +56,9 @@ export function appendTitleText(host, text) {
 //                 row's one other trailing item (a chevron, an Answer button)
 //   inert      -> the text column is a plain <div>, not a button: a row that
 //                 reports a fact and does nothing on tap (onMain unused)
-//   swipe      -> { leading, trailing }, each { label, glyph, tone, onCommit,
-//                 disabled, reason }: swipe actions on a touch screen
-//                 (swipe-row.js). The row's content moves into one
-//                 sliding surface; the actions must also be in the kebab,
-//                 the route for a mouse and for assistive tech
+//   swipe      -> the vendored swipe.js spec: swipe actions on a touch
+//                 screen. The actions must also be in the kebab, the route
+//                 for a mouse and for assistive tech
 // Each of the last three is optional: a row built without them is
 // byte-identical to one built before they existed (the golden in
 // tests/e2e/life_os/test_life_tab_glance.py).
@@ -124,18 +122,8 @@ export function actionRow(opts) {
     li.appendChild(kebab);
   }
 
-  if (opts.swipe) {
-    // Everything the row shows slides together on one surface, the panes
-    // behind it, both inside a track that clips them; the kebab's menu,
-    // appended to the row later, stays outside the clip.
-    const track = document.createElement('div');
-    track.className = 'swipe-track';
-    const surface = document.createElement('div');
-    while (li.firstChild) surface.appendChild(li.firstChild);
-    track.appendChild(surface);
-    li.appendChild(track);
-    attachSwipe(li, surface, opts.swipe, icon);
-  }
+  // Last: swipe.js moves what the row holds onto its sliding surface.
+  if (opts.swipe) attachSwipe(li, opts.swipe);
 
   return { li: li, main: main, title: title, meta: meta, kebab: kebab };
 }

@@ -211,10 +211,10 @@ def _queue_row(number: int, status: str = "queued") -> dict:
 
 
 def test_chief_plan_counts_the_whole_queue_and_pages_it(launcher):
-    queue = [_queue_row(n, "merged") for n in range(100, 108)]
-    queue += [_queue_row(200, "parked"), _queue_row(201, "waiting-roberto")]  # term-name-exempt: the plan format's own status name
+    history = [_queue_row(n, "merged") for n in range(100, 108)]
+    queue = [_queue_row(200, "parked"), _queue_row(201, "waiting-roberto")]  # term-name-exempt: the plan format's own status name
     queue += [_queue_row(n) for n in range(1, 30)]
-    launcher.chief_plan = {"state": "ok", "lanes": [], "queue": queue}
+    launcher.chief_plan = {"state": "ok", "lanes": [], "queue": queue, "history": history}
 
     first = sessions.read_chief_plan(launcher.get)
     second = sessions.read_chief_plan(launcher.get, 2)
@@ -230,13 +230,13 @@ def test_chief_plan_counts_the_whole_queue_and_pages_it(launcher):
 
 def test_chief_plan_groups_rows_as_the_board_buckets_them(launcher):
     """The Board's stamp outranks a row's own status, so the spoken counts
-    match the plan card; a finished row stays out whatever its bucket."""
+    match the plan card; the history stays out whatever its bucket."""
     buckets = {1: "queued", 2: "waiting", 3: "in_progress", 4: "umbrella", 5: "queued", 6: "queued"}
     launcher.backlog = [{"repo": "site", "number": n, "bucket": b} for n, b in buckets.items()]
     launcher.chief_plan = {"state": "ok", "lanes": [], "queue": [
         _queue_row(1), _queue_row(2), _queue_row(3), _queue_row(4, "parked"),
-        _queue_row(5, "merged"), _queue_row(6, "waiting-roberto"), _queue_row(1),  # term-name-exempt: the plan format's own status name
-    ]}
+        _queue_row(6, "waiting-roberto"), _queue_row(1),  # term-name-exempt: the plan format's own status name
+    ], "history": [_queue_row(5, "merged")]}
 
     answer = sessions.read_chief_plan(launcher.get)
 

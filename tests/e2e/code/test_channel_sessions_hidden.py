@@ -373,6 +373,7 @@ def test_the_context_chip_shows_from_fifty_percent_and_follows_the_context(
     _fake_clock.advance(authed_page, 60_000)
     flush_requests(authed_page)
     expect(chip).to_have_text("context 55%")
+    expect(chip).to_have_attribute("data-tone", "danger")
 
     # The session compacts: its next slow read is under the threshold and the
     # chip goes away without a reload.

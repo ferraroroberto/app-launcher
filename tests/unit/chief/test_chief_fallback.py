@@ -472,9 +472,10 @@ def fetch_issue_state(repo, number, owner=DEFAULT_OWNER):
 
 def _stub_fleet_lib(root: Path) -> Path:
     lib = root / "skills" / "_lib"
-    (lib / "chief").mkdir(parents=True)
+    (lib / "chief" / "drain").mkdir(parents=True)
     (lib / "chief" / "__init__.py").write_text("", encoding="utf-8")
-    (lib / "chief" / "drain.py").write_text(_STUB_DRAIN, encoding="utf-8")
+    (lib / "chief" / "drain" / "__init__.py").write_text("", encoding="utf-8")
+    (lib / "chief" / "drain" / "drain.py").write_text(_STUB_DRAIN, encoding="utf-8")
     (lib / "chief" / "rails.py").write_text(_STUB_RAILS, encoding="utf-8")
     (lib / "chief" / "admission.py").write_text(_STUB_ADMISSION, encoding="utf-8")
     (lib / "chief" / "dispatch.py").write_text(_STUB_DISPATCH, encoding="utf-8")
@@ -538,3 +539,19 @@ def test_the_script_honours_admission(tmp_path, monkeypatch, rows, load_error, b
 
     got, said = startable._ask(cfg.fleet_config_dir, cfg.chief_plan_file, stdin)
     assert (got, said.startswith(why)) == (answer, True), said
+
+
+def test_the_script_runs_against_the_sibling_fleet_config(tmp_path):
+    """The stand-in cannot notice fleet-config moving a module; the real one does.
+    An empty queue asks GitHub nothing."""
+    fleet = Path(__file__).resolve().parents[4] / "fleet-config"
+    if not (fleet / "skills" / "_lib" / "chief" / "drain" / "drain.py").is_file():
+        pytest.skip("sibling fleet-config checkout with the chief's drain not present")
+    cfg = _cfg(tmp_path, fleet_config_dir=str(fleet))
+    Path(cfg.chief_plan_file).write_text(json.dumps({
+        "version": 1, "updated_at": "2999-01-01T00:00:00Z", "lanes": [], "queue": [],
+        "waiting_on_roberto": []}), encoding="utf-8")  # term-name-exempt: the plan format's own field name
+    stdin = json.dumps({"chief_sid": "chief-sid", "cards": [], "settings": startable.admission_settings(cfg)})
+
+    got, said = startable._ask(cfg.fleet_config_dir, cfg.chief_plan_file, stdin)
+    assert got is False, said

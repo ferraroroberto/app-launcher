@@ -113,7 +113,7 @@ async def login(request: Request) -> dict[str, str]:
 
 `on_alert` is called once per failure streak, when a client reaches 3 consecutive wrong passwords (`alert_after`). The streak ends on a correct password or after the hour of quiet; until then the client raises no second alert, however many more times it fails. A global `alert_cooldown` (300 s) limits alerts across all clients. Alerts it holds back are counted and reported in the next one, so an attacker who rotates addresses sends one message, not hundreds. The callback receives a `LockoutAlert(key, failures, suppressed)`, which never holds a password or a token. It runs inside the login request, so it must return at once: hand the send to a thread. If it raises, the module logs the exception type and the login carries on.
 
-The alert goes to the fleet's **`coding alerts`** Telegram chat: the act-now chat, which `fleet-config` routes as the `attention` category (`telegram_chat_attention`; chat table in `fleet-config`'s `docs/telegram-workflow.md`). Every app sends it through the vendored `src/login_alert.py` (manifest key `login_alert`; copy it byte-for-byte with `/propagate-vendored login_alert`), so the text is the same everywhere:
+The alert goes to the fleet's **`coding alerts`** Telegram chat: the act-now chat, which `fleet-config` routes as the `attention` category (`telegram_chat_attention`; chat table in `fleet-config`'s `docs/operations/telegram-workflow.md`). Every app sends it through the vendored `src/login_alert.py` (manifest key `login_alert`; copy it byte-for-byte with `/propagate-vendored login_alert`), so the text is the same everywhere:
 
 ```text
 🚨 <app>: 3 wrong passwords in a row from 203.0.113.7 (+2 more held back)

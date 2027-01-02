@@ -111,10 +111,10 @@
 .flow-heat-day { font-size: var(--font-caption); line-height: 22px; color: var(--muted); }
 .flow-heat-hour { grid-column: span 6; font-size: var(--font-caption); color: var(--muted); }
 .flow-heat > i { height: 22px; background: var(--neutral-soft); }
-.flow-heat > i[data-level="1"] { background: color-mix(in srgb, var(--accent) 24%, transparent); }
-.flow-heat > i[data-level="2"] { background: color-mix(in srgb, var(--accent) 42%, transparent); }
-.flow-heat > i[data-level="3"] { background: color-mix(in srgb, var(--accent) 60%, transparent); }
-.flow-heat > i[data-level="4"] { background: color-mix(in srgb, var(--accent) 80%, transparent); }
+.flow-heat > i[data-level="1"] { background: color-mix(in srgb, var(--accent) 24%, transparent); } /* tint-mix-exempt: the strength is the value */
+.flow-heat > i[data-level="2"] { background: color-mix(in srgb, var(--accent) 42%, transparent); } /* tint-mix-exempt: the strength is the value */
+.flow-heat > i[data-level="3"] { background: color-mix(in srgb, var(--accent) 60%, transparent); } /* tint-mix-exempt: the strength is the value */
+.flow-heat > i[data-level="4"] { background: color-mix(in srgb, var(--accent) 80%, transparent); } /* tint-mix-exempt: the strength is the value */
 .flow-heat > i[data-level="5"] { background: var(--accent); }
 
 .flow-list { margin: 0; padding: 0; list-style: none; }

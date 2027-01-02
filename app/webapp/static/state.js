@@ -332,6 +332,7 @@ export const els = {
   chatPane: document.getElementById('chatPane'),
   chatNote: document.getElementById('chatNote'),
   contextRing: document.getElementById('contextRing'),
+  laneHeaderShare: document.getElementById('laneHeaderShare'),
   sessionMode: document.getElementById('sessionMode'),
   sessionModeTerminal: document.getElementById('sessionModeTerminal'),
   sessionModeChat: document.getElementById('sessionModeChat'),
@@ -369,6 +370,15 @@ export const els = {
   bgTasksDone: document.getElementById('bgTasksDone'),
   bgTasksState: document.getElementById('bgTasksState'),
   bgTasksBody: document.getElementById('bgTasksBody'),
+  // Lane processes sheet (sessions/lane-load.js)
+  laneSheet: document.getElementById('laneSheet'),
+  laneClose: document.getElementById('laneClose'),
+  laneName: document.getElementById('laneName'),
+  laneSummary: document.getElementById('laneSummary'),
+  laneState: document.getElementById('laneState'),
+  laneRows: document.getElementById('laneRows'),
+  laneMore: document.getElementById('laneMore'),
+  laneOpen: document.getElementById('laneOpen'),
   // Links sheet (links/links-sheet.js)
   linksSheet: document.getElementById('linksSheet'),
   linksClose: document.getElementById('linksClose'),

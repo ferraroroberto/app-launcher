@@ -123,6 +123,10 @@ def test_code_row_reads_the_boards_status_and_age(
         menu = open_row_menu(authed_page)
         expect(menu.locator("[data-item=action-stop-close]")).to_have_count(1)
         expect(menu.locator("[data-item=session-restart-btn]")).to_have_count(offered)
+        # Three blocks, Compact and quit directly above Stop.
+        expect(menu.locator(":scope > .row-menu-divider")).to_have_count(2)
+        expect(menu.locator("[data-item=session-compact-quit-btn] + [data-item=action-stop-close]")
+               ).to_have_count(1)
         if offered:
             surface(authed_page, "code.session-menu")
             menu.locator("[data-item=session-restart-btn]").click()

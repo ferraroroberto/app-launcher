@@ -88,6 +88,7 @@ _live_state_guard.install()
 # to LAUNCHER_VERIFY_PROGRESS_LOG when the pre-ship gate sets it. Re-exported so
 # pytest registers the hooks from this conftest; the summary is written from
 # `pytest_sessionfinish` below.
+from src.jobs.schedule import schtasks as jobs_schtasks  # noqa: E402
 from tests import _progress_log  # noqa: E402
 from tests._credential_hygiene import pytest_runtest_makereport  # noqa: E402,F401
 from tests._fixture_auth import AUTH, FIXTURE_TOKEN  # noqa: E402
@@ -247,6 +248,16 @@ def _no_real_task_start(monkeypatch):
         raise AssertionError(f"a test tried to start a real scheduled task: {name}")
 
     monkeypatch.setattr(schtasks, "start_task", _refuse)
+
+
+def _no_schtasks(argv, **_kwargs):
+    raise FileNotFoundError("tests never run the real schtasks")
+
+
+# Installed at import, not per test: a jobs tick on a thread that outlives its
+# test must find the fake too. Every call reads as "no Task Scheduler on this
+# host". A test that needs a real process sets `_popen` back itself.
+jobs_schtasks._popen = _no_schtasks
 
 
 @pytest.fixture(autouse=True)
@@ -521,9 +532,8 @@ def _isolated_chief_pointer(request, tmp_path, monkeypatch):
     def _no_real_runs(*_args, **_kwargs):
         raise ci_runs_mod.github_client.GhError("tests never read real CI runs")
 
-    monkeypatch.setattr(ci_runs_mod.github_client, "workflow_runs", _no_real_runs)
-    monkeypatch.setattr(ci_runs_mod.github_client, "workflow_states", _no_real_runs)
-    monkeypatch.setattr(ci_runs_mod.github_client, "run_jobs", _no_real_runs)
+    for name in ("workflow_runs", "workflow_states", "run_jobs", "commit_titles_between", "commit_titles_in_window"):
+        monkeypatch.setattr(ci_runs_mod.github_client, name, _no_real_runs)
     # The write-side memo is module-level and would otherwise leak one test's
     # chief into the next (a second test would then observe "no write").
     monkeypatch.setattr(chief_router, "_last_noted_chief_conversation", "")

@@ -1,8 +1,9 @@
-/* A plan row's note sheet, opened from a row that carries a chief note or is
- * held (chief-plan.js::planRow). A phone has no hover, so the note, free text
+/* A plan row's note sheet, opened from a row that carries a chief note, is
+ * held or has no brief (chief-plan.js::planRow). A phone has no hover, so the note, free text
  * with figures in it (PR numbers, short hashes), is read here in full, wrapped.
  * The sheet shows the row's title, `repo#N`, model and status; a held row's
- * live state, reason and what clears it; the note; and Open on GitHub when the
+ * live state, reason and what clears it; why a brief-less row cannot start;
+ * the note; and Open on GitHub when the
  * row links to an issue. Every value is text, never HTML.
  */
 
@@ -50,20 +51,24 @@ function holdNodes(hold, note) {
   return list;
 }
 
-// `o`: { title, ref, model, status, tone, note, hold, url }; `hold` is
-// { live, reason, clears } on a held row, else null.
+// `o`: { title, ref, model, status, tone, note, noBrief, hold, url }; `hold` is
+// { live, reason, clears } on a held row, else null; `noBrief` is the reason a
+// queued row cannot start, else ''.
 export function openPlanNoteSheet(o) {
   const dialog = byId('planNoteDialog');
   if (!dialog) return;
   if (!wired) wire();
   url = o.url || '';
-  byId('planNoteHeading').textContent = o.hold ? 'Held' : 'Chief\'s note';
+  byId('planNoteHeading').textContent = o.hold ? 'Held' : o.note ? 'Chief\'s note' : 'No brief';
   const nodes = [el('h3', 'plan-note-title', o.title)];
   const meta = el('div', 'plan-note-meta');
   if (o.ref && o.ref !== o.title) meta.appendChild(el('span', 'plan-note-ref', o.ref));
   if (o.model) meta.appendChild(el('span', 'plan-note-model', o.model.charAt(0).toUpperCase() + o.model.slice(1)));
   if (o.status) meta.appendChild(chip(o.status, o.tone || 'neutral', 'board-plan-chip'));
-  nodes.push(meta, o.hold ? holdNodes(o.hold, o.note) : el('p', 'plan-note-text', o.note));
+  nodes.push(meta);
+  if (o.noBrief) nodes.push(el('p', 'plan-note-no-brief', o.noBrief));
+  if (o.hold) nodes.push(holdNodes(o.hold, o.note));
+  else if (o.note) nodes.push(el('p', 'plan-note-text', o.note));
   const body = byId('planNoteBody');
   body.replaceChildren.apply(body, nodes);
   byId('planNoteActions').hidden = !url;

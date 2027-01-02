@@ -33,6 +33,7 @@ def load_fleet_contract(path_text: str, alias: str, label: str) -> ModuleType:
     checkout is a steady state under a five-second board poll.
     """
     path = Path(path_text)
+    # security-exempt: every caller joins the owner's configured fleet-config folder with a constant file name
     spec = importlib.util.spec_from_file_location(alias, path)
     if spec is None or spec.loader is None:
         raise ImportError(f"{label} contract loader unavailable")

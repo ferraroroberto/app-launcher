@@ -142,7 +142,8 @@ html[data-usage-shows=""] .usage-card { display: none; }
   gap: 12px;
   width: 100%;
   min-height: var(--row-lg);
-  padding: 8px 14px;
+  /* Small enough that its two lines stay inside one session row's height. */
+  padding: 6px 14px;
   background: transparent;
   color: var(--fg);
   border: 0;
@@ -154,10 +155,88 @@ html[data-usage-shows=""] .usage-card { display: none; }
 /* The list card is full-bleed, so the row takes no body inset of its own. */
 .card.action-list > .collapse-body > .channel-row { margin-inline: 0; }
 .channel-row[hidden] { display: none; }
-.channel-row:active { background: var(--card-2); }
 .channel-row .avatar-glyph { color: var(--accent); }
 .sessions-card #sessionsList:empty + .channel-row { border-top: 0; }
 
+/* Waiting to start: a quiet fold under the live rows, all of it grey so a lane
+   that has not started never reads as a running one. */
+.card.action-list > .collapse-body > .next-start { margin-inline: 0; border-top: 1px solid var(--line); }
+.next-start[hidden] { display: none; }
+.next-start-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: var(--row-lg);
+  padding: 8px 14px;
+  cursor: pointer;
+  list-style: none;
+  color: var(--muted);
+}
+.next-start-summary::-webkit-details-marker { display: none; }
+.next-start-text { display: flex; flex: 1; flex-direction: column; gap: 2px; min-width: 0; }
+.next-start-text > .overline { margin: 0; }
+.next-start-line { font-size: var(--font-body-sm); line-height: 1.4; }
+.next-start-chevron { display: inline-flex; flex: none; transition: transform 0.15s; }
+.next-start-chevron .icon { width: var(--icon-inline); height: var(--icon-inline); }
+.next-start[open] > .next-start-summary .next-start-chevron { transform: rotate(90deg); }
+.next-start[open] > .action-rows:not(:empty) { border-top: 1px solid var(--line-muted); }
+.next-start-row .action-row-title { color: var(--muted); font-weight: 400; }
+.action-row-meta.next-start-meta { gap: 0; }
+.next-start-reason { flex: none; }
+.next-start-empty { margin: 0; padding: 0 14px 12px; font-size: var(--font-body-sm); color: var(--muted); }
+.next-start-empty[hidden] { display: none; }
+
+
+/* A Sessions row's trailing pair: the plain CPU figure, then the status mark in
+   a 28px slot, so figures and marks each share one centre line. */
+.session-trail { display: flex; flex: none; align-items: center; gap: 4px; }
+.session-mark-slot { display: flex; flex: none; justify-content: center; width: 28px; }
+#sessionsList .action-row-status { width: 28px; margin: 0; }
+/* The stopped chief's Start stands on the mark's line: its 44px target reaches
+   back over the row, never over the kebab. */
+#sessionsList .chief-verb { width: 28px; }
+#sessionsList .chief-verb::before { inset: 0 0 0 -16px; }
+.lane-share {
+  position: relative;
+  flex: none;
+  min-width: 4ch;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--font-body-sm);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+button.lane-share { min-height: 44px; cursor: pointer; }
+button.lane-share::before { content: ""; position: absolute; inset: 0 0 0 -10px; }
+
+/* The folded CPU section: one bar of the whole machine by owner, then the same
+   figures as rows. Idle is the bare track. */
+.cpu-bar { display: flex; height: 8px; margin: 0 14px 10px; overflow: hidden; border-radius: var(--radius-pill); background: var(--line); }
+.cpu-bar[hidden] { display: none; }
+.cpu-bar > span { flex: none; height: 100%; }
+.cpu-owners { margin: 0; padding: 0 14px; list-style: none; }
+.cpu-owners:not(:empty) { padding-bottom: 8px; }
+.cpu-owner { display: flex; align-items: center; gap: 8px; padding: 4px 0; font-size: var(--font-body-sm); }
+.cpu-owner-key { flex: none; width: 10px; height: 10px; border-radius: 50%; }
+.cpu-owner-name { flex: 1; min-width: 0; }
+.cpu-owner-share { font-variant-numeric: tabular-nums; }
+:is(.cpu-bar, .cpu-owners) [data-owner="lane"] { background: var(--accent); }
+:is(.cpu-bar, .cpu-owners) [data-owner="job"] { background: var(--success); }
+:is(.cpu-bar, .cpu-owners) [data-owner="app"] { background: var(--attention); }
+:is(.cpu-bar, .cpu-owners) [data-owner="other"] { background: var(--muted); }
+:is(.cpu-bar, .cpu-owners) [data-owner="idle"] { background: var(--line); }
+
+/* The session view header's CPU figure. Its tap area stays inside its own box,
+   so it never takes a tap from the context ring beside it. */
+.lane-share-slot { display: flex; flex: none; align-self: center; }
+.lane-share-slot[hidden] { display: none; }
+.lane-share-slot > .lane-share { min-width: 44px; min-height: 44px; text-align: center; }
+.lane-share-slot > button.lane-share::before { inset: 0; }
+.lane-sheet-head { display: flex; flex-direction: column; gap: 2px; margin: 0; }
+.lane-sheet-name { font-weight: 600; overflow-wrap: anywhere; }
 
 /* Packages: a row's version and pull-request words wrap rather than truncate, so an unknown
  * pull request keeps its reason readable at phone width; the chips take the line below, and a

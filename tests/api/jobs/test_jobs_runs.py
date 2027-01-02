@@ -72,25 +72,6 @@ class TestRunHistory:
         )
         assert traversal.status_code == 400
 
-    def test_pin_toggle_survives_pruning(
-        self, webapp_client, mocked_jobs_side_effects
-    ):
-        from src import jobs as jobs_mod
-
-        client, _, _ = webapp_client
-        created = _seed_one_job(client, name="Pinned").json()["job"]
-        first = client.post(f"/api/jobs/{created['id']}/run").json()["run_id"]
-        response = client.put(
-            f"/api/jobs/{created['id']}/runs/{first}", json={"pinned": True}
-        )
-        assert response.status_code == 200
-        assert response.json()["run"]["pinned"] is True
-        for i in range(3):
-            rd = jobs_mod.new_run_dir(created["id"], f"2026120{i + 1}T010101")
-            jobs_mod.write_run_json(rd, status="success")
-        jobs_mod.prune_runs(created["id"], keep=1)
-        assert (jobs_mod.runs_dir(created["id"]) / first).is_dir()
-
     def test_live_stream_snapshot_delta_and_close(
         self, webapp_client, mocked_jobs_side_effects
     ):

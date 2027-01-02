@@ -18,6 +18,7 @@ app-launcher/
 │       ├── demand_cache.py    # a slow read kept in memory and rebuilt in the background while it is polled (/api/version, the channel list)
 │       ├── restart_targets.py # the build readout's restart sheet: its two targets (app, session-host + live session count) and the passkey guard
 │       ├── worktree_sweep.py  # when the worktree sweep runs: lane end, issue closed, webapp start, a viewed Board
+│       ├── package_go_live.py # takes merged runtime package bumps live every 15 minutes (src/package_sync/golive.py)
 │       ├── web_push_watch.py  # the Board events pushed to subscribed phones while nobody has the app open
 │       ├── session_delivery.py # a send into a booting session: the launch path's readiness waits, then the turn confirmed, a dropped submit repeated once bare
 │       ├── coding_flow_tick.py # the Coding page's hourly read of GitHub and the lane files into its event store
@@ -70,7 +71,7 @@ app-launcher/
 │   ├── session_retention.py    # daily webapp/sessions retention sweep (session_retention_days)
 │   ├── diagnostics.py          # log ring buffer + port-owner introspection
 │   ├── request_health/         # `__init__.py`: the launcher's request classes and their limits; snapshot.py: the read-only `scripts/launcher.py health` report
-│   ├── monitoring/             # the webapp's own output on disk (webapp_stderr.py), the event-loop stall dumps (stall_watch.py), the tray's forced restarts (heal_incidents.py), the evidence read around each (failure_evidence.py, network_check.py) and the likely cause it gives (failure_cause.py), the logs' last minutes as one text (log_window.py), the PC load alerts the owner cleared (pc_alerts.py), and the facts behind the header's health light (launcher_health.py)
+│   ├── monitoring/             # the webapp's own output on disk (webapp_stderr.py), the event-loop stall dumps (stall_watch.py), the tray's forced restarts (heal_incidents.py), the evidence read around each (failure_evidence.py, network_check.py) and the likely cause it gives (failure_cause.py), the logs' last minutes as one text (log_window.py), the PC load alerts the owner cleared (pc_alerts.py), the gates in flight for the Code tab (gates.py), and the facts behind the header's health light (launcher_health.py)
 │   ├── static_versioning.py    # content-hash query strings for asset cache-busting
 │   ├── stylesheet_bundle.py    # the linked stylesheets concatenated into the one /static/bundle.css
 │   ├── static_bundles/         # js_bundle.py: main.js's module graph bundled at start by a pinned esbuild into /static/js-bundle/
@@ -127,7 +128,7 @@ app-launcher/
 │   │                           #   background tasks, the plan and `/resume` pickers, Antigravity's ask_question, Copilot's ask_user form, transcript-file location, the working-tree diff
 │   ├── transcript_flavors/     # per-harness transcript-line grammars (claude/codex/grok/pi/antigravity/copilot)
 │   ├── desktop/                # the Screen view's PC side: capture, input, cursor, clipboard, browser, session kind (Console or Remote Desktop), the lid close action (lid_keep_awake.py), the Prevent lock nudge (prevent_lock.py)
-│   ├── package_sync/           # Code tab Packages card: pins.py, repos.py, listing.py (state and the bot's open PR), origin.py (a base behind origin); run.py, move.py, preflight.py, restart.py, journal.py, superseded.py, waits.py (the Update run)
+│   ├── package_sync/           # Code tab Packages card: pins.py, repos.py, listing.py (state and the bot's open PR), origin.py (a base behind origin); run.py, move.py, preflight.py, restart.py, journal.py, superseded.py, waits.py (the Update run); live.py, golive.py (a merged runtime bump going live)
 │   ├── worktrees/              # leftover lane worktrees: contract.py (fleet-config's sweep + safe remover), facts.py, service.py (passes, Keep, Remove)
 │   ├── life_os/                # Life OS: capture, history, title, the delete routine, the index, a search hit's match fields (search_match.py), zombie sweep + backup, the relay registry, the calendar grant Settings reads (google_calendar.py), the skill sources beside Life OS and their launch arguments (skill_sources.py)
 │   ├── skill_repo/             # the skill-repo library shared byte for byte with the other launchers (docs/jobs/skill-repo.md): roots + path jail, recap status, file listing + rename rules, the stat-keyed directory listing cache, the history-source registry

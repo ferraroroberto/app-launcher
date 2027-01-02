@@ -19,6 +19,7 @@ import { setLifeOsModel, setLifeOsModelOptions } from '../skill-repo/skill-repo.
 import { syncLaunchPresets } from '../shared/launch-presets.js';
 import { renderLaunchPresetsEditor, wireLaunchPresets } from './launch-presets-settings.js';
 import { setSwitch, switchEl } from '../_vendored/controls/switch/switch.js';
+import { showNumberRow } from '../_vendored/controls/row-control/number-row.js';
 import { setUsageShows } from '../widgets/usage-meter.js';
 import { CHIEF_ADMISSION_FIELDS, CHIEF_TIMING_FIELDS, renderSettingsValues } from './settings-sheets.js';
 import { refreshChiefExplainer } from './chief-explainer.js';
@@ -259,16 +260,16 @@ export async function fetchConfig(shouldApply) {
   setFieldValue(els.fleetConfigDir, body.fleet_config_dir || '');
   if (els.terminalHistoryLines) {
     if (body.terminal_history_lines_min != null) {
-      els.terminalHistoryLines.min = body.terminal_history_lines_min;
+      els.terminalHistoryLines.dataset.min = body.terminal_history_lines_min;
     }
     if (body.terminal_history_lines_max != null) {
-      els.terminalHistoryLines.max = body.terminal_history_lines_max;
+      els.terminalHistoryLines.dataset.max = body.terminal_history_lines_max;
     }
     setFieldValue(els.terminalHistoryLines, body.terminal_history_lines || '');
   }
   if (els.largeUploadMaxMb) {
-    if (body.large_upload_max_mb_min != null) els.largeUploadMaxMb.min = body.large_upload_max_mb_min;
-    if (body.large_upload_max_mb_max != null) els.largeUploadMaxMb.max = body.large_upload_max_mb_max;
+    if (body.large_upload_max_mb_min != null) els.largeUploadMaxMb.dataset.min = body.large_upload_max_mb_min;
+    if (body.large_upload_max_mb_max != null) els.largeUploadMaxMb.dataset.max = body.large_upload_max_mb_max;
     setFieldValue(els.largeUploadMaxMb, body.large_upload_max_mb || '');
   }
   if (els.bootAutostartToggle) {
@@ -330,7 +331,9 @@ export async function fetchConfig(shouldApply) {
 // config. Leave the field being typed in alone: the user has moved on to it,
 // and the stored value would overwrite what they typed so far.
 function setFieldValue(el, value) {
-  if (el && el !== document.activeElement) el.value = value;
+  if (!el || el === document.activeElement) return;
+  if (el.classList.contains('settings-row-input')) showNumberRow(el, value);
+  else el.value = value;
 }
 
 // "Usage shows": which providers the usage meter draws, one switch each.
@@ -402,8 +405,8 @@ function renderChiefAutoCompact(body) {
   if (!els.chiefAutoCompactToggle) return;
   const field = els.chiefAutoCompactThreshold;
   const value = Number(body.chief_auto_compact_threshold) || 0;
-  if (body.chief_auto_compact_threshold_min != null) field.min = body.chief_auto_compact_threshold_min;
-  if (body.chief_auto_compact_threshold_max != null) field.max = body.chief_auto_compact_threshold_max;
+  if (body.chief_auto_compact_threshold_min != null) field.dataset.min = body.chief_auto_compact_threshold_min;
+  if (body.chief_auto_compact_threshold_max != null) field.dataset.max = body.chief_auto_compact_threshold_max;
   setSwitch(els.chiefAutoCompactToggle, value > 0);
   setFieldValue(field, String(value > 0 ? value : _DEFAULT_CHIEF_AUTO_COMPACT));
   field.disabled = value === 0;

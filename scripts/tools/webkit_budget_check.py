@@ -156,6 +156,7 @@ def count_outcomes(report: Path) -> tuple[int, int] | None:
     pytest exits 0 for a run whose every test was skipped, so only the counts say whether anything passed.
     """
     try:
+        # security-exempt: a JUnit report from our own test run; ElementTree fetches no external entities.
         suites = list(ET.parse(report).getroot().iter("testsuite"))  # noqa: S314 -- written by our own pytest run
         total = {key: sum(int(suite.attrib[key]) for suite in suites)
                  for key in ("tests", "skipped", "failures", "errors")}

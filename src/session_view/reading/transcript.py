@@ -55,11 +55,17 @@ from src.transcript_flavors._shared import (
     _loads,
     cap_diff,
     parse_memo,
+    result_pairs,
 )
 from src.transcript_flavors.antigravity import antigravity_entries, antigravity_line_key
 from src.transcript_flavors.claude import claude_entries, claude_line_key, sent_file_at
 from src.transcript_flavors.codex import codex_entries, codex_line_key
-from src.transcript_flavors.copilot import copilot_entries, copilot_line_key
+from src.transcript_flavors.copilot import (
+    copilot_entries,
+    copilot_line_key,
+    copilot_main_entries,
+    copilot_running_subagents,
+)
 from src.transcript_flavors.grok import grok_entries, grok_line_key
 from src.transcript_flavors.pi import pi_entries, pi_line_key
 
@@ -449,8 +455,7 @@ def _page(
     # message, which the agent may still be appending to. No lines at all (an
     # empty file, or one holding only blanks) still needs a cursor a live
     # read can resume from, and that is the end of the file.
-    idx = _pending_from(collected, build, line_key) if collected else None
-    tail = collected[idx][0] if idx is not None else size
+    tail = _page_tail(collected, size, build, line_key)
     # A turn keeps its offset — the copy-full-text route needs it to
     # ask for the uncapped entry; the folded kinds have no such use and stay
     # unexposed, same as before. The exception is the live tail: every
@@ -474,6 +479,20 @@ def _page(
 
 
 # --------------------------------------------------------------- live tail
+
+
+def _page_tail(lines: List[Line], size: int, build: EntryBuilder, line_key: LineKey) -> int:
+    """The cursor a page ending at ``size`` hands the live read."""
+    if not lines:
+        return size
+    tail = lines[_pending_from(lines, build, line_key)][0]
+    if size - tail <= REQUEST_BYTE_CAP:
+        return tail
+    # A call further back than one live read may go: a cursor on it would make
+    # every tick reset. The page holds the pair whole, so the live read starts
+    # after the newest line, or on it while it is half written.
+    offset, raw = lines[-1]
+    return size if offset + len(raw.encode("utf-8")) < size else offset
 
 
 def _pending_from(lines: List[Line], build: EntryBuilder, line_key: LineKey) -> int:
@@ -502,16 +521,15 @@ def _pending_from(lines: List[Line], build: EntryBuilder, line_key: LineKey) -> 
     of :func:`_attach_result` — the call it belongs to isn't in that half's
     build.
 
-    The fix widens the pending region backwards, one line at a time, for as
-    long as the **suffix from there on, built on its own, still contains an
-    orphan** (a standalone ``tool_result`` — the tell that some call it
-    would pair with sits outside this window). That is the general form of
-    "the oldest tool call without a result": it stops exactly at the oldest
-    call whose result — found or not — needs to stay grouped with it, using
-    the builder itself as the oracle rather than re-deriving each flavour's
-    call/result grammar here. No orphan even at the last line (plain text,
-    or every call in view already has its result) → same fallback as
-    before, the last line alone.
+    So the region widens backwards until no call on one side of its start has
+    its result on the other: it begins at the oldest call whose result needs
+    to stay grouped with it. The pairs come off one build of the whole read
+    (:func:`result_pairs`), so the builder stays the only place that knows a
+    flavour's call/result grammar, and the cost stays linear: a sub-agent's
+    whole run can lie between a call and its result, and rebuilding the
+    suffix at each step back took seconds. A result whose call is not in
+    ``lines`` cannot be reunited, so it widens nothing. No pair across the
+    last line (plain text, or an unanswered call) → the last line alone.
 
     Never empty for a non-empty read, deliberately: the tail of a live file
     is provisional by definition, and re-reading one line per tick costs
@@ -532,10 +550,15 @@ def _pending_from(lines: List[Line], build: EntryBuilder, line_key: LineKey) -> 
     if last_keyed is not None:
         key = keys[last_keyed]
         return next(i for i, k in enumerate(keys) if k == key)
-    idx = len(lines) - 1
-    while idx > 0 and any(e.get("kind") == "tool_result" for e in build(lines[idx:])):
-        idx -= 1
-    return idx
+    cut = lines[-1][0]
+    with result_pairs() as pairs:
+        build(lines)
+    # Latest result first: once the cut moves back over a pair, no pair already
+    # passed over can straddle the new cut.
+    for result_at, call_at in sorted(pairs, reverse=True):
+        if result_at >= cut > call_at:
+            cut = call_at
+    return next(i for i, (offset, _) in enumerate(lines) if offset == cut)
 
 
 def _split_pending(
@@ -723,7 +746,7 @@ def _status_line(turn: List[Entry]) -> str:
 
 # The last read per file, so a tick that finds the file unchanged (every idle
 # chat view, every 3 s) costs a ``stat`` and a dict hit, never a page read.
-_ACTIVITY_MEMO: Dict[str, Tuple[Tuple[int, int], Optional[Dict[str, Any]]]] = {}
+_ACTIVITY_MEMO: Dict[str, Tuple[Tuple[int, int], Optional[Dict[str, Any]], int]] = {}
 _ACTIVITY_MEMO_MAX = 64
 
 
@@ -734,7 +757,9 @@ def transcript_activity(
 
     ``working`` is the harness's own busy signal (``busy``, the caller's) or,
     failing that, a transcript that ends mid-turn and was written within
-    :data:`ACTIVITY_FRESH_S`. Reads the newest page, widening only while no
+    :data:`ACTIVITY_FRESH_S`. A Copilot log also carries its sub-agents'
+    lines: the turn is read off the main agent's alone, and while a sub-agent
+    runs the line says how many do. Reads the newest page, widening only while no
     user message is in it, so it costs one window in the usual case and
     nothing while the file is unchanged; ``None`` when none turns up within
     the widest read or the file cannot be read.
@@ -745,10 +770,14 @@ def transcript_activity(
         sig = (st.st_size, st.st_mtime_ns)
         key = str(p)
         if key in _ACTIVITY_MEMO and _ACTIVITY_MEMO[key][0] == sig:
-            found = _ACTIVITY_MEMO[key][1]
+            _, found, running = _ACTIVITY_MEMO[key]
         else:
             build, line_key, _ = _flavor(flavor)
-            found = None
+            found, running = None, 0
+            if flavor == "copilot":
+                build = copilot_main_entries
+                lines, _ = _read_lines_before(p, max(0, st.st_size - REQUEST_BYTE_CAP), st.st_size)
+                running = copilot_running_subagents(lines)
             with parse_memo():
                 for limit in _ACTIVITY_TURN_STEPS:
                     page = _page(p, None, limit, build, line_key)
@@ -757,7 +786,7 @@ def transcript_activity(
                         break
             if len(_ACTIVITY_MEMO) >= _ACTIVITY_MEMO_MAX:
                 _ACTIVITY_MEMO.clear()
-            _ACTIVITY_MEMO[key] = (sig, found)
+            _ACTIVITY_MEMO[key] = (sig, found, running)
     except OSError:
         return None
     if found is None:
@@ -765,7 +794,10 @@ def transcript_activity(
     fresh = (time.time() if now is None else now) - st.st_mtime <= ACTIVITY_FRESH_S
     out = dict(found)
     is_open = out.pop("open")
-    out["working"] = bool(busy or (is_open and fresh))
+    # A background sub-agent outlives the main agent's reply.
+    if running and fresh:
+        out["last"] = f"{running} sub-agent{'' if running == 1 else 's'} running"
+    out["working"] = bool(busy or ((is_open or running) and fresh))
     return out
 
 

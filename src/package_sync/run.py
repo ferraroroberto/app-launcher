@@ -108,6 +108,7 @@ def run_all(items: Sequence[Item], ctx: Context, progress: RunProgress, cwd: Pat
             ctx.say("")
             res = _move_to(row, target, versions, ctx)
             if target is None:
+                ctx.say("closing superseded pull requests")
                 _close_superseded(row, res, ctx)
             results.append(_record(progress, res, target, ctx))
     except BaseException as exc:  # the progress must end, or a poller waits on it for ever

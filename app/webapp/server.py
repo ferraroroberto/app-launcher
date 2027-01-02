@@ -28,6 +28,7 @@ from app.webapp import (
     chief_fallback,
     coding_flow_tick,
     loop_lag,
+    package_go_live,
     quota_cache,
     relay_idle_close,
     supervisor,
@@ -56,7 +57,7 @@ from app.webapp.route_pools import (
 )
 from app.webapp.routers import misc
 from app.webapp.routers._helpers import PROJECT_ROOT, STATIC_DIR
-from app.webapp.routers.board import board, board_owner, inspiration
+from app.webapp.routers.board import board, board_next, board_owner, inspiration
 from app.webapp.routers.jobs import jobs
 from app.webapp.routers.life_os import (
     life_os,
@@ -70,6 +71,7 @@ from app.webapp.routers.machine import (
     coding_flow,
     desktop_screen,
     diagnostics,
+    gates,
     package_sync,
     perf_timings,
     progress,
@@ -81,6 +83,8 @@ from app.webapp.routers.sessions import (
     claude_code,
     conversation_link,
     session_chief_lane,
+    session_compact_quit,
+    session_load,
     session_model_switch,
     session_permission,
     session_repo_diff,
@@ -130,7 +134,13 @@ from src.ports import listeners as port_listeners
 from src.request_timing import RequestTimingMiddleware, default_executor
 from src.runtime_data import runtime_db_path
 from src.snapshots import read_snapshot
-from src.static_bundles.js_bundle import BUNDLE_DIR, ENTRY, BundleError, build_js_bundle
+from src.static_bundles.js_bundle import (
+    BUNDLE_DIR,
+    ENTRY,
+    BundleError,
+    build_js_bundle,
+    read_previous_js_bundle,
+)
 from src.static_versioning import (
     compute_asset_hashes,
     fleet_hash_of,
@@ -266,12 +276,13 @@ def _start_js_bundle_build(app: FastAPI, asset_hashes: Dict[str, str]) -> Option
     when there is nothing to bundle.
     """
     app.state.js_bundle = None
+    app.state.js_bundle_previous = None
     if not asset_hashes:
         return None
     fleet = app.state.asset_fleet_hash
     finished = threading.Event()
 
-    def _serve_js_bundle(name: str) -> Response:
+    def _serve_js_bundle(name: str, v: str = "") -> Response:
         bundle = app.state.js_bundle
         if bundle is None:
             if finished.is_set():
@@ -280,6 +291,10 @@ def _start_js_bundle_build(app: FastAPI, asset_hashes: Dict[str, str]) -> Option
             # build runs; a retryable answer, never cached, keeps it from
             # reading as a missing file.
             return Response(status_code=503, headers={"Retry-After": "2", "Cache-Control": "no-store"})
+        # A page opened on the previous build asks under that build's stamp.
+        previous = app.state.js_bundle_previous
+        if previous is not None and v == previous[0]:
+            bundle = previous[1]
         if name not in bundle:
             return Response(status_code=404)
         body, media_type = bundle[name]
@@ -302,6 +317,8 @@ def _start_js_bundle_build(app: FastAPI, asset_hashes: Dict[str, str]) -> Option
         bundle = build_js_bundle(STATIC_DIR, PROJECT_ROOT / "webapp" / BUNDLE_DIR, fleet)
         if bundle is None:
             return
+        app.state.js_bundle_previous = read_previous_js_bundle(
+            STATIC_DIR, PROJECT_ROOT / "webapp" / BUNDLE_DIR, fleet)
         asset_hashes[f"{BUNDLE_DIR}/{ENTRY}"] = fleet
         app.state.js_bundle = bundle
         size = sum(len(body) for name, (body, _) in bundle.items() if name.endswith(".js"))
@@ -655,6 +672,9 @@ def _canonical_loops(app: FastAPI) -> List[asyncio.Task]:
     # The Coding page's event store: an hourly read of GitHub and the lane
     # files. Canonical only, so a gate webapp never calls GitHub.
     tasks.append(asyncio.create_task(coding_flow_tick.tick_forever(app)))
+    # Merged runtime package bumps: pull, install and restart the repo. Canonical
+    # only, so a gate or worktree webapp never moves or restarts a real checkout.
+    tasks.append(asyncio.create_task(package_go_live.tick_forever(app)))
     # A name given to a session before its conversation was recorded becomes
     # that conversation's title. Canonical only: it writes into Life OS.
     tasks.append(asyncio.create_task(life_os_names.tick_forever(app)))
@@ -689,6 +709,8 @@ async def _lifespan(app: FastAPI):
     tasks.append(asyncio.create_task(life_os_channels.channels_cache(app).tick_forever()))
     # The context-filter card's stats, parsed only while that route is polled.
     tasks.append(asyncio.create_task(context_filter.context_filter_cache(app).tick_forever()))
+    # The Code tab's Waiting to start, asked of fleet-config only while that route is polled.
+    tasks.append(asyncio.create_task(board_next.next_start_cache(app).tick_forever()))
     # The usage meters' quota rows, re-read only while /api/rate-limits is polled.
     tasks.append(asyncio.create_task(quota_cache.rate_limits_cache(app).tick_forever()))
     # Re-reads the terminal_timing_log switch each round, so a config save arms it live.
@@ -762,6 +784,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(inspiration.router)
     app.include_router(progress.router)
     app.include_router(coding_flow.router)
+    app.include_router(gates.router)
     app.include_router(documents.router)
     app.include_router(diagnostics.router)
     app.include_router(data_structure.router)
@@ -777,9 +800,11 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(conversation_link.router)
     app.include_router(session_repo_diff.router)
     app.include_router(session_screen.router)
+    app.include_router(session_load.router)
     app.include_router(session_model_switch.router)
     app.include_router(session_permission.router)
     app.include_router(session_chief_lane.router)
+    app.include_router(session_compact_quit.router)
     app.include_router(desktop_screen.router)
     app.include_router(life_os.router)
     app.include_router(life_os_calendar.router)

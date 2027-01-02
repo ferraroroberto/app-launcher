@@ -80,6 +80,7 @@ A segmented **mode selector** can be an [`action-row`](https://github.com/ferrar
 | `--font-label` | `0.875rem` | label text |
 | `--icon-title` | `18px` | segment glyph (`icons.size.title`) |
 | `--space-xs` | `4px` | glyph ↔ word inside one segment |
+| `--segment-shadow` | `0 1px 3px rgba(31,35,40,0.18)` (dark `0 1px 3px rgba(1,4,9,0.6)`) | the selected segment's raise; optional, falls back to the light value |
 
 **Dark selected fill (`project-scaffolding#377`).** In dark, `card` is darker than the track (a muted tint over the card), so a `card` fill read pressed in. The dark rule, scoped to `[data-theme="dark"]`, mixes `--muted` 30% into `--card` instead (track 16%): lighter than the track over a card, the page background and a raised surface. It needs no token beyond the two above. `--card-2` is deliberately not used: over a card the track composites to `#262c34`, lighter than the dark `--card-2` (`#21262d`), so it would still read pressed in. An app that themes dark some other way than `[data-theme="dark"]` keeps the light `card` fill until it adopts that attribute.
 

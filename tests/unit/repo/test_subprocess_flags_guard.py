@@ -53,6 +53,18 @@ _VISIBLE_CONSOLE_EXEMPT: Dict[str, str] = {
 #: under this name; ``test_vendored_verbatim_spawns_still_suppress_the_console``
 #: holds each to that, so the exemption can't hide a real regression.
 _VENDORED_VERBATIM_EXEMPT = {
+    "src/build_info.py": (
+        "Vendored byte for byte from project-scaffolding and declared in .fleet.toml [vendored]; "
+        "it derives the no-window flag locally."
+    ),
+    "src/self_restart.py": (
+        "Vendored byte for byte from project-scaffolding and declared in .fleet.toml [vendored]; "
+        "it derives the no-window flag locally."
+    ),
+    "src/self_update.py": (
+        "Vendored byte for byte from project-scaffolding and declared in .fleet.toml [vendored]; "
+        "it derives the no-window flag locally."
+    ),
     "scripts/unit_ledger.py": (
         "The scaffold's unit run ledger, vendored byte-for-byte and declared in "
         ".fleet.toml [vendored]; it spawns git and the gate command with a locally derived _NO_WINDOW."

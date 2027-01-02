@@ -31,14 +31,26 @@
    `1.1em` is the readout's line box: the footer and its <p> share one font.
    It reserves one pixel more than the reach: layout snaps a margin down to its
    1/64px grid and the pseudo-element's inset is not snapped, so an equal value
-   leaves a subpixel overlap. */
+   leaves a subpixel overlap. The extra --space-sm is for the control above: one
+   drawn under 44px grows its own target downward, by up to 8px for a 28px box. */
 .page-foot:has(.page-foot-restart) {
-  margin-top: max(var(--space-md, 16px), calc(var(--hit-min, 44px) + 2px - 1.1em));
+  margin-top: max(var(--space-md, 16px), calc(var(--hit-min, 44px) + 2px - 1.1em + var(--space-sm, 8px)));
 }
+
+/* What to restart, in the row control's own outline. */
+.restart-sheet-target { margin-bottom: var(--space-sm, 8px); }
 
 .restart-sheet-note {
   margin: var(--space-sm, 8px) 0;
   color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+/* A package's name and two versions wrap as one; only a pair wider than the
+   sheet breaks inside itself. */
+.restart-sheet-pair {
+  display: inline-block;
+  max-width: 100%;
 }
 
 .restart-sheet-note[data-tone="warning"],
@@ -80,8 +92,10 @@
 .restart-sheet-log {
   margin: 0 0 var(--space-sm, 8px);
   max-height: 10rem;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   color: var(--muted);
 }
@@ -103,6 +117,7 @@
 .restart-sheet-update-note {
   margin: var(--space-sm, 8px) 0;
   color: var(--ink);
+  overflow-wrap: anywhere;
 }
 
 .restart-sheet-update-note[data-tone="warning"],

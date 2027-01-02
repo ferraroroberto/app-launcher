@@ -252,6 +252,14 @@ def unit_env(run_dir: Path, wtree: str | None, base: dict[str, str] | None = Non
     return env
 
 
+def _std_fd(stream: Any) -> int | None:
+    """The stream's file descriptor, or None where the process has no such stream (`pythonw`)."""
+    try:
+        return int(stream.fileno())
+    except (AttributeError, OSError, ValueError):
+        return None
+
+
 def run(repo: Path, ledger: Path, label: str, argv: list[str], run_id: str | None = None) -> tuple[int, str]:
     """Run the gate command `argv` in `repo` under the reporters; `(exit code, UNIT_LEDGER=... line)`."""
     run_id = run_id or new_run_id()
@@ -260,9 +268,10 @@ def run(repo: Path, ledger: Path, label: str, argv: list[str], run_id: str | Non
     started = time.monotonic()
     sys.stdout.flush()
     try:
+        # A CREATE_NO_WINDOW child gets a new hidden console, so its output is lost unless the handles are named.
         # subprocess-timeout-exempt: the caller's gate command, whose length is the caller's to bound
         code = subprocess.run(argv, cwd=str(repo), env=unit_env(run_dir, wtree), creationflags=_NO_WINDOW,
-                              check=False).returncode
+                              stdout=_std_fd(sys.__stdout__), stderr=_std_fd(sys.__stderr__), check=False).returncode
     except OSError as exc:
         print(f"unit_ledger: could not start {argv[0]!r}: {exc}", file=sys.stderr)
         code = 127

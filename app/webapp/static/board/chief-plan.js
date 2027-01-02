@@ -8,6 +8,7 @@ import { els, state } from '../state.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { chip, stateWord } from '../widgets/glance.js';
 import { actionRow } from '../widgets/action-rows.js';
+import { swipeInProgress } from '../_vendored/controls/action-row/swipe.js';
 import { openChiefAnswers, openOwnerAnswers, syncChiefAnswers } from './board-answers.js';
 import { agoText, newestDateFirst, plural, shortDate } from '../shared/format.js';
 import { answeredKeys, isRemoving, itemKey, removingIds } from './chief-keys.js';
@@ -109,6 +110,7 @@ export function foldGroup(opts) {
   mark.innerHTML = icon('chevron-right');
   sum.append(label, mark);
   wrap.appendChild(sum);
+  (opts.before || []).forEach(function (node) { wrap.appendChild(node); });
   if (opts.note) wrap.appendChild(planLine('board-plan-section-note', opts.note));
   const list = document.createElement('ul');
   list.className = 'card-list board-list';
@@ -138,11 +140,18 @@ function planBucketGroup(opts) {
   });
 }
 
+// The plan's finished rows; the reader keeps them apart from the queue.
+function closedGroup(finished) {
+  return planBucketGroup({
+    bucket: CLOSED, track: 'board.plan-closed-fold', rows: finished, setAside: true,
+  });
+}
+
 // The queue's rows under the Backlog's bucket names, one row per issue, so
 // each group's count is that bucket's count among planned issues: Queued,
 // Blocked and Umbrellas equal the Backlog's, and Waiting on you here is the
 // planned part of the Backlog's. Queued shows even when empty, unfiltered.
-function bucketedQueue(planned, index, filter) {
+function bucketedQueue(planned, finished, index, filter) {
   const groups = groupPlanRows(planned, index);
   const rows = function (key) { return groups[key] || []; };
   const nodes = [];
@@ -154,7 +163,7 @@ function bucketedQueue(planned, index, filter) {
       rows: rows('queued').map(queueRow),
     }));
   }
-  const known = ['queued', 'in_progress', 'waiting', 'blocked', 'umbrella', NOT_LOADED, CLOSED];
+  const known = ['queued', 'in_progress', 'waiting', 'blocked', 'umbrella', NOT_LOADED];
   const other = [];
   Object.keys(groups).forEach(function (key) {
     if (known.indexOf(key) === -1) other.push.apply(other, groups[key]);
@@ -168,14 +177,14 @@ function bucketedQueue(planned, index, filter) {
       cls: 'board-plan-parked', setAside: true }),
     planBucketGroup({ bucket: NOT_LOADED, track: 'board.plan-not-loaded-fold', rows: rows(NOT_LOADED) }),
     planBucketGroup({ bucket: 'other', track: 'board.plan-other-fold', rows: other, setAside: true }),
-    planBucketGroup({ bucket: CLOSED, track: 'board.plan-closed-fold', rows: rows(CLOSED), setAside: true }),
+    closedGroup(finished),
   ].forEach(function (node) { if (node) nodes.push(node); });
   return nodes;
 }
 
 // Before the first GitHub fetch the Backlog has no buckets to read, so the
 // queue splits by the plan's own status, and says so.
-function unbucketedQueue(planned, filter) {
+function unbucketedQueue(planned, finished, filter) {
   const queue = planned.filter(function (q) { return !isParked(q); });
   const parked = planned.filter(isParked);
   const nodes = [];
@@ -198,6 +207,8 @@ function unbucketedQueue(planned, filter) {
       defaultOpen: onDesktop,
     }));
   }
+  const closed = closedGroup(finished);
+  if (closed) nodes.push(closed);
   return nodes;
 }
 
@@ -245,6 +256,9 @@ function isParked(q) {
 // writes `trigger`); a value this list lacks shows as written.
 const TRIGGER_WORDS = { label: 'by label', ci: 'by red CI', schedule: 'by schedule' };
 
+// The reader's `no_brief`: a queued row nothing can start.
+const NO_BRIEF_REASON = 'This row cannot start until it has a brief.';
+
 // A queue row: the issue title leads, the meta is `repo#N` (then the model,
 // then the trigger that queued it),
 // and the chief's note is the row's hover text and, on a tap, its sheet:
@@ -260,6 +274,7 @@ function queueRow(q) {
     title: q.title || label,
     meta: meta,
     note: q.note || '',
+    noBrief: !!q.no_brief,
     status: q.status,
     model: q.model,
     url: q.ref_url,
@@ -286,7 +301,7 @@ function planLaneRow(l) {
 // card's rows are): line 1 the title, on its own so it reads in full; line 2
 // the meta pieces joined by " · " with the chief's optional model word
 // among them, the status chip at the right end of that line. A held row adds
-// a third line, why it is held right now. A row with a note or a hold opens the note's sheet on a tap, which offers the link; a row with only
+// a third line, why it is held right now. A row with no brief adds a "No brief" chip. A row with a note, a hold or no brief opens the note's sheet on a tap, which offers the link; a row with only
 // a link (`url`, resolved by the reader from its `repo#N`) opens it. Either
 // carries the trailing chevron that says so; a row with neither reports and
 // does nothing.
@@ -309,30 +324,39 @@ function planRow(o) {
   }
   const name = o.ref || o.title;
   const hold = o.hold || null;
-  const detail = o.note || hold;
+  const noBrief = o.noBrief ? NO_BRIEF_REASON : '';
+  const detail = o.note || hold || noBrief;
   let open = null;
   if (detail) {
     open = function () {
       openPlanNoteSheet({
         title: o.title, ref: o.ref, model: o.model, status: o.status,
-        tone: PLAN_TONES[o.status], note: o.note, hold: hold, url: o.url,
+        tone: PLAN_TONES[o.status], note: o.note, noBrief: noBrief, hold: hold,
+        url: o.url,
       });
     };
   } else if (o.url) {
     open = function () { window.open(o.url, '_blank', 'noopener'); };
   }
+  const chips = o.status ? [statusMark(o.status)] : [];
+  if (noBrief) {
+    const mark = chip('No brief', 'attention', 'board-plan-no-brief');
+    mark.title = noBrief;
+    chips.push(mark);
+  }
   const row = actionRow({
     className: 'board-item board-plan-row' + (open ? ' is-link' : ''),
     title: o.title,
     meta: pieces.length ? ' ' : '',
-    chips: o.status ? [statusMark(o.status)] : [],
+    chips: chips,
     label: hold ? 'Why ' + name + ' is held: ' + (hold.live || hold.reason || hold.clears)
+      : noBrief ? 'No brief on ' + name + ': ' + noBrief + (o.note ? ' Note: ' + o.note : '')
       : o.note ? 'Read the note on ' + name + ': ' + o.note : 'Open ' + name + ' on GitHub',
     onMain: open,
     inert: !open,
     trailing: open ? chevron('chevron-right', open) : null,
   });
-  if (detail) row.main.title = o.note || hold.reason || hold.live;
+  if (detail) row.main.title = o.note || (hold ? hold.reason || hold.live : noBrief);
   // The pieces take the place of the meta text, so the line still
   // ellipsizes as one and the chip never does.
   const text = row.meta && row.meta.querySelector('.action-row-meta-text');
@@ -342,7 +366,7 @@ function planRow(o) {
       if (i) text.appendChild(document.createTextNode(' · '));
       text.appendChild(typeof p === 'string' ? document.createTextNode(p) : p);
     });
-    if (detail) {
+    if (o.note || hold) {
       const glyph = document.createElement('span');
       glyph.className = 'board-plan-note-glyph';
       glyph.setAttribute('aria-hidden', 'true');
@@ -440,6 +464,14 @@ function sentGroup(sent) {
   })] : [];
 }
 
+// The header's count of queued rows with no brief, folded or open.
+function setBriefless(n) {
+  const el = els.boardChiefPlan && els.boardChiefPlan.querySelector('.board-plan-briefless');
+  if (!el) return;
+  el.textContent = n ? n + ' without a brief' : '';
+  el.hidden = !n;
+}
+
 export function renderChiefPlan(body, liveRead) {
   const host = els.boardColumns && els.boardColumns.querySelector('.board-plan-body');
   if (!host) return;
@@ -455,6 +487,9 @@ export function renderChiefPlan(body, liveRead) {
   setLaneException(els.boardChiefPlan,
     pending ? plural(pending, 'question', 'questions') + ' for you' : '',
     'attention');
+  const planned = plan.state === 'ok'
+    ? (plan.queue || []).filter(function (q) { return planRowShown(q, filter); }) : [];
+  setBriefless(planned.filter(function (q) { return q.no_brief; }).length);
   // Each queue row is grouped by its issue's Backlog bucket; null before the
   // Backlog has any.
   const backlog = (body && body.columns && body.columns.backlog) || [];
@@ -463,7 +498,8 @@ export function renderChiefPlan(body, liveRead) {
   const sent = shownJobs(allJobs(body && body.answer_jobs));
   // Rebuilt only when what it shows changes, not on every 5 s poll.
   const sig = JSON.stringify([plan, run, age, answered, filter, index, sent, removingIds()]);
-  if (host.dataset.sig === sig) return;
+  // A question row under a finger, or resting open, stays; the next poll draws.
+  if (host.dataset.sig === sig || swipeInProgress(host)) return;
   host.dataset.sig = sig;
   host.dataset.state = plan.state;
   const nodes = sentGroup(sent);
@@ -518,8 +554,9 @@ export function renderChiefPlan(body, liveRead) {
     }
     // Unfiltered, the Queued heading shows even when empty, as it always has;
     // a filter that empties it hides it, as the columns do.
-    const planned = (plan.queue || []).filter(function (q) { return planRowShown(q, filter); });
-    nodes.push.apply(nodes, index ? bucketedQueue(planned, index, filter) : unbucketedQueue(planned, filter));
+    const finished = (plan.history || []).filter(function (q) { return planRowShown(q, filter); });
+    nodes.push.apply(nodes, index ? bucketedQueue(planned, finished, index, filter)
+      : unbucketedQueue(planned, finished, filter));
     const merged = mergedCount(plan);
     if (merged) nodes.push(clearMergedButton(merged));
   }

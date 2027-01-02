@@ -16,6 +16,7 @@
 
 import { els, state } from '../state.js';
 import { sessionTitle } from '../sessions/sessions.js';
+import { revealClippedName } from '../widgets/name-reveal.js';
 import { isChiefSession } from '../shared/session-kinds.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { renderModelChip } from './model-chip.js';
@@ -89,8 +90,6 @@ export function setTerminalTitleText(session) {
   renderModelChip(session);
   if (!els.terminalTitle) return title;
   els.terminalTitle.textContent = '';
-  // The bar shows one line, so a long name is ellipsized: keep it whole here.
-  els.terminalTitle.title = title;
   const mark = document.createElement('span');
   mark.className = 'terminal-title-icon';
   if (isChiefSession(session)) {
@@ -102,6 +101,7 @@ export function setTerminalTitleText(session) {
   const name = document.createElement('span');
   name.className = 'terminal-title-text';
   name.textContent = title;
+  revealClippedName(name);
   els.terminalTitle.append(mark, name);
   return title;
 }

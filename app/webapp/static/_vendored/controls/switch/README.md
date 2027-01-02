@@ -52,6 +52,7 @@ The fleet's canonical **switch** (shadcn Switch shape): a compact 44×26 track +
 | `--toggle-knob` | `#ffffff` (light) / `var(--ink)` (dark) | thumb fill |
 | `--accent-fill` | `#0969da` (dark `#1f6feb`) | on-track fill; white thumb holds 4.63:1 in dark, track 3.73:1 against `card` |
 | `--radius-pill` | `9999px` | track corners |
+| `--segment-shadow` | `0 1px 3px rgba(31,35,40,0.18)` (dark `0 1px 3px rgba(1,4,9,0.6)`) | the thumb's raise; optional, falls back to the light value |
 
 ## Don't diverge
 

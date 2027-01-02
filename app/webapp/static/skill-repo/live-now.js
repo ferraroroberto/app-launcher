@@ -1,7 +1,8 @@
 /* Live now: one row per session running in the Life OS checkout, above the
  * skills, read from the session host so a session shows before Life OS has
- * recorded its conversation. A tap opens it on the Code tab; its kebab renames
- * it, the same rename as everywhere else. While the group shows, the
+ * recorded its conversation. A tap opens its session view; its kebab renames
+ * it, the same rename as everywhere else. On a touch screen a row swipes right
+ * to Stop and left to Pin its saved conversation. While the group shows, the
  * conversation list leaves those conversations out. It steps aside during a
  * search, whose results keep every match with its own live mark.
  */
@@ -14,8 +15,9 @@ import { actionRow, ACTION_ROW_MENU } from '../widgets/action-rows.js';
 import { fmtDuration } from '../shared/format.js';
 import { sessionTitle } from '../shared/session-title.js';
 import { fetchSessions, openSession, openSessionRename } from '../sessions/sessions.js';
-import { setTab } from '../tabs.js';
-import { liveMark } from './convo-list.js';
+import { drawHeldConvoList, liveMark } from './convo-list.js';
+import { stopSessionIds, toggleConvoPin } from './convo-sheet.js';
+import { swipeInProgress } from '../_vendored/controls/action-row/swipe.js';
 
 const POLL_MS = 5000;
 const STATE_WORDS = { running: 'Running', waiting: 'Waiting for you', unknown: 'Status not known' };
@@ -68,7 +70,6 @@ function sessionOf(s) {
 }
 
 function openLive(s) {
-  setTab('claude');
   fetchSessions().catch(function () {});
   openSession(sessionOf(s));
 }
@@ -80,11 +81,35 @@ function renameLive(s, title) {
   });
 }
 
+// Swipe left: pin the conversation the session is on. Until Life OS has saved
+// it there is nothing to pin, and an unreadable store is said as such.
+function pinSwipe(s) {
+  const pin = s.pin;
+  const spec = { label: pin && pin.pinned ? 'Unpin' : 'Pin', glyph: 'pin', tone: 'neutral' };
+  if (!pin) {
+    spec.disabled = true;
+    spec.reason = s.pin_unknown === false ? 'Not saved yet' : 'Not checked';
+  } else {
+    spec.onCommit = function () { toggleConvoPin(pin).then(refreshLiveNow); };
+  }
+  return spec;
+}
+
+function stopSwipe(s) {
+  return {
+    label: 'Stop', glyph: 'octagon-x', tone: 'danger',
+    onCommit: function () { stopSessionIds([s.session_id]); },
+  };
+}
+
 function liveRow(s) {
   const title = liveTitle(s);
   const open = function () { openLive(s); };
   const mark = liveMark({ live: s.state });
   if (mark) mark.addEventListener('click', open);
+  // One spec each for the swipe and the menu item, the mouse's route to it.
+  const stop = stopSwipe(s);
+  const pin = pinSwipe(s);
   const row = actionRow({
     id: s.session_id,
     className: 'lifeos-live-row',
@@ -95,16 +120,28 @@ function liveRow(s) {
       fmtDuration(s.age_seconds),
       title === s.name ? '' : s.name,
     ].filter(Boolean).join(' · '),
-    label: 'Open ' + title + ' on Code',
+    label: 'Open ' + title,
     onMain: open,
     trailing: mark,
     kebabClass: 'lifeos-menu-anchor',
     kebabLabel: 'Session actions',
+    swipe: { leading: stop, trailing: pin },
   });
   menu.attach(s.session_id, row.kebab, [
     {
+      // Not `danger`: the menu would sink it below the others, and it leads.
+      dataset: { item: 'lifeos-live-stop', track: 'life-os.live-stop' }, // term-app-exempt: the control's own ids
+      glyph: stop.glyph, label: stop.label,
+      onTap: stop.onCommit,
+    },
+    {
+      dataset: { item: 'lifeos-live-pin', track: 'life-os.live-pin' }, // term-app-exempt: the control's own ids
+      glyph: pin.glyph, label: pin.label, disabled: pin.disabled, hint: pin.reason,
+      onTap: pin.onCommit,
+    },
+    {
       dataset: { item: 'lifeos-live-open', track: 'life-os.live-open' },
-      glyph: 'messages-square', label: 'Open on Code',
+      glyph: 'messages-square', label: 'Open',
       onTap: open,
     },
     {
@@ -125,8 +162,13 @@ function paint() {
   group.hidden = searching || (!unknown && !rows.length);
   els.lifeOsLiveUnknown.hidden = !unknown;
   els.lifeOsLiveCount.textContent = rows.length ? '(' + rows.length + ')' : '';
-  els.lifeOsLiveList.replaceChildren.apply(els.lifeOsLiveList, rows.map(liveRow));
-  menu.endRender();
+  const items = rows.map(liveRow);
+  // A row under a finger, or resting open, stays; the next poll draws.
+  if (!swipeInProgress(els.lifeOsLiveList)) {
+    els.lifeOsLiveList.replaceChildren.apply(els.lifeOsLiveList, items);
+    menu.endRender();
+  }
+  drawHeldConvoList();
   onPaint();
 }
 
@@ -161,6 +203,10 @@ export function refreshLiveNow() {
 export function wireLiveNow(onChange, onRedraw) {
   onMembership = onChange;
   onPaint = onRedraw;
-  poll = startPoll(readLive, POLL_MS, { activeWhile: function () { return state.tab === 'lifeos'; } });
+  // Idle under the session view, which covers the group on a phone.
+  poll = startPoll(readLive, POLL_MS, {
+    activeWhile: function () { return state.tab === 'lifeos' && !state.sessionView; },
+  });
+  document.addEventListener('launcher:session-view-closed', refreshLiveNow);
   poll.kick();
 }

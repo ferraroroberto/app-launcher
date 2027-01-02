@@ -600,17 +600,12 @@ class TestConversationNameSync:
         assert self.renamed == []
         assert "session_sync" not in resp.json()
 
-    def test_a_long_title_is_truncated_into_the_session_with_an_ellipsis(self):
+    def test_a_long_title_reaches_the_session_whole(self):
         title = "Ferry " + "x" * 94
         resp = self._rename_conversation(title)
         assert resp.status_code == 200, resp.text
         [(_, name)] = self.renamed
-        assert len(name) == 60 and name.endswith("…") and title.startswith(name[:-1])
-        assert self._conversation_title() == title, "the conversation keeps the full title"
-
-    def test_the_session_cap_matches_the_session_host(self):
-        from src import session_host
-        assert self.router._SESSION_NAME_MAX_CHARS == session_host._MANUAL_TITLE_MAX_CHARS
+        assert name == title
 
     @pytest.mark.parametrize("cleared", ["", "   ", None])
     def test_clearing_the_title_leaves_the_session_name_alone(self, cleared):
@@ -804,13 +799,13 @@ class TestConversationNameSync:
         assert self.renamed == [("s-new", "Ferry to the island")]
         assert resp.json()["title_sync"] == {"status": "synced"}
 
-    def test_resume_truncates_a_long_title_like_the_live_rename(self):
+    def test_resume_passes_a_long_title_whole_like_the_live_rename(self):
         title = "y" * 100
         assert self._rename_conversation(title).status_code == 200
         self.renamed.clear()
         assert self._resume().status_code == 200
         [(_, name)] = self.renamed
-        assert len(name) == 60 and name.endswith("…")
+        assert name == title
 
     def test_resume_of_an_untitled_conversation_names_nothing(self):
         resp = self._resume()

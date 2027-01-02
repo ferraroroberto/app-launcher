@@ -65,15 +65,10 @@ def group_by_conversation(
     return live
 
 
-def stoppable_sessions(
-    cfg: WebappConfig, sessions: List[Dict[str, Any]], groups: Dict[str, List[Dict[str, Any]]],
-) -> Dict[str, List[str]]:
-    """Per conversation, the ids of the sessions on it now: the ones Stop may end.
-
-    Narrower than :func:`group_by_conversation`: a session launched to resume
-    one conversation and since claimed for another still counts as attached to
-    both, but stopping it for the first would end the work in the second.
-    """
+def current_conversations(
+    cfg: WebappConfig, sessions: List[Dict[str, Any]],
+) -> Dict[str, str]:
+    """Per alive session id, the one conversation id it is on now."""
     alive = [s for s in sessions if s.get("alive", True)]
     state = board.read_sessions_state(Path(cfg.sessions_state_file))
     on_now: Dict[str, str] = {}
@@ -83,6 +78,19 @@ def stoppable_sessions(
         conversation = claimed or claude_resume_id(sess)
         if conversation:
             on_now[session_id] = str(conversation).lower()
+    return on_now
+
+
+def stoppable_sessions(
+    cfg: WebappConfig, sessions: List[Dict[str, Any]], groups: Dict[str, List[Dict[str, Any]]],
+) -> Dict[str, List[str]]:
+    """Per conversation, the ids of the sessions on it now: the ones Stop may end.
+
+    Narrower than :func:`group_by_conversation`: a session launched to resume
+    one conversation and since claimed for another still counts as attached to
+    both, but stopping it for the first would end the work in the second.
+    """
+    on_now = current_conversations(cfg, sessions)
     owned: Dict[str, List[str]] = {}
     for conversation, attached in groups.items():
         ids = [str(s.get("session_id")) for s in attached]

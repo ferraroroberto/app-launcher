@@ -29,7 +29,6 @@ CARD_GROUPS = (
     (OTHER, "Other"),
     (CLOSED, "Closed"),
 )
-_CLOSED_STATUSES = frozenset({QueueStatus.MERGED.value, QueueStatus.CLOSED.value})
 #: The statuses of a row the chief set aside (``chief-plan.js`` ``PARKED_STATUSES``).
 _HELD = (QueueStatus.PARKED, QueueStatus.WAITING_ROBERTO)  # term-name-exempt: the plan format's own status name
 
@@ -72,12 +71,6 @@ def group_rows(rows: Iterable[Mapping[str, Any]],
             if key in seen:
                 continue
             seen.add(key)
-        if key is None:
-            bucket = NOT_AN_ISSUE
-        elif key in index:
-            bucket = index[key]
-        else:
-            status = str(row.get("status") or "").strip().lower()
-            bucket = CLOSED if status in _CLOSED_STATUSES else NOT_LOADED
+        bucket = NOT_AN_ISSUE if key is None else index.get(key, NOT_LOADED)
         groups[bucket if bucket in named else OTHER].append(row)
     return groups

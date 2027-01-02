@@ -12,6 +12,8 @@ Normalized from a session list's rows (one row button plus a kebab in its own sl
 | --- | --- |
 | `action-row.css` | Visual contract: the full-bleed list card, the row and its `rows` heights, the stretched main button, title/meta truncation, the 44px accessories, the filter field. References design tokens only. |
 | `action-row.html` | Markup skeleton to copy and adapt. |
+| `status-mark.js` | Opt-in: `statusMark(state, words)` builds the [status mark](#status-mark). |
+| `swipe.js` | Opt-in: `attachSwipe(row, spec)` adds [swipe actions](#swipe-actions). Imports the vendored `icons/icons.js`. |
 
 It also needs two glyphs from the vendored `icons/` sprite: `i-ellipsis-vertical` (the kebab) and, for a favorite toggle, `i-star` + `i-star-fill`. `i-search` and `i-play` are used by the skeleton's filter and verb. The verb glyph map is in [Verb glyphs](#verb-glyphs). A check lead needs `i-circle` + `i-circle-check`. A trailing switch links [`switch/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/switch), and a segmented verb cluster links [`segmented/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/segmented).
 
@@ -59,7 +61,7 @@ It also needs two glyphs from the vendored `icons/` sprite: `i-ellipsis-vertical
 - **`.action-row-title`** is one line, ellipsized. Put the full text in its `title` attribute (and in `.action-row-meta`'s, which clamps too) so nothing is cut without a way to read it; the row's detail sheet shows it in full on a phone.
 - **`.action-row-meta`** is the row's status line (`<state> · <time> · <count>`). Plain text in it **wraps to at most two lines** (`white-space: normal` plus a two-line `-webkit-line-clamp` as the safety net) so the times and counts at its tail stay readable at a 390px phone width, where a one-line ellipsis cut exactly those figures (design-review rule `LAYOUT-09`). The row grows only when the meta really wraps; a one-line meta keeps the `--row-lg` height. Put one status line at most; a row that needs more is a detail view. Keep the figures the reader needs at the tail of the line, and put the words first.
 - **The split meta** is the form that passes both `LAYOUT-09` (an ellipsis never cuts a figure) and `COMP-07` (no text wraps inside the row's main button): `<span class="action-row-meta"><span class="action-row-meta-text">words</span><span class="action-row-meta-tail">3 failed</span></span>`. The words truncate on one line; each `.action-row-meta-tail` (a count, a duration, `N failed`, a clock time) is a non-shrinking item beside them, with its `·` separator drawn by the stylesheet so it never reaches the accessible name. Use it for every row whose meta ends in a figure or may run past one line; a plain-text meta keeps the two-line wrap, which is a safety net and not a layout (a short line that wraps inside the button is what `COMP-07` flags). Put the figure in the tail, never in the words.
-- **`.overline`** is the one legal use of capitals: the header of a group of rows (a date, a state). Give the group header the class (`<h3 class="overline">Tomorrow</h3>`) instead of setting `text-transform: uppercase` on an app class, because the review reads the role from the class and flags capitals anywhere else (`TYPE-05`). Chips, badges, buttons, tabs and headings stay in sentence case.
+- **`.overline`** is the header of a group of rows (a date, a state): sentence case, 14px/600, muted, with no added letter spacing. Give the group header the class (`<h3 class="overline">Tomorrow</h3>`) instead of a style of its own. No label is set in capitals, this one included: the review flags any it finds (`TYPE-05`).
 - **The row speaks the user's words** (`COMP-11`, `TYPE-06`). A snake_case key, an address or a slug is the system's, not the row title: map it to a plain-words label and show the identifier only in the detail sheet, in a `.code-inline` element. A title that is data a person typed (a folder, a chat) keeps its own casing, but a title the app builds from a slug is made sentence case once, in one helper, never `Pdf To Markdown` beside `Pdf to markdown`.
 - **The kebab's name leads with the conventional word.** Write `aria-label="More actions for <title>"`, not `"<title> actions"`: the review reads the first 40 characters of the name and a long title pushes `actions` out of them (`COMP-09`). A row verb carries its glyph from the verb table below (a renewal is named Refresh and carries `i-refresh-cw`), and a verb that is not in the table is a labelled pill outside the row, never a text button inside it, because a painted `button-tint` in a row is a fill at rest (`COMP-14`).
 - **The accessories are `.icon-button`s.** `.action-row-fav`, `.action-row-verb` and `.action-row-kebab` each carry `icon-button` as well (`class="icon-button action-row-kebab"`): [`icon-button/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/controls/icon-button) owns the unpainted box, the glyph colour states and the target, and `action-row.css` sets their box to the 44px `--row-sm` (`--icon-btn-box`), so no expansion is needed. Only the rules below are the row's own.
@@ -112,6 +114,69 @@ A row has **exactly one leading slot** and, in place of the kebab, may have **ex
 
 Height still comes from the `rows` scale (a 36px avatar fits the 52px row), and the trailing item is centred in it.
 
+## Status mark, swipe actions, whole-row states
+
+The status mark and the swipe actions are opt-in: a row that uses neither renders as it does without them. The row states need no opt-in.
+
+### Status mark
+
+One small mark between the text and the kebab, for what the item is doing right now:
+
+```js
+import { statusMark } from '/static/_vendored/controls/action-row/status-mark.js';
+const mark = statusMark('waiting');            // or statusMark('waiting', 'Needs an answer')
+if (mark) kebab.before(mark);
+```
+
+| State | Drawn as | Default words |
+| --- | --- | --- |
+| `running` | a turning ring (still under reduced motion) | Running |
+| `waiting` | an accent dot | Waiting for you |
+| `stopping` | a danger dot | Stopping |
+| `unknown` | a ringed question mark | Status unknown |
+
+The mark has no legend, so its words are its accessible name and its tooltip. The two dots differ only in colour, so the row's meta line should say the state too when it matters. Any other state returns `null`: nothing to mark. A status that could not be read is `unknown`, never a missing mark.
+
+### Swipe actions
+
+One action per side, on touch and pen (design.md `row-swipe`). Build the row first, then attach:
+
+```js
+import { attachSwipe, swipeInProgress } from '/static/_vendored/controls/action-row/swipe.js';
+attachSwipe(li, {
+  leading:  { label: 'Resume', glyph: 'play', onCommit: resume },
+  trailing: { label: 'Stop', glyph: 'square', tone: 'danger', disabled: !running, reason: 'Not running', onCommit: stop },
+});
+
+function poll() {
+  if (swipeInProgress(list)) return;           // a row is under a finger or resting open
+  rebuild(list);
+}
+```
+
+- **Every swipe action is also in the row's menu**, first. A mouse never swipes and the panes are hidden from assistive tech, so the menu is their only route.
+- **A partial swipe rests open** on an 88px pane and a tap on it commits; a full swipe (55% of the row) or a fast flick commits on release. One row rests open at a time; a scroll or a tap elsewhere closes it.
+- **`tone`** is `accent` (the leading side's default), `neutral` (the trailing side's) or `danger`. A `disabled` action never commits; its pane still opens and shows `reason`.
+- **A polled list holds its rebuild** while `swipeInProgress(list)` is true, and catches up on its next poll.
+- **Usage log:** a tap on a pane counts as `action-row.swipe`. A full swipe has no click, so `onCommit` receives `'swipe'` (or `'tap'`) and the app counts that one itself.
+- `attachSwipe` moves the row's content onto a sliding surface. Append nothing to the row itself afterwards, and reach its parts by class, not as its direct children.
+
+### Whole-row states
+
+An `.action-row` has these states when its `.action-row-main` is a `<button>` or an `<a href>` that is not disabled; a row of facts (`<div class="action-row-main">`) has none. Nothing to add. Add `row-hover` to any other row element that opens or does something: another list's `<li>`, a table's `<tr>`. Put `row-main` on that row's one opening control; a row that is itself the control needs none.
+
+| State | Class | Fill |
+| --- | --- | --- |
+| Under the pointer | none (`:hover`) | `--state-hover`, only on `(hover: hover) and (pointer: fine)`, so a tap leaves nothing stuck |
+| Its detail is showing | `is-open` | `--state-selected`, as a selected row: open means selected |
+| Selected | `is-selected` | `--state-selected`; wins over hover, and stays under the cursor |
+| Keyboard focus | none (`:focus-visible` on the row, `.action-row-main` or `.row-main`) | `--state-focus` and no ring; wins over the tint, or a focused selected row would look like any other |
+| Pressed | none (`:active`) | `--state-pressed`; not while another control in the row is pressed |
+
+- **Muted text stays at 4.5:1.** On every fill the row's `--muted` steps toward `--ink`, so everything in the row that is drawn in `--muted` follows.
+- **The fill follows the card's corners.** `.card.action-list` clips its rows, and the last row needs no extra padding. In another rounded group, set `overflow: hidden` on the group.
+- **A cell with a background of its own covers the fill.** Give it `background: var(--row-fill, var(--card))`, which is the row's current fill.
+
 ## Verb glyphs
 
 One glyph per verb, from the vendored [`icons/`](https://github.com/ferraroroberto/project-scaffolding/tree/main/app/webapp/static/_vendored/shell/icons) sprite, so the same verb looks the same in every app:
@@ -142,7 +207,7 @@ This component ships the **anchor**, not the floating menu. The shared implement
 | `--ink` | `#1f2328` | title text (the verb glyph on hover comes from `icon-button/`) |
 | `--muted` | `#656d76` | context line, filter glyph (resting accessory glyphs come from `icon-button/`) |
 | `--font-body` | `1rem` | title, filter input |
-| `--font-body-sm` | `0.875rem` | context line (`typography.body-sm`) |
+| `--font-body-sm` | `0.875rem` | context line (`typography.body-sm`), group header (`typography.overline`) |
 | `--icon-inline` | `16px` | filter glyph (the accessory glyphs take it through `icon-button/`; `icons.size.inline`) |
 | `--radius-md` | `12px` | filter, main-button press shape |
 | `--space-sm` | `8px` | filter glyph ↔ input |
@@ -152,7 +217,13 @@ This component ships the **anchor**, not the floating menu. The shared implement
 | `--accent-text` | `#0550ae` | pressed check glyph |
 | `--attention` | `#9a6700` | pressed favorite |
 | `--control-border` | `#818b98` | filter boundary |
-| `--card` | `#ffffff` | filter fill, avatar badge ring |
+| `--card` | `#ffffff` | filter fill, avatar badge ring; the swipe surface and its danger label |
+| `--state-hover`, `--state-hover-muted` (optional, falls back to `--card-2`) | `#eaeef2` | hover fill and its secondary text |
+| `--state-selected`, `--state-selected-muted` (optional, falls back to `--accent-soft`) | `var(--accent-soft)` | selected and open fill and its secondary text |
+| `--state-focus`, `--state-pressed`, `--state-pressed-muted` (optional, fall back to `--card-2`) | `#eaeef2`, `#dfe4ea` | keyboard focus and press on a row |
+| `--card-2` | `#f6f8fa` | row fills where the state tokens are not defined |
+| `--accent-fill`, `--accent-fg` | `#0969da`, `#ffffff` | the accent swipe pane (only with swipe) |
+| `--font-caption` | `0.75rem` | swipe pane label, the unknown mark (only with those parts) |
 | `--neutral-soft` | `color-mix(in srgb, var(--muted) 16%, transparent)` | avatar fill (only with an avatar) |
 | `--success` | `#1a7f37` | avatar badge `up` (only with an avatar) |
 | `--deficit` | `#cf222e` | avatar badge `down` (design.md `danger`; only with an avatar) |

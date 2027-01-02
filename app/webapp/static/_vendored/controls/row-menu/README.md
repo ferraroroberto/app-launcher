@@ -1,12 +1,18 @@
 # `row-menu` — the kebab's floating action list
 
-One anchor button per list row (the 44px kebab of an `action-row`, or any button) opens a vertical list of icon + label actions. **The list is data the app passes in** — the component hard-codes no item — so an app can let its user choose what the kebab holds. The open menu escapes every scrolling ancestor (a sideways column carousel, a card with overflow), follows the menu-button keyboard pattern, and keeps a destructive action last, after a divider, in `danger-text` (the `action-row` contract, the fleet design system). Normalized from a shipped `row-menu.js`; a second app's row redesign builds its first kebab on it (`project-scaffolding#317`).
+One anchor button per list row (the 44px kebab of an `action-row`, or any button) opens a vertical list of icon + label actions. **The list is data the app passes in** — the component hard-codes no item — so an app can let its user choose what the kebab holds. The open menu escapes every scrolling ancestor (a sideways column carousel, a card with overflow), follows the menu-button keyboard pattern, draws a divider between item groups, and keeps a destructive action last, after a divider, in `danger-text` (the `action-row` contract, the fleet design system). Normalized from a shipped `row-menu.js`; a second app's row redesign builds its first kebab on it (`project-scaffolding#317`).
+
+## Spec scope: desktop menus and the multi-column sheet
+
+The fleet design system's `row-menu` contract (`design.md`, `design.dark.md`) covers every floating menu, a desktop (PySide6 / Qt) app's included; this folder is its web implementation. A desktop app maps the tokens into its own Qt stylesheet, following the spec's "row menu on the desktop (Qt)" rule.
+
+The spec also defines a multi-column variant (a grouped sheet such as a keyboard cheat-sheet) and a right-aligned shortcut hint. `row-menu.js` implements neither: it draws one column of icon + label rows. A web app that needs one adds it here first.
 
 ## Files
 
 | File | Role |
 | --- | --- |
-| `row-menu.css` | Visual contract: the raised surface, 44px rows, hover/focus/disabled/danger states. References design tokens only. |
+| `row-menu.css` | Visual contract: the raised surface, 44px rows, hover/focus/disabled/danger states (hover and keyboard focus are the one grey, `--state-hover`). References design tokens only. |
 | `row-menu.js` | ESM `createRowMenu(opts)` → `attach` / `endRender` / `close` / `isOpen`. Builds the menu, places it, owns focus and dismissal. |
 | `row-menu.html` | Markup skeleton of the anchor and the menu the script builds (prefer the script). |
 
@@ -62,10 +68,28 @@ function renderRows(rows) {
 | `glyph` | A sprite name from `icons/` without the `i-` prefix; no glyph, no icon. |
 | `brand` | The id of the app's own SVG `<symbol>` (a brand mark, e.g. `b-github`), drawn instead of `glyph` as `<svg class="row-menu-brand"><use href="#b-github">`, 18px, greyed while the item is disabled. The symbol is the app's to define. |
 | `danger` | Destructive: moved after a divider to the end, in `--danger-text`. Any confirm is yours, inside `onTap`. |
+| `group` | A short name. Items sharing it sit together (see [Groups](#groups)). |
 | `disabled` | Stays visible and focusable with `aria-disabled="true"`, muted, and does nothing when chosen. |
 | `hint` | The `title` shown on a disabled item, to say why. |
 | `hidden` | Left out of the menu this time (detached, so a count of the menu's buttons sees only what is offered). |
 | `dataset` | `data-*` attributes on the row, for your own hooks. |
+
+### Groups
+
+A long menu reads in blocks when its items name a `group`, with one divider between adjacent blocks:
+
+- Items keep the caller's order inside their group, and groups follow their first appearance. Items with no `group` form one group together.
+- `danger` items form the last block. A safe item naming a `danger` item's group joins that block above it, in the normal text colour (`Compact and quit` above `Stop`). Items with no `group` never join it.
+- Only the items shown on this open count: a group whose items are all `hidden` draws no divider, and a hidden `danger` item takes no group mate to the end.
+
+```js
+rowMenu.attach(row.id, kebab, [
+  { label: 'Open', group: 'view', onTap: () => open(row) },
+  { label: 'Rename', group: 'edit', onTap: () => rename(row) },
+  { label: 'Compact and quit', group: 'end', onTap: () => compactAndQuit(row) },
+  { label: 'Stop', group: 'end', danger: true, onTap: () => confirmStop(row) },
+]);
+```
 
 ### Placement
 
@@ -94,7 +118,7 @@ An unknown `side` or `align` throws when the controller is created. Whatever the
 - **Placement — one rule for every app.** The open menu is `position: fixed`, mounted on `<body>` (or on the anchor's open `<dialog>`, whose top layer would hide a body child) and placed from the rect of the element it floats against (the anchor by default): on the placement's side, inside the **band** it may use, which is the viewport 8px in from each edge, ending 8px above the vendored nav's floating pill (`nav.tabs`) while the pill shows. When that doesn't fit the band it is mirrored across the element (below and above swap; for `left`, top-aligned and bottom-aligned swap); only when neither fits is it clamped to the band with its height capped and an internal scroll. The desktop bar and the wide rail aren't bottom pills, and a menu in a `<dialog>` (where the pill is hidden and the menu sits in the top layer) keeps the whole viewport. Horizontally it is clamped 8px inside the viewport. It re-fits on resize, on any scroll (capture) and on the visual viewport, so it follows an anchor inside a sideways-scrolling column, is never clipped by it, and a row scrolled down to the pill flips its open menu. It stacks above the pill (`z-index` 200 over the nav's 120).
 - **Dismissal.** Closes on a press outside, on `Escape` (which does not also close a surrounding dialog), on a second tap of the anchor, on choosing an item, and on `Tab`.
 - **Menu-button pattern.** The anchor carries `aria-haspopup="menu"`, `aria-expanded` and `aria-controls`; the list is `role="menu"` of `role="menuitem"` buttons with a roving `tabindex`. `Enter` / `Space` / a tap open it with the first item focused; `ArrowDown` / `ArrowUp` on the anchor open it on the first / last item; inside, `ArrowDown` / `ArrowUp` move (wrapping), `Home` / `End` jump. `Escape`, choosing an item and `Tab` return focus to the anchor, and a press outside leaves focus where the user put it.
-- **Visible focus.** Both the anchor and each row show a 2px `--accent` ring on `:focus-visible`; the row's ring is inset so the menu's border never clips it.
+- **Visible focus.** The anchor shows a 2px `--accent` ring on `:focus-visible`; a row shows the hover fill and no ring.
 
 ## Required design tokens
 
@@ -106,12 +130,13 @@ An unknown `side` or `align` throws when the controller is created. Whatever the
 | `--ink` | `#1f2328` (dark `#e6edf3`) | row text |
 | `--muted` | `#656d76` (dark `#7d8590`) | disabled row, header line |
 | `--danger-text` | `#a40e26` (dark `#ff7b72`) | destructive row |
-| `--accent` / `--accent-soft` | `#0969da` / 16% mix | open anchor, focus ring, hover fill |
+| `--accent` | `#0969da` | open anchor and its focus ring |
+| `--state-hover` / `--state-focus` | `#eaeef2` (dark `#21262d`) | row hover and keyboard focus |
 | `--radius-md`, `--radius-sm` (fallback 8px) | `12px`, `8px` | menu / row corners |
 | `--row-sm`, `--icon-inline`, `--font-body` | `44px`, `16px`, `1rem` | row height, glyph, text |
 | `--font-body-sm` | `0.875rem` | header line |
 
-The design spec has no `row-menu` token block yet; this recipe reuses the toast's `--shadow` and the card tokens (`project-scaffolding#317`). `--card-2` is not in the spec either: it is an adopter's elevation-2 surface, made the fleet menu surface by the owner's decision (2026-10-13, #362), with the same values as the spec's control fill (`canvas-subtle` light, `border-muted` dark).
+The spec's token block is `components.row-menu`. This recipe reads the toast's `--shadow` and the card tokens (`project-scaffolding#317`). In dark the menu surface is `--card`, because `--card-2` there is the hover grey. `--card-2` is not a spec colour: it is an adopter's elevation-2 surface, made the fleet menu surface by the owner's decision (2026-10-13, #362), with the same values as the spec's control fill (`canvas-subtle` light, `border-muted` dark).
 
 ## The fleet standard (#362)
 

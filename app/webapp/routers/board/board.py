@@ -80,6 +80,7 @@ from app.webapp.routers._helpers import (
 from app.webapp.routers.board import (
     board_chief,
     board_lane,
+    board_next,
     board_owner,
     board_playbooks,
     board_reads,
@@ -125,6 +126,7 @@ router.include_router(board_chief.router)
 router.include_router(board_owner.router)
 router.include_router(board_playbooks.router)
 router.include_router(board_lane.router)
+router.include_router(board_next.router)
 router.include_router(board_reads.router)
 
 _quota_refresh_gate = quota_usage.RefreshGate()
@@ -324,9 +326,8 @@ async def _build_board_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[str
     await steps.run("attach_provider_web_urls", attach_provider_web_urls, session_cards, cfg)
     sent_answers = await steps.run(
         "recheck_chief_sends", board_owner.recheck_chief_sends, live, state["rows"], sent_answers)
-    columns = board.build_board(session_cards, github, job_cards)
     ci_snap = ci_runs.snapshot()
-    columns["other"].extend(ci_runs.board_cards(ci_snap))
+    columns = board.build_board(session_cards, github, job_cards + ci_runs.board_cards(ci_snap))
     columns["done"] = await steps.run(
         "annotate_proof", proof_judge.annotate, columns["done"], cfg.projects_dir)
     active_issue_claims.mark_active_backlog(columns, active_issues["rows"], claim_states)

@@ -13,13 +13,16 @@
           <h3 id="diagnosticsIncidentsTitle" class="settings-group-label">Forced restarts</h3>
           <p id="diagnosticsNote" class="field-help" role="status"></p>
           <ul id="diagnosticsIncidents" class="settings-group settings-group--nested diagnostics-incidents" aria-labelledby="diagnosticsIncidentsTitle" hidden></ul>
-          <div class="opt-row">
-            <span class="opt-name">Window</span>
-            <select data-track="diagnostics.window" id="diagnosticsWindow" class="select-native" aria-label="How far back to look" aria-describedby="diagnosticsHelp">
+          <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Window</span>
+              <select data-track="diagnostics.window" id="diagnosticsWindow" class="settings-row-select" aria-label="How far back to look" aria-describedby="diagnosticsHelp">
               <option value="15">Last 15 minutes</option>
               <option value="60" selected>Last hour</option>
               <option value="180">Last 3 hours</option>
             </select>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-chevron-down"></use></svg>
+            </label>
           </div>
           <p id="diagnosticsHelp" class="field-help">Save log puts what every part of the app logged in that window into one text file on this device, in time order. Tokens and passwords are blanked. The lane wake trail covers the same window.</p>
           <h3 id="laneTrailTitle" class="settings-group-label">Lane wake trail</h3>

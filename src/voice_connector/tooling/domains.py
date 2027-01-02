@@ -169,5 +169,6 @@ def send_held(sources: Mapping[str, DomainSource], held: Mapping[str, Any]) -> D
                             "happened. It was not sent again.")}
     except AppError as exc:
         return {"domain": name, "action_id": action, "verdict": f"failed:{exc.status}",
+                # security-exempt: the sibling app's own refusal reason, relayed so the owner's assistant can say why
                 "action": f"{name}:{action}", "message": f"{name} refused it: {exc.detail}"}
     return _done(name, action, held["description"], body)

@@ -75,12 +75,12 @@
   color: var(--muted);
   cursor: pointer;
 }
-.session-mode-btn::before { content: ""; position: absolute; inset: -4px 0; }
+.session-mode-btn::before { content: ""; position: absolute; inset: -5px 0; }
 .session-mode-btn .icon { width: 18px; height: 18px; }
 .session-mode-btn[aria-pressed="true"] {
   background: var(--card);
   color: var(--accent);
-  box-shadow: var(--segment-shadow);
+  box-shadow: var(--segment-shadow); /* shadow-layer-exempt: the raised choice of the Chat / Terminal segmented control */
 }
 .session-mode-btn[aria-disabled="true"] {
   background: var(--input-bg);
@@ -157,7 +157,7 @@
    expanded hit area), holding an 18px SVG ring — the toggle's own glyph
    size — and a quiet percentage label. The track
    is the hairline; the fill is accent, stepping to attention / danger at
-   the app's 60 / 80 usage tiers (context-ring.js sets data-tier). SVG
+   the context tiers (contextTier; context-ring.js sets data-tier). SVG
    rather than a conic-gradient so the arc stays crisp on iOS WebKit. */
 .terminal-bar .context-ring {
   display: inline-flex;
@@ -459,7 +459,7 @@
   text-overflow: ellipsis;
 }
 .tr-md .tr-file-chip:active { text-decoration: underline; }
-@media (hover: hover) {
+@media (hover: hover) and (pointer: fine) {
   .tr-md .tr-file-chip:hover { text-decoration: underline; }
 }
 /* A named file the app won't open (out of reach, or not there): the file

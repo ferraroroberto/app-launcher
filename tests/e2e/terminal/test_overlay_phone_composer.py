@@ -564,7 +564,7 @@ def _leg_terminal_bar_fits_at_once_on_default_phone(
         "#terminalOverlay .terminal-bar-actions > *:not([hidden])",
         "els => els.map(el => el.id)",
     )
-    assert order[:2] == ["contextRing", "sessionMode"], order
+    assert order[:3] == ["contextRing", "laneHeaderShare", "sessionMode"], order
 
     # The actions group must not need its scroller on this width…
     group = page.eval_on_selector(

@@ -56,6 +56,7 @@ evidence and likely cause of each"]
   VOICESERVER --> VOICELOGIC
   VOICELOGIC -->|"GET read routes only, loopback, X-Launcher-Origin: voice"| WEBAPPPROC
   VOICELOGIC -->|"app domains: GET /api/capabilities, then the manifest's GET/POST,\nloopback on each .fleet.toml port, X-Automation-Source: voice\n(app_capabilities.py, domains.py; domain_tools.py registers the tools)"| SIBLINGAPPS["sibling apps that declare [capabilities]"]
+  VOICELOGIC -->|"machine reads; dry run, then confirmed action\n(hub_machine.py, tooling/machine.py)"| HUBMACHINE["local-llm-hub /admin/api/machines"]
 
   subgraph webapp["app/webapp/ — FastAPI, :8445"]
     WSERVER["server.py\nlifespan, static mount, asset hashing"]
@@ -85,6 +86,7 @@ request stats: src/request_timing.py (vendored), src/request_health"]
       R_CONTEXTFILTER["context_filter.py — /api/context-filter\nfleet filter mode + shadow stats (#713/#714)"]
       R_FLEETSCOPE["fleet_scope.py — /api/fleet/scope\nper-repo active/dormant switch, written by fleet-config"]
       R_INSPIRATION["inspiration.py — /api/inspiration\nSettings > Inspiration: the scan's source list + X login window"]
+      R_GATES["gates.py — /api/gates\nthe Code tab's Gates card: fleet-config's gate state files, read-only (src/monitoring/gates.py)"]
       R_CODING_FLOW["coding_flow.py — /api/coding-flow (+ /issues)\nper-issue event store (SQLite): GitHub issues and merges joined to the fleet lane files,\nread hourly by coding_flow_tick.py and on refresh=true"]
       R_PROGRESS["progress.py — /api/progress\nGitHub daily totals + the hub's token history, cache first,\nrefresh=true recalculates both in the background"]
       R_DATASTRUCT["data_structure/ — /api/schema\nSettings > Data structure: the launcher's own SQLite tables and links, never a row\n(src/data_structure on the vendored src/schema_routes.py)"]
@@ -94,9 +96,10 @@ request stats: src/request_timing.py (vendored), src/request_health"]
       R_APPS["apps.py — /api/apps (Apps tab)\n+ apps_perf.py — /api/apps/perf (phone-speed results from the perf ledger)"]
       R_SESS["sessions.py — /api/claude-code/sessions, WS\n+ voice_ocr_tts.py (transcribe/ocr/tts)"]
       R_CC["claude_code.py — favorites, flags, git-status, VS Code open"]
-      R_PACKAGES["package_sync/ — /api/package-sync*\nwhich projects pin a fleet package, how far behind, the update bot's PR;\nmove each through its own gate (src/package_sync)"]
+      R_PACKAGES["package_sync/ — /api/package-sync*\nwhich projects pin a fleet package, how far behind, the update bot's PR;\nmove each through its own gate (src/package_sync);\npackage_go_live.py pulls, installs and restarts merged runtime bumps"]
       R_TRANSCRIPT["session_transcript.py — /api/claude-code/sessions/{sid}/transcript\npaginated typed transcript page (#953)\n+ session_outbox_routes.py (agent-sent files, #1530;\na file a reply names: probe + read-only bytes)\n+ /background-tasks (a Claude session's launched tasks and their output tail)
 + /links (every URL a session mentioned, grouped)"]
+      R_SESSLOAD["session_load.py — /api/claude-code/sessions/{sid}/load\nthe session's CPU share and its lane's processes, from the hub\n(src/monitoring/lane_load.py)"]
       R_REPODIFF["session_repo_diff/ — /api/claude-code/sessions/{sid}/repo-changes\nthe session checkout's git diff, read-only (#3256)"]
       R_SCREEN["session_screen.py — /api/claude-code/sessions/{sid}/answer, plan-picker,
 resume, context
@@ -109,6 +112,7 @@ the #resume/<id> deep link: the conversation's project + the live session on it"
 the Board's permission card: the same screen read, owner's sessions only"]
       R_CHIEFLANE["session_chief_lane/ — /api/claude-code/sessions/{sid}/chief-lane
 Hand to chief / Release from chief: fleet-config's chief_managed.py + one mailbox event (src/chief/lanes/lane_handover.py)"]
+      R_COMPACTQUIT["session_compact_quit.py — /api/claude-code/sessions/{sid}/compact-and-quit\n/compact, wait for the transcript's compact_boundary, stop (app/webapp/compact_quit.py)"]
       R_DESKTOP["desktop_screen.py — /api/screen/monitors, WS /api/screen/ws\nthe PC desktop, live, passkey-gated (#1520)\n+ click / drag / scroll / type on the same socket (#1521)"]
       R_JOBS["jobs.py + jobs_run_store_routes.py\n+ jobs_webhook_routes.py\n+ jobs_outbox_routes.py (Job-sent files)\n/api/jobs/* (Jobs tab)"]
       R_LIFEOS["life_os.py — /api/skill-repo/* (Life OS tab) launch\n+ life_os_conversations.py (history index/relaunch)
@@ -128,7 +132,8 @@ Settings > Life OS > Google Calendar: the connection row and the writable-calend
 + board_questions/ (remove a chief question, no chief turn)
 + board_playbooks/ (saved lane briefs: save, list, rename, edit, delete)
 + board_reads.py (issue, proof detail, design findings: the voice connector's plain reads)
-+ board_lane/ (drawer Pause, Continue and Restart of a lane)"]
++ board_lane/ (drawer Pause, Continue and Restart of a lane)
++ board_next.py (the Code tab's Waiting to start: fleet-config's drain rules, read-only)"]
       R_WORKTREES["worktrees/ — /api/board/worktrees\nleftover worktrees: the list, changes, Keep, Remove (src/worktrees)"]
       R_WEBAUTHN["webauthn.py — passkey ceremonies"]
       R_WEBPUSH["web_push/ — /api/web-push, /push-sw.js
@@ -215,7 +220,7 @@ quality presets + per-stage times for the readout (#1721)"]
 Screen clipboard: the one clipboard seam, text to the PC only,
 reached through the input session, never logged (#1719)"]
     DESKCUR["desktop/cursor.py\nScreen cursor: GetCursorInfo to 0-1 + shape name,\nsent on change, never a bitmap (#1598)"]
-    SYSLOAD["system_load.py\nheader CPU reading: one shared sampler,\none-syscall process snapshot,\ncached behind /api/system/load (#1522)"]
+    SYSLOAD["system_load.py\nheader process rows, memory and level: one shared sampler,\none-syscall process snapshot,\ncached behind /api/system/load; the percent is the hub's (monitoring/lane_load.py)"]
     PORTLIST["ports/listeners.py\nApps tab other-ports list: one background scan,\ncached behind /api/ports/probe (#2634)"]
     APPLINKS["ports/app_links.py
 the host and scheme of every app link:
@@ -236,7 +241,7 @@ read over loopback and cached behind /api/system/health"]
     MACHCRIT["chief/machine_critical.py
 act on ports or commit in the hub verdict,
 one machine-critical chief mailbox event per incident"]
-    CIRUNS["board/ci_runs.py + ci_nightly.py + chief/ci_failed.py\nred default-branch CI per fleet repo and nightly adopter,\nci-failed chief mailbox events"]
+    CIRUNS["board/ci_runs.py + ci_nightly.py + chief/ci_failed.py\nred default-branch CI per fleet repo and nightly adopter,\nci-failed chief mailbox events (ci_bumps.py names the bump)"]
     VIEWREFRESH["board/view_refresh.py\none single-flight GitHub refresh\nper TTL while a Board is viewed"]
     NOTIFY["notifications.py\nPushover/Telegram on job failure"]
     WEBAPPCFG["webapp_config.py\nconfig/webapp_config.json"]

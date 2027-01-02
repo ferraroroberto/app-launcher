@@ -26,80 +26,6 @@
 .lifeos-fold + .action-row { border-top: 1px solid var(--line-muted); }
 .lifeos-fold-avatar .avatar-glyph { color: var(--muted); }
 
-/* Swipe actions on a row (swipe-row.js, action-rows.js `swipe`).
-   The row's content is one opaque surface that slides over two panes; the
-   track clips both, so the row's own kebab menu is never clipped. The
-   surface takes the row's inline padding and lets vertical pans through
-   (touch-action: pan-y), so scrolling the list is never blocked. */
-.action-row.has-swipe { padding: 0; }
-.swipe-track {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-  align-self: stretch;
-  display: flex;
-  overflow: hidden;
-}
-.swipe-surface {
-  position: relative;
-  z-index: 1;
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  padding: 0 4px;
-  background: var(--card);
-  touch-action: pan-y;
-  transition: transform 0.2s ease-out;
-}
-.action-row.is-dragging .swipe-surface { transition: none; }
-.swipe-pane {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  visibility: hidden;
-}
-.swipe-pane--trailing { justify-content: flex-end; }
-.action-row[data-swipe="leading"] .swipe-pane--leading,
-.action-row[data-swipe="trailing"] .swipe-pane--trailing { visibility: visible; }
-.swipe-pane[data-tone="accent"] { background: var(--accent-fill); color: var(--accent-fg); }
-/* Not --accent-fg: white on the dark theme's --danger is under 4.5:1. */
-.swipe-pane[data-tone="danger"] { background: var(--danger); color: var(--attention-fg); }
-/* The segmented control's raised grey, not the translucent neutral-soft, which
-   all but vanishes against a dark row. */
-.swipe-pane[data-tone="neutral"] {
-  background: color-mix(in srgb, var(--muted) 30%, var(--card));
-  color: var(--fg);
-}
-.swipe-pane.is-disabled { background: var(--neutral-soft); color: var(--muted); }
-.swipe-pane-btn {
-  width: 88px;
-  min-height: var(--hit-min);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 0 6px;
-  background: transparent;
-  border: 0;
-  color: inherit;
-  font: inherit;
-  font-size: var(--font-caption);
-  font-weight: 600;
-  text-align: center;
-  cursor: pointer;
-}
-.swipe-pane-btn:disabled { cursor: default; }
-.swipe-pane-btn .icon { width: 20px; height: 20px; transition: transform 0.15s ease-out; }
-/* Past the full-swipe line the pane arms: its glyph grows, so a release
-   there is seen to commit before it does. */
-.action-row.is-armed .swipe-pane-btn .icon { transform: scale(1.3); }
-@media (prefers-reduced-motion: reduce) {
-  .swipe-surface,
-  .swipe-pane-btn .icon { transition: none; }
-}
-
 /* ---------- Life OS: the Skills card's one line of controls ---------- */
 /* The field takes what the two pills leave. All three share the control's
    36px height; each keeps a 44px target past its box. */
@@ -363,81 +289,25 @@
 .lifeos-folder-chevron .icon { width: var(--icon-inline); height: var(--icon-inline); }
 .lifeos-folder-btn[aria-expanded="true"] .lifeos-folder-chevron { transform: rotate(90deg); }
 .lifeos-convo-list { margin: 0; }
-/* The status mark between a row's text and its kebab. */
-.lifeos-live {
-  flex: none;
-  display: inline-grid;
-  place-items: center;
-  width: var(--icon-inline);
-  height: var(--icon-inline);
-}
-.lifeos-live[data-live="running"]::before {
-  content: "";
-  box-sizing: border-box;
-  width: 14px;
-  height: 14px;
-  border: 2px solid var(--control-border);
-  border-top-color: var(--fg);
-  border-radius: 50%;
-  animation: button-busy-spin 0.8s linear infinite;
-}
-.lifeos-live[data-live="waiting"]::before {
-  content: "";
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--accent);
-}
-.lifeos-live[data-live="stopping"]::before {
-  content: "";
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--danger);
-}
-.lifeos-live[data-live="unknown"] { color: var(--muted); }
-@media (prefers-reduced-motion: reduce) {
-  .lifeos-live[data-live="running"]::before { animation: none; }
-}
 /* The same mark leading its words in the sheet. */
 .lifeos-sheet-live { display: flex; align-items: center; gap: 6px; }
 .lifeos-sheet-live[hidden] { display: none; }
+/* The shared mark ends a row with an inset; here the gap before the words is the line's. */
+.lifeos-sheet-live .action-row-status { margin: 0; }
 .lifeos-sheet-live[data-live="running"] { color: var(--success-text); font-weight: 600; }
-.lifeos-sheet-live .lifeos-live[data-live="running"]::before {
-  border-color: color-mix(in srgb, var(--success) 30%, transparent);
+.lifeos-sheet-live .action-row-status[data-status="running"]::before {
+  border-color: color-mix(in srgb, var(--success) 28%, transparent);
   border-top-color: var(--success);
 }
-/* The last-opened row: a rounded fill inset from the card's edge, its text
-   staying on the other rows' line. The meta takes the full text colour, since
-   muted falls under 4.5:1 on this fill. */
-.lifeos-convo-row.is-selected .swipe-track { margin-inline: 6px; border-radius: var(--radius-md); }
-.lifeos-convo-row.is-selected .swipe-surface { padding: 0; background: var(--line-muted); }
-.lifeos-convo-row.is-selected .action-row-main { padding-inline-start: 8px; }
-.lifeos-convo-row.is-selected .action-row-meta { color: var(--fg); }
-.lifeos-convo-row.is-selected,
-.lifeos-convo-row.is-selected + .action-row { border-top-color: transparent; }
 /* Why Resume can't run is a sentence: it takes the glyph's room in the pane. */
-.lifeos-convo-row .swipe-pane.is-disabled .icon { display: none; }
-.lifeos-convo-row .swipe-pane.is-disabled .swipe-pane-label {
+.lifeos-convo-row .action-row-swipe-pane.is-disabled .icon { display: none; }
+.lifeos-convo-row .action-row-swipe-pane.is-disabled span {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   line-clamp: 4;
   overflow: hidden;
   line-height: 1.1;
-}
-/* Whole-row hover, pointer devices only: task-os's row hover (--card-2), on
-   the conversation rows and the Code tab's session rows. The last-opened and
-   docked rows keep their own fill. */
-@media (hover: hover) and (pointer: fine) {
-  .lifeos-convo-row:not(.is-selected):hover .swipe-surface,
-  .session-item:not([aria-current="true"]):hover .swipe-surface,
-  .chief-stopped-row:hover,
-  .sessions-card .channel-row:hover { background: var(--card-2); }
-  /* Dark only: muted text falls under 4.5:1 on --card-2, so it steps toward
-     the full text colour there. */
-  /* tint-mix-exempt: a text colour, not a tinted fill */
-  :root[data-theme="dark"] :is(.lifeos-convo-row:not(.is-selected), .session-item:not([aria-current="true"]), .chief-stopped-row, .channel-row):hover :is(.action-row-meta, .srow-meta) { color: color-mix(in srgb, var(--fg) 12%, var(--muted)); }
 }
 /* "Pinned" and the sort's name over the two halves of the list. */
 .lifeos-convo-subhead {

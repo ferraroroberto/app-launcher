@@ -11,6 +11,8 @@
 /app/webapp/static/_vendored/controls/mic-notice
 /app/webapp/static/_vendored/controls/rec-wave
 /app/webapp/static/_vendored/controls/recorder
+/app/webapp/static/_vendored/controls/reference-link
+/app/webapp/static/_vendored/controls/row-control
 /app/webapp/static/_vendored/controls/row-menu
 /app/webapp/static/_vendored/controls/segmented
 /app/webapp/static/_vendored/controls/select-native
@@ -27,6 +29,7 @@
 /app/webapp/static/_vendored/shell/nav
 /app/webapp/static/_vendored/shell/page-foot
 /app/webapp/static/_vendored/shell/text-size
+/app/webapp/static/_vendored/shell/tokens
 /app/webapp/static/_vendored/surfaces/card
 /app/webapp/static/_vendored/surfaces/disclosure
 /app/webapp/static/_vendored/surfaces/empty-state
@@ -46,6 +49,7 @@
 /docs/ratchets/safety/runtime-write-ratchet.md
 /docs/ratchets/safety/security-ratchet.md
 /docs/ratchets/testing/probe-fake-ratchet.md
+/docs/ratchets/testing/test-value-ratchet.md
 /docs/ratchets/testing/windows-only-ratchet.md
 /docs/ratchets/web/design-lint-ratchet.md
 /docs/ratchets/web/request-budget-ratchet.md
@@ -59,14 +63,26 @@
 /scripts/box_lock_gate.ps1
 /scripts/classify_e2e.py
 /scripts/shot_baseline.py
+/scripts/spawn_probe
 /scripts/tools/webkit_budget_check.py
 /scripts/tray_lifecycle.ps1
+/scripts/unit_ledger.py
+/scripts/unit_ledger_pytest.py
+/scripts/weekly_burst.py
 /setup.bat
+/src/build_info.py
+/src/google_connection_routes.py
 /src/installer.py
 /src/installer_declaration.py
 /src/installer_inplace.py
 /src/installer_migrate.py
+/src/password.py
 /src/ports_scan.py
+/src/safe_files/safe_body.py
+/src/schema_routes.py
+/src/security_routes.py
+/src/self_restart.py
+/src/self_update.py
 /tests/e2e/_browser_sweep.py
 /tests/e2e/_geometry.py
 /tests/e2e/_layout_lint.py
@@ -76,4 +92,5 @@
 /tests/e2e/budget/_request_budget.py
 /tests/host/_synthetic_host.py
 /tests/listing_shuffle/_listing_shuffle.py
+/tests/unit/security/README.md
 # END vendored-copies

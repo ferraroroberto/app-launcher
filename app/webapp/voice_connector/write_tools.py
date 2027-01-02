@@ -9,8 +9,8 @@ Every write passes the same gate, in this order, before its body runs:
    write. ``stop_session``, a ``yolo`` dispatch and the four answer tools
    only hold the action; a second call, ``confirm_action``, carries it out.
    An app domain's write (:mod:`.domain_tools`) is held the same way, and
-   so are ``remember`` and ``forget`` (:mod:`src.voice_connector.standing.memory`)
-   and every Telegram message (:mod:`.telegram_tools`), whose text is not logged.
+   so are ``remember`` and ``forget`` (:mod:`src.voice_connector.standing.memory`),
+   a machine action (:mod:`.machine_tools`, after the hub's own dry run) and every Telegram message (:mod:`.telegram_tools`), whose text is not logged.
    ``confirm_all`` carries out every held routine owner-check answer at
    once while batching is on (:mod:`src.voice_connector.guard.batching`).
 
@@ -18,7 +18,7 @@ Every write passes the same gate, in this order, before its body runs:
 away, so the owner can always reach it, armed or not.
 
 Each call is one line in the call log with its action, verdict, arguments and
-answer. A ``send_message`` answers as soon as its delivery is known and never
+answer. A ``send_message`` (or ``message_chief``, the same send) answers as soon as its delivery is known and never
 waits for the session's reply: ``wait_for_reply`` brings it. The whole call,
 the launcher's wait for a booting session included, stays inside
 :data:`~src.voice_connector.standing.config.CALL_BUDGET_S`.
@@ -38,6 +38,7 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 
+from src.clients.hub_machine import HubMachine
 from src.voice_connector.answers import VoiceToolError
 from src.voice_connector.guard import armed, batching
 from src.voice_connector.guard.call_log import CallLog
@@ -49,8 +50,10 @@ from src.voice_connector.tooling import (
     board_writes,
     chief_answers,
     domains,
+    machine,
     prompt_answers,
     reading,
+    sessions,
     starting,
     steering,
     telegram,
@@ -93,6 +96,8 @@ class WriteContext:
     memory_path: Optional[Path] = None
     # Where the next wait on a session picks up; shared with wait_for_reply.
     resume: reading.ResumePoints = field(default_factory=reading.ResumePoints)
+    # The hub's machine routes: its reads, dry runs and confirmed actions.
+    machine: HubMachine = field(default_factory=HubMachine)
     # The clock a send's timing and resume points run on (tests pass a fake).
     clock: Callable[[], float] = time.monotonic
 
@@ -224,6 +229,18 @@ def _held(ctx: WriteContext, tool: str, arguments: Dict[str, Any], summary: str,
             "session": session, "verdict": "held"}
 
 
+# A machine action is held the same way, from its own module.
+hold_action = _held
+
+
+def _log_late_action(ctx: WriteContext, result: Dict[str, Any]) -> None:
+    """The end of a machine action whose confirm answered while it still ran."""
+    verdict, action = str(result.pop("verdict", "")), str(result.pop("action", ""))
+    logger.info(f"ℹ️ voice connector {ctx.vendor} {action}: finished after its call answered: {verdict}")
+    ctx.call_log.record(vendor=ctx.vendor, tool="confirm_action", verdict=f"late:{verdict}", duration_ms=0,
+                        action=action, response=result)
+
+
 def _confirmed(ctx: WriteContext, confirm_id: str) -> Dict[str, Any]:
     """Carry out one held action, once."""
     return _carry_out(ctx, ctx.readback.take(ctx.vendor, confirm_id))
@@ -239,6 +256,9 @@ def _carry_out(ctx: WriteContext, held: Any) -> Dict[str, Any]:
         result = _ANSWER_SENDS[held.tool](ctx.fetch, ctx.post, args)
     elif held.tool in (memory.REMEMBER, memory.FORGET):
         result = memory.carry_out(held.tool, args, ctx.memory_path)
+    elif held.tool == machine.TOOL:
+        # The result names its own action ("machine:docker-restart") for the log.
+        return machine.send_held(ctx.machine, args, lambda result: _log_late_action(ctx, result))
     elif held.tool == telegram.SEND:
         result = telegram.send_held(ctx.post, args)
     elif held.tool.endswith(domains.RUN_SUFFIX):
@@ -321,7 +341,8 @@ class _LateSend:
             return self._result
 
 
-def _log_late_send(ctx: WriteContext, began: float, request: Dict[str, Any], result: Dict[str, Any]) -> None:
+def _log_late_send(ctx: WriteContext, tool: str, began: float, request: Dict[str, Any],
+                   result: Dict[str, Any]) -> None:
     """The outcome of a send the call answered before it finished: its own
     call-log line, and where the next wait_for_reply on it starts reading."""
     target = result.pop(steering.TARGET, None)
@@ -329,10 +350,10 @@ def _log_late_send(ctx: WriteContext, began: float, request: Dict[str, Any], res
     verdict = str(result.pop("verdict", "") or "ok")
     if target is not None and result.get("delivery") == steering.DELIVERED:
         ctx.resume.keep(target.session_id, start, ctx.clock(), if_none=True)
-    logger.info(f"ℹ️ voice connector {ctx.vendor} send_message: finished after its call answered: {verdict}")
-    ctx.call_log.record(vendor=ctx.vendor, tool="send_message", verdict=f"late:{verdict}",
+    logger.info(f"ℹ️ voice connector {ctx.vendor} {tool}: finished after its call answered: {verdict}")
+    ctx.call_log.record(vendor=ctx.vendor, tool=tool, verdict=f"late:{verdict}",
                         duration_ms=(ctx.clock() - began) * 1000, session=str(result.get("session") or ""),
-                        action="send_message", request=request, response=result)
+                        action=tool, request=request, response=result)
 
 
 def _reply_comes_next(ctx: WriteContext, result: Dict[str, Any]) -> Dict[str, Any]:
@@ -348,8 +369,9 @@ def _reply_comes_next(ctx: WriteContext, result: Dict[str, Any]) -> Dict[str, An
     return result
 
 
-async def send_and_answer(ctx: WriteContext, session: str, text: str) -> Dict[str, Any]:
-    """``send_message``'s body: the send, answered as soon as its delivery is
+async def send_and_answer(ctx: WriteContext, session: str, text: str,
+                          tool: str = "send_message") -> Dict[str, Any]:
+    """``send_message``'s body, logged as ``tool``: the send, answered as soon as its delivery is
     known, inside :data:`CALL_BUDGET_S`. A send still in the launcher's wait
     for a booting session at the budget's end is answered as still getting
     ready; it goes in once when the session is, and its own outcome is logged
@@ -361,19 +383,19 @@ async def send_and_answer(ctx: WriteContext, session: str, text: str) -> Dict[st
     def body() -> Dict[str, Any]:
         result = steering.send_message(ctx.fetch, ctx.post, ctx.vendor, session, text)
         if late.finished(result):
-            _log_late_send(ctx, began, request, dict(result))
+            _log_late_send(ctx, tool, began, request, dict(result))
         return result
 
     def overdue() -> Dict[str, Any]:
         return late.give_up() or steering.still_getting_ready(session)
 
-    return await logged_write(ctx, "send_message", body, text_length=len(text or ""), request=request,
+    return await logged_write(ctx, tool, body, text_length=len(text or ""), request=request,
                               then=lambda result: _reply_comes_next(ctx, result),
                               answer_by=CALL_BUDGET_S, overdue=overdue)
 
 
 def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
-    """``send_message`` and the tools that open sessions."""
+    """``send_message``, ``message_chief`` and the tools that open sessions."""
 
     @server.tool(description=("Send a message to a session, or to chief, under a tag saying it was spoken by "
                               "voice. Answers delivered, queued, unconfirmed or failed; never resend on your own. "
@@ -382,6 +404,13 @@ def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
                  annotations=WRITE)
     async def send_message(session: str, text: str) -> Dict[str, Any]:
         return await send_and_answer(ctx, session, text)
+
+    @server.tool(description=("Send a message to the chief, under a tag saying it was spoken by voice; use it "
+                              "when the owner asks or tells the chief something. It answers as send_message does: "
+                              "never resend, and when delivered call wait_for_reply for chief."),
+                 annotations=WRITE)
+    async def message_chief(text: str) -> Dict[str, Any]:
+        return await send_and_answer(ctx, sessions.CHIEF, text, tool="message_chief")
 
     @server.tool(description=("Start a coding session in a project. agent is claude (default), codex, "
                               "antigravity, copilot, pi or grok; model and effort are optional."),
@@ -469,7 +498,7 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
             ctx.post, repo, title, body), text_length=len(title or "") + len(body or ""),
             request={"repo": repo, "title": title, "body": body})
 
-    @server.tool(description=("Carry out an action held for read-back (a stop, a yolo dispatch, an answer, a note or a "
+    @server.tool(description=("Carry out an action held for read-back (a stop, a yolo dispatch, an answer, a note, a machine action or a "
                               "Telegram message), "
                               "after the owner said yes. Each confirm id works once, within a minute."),
                  annotations=WRITE)

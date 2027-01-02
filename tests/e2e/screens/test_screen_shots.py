@@ -56,13 +56,16 @@ def _skill(name: str) -> dict:
     return {"id": name, "name": name, "command": name, "description": "A fictional skill.", "skill_md": "x"}
 
 
+#: A working session's CPU reading.
+_LOAD = {"percent": 30, "hot": False, "cores_used": 2.4, "cores": 8, "memory_mb": 3277}
 _SESSIONS = [
     {"session_id": f"s-{name}", "kind": "pty", "agent": "claude", "label": "", "project_dir": f"C:/stub/{name}",
      "name": name, "flags": "", "started_at": NOW - started, "alive": True, "rows": 40, "cols": 120,
      "live_title": "", "prompt_title": f"{name} title", "manual_title": "", "output_chars": 10,
-     "board_column": column, "board_status": status}
+     "board_column": column, "board_status": status, "load": _LOAD if status == "working" else None}
     for name, started, column, status in (
-        ("alpha", 600, "claude_turn", "working"), ("beta", 3600, "your_turn", "awaiting-input"))
+        ("alpha", 600, "claude_turn", "working"), ("beta", 3600, "your_turn", "awaiting-input"),
+        ("gamma-with-a-title-long-enough-to-be-cut-on-a-phone", 7200, "claude_turn", "idle"))
 ]
 
 _BOARD = {
@@ -127,7 +130,11 @@ _MOCKS = {
     # The host may be in a Remote Desktop session, which adds a Settings line.
     "/api/desktop-session": {"state": "local", "this_pc": True},
     r"/api/version": {"git_sha": "0000000", "built_at": "2026-01-15 08:00"},
-    r"/api/system/load": {"level": "normal", "reason": None, "cpu_percent": 12.0, "cores": 8, "top": [],
+    r"/api/system/load": {"level": "normal", "reason": None, "cores": 8, "top": [],
+                          "cpu": {"state": "ok", "percent": 12, "owners": [
+                              {"id": "lane", "percent": 6}, {"id": "job", "percent": 1},
+                              {"id": "app", "percent": 3}, {"id": "other", "percent": 2},
+                              {"id": "idle", "percent": 88}]},
                           "memory": {"used_bytes": 8 * 1024**3, "total_bytes": 32 * 1024**3, "percent": 25.0},
                           "age_seconds": 1.0,
                           "launcher": {"level": "ok", "why": None, "session_host": {"state": "ok"},
@@ -136,6 +143,8 @@ _MOCKS = {
     r"/api/rate-limits": {"quota_lines": []},
     r"/api/context-filter": {},
     r"/api/claude-code/sessions": {"sessions": _SESSIONS},
+    r"/api/claude-code/sessions/s-alpha/context": {
+        "percent": 22, "stale": False, "reason": None, "load": _LOAD},
     r"/api/claude-code/git-status": {"projects": []},
     r"/api/apps": _APPS,
     r"/api/apps/running": {"running": []},
@@ -152,6 +161,10 @@ _MOCKS = {
                                    "staleness": "fresh", "proposal_pending": False, "proposal_name": None},
     r"/api/board": _BOARD,
     r"/api/board/chief-plan": {"state": "empty"},
+    r"/api/board/next-to-start": {
+        "state": "ok", "summary": "2 of 5 lanes · 3 free · held: CPU 100%, starts at 85% or below", "empty": "",
+        "rows": [{"title": "A synthetic queued item", "repo": "demo-project", "number": 12,
+                  "reason": "CPU busy, starts at 85% or below"}]},
     r"/api/board/github/refresh": {"fetched_at": STAMP, "error": None},
     r"/api/usage/events": {},
     r"/api/schema": {"databases": [{"id": "jobs", "label": "Job runs", "state": "ok", "tables": [], "links": []}]},

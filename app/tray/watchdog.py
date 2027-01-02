@@ -91,6 +91,11 @@ _MAX_WINDOW_BACKOFF = 8
 #: Bound on the Windows ``taskkill`` call so a hung kill can never hang the tray.
 _STOP_TIMEOUT_S = 30.0
 
+#: How long a stopped child gets to exit before the respawn is refused, and how
+#: often it is checked. POSIX ``SIGTERM`` only asks, so the exit comes later.
+_STOP_WAIT_S = 10.0
+_STOP_POLL_S = 0.1
+
 
 def retry_with_backoff(
     fn: Callable[[], object],
@@ -278,9 +283,12 @@ def process_identity(pid: int) -> int | None:
     On Windows the token is the process creation time, so a pid the OS has
     reused for an unrelated process reads as a different identity and is never
     stopped in the webapp's place. On POSIX it is ``0`` for any live pid (no
-    reuse protection there).
+    reuse protection there); a child of this process that has exited but is not
+    yet reaped reads as ``None``.
     """
     if sys.platform != "win32":
+        if _exited_child(pid):
+            return None
         try:
             os.kill(pid, 0)
         except ProcessLookupError:
@@ -315,6 +323,24 @@ def process_identity(pid: int) -> int | None:
         return (created.dwHighDateTime << 32) | created.dwLowDateTime
     finally:
         k32.CloseHandle(handle)
+
+
+def _exited_child(pid: int) -> bool:
+    """True when ``pid`` is a child of this process that has exited (POSIX only).
+
+    Such a zombie still answers signal 0. ``waitid`` with ``WNOWAIT`` leaves the
+    exit status for the owner's ``Popen``; a Python without it (macOS before
+    3.13) has to reap, after which that ``Popen`` reports return code 0.
+    """
+    if sys.platform == "win32":
+        return False  # no zombies, and ``os`` has none of the wait calls
+    try:
+        if hasattr(os, "waitid"):
+            options = os.WEXITED | os.WNOHANG | os.WNOWAIT
+            return os.waitid(os.P_PID, pid, options) is not None
+        return os.waitpid(pid, os.WNOHANG)[0] == pid
+    except ChildProcessError:
+        return False  # not our child, or already reaped
 
 
 def stop_process_tree(pid: int) -> None:
@@ -359,7 +385,8 @@ class RespawnGuard:
       ``startup_window_s``, :meth:`respawn` refuses and returns
       :attr:`RespawnOutcome.STARTING` (the handler backs off and ``rearm()``\\ s);
     * past the window, that child and its process tree are stopped before the
-      next spawn, and a child that survives the stop blocks the spawn (raises);
+      next spawn, and a child still alive a bounded wait after the stop blocks
+      the spawn (raises);
     * the breadcrumb names the pid it stopped, or the pid that had already
       exited, before every spawn.
 
@@ -441,7 +468,7 @@ class RespawnGuard:
                         f"(not healthy after {age:.0f}s)"
                     )
                     self._stop_tree(self._pid)
-                    if self._alive():
+                    if not self._exited_in_time():
                         raise RuntimeError(
                             f"webapp pid {self._pid} survived its stop; "
                             "refusing to spawn a second copy"
@@ -465,6 +492,14 @@ class RespawnGuard:
         if self._pid is None or self._pid_identity is None:
             return False
         return self._identity(self._pid) == self._pid_identity
+
+    def _exited_in_time(self) -> bool:
+        # Counted polls, so a clock that stands still cannot hang it.
+        for _ in range(round(_STOP_WAIT_S / _STOP_POLL_S)):
+            if not self._alive():
+                return True
+            time.sleep(_STOP_POLL_S)
+        return not self._alive()
 
     def _age(self) -> float:
         return self._clock() - self._spawned_at

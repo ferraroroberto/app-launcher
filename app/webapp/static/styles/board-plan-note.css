@@ -15,7 +15,8 @@
   font-size: var(--font-body-sm);
   color: var(--muted);
 }
-.plan-note-text {
+.plan-note-text,
+.plan-note-no-brief {
   margin: 0;
   font-size: var(--font-body);
   /* The chief writes the note by hand: keep its line breaks, wrap long figures. */

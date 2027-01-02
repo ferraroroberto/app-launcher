@@ -160,6 +160,8 @@ def _plan_row(row: Mapping[str, Any]) -> Dict[str, Any]:
     }
     if row.get("note"):
         out["note"] = clip(row["note"], _NOTE_CAP)
+    if row.get("closed_at"):
+        out["closed_at"] = row["closed_at"]
     if held:
         out["reason"] = row.get("reason") or None
         out["clears"] = row.get("clears") or None
@@ -183,6 +185,7 @@ def read_plan_groups(fetch: Fetch, repo: Optional[str] = None) -> Dict[str, Any]
     board = loaded.board
     wanted = repo_name(repo) or None
     rows = [r for r in plan.get("queue") or [] if plan_groups.row_shown(r, wanted)]
+    finished = [r for r in plan.get("history") or [] if plan_groups.row_shown(r, wanted)]
     index = plan_groups.bucket_index((board.get("columns") or {}).get("backlog") or [])
     lanes = [{k: lane.get(k) or None for k in ("repo", "item", "status", "model")}
              for lane in plan.get("lanes") or [] if plan_groups.row_shown(
@@ -195,8 +198,10 @@ def read_plan_groups(fetch: Fetch, repo: Optional[str] = None) -> Dict[str, Any]
             _group("queue", "Queue", [r for r in rows if not plan_groups.is_held(r)]),
             _group("parked", "Parked", [r for r in rows if plan_groups.is_held(r)]),
         ]
+        if finished:
+            answer["groups"].append(_group(plan_groups.CLOSED, "Closed", finished))
         answer["not_computed"] = [heading for name, heading in plan_groups.CARD_GROUPS
-                                  if name not in (backlog_buckets.QUEUED, plan_groups.OTHER)]
+                                  if name not in (backlog_buckets.QUEUED, plan_groups.OTHER, plan_groups.CLOSED)]
         answer["message"] = (
             f"{not_ready_message(loaded, 'the Backlog')} Until then these groups are unknown, not empty: "
             "rows are split by the plan's own status only." if loaded.state != READY else
@@ -204,6 +209,7 @@ def read_plan_groups(fetch: Fetch, repo: Optional[str] = None) -> Dict[str, Any]
             "split by the plan's own status only.")
         return answer
     groups = plan_groups.group_rows(rows, index)
+    groups[plan_groups.CLOSED] = finished
     answer["groups"] = [_group(name, heading, groups[name]) for name, heading in plan_groups.CARD_GROUPS]
     notes = []
     if github.get("error"):

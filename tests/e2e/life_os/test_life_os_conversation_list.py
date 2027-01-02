@@ -119,7 +119,7 @@ def _rows_mark_their_session_and_keep_the_opened_one_filled(page: Page) -> None:
     for index, name in ((0, "Running"), (1, "Waiting for you"),
                         (3, "Couldn’t check for a running session")):
         expect(rows.nth(index).get_by_role("img", name=name)).to_be_visible()
-    expect(rows.nth(2).locator(".lifeos-live")).to_have_count(0)
+    expect(rows.nth(2).locator(".action-row-status")).to_have_count(0)
     heights = stable_eval(page.locator("#lifeOsConvoList"),
                           "l => [...l.querySelectorAll('.action-row-meta')].map(m => m.offsetHeight)")
     assert max(heights) < 30, heights
@@ -129,9 +129,10 @@ def _rows_mark_their_session_and_keep_the_opened_one_filled(page: Page) -> None:
     _close_sheet(page)
     expect(page.locator("#lifeOsConvoList .is-selected .action-row-title")).to_have_text("bean rows")
     fill = page.evaluate(
-        "() => { const p = document.createElement('i'); p.style.background = 'var(--line-muted)';"
-        " document.body.append(p); const c = getComputedStyle(p).backgroundColor; p.remove(); return c; }")
-    expect(rows.nth(0).locator(".swipe-surface")).to_have_css("background-color", fill)
+        "() => { const p = document.createElement('i'); p.style.boxShadow = 'inset 0 0 0 100vmax var(--state-selected)';"
+        " document.body.append(p); const c = getComputedStyle(p).boxShadow; p.remove(); return c; }")
+    # The sliding surface is opaque, so the row's fill is its inset shadow.
+    expect(rows.nth(0).locator(".action-row-swipe-surface")).to_have_css("box-shadow", fill)
     # Another one opened takes the fill; one with no session says nothing about one.
     _open_sheet(page, 2)
     expect(page.locator("#lifeOsConvoSheetLive")).to_be_hidden()
@@ -209,7 +210,7 @@ def _a_running_rows_kebab_stops_its_session(page: Page, seen: dict) -> None:
     expect(menu.locator("[data-item=lifeos-convo-resume]")).to_have_count(0)
     menu.locator("[data-item=lifeos-convo-stop]").click()
     wait_until(page, lambda: seen["stops"] == ["s-run"], "the stop POST")
-    expect(first.locator(".lifeos-live")).to_have_count(0)
+    expect(first.locator(".action-row-status")).to_have_count(0)
     first.locator(".action-row-kebab").click()
     expect(open_row_menu(page).locator(".row-menu-label").first).to_have_text("Resume")
     assert len(seen["launches"]) == 1, seen
@@ -225,9 +226,9 @@ def _the_handoff_follows_the_toolbar_after_the_menu_was_built(page: Page) -> Non
 
 
 # Synthetic pointer events, as the skill rows' swipe test drives them.
-_SWIPE = """async ({ index, dx, type }) => {
-  const li = document.querySelectorAll('#lifeOsConvoList .lifeos-convo-row')[index];
-  const surface = li.querySelector('.swipe-surface');
+_SWIPE = """async ({ index, dx, type, rows = '#lifeOsConvoList .lifeos-convo-row' }) => {
+  const li = document.querySelectorAll(rows)[index];
+  const surface = li.querySelector('.action-row-swipe-surface');
   const r = surface.getBoundingClientRect();
   const x0 = r.left + r.width / 2, y0 = r.top + r.height / 2;
   const fire = (kind, x) => surface.dispatchEvent(new PointerEvent(kind, {
@@ -239,7 +240,7 @@ _SWIPE = """async ({ index, dx, type }) => {
     fire('pointermove', x0 + dx * i / 10);
   }
   const side = li.dataset.swipe || '';
-  const label = side && li.querySelector('.swipe-pane--' + side).textContent;
+  const label = side && li.querySelector('.action-row-swipe-pane[data-side=' + side + ']').textContent;
   fire('pointerup', x0 + dx);
   return { side, label, after: li.dataset.swipe || '' };
 }"""
@@ -268,7 +269,7 @@ def _a_swipe_resumes_or_pins_and_a_mouse_never_does(page: Page, seen: dict) -> N
     # A running one stops instead, and its live mark clears without a reload.
     assert swipe(0, 330) == {"side": "leading", "label": "Stop", "after": ""}
     wait_until(page, lambda: seen["stops"] == ["s-run"], "the swiped stop")
-    expect(_convo_rows(page).first.locator(".lifeos-live")).to_have_count(0)
+    expect(_convo_rows(page).first.locator(".action-row-status")).to_have_count(0)
     assert len(seen["launches"]) == 1, seen
 
 
