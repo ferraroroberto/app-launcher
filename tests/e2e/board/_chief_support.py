@@ -349,7 +349,7 @@ class _SharedPlanServer:
     as the real reader makes of a file, the answered marks in the real
     ``src/chief_answers`` store under ``tmp_path``. Both pages read and write
     this one state, as two devices on one launcher do; recording follows the
-    route's rule (only while that is still the plan), which
+    route's rule (only a page on the current plan records), which
     tests/unit/chief/test_chief_answers.py pins on the route itself."""
 
     def __init__(self, tmp_path, waiting: list) -> None:
@@ -360,11 +360,11 @@ class _SharedPlanServer:
         self.records: list = []
 
     def rewrite(self, updated_at: str) -> None:
-        """The chief rewrites its plan: same questions, a new version."""
+        """The chief rewrites its plan for something else: same questions, a new version."""
         self.plan = _plan_with(self.tmp_path, self.waiting, updated_at)
 
     def _answered(self) -> list:
-        return chief_answers.read_answered(self.plan["updated_at"], self.store)
+        return chief_answers.read_answered(self.plan, self.store)
 
     def _serve_plan(self, route) -> None:
         route.fulfill(json={**self.plan, "answered": self._answered()})
@@ -374,18 +374,18 @@ class _SharedPlanServer:
         self.records.append(body)
         recorded = body["updated_at"] == self.plan["updated_at"]
         if recorded:
-            chief_answers.record_answered(body["updated_at"], body["ids"], self.store)
+            chief_answers.record_answered(self.plan, body["ids"], self.store)
         route.fulfill(json={
             "recorded": recorded, "updated_at": self.plan["updated_at"],
             "answered": self._answered(),
         })
 
     def record_chief(self, chief: dict) -> None:
-        """The webapp marks what a chief message answered once it is typed in."""
+        """The webapp marks what a chief message answers as it receives it."""
         body = {"updated_at": chief["plan_updated_at"], "ids": chief["answered_ids"]}
         self.records.append(body)
         if body["updated_at"] == self.plan["updated_at"]:
-            chief_answers.record_answered(body["updated_at"], body["ids"], self.store)
+            chief_answers.record_answered(self.plan, body["ids"], self.store)
 
     def route(self, page: Page) -> None:
         page.route(re.compile(r".*/api/board/chief-plan$"), self._serve_plan)

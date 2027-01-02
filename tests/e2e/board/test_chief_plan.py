@@ -262,7 +262,7 @@ def test_answered_marks_show_on_every_device_until_the_plan_moves(
 ) -> None:
     """#1487: what one device answers reads "answered, waiting for the
     chief" on another — polling or reloaded — and neither counts nor asks it
-    again. The marks clear on both when the chief rewrites the plan. Page B
+    again, also after the chief rewrites the plan for something else. Page B
     is its own browser context (its own storage), so nothing local can carry
     the marks across; the chief's input is the test's capture, never a real
     PTY."""
@@ -322,11 +322,12 @@ def test_answered_marks_show_on_every_device_until_the_plan_moves(
         page_b.locator("#chiefAnswersClose").click()
         assert posts_b == [], "device B sent nothing"
 
-        # The chief rewrites the plan: both devices show every question open.
+        # The chief rewrites the plan: the question with an id stays answered on
+        # both; the id-less one opens again, its position no longer proof of it.
         server.rewrite("2026-09-27T09:10:00Z")
         for page in pages:
             page.locator("#boardRefresh").click()
-            expect_answered(page, [False, False, False], "Answer 3 questions")
+            expect_answered(page, [True, False, False], "Answer 2 questions")
     finally:
         context_b.close()
 

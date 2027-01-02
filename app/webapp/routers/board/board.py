@@ -480,9 +480,9 @@ async def post_chief_answered(request: Request) -> Dict[str, Any]:
     passkey, as every ``/api/board/chief/`` route).
 
     Body: ``{"updated_at": <the plan version answered>, "ids": [<key>]}``.
-    Recorded only while that is still the plan on disk; a plan the chief has
-    since rewritten has no use for the marks, so ``recorded`` is ``false``
-    and nothing is written. Either way the reply carries the current plan's
+    Recorded only while that is still the plan on disk: a page showing an older
+    one may name other questions, so ``recorded`` is ``false`` and nothing is
+    written. Either way the reply carries the current plan's
     ``updated_at`` and ``answered`` keys. Never touches the plan file.
     """
     body = await maybe_json(request)
@@ -499,7 +499,7 @@ async def post_chief_answered(request: Request) -> Dict[str, Any]:
     if plan["updated_at"] != updated_at:
         return {"recorded": False, "updated_at": plan["updated_at"], "answered": plan["answered"]}
     try:
-        answered = await run_on(BOARD_FILES, chief_answers.record_answered, updated_at, ids)
+        answered = await run_on(BOARD_FILES, chief_answers.record_answered, plan, ids)
     except OSError as exc:
         logger.warning("⚠️ chief answered marks not written: %s", exc)
         raise HTTPException(status_code=500, detail="answered marks not written")
