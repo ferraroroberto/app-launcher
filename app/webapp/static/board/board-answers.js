@@ -662,7 +662,9 @@ async function storeAnswers(body) {
 function refusedText(already) {
   return already.map(function (a) {
     if (a.reason !== 'answered') return 'Not sent: a question is no longer waiting.';
-    return 'Already answered, not sent again' + (a.answer ? ': ' + a.answer : '.');
+    // The record holds the message line: its number and id are the chief's, not the reader's.
+    const line = String(a.answer || '').replace(/^\d+\. /, '').replace(/ \{id: [^}]*\}$/, '');
+    return 'Already answered, not sent again' + (line ? ': ' + line : '.');
   }).join('\n');
 }
 
@@ -725,7 +727,9 @@ async function submitAnswers() {
   if (stored.failed) {
     apiFailToast('Some answers not sent: they stay in the sheet to send again', stored.failed);
   } else if (refused.length) {
-    toast(refusedText(stored.already), 'error', { icon: 'triangle-alert' });
+    // The sheet's own toast: the page's sits under the open dialog.
+    toast(refusedText(stored.already), 'error',
+      { icon: 'triangle-alert', host: els.chiefAnswersToast, ms: 9000 });
   } else {
     toast('Received: each answer ticks when it lands', 'good', { icon: 'circle-check' });
   }
