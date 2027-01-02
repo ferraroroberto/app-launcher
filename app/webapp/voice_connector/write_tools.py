@@ -6,8 +6,8 @@ Every write passes the same gate, in this order, before its body runs:
    answers "not armed" and calls no launcher route;
 2. the rate limit (:class:`src.voice_connector.guard.guards.RateLimit`);
 3. the tool's own refusals (secret or destructive text), then its one launcher
-   write. ``stop_session``, a ``yolo`` dispatch and the four answer tools
-   only hold the action; a second call, ``confirm_action``, carries it out.
+   write. ``stop_session``, ``compact_and_quit``, a ``yolo`` dispatch and the
+   answer tools only hold the action; a second call, ``confirm_action``, carries it out.
    An app domain's write (:mod:`.domain_tools`) is held the same way, and
    so are ``remember`` and ``forget`` (:mod:`src.voice_connector.standing.memory`),
    a machine action (:mod:`.machine_tools`, after the hub's own dry run) and every Telegram message (:mod:`.telegram_tools`), whose text is not logged.
@@ -250,6 +250,8 @@ def _carry_out(ctx: WriteContext, held: Any) -> Dict[str, Any]:
     args = held.arguments
     if held.tool == "stop_session":
         result = steering.stop_session(ctx.post, args["session_id"], args["short"], args["name"])
+    elif held.tool == "compact_and_quit":
+        result = steering.compact_and_quit(ctx.post, args["session_id"], args["short"], args["name"])
     elif held.tool == "dispatch_issue":
         result = board_writes.dispatch_issue(ctx.post, args["repo"], args["number"], args["mode"])
     elif held.tool in _ANSWER_SENDS:
@@ -450,7 +452,7 @@ def register_session_writes(server: MCPServer, ctx: WriteContext) -> None:
 
 
 def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
-    """Rename, model, compact, stop, the Board's issue tools and ``confirm_action``."""
+    """Rename, model, compact, stop, compact and quit, the Board's issue tools and ``confirm_action``."""
 
     @server.tool(description="Rename a session, as its menu does.", annotations=WRITE)
     async def rename_session(session: str, title: str) -> Dict[str, Any]:
@@ -480,6 +482,17 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
             return _held(ctx, "stop_session", plan["arguments"], plan["summary"], plan["session"])
         return await logged_write(ctx, "stop_session", body, request={"session": session})
 
+    @server.tool(description=("Compact a Claude session and then quit it (it can be resumed), as its menu's "
+                              "Compact and quit does; use this, not compact_session then stop_session. Nothing "
+                              "happens yet: read the summary back to the owner and call confirm_action only if "
+                              "they say yes."),
+                 annotations=WRITE)
+    async def compact_and_quit(session: str) -> Dict[str, Any]:
+        def body() -> Dict[str, Any]:
+            plan = steering.compact_and_quit_summary(ctx.fetch, session)
+            return _held(ctx, "compact_and_quit", plan["arguments"], plan["summary"], plan["session"])
+        return await logged_write(ctx, "compact_and_quit", body, request={"session": session})
+
     @server.tool(description=("Start work on a GitHub issue as the Board's dispatch bar does; mode is start or "
                               "yolo. A yolo dispatch waits for confirm_action after the owner hears it read back."),
                  annotations=WRITE)
@@ -498,7 +511,7 @@ def register_steer_writes(server: MCPServer, ctx: WriteContext) -> None:
             ctx.post, repo, title, body), text_length=len(title or "") + len(body or ""),
             request={"repo": repo, "title": title, "body": body})
 
-    @server.tool(description=("Carry out an action held for read-back (a stop, a yolo dispatch, an answer, a note, a machine action or a "
+    @server.tool(description=("Carry out an action held for read-back (a stop, a compact and quit, a yolo dispatch, an answer, a note, a machine action or a "
                               "Telegram message), "
                               "after the owner said yes. Each confirm id works once, within a minute."),
                  annotations=WRITE)

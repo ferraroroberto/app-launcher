@@ -39,6 +39,7 @@ WRITE_CALLS = {
     "switch_model": {"session": "lane", "model": "opus"},
     "compact_session": {"session": "lane"},
     "stop_session": {"session": "lane"},
+    "compact_and_quit": {"session": "lane"},
     "dispatch_issue": {"repo": "app-launcher", "number": 7, "mode": "start"},
     "file_issue": {"repo": "app-launcher", "title": "A title", "body": "A body"},
     "confirm_action": {"confirm_id": "deadbeef"},
@@ -252,6 +253,19 @@ def test_stop_waits_for_confirm_action_from_the_same_vendor(client, key, launche
 
     again = s.call("confirm_action", {"confirm_id": held["confirm_id"]})
     assert again["isError"] is True and "already used" in _text(again) and len(launcher.writes) == 1
+
+
+def test_compact_and_quit_waits_for_confirm_action(client, key, launcher, armed_path, call_log):
+    armed.arm(armed_path)
+    s = Session(client, key)
+    held = _result(s.call("compact_and_quit", {"session": "lane"}))
+    assert launcher.writes == [] and "can be resumed" in held["summary"]
+
+    done = _result(s.call("confirm_action", {"confirm_id": held["confirm_id"]}))
+    assert launcher.writes == [(f"/api/claude-code/sessions/{LANE_SID}/compact-and-quit", {})]
+    assert done["session"] == LANE_SID[:8]
+    line = _log_lines(call_log)[-1]
+    assert (line["tool"], line["action"]) == ("confirm_action", "compact_and_quit")
 
 
 def test_a_yolo_dispatch_is_held_and_a_start_is_not(client, key, launcher, armed_path):
