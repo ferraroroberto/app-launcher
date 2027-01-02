@@ -1,6 +1,6 @@
 """``PtySession.stop`` — graceful-then-force stop model (issue #253).
 
-The single "Stop and kill" button drives ``STOP_QUIT``: type the agent's
+The single "Quit session" item drives ``STOP_QUIT``: type the agent's
 own quit command, wait for a clean exit (so its shutdown hooks run), then
 force-terminate only as a fallback. Every terminating stop fires the
 cooperative ``{"type":"shutdown"}`` WebSocket frame to every live

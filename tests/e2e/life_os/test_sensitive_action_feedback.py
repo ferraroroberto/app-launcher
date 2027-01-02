@@ -87,7 +87,7 @@ def test_stop_toasts_at_once_drops_a_second_tap_and_reports_the_outcome(
 
     _menu_stop()
     toast = authed_page.locator("#toast")
-    expect(toast).to_contain_text("Stopping skill-repo…", timeout=_TOAST_MS)
+    expect(toast).to_contain_text("Quitting skill-repo…", timeout=_TOAST_MS)
     wait_until(authed_page, lambda: len(stops) == 1, "the first stop POST")
 
     # The first request is still unanswered: a second tap sends nothing.
@@ -98,14 +98,14 @@ def test_stop_toasts_at_once_drops_a_second_tap_and_reports_the_outcome(
 
     # A refusal says why and never reads as a stop; the target is then free.
     _answer(waiting[0], {"detail": "session host busy"}, status=503)
-    expect(toast).to_contain_text("Stop failed: session host busy")
-    expect(toast).not_to_contain_text("Stop sent")
+    expect(toast).to_contain_text("Quit failed: session host busy")
+    expect(toast).not_to_contain_text("Quit sent")
     expect(authed_page.locator("#terminalOverlay")).to_be_visible()
 
     _menu_stop()
     wait_until(authed_page, lambda: len(stops) == 2, "the retried stop POST")
     _answer(waiting[1], {"ok": True})
-    expect(toast).to_contain_text("Stop sent to skill-repo")
+    expect(toast).to_contain_text("Quit sent to skill-repo")
     expect(authed_page.locator("#terminalOverlay")).to_be_hidden()
 
 

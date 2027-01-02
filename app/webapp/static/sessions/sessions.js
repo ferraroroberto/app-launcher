@@ -3,7 +3,7 @@
  * A row is the Life tab's conversation row (actionRow): one tap into the
  * session overlay, a title over one meta line, a status mark, then a kebab (⋮)
  * opening the row's floating action menu (Terminal · Chat · Rename · Restart ·
- * Compact and quit · Stop). On a touch screen it swipes right to Stop and left to Copy link.
+ * Compact · Compact and quit · Quit session). On a touch screen it swipes right to Quit and left to Copy link.
  *
  * The kebab replaces the gear, not the action set: the gear becomes a
  * kebab (⋮) in the same 52px slot, carrying the same menu — contents,
@@ -13,7 +13,7 @@
  * it, since the actions would then be reachable only by opening the
  * overlay first.
  *
- * stopSession() below is still the one "Stop and kill" path,
+ * stopSession() below is still the one "Quit session" path,
  * same for both kinds, called from this menu, the overlay's ⋮ menu and the
  * Board drawer. The session-host types the agent's own quit command (Claude's /quit,
  * Copilot's /exit, …), waits briefly for a clean exit so shutdown hooks
@@ -36,7 +36,10 @@ import { isHiddenChannel, isOffBoard, renderChannelSummaries } from './channel-s
 // for sessionTitle and the send helpers); nothing runs at import time.
 import { closeSessionOverlay, openSessionOverlay, resolveSessionMode } from './session-overlay.js';
 import { revealInCard } from '../widgets/dom-utils.js';
-import { CHIEF_KILL_CONFIRM, CHIEF_RESTART_CONFIRM, channelKillConfirm, channelSessionName, isChannelSession, isChiefSession } from '../shared/session-kinds.js';
+import {
+  CHIEF_QUIT_CONFIRM, CHIEF_RESTART_CONFIRM, QUIT_SWIPE, SESSION_COMMANDS,
+  channelQuitConfirm, channelSessionName, isChannelSession, isChiefSession,
+} from '../shared/session-kinds.js';
 import { fmtDuration } from '../shared/format.js';
 import { projectFolder, sessionTitle } from '../shared/session-title.js';
 import { revealClippedName } from '../widgets/name-reveal.js';
@@ -87,7 +90,7 @@ const sessionMenu = createRowMenu({
   placement: ACTION_ROW_MENU,
 });
 
-// Sessions whose Stop was sent and whose row has not left yet: the red mark.
+// Sessions whose quit was sent and whose row has not left yet: the red mark.
 const stopping = new Set();
 
 // A chief verb on the Code tab: the Board view's chief lifecycle, loaded on
@@ -126,15 +129,10 @@ function chiefMenuItems(kebab, alive) {
       },
     },
     {
-      dataset: { item: 'chief-restart-btn' }, glyph: 'rotate-ccw',
-      label: 'Restart', ariaLabel: 'Restart the chief',
+      dataset: { item: 'chief-restart-btn' }, glyph: SESSION_COMMANDS.restart.glyph,
+      label: SESSION_COMMANDS.restart.label, ariaLabel: 'Restart the chief',
       hidden: !alive,
-      onTap: function () {
-        runChief({
-          button: kebab, label: 'Restart', fresh: true, resume: true,
-          onDone: fetchSessions.fresh, confirmMessage: CHIEF_RESTART_CONFIRM,
-        });
-      },
+      onTap: function () { restartChief(kebab); },
     },
     {
       dataset: { item: 'chief-settings-btn' }, glyph: 'sliders-horizontal',
@@ -142,6 +140,26 @@ function chiefMenuItems(kebab, alive) {
       onTap: function () { openSettingsAt('chiefSheet'); },
     },
   ];
+}
+
+// The chief's Restart, from its row or from its open view. `sid` is the session
+// the view shows: once that one has left the list, the view closes.
+export function restartChief(button, sid) {
+  runChief({
+    button: button, label: 'Restart', fresh: true, resume: true,
+    confirmMessage: CHIEF_RESTART_CONFIRM,
+    onDone: function () {
+      return fetchSessions.fresh().then(function () {
+        if (sid && !state.sessions.some(function (x) { return x.session_id === sid; })) {
+          closeViewOf(sid);
+        }
+      });
+    },
+  });
+}
+
+function closeViewOf(sid) {
+  if (state.sessionView && state.sessionView.session.session_id === sid) closeSessionOverlay();
 }
 
 // The chief's row while no chief runs (replacing a separate
@@ -237,7 +255,8 @@ export function renderSessions() {
 //   · Hand to chief / Release from chief — whichever applies (`chief_lane`,
 //     the server's verdict); the chief's own row has neither.
 //   · Compact and quit — see compact-quit.js.
-//   · Stop-and-kill, both kinds: the session-host quits
+//   · Compact — Claude rows with an open input route.
+//   · Quit session, both kinds: the session-host quits
 //     gracefully then force-falls-back; the window always closes. Keeps
 //     the `action-stop-close` hook (data-item; danger text, a danger
 //     tint on press).
@@ -257,10 +276,7 @@ function sessionRow(s) {
     kebabClass: 'session-kebab',
     kebabLabel: 'Session actions',
     swipe: {
-      leading: {
-        label: 'Stop', glyph: 'octagon-x', tone: 'danger',
-        onCommit: function () { stopSession(s); },
-      },
+      leading: Object.assign({ onCommit: function () { stopSession(s); } }, QUIT_SWIPE),
       trailing: {
         label: 'Copy link', glyph: 'link', tone: 'neutral',
         onCommit: function () { copySessionLink(s); },
@@ -301,7 +317,7 @@ function sessionTrail(s, isChief, remote) {
   return trail;
 }
 
-// A sent Stop outranks the status; a detached or idle row has no mark. A tap on
+// A sent quit outranks the status; a detached or idle row has no mark. A tap on
 // the mark is a tap on the row.
 function sessionMark(s, isChief, remote) {
   let state = stopping.has(s.session_id) ? 'stopping' : '';
@@ -352,7 +368,7 @@ function sessionMeta(s, isChief, remote) {
   });
 }
 
-// The row menu's items in three blocks: open, manage, end (Stop last).
+// The row menu's items in three blocks: open, manage, end (Quit session last).
 function sessionMenuItems(s, kebab, isChief, remote) {
   const open = [
     {
@@ -387,63 +403,80 @@ function sessionMenuItems(s, kebab, isChief, remote) {
     },
   ];
   const manage = [
-    {
-      glyph: 'pencil', label: 'Rename', ariaLabel: 'Rename session',
+    command('rename', {
       onTap: function () { openSessionRename(s); },
-    },
-    {
-      dataset: { item: 'session-copy-path-btn' }, glyph: 'copy',
-      label: 'Copy path', ariaLabel: 'Copy the project path',
+    }),
+    command('copyPath', {
+      dataset: { item: 'session-copy-path-btn' },
       hidden: !s.project_dir,
       onTap: function () { copyProjectPath(s.project_dir); },
-    },
-    {
+    }),
+    command('copyLink', {
       dataset: { item: 'session-copy-link-btn', track: 'sessions.copy-link' },
-      glyph: 'link', label: 'Copy link', ariaLabel: 'Copy session link',
       onTap: function () { copySessionLink(s); },
-    },
-    {
+    }),
+    command('restart', {
       dataset: { item: 'session-restart-btn', track: 'sessions.restart' },
-      glyph: 'rotate-ccw', label: 'Restart', ariaLabel: 'Restart session',
       // The server's own verdict: null only where its restart route would act.
       hidden: s.restart !== null,
       onTap: function () { restartFromMenu(s); },
-    },
-    {
+    }),
+    command('handToChief', {
       dataset: { item: 'session-hand-chief-btn', track: 'sessions.hand-to-chief' },
-      glyph: 'crown', label: 'Hand to chief', ariaLabel: 'Hand session to the chief',
       hidden: !canHandToChief(s),
       onTap: function () { handToChief(s); },
-    },
-    {
+    }),
+    command('releaseFromChief', {
       dataset: { item: 'session-release-chief-btn', track: 'sessions.release-from-chief' },
-      glyph: 'crown', label: 'Release from chief', ariaLabel: 'Release session from the chief',
       hidden: !canReleaseFromChief(s),
       onTap: function () { releaseFromChief(s); },
-    },
+    }),
   ];
   // The chief's own controls close the manage block.
   if (isChief) Array.prototype.push.apply(manage, chiefMenuItems(kebab, s.alive !== false));
   const end = [
-    compactQuitItem(s, isChief, remote),
-    {
-      dataset: { item: 'action-stop-close' }, glyph: 'x', danger: true,
-      label: 'Stop', ariaLabel: 'Stop and kill session',
+    command('compact', {
+      dataset: { item: 'session-compact-btn', track: 'sessions.compact' },
+      hidden: !canCompact(s),
+      onTap: function () { compactSession(s); },
+    }),
+    compactQuitItem(s),
+    command('quit', {
+      dataset: { item: 'action-stop-close' },
       onTap: function () { stopSession(s); },
-    },
+    }),
   ];
   return inGroup('open', open).concat(inGroup('manage', manage), inGroup('end', end));
+}
+
+// One shared command with this menu's own hook, gate and action.
+function command(name, own) {
+  return Object.assign({}, SESSION_COMMANDS[name], own);
 }
 
 function inGroup(group, items) {
   return items.map(function (item) { return Object.assign({ group: group }, item); });
 }
 
-// The row menu's Restart: ask, then quit and resume the same conversation; the
-// list is refreshed either way, since a failed start still stopped the old one.
-async function restartFromMenu(s) {
-  await confirmAndRestart(s.session_id, sessionTitle(s));
+// A menu's Restart: ask, then quit and resume the same conversation. The view of
+// the old session closes; the list is refreshed either way, since a failed start
+// still stopped the old one.
+export async function restartFromMenu(s) {
+  if (await confirmAndRestart(s.session_id, sessionTitle(s))) closeViewOf(s.session_id);
   fetchSessions.fresh().catch(function () {});
+}
+
+// A menu's Compact: Claude Code's /compact in one tap, through the same verified
+// /input route Chat's Send uses, so the toast says what actually happened.
+export function compactSession(s) {
+  if (!canCompact(s)) return;
+  sendSessionMessage(s.session_id, '/compact').then(
+    function (verdict) {
+      const outcome = sendOutcome(verdict);
+      toast('Compact: ' + outcome.text, outcome.kind, { icon: SESSION_COMMANDS.compact.glyph });
+    },
+    function (exc) { apiFailToast('Compact failed', exc); }
+  );
 }
 
 // The row menu's Open in new window. With the server's window mirroring
@@ -457,7 +490,7 @@ async function openWindowFromMenu(s) {
 
 // The row menu's Copy path: the toast names the path, so a phone (with no
 // hover) still sees the full path the row's context line now leaves out.
-async function copyProjectPath(path) {
+export async function copyProjectPath(path) {
   try {
     await writeClipboard(path);
     toast('Copied ' + path, 'good');
@@ -511,33 +544,30 @@ export async function openSession(s, mode) {
   openSessionOverlay(s, resolved);
 }
 
-// Resolves true only once the host took the stop.
-export async function stopSession(s) {
-  // No confirm — one tap stops. The stop is graceful
+// Resolves true only once the host took the quit. `opts.onSend` runs once every
+// guard has passed, before the request.
+export async function stopSession(s, opts) {
+  // No confirm — one tap quits. The quit is graceful
   // (the agent's own quit, then force-fallback) and a mis-tap is resumable,
-  // so a confirmation dialog is just friction. The one exception is the
-  // fleet chief (parity with the Board tab's own drawer guard, the
-  // isChiefCard() check on the drawer's stop button in board.js::buildDrawer):
-  // the chief is the one session a mis-tap shouldn't take down, from either
-  // the Coding tab's row or the terminal overlay's kill button (which calls
-  // this same function). The Board drawer's own call passes a stripped
-  // {session_id, name} object with no kind/label, so isChiefSession() is a
-  // safe no-op there and it never double-confirms.
-  if (isChiefSession(s) && !(await confirmDialog(CHIEF_KILL_CONFIRM))) return false;
-  // While Telegram sessions are hidden nothing may stop one: the Board
-  // drawer passes a stripped {session_id, name} with no label, so resolve the
+  // so a confirmation dialog is just friction. The exceptions are the fleet
+  // chief, the one session a mis-tap shouldn't take down, and a Telegram
+  // session, whose bot goes offline with it. Every surface quits through here.
+  if (isChiefSession(s) && !(await confirmDialog(CHIEF_QUIT_CONFIRM))) return false;
+  // While Telegram sessions are hidden nothing may quit one: a caller may pass
+  // a stripped {session_id, name} with no label, so resolve the
   // full record first. The refusal names how to get the control back.
   const full = (state.sessions || []).find(function (x) { return x.session_id === s.session_id; });
   if (isHiddenChannel(full || s)) {
-    toast('Telegram sessions are protected — turn off "Hide Telegram sessions" in Settings to stop one.', 'error');
+    toast('Telegram sessions are protected — turn off "Hide Telegram sessions" in Settings to quit one.', 'error');
     return false;
   }
-  if (isChannelSession(s) && !(await confirmDialog(channelKillConfirm(s)))) return false;
+  if (isChannelSession(s) && !(await confirmDialog(channelQuitConfirm(s)))) return false;
+  if (opts && opts.onSend) opts.onSend();
   stopping.add(s.session_id);
   redrawSessions();
   const verdict = await runSensitiveAction({
     key: 'stop:' + s.session_id,
-    pending: 'Stopping ' + s.name + '…',
+    pending: 'Quitting ' + s.name + '…',
     icon: 'octagon-x',
     run: function () {
       return jsonApi(
@@ -549,12 +579,12 @@ export async function stopSession(s) {
         }
       );
     },
-    done: function () { return 'Stop sent to ' + s.name; },
-    failPrefix: 'Stop failed',
-    unconfirmed: 'Stop of ' + s.name + ' not confirmed — check the session list before trying again.',
+    done: function () { return 'Quit sent to ' + s.name; },
+    failPrefix: 'Quit failed',
+    unconfirmed: 'Quit of ' + s.name + ' not confirmed — check the session list before trying again.',
   });
   if (verdict.outcome !== SensitiveOutcome.DONE) {
-    // A dropped second tap leaves the first Stop's mark; a failed or
+    // A dropped second tap leaves the first quit's mark; a failed or
     // unconfirmed one must not claim the session is closing.
     if (verdict.outcome !== SensitiveOutcome.DROPPED) {
       stopping.delete(s.session_id);
@@ -783,7 +813,7 @@ export function detachedSendRefused(s) {
 // Whether /compact applies: a Claude session (a missing agent reads as
 // Claude, as session-transcript.js's hasTranscriptReader does) whose input
 // route is open — a detached agent never probed for console input is not.
-// Shared by the terminal ⋮ menu and the Telegram sessions popup.
+// Shared by the row and session ⋮ menus and the Telegram sessions popup.
 export function canCompact(s) {
   return !!s && (s.agent || 'claude') === 'claude' && !detachedSendRefused(s);
 }
@@ -799,13 +829,13 @@ export async function sendSessionMessage(sid, text) {
   );
 }
 
-// Whether ⋮ Stop applies: a full-control session, since a detached one has
+// Whether ⋮ Interrupt applies: a full-control session, since a detached one has
 // no PTY to press a key in, and never a hidden Telegram session.
 export function canInterrupt(s) {
   return !!s && s.kind !== 'remote' && !isHiddenChannel(s);
 }
 
-// ⋮ Stop: the agent's interrupt key into the session's PTY (the server
+// ⋮ Interrupt: the agent's interrupt key into the session's PTY (the server
 // picks it and names it in `key`). Passkey-gated like /input.
 export async function interruptSession(sid) {
   return terminalJsonApi(sessionRoute(sid, '/interrupt'), { method: 'POST' });

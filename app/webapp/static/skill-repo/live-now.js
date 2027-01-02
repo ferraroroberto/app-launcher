@@ -14,6 +14,7 @@ import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { actionRow, ACTION_ROW_MENU } from '../widgets/action-rows.js';
 import { fmtDuration } from '../shared/format.js';
 import { sessionTitle } from '../shared/session-title.js';
+import { QUIT_SWIPE, SESSION_COMMANDS } from '../shared/session-kinds.js';
 import { fetchSessions, openSession, openSessionRename } from '../sessions/sessions.js';
 import { drawHeldConvoList, liveMark } from './convo-list.js';
 import { stopSessionIds, toggleConvoPin } from './convo-sheet.js';
@@ -96,10 +97,7 @@ function pinSwipe(s) {
 }
 
 function stopSwipe(s) {
-  return {
-    label: 'Stop', glyph: 'octagon-x', tone: 'danger',
-    onCommit: function () { stopSessionIds([s.session_id]); },
-  };
+  return Object.assign({ onCommit: function () { stopSessionIds([s.session_id]); } }, QUIT_SWIPE);
 }
 
 function liveRow(s) {
@@ -129,9 +127,10 @@ function liveRow(s) {
   });
   menu.attach(s.session_id, row.kebab, [
     {
+      ...SESSION_COMMANDS.quit,
       // Not `danger`: the menu would sink it below the others, and it leads.
+      danger: false,
       dataset: { item: 'lifeos-live-stop', track: 'life-os.live-stop' }, // term-app-exempt: the control's own ids
-      glyph: stop.glyph, label: stop.label,
       onTap: stop.onCommit,
     },
     {

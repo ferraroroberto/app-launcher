@@ -221,7 +221,7 @@ def test_chief_stop_requires_confirm_worker_row_does_not(
     open_session_row(authed_page, chief_row)
     _menu_stop()
     expect(confirm).to_be_visible()
-    expect(authed_page.locator("#confirmDialogTitle")).to_have_text("Kill the chief session?")
+    expect(authed_page.locator("#confirmDialogTitle")).to_have_text("Quit the chief session?")
     authed_page.locator("#confirmDialogClose").click()
     expect(confirm).to_be_hidden()
     flush_requests(authed_page)

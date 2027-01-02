@@ -114,7 +114,7 @@ const UNMARKED_STATUSES = new Set(['idle']);
 
 // The app's own words for a state of the vendored status mark; the others keep
 // the component's.
-export const MARK_WORDS = { unknown: 'Couldn’t check for a running session' };
+export const MARK_WORDS = { unknown: 'Couldn’t check for a running session', stopping: 'Quitting' };
 
 // The status mark (the vendored status-mark.js) a session's Board status asks for:
 // 'running', 'waiting' (the turn ended and it waits for the owner), '' when

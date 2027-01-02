@@ -14,6 +14,7 @@ import {
   toggleConvoPin,
 } from './convo-sheet.js';
 import { convoId } from './convo-text.js';
+import { SESSION_COMMANDS } from '../shared/session-kinds.js';
 import { isWideLayout } from '../shell/layout.js';
 
 const rowMenu = createRowMenu({
@@ -111,8 +112,9 @@ function menuItems(r, inSheet, showModels) {
   return [
     !inSheet && running && {
       dataset: { item: 'lifeos-convo-stop', track: 'life-os-convo.stop' }, // term-app-exempt: the control's own ids
+      ...SESSION_COMMANDS.quit,
       // Not `danger`: the menu would sink it below the others, and it leads.
-      glyph: 'octagon-x', label: 'Stop',
+      danger: false,
       onTap: function () { stopConversation(r); },
     },
     !inSheet && !running && {

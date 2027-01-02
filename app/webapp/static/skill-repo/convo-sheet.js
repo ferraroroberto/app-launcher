@@ -55,11 +55,11 @@ export function stopConversation(r) {
   return stopSessionIds(stopTargets(r));
 }
 
-// Stop them the way the Code tab does. The full records are read first: the
+// Quit them the way the Code tab does. The full records are read first: the
 // chief and Telegram guards are decided from a session's name and label.
 export async function stopSessionIds(ids) {
   if (!(await fetchSessions.fresh())) {
-    toast('Stop failed: couldn’t read the session list', 'error');
+    toast('Quit failed: couldn’t read the session list', 'error');
     return;
   }
   const found = (state.sessions || []).filter(function (s) {

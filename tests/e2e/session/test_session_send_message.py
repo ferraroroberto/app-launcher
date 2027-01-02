@@ -165,28 +165,26 @@ def _wait_for_calls(page: Page, calls: list, n: int) -> None:
 
 _DETACHED_SID = "s-send-967-detached"
 
-# Chat mode's full set (#982): the chat-only rows sit between Copy link and
-# Stop, and nothing named Send appears for either kind. Changed files (#1349)
-# follows Copy link in both modes; the read-aloud rows follow Links with the
-# hub up; Compact (#1218) sits last in the safe group, then Stop (an Esc, for
-# a full-control session only) right above Stop and kill.
-_DETACHED_CHAT_MENU = ["Rename", "Copy link", "Download snapshot", "Changed files", "Show repo diff", "Background tasks",
-                       "Links", "Read aloud", "Summarize & read", "Hide steps", "Hide automatic", "Compact",
-                       "Stop and kill"]
-_CHAT_MENU = _DETACHED_CHAT_MENU[:-1] + ["Stop", "Stop and kill"]
+# Chat mode's full set: the session commands, then what only shows something
+# (the chat-only rows last), then Quit session; nothing named Send for either
+# kind. Interrupt and Compact and quit are for a full-control session only.
+_VIEWS = ["Download snapshot", "Changed files", "Show repo diff", "Background tasks",
+          "Links", "Read aloud", "Summarize & read"]
+_NAMES = ["Rename", "Copy link", "Copy path"]
+_CHAT_ONLY = ["Hide steps", "Hide automatic"]
+_DETACHED_CHAT_MENU = ["Compact", *_NAMES, *_VIEWS, *_CHAT_ONLY, "Quit session"]
+_CHAT_MENU = ["Interrupt", "Compact", "Compact and quit", *_NAMES, *_VIEWS, *_CHAT_ONLY, "Quit session"]
 
 
 def _assert_menu_is_a_vertical_icon_and_label_list(menu) -> None:
     """#967's shape contract for the shared row-menu component, on the
-    overlay's ⋮ menu in Terminal mode: Rename · Copy link · Download snapshot ·
-    Changed files · Show repo diff · Background tasks · Links · Read aloud · Summarize & read · Compact · Stop ·
-    Stop and kill (the chat-only rows are detached from the DOM, not hidden — #982;
-    Changed files and Compact show in both modes for a Claude session —
-    #1349, #1218)."""
-    buttons = menu.locator("button")
-    expect(buttons).to_have_count(12)
+    overlay's ⋮ menu in Terminal mode: Interrupt · Compact · Compact and quit ·
+    the names · the views · Quit session (the chat-only rows are detached from
+    the DOM, not hidden)."""
     labels = menu.locator(".row-menu-label")
-    expect(labels).to_have_text(["Rename", "Copy link", "Download snapshot", "Changed files", "Show repo diff", "Background tasks", "Links", "Read aloud", "Summarize & read", "Compact", "Stop", "Stop and kill"])
+    expect(labels).to_have_text([label for label in _CHAT_MENU if label not in _CHAT_ONLY])
+    buttons = menu.locator("button")
+    expect(buttons).to_have_count(14)
     # Every item names its usage-log id, so each tap is counted.
     expect(menu.locator("button:not([data-track])")).to_have_count(0)
     for i in range(6):
@@ -208,7 +206,7 @@ def _assert_menu_is_a_vertical_icon_and_label_list(menu) -> None:
         assert b["width"] >= 150, f"row too narrow for icon + label: {b}"
     # Existing hooks the smoke test relies on survive.
     expect(menu.locator("[data-item=action-stop-close]")).to_have_count(1)
-    expect(menu.locator('button[aria-label="Stop and kill session"]')).to_have_attribute(
+    expect(menu.locator('button[aria-label="Quit session"]')).to_have_attribute(
         "data-item", "action-stop-close"
     )
 
@@ -266,18 +264,18 @@ def test_session_menu_is_a_vertical_list_with_no_send_item_for_either_kind(
 
     menu = _open_session_menu(authed_page, mode="terminal")
     _assert_menu_is_a_vertical_icon_and_label_list(menu)
-    authed_page.locator("#terminalMenu").click()
+    authed_page.keyboard.press("Escape")
     expect(menu).to_be_hidden()
     authed_page.locator("#sessionModeChat").click()
     expect(authed_page.locator("#terminalOverlay")).to_have_attribute("data-mode", "chat")
     authed_page.locator("#terminalMenu").click()
     expect(menu).to_be_visible()
     _assert_chat_menu_has_no_send_and_compacts(authed_page, menu, full_control, _CHAT_MENU)
-    # Stop presses Esc through /interrupt, leaves the session open, and the
+    # Interrupt presses Esc through /interrupt, leaves the session open, and the
     # toast says only what is known: the key went in.
     authed_page.locator("#terminalMenu").click()
-    menu.locator('button[aria-label="Stop the current action"]').click()
-    expect(authed_page.locator("#toast")).to_contain_text("Stop sent: Esc pressed, the session stays open")
+    menu.locator('button[aria-label="Interrupt the current action"]').click()
+    expect(authed_page.locator("#toast")).to_contain_text("Interrupt sent: Esc pressed, the session stays open")
     assert len(interrupts) == 1 and _SID in interrupts[0], interrupts
     expect(authed_page.locator("#terminalOverlay")).to_be_visible()
     assert taps("terminal.session-menu.") == [

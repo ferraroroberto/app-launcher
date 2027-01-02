@@ -118,7 +118,7 @@ def _a_live_row_swipes_to_pin_and_stop(page: Page, live: list) -> None:
     assert _swipe(page, 1, -330) == {"side": "trailing", "label": "Pin", "after": ""}
     wait_until(page, lambda: pins == [{"file": "trip.md", "pinned": True}], "the swiped pin")
     expect(page.locator("#lifeOsLiveList .action-row-swipe-pane[data-side=trailing]").nth(1)).to_have_text("Unpin")
-    assert _swipe(page, 1, 330) == {"side": "leading", "label": "Stop", "after": ""}
+    assert _swipe(page, 1, 330) == {"side": "leading", "label": "Quit", "after": ""}
     wait_until(page, lambda: stops == ["s-named"], "the swiped stop")
 
 

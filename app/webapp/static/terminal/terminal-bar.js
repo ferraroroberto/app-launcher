@@ -5,9 +5,11 @@
  * ✕ Kill or ↓ Jump control, so the bar fits a 390px phone without
  * scrolling.
  *
- *   ⋮ menu — Rename · Copy link · Download snapshot · Changed files · Show repo diff · [Background tasks, Claude
+ *   ⋮ menu — [Interrupt] · [Compact · Compact and quit, Claude sessions only] · [Restart] · [Hand to chief or
+ *   Release from chief] · Rename · Copy link · Copy path · Download snapshot · Changed files · Show repo diff · [Background tasks, Claude
  *   sessions only] · Read aloud · [Summarize & read, hub up] · [Hide/Show steps · Hide/Show automatic,
- *   Chat mode only] · [Compact, Claude sessions only] · [Hand to chief or Release from chief] · Stop · Stop and kill. Every
+ *   Chat mode only] · Quit session. Session commands first (mildest to most destructive), view and info next, Quit
+ *   session last; their names come from SESSION_COMMANDS (shared/session-kinds.js). Every
  *   item carries a constant data-track id, so each tap lands in the usage log. Copy link is the
  *   sessions list's own action (sessions.js::copySessionLink): the
  *   provider-native URL, else this launcher's tailnet-only ?session= link.
@@ -26,9 +28,11 @@
 import { els, state } from '../state.js';
 import { apiFailToast, toast } from '../api.js';
 import {
-  canCompact, canInterrupt, copySessionLink, interruptSession, openSessionRename,
-  sendOutcome, sendSessionMessage, sessionTitle, stopSession,
+  canCompact, canInterrupt, compactSession, copyProjectPath, copySessionLink, interruptSession,
+  openSessionRename, restartChief, restartFromMenu, sessionTitle, stopSession,
 } from '../sessions/sessions.js';
+import { canCompactQuit, compactAndQuit, isCompactQuitting } from '../sessions/compact-quit.js';
+import { SESSION_COMMANDS, isChiefSession } from '../shared/session-kinds.js';
 import { openRepoDiff, openSessionChanges } from '../changes/changes-overlay.js';
 import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
 import { hasLinks, openLinks } from '../links/links-sheet.js';
@@ -85,14 +89,32 @@ function hasChangedFiles(s) {
   return !!s && hasTranscriptReader(s);
 }
 
-const COPY_LINK_ITEM = {
+// One shared session command with this menu's own hook, gate and action.
+function command(name, own) {
+  return Object.assign({}, SESSION_COMMANDS[name], own);
+}
+
+const RENAME_ITEM = command('rename', {
+  dataset: { track: 'terminal.session-menu.rename' },
+  onTap: renameCurrentSession,
+});
+
+const COPY_LINK_ITEM = command('copyLink', {
   dataset: { track: 'terminal.copy-link' },
-  glyph: 'link', label: 'Copy link', ariaLabel: 'Copy session link',
   onTap: function () {
     const s = currentSession();
     if (s) copySessionLink(s);
   },
-};
+});
+
+const COPY_PATH_ITEM = command('copyPath', {
+  dataset: { item: 'overlay-copy-path-btn', track: 'terminal.session-menu.copy-path' },
+  hidden: function () { const s = currentSession(); return !s || !s.project_dir; },
+  onTap: function () {
+    const s = currentSession();
+    if (s) copyProjectPath(s.project_dir);
+  },
+});
 
 // Download snapshot: one HTML file holding the conversation, in both modes.
 // It is read from the transcript, so an agent with no reader has none.
@@ -157,50 +179,100 @@ const HIDE_AUTOMATIC_ITEM = {
   onTap: toggleAutomatic,
 };
 
-// Stop: the agent's interrupt key (Esc; Ctrl+C for Grok, chosen by the
+// Interrupt: the agent's interrupt key (Esc; Ctrl+C for Grok, chosen by the
 // server), which ends its current action and leaves the
 // session open. Absent where it means nothing: a hidden Telegram session, a
 // detached one (no PTY to press Esc in), and in Chat mode a Claude turn the
 // transcript already shows has finished. Only Claude's idle is trusted: its
 // busy signal is the live title, while the other agents' "not working" is
 // only a quiet transcript, which a long tool call also leaves.
-const STOP_ITEM = {
+const INTERRUPT_ITEM = command('interrupt', {
   dataset: { item: 'action-interrupt', track: 'terminal.session-menu.stop' },
-  glyph: 'square', label: 'Stop', ariaLabel: 'Stop the current action',
   hidden: function () {
     const s = currentSession();
     if (!canInterrupt(s)) return true;
     return inChatMode() && (s.agent || 'claude') === 'claude' && agentIsKnownIdle(s.session_id);
   },
   onTap: interruptCurrentSession,
-};
+});
+
+// Compact, in either mode. Claude only: /compact is its command, and other
+// agents would take it as a prompt.
+const COMPACT_ITEM = command('compact', {
+  dataset: { track: 'terminal.session-menu.compact' },
+  hidden: function () { return !canCompact(currentSession()); },
+  onTap: function () { compactSession(currentSession()); },
+});
+
+const COMPACT_QUIT_ITEM = command('compactQuit', {
+  dataset: { item: 'overlay-compact-quit-btn', track: 'terminal.session-menu.compact-quit' },
+  hidden: function () { return !canCompactQuit(currentSession()); },
+  disabled: function () { const s = currentSession(); return !!s && isCompactQuitting(s); },
+  hint: 'Already compacting',
+  onTap: function () { compactAndQuit(currentSession()); },
+});
+
+// The server's verdict, as on the row: null only where its restart route acts.
+const RESTART_ITEM = command('restart', {
+  dataset: { item: 'overlay-restart-btn', track: 'terminal.session-menu.restart' },
+  hidden: function () { const s = currentSession(); return !s || s.restart !== null; },
+  onTap: function () { restartFromMenu(currentSession()); },
+});
+
+// The chief restarts through its own lifecycle, as its row does.
+const CHIEF_RESTART_ITEM = command('restart', {
+  dataset: { item: 'overlay-chief-restart-btn', track: 'terminal.session-menu.chief-restart' },
+  ariaLabel: 'Restart the chief',
+  hidden: function () { const s = currentSession(); return !isChiefSession(s) || s.alive === false; },
+  onTap: function () { restartChief(els.terminalMenu, currentSession().session_id); },
+});
 
 // Who the session reports to: whichever of the two applies, in both modes.
-const HAND_TO_CHIEF_ITEM = {
+const HAND_TO_CHIEF_ITEM = command('handToChief', {
   dataset: { item: 'overlay-hand-chief-btn', track: 'terminal.session-menu.hand-to-chief' },
-  glyph: 'crown', label: 'Hand to chief', ariaLabel: 'Hand session to the chief',
   hidden: function () { return !canHandToChief(currentSession()); },
   onTap: function () { handToChief(currentSession()); },
-};
-const RELEASE_FROM_CHIEF_ITEM = {
+});
+const RELEASE_FROM_CHIEF_ITEM = command('releaseFromChief', {
   dataset: { item: 'overlay-release-chief-btn', track: 'terminal.session-menu.release-from-chief' },
-  glyph: 'crown', label: 'Release from chief', ariaLabel: 'Release session from the chief',
   hidden: function () { return !canReleaseFromChief(currentSession()); },
   onTap: function () { releaseFromChief(currentSession()); },
-};
+});
+
+const QUIT_ITEM = command('quit', {
+  dataset: { item: 'action-stop-close', track: 'terminal.session-menu.stop-and-kill' },
+  // A hidden Telegram session can be looked at, never quit.
+  hidden: function () { return isHiddenChannel(currentSession()); },
+  // stopSession() keeps the chief confirm and closes the overlay
+  // once the session it is showing quits.
+  onTap: function () {
+    const s = currentSession();
+    if (s) stopSession(s);
+  },
+});
+
+function inGroup(group, items) {
+  return items.map(function (item) { return Object.assign({ group: group }, item); });
+}
 
 // The shared ↓ Latest pill (latest-pill.js) over the xterm buffer,
 // created by wireTerminalMenu().
 let latestPill = null;
 
 export function wireTerminalMenu() {
-  terminalMenu.attach('terminal', els.terminalMenu, [
-    {
-      dataset: { track: 'terminal.session-menu.rename' },
-      glyph: 'pencil', label: 'Rename', ariaLabel: 'Rename session',
-      onTap: renameCurrentSession,
-    },
+  const commands = [
+    INTERRUPT_ITEM,
+    COMPACT_ITEM,
+    COMPACT_QUIT_ITEM,
+    RESTART_ITEM,
+    CHIEF_RESTART_ITEM,
+    HAND_TO_CHIEF_ITEM,
+    RELEASE_FROM_CHIEF_ITEM,
+    RENAME_ITEM,
     COPY_LINK_ITEM,
+    COPY_PATH_ITEM,
+  ];
+  const views = [
     SNAPSHOT_ITEM,
     // Changed files: every file this session edited, folded from
     // its transcript into the changes panel. In both modes.
@@ -235,33 +307,11 @@ export function wireTerminalMenu() {
       onTap: toggleGroups,
     },
     HIDE_AUTOMATIC_ITEM,
-    // Compact: sends Claude Code's /compact in one tap, in either
-    // mode, through the same verified /input route Chat's Send uses, so the
-    // toast says what actually happened. Claude only: /compact is its
-    // command, and other agents would take it as a prompt.
-    {
-      dataset: { track: 'terminal.session-menu.compact' },
-      glyph: 'chevrons-down-up', label: 'Compact', ariaLabel: 'Compact conversation',
-      hidden: function () { return !canCompact(currentSession()); },
-      onTap: compactCurrentSession,
-    },
-    HAND_TO_CHIEF_ITEM,
-    RELEASE_FROM_CHIEF_ITEM,
-    STOP_ITEM,
-    {
-      dataset: { item: 'action-stop-close', track: 'terminal.session-menu.stop-and-kill' },
-      glyph: 'x', danger: true,
-      label: 'Stop and kill', ariaLabel: 'Stop and kill session',
-      // A hidden Telegram session can be looked at, never stopped.
-      hidden: function () { return isHiddenChannel(currentSession()); },
-      // stopSession() keeps the chief confirm and closes the overlay
-      // once the session it is showing stops.
-      onTap: function () {
-        const s = currentSession();
-        if (s) stopSession(s);
-      },
-    },
-  ]).dataset.surface = 'terminal.session-menu';
+  ];
+  // Quit session is danger, so the menu puts it last under its own divider.
+  terminalMenu.attach('terminal', els.terminalMenu,
+    inGroup('commands', commands).concat(inGroup('view', views), [QUIT_ITEM])
+  ).dataset.surface = 'terminal.session-menu';
 
   latestPill = createLatestPill(els.terminalLatest, {
     isAway: function () {
@@ -299,30 +349,17 @@ function renameCurrentSession() {
   });
 }
 
-// The menu's Compact, with the verified send's outcome in a toast.
-function compactCurrentSession() {
-  const s = currentSession();
-  if (!canCompact(s)) return;
-  sendSessionMessage(s.session_id, '/compact').then(
-    function (verdict) {
-      const outcome = sendOutcome(verdict);
-      toast('Compact: ' + outcome.text, outcome.kind, { icon: 'chevrons-down-up' });
-    },
-    function (exc) { apiFailToast('Compact failed', exc); }
-  );
-}
-
-// The menu's Stop, with the outcome in a toast. Nothing can see the agent
-// take the key, so success reads "sent", never "stopped".
+// The menu's Interrupt, with the outcome in a toast. Nothing can see the agent
+// take the key, so success reads "sent", never "interrupted".
 function interruptCurrentSession() {
   const s = currentSession();
   if (!canInterrupt(s)) return;
   interruptSession(s.session_id).then(
     function (res) {
       const key = (res && res.key) || 'Esc';
-      toast('Stop sent: ' + key + ' pressed, the session stays open', 'good', { icon: 'square' });
+      toast('Interrupt sent: ' + key + ' pressed, the session stays open', 'good', { icon: 'square' });
     },
-    function (exc) { apiFailToast('Stop failed', exc); }
+    function (exc) { apiFailToast('Interrupt failed', exc); }
   );
 }
 

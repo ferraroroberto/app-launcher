@@ -2,7 +2,7 @@
 floating Latest pill (Step 2 of #979).
 
 The bar used to carry a permanent ✕ Kill and ↓ Jump. #981 folds Kill into a
-⋮ menu next to 🔊 (Rename · Copy link · Stop and kill — the kill path itself
+⋮ menu next to 🔊 (Rename · Copy link · Quit session — the quit path itself
 is pinned by ``test_stop_unify_and_terminal_kill.py``) and turns ↓ into a
 pill over the terminal that only appears while scrolled up.
 

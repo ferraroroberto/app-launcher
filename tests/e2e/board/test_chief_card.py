@@ -114,10 +114,9 @@ def test_chief_recognized_by_name_when_label_missing(
 def test_stop_always_confirms_and_the_chief_keeps_its_wording(
     authed_page: Page, base_url: str
 ) -> None:
-    """#245 kill protection, widened by #1502: Stop, in the drawer's kebab,
-    asks first for every session (dismiss → no stop, accept → stop). The
-    chief keeps its own "Kill the chief session?" words; a worker gets a
-    plain "Stop <name>?"."""
+    """Quit session, in the drawer's kebab, asks first for the chief only
+    (dismiss → no quit, accept → quit); a worker quits in one tap, as in
+    every other menu."""
     _mock_board(authed_page, _board_payload(with_chief=True))
     _mock_exchange(authed_page, sid="s-chief")
     _mock_exchange(authed_page, sid="s-work")
@@ -151,8 +150,8 @@ def test_stop_always_confirms_and_the_chief_keeps_its_wording(
     authed_page.locator("li.board-item-chief button.board-card").click()
     _menu_stop()
     expect(confirm).to_be_visible()
-    expect(authed_page.locator("#confirmDialogTitle")).to_have_text("Kill the chief session?")
-    expect(authed_page.locator("#confirmDialogOk")).to_have_text("Kill")
+    expect(authed_page.locator("#confirmDialogTitle")).to_have_text("Quit the chief session?")
+    expect(authed_page.locator("#confirmDialogOk")).to_have_text("Quit")
     authed_page.locator("#confirmDialogClose").click()
     expect(confirm).to_be_hidden()
     flush_requests(authed_page)
@@ -166,21 +165,14 @@ def test_stop_always_confirms_and_the_chief_keeps_its_wording(
     wait_until(authed_page, lambda: len(stops) >= 1, "the confirmed chief stop POST")
     assert len(stops) == 1 and "/sessions/s-chief/stop" in stops[0]["url"]
 
-    # 3. Worker card → asks too, in plain words; a dismiss stops nothing.
+    # 3. Worker card → one tap, no dialog.
     authed_page.locator(
         "li.board-item:not(.board-item-chief) button.board-card"
     ).first.click()
     _menu_stop()
-    expect(confirm).to_be_visible()
-    expect(authed_page.locator("#confirmDialogTitle")).to_have_text(re.compile(r"^Stop .+\?$"))
-    expect(authed_page.locator("#confirmDialogOk")).to_have_text("Stop")
-    authed_page.locator("#confirmDialogClose").click()
-    flush_requests(authed_page)
-    assert len(stops) == 1, "dismissing the confirm must not stop the worker"
-    _menu_stop()
-    authed_page.locator("#confirmDialogOk").click()
-    wait_until(authed_page, lambda: len(stops) >= 2, "the confirmed worker stop POST")
+    wait_until(authed_page, lambda: len(stops) >= 2, "the worker stop POST")
     assert len(stops) == 2 and "/sessions/s-work/stop" in stops[1]["url"]
+    expect(confirm).to_be_hidden()
     assert dialogs == [], f"a native dialog was raised: {dialogs}"
 
 
