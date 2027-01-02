@@ -1,8 +1,9 @@
 """The write tools that act on a live session: ``send_message``,
-``stop_session``, ``rename_session``, ``switch_model`` and ``compact_session``.
+``stop_session``, ``rename_session``, ``switch_model``, ``compact_session`` and
+``compact_and_quit``.
 
 Each wraps one launcher route (``/api/claude-code/sessions/{sid}/input``,
-``/stop``, ``/rename``, ``/model``). A send is made once: whatever its
+``/stop``, ``/rename``, ``/model``, ``/compact-and-quit``). A send is made once: whatever its
 verdict, it is reported and never resent, because a resent steer can run a
 shipping command twice. The one exception is the launcher's own bare Enter for
 a submit a booting session dropped: the send asks for it (``await_ready``) and
@@ -18,6 +19,7 @@ from src.agents import AGENTS
 from src.board.cards import answer_jobs
 from src.voice_connector.answers import (
     SESSION_ENDED,
+    SESSIONS_UNREADABLE,
     VoiceToolError,
     clip,
     refused,
@@ -206,6 +208,45 @@ def stop_session(post: Post, session_id: str, short: str, name: str) -> Dict[str
             raise VoiceToolError(SESSION_ENDED) from exc
         raise refused(exc) from exc
     return {"session": short, "name": name, "message": f"Stopped {name}."}
+
+
+def compact_and_quit_summary(fetch: Fetch, session: str) -> Dict[str, Any]:
+    """What Compact and quit will do, for the read-back; nothing is sent."""
+    target = sessions.find(fetch, session)
+    return {
+        "arguments": {"session_id": target.session_id, "short": target.short, "name": target.name},
+        "session": target.short,
+        "summary": (f"Compact and then quit {target.name}, short id {target.short}: it compacts, then "
+                    "quits cleanly and can be resumed."),
+    }
+
+
+def compact_and_quit(post: Post, session_id: str, short: str, name: str) -> Dict[str, Any]:
+    """Ask the launcher's Compact and quit route, once. The route owns which
+    sessions may be quit and quits only after the compaction is recorded, so
+    nothing here calls the stop route."""
+    answer: Dict[str, Any] = {"session": short, "name": name}
+    try:
+        write(post, f"{SESSIONS}/{session_id}/compact-and-quit", {})
+    except LauncherError as exc:
+        if exc.status == 404:
+            raise VoiceToolError(SESSION_ENDED) from exc
+        if exc.status == 503:
+            raise VoiceToolError(f"Nothing was done. {SESSIONS_UNREADABLE}") from exc
+        failure = _failure(exc.status, exc.detail)
+        if failure != "error":
+            raise VoiceToolError(_FAILED_WORDS[failure].format(name=name)) from exc
+        reason = clip(exc.detail, 200).rstrip(".")
+        raise VoiceToolError(f"Compact and quit failed for {name}: {reason}. It was not quit.") from exc
+    except VoiceToolError as exc:
+        if isinstance(exc.__cause__, WriteOutcomeUnknown):
+            return {**answer, "delivery": UNCONFIRMED, "verdict": UNCONFIRMED,
+                    "message": (f"Asked to compact and quit {name}, but the launcher did not answer. "
+                                "Check the session before asking again.")}
+        raise
+    return {**answer, "delivery": DELIVERED, "verdict": DELIVERED,
+            "message": (f"Sent compact to {name}. It quits once the compaction is done, and can be resumed; "
+                        "if the compaction fails it keeps running.")}
 
 
 def rename_session(fetch: Fetch, post: Post, session: str, title: str) -> Dict[str, Any]:

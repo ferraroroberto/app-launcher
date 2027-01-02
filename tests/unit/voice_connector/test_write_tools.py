@@ -130,6 +130,38 @@ def test_stop_only_ever_sends_quit(launcher):
     assert launcher.writes == [(f"/api/claude-code/sessions/{LANE_SID}/stop", {"mode": "quit"})]
 
 
+def test_compact_and_quit_asks_only_the_one_route(launcher):
+    plan = steering.compact_and_quit_summary(launcher.get, "lane")
+    assert launcher.writes == [] and "compacts, then quits" in plan["summary"]
+    answer = steering.compact_and_quit(launcher.post, **plan["arguments"])
+    assert launcher.writes == [(f"/api/claude-code/sessions/{LANE_SID}/compact-and-quit", {})]
+    assert answer["delivery"] == "delivered"
+
+
+@pytest.mark.parametrize("status, detail, words", [
+    (409, "The chief's session is not quit from here.", "chief's session is not quit"),
+    (409, "A Telegram session is not quit from here.", "Telegram session is not quit"),
+    (409, "A detached session cannot be quit gracefully.", "detached session cannot"),
+    (409, "No transcript found, so the finish could not be seen. Nothing was sent.", "No transcript found"),
+    (409, "Already compacting.", "Already compacting"),
+    (502, "/compact is in the input box but Enter was never sent.", "Enter was never sent"),
+    (409, "session x not accepting input (exited)", "had already exited"),
+    (404, "session_not_found", "ended"),
+    (503, "session_host_unreachable", "Nothing was done"),
+])
+def test_compact_and_quit_speaks_a_refusal_and_never_stops(launcher, status, detail, words):
+    launcher.answers["compact-and-quit"] = LauncherError(status, detail)
+    with pytest.raises(VoiceToolError, match=words):
+        steering.compact_and_quit(launcher.post, LANE_SID, LANE_SID[:8], "Lane")
+    assert [path.rsplit("/", 1)[-1] for path, _ in launcher.writes] == ["compact-and-quit"]
+
+
+def test_compact_and_quit_with_no_answer_is_unconfirmed_and_not_resent(launcher):
+    launcher.answers["compact-and-quit"] = WriteOutcomeUnknown("read timed out")
+    answer = steering.compact_and_quit(launcher.post, LANE_SID, LANE_SID[:8], "Lane")
+    assert answer["delivery"] == "unconfirmed" and len(launcher.writes) == 1
+
+
 def test_rename_and_model_use_the_session_routes(launcher):
     steering.rename_session(launcher.get, launcher.post, "lane", "  New   name ")
     launcher.answers["model"] = (200, {"ok": True, "job": {"state": "received"}})

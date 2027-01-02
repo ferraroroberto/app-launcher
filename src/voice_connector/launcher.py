@@ -59,12 +59,13 @@ READ_ROUTES = (
 )
 
 #: Every route the write tools may POST to: send, start, resume, stop,
-#: rename, switch model, the chief, Life OS, the Board's issue routes, and
+#: compact and quit, rename, switch model, the chief, Life OS, the Board's issue routes, and
 #: the answers to a question, a plan, a permission prompt and the Board's sheet,
 #: the quick off for batch confirm, and a message to a switched-on Telegram chat.
 WRITE_ROUTES = (
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/input$"),
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/stop$"),
+    re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/compact-and-quit$"),
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/rename$"),
     re.compile(r"^/api/claude-code/sessions/[A-Za-z0-9_-]+/model$"),
     re.compile(r"^/api/apps/[A-Za-z0-9_.-]+/launch$"),
