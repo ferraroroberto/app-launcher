@@ -586,4 +586,14 @@ def test_chief_sheet_switches_and_auto_compact_threshold_save_and_reload(
     expect(field).to_be_enabled()
     assert posts[-1] == {"chief_auto_compact_threshold": 30}, posts
 
+    # The lanes' threshold beside it: saved on blur and redrawn from storage.
+    lane = page.locator("#chiefLaneCompactThreshold")
+    expect(lane).to_have_value("30")
+    for value in ("45", "30"):  # ends at the default, as found
+        lane.fill(value)
+        saving(lambda: lane.press("Tab"))
+        assert posts[-1] == {"chief_lane_compact_threshold": int(value)}, posts
+        open_sheet()
+        expect(lane).to_have_value(value)
+
     _assert_chief_switches_save_flip_and_reload(page, base_url, posts, saving)

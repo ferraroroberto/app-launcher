@@ -95,6 +95,15 @@
           </div>
           <p id="chiefAutoCompactHelp" class="field-help">The chief compacts its own conversation when its context use reaches this share, from 10 to 90%. Off, it never compacts on its own.</p>
           <div class="row-control-group" data-row-surface="settings">
+            <label class="settings-row row-control">
+              <span class="settings-row-label">Lane compact at</span>
+              <span class="settings-row-number"><input class="settings-row-input" type="text" inputmode="numeric" pattern="[0-9]*" data-min="0" data-max="99" id="chiefLaneCompactThreshold" aria-describedby="chiefLaneCompactThresholdError" aria-details="chiefLaneCompactHelp"><span class="settings-row-unit">%</span></span>
+              <svg class="icon settings-row-chevron" aria-hidden="true" focusable="false"><use href="#i-pencil"></use></svg>
+              <span class="row-control-error" id="chiefLaneCompactThresholdError" role="alert" hidden></span>
+            </label>
+          </div>
+          <p id="chiefLaneCompactHelp" class="field-help">A lane hands off and compacts past this share of its context, from 1 to 99%. 0 turns it off.</p>
+          <div class="row-control-group" data-row-surface="settings">
             <label class="settings-row">
               <span class="settings-row-label">Grok for Sonnet</span>
               <button data-track="chief.grok-auto-switch" type="button" id="grokAutoSwitchToggle" class="toggle" role="switch" aria-checked="false" aria-label="Grok auto-switch" aria-describedby="grokAutoSwitchHelp" title="Launch Sonnet lanes on Grok when Claude's week runs short"><span class="knob"></span><span class="toggle-label">OFF</span></button>

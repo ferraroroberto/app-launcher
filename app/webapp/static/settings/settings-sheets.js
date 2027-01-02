@@ -481,6 +481,7 @@ const NUMBER_FIELDS = [
   ['terminalHistoryLines', 'terminal_history_lines', 'Terminal history'],
   ['largeUploadMaxMb', 'large_upload_max_mb', 'Large file limit'],
   ['chiefFallbackMinutes', 'chief_fallback_minutes', 'Fallback check'],
+  ['chiefLaneCompactThreshold', 'chief_lane_compact_threshold', 'Lane compact at'],
   ...CHIEF_TIMING_FIELDS,
   ...CHIEF_ADMISSION_FIELDS,
 ];

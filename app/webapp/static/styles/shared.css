@@ -31,6 +31,8 @@
   color: var(--muted);
   line-height: 1.45;
 }
+/* A command in a hint is read and typed whole, so it never breaks mid-way. */
+.settings-sheet .field-help code { white-space: nowrap; }
 /* Chat file folders (settings-sheets.js): flat full-bleed rows on a
    hairline (design.md list-row), the path in mono, a 44px kebab at the
    trailing edge; the add field and its button sit under the list. */

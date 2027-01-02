@@ -681,6 +681,7 @@ export const els = {
   channelListDone: document.getElementById('channelListDone'),
   chiefAutoCompactThreshold: document.getElementById('chiefAutoCompactThreshold'),
   chiefFallbackMinutes: document.getElementById('chiefFallbackMinutes'),
+  chiefLaneCompactThreshold: document.getElementById('chiefLaneCompactThreshold'),
   listenersList: document.getElementById('listenersList'),
   listenersEmpty: document.getElementById('listenersEmpty'),
   listenersState: document.getElementById('listenersState'),

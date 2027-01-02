@@ -203,6 +203,8 @@ async def get_config(request: Request) -> Dict[str, Any]:
         "chief_auto_compact_threshold": cfg.chief_auto_compact_threshold,
         "chief_auto_compact_threshold_min": MIN_CHIEF_AUTO_COMPACT_THRESHOLD,
         "chief_auto_compact_threshold_max": MAX_CHIEF_AUTO_COMPACT_THRESHOLD,
+        # The lanes' compact threshold: percent, 0 = off.
+        "chief_lane_compact_threshold": cfg.chief_lane_compact_threshold,
         # The chief doorbell (off by default), its fallback wake (minutes, 0 = off) and timings.
         "chief_doorbell": cfg.chief_doorbell,
         "chief_fallback_minutes": cfg.chief_fallback_minutes,
@@ -532,6 +534,7 @@ _PATCH_KEYS = frozenset({
     "prevent_lock",
     "email_enabled",
     "chief_auto_compact_threshold",
+    "chief_lane_compact_threshold",
     "chief_doorbell",
     "chief_fallback_minutes",
     *CHIEF_TIMINGS,
@@ -642,6 +645,7 @@ def _refuse_mistyped_scalars(patch: Dict[str, Any]) -> None:
     and the chief's minutes and seconds) or a switch that is not a real boolean:
     either is a client bug."""
     whole_numbers = {"large_upload_max_mb": "MB", "chief_fallback_minutes": "minutes",
+                     "chief_lane_compact_threshold": "percent",
                      **{name: spec.unit for name, spec in CHIEF_TIMINGS.items()},
                      **{name: spec.unit for name, spec in CHIEF_ADMISSION.items()}}
     for key, unit in whole_numbers.items():
