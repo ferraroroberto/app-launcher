@@ -2028,7 +2028,7 @@ baseline = ".ratchets/start-here.json"
 
 [design_lint_ratchet]
 enabled = true
-switch_on = ["palette-role", "shadow-layer", "decorative-gradient", "tint-mix", "radius-role", "accent-stripe", "padded-counter", "overline-caps", "js-color-literal", "row-box"]
+switch_on = ["palette-role", "shadow-layer", "decorative-gradient", "tint-mix", "radius-role", "accent-stripe", "padded-counter", "overline-caps", "js-color-literal", "row-box", "button-padding"]
 
 # ---------------------------------------------------------------------------
 # [listing_shuffle] -- tests/listing_shuffle/_listing_shuffle.py, registered by
