@@ -6,13 +6,14 @@ The phone polls one session per open pane and the Board's rings poll them all,
 so with ten live sessions a round of polls queued ~0.9 s of render work on one
 process, and the slow ones showed up in the phone-timing summary as a ~890 ms
 server time. An unchanged capture renders to the same screen, so it is
-rendered once and served from memory until the file changes.
+rendered once and served from memory until the file changes; one that grew is
+fed only the bytes added since, never its whole tail again.
 """
 
 from __future__ import annotations
 
 import asyncio
-import time
+import os
 from pathlib import Path
 from typing import Dict
 
@@ -20,6 +21,7 @@ import httpx
 import pytest
 
 from src.session_view.screen import plan_picker
+from src.vt_snapshot import MirrorStream
 from tests._pc_trust import treat_testclient_as_pc
 
 _SESSIONS = 8
@@ -56,13 +58,13 @@ def screens(webapp_client, monkeypatch, tmp_path):
     assert captures[sids[0]].stat().st_size > _TAIL_BYTES
     monkeypatch.setattr(audit, "transcript_path", lambda sid: captures[sid])
     renders = []
-    real = plan_picker.screen_lines
+    real = MirrorStream.feed
 
-    def counting(text, rows, cols):
-        renders.append(time.perf_counter())
-        return real(text, rows, cols)
+    def counting(self, data):
+        renders.append(len(data))
+        return real(self, data)
 
-    monkeypatch.setattr(plan_picker, "screen_lines", counting)
+    monkeypatch.setattr(MirrorStream, "feed", counting)
     plan_picker._screens.clear()
     yield app, sids, captures, renders
     plan_picker._screens.clear()
@@ -94,7 +96,7 @@ def test_concurrent_polls_render_each_unchanged_capture_once(screens):
     )
 
 
-def test_a_capture_that_grows_is_rendered_again(screens):
+def test_a_capture_that_grows_is_fed_only_what_was_added(screens):
     app, sids, captures, renders = screens
     grown = sids[3]
 
@@ -111,4 +113,55 @@ def test_a_capture_that_grows_is_rendered_again(screens):
     before, answers = asyncio.run(run())
 
     assert len(renders) - before == 1
+    assert renders[-1] < 200, f"{renders[-1]} characters rendered for one added line"
     assert {sid: a.json()["percent"] for sid, a in zip(sids, answers)}[grown] == 55
+
+
+def _append(path: Path, data: bytes) -> None:
+    with open(path, "ab") as fh:
+        fh.write(data)
+
+
+def _on_disk(text: str) -> bytes:
+    return text.replace("\n", os.linesep).encode("utf-8")
+
+
+@pytest.fixture
+def capture(tmp_path):
+    path = tmp_path / "s.transcript"
+    path.write_bytes(_on_disk("first\r\n"))
+    plan_picker._screens.clear()
+    yield path
+    plan_picker._screens.clear()
+
+
+def test_a_cut_character_escape_or_line_end_between_two_reads_renders_whole(capture):
+    added = _on_disk("caf\u00e9 \x1b[38;5;246mgrey\x1b[0m\r\nlast \u276f line\r\n")
+    for byte in added:
+        plan_picker.read_screen(capture, 10, 40)
+        _append(capture, bytes([byte]))
+
+    lines = plan_picker.read_screen(capture, 10, 40)
+
+    assert lines[:3] == ["first", "caf\u00e9 grey", "last \u276f line"]
+
+
+def test_a_truncated_capture_starts_over(capture):
+    _append(capture, _on_disk("old screen\r\n"))
+    assert plan_picker.read_screen(capture, 10, 40)[1] == "old screen"
+
+    capture.write_bytes(_on_disk("new\r\n"))
+
+    assert plan_picker.read_screen(capture, 10, 40)[:2] == ["new", ""]
+
+
+def test_a_screen_is_rebuilt_from_the_tail_once_a_tail_of_bytes_was_added(capture, monkeypatch):
+    monkeypatch.setattr(plan_picker, "CAPTURE_TAIL_BYTES", 400)
+    plan_picker.read_screen(capture, 10, 40)
+    first = next(iter(plan_picker._screens.values()))
+    for n in range(80):
+        _append(capture, _on_disk(f"line {n:02d}\r\n"))
+        lines = plan_picker.read_screen(capture, 10, 40)
+        assert f"line {n:02d}" in lines
+
+    assert next(iter(plan_picker._screens.values())) is not first

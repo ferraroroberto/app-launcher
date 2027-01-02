@@ -372,7 +372,9 @@ def resume_client(picker_client, monkeypatch, tmp_path):
 
     def paint(lines):
         state["cursor"] = None
-        capture.write_text("\r\n".join(lines), encoding="utf-8")
+        # A terminal repaints by printing more: the capture only ever grows.
+        with open(capture, "a", encoding="utf-8") as fh:
+            fh.write("\x1b[2J\x1b[H" + "\r\n".join(lines))
 
     def paint_picker(cursor=0):
         paint(_picker_screen(state["rows"], cursor))
