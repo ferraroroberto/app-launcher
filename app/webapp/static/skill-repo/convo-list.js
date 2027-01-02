@@ -10,6 +10,7 @@ import { actionRow } from '../widgets/action-rows.js';
 import { isStatus, statusMark } from '../_vendored/controls/action-row/status-mark.js';
 import { swipeInProgress } from '../_vendored/controls/action-row/swipe.js';
 import { MARK_WORDS } from '../widgets/glance.js';
+import { QUIT_SWIPE } from '../shared/session-kinds.js';
 import { tieredItems } from './convo-match-tier.js';
 import { attachRowMenu, endRowMenus } from './convo-menu.js';
 import {
@@ -52,13 +53,10 @@ export function selectConvo(r) {
   els.lifeOsConvoList.querySelectorAll('.lifeos-convo-row').forEach(paintSelected);
 }
 
-// Swipe right: Stop for a running conversation, else Resume.
+// Swipe right: Quit for a running conversation, else Resume.
 function leadingSwipe(r) {
   if (stopTargets(r).length) {
-    return {
-      label: 'Stop', glyph: 'octagon-x', tone: 'danger',
-      onCommit: function () { stopConversation(r); },
-    };
+    return Object.assign({ onCommit: function () { stopConversation(r); } }, QUIT_SWIPE);
   }
   return {
     label: 'Resume', glyph: 'rotate-ccw', tone: 'accent',

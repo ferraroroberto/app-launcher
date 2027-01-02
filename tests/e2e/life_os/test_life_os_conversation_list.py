@@ -206,7 +206,7 @@ def _a_running_rows_kebab_stops_its_session(page: Page, seen: dict) -> None:
     first = _convo_rows(page).first
     first.locator(".action-row-kebab").click()
     menu = open_row_menu(page)
-    expect(menu.locator(".row-menu-label").first).to_have_text("Stop")
+    expect(menu.locator(".row-menu-label").first).to_have_text("Quit session")
     expect(menu.locator("[data-item=lifeos-convo-resume]")).to_have_count(0)
     menu.locator("[data-item=lifeos-convo-stop]").click()
     wait_until(page, lambda: seen["stops"] == ["s-run"], "the stop POST")
@@ -267,7 +267,7 @@ def _a_swipe_resumes_or_pins_and_a_mouse_never_does(page: Page, seen: dict) -> N
     flush_requests(page)
     assert len(seen["launches"]) == 1, seen
     # A running one stops instead, and its live mark clears without a reload.
-    assert swipe(0, 330) == {"side": "leading", "label": "Stop", "after": ""}
+    assert swipe(0, 330) == {"side": "leading", "label": "Quit", "after": ""}
     wait_until(page, lambda: seen["stops"] == ["s-run"], "the swiped stop")
     expect(_convo_rows(page).first.locator(".action-row-status")).to_have_count(0)
     assert len(seen["launches"]) == 1, seen

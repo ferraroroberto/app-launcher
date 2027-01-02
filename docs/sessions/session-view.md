@@ -2,7 +2,7 @@
 
 The session view is the launcher's main interaction surface for a running coding session: one full-screen overlay over the Coding tab, with two modes — **Terminal** and **Chat** — and a shared bar. This page is the durable reference; the README carries a short summary and links here.
 
-Contents: [Opening a session](#opening-a-session) · [The shared bar and menu](#the-shared-bar-and-menu) · [Stop and kill](#stop-and-kill) · [Terminal ⇄ Chat](#terminal--chat) · [Chat mode: reading](#chat-mode-reading) · [Live refresh](#live-refresh) · [Loading older and newer turns](#loading-older-and-newer-turns) · [Answering a question the agent asks](#answering-a-question-the-agent-asks) · [Approving a plan from the phone](#approving-a-plan-from-the-phone) · [Resuming a session](#resuming-a-session) · [Sending from Chat](#sending-from-chat) · [Detached sessions](#detached-sessions) · [Rename and link](#rename-and-link) · [Agent readers and their limits](#agent-readers-and-their-limits)
+Contents: [Opening a session](#opening-a-session) · [The shared bar and menu](#the-shared-bar-and-menu) · [Quit session](#quit-session) · [Terminal ⇄ Chat](#terminal--chat) · [Chat mode: reading](#chat-mode-reading) · [Live refresh](#live-refresh) · [Loading older and newer turns](#loading-older-and-newer-turns) · [Answering a question the agent asks](#answering-a-question-the-agent-asks) · [Approving a plan from the phone](#approving-a-plan-from-the-phone) · [Resuming a session](#resuming-a-session) · [Sending from Chat](#sending-from-chat) · [Detached sessions](#detached-sessions) · [Rename and link](#rename-and-link) · [Agent readers and their limits](#agent-readers-and-their-limits)
 
 ## Opening a session
 
@@ -36,8 +36,11 @@ Another fleet app links to a Claude conversation as `https://<launcher>/#resume/
 
 The bar carries *‹* back (labelled *Back to Life*, *Back to Board* and so on: it returns to the tab the view was opened from, scrolled where it was, and to Code after a link straight to a session), the title, an icon-only **Terminal ⇄ Chat** toggle, and the **⋮** menu:
 
-- **Rename · Copy link · Stop and kill** — always.
-- **Stop** — right above Stop and kill, for a full-control session. It presses the agent's interrupt key in its terminal (Esc, or Ctrl+C for Grok Build, which ignores Esc), which ends its current action and leaves the session open, and works in Chat too with no terminal connected. Nothing can see the agent take the key, so the toast names the key that was sent, not that the agent stopped. A detached session and a hidden Telegram session have none, and in Chat a Claude session whose turn has finished hides it.
+The menu holds every session command, under one name in every menu of the app (the `SESSION_COMMANDS` table in `static/shared/session-kinds.js`): the commands first, mildest to most destructive, then what only shows something, then **Quit session** last. The Coding tab's row menu is the subset for managing many sessions at once: it has no **Interrupt**, and of the view items only Background tasks and Links.
+
+- **Rename · Copy link · Copy path · Quit session** — always (Copy path where the session has a folder).
+- **Compact and quit** — for a full-control Claude session other than the chief's and a Telegram one, and **Restart** — for a session the server says can resume (the chief has its own).
+- **Interrupt** — first, for a full-control session. It presses the agent's interrupt key in its terminal (Esc, or Ctrl+C for Grok Build, which ignores Esc), which ends its current action and leaves the session open, and works in Chat too with no terminal connected. Nothing can see the agent take the key, so the toast names the key that was sent, not that the agent stopped. A detached session and a hidden Telegram session have none, and in Chat a Claude session whose turn has finished hides it.
 - Every item's tap is counted in the usage log under its own constant id (`terminal.session-menu.stop` and the like).
 - **Download snapshot** — for any agent with a transcript reader, in either mode. See [Download snapshot](#download-snapshot).
 - **Hide steps** (or **Show steps** once hidden) and **Hide automatic** (or **Show automatic**) — while Chat is showing.
@@ -47,7 +50,7 @@ The bar carries *‹* back (labelled *Back to Life*, *Back to Board* and so on: 
 
 - **Links** — for any agent with a transcript reader, in either mode and in the Coding tab's row menu. See [Links](#links).
 - **Hand to chief** or **Release from chief** — whichever applies, in either mode and in the Coding tab's row menu. See [Hand to chief](#hand-to-chief).
-- **Read aloud** and **Summarize & read** — in either mode, above **Stop and kill**. Read aloud turns into **Stop reading** while speech plays, and the ⋮ button pulses green so a read in progress shows with the menu closed. Summarize & read appears once the hub answers its health probe. See [Read aloud](interactive-terminal.md).
+- **Read aloud** and **Summarize & read** — in either mode. Read aloud turns into **Stop reading** while speech plays, and the ⋮ button pulses green so a read in progress shows with the menu closed. Summarize & read appears once the hub answers its health probe. See [Read aloud](interactive-terminal.md).
 
 The phone's floating tab bar hides while the session view is open.
 
@@ -112,18 +115,18 @@ The ⋮ menu's **Changed files** lists every file this session's edits created, 
 - **Rows read name first:** the file's name in mono, its folder under it as the hint (*project root* for a file at the top), then the counts. The Coding tab's Show diff uses the same row.
 - **Opened from a turn's Edited card** (see [Edited N files](#edited-n-files)), the panel starts on **This turn**: only the files that turn edited, with that turn's own counts, and each file opens into that turn's own steps on it. It is drawn from the steps Chat already loaded, so it costs no request. **Whole session** switches to the list above. A card row opens the panel with that file already open and scrolled to the top, in either scope; the card's header opens it on the turn with nothing open. From the ⋮ menu there is no switch: the panel is the whole session, as before.
 
-## Stop and kill
+## Quit session
 
-Stop asks the agent to quit cleanly with its own command (`/quit`, Copilot's `/exit`) so its shutdown hooks run, waits briefly for the clean exit, then force-terminates as a fallback. The window always closes; there is no confirm, except for the fleet chief.
+**Quit session** asks the agent to quit cleanly with its own command (`/quit`, Copilot's `/exit`) so its shutdown hooks run, waits briefly for the clean exit, then force-terminates as a fallback. The window always closes; there is no confirm, except for the fleet chief and a Telegram session.
 
 The quit command is typed as **three separate keystrokes with a beat between them** — Esc, the command, then Enter — because sending them as one burst broke on four of the six agents:
 
 - A TUI that binds Alt-keys reads an Esc arriving together with the following `/` as a single meta-key press and swallows the slash (Pi, Antigravity and GitHub Copilot all did, so the harness saw a bare `quit` and answered it as a prompt).
-- A command arriving together with its Enter races the harness's own slash-command popup (Codex left `/quit` sitting in an open popup and never acted on the Enter, so every Codex stop fell through to the force-terminate).
+- A command arriving together with its Enter races the harness's own slash-command popup (Codex left `/quit` sitting in an open popup and never acted on the Enter, so every Codex quit fell through to the force-terminate).
 
 Same bytes, same order, just not glued together.
 
-**Every stop, resume, hand-off and start answers the tap at once.** One wrapper (`static/shared/sensitive-action.js`) serves the Coding tab, the terminal overlay, the Board drawer and Life OS. The pending toast ("Stopping X…") shows before the request is sent, and a repeat tap on the same target (a session, a capture, a skill, an issue) sends nothing while the first is in flight. The toast is then replaced by the outcome: *done*; *failed*, with the server's reason; or *not confirmed*, when the request outlives 20 seconds or the connection dies with no answer, so the server may have acted. A timeout never reads as success, and the target stays held until the late request really settles. A tap inside the Life OS conversation sheet uses the sheet's own toast, since the page's would sit under the modal. The chief guard and the Telegram protection still run before the wrapper does.
+**Every stop, resume, hand-off and start answers the tap at once.** One wrapper (`static/shared/sensitive-action.js`) serves the Coding tab, the terminal overlay, the Board drawer and Life OS. The pending toast ("Quitting X…") shows before the request is sent, and a repeat tap on the same target (a session, a capture, a skill, an issue) sends nothing while the first is in flight. The toast is then replaced by the outcome: *done*; *failed*, with the server's reason; or *not confirmed*, when the request outlives 20 seconds or the connection dies with no answer, so the server may have acted. A timeout never reads as success, and the target stays held until the late request really settles. A tap inside the Life OS conversation sheet uses the sheet's own toast, since the page's would sit under the modal. The chief guard and the Telegram protection still run before the wrapper does.
 
 ## Terminal ⇄ Chat
 

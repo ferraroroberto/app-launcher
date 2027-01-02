@@ -1,5 +1,24 @@
-/* What kind of session a row is (chief, channel, relay, job run) and the
-   confirm wording for stopping one. */
+/* What kind of session a row is (chief, channel, relay, job run), the session
+   commands' one set of names, and the confirm wording for quitting one. */
+
+// Every menu that offers a session command takes its words, glyph and tone from
+// here, so the Code list, the session view, the Board drawer and Life cannot
+// name one action two ways. Interrupt leaves the session open; Quit session
+// ends it.
+export const SESSION_COMMANDS = {
+  interrupt: { glyph: 'square', label: 'Interrupt', ariaLabel: 'Interrupt the current action' },
+  compact: { glyph: 'chevrons-down-up', label: 'Compact', ariaLabel: 'Compact conversation' },
+  compactQuit: { glyph: 'chevrons-down-up', label: 'Compact and quit', ariaLabel: 'Compact the session, then quit it' },
+  restart: { glyph: 'rotate-ccw', label: 'Restart', ariaLabel: 'Restart session' },
+  handToChief: { glyph: 'crown', label: 'Hand to chief', ariaLabel: 'Hand session to the chief' },
+  releaseFromChief: { glyph: 'crown', label: 'Release from chief', ariaLabel: 'Release session from the chief' },
+  rename: { glyph: 'pencil', label: 'Rename', ariaLabel: 'Rename session' },
+  copyLink: { glyph: 'link', label: 'Copy link', ariaLabel: 'Copy session link' },
+  copyPath: { glyph: 'copy', label: 'Copy path', ariaLabel: 'Copy the project path' },
+  quit: { glyph: 'octagon-x', label: 'Quit session', ariaLabel: 'Quit session', danger: true },
+};
+// A row's swipe-right has room for the verb alone.
+export const QUIT_SWIPE = { glyph: 'octagon-x', label: 'Quit', tone: 'danger' };
 
 // The standing fleet chief (cross-tab parity): one label="chief"
 // PTY session. Same label-first, name-fallback match everywhere a session
@@ -13,7 +32,7 @@ export function isChiefSession(s) {
 }
 // The themed confirm's wording (confirmDialog, never a native
 // confirm()). Same words as the native dialogs they replaced.
-export const CHIEF_KILL_CONFIRM = { title: 'Kill the chief session?', action: 'Kill' };
+export const CHIEF_QUIT_CONFIRM = { title: 'Quit the chief session?', action: 'Quit' };
 
 // A Telegram channel session: the session-host label is
 // `telegram:<profile id>`, set only by the Life OS channel launch. Its
@@ -46,11 +65,11 @@ export function channelSessionName(s) {
   const id = s.label.slice(CHANNEL_LABEL_PREFIX.length);
   return 'Telegram · ' + id.replace(/-/g, ' ').replace(/\b\w/g, function (c) { return c.toUpperCase(); });
 }
-export function channelKillConfirm(s) {
+export function channelQuitConfirm(s) {
   return {
-    title: 'Stop the ' + channelSessionName(s) + ' session?',
+    title: 'Quit the ' + channelSessionName(s) + ' session?',
     message: 'Its bot goes offline until you start it again.',
-    action: 'Stop',
+    action: 'Quit',
   };
 }
 export const CHIEF_RESTART_CONFIRM = {

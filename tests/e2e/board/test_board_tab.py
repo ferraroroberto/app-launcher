@@ -797,9 +797,8 @@ def test_board_drawer_chat_primary_menu_and_stop_confirms(
     """#1502 (decision 4 of #1500, was #984's four equal buttons): under the
     shared composer the drawer shows Chat, the one tint primary, with
     Terminal beside it, each a glyph beside its label at the 44px floor, then
-    a kebab holding Rename and Stop. The exchange renders as markdown. Stop
-    always asks, in the themed dialog: "no" keeps the session, "Stop" kills it
-    via the unified stop path (#253: POST .../stop {mode: 'quit'}) and closes
+    a kebab holding Rename and Quit session. The exchange renders as markdown.
+    Quit session quits in one tap via the unified stop path (#253: POST .../stop {mode: 'quit'}) and closes
     the drawer."""
     _mock_board(authed_page)
     _mock_exchange(authed_page, payload={
@@ -838,7 +837,7 @@ def test_board_drawer_chat_primary_menu_and_stop_confirms(
     # A full-control Claude session can take every action.
     for b in (chat, terminal):
         expect(b).not_to_have_attribute("aria-disabled", "true")
-    # Rename and Stop are not on the row: they are in the kebab's menu.
+    # Rename and Quit session are not on the row: they are in the kebab's menu.
     expect(actions.locator(":scope > [data-item=board-rename-btn], :scope > [data-item=board-stop-btn]")).to_have_count(0)
 
     _assert_drawer_action_geometry(composer, actions, buttons)
@@ -848,26 +847,14 @@ def test_board_drawer_chat_primary_menu_and_stop_confirms(
     kebab.click()
     menu = open_row_menu(authed_page)
     expect(menu).to_be_visible()
-    expect(menu.locator(".row-menu-item .row-menu-label")).to_have_text(["Rename", "Stop"])
+    expect(menu.locator(".row-menu-item .row-menu-label")).to_have_text(["Rename", "Quit session"])
     expect(menu.locator("[data-item=board-stop-btn]")).to_have_class(re.compile(r"\brow-menu-danger\b"))
 
-    # Stop asks first, in the themed dialog; "no" keeps the session.
+    # One tap quits an ordinary session, as in every other menu: no dialog.
     menu.locator("[data-item=board-stop-btn]").click()
-    dialog = authed_page.locator("#confirmDialog")
-    expect(dialog).to_be_visible()
-    expect(dialog.locator("#confirmDialogTitle")).to_have_text(re.compile(r"^Stop .+\?$"))
-    dialog.locator("#confirmDialogClose").click()
-    expect(dialog).to_be_hidden()
-    flush_requests(authed_page)
-    assert "method" not in captured, "Stop posted without a yes"
-    expect(drawer).to_be_visible()
-
-    kebab.click()
-    menu.locator("[data-item=board-stop-btn]").click()
-    expect(dialog).to_be_visible()
-    dialog.locator("#confirmDialogOk").click()
     wait_until(authed_page, lambda: captured.get("method") == "POST",
                "the drawer's quit POST")
+    expect(authed_page.locator("#confirmDialog")).to_be_hidden()
     assert captured.get("body") == {"mode": "quit"}
     # The drawer closes (boardExpanded cleared + re-render).
     expect(drawer).to_be_hidden()

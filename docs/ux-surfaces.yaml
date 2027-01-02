@@ -523,7 +523,7 @@ surfaces:
       - the second card of the Code tab
     holds:
       - one row per running session with the title, a line of folder, model, status, age and uptime, a plain CPU percentage, a status mark (none while idle or detached) and the kebab, where a crowded line drops the model, the uptime and the folder before it cuts the status; which agent runs it is not shown
-      - the mark is a spinner while the agent works, a blue dot while it waits for you, a pause symbol while it is idle, a red dot after a Stop until the row leaves, a question mark when the status cannot be read, and nothing when detached
+      - the mark is a spinner while the agent works, a blue dot while it waits for you, a pause symbol while it is idle, a red dot after a quit until the row leaves, a question mark when the status cannot be read, and nothing when detached
       - the CPU percentage is the session's share of all the machine's cores, in tabular figures, and a dash when it is unknown
       - the chief's row first, with Start while it is stopped
       - a Telegram summary row that counts the hidden channel sessions
@@ -533,7 +533,7 @@ surfaces:
       - tap a row opens that session's view
       - each row's kebab opens its menu
       - tap or click a row's CPU percentage opens its processes; hovering it says the share, the cores and the memory
-      - on a touch screen a row swipes right to Stop and left to Copy link
+      - on a touch screen a row swipes right to Quit and left to Copy link
       - with a mouse, hovering highlights the whole row
     states:
       - "loading: Reading sessions…, until the first read answers; the header gives no session count before then"
@@ -648,16 +648,17 @@ surfaces:
       - three blocks with a divider between each
       - first block, Terminal and Chat, Background tasks and Links, Open in new window
       - second block, Rename, Copy path and Copy link, Restart on a Claude session the server says can resume, Hand to chief or Release from chief on a session the chief manages
-      - last block, Compact and quit on a full-control Claude session other than the chief's and a Telegram one, then Stop in danger colour
+      - last block, Compact on a Claude session, Compact and quit on a full-control Claude session other than the chief's and a Telegram one, then Quit session in danger colour
     does:
       - Compact and quit sends /compact, marks the row compacting until the compaction is recorded, then quits the session; a compaction that fails or does not finish in ten minutes leaves it running and a toast says why
       - Copy link writes the provider's web link, or the launcher's own link when the session has none, and the toast names which, with the reason when an Antigravity session has no link
       - Restart asks first, naming the session, then quits it and resumes the same conversation in a new session in the same folder
       - Hand to chief marks the session as the chief's, with the issue its branch or worktree names, and tells the chief; the row then wears a chief chip
       - Release from chief gives the session's turn ends back to the owner and tells the chief
-      - Stop asks the agent to quit cleanly, then force-terminates as a fallback, with no confirm for an ordinary session
+      - Compact sends /compact through the same verified route as Send
+      - Quit session asks the agent to quit cleanly, then force-terminates as a fallback, with no confirm for an ordinary session
     states:
-      - a Telegram session asks to confirm, and while Telegram sessions are hidden it cannot be stopped from here
+      - a Telegram session asks to confirm, and while Telegram sessions are hidden it cannot be quit from here
       - the chief, a Telegram session, an agent that reports no turn ends and a lane list that cannot be read show neither chief action
       - a detached session, an agent other than Claude, a channel session and a session whose conversation is not known yet show no Restart
     links:
@@ -706,12 +707,12 @@ surfaces:
       - Chief settings
       - the session menu's own items
     does:
-      - Restart and Stop ask the confirm dialog, since the chief is the one session a mis-tap should not take down
+      - Restart and Quit session ask the confirm dialog, since the chief is the one session a mis-tap should not take down
     links:
       - to: settings.chief
         via: Chief settings
       - to: chrome.confirm
-        via: Restart or Stop
+        via: Restart or Quit session
 
   - id: code.lane-processes
     area: code
@@ -1128,21 +1129,24 @@ surfaces:
     reach:
       - the actions button in the session view's bar
     holds:
-      - Rename and Copy link
+      - three blocks with a divider between each, the session commands, what only shows something, then Quit session
+      - Interrupt, for a full-control session
+      - Compact, for a Claude session, and Compact and quit for a full-control one other than the chief's and a Telegram one
+      - Restart, on a Claude session the server says can resume, and on the chief's its own
+      - Hand to chief, or Release from chief on a session the chief manages
+      - Rename, Copy link and Copy path
       - Download snapshot, where the agent has a transcript
       - Changed files, Background tasks and Links where the agent supports them
       - Show repo diff, the session's whole checkout as git sees it
-      - in Chat mode, Hide or Show steps and Hide or Show automatic
-      - Compact, for a Claude session
       - Read aloud and Summarize and read
-      - Hand to chief, or Release from chief on a session the chief manages
-      - Stop, for a full-control session, right above Stop and kill
-      - Stop and kill, last, behind a divider
+      - in Chat mode, Hide or Show steps and Hide or Show automatic
+      - Quit session, last, in danger colour
     does:
       - Compact sends /compact through the same verified route as Send
-      - Stop presses the agent's interrupt key (Esc, Ctrl+C for Grok) in its terminal, ending its current action with the session left open, and the toast names the key sent
+      - Interrupt presses the agent's interrupt key (Esc, Ctrl+C for Grok) in its terminal, ending its current action with the session left open, and the toast names the key sent
       - every item's tap is counted in the usage log
-      - Stop and kill ends the session at once and closes the view, asking the confirm dialog only for the chief and for a Telegram session
+      - Restart asks first, then resumes the same conversation in a new session and closes the view
+      - Quit session ends the session at once and closes the view, asking the confirm dialog only for the chief and for a Telegram session
     links:
       - to: terminal.rename-dialog
         via: Rename
@@ -1161,7 +1165,7 @@ surfaces:
       - to: code.hand-to-chief-dialog
         via: Hand to chief, when no issue can be read
       - to: chrome.confirm
-        via: Stop and kill on the chief or a Telegram session
+        via: Quit session on the chief or a Telegram session
 
   - id: terminal.rename-dialog
     area: terminal
@@ -2313,10 +2317,10 @@ surfaces:
       - the kebab in a session drawer
     holds:
       - Rename
-      - Stop
+      - Quit session
     links:
       - to: chrome.confirm
-        via: Stop
+        via: Quit session on the chief or a Telegram session
 
   # -------------------------------------------------------------------- jobs
   - id: jobs.tab
@@ -2886,7 +2890,7 @@ surfaces:
     reach:
       - the kebab of a row under Live now
     holds:
-      - Stop, Pin or Unpin its saved conversation (greyed with the reason when there is none), Open and Rename
+      - Quit session, Pin or Unpin its saved conversation (greyed with the reason when there is none), Open and Rename
     links:
       - to: terminal.rename-dialog
         via: Rename
@@ -2961,7 +2965,7 @@ surfaces:
       - Archived and System folds
     does:
       - a row opens the conversation sheet, and the last-opened one stays filled
-      - "on a touch screen a row swipes right to Resume (Stop while its session works) and left to Pin or Unpin"
+      - "on a touch screen a row swipes right to Resume (Quit while its session works) and left to Pin or Unpin"
     states:
       - a status line for loading, empty and failed
       - "a row's mark: a spinner while its session works, a dot while it waits for you, a muted mark when that could not be checked, nothing without a session"
@@ -3022,7 +3026,7 @@ surfaces:
     reach:
       - the kebab on a conversation row
     holds:
-      - "Resume, with its reason as the header when it can't run; Stop instead while the conversation's session works"
+      - "Resume, with its reason as the header when it can't run; Quit session instead while the conversation's session works"
       - Pin to top or Unpin
       - Read the conversation (not on a wide window, whose pane shows it) and Open raw
       - Continue in Codex or Claude, when the model pill names the other agent

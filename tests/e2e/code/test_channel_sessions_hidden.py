@@ -289,7 +289,7 @@ def test_a_hidden_channel_session_opens_for_a_look_but_cannot_be_stopped(
     expect(menu.first).to_be_visible()
     # The destructive item is not in the menu at all while the session is hidden.
     expect(menu.locator("[data-item=action-stop-close]")).to_have_count(0)
-    expect(menu.locator("button", has_text="Stop")).to_have_count(0)
+    expect(menu.locator("button", has_text="Quit session")).to_have_count(0)
 
 
 def test_autostart_saves_at_once_and_switching_hiding_off_restores_rows_cards_and_stop(

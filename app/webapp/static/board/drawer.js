@@ -1,7 +1,7 @@
 /* The Board's drill-down drawer: tapping a live session row opens it on the
  * card, with the last user↔assistant exchange, the shared composer, the steer
  * row (Pause or Continue, Refine, Restart), Chat and Terminal, and Rename and
- * Stop in its kebab.
+ * Quit session in its kebab.
  *
  * board.js draws the rows and owns the render loop; renderBoard() keeps the
  * open drawer's own <li> across a re-render (openDrawerItem) and tells this
@@ -25,9 +25,8 @@ import { uploadSessionFile } from '../terminal/terminal-compose.js';
 import { recheckDictation } from '../shared/voice-gate.js';
 import { icon } from '../_vendored/shell/icons/icons.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
-import { CHIEF_KILL_CONFIRM, channelKillConfirm, isChannelSession } from '../shared/session-kinds.js';
+import { SESSION_COMMANDS } from '../shared/session-kinds.js';
 import { renderMarkdown } from '../widgets/markdown.js';
-import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { createRowMenu } from '../_vendored/controls/row-menu/row-menu.js';
 import { exchangeState } from './exchange-state.js';
 import { isChiefCard } from './board-dispatch.js';
@@ -58,7 +57,7 @@ const CHIEF_EXCHANGE_POLL_MS = 5000;
 // draft and a live recording included.
 let drawerComposer = null;
 
-// The open drawer's kebab menu (Rename, Stop). A kept drawer
+// The open drawer's kebab menu (Rename, Quit session). A kept drawer
 // keeps its menu, open or not; renderBoard() ends it with a drawer it drops.
 // It drops below the drawer's action row, right edges 4px in.
 const drawerMenu = createRowMenu({
@@ -184,7 +183,7 @@ export function buildDrawer(card) {
   if (steer) drawer.appendChild(steer);
 
   // Chat, the one tint primary, with Terminal beside it,
-  // then a kebab holding Rename and Stop.
+  // then a kebab holding Rename and Quit session.
   const actions = document.createElement('div');
   actions.className = 'board-drawer-actions';
   const session = overlaySession(card);
@@ -217,8 +216,8 @@ export function buildDrawer(card) {
       // rather than waiting for the next poll. A kept drawer can
       // outlive the payload its `card` came from, so the patch goes to the
       // card in the current payload.
-      dataset: { item: 'board-rename-btn' }, glyph: 'pencil',
-      label: 'Rename', ariaLabel: 'Rename this session',
+      ...SESSION_COMMANDS.rename,
+      dataset: { item: 'board-rename-btn' },
       onTap: function () {
         openSessionRename(card, function (title) {
           noteBoardEdit();
@@ -230,19 +229,25 @@ export function buildDrawer(card) {
       },
     },
     {
-      // Stop: the unified stop path the Coding tab's row menu uses for both
-      // kinds (the agent's own quit, force-fallback server-side),
-      // always behind the themed confirm.
-      dataset: { item: 'board-stop-btn' }, glyph: 'octagon-x',
-      label: 'Stop', ariaLabel: 'Stop and kill this session',
-      danger: true,
+      // Quit session: the one path the Code tab's menus use for both kinds (the
+      // agent's own quit, force-fallback server-side), with the same guards. The
+      // chief is named by its card, whose display name need not be "chief".
+      ...SESSION_COMMANDS.quit,
+      dataset: { item: 'board-stop-btn' },
       onTap: async function () {
-        if (!(await confirmDialog(stopConfirm(card)))) return;
-        // Close the drawer first — the session it belongs to is going away.
-        state.boardExpanded = null;
-        renderBoard();
-        await stopSession({ session_id: card.session_id, name: sessionLabel(card) });
-        // The host stops gracefully (quit → force) — give it the same beat
+        const target = {
+          session_id: card.session_id, name: sessionLabel(card), kind: card.kind,
+          label: isChiefCard(card) ? 'chief' : card.label,
+        };
+        const quit = await stopSession(target, {
+          // Close the drawer — the session it belongs to is going away.
+          onSend: function () {
+            state.boardExpanded = null;
+            renderBoard();
+          },
+        });
+        if (!quit) return;
+        // The host quits gracefully (quit → force) — give it the same beat
         // sessions.js gives fetchSessions before reconciling the board.
         setTimeout(function () { fetchBoard.fresh().catch(function () {}); }, 1500);
       },
@@ -337,18 +342,6 @@ export function refreshSteerRow(item, card) {
     const actions = drawer.querySelector(':scope > .board-drawer-actions');
     if (actions) actions.before(fresh);
   }
-}
-
-// Stop asks every time: the chief and a Telegram channel
-// keep their own words, any other session gets a plain one.
-function stopConfirm(card) {
-  if (isChiefCard(card)) return CHIEF_KILL_CONFIRM;
-  if (isChannelSession(card)) return channelKillConfirm(card);
-  return {
-    title: 'Stop ' + sessionLabel(card) + '?',
-    message: 'The agent quits and its terminal closes.',
-    action: 'Stop',
-  };
 }
 
 async function loadExchange(card, el) {

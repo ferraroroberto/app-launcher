@@ -197,7 +197,7 @@
   flex-direction: column;
   gap: 0;
 }
-/* The session and terminal menus' Stop row (data-item, sessions.js and
+/* The session and terminal menus' Quit session row (data-item, sessions.js and
    terminal-bar.js) tints on press. */
 .session-menu .row-menu-item[data-item="action-stop-close"]:active,
 .terminal-menu .row-menu-item[data-item="action-stop-close"]:active {

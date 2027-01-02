@@ -5,7 +5,7 @@
 import { apiFailToast, sessionRoute, toast } from '../api.js';
 import { terminalJsonApi } from '../shell/webauthn.js';
 import { state } from '../state.js';
-import { isChannelSession } from '../shared/session-kinds.js';
+import { SESSION_COMMANDS, isChannelSession, isChiefSession } from '../shared/session-kinds.js';
 import { sessionTitle } from '../shared/session-title.js';
 import { canCompact, fetchSessions } from './sessions.js';
 
@@ -13,21 +13,23 @@ export function isCompactQuitting(s) {
   return !!s.compact_quit && s.compact_quit.state !== 'failed'; // state-literal-exempt: compact_quit.py's own vocabulary
 }
 
-// Full-control Claude rows only: a detached row's Stop is a force kill, and the
-// chief and the Telegram sessions are not quit from here (the server refuses
+// Full-control Claude sessions only: a detached one's quit is a force kill, and
+// the chief and the Telegram sessions are not quit this way (the server refuses
 // the same ones).
-export function compactQuitItem(s, isChief, remote) {
-  return {
-    dataset: { item: 'session-compact-quit-btn', track: 'sessions.compact-quit' },
-    glyph: 'chevrons-down-up', label: 'Compact and quit',
-    ariaLabel: 'Compact the session, then quit it',
-    hidden: remote || isChief || isChannelSession(s) || !canCompact(s),
-    disabled: isCompactQuitting(s), hint: 'Already compacting',
-    onTap: function () { compactAndQuit(s); },
-  };
+export function canCompactQuit(s) {
+  return !!s && s.kind !== 'remote' && !isChiefSession(s) && !isChannelSession(s) && canCompact(s);
 }
 
-async function compactAndQuit(s) {
+export function compactQuitItem(s) {
+  return Object.assign({}, SESSION_COMMANDS.compactQuit, {
+    dataset: { item: 'session-compact-quit-btn', track: 'sessions.compact-quit' },
+    hidden: !canCompactQuit(s),
+    disabled: isCompactQuitting(s), hint: 'Already compacting',
+    onTap: function () { compactAndQuit(s); },
+  });
+}
+
+export async function compactAndQuit(s) {
   try {
     await terminalJsonApi(sessionRoute(s.session_id, '/compact-and-quit'), { method: 'POST' });
     toast('Compacting ' + sessionTitle(s) + ', then quitting', 'good', { icon: 'chevrons-down-up' });

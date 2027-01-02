@@ -151,7 +151,7 @@ def test_menu_offers_both_actions_and_its_row_stops_a_read_in_progress(
     authed_page: Page, base_url: str, launched_pty_session: str
 ) -> None:
     """When the hub is reachable, the ⋮ menu lists both "Read aloud" and
-    "Summarize & read", above "Stop and kill"; there is no separate speaker
+    "Summarize & read", above "Quit session"; there is no separate speaker
     button in the bar. So the ⋮ menu is where a read is stopped: while speech
     plays the ⋮ button pulses, the Read aloud row reads "Stop reading", the
     Summarize row steps aside, and tapping the row silences it."""
@@ -169,7 +169,7 @@ def test_menu_offers_both_actions_and_its_row_stops_a_read_in_progress(
     )
     stop = order.index("action-stop-close")
     assert order.index("overlay-read-aloud-btn") < order.index("overlay-summarize-read-btn") < stop, order
-    open_menu(authed_page)  # the anchor toggles its menu shut
+    authed_page.keyboard.press("Escape")  # a menu this long can cover its own anchor
     expect(authed_page.locator(READ_ITEM)).to_be_hidden()
 
     authed_page.evaluate("() => window.__readback.speakHub('Reading on.', {})")
