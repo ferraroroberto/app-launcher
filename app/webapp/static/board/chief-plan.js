@@ -408,25 +408,22 @@ function pendingQuestions(plan, answered, filter) {
 // One waiting question: its text as a one-line title (the sheet asks the full
 // question), its ref and date on the meta line under it, so a long title never
 // squeezes the issue number out of the ref; a tap opens the answer sheet on
-// it. One already answered says so and does nothing on tap: the sheet skips
-// it. An open one with the chief's id swipes either way to Remove (the
-// sheet's Remove question is the route for a mouse and assistive tech).
-function questionRow(plan, run, open, i, answered) {
+// it. One with the chief's id swipes either way to Remove (the sheet's Remove
+// question is the route for a mouse and assistive tech).
+function questionRow(plan, run, open, i) {
   const w = plan.waiting_on_roberto[i];
-  const sent = answered.indexOf(itemKey(w, i)) !== -1;
   const title = w.text || w.question || w.ref;
   const ref = (w.text || w.question) ? (w.ref || w.repo) : '';
   const openSheet = function () { openChiefAnswers(plan, run, open, i); };
   return actionRow({
-    className: 'board-item board-plan-row board-plan-waiting' + (sent ? ' is-answered' : ''),
+    className: 'board-item board-plan-row board-plan-waiting',
     title: title,
-    meta: [ref, sent ? 'answered, waiting for the chief' : ''].filter(Boolean).join(' · '),
+    meta: ref,
     tail: shortDate(w.asked_at),
     label: 'Answer: ' + title,
     onMain: openSheet,
-    inert: sent,
-    trailing: sent ? null : chevron('chevron-right', openSheet),
-    swipe: !sent && canRemove(w) ? removeSwipe(plan, w) : null,
+    trailing: chevron('chevron-right', openSheet),
+    swipe: canRemove(w) ? removeSwipe(plan, w) : null,
   }).li;
 }
 
@@ -516,25 +513,26 @@ export function renderChiefPlan(body, liveRead) {
     const waiting = plan.waiting_on_roberto || [];
     // Positions, not items: an answer's key is its place in the whole list.
     const shown = [];
-    // A question this page is removing is gone already, Undo aside.
-    waiting.forEach(function (w, i) { if (planRowShown(w, filter) && !isRemoving(w)) shown.push(i); });
+    // Answered from any device, or being removed by this page (Undo aside):
+    // gone already, whenever the chief takes it off the plan.
+    const open = [];
+    waiting.forEach(function (w, i) {
+      if (answered.indexOf(itemKey(w, i)) === -1 && !isRemoving(w)) open.push(i);
+    });
+    open.forEach(function (i) { if (planRowShown(waiting[i], filter)) shown.push(i); });
     // Newest asked first, an undated one last; the plan order breaks a tie.
     shown.sort(function (a, b) {
       return newestDateFirst(waiting[a].asked_at, waiting[b].asked_at) || a - b;
     });
-    const hidden = waiting.filter(function (w) { return !isRemoving(w); }).length - shown.length;
+    const hidden = open.length - shown.length;
     if (shown.length) {
-      // Answered from any device: not counted, not asked again.
-      const open = shown.filter(function (i) {
-        return answered.indexOf(itemKey(waiting[i], i)) === -1;
-      });
-      const rows = shown.map(function (i) { return questionRow(plan, run, open, i, answered); });
+      const rows = shown.map(function (i) { return questionRow(plan, run, shown, i); });
       nodes.push(foldGroup({
         key: 'plan:questions',
         track: 'board.plan-questions-fold',
         heading: 'Questions',
         rows: rows,
-        after: open.length ? [answerButton(plan, run, open)] : [],
+        after: [answerButton(plan, run, shown)],
         cls: 'board-plan-group-waiting',
       }));
     }

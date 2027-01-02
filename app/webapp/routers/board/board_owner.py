@@ -116,9 +116,15 @@ async def post_answers(request: Request) -> Dict[str, Any]:
     checks first, in the order given. A background task then applies them in
     that order and tells the chief last, so the message names only the owner
     checks that landed. A key already on file is not run again.
+
+    The chief questions the message answers are marked answered now; one
+    already answered, or no longer waiting, is taken out of the message and
+    reported in ``already`` (``{key, reason, answer}``).
     """
     body = await maybe_json(request)
     jobs = _validated_jobs(body)
+    cfg: WebappConfig = request.app.state.webapp_config
+    already = await run_on(BOARD_FILES, _claim_questions, cfg, jobs)
     stored = await run_on(BOARD_FILES, answer_jobs.accept, jobs)
     fresh = [j["key"] for j in stored if j["state"] == answer_jobs.RECEIVED]
     kinds = Counter(
@@ -130,7 +136,7 @@ async def post_answers(request: Request) -> Dict[str, Any]:
         "yes" if any(j["kind"] == answer_jobs.CHIEF_SEND for j in jobs) else "no", len(fresh),
     )
     _run_in_background(request.app, fresh)
-    return {"jobs": [answer_jobs.public(j) for j in stored]}
+    return {"jobs": [answer_jobs.public(j) for j in stored], "already": already}
 
 
 @router.post("/api/board/answers/{key}/retry")
@@ -157,6 +163,8 @@ async def post_answer_dismiss(key: str) -> Dict[str, Any]:
         raise HTTPException(status_code=404, detail="no such answer")
     if not (job["state"] == answer_jobs.UNCONFIRMED and job.get("dismissible")):
         raise HTTPException(status_code=409, detail="that answer cannot be dismissed")
+    # No sign the chief got it, so its questions can be answered again.
+    await run_on(BOARD_FILES, chief_answers.release, key)
     logger.info("ℹ️ Board answer %s (%s) dismissed unconfirmed", job["label"], key[:8])
     return {"dismissed": True, "key": key}
 
@@ -226,6 +234,36 @@ def _chief_job(raw: Any) -> Dict[str, Any]:
     return {"key": key, "kind": answer_jobs.CHIEF_SEND, "label": "chief", "payload": payload}
 
 
+def _claim(
+    cfg: WebappConfig, key: str, payload: Dict[str, Any], *, refuse_gone: bool
+) -> List[Dict[str, str]]:
+    """Mark the chief questions job ``key`` answers, cutting from ``payload``
+    those it must not send; the refused ones."""
+    plan = chief_answers.read_plan_with_answers(Path(cfg.chief_plan_file), cfg.github_owner)
+    try:
+        payload["head"], refused = chief_answers.claim(
+            plan, payload["head"], payload["answered_ids"], key, refuse_gone=refuse_gone,
+        )
+    except OSError as exc:
+        logger.warning("⚠️ chief answered marks not written: %s", exc)
+        return []
+    return refused
+
+
+def _claim_questions(cfg: WebappConfig, jobs: List[Dict[str, Any]]) -> List[Dict[str, str]]:
+    """Claim the chief message's questions before it is stored; drop the
+    message from ``jobs`` when nothing in it is left to say."""
+    job = next((j for j in jobs if j["kind"] == answer_jobs.CHIEF_SEND), None)
+    # A key on file is a resubmit: it was claimed when first received.
+    if job is None or answer_jobs.get(job["key"]) is not None:
+        return []
+    payload = job["payload"]
+    refused = _claim(cfg, job["key"], payload, refuse_gone=True)
+    if refused and not (payload["head"] or payload["owner_lines"] or payload["also"]):
+        jobs.remove(job)
+    return refused
+
+
 # ------------------------------------------------------------ the worker
 
 # A task with no reference left can be collected mid-run.
@@ -263,6 +301,8 @@ async def _run_jobs(app: Any, keys: List[str]) -> None:
 async def _finish(key: str, state: str, *, reason: str = "", detail: str = "") -> None:
     """Record job ``key``'s final state and wake a chief message waiting on it."""
     await run_on(BOARD_FILES, answer_jobs.update, key, state, reason=reason, detail=detail)
+    if state == answer_jobs.FAILED:
+        await run_on(BOARD_FILES, chief_answers.release, key)
     settled = _SETTLED.get(key)
     if settled is not None:
         settled.set()
@@ -381,6 +421,8 @@ async def _tell_chief(cfg: WebappConfig, key: str, payload: Dict[str, Any]) -> T
     :mod:`src.board.chief_receipt` finds it in the chief's chat.
     """
     await _await_owner_jobs([line["key"] for line in payload["owner_lines"]])
+    # A Retry gave its questions back; another send may have taken one since.
+    await run_on(BOARD_FILES, _claim, cfg, key, payload, refuse_gone=False)
     text = await run_on(BOARD_FILES, _chief_message, payload)
     if not text:
         return answer_jobs.DONE, "", "nothing to tell the chief: no owner check landed"
@@ -407,7 +449,6 @@ async def _tell_chief(cfg: WebappConfig, key: str, payload: Dict[str, Any]) -> T
         reason=verdict.get("reason"), submit_confirmed=verdict.get("submit_confirmed"),
         preview=text[:120] or None,
     )
-    await run_on(BOARD_FILES, _record_answered, cfg, payload)
     submit_state = verdict.get("submit_state")
     if submit_state == "confirmed":
         return answer_jobs.DONE, "", "chief told"
@@ -418,20 +459,6 @@ async def _tell_chief(cfg: WebappConfig, key: str, payload: Dict[str, Any]) -> T
     why = verdict.get("reason") or "no verdict"
     return (answer_jobs.UNCONFIRMED,
             f"typed into the chief, but its terminal did not confirm it ({why})", "")
-
-
-def _record_answered(cfg: WebappConfig, payload: Dict[str, Any]) -> None:
-    """Mark the chief questions this message answered, while that plan is on disk."""
-    ids = payload["answered_ids"]
-    if not ids or not payload["plan_updated_at"]:
-        return
-    plan = chief_answers.read_plan_with_answers(Path(cfg.chief_plan_file), cfg.github_owner)
-    if plan["state"] != "ok" or plan["updated_at"] != payload["plan_updated_at"]:
-        return
-    try:
-        chief_answers.record_answered(payload["plan_updated_at"], ids)
-    except OSError as exc:
-        logger.warning("⚠️ chief answered marks not written: %s", exc)
 
 
 @router.post("/api/board/ci/dismiss")

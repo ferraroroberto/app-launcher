@@ -335,6 +335,13 @@ def test_a_chief_question_answered_or_changed_before_the_confirm_sends_nothing(b
     assert board.writes == []
 
 
+def test_a_question_the_launcher_says_is_already_answered_is_not_reported_sent(board):
+    held = chief_answers.chief_hold(board.get, "1", "ship", None)
+    reply = {"jobs": [], "already": [{"key": "q-cache", "reason": "answered", "answer": ""}]}
+    spoken = _spoken(chief_answers.chief_send, board.get, lambda path, body: (200, reply), held["arguments"])
+    assert "already answered" in spoken
+
+
 def test_the_chief_not_running_stops_a_question(board):
     board.cards = []
     assert "not running" in _spoken(chief_answers.chief_hold, board.get, "1", "1", None)

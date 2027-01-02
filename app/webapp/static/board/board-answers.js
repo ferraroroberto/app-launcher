@@ -20,11 +20,11 @@
  *
  * The app never writes the plan file: the chief removes the items it has
  * taken, and a block's Remove question asks fleet-config's writer to drop a
- * moot one with no message (question-dismiss.js). Until the plan's
- * `updated_at` moves, the items sent are marked "answered, waiting for the
- * chief" on every device: once the message is
- * typed into the chief, the webapp records them, and the plan the Board
- * polls carries them back as `answered`. This page also remembers what it
+ * moot one with no message (question-dismiss.js). The items sent leave the
+ * Board on every device at once, before the chief removes them:
+ * the webapp records them as it receives the message, the plan the Board polls
+ * carries them back as `answered`, and a second answer to one comes back in
+ * `already`, not sent. This page also remembers what it
  * sent, in memory, so its own marks show at once. The card's "Answer N
  * questions" and the sheet skip answered items.
  *
@@ -638,7 +638,7 @@ export const ANSWERS_PER_REQUEST = 20;
 // webapp stored, whether the chief message was among them, and the error that
 // stopped the rest (null when all went).
 async function storeAnswers(body) {
-  const stored = { keys: [], chief: false, failed: null };
+  const stored = { keys: [], chief: false, failed: null, already: [] };
   for (let at = 0; at === 0 || at < body.owner.length; at += ANSWERS_PER_REQUEST) {
     const last = at + ANSWERS_PER_REQUEST >= body.owner.length;
     const part = { owner: body.owner.slice(at, at + ANSWERS_PER_REQUEST), chief: last ? body.chief : null };
@@ -646,6 +646,7 @@ async function storeAnswers(body) {
       const res = await terminalJsonApi('/api/board/answers', { method: 'POST', body: part });
       const jobs = (res && res.jobs) || [];
       rememberJobs(jobs);
+      stored.already = stored.already.concat((res && res.already) || []);
       jobs.forEach(function (j) { stored.keys.push(j.key); });
       stored.chief = stored.chief || (!!part.chief && stored.keys.indexOf(part.chief.key) !== -1);
     } catch (exc) {
@@ -655,6 +656,16 @@ async function storeAnswers(body) {
     }
   }
   return stored;
+}
+
+// What the webapp did not send again, each with the answer it already holds.
+function refusedText(already) {
+  return already.map(function (a) {
+    if (a.reason !== 'answered') return 'Not sent: a question is no longer waiting.';
+    // The record holds the message line: its number and id are the chief's, not the reader's.
+    const line = String(a.answer || '').replace(/^\d+\. /, '').replace(/ \{id: [^}]*\}$/, '');
+    return 'Already answered, not sent again' + (line ? ': ' + line : '.');
+  }).join('\n');
 }
 
 async function submitAnswers() {
@@ -685,20 +696,29 @@ async function submitAnswers() {
   const stored = await storeAnswers(answersBody(owner, keys, tell));
   sending = false;
   owner.forEach(function (x) { if (stored.keys.indexOf(x.key) !== -1) delete ownerDrafts[x.item.ref]; });
-  if (!stored.keys.length) {
+  // Questions another send already holds, or that no longer wait: not sent again.
+  const refused = stored.already.map(function (a) { return a.key; });
+  if (!stored.keys.length && !refused.length) {
     // Nothing was stored: the sheet keeps every answer, to send again.
     syncDone();
     return;
   }
   const told = tell && stored.chief;
-  if (told) {
-    if (plan) markSent(plan, keys);
+  const done = (told ? keys : []).concat(refused);
+  if (done.length) {
+    if (plan) markSent(plan, done);
     // Sent: the drafts it carried are done with, so the next open starts
     // clean. One typed for an item the filter hid was not sent, and stays.
     // The close handler saves the box into `sheet.also`, so empty the box.
-    sheet.shown.forEach(function (i) { sheet.drafts[i] = emptyChiefDraft(sheet.items[i]); });
-    also.textarea.value = '';
-    sheet.also = '';
+    sheet.shown.forEach(function (i) {
+      if (told || refused.indexOf(itemKey(sheet.items[i], i)) !== -1) {
+        sheet.drafts[i] = emptyChiefDraft(sheet.items[i]);
+      }
+    });
+    if (told) {
+      also.textarea.value = '';
+      sheet.also = '';
+    }
   }
   // Submitting answers is a look at the Board, with the chief running or not.
   markLooked();
@@ -706,13 +726,15 @@ async function submitAnswers() {
   renderBoard();
   if (stored.failed) {
     apiFailToast('Some answers not sent: they stay in the sheet to send again', stored.failed);
+  } else if (refused.length) {
+    // The sheet's own toast: the page's sits under the open dialog.
+    toast(refusedText(stored.already), 'error',
+      { icon: 'triangle-alert', host: els.chiefAnswersToast, ms: 9000 });
   } else {
     toast('Received: each answer ticks when it lands', 'good', { icon: 'circle-check' });
   }
   // The sheet stays open on its rows, asking only what is still unanswered.
-  const left = told
-    ? sheet.shown.filter(function (i) { return keys.indexOf(itemKey(sheet.items[i], i)) === -1; })
-    : sheet.shown;
+  const left = sheet.shown.filter(function (i) { return done.indexOf(itemKey(sheet.items[i], i)) === -1; });
   const ownerLeft = sheet.mode === 'owner' ? unansweredOwnerItems(sheet.ownerKind) : [];
   openSheet(sheet.mode, plan, chiefRun, left, ownerLeft, null, sheet.ownerKind);
 }

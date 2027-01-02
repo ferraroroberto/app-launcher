@@ -162,7 +162,7 @@ def test_board_badge_and_header_count_the_chiefs_open_questions(
 
     # On the Board its own payload is both halves: 1 in Your turn, 2 open.
     tab.click()
-    expect(authed_page.locator("#boardChiefPlan li.board-plan-waiting")).to_have_count(3)
+    expect(authed_page.locator("#boardChiefPlan li.board-plan-waiting")).to_have_count(2)
     expect(badge).to_have_text("3")
     expect(tab).to_have_accessible_name("Board, 3 waiting")
     head = authed_page.locator("#boardHeadStatus")

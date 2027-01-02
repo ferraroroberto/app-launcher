@@ -81,7 +81,8 @@ def test_sessions_poll_counts_open_questions_fleet_wide(webapp_client):
     assert client.get("/api/claude-code/sessions").json()["chief_questions"] == 3
 
     # Answered on any device: no longer counted.
-    chief_answers.record_answered("2026-10-11T08:00:00Z", ["q-one", "2"])
+    plan = chief_answers.read_plan_with_answers(plan_file)
+    chief_answers.record_answered(plan, ["q-one", "2"])
     assert client.get("/api/claude-code/sessions").json()["chief_questions"] == 1
 
 

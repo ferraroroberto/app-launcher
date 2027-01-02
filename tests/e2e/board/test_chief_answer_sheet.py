@@ -219,11 +219,10 @@ def _assert_urls_are_tappable_links(page: Page, dialog) -> None:
 
 
 def _assert_chief_plan_rows_marked_answered(page: Page) -> None:
-    """Assert the plan marks the two answered questions and leaves the skipped one."""
+    """Assert the two answered questions left the plan and the skipped one stayed."""
     rows = page.locator("#boardChiefPlan li.board-plan-waiting")
-    expect(rows.nth(0)).to_contain_text("answered, waiting for the chief")
-    expect(rows.nth(1)).to_contain_text("answered, waiting for the chief")
-    expect(rows.nth(2)).not_to_contain_text("answered")
+    expect(rows).to_have_count(1)
+    expect(rows.nth(0)).to_contain_text(_QUESTIONS[2]["text"])
 
 
 @pytest.mark.iphone
@@ -573,8 +572,8 @@ def _assert_one_pick_after_a_clear_is_sent_alone(page: Page, dialog, posts: list
         "Skipped: 2, 3, 4"
     ), posts
     rows = page.locator("#boardChiefPlan li.board-plan-waiting")
-    expect(rows.nth(0)).to_contain_text("answered, waiting for the chief")
-    expect(rows.nth(3)).not_to_contain_text("answered")
+    expect(rows).to_have_count(3)
+    expect(rows.filter(has_text="Approve the plans")).to_have_count(0)
 
 
 def _assert_all_sent_leaves_an_enabled_close(page: Page, dialog) -> None:

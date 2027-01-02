@@ -55,6 +55,7 @@ _REF = re.compile(r"^([A-Za-z0-9_.-]+)\s*(?:#|number |issue )?\s*(\d+)$")
 
 CHIEF_NOT_RUNNING = ("The chief is not running, so it cannot be told. Nothing was sent; start the chief "
                      "first.")
+ALREADY_ANSWERED = "That chief question was already answered, so nothing was sent."
 CHIEF_UNKNOWN = ("The launcher cannot tell whether the chief is running, so nothing was sent. Try again "
                  "in a moment.")
 
@@ -244,7 +245,7 @@ def _still_open(held: Dict[str, Any], plan: Dict[str, Any], board: Dict[str, Any
     if held["kind"] == "question":
         keys = {question_key(q, i) for i, q in open_chief_questions(plan)}
         if held["key"] in set(plan.get("answered") or []):
-            raise VoiceToolError("That chief question was already answered, so nothing was sent.")
+            raise VoiceToolError(ALREADY_ANSWERED)
         if _plan_version(plan) != held["version"] or held["key"] not in keys:
             raise VoiceToolError("The chief's questions changed since this one was read out, so nothing was "
                                  "sent. Ask what is waiting again.")
@@ -262,9 +263,12 @@ def chief_send(fetch: Fetch, post: Post, held: Dict[str, Any]) -> Dict[str, Any]
         _needs_running(run)
     body = answers_body(held, plan, run is ChiefRun.RUNNING)
     try:
-        write(post, ANSWERS, body)
+        _status, reply = write(post, ANSWERS, body)
     except LauncherError as exc:
         raise refused(exc) from exc
+    # The webapp's record has the last word: another device may have answered meanwhile.
+    if held["kind"] == "question" and reply.get("already"):
+        raise VoiceToolError(ALREADY_ANSWERED)
     what = "the chief's question" if held["kind"] == "question" else f"the owner check {held['ref']}"
     return {"session": CHIEF if held["kind"] == "question" else "", "verdict": "sent",
             "message": f"Sent the answer to {what} through the Board, as a tapped answer goes."}
