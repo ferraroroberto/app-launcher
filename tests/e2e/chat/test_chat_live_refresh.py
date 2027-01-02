@@ -654,7 +654,9 @@ def test_an_appended_turn_leaves_scroll_and_open_cards_alone(
     # goes through stable_read (#680) — the list rebuilds only its newest
     # message, but the convention holds for any polled surface.
     after = stable_read(lambda: body.evaluate(_ANCHOR_JS, anchor["text"]))
-    assert after == anchor, f"the reader was moved: {anchor} -> {after}"
+    assert after["text"] == anchor["text"], f"the reader was moved: {anchor} -> {after}"
+    # The offset is a rounded fraction, so one pixel either way is no move.
+    assert abs(after["offset"] - anchor["offset"]) <= 1, f"the reader was moved: {anchor} -> {after}"
 
 
 def test_a_reply_arriving_after_tool_calls_is_unfolded_and_a_user_fold_stays(

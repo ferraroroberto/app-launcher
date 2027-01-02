@@ -28,6 +28,9 @@ second red is red.
 - exit 3, ``NO-RETRY=<reason>``: the file is missing, unreadable or empty, so
   which tests failed is not established. Never a retry.
 
+``python -m tests._load_retry run <pytest args>`` is that whole rule in one
+command, for a gate host without PowerShell: the pass, then the one retry.
+
 Under pytest-xdist only the controller writes: it receives every worker's
 reports, so the file has one writer. Inert when the env var is absent.
 """
@@ -37,11 +40,15 @@ from __future__ import annotations
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import List, Tuple
 
 import pytest
+
+from src.subprocess_flags import NO_WINDOW
 
 FAILURES_ENV = "LAUNCHER_E2E_FAILURES_FILE"
 # More failures than this in one pass is a broken build or a dead server, not
@@ -93,9 +100,34 @@ def plan(path: Path) -> Tuple[int, List[str]]:
     return 0, [f"RETRY={nodeid}" for nodeid in nodeids]
 
 
+def run(args: List[str]) -> int:
+    """Pytest's exit code for ``args``, after one retry when ``plan`` allows it."""
+    with tempfile.TemporaryDirectory() as folder:
+        failures = Path(folder) / "failures.jsonl"
+        command = [sys.executable, "-m", "pytest", "-p", "tests._load_retry"]
+        env = {**os.environ, FAILURES_ENV: str(failures)}
+        # subprocess-timeout-exempt: the gate's own test run, whose length the gate's caller bounds
+        code = subprocess.run([*command, *args], env=env, creationflags=NO_WINDOW).returncode
+        if code != 1:
+            return code
+        planned, lines = plan(failures)
+        print("\n".join(lines), flush=True)
+        if planned != 0:
+            return code
+        again = [line.removeprefix("RETRY=") for line in lines]
+        # subprocess-timeout-exempt: the gate's own test run, whose length the gate's caller bounds
+        code = subprocess.run([*command, "-q", *again], env=env, creationflags=NO_WINDOW).returncode
+    if code == 0:
+        for nodeid in again:
+            print(f"FLAKY (timeout or connection error, passed on retry): {nodeid}", flush=True)
+    return code
+
+
 def main(argv: List[str]) -> int:
+    if argv[:1] == ["run"]:
+        return run(argv[1:])
     if len(argv) != 2 or argv[0] != "plan":
-        print("usage: python -m tests._load_retry plan <failures-file>", file=sys.stderr)
+        print("usage: python -m tests._load_retry plan <failures-file> | run <pytest args>", file=sys.stderr)
         return 2
     code, lines = plan(Path(argv[1]))
     sys.stdout.write("".join(f"{ln}\n" for ln in lines))
