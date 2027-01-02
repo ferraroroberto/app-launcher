@@ -151,6 +151,55 @@ function drawerKebab() {
   return kebab;
 }
 
+// The kebab's items: Rename and Quit session.
+function drawerMenuItems(card) {
+  return [
+    {
+      // Rename: the launcher-native override (no PTY needed). The drawer
+      // stays open across a rename (unlike Chat/Terminal, which navigate
+      // away), so the completion callback patches the card optimistically
+      // rather than waiting for the next poll. A kept drawer can
+      // outlive the payload its `card` came from, so the patch goes to the
+      // card in the current payload.
+      ...SESSION_COMMANDS.rename,
+      dataset: { item: 'board-rename-btn' },
+      onTap: function () {
+        openSessionRename(card, function (title) {
+          noteBoardEdit();
+          card.manual_title = title;
+          const current = boardCard(card.session_id);
+          if (current) current.manual_title = title;
+          renderBoard();
+        });
+      },
+    },
+    {
+      // Quit session: the one path the Code tab's menus use for both kinds (the
+      // agent's own quit, force-fallback server-side), with the same guards. The
+      // chief is named by its card, whose display name need not be "chief".
+      ...SESSION_COMMANDS.quit,
+      dataset: { item: 'board-stop-btn' },
+      onTap: async function () {
+        const target = {
+          session_id: card.session_id, name: sessionLabel(card), kind: card.kind,
+          label: isChiefCard(card) ? 'chief' : card.label,
+        };
+        const quit = await stopSession(target, {
+          // Close the drawer — the session it belongs to is going away.
+          onSend: function () {
+            state.boardExpanded = null;
+            renderBoard();
+          },
+        });
+        if (!quit) return;
+        // The host quits gracefully (quit → force) — give it the same beat
+        // sessions.js gives fetchSessions before reconciling the board.
+        setTimeout(function () { fetchBoard.fresh().catch(function () {}); }, 1500);
+      },
+    },
+  ];
+}
+
 export function buildDrawer(card) {
   const drawer = document.createElement('div');
   drawer.className = 'board-drawer';
@@ -208,51 +257,8 @@ export function buildDrawer(card) {
   ));
   const kebab = drawerKebab();
   actions.appendChild(kebab);
-  drawerMenu.attach(card.session_id, kebab, [
-    {
-      // Rename: the launcher-native override (no PTY needed). The drawer
-      // stays open across a rename (unlike Chat/Terminal, which navigate
-      // away), so the completion callback patches the card optimistically
-      // rather than waiting for the next poll. A kept drawer can
-      // outlive the payload its `card` came from, so the patch goes to the
-      // card in the current payload.
-      ...SESSION_COMMANDS.rename,
-      dataset: { item: 'board-rename-btn' },
-      onTap: function () {
-        openSessionRename(card, function (title) {
-          noteBoardEdit();
-          card.manual_title = title;
-          const current = boardCard(card.session_id);
-          if (current) current.manual_title = title;
-          renderBoard();
-        });
-      },
-    },
-    {
-      // Quit session: the one path the Code tab's menus use for both kinds (the
-      // agent's own quit, force-fallback server-side), with the same guards. The
-      // chief is named by its card, whose display name need not be "chief".
-      ...SESSION_COMMANDS.quit,
-      dataset: { item: 'board-stop-btn' },
-      onTap: async function () {
-        const target = {
-          session_id: card.session_id, name: sessionLabel(card), kind: card.kind,
-          label: isChiefCard(card) ? 'chief' : card.label,
-        };
-        const quit = await stopSession(target, {
-          // Close the drawer — the session it belongs to is going away.
-          onSend: function () {
-            state.boardExpanded = null;
-            renderBoard();
-          },
-        });
-        if (!quit) return;
-        // The host quits gracefully (quit → force) — give it the same beat
-        // sessions.js gives fetchSessions before reconciling the board.
-        setTimeout(function () { fetchBoard.fresh().catch(function () {}); }, 1500);
-      },
-    },
-  ]).dataset.surface = 'board.drawer-menu';
+  drawerMenu.attach(card.session_id, kebab, drawerMenuItems(card))
+    .dataset.surface = 'board.drawer-menu';
   drawer.appendChild(actions);
   return drawer;
 }
