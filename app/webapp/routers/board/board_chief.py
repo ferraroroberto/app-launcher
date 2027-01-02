@@ -507,6 +507,8 @@ def _chief_settings_payload(cfg: WebappConfig) -> Dict[str, Any]:
         "chief_weekly_proposals": cfg.chief_weekly_proposals,
         "chief_ask_when_lane_free": cfg.chief_ask_when_lane_free,
         "chief_autopilot": autopilot_mode(cfg),
+        # Read by fleet-config's lane compaction hook; 0 = off.
+        "chief_lane_compact_threshold": cfg.chief_lane_compact_threshold,
         "chief_fallback_minutes": cfg.chief_fallback_minutes,
         **chief_timings_payload(cfg),
         **chief_admission_payload(cfg),

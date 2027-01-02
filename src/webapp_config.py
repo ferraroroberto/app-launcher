@@ -66,6 +66,7 @@ from src.webapp_settings.values import (  # noqa: F401 — re-exported for webap
     CREDENTIAL_KEYS,
     DEFAULT_CHANNEL_MODEL,
     DEFAULT_CHIEF_AUTO_COMPACT_THRESHOLD,
+    DEFAULT_CHIEF_LANE_COMPACT_THRESHOLD,
     DEFAULT_CHIEF_AUTOPILOT,
     DEFAULT_CHIEF_MODEL,
     DEFAULT_CHIEF_WORKER_CAP,
@@ -93,6 +94,7 @@ from src.webapp_settings.values import (  # noqa: F401 — re-exported for webap
     DEFAULT_TERMINAL_HISTORY_LINES,
     LEGACY_CLAUDE_MODELS,
     MAX_CHIEF_AUTO_COMPACT_THRESHOLD,
+    MAX_CHIEF_LANE_COMPACT_THRESHOLD,
     MAX_CHIEF_WORKER_CAP,
     MAX_LARGE_UPLOAD_MAX_MB,
     MAX_TERMINAL_HISTORY_LINES,
@@ -343,6 +345,9 @@ class WebappConfig:
     # Auto-compact threshold in percent, 0 = off. Set in Settings'
     # Chief card; served to the chief by GET /api/board/chief-settings.
     chief_auto_compact_threshold: int = DEFAULT_CHIEF_AUTO_COMPACT_THRESHOLD
+    # The lanes' counterpart, percent, 0 = off. fleet-config's lane hook reads
+    # it from GET /api/board/chief/settings.
+    chief_lane_compact_threshold: int = DEFAULT_CHIEF_LANE_COMPACT_THRESHOLD
     # The chief doorbell: type one fixed line into an idle chief whose mailbox
     # holds pending events. Off by default, because it types into a live session.
     chief_doorbell: bool = False
@@ -905,4 +910,10 @@ def _validate(cfg: WebappConfig) -> None:
             "chief_auto_compact_threshold must be 0 (off) or between "
             f"{MIN_CHIEF_AUTO_COMPACT_THRESHOLD} and "
             f"{MAX_CHIEF_AUTO_COMPACT_THRESHOLD} percent; got {threshold}"
+        )
+    lane = cfg.chief_lane_compact_threshold
+    if not 0 <= lane <= MAX_CHIEF_LANE_COMPACT_THRESHOLD:
+        raise ValueError(
+            "chief_lane_compact_threshold must be 0 (off) or between "
+            f"1 and {MAX_CHIEF_LANE_COMPACT_THRESHOLD} percent; got {lane}"
         )

@@ -3586,6 +3586,7 @@ surfaces:
       - Chief sessions only, a switch for what the worker cap counts
       - "Automations, one switch each: Doorbell, Auto-drain queue, Chief job failures, Chief CI failures, Job self-heal, Weekly proposals, Ask when a lane is free, Batch confirm by voice, Grok Bot and Grok auto-switch"
       - "Fallback, in minutes (0 = off): the launcher's backup wake for the chief"
+      - "Auto-compact, a switch with the chief's Compact at percent, then Lane compact at, a percent (0 = off) past which a lane hands off and compacts"
       - "Autopilot (Off, Dry run or On, off by default): the launcher closes out a finished lane without waking the chief"
       - "Queue triggers, each off by default: Label (with its label name), Red CI and Schedule (with its entries, one per line: daily or a weekday, a time, the issue, an optional brief)"
       - "Timings, one number each: Re-ring after, Re-offer, Hold turn and Stall after"
@@ -3604,6 +3605,7 @@ surfaces:
       - each switch saves when tapped and needs no restart
       - Batch confirm by voice off takes effect on the voice connector's next call
       - the fallback minutes save on change and are read by the next 30 s check
+      - each compact percent saves on change, and a value outside its range is refused with its range named
       - the Autopilot choice saves on change and is read by the next 30 s check
       - the trigger label and schedule entries save on change; a schedule line that cannot be read is refused and named
       - each timing saves on change, and a value outside its range is refused with its range named

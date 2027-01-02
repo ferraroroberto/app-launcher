@@ -115,6 +115,10 @@ DEFAULT_CHIEF_AUTOPILOT = "off"
 DEFAULT_CHIEF_AUTO_COMPACT_THRESHOLD = 30
 MIN_CHIEF_AUTO_COMPACT_THRESHOLD = 10
 MAX_CHIEF_AUTO_COMPACT_THRESHOLD = 90
+# The context share past which a chief-dispatched lane hands off and compacts,
+# 0 = off. Early by choice: a nearly full context works worse.
+DEFAULT_CHIEF_LANE_COMPACT_THRESHOLD = 30
+MAX_CHIEF_LANE_COMPACT_THRESHOLD = 99
 
 # Dictation stops a take by itself after this many seconds of quiet that
 # follow speech; 0 leaves it off (a tap stops it). A short fixed set rather

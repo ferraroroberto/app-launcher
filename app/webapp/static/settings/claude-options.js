@@ -437,6 +437,9 @@ function renderChiefWake(body) {
   if (els.chiefFallbackMinutes && body.chief_fallback_minutes != null) {
     setFieldValue(els.chiefFallbackMinutes, String(body.chief_fallback_minutes));
   }
+  if (els.chiefLaneCompactThreshold && body.chief_lane_compact_threshold != null) {
+    setFieldValue(els.chiefLaneCompactThreshold, String(body.chief_lane_compact_threshold));
+  }
 }
 
 // Telegram's shared model select: a stored value the list doesn't offer (an

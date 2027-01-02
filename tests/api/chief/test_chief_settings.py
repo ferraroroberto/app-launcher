@@ -58,6 +58,36 @@ class TestChiefAutoCompactThreshold:
         assert ok.status_code == 200 and ok.json() == {"auto_compact_threshold": 30}
 
 
+class TestChiefLaneCompactThreshold:
+    """The lanes' compact threshold: saved through /api/config, read by
+    fleet-config from the chief settings block. 0 is off, otherwise 1-99."""
+
+    def test_the_chief_settings_return_the_default(self, webapp_client, _bypass_gate):
+        client, _, _ = webapp_client
+        got = client.get("/api/board/chief/settings").json()["settings"]
+        assert got["chief_lane_compact_threshold"] == 30
+
+    @pytest.mark.parametrize("value", [0, 1, 45, 99])
+    def test_a_save_persists_and_the_chief_settings_return_it(
+        self, webapp_client, _bypass_gate, value,
+    ):
+        client, _, _ = webapp_client
+        resp = client.post("/api/config", json={"chief_lane_compact_threshold": value})
+        assert resp.status_code == 200, resp.text
+        assert client.get("/api/config").json()["chief_lane_compact_threshold"] == value
+        got = client.get("/api/board/chief/settings").json()["settings"]
+        assert got["chief_lane_compact_threshold"] == value
+        assert load_webapp_config().chief_lane_compact_threshold == value
+
+    @pytest.mark.parametrize("bad", [-1, 100, "30", None, 30.5, True])
+    def test_a_bad_value_is_refused_and_nothing_changes(self, webapp_client, bad):
+        client, app, _ = webapp_client
+        resp = client.post("/api/config", json={"chief_lane_compact_threshold": bad})
+        assert resp.status_code == 400
+        assert "chief_lane_compact_threshold" in resp.json()["detail"]
+        assert app.state.webapp_config.chief_lane_compact_threshold == 30
+
+
 # The queue triggers as a fresh config serves them: every one off (#2871).
 TRIGGERS_OFF = {
     "trigger_label": False, "trigger_label_name": "chief-queue", "trigger_ci": False,
@@ -102,6 +132,7 @@ class TestChiefSettings:
             "chief_weekly_proposals": False,
             "chief_ask_when_lane_free": False,
             "chief_autopilot": "off",
+            "chief_lane_compact_threshold": 30,
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
             **TODAY_ADMISSION,
@@ -243,6 +274,7 @@ class TestChiefSettings:
             "chief_weekly_proposals": False,
             "chief_ask_when_lane_free": False,
             "chief_autopilot": "off",
+            "chief_lane_compact_threshold": 30,
             "chief_fallback_minutes": 30,
             **TODAY_TIMINGS,
             **TODAY_ADMISSION,
