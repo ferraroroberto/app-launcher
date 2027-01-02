@@ -109,8 +109,8 @@ export function pctText(pct) {
 // (widgets/usage-meter.js).
 export function contextTier(pct) {
   if (pct == null || isNaN(pct)) return 'muted';
-  if (pct > 50) return 'danger';
-  if (pct > 30) return 'warn';
+  if (pct >= 50) return 'danger';
+  if (pct >= 30) return 'warn';
   return 'good';
 }
 

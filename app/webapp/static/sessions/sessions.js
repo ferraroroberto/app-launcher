@@ -1,7 +1,7 @@
 /* Running Claude Code sessions panel: list, stop, refresh.
  *
  * A row is the Life tab's conversation row (actionRow): one tap into the
- * session overlay, a title over one meta line, a status mark, then a kebab (⋮)
+ * session overlay, a title over one meta line, its CPU and context rings, then a kebab (⋮)
  * opening the row's floating action menu (Terminal · Chat · Rename · Restart ·
  * Compact · Compact and quit · Quit session). On a touch screen it swipes right to Quit and left to Copy link.
  *
@@ -47,10 +47,10 @@ import { SubmitState, submitState } from '../chat/submit-state.js';
 import { SensitiveOutcome, runSensitiveAction } from '../shared/sensitive-action.js';
 import { confirmDialog } from '../widgets/confirm-dialog.js';
 import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
-import { MARK_WORDS, attentionChip, chip, sessionMarkState, sessionRowMeta, sessionStatusParts } from '../widgets/glance.js';
+import { attentionChip, chip, sessionMarkState, sessionRowMeta, sessionStatusParts } from '../widgets/glance.js';
 import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
-import { statusMark } from '../_vendored/controls/action-row/status-mark.js';
-import { laneShare, wireLaneLoad } from './lane-load.js';
+import { openLaneProcesses, wireLaneLoad } from './lane-load.js';
+import { sessionRings } from './session-rings.js';
 import { swipeInProgress } from '../_vendored/controls/action-row/swipe.js';
 import { renderUsage } from '../widgets/usage-meter.js';
 import { confirmAndRestart } from '../shared/session-restart.js';
@@ -164,7 +164,7 @@ function closeViewOf(sid) {
 
 // The chief's row while no chief runs (replacing a separate
 // "chief: not running" line): Start as the one plain icon-button verb where
-// a session row has its status mark, through the same ensure endpoint as
+// a session row has its rings, through the same ensure endpoint as
 // the Board's chat mode. Resume sits in the kebab: no glyph a reader knows
 // names it.
 function stoppedChiefRow() {
@@ -241,6 +241,7 @@ export function renderSessions() {
 //     in Chat mode, read from the agent's native history, never the PTY capture.
 //   · Background tasks — Claude rows: the sheet of what the session launched
 //     with run_in_background or Monitor (running and finished).
+//   · Processes — the processes behind the CPU ring, where there is a reading.
 //   · Open in new window — full-control rows on a desktop browser only:
 //     the PC Edge window, whatever the "Open sessions in a new window"
 //     setting says.
@@ -272,7 +273,7 @@ function sessionRow(s) {
     metaNode: sessionMeta(s, isChief, remote),
     label: 'Open ' + title,
     onMain: function () { openSession(s); },
-    trailing: sessionTrail(s, isChief, remote),
+    trailing: rowRings(s, isChief),
     kebabClass: 'session-kebab',
     kebabLabel: 'Session actions',
     swipe: {
@@ -304,27 +305,12 @@ function sessionRow(s) {
   return row.li;
 }
 
-// What stands before the kebab: the CPU figure, then the status mark. The mark's
-// slot stays when a row has none, so the figures share one column.
-function sessionTrail(s, isChief, remote) {
-  const trail = document.createElement('span');
-  trail.className = 'session-trail';
-  const slot = document.createElement('span');
-  slot.className = 'session-mark-slot';
-  const mark = sessionMark(s, isChief, remote);
-  if (mark) slot.appendChild(mark);
-  trail.append(laneShare(s, openSession), slot);
-  return trail;
-}
-
-// A sent quit outranks the status; a detached or idle row has no mark. A tap on
-// the mark is a tap on the row.
-function sessionMark(s, isChief, remote) {
-  let state = stopping.has(s.session_id) ? 'stopping' : '';
-  if (!state && !remote) state = sessionMarkState(s.board_status, isChief);
-  const mark = statusMark(state, MARK_WORDS[state]);
-  if (mark) mark.addEventListener('click', function () { openSession(s); });
-  return mark;
+// What stands before the kebab. A sent quit outranks the status.
+function rowRings(s, isChief) {
+  return sessionRings({
+    status: stopping.has(s.session_id) ? 'stopping' : sessionMarkState(s.board_status, isChief),
+    load: s.load, percent: s.context_percent,
+  });
 }
 
 // The meta line, "folder · model · status · age · up uptime". Chips only for
@@ -395,6 +381,11 @@ function sessionMenuItems(s, kebab, isChief, remote) {
       hidden: !hasLinks(s),
       onTap: function () { openLinks(s); },
     },
+    command('processes', {
+      dataset: { item: 'session-processes-btn', track: 'sessions.processes' },
+      hidden: !s.load,
+      onTap: function () { openLaneProcesses(s); },
+    }),
     {
       dataset: { item: 'session-open-window-btn' }, glyph: 'monitor',
       label: 'Open in new window', ariaLabel: 'Open in a new window',

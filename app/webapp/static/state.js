@@ -331,8 +331,7 @@ export const els = {
   // Chat pane of the session overlay (transcript, mode)
   chatPane: document.getElementById('chatPane'),
   chatNote: document.getElementById('chatNote'),
-  contextRing: document.getElementById('contextRing'),
-  laneHeaderShare: document.getElementById('laneHeaderShare'),
+  sessionRings: document.getElementById('sessionRings'),
   sessionMode: document.getElementById('sessionMode'),
   sessionModeTerminal: document.getElementById('sessionModeTerminal'),
   sessionModeChat: document.getElementById('sessionModeChat'),

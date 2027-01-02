@@ -125,7 +125,7 @@ app-launcher/
 │   │                           #   wake_trail.py (Diagnostics' lane wake trail: did each lane's turn end reach the chief),
 │   │                           #   fleet_constants.py (the numbers fleet-config's chief enforces, parsed from its source)
 │   ├── session_view/           # a live Coding session's views: typed transcript pages, Changed files, the Chat outbox,
-│   │                           #   background tasks, the plan and `/resume` pickers, Antigravity's ask_question, Copilot's ask_user form, transcript-file location, the working-tree diff
+│   │                           #   background tasks, the plan and `/resume` pickers, Antigravity's ask_question, Copilot's ask_user form, transcript-file location, the working-tree diff, the context figure a statusline last saved
 │   ├── transcript_flavors/     # per-harness transcript-line grammars (claude/codex/grok/pi/antigravity/copilot)
 │   ├── desktop/                # the Screen view's PC side: capture, input, cursor, clipboard, browser, session kind (Console or Remote Desktop), the lid close action (lid_keep_awake.py), the Prevent lock nudge (prevent_lock.py)
 │   ├── package_sync/           # Code tab Packages card: pins.py, repos.py, listing.py (state and the bot's open PR), origin.py (a base behind origin); run.py, move.py, preflight.py, restart.py, journal.py, superseded.py, waits.py (the Update run); live.py, golive.py (a merged runtime bump going live)

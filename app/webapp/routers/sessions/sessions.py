@@ -65,6 +65,7 @@ from src.monitoring import lane_load
 from src.safe_files.safe_body import limited_upload
 from src.session_host_paths import sha_contains_commit
 from src.session_model import attach_models
+from src.session_view import context_snapshot
 from src.usage import origin as usage_origin
 from src.webapp_config import WebappConfig
 
@@ -141,6 +142,17 @@ def _lane_readings(cfg: WebappConfig, sessions: List[Dict[str, Any]]) -> Dict[st
         return {}
 
 
+def _context_percents(
+    cfg: WebappConfig, conversations: Dict[str, str]
+) -> Dict[str, Optional[int]]:
+    """Each session's context use, by session id, from its conversation's file."""
+    state_file = Path(cfg.sessions_state_file)
+    return {
+        sid: context_snapshot.read_percent(state_file, conversation)
+        for sid, conversation in conversations.items()
+    }
+
+
 @router.get("/api/claude-code/sessions")
 async def claude_sessions(request: Request) -> Dict[str, Any]:
     """List launcher-owned PTY sessions (public, token-gated).
@@ -174,6 +186,9 @@ async def claude_sessions(request: Request) -> Dict[str, Any]:
     ``load`` is the session's lane's CPU share and memory from the hub
     (``percent``, ``hot``, ``cores_used``, ``cores``, ``memory_mb``), smoothed;
     ``None`` is no reading, never zero.
+
+    ``context_percent`` is how full the context window is, as the session's
+    statusline last reported it; ``None`` is unknown, never zero.
 
     ``composer_dirty`` / ``composer_dirty_since`` are the
     session-host's own, passed through; a session-host too old to send them
@@ -249,7 +264,14 @@ async def _build_sessions_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[
             "read_chief_marks", lane_handover.read_marks, Path(cfg.chief_managed_file))
         managed = None if marks is None else set(marks)
         loads = await steps.run("lane_load", _lane_readings, cfg, sessions)
+        conversations = {
+            str(s.get("session_id")): board.state_sid_for_session(
+                sessions, state["rows"], str(s.get("session_id"))) or ""
+            for s in sessions
+        }
+        contexts = await steps.run("session_context", _context_percents, cfg, conversations)
         for sess in sessions:
+            sess["context_percent"] = contexts.get(str(sess.get("session_id")))
             sess["chief_lane"] = lane_handover.managed_state(sess, managed)
             sess["model_switch"] = switches.get(str(sess.get("session_id")))
             sess["load"] = loads.get(str(sess.get("session_id")))
@@ -262,8 +284,7 @@ async def _build_sessions_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[
             sess["board_column"] = placed["column"] if placed else None
             sess["board_status"] = placed["status"] if placed else None
             sess["board_age_seconds"] = placed.get("age_seconds") if placed else None
-            conversation = board.state_sid_for_session(
-                sessions, state["rows"], str(sess.get("session_id"))) or ""
+            conversation = conversations[str(sess.get("session_id"))]
             sess["restart"] = lane_steer.session_restart_refusal(
                 {**sess, "state_sid": conversation})
     questions = await steps.run("chief_questions", _chief_questions, cfg)
