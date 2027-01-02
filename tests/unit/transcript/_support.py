@@ -196,3 +196,33 @@ def _registry_entry(root: Path, pid: int, key: str, **over: Any) -> None:
     entry.update(over)
     root.mkdir(parents=True, exist_ok=True)
     (root / f"{pid}.json").write_text(json.dumps(entry), encoding="utf-8")
+
+
+class _Log:
+    """A Claude log written the way Claude Code 2.1.358 writes one, a rewind
+    included: every entry names the one before it, a turn ends on a
+    ``turn_duration`` line, and the first prompt after a rewind names the entry
+    the conversation went back to (None: its start), followed by a
+    ``last-prompt`` marker. ``rows`` is the file; nothing is ever removed."""
+
+    def __init__(self) -> None:
+        self.rows: List[Dict[str, Any]] = []
+        self.leaf: Any = None
+
+    def add(self, row: Dict[str, Any], **extra: Any) -> str:
+        uid = f"u{len(self.rows)}"
+        self.rows.append({"parentUuid": self.leaf, **row, "uuid": uid, **extra})
+        self.leaf = uid
+        return uid
+
+    def turn(self, name: str) -> str:
+        """One exchange; the entry a rewind to just after it lands on."""
+        self.add(_user(f"ask {name}"))
+        self.add(_assistant([{"type": "text", "text": f"reply {name}"}], f"m-{name}"))
+        return self.add({"type": "system", "subtype": "turn_duration"})
+
+    def rewind(self, to: Any) -> None:
+        self.leaf = to
+
+    def marker(self) -> None:
+        self.rows.append({"type": "last-prompt", "leafUuid": "0" * 8, "explicit": True})

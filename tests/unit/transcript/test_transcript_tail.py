@@ -18,6 +18,7 @@ from tests.unit.transcript._support import (
     _grok_chunk,
     _kinds,
     _live,
+    _Log,
     _tool_result,
     _tool_use,
     _user,
@@ -348,6 +349,25 @@ class TestTranscriptTailEndpoint:
         ).json()
         assert body["available"] is False and body["reason"] == "read_failed"
 
+    def test_a_rewind_resets_and_logs_why(
+        self, webapp_client, _bypass_gate, monkeypatch, tmp_path, caplog
+    ):
+        client, _, overrides = webapp_client
+        log = _Log()
+        a = log.turn("a")
+        log.turn("b")
+        path = self._served(overrides, monkeypatch, tmp_path, log.rows)
+        page = client.get("/api/claude-code/sessions/s1/transcript").json()
+        log.rewind(a)
+        log.add(_user("ask c"))
+        _append_jsonl(path, log.rows[-1:])
+        with caplog.at_level(logging.INFO, logger="app.webapp.routers.sessions.session_transcript"):
+            body = client.get(
+                f"/api/claude-code/sessions/s1/transcript?after={page['tail']}&size={page['size']}"
+            ).json()
+        assert body["reset"] is True
+        assert [r.getMessage() for r in caplog.records if "cursor reset" in r.getMessage()][0].endswith(": rewound")
+
     def test_an_idle_tick_never_logs(
         self, webapp_client, _bypass_gate, monkeypatch, tmp_path, caplog
     ):
@@ -434,3 +454,49 @@ def test_the_strip_says_working_while_a_subagent_runs(tmp_path: Path, mode: str)
     assert running["working"] and running["last"] == "1 sub-agent running" and running["actions"] == 1
     _write_jsonl(path, [*run, _copilot("assistant.message", content="All done.")])
     assert st.transcript_activity(path, flavor="copilot", now=path.stat().st_mtime)["working"] is False
+
+
+# ------------------------------------------------------------ rewinds (#3684)
+
+
+def test_a_rewind_reloads_the_view_once(tmp_path: Path):
+    """The turns it removed are already drawn, so the view reloads. Until the
+    reply arrives every live read still spans them, and must not ask again."""
+    log = _Log()
+    a = log.turn("a")
+    log.turn("b")
+    log.turn("c")
+    path = _write_jsonl(tmp_path / "t.jsonl", log.rows)
+    shown, tail, size = _live_view(path)
+    log.rewind(a)
+    written = len(log.rows)
+    log.turn("d")
+    log.marker()
+    resets = []
+    for row in log.rows[written:]:
+        _append_jsonl(path, [row])
+        out = st.transcript_tail(path, after=tail, size=size)
+        if out["reset"]:
+            resets.append(out["reset_reason"])
+            shown, tail, size = _live_view(path)
+            continue
+        shown = [e for e in shown if e.get("offset", -1) < tail] + out["entries"] + out["pending"]
+        tail, size = out["tail"], out["size"]
+    assert resets == ["rewound"]
+    assert [text for _, text in _turn_texts(shown)] == ["ask a", "reply a", "ask d", "reply d"]
+
+
+def test_a_rewind_right_at_the_cursor_is_seen(tmp_path: Path, monkeypatch):
+    """After a run too long for one live read the cursor sits at the end of the
+    file, so the read opens on the new prompt with nothing before it."""
+    log = _Log()
+    a = log.turn("a")
+    log.turn("b")
+    path = _write_jsonl(tmp_path / "t.jsonl", log.rows)
+    size = path.stat().st_size
+    log.rewind(a)
+    log.add(_user("ask c"))
+    _append_jsonl(path, log.rows[-1:])
+    assert st.transcript_tail(path, after=size, size=size)["reset_reason"] == "rewound"
+    seen = st.transcript_tail(path, after=size, size=path.stat().st_size - 1)
+    assert seen["reset"] is False, "a prompt the view has drawn was judged then"

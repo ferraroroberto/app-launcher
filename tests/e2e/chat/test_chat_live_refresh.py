@@ -413,6 +413,24 @@ def _check_a_moved_log_reloads_its_whole_history(page: Page, tr) -> None:
     expect(chat).not_to_contain_text("opening conftest now")
 
 
+def _check_a_rewind_drops_the_turns_it_removed(page: Page, tr) -> None:
+    """A rewind in the terminal takes drawn turns back: the next tick redraws
+    the conversation without them, and the live read goes on from there."""
+    chat = page.locator("#transcriptList")
+    tr.append(_turn("assistant", "a reply to take back", 20))
+    _tick(page, tr)
+    expect(chat).to_contain_text("a reply to take back")
+    tr.entries[1:] = [_turn("user", "asked another way", 30)]
+    tr.rewound = True
+    _tick(page, tr)
+    expect(chat).to_contain_text("asked another way", timeout=OVERLAY_OPEN_MS)
+    expect(chat).to_contain_text("from the earlier run")
+    expect(chat).not_to_contain_text("a reply to take back")
+    tr.append(_turn("assistant", "the new answer", 40))
+    _tick(page, tr)
+    expect(chat).to_contain_text("the new answer", timeout=OVERLAY_OPEN_MS)
+
+
 @pytest.mark.iphone
 def test_new_turns_appear_with_no_user_action(authed_page: Page, base_url: str) -> None:
     """The feature: the conversation refreshes by itself."""
@@ -451,6 +469,8 @@ def test_new_turns_appear_with_no_user_action(authed_page: Page, base_url: str) 
     _check_plan_panel_sends_feedback(page, tr, picker, panel)
 
     _check_a_moved_log_reloads_its_whole_history(page, tr)
+
+    _check_a_rewind_drops_the_turns_it_removed(page, tr)
 
 
 def _check_the_bar_follows_the_sessions_row(page: Page) -> None:

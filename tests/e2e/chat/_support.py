@@ -196,6 +196,8 @@ class _Transcript:
         self.pending_input: list | None = None
         # Which log the server read: a resume can move a session to another.
         self.log_id = "log-a"
+        # A rewind dropped turns already drawn: the next forward read says so, once.
+        self.rewound = False
         # While set, forward reads are answered later, by ``release``, so a
         # test can hold one read open and see whether a second one starts.
         self.hold = False
@@ -250,13 +252,14 @@ class _Transcript:
             changed = not (sm and int(sm.group(1)) == self.size)
             body = {
                 "available": True, "source": "native", "reason": None,
-                "session_id": _SID, "changed": changed, "reset": False, "log_id": self.log_id,
+                "session_id": _SID, "changed": changed, "reset": self.rewound, "log_id": self.log_id,
                 "entries": fresh[:-1] if changed else [],
                 "pending": fresh[-1:] if changed else [],
                 "tail": self.tail, "size": self.size,
                 "tool_errors": "reported", "activity": self.activity,
                 "pending_input": self.pending_input,
             }
+            self.rewound = False
             if self.hold:
                 self.held.append((route, body))
                 return

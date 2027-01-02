@@ -422,8 +422,8 @@ async def _tail_response(
         await steps.run("mark_automatic", mark_automatic, sid, tail["entries"], tail["pending"])
     if tail["reset"]:
         logger.info(
-            "ℹ️ transcript tail %s (%s): cursor reset at %d (size %d)",
-            sid[:8], agent, after, tail["size"],
+            "ℹ️ transcript tail %s (%s): cursor reset at %d (size %d): %s",
+            sid[:8], agent, after, tail["size"], tail["reset_reason"],
         )
     return {
         "available": True,

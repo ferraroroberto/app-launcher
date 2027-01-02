@@ -577,8 +577,9 @@ async function readForward(target, manual) {
   const moved = !!(body.log_id && target.logId && body.log_id !== target.logId);
   if (body.log_id) target.logId = body.log_id;
   if (body.reset || moved) {
-    // Rotated, moved to another log by a resume, or further behind than one
-    // request may read: in each case the newest turns are what it wants.
+    // Rotated, moved to another log by a resume, rewound past turns already
+    // drawn, or further behind than one request may read: in each case the
+    // newest turns are what it wants.
     loadNewest();
     return 'reset';
   }
