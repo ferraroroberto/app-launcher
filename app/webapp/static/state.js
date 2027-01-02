@@ -741,6 +741,10 @@ export const els = {
   terminalMenu: document.getElementById('terminalMenu'),
   summaryModal: document.getElementById('summaryModal'),
   summaryModalText: document.getElementById('summaryModalText'),
+  readAloudSheet: document.getElementById('readAloudSheet'),
+  readAloudSheetClose: document.getElementById('readAloudSheetClose'),
+  readAloudVerbatim: document.getElementById('readAloudVerbatim'),
+  readAloudSummarize: document.getElementById('readAloudSummarize'),
 
   webauthnStatus: document.getElementById('webauthnStatus'),
   webauthnDevices: document.getElementById('webauthnDevices'),

@@ -82,6 +82,7 @@ from app.webapp.routers.machine import (
 from app.webapp.routers.sessions import (
     claude_code,
     conversation_link,
+    session_brief,
     session_chief_lane,
     session_compact_quit,
     session_load,
@@ -799,6 +800,7 @@ def _mount_routers(app: FastAPI) -> None:
     app.include_router(session_transcript.router)
     app.include_router(conversation_link.router)
     app.include_router(session_repo_diff.router)
+    app.include_router(session_brief.router)
     app.include_router(session_screen.router)
     app.include_router(session_load.router)
     app.include_router(session_model_switch.router)

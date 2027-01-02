@@ -18,7 +18,12 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e import _fake_clock
-from tests.e2e.fixtures.ui import open_row_menu, open_session_row, stub_session_mirror
+from tests.e2e.fixtures.ui import (
+    is_phone,
+    open_row_menu,
+    open_session_row,
+    stub_session_mirror,
+)
 from tests.e2e.fixtures.waits import stable_eval, wait_until
 
 pytestmark = pytest.mark.smoke
@@ -317,7 +322,13 @@ def _assert_copy_link_follows_a_late_link(page: Page, row, state: dict) -> None:
     page.locator("#terminalBack").click()
     expect(page.locator("#terminalOverlay")).to_be_hidden()
     row.locator(".session-kebab").click()
-    open_row_menu(page).locator("[data-item=session-copy-link-btn]").click()
+    item = open_row_menu(page).locator("[data-item=session-copy-link-btn]")
+    if is_phone(page):
+        # A touch row's swipe left is its Copy link.
+        expect(item).to_have_count(0)
+        page.keyboard.press("Escape")
+        return
+    item.click()
     page.wait_for_function("() => window.__copied.length === 2")
     assert page.evaluate("() => window.__copied[1]") == link
 

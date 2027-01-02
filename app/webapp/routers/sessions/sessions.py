@@ -65,7 +65,7 @@ from src.monitoring import lane_load
 from src.safe_files.safe_body import limited_upload
 from src.session_host_paths import sha_contains_commit
 from src.session_model import attach_models
-from src.session_view import context_snapshot
+from src.session_view import context_snapshot, lane_links
 from src.usage import origin as usage_origin
 from src.webapp_config import WebappConfig
 
@@ -178,6 +178,10 @@ async def claude_sessions(request: Request) -> Dict[str, Any]:
     Release, the row wears the chief chip), ``false`` on one that can be handed
     to it, and ``None`` where neither applies or the lane list can't be read.
 
+    ``issue_url`` is the page of the session's ``issue`` on its repo's own host
+    and ``has_brief`` whether the lane's dispatch brief is on file: the menus'
+    Issue and Brief items.
+
     ``last_turn_at`` is the epoch second of the session's newest
     real conversation line, read from its transcript, or ``None`` when that
     can't be read. The Telegram sheet's "Last activity" shows it;
@@ -241,6 +245,7 @@ async def _build_sessions_payload(cfg: WebappConfig, steps: BuildSteps) -> Dict[
         issues = card_summary.lane_issues(active["rows"], {})
         for sess in sessions:
             sess["issue"] = issues.get(str(sess.get("session_id") or ""))
+        await steps.run("lane_links", lane_links.attach, sessions, Path(cfg.projects_dir))
         sessions = await steps.run(
             "attach_last_turn", board.attach_last_turn, sessions, state["rows"]
         )

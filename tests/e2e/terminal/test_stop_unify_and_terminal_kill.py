@@ -34,7 +34,7 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e._readaloud_menu import stub_hub_health, wait_for_hub_probe
-from tests.e2e.fixtures.ui import open_session_row
+from tests.e2e.fixtures.ui import open_session_row, session_menu_labels
 from tests.e2e.fixtures.waits import BUILD_READOUT_MS
 
 pytestmark = [pytest.mark.smoke, pytest.mark.iphone]
@@ -146,11 +146,11 @@ def test_kill_from_terminal_view_stops_and_returns_to_list(
     authed_page.locator("#terminalMenu").click()
     menu = authed_page.locator(".terminal-menu")
     expect(menu).to_be_visible()
-    expect(menu.locator(".row-menu-label")).to_have_text(
+    expect(menu.locator(".row-menu-label")).to_have_text(session_menu_labels(authed_page,
         ["Interrupt", "Compact", "Compact and quit", "Hand to chief", "Rename", "Copy link", "Copy path",
          "Download snapshot", "Changed files", "Show repo diff", "Background tasks", "Links", "Read aloud",
          "Summarize & read", "Quit session"]
-    )
+    ))
     # The overlay's own copy of the unified stop (#253) — the same path the
     # row menu's Quit session calls, reached from inside the session view.
     expect(menu.locator("[data-item=action-stop-close]")).to_have_count(1)

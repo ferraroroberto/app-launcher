@@ -38,7 +38,11 @@ from playwright.sync_api import Page, expect
 from tests.e2e._contrast import contrast_ratio
 from tests.e2e._readaloud_menu import stub_hub_health, wait_for_hub_probe
 from tests.e2e._surface import surface
-from tests.e2e.fixtures.ui import open_session_row, stub_session_mirror
+from tests.e2e.fixtures.ui import (
+    open_session_row,
+    session_menu_labels,
+    stub_session_mirror,
+)
 from tests.e2e.fixtures.waits import OVERLAY_OPEN_MS, stable_eval, stable_read
 
 pytestmark = pytest.mark.smoke
@@ -388,11 +392,11 @@ def _assert_step_group_folds_and_items(authed_page: Page) -> None:
     menu = authed_page.locator(".terminal-menu")
     wait_for_hub_probe(authed_page)
     eye = _menu_item(authed_page, "Hide steps: tool calls and system entries")
-    expect(menu.locator(".row-menu-label")).to_have_text(
+    expect(menu.locator(".row-menu-label")).to_have_text(session_menu_labels(authed_page,
         ["Interrupt", "Compact", "Compact and quit", "Rename", "Copy link", "Copy path", "Download snapshot",
          "Changed files", "Show repo diff", "Background tasks", "Links", "Read aloud", "Summarize & read",
          "Hide steps", "Hide automatic", "Quit session"]
-    )
+    ))
     eye.click()
     expect(menu).to_be_hidden()
     expect(group).to_be_hidden()

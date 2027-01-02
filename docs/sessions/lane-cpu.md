@@ -14,7 +14,7 @@ The launcher averages the samples of the last 10 seconds. A reading is marked `h
 
 - **A session row** has a CPU ring with the share inside while the session works, and an icon of its state otherwise. Hovering says the share, the cores and the memory either way. The ring has no click: **Processes** in the row's ⋮ menu opens the lane's processes.
 - **The CPU fold**, under the rows and above Waiting to start, is folded until tapped. Its summary is the whole machine's figure; open, it has one bar split by owner and a row each for Lanes, Jobs, Apps, Other and Idle. These are the hub's `machine` and `owners` totals from its latest sample, sent as `cpu` on `GET /api/system/load`, the page header's own reading, so the header and the fold always show one sample. Shares are whole numbers that add up to the total shown. Other is the hub's `other`, `unknown` and `unseen` together.
-- **The session view** has the row's own pair of rings in its header, on every session, and **Processes** in its ⋮ menu.
+- **The session view** has the row's own pair of rings in its header, on every session, and **Processes** in its ⋮ menu (on a phone the only menu that has it).
 
 ## Unknown
 

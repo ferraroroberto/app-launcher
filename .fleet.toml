@@ -979,7 +979,10 @@ time_budget_s         = 600
 # Code-tab test serves (each needs its own /api/gates answer). One test, both projections.
 # 2026-12-31 (#3588): 713 -> 715, for tests/e2e/code/test_waiting_to_start.py: the Sessions card's Waiting to
 # start fold, which no existing Code-tab test serves (it needs its own answers). One test, both projections.
-test_budget = 715
+# 2027-01-02 (#3685): 715 -> 718, for tests/e2e/session/test_session_menu_phone.py: a chief lane's two menus,
+# which no existing session test serves (the phone needs a 390px touch context on both engines, and both need
+# a lane with an issue, a brief and a CPU reading). One phone test on both projections, one Chromium desktop node.
+test_budget = 718
 
 # --- static assets under the webapp's static dir -> Chromium smoke ----------
 [[e2e.rule]]

@@ -27,7 +27,11 @@ import pytest
 from playwright.sync_api import Page, expect
 
 from tests.e2e._readaloud_menu import stub_hub_health, wait_for_hub_probe
-from tests.e2e.fixtures.ui import open_session_row, stub_session_mirror
+from tests.e2e.fixtures.ui import (
+    open_session_row,
+    session_menu_labels,
+    stub_session_mirror,
+)
 from tests.e2e.fixtures.usage_events import capture_taps
 from tests.e2e.fixtures.waits import stable_read, wait_until
 
@@ -176,15 +180,15 @@ _DETACHED_CHAT_MENU = ["Compact", *_NAMES, *_VIEWS, *_CHAT_ONLY, "Quit session"]
 _CHAT_MENU = ["Interrupt", "Compact", "Compact and quit", *_NAMES, *_VIEWS, *_CHAT_ONLY, "Quit session"]
 
 
-def _assert_menu_is_a_vertical_icon_and_label_list(menu) -> None:
+def _assert_menu_is_a_vertical_icon_and_label_list(page: Page, menu) -> None:
     """#967's shape contract for the shared row-menu component, on the
     overlay's ⋮ menu in Terminal mode: Interrupt · Compact · Compact and quit ·
     the names · the views · Quit session (the chat-only rows are detached from
     the DOM, not hidden)."""
     labels = menu.locator(".row-menu-label")
-    expect(labels).to_have_text([label for label in _CHAT_MENU if label not in _CHAT_ONLY])
+    wanted = session_menu_labels(page, [label for label in _CHAT_MENU if label not in _CHAT_ONLY])
+    expect(labels).to_have_text(wanted)
     buttons = menu.locator("button")
-    expect(buttons).to_have_count(14)
     # Every item names its usage-log id, so each tap is counted.
     expect(menu.locator("button:not([data-track])")).to_have_count(0)
     for i in range(6):
@@ -216,7 +220,7 @@ def _assert_chat_menu_has_no_send_and_compacts(page: Page, menu, captured: dict,
     Compact sends /compact through the same /input route Chat's Send uses,
     and the toast names the verdict (#1218)."""
     expect(menu.locator('button[aria-label="Send message"]')).to_have_count(0)
-    expect(menu.locator(".row-menu-label")).to_have_text(labels)
+    expect(menu.locator(".row-menu-label")).to_have_text(session_menu_labels(page, labels))
     expect(page.locator("#sessionSendDialog")).to_have_count(0)
     _clear_toast(page)
     menu.locator('button[aria-label="Compact conversation"]').click()
@@ -263,7 +267,7 @@ def test_session_menu_is_a_vertical_list_with_no_send_item_for_either_kind(
     authed_page.goto(f"{base_url}/", wait_until="domcontentloaded")
 
     menu = _open_session_menu(authed_page, mode="terminal")
-    _assert_menu_is_a_vertical_icon_and_label_list(menu)
+    _assert_menu_is_a_vertical_icon_and_label_list(authed_page, menu)
     authed_page.keyboard.press("Escape")
     expect(menu).to_be_hidden()
     authed_page.locator("#sessionModeChat").click()

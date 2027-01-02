@@ -6,9 +6,10 @@
  * scrolling.
  *
  *   ⋮ menu — [Interrupt] · [Compact · Compact and quit, Claude sessions only] · [Restart] · [Hand to chief or
- *   Release from chief] · Rename · Copy link · Copy path · Download snapshot · Changed files · Show repo diff · [Background tasks, Claude
- *   sessions only] · [Processes, with a CPU reading] · Read aloud · [Summarize & read, hub up] · [Hide/Show steps · Hide/Show automatic,
- *   Chat mode only] · Quit session. Session commands first (mildest to most destructive), view and info next, Quit
+ *   Release from chief] · Rename · Copy link · Copy path · [Issue] · [Brief] · Download snapshot · Changed files · Show repo diff ·
+ *   [Background tasks, Claude sessions only] · [Processes, with a CPU reading] · Read aloud · [Summarize & read, hub up] ·
+ *   [Hide/Show steps · Hide/Show automatic, Chat mode only] · Quit session. A phone leaves out Copy path and Download snapshot,
+ *   and reaches Show repo diff through Changed files and Summarize & read through Read aloud, so the menu fits without scrolling. Session commands first (mildest to most destructive), view and info next, Quit
  *   session last; their names come from SESSION_COMMANDS (shared/session-kinds.js). Every
  *   item carries a constant data-track id, so each tap lands in the usage log. Copy link is the
  *   sessions list's own action (sessions.js::copySessionLink): the
@@ -36,6 +37,8 @@ import { SESSION_COMMANDS, isChiefSession } from '../shared/session-kinds.js';
 import { openRepoDiff, openSessionChanges } from '../changes/changes-overlay.js';
 import { hasBackgroundTasks, openBackgroundTasks } from '../background-tasks/background-tasks-sheet.js';
 import { openLaneProcesses } from '../sessions/lane-load.js';
+import { laneLinkItems } from '../sessions/lane-links.js';
+import { isPhoneLayout } from '../shell/layout.js';
 import { hasLinks, openLinks } from '../links/links-sheet.js';
 import { canHandToChief, canReleaseFromChief, handToChief, releaseFromChief } from '../chief-lane/chief-lane.js';
 import { openSnapshot } from '../snapshot/snapshot-sheet.js';
@@ -110,7 +113,7 @@ const COPY_LINK_ITEM = command('copyLink', {
 
 const COPY_PATH_ITEM = command('copyPath', {
   dataset: { item: 'overlay-copy-path-btn', track: 'terminal.session-menu.copy-path' },
-  hidden: function () { const s = currentSession(); return !s || !s.project_dir; },
+  hidden: function () { const s = currentSession(); return isPhoneLayout() || !s || !s.project_dir; },
   onTap: function () {
     const s = currentSession();
     if (s) copyProjectPath(s.project_dir);
@@ -118,11 +121,12 @@ const COPY_PATH_ITEM = command('copyPath', {
 });
 
 // Download snapshot: one HTML file holding the conversation, in both modes.
-// It is read from the transcript, so an agent with no reader has none.
+// It is read from the transcript, so an agent with no reader has none. Saving a
+// file is a desktop task, so a phone has none either.
 const SNAPSHOT_ITEM = {
   dataset: { item: 'overlay-snapshot-btn', track: 'terminal.download-snapshot' },
   glyph: 'download', label: 'Download snapshot',
-  hidden: function () { const s = currentSession(); return !s || !hasTranscriptReader(s); },
+  hidden: function () { const s = currentSession(); return isPhoneLayout() || !s || !hasTranscriptReader(s); },
   onTap: function () {
     const s = currentSession();
     if (s) openSnapshot(s);
@@ -130,11 +134,15 @@ const SNAPSHOT_ITEM = {
 };
 
 // Show repo diff: git's view of the whole checkout the session runs in, so it
-// also holds work from outside this session. Any agent, any mode.
+// also holds work from outside this session. Any agent, any mode. On a phone the
+// Changed files panel links to it, so only a session without that panel keeps it.
 const REPO_DIFF_ITEM = {
   dataset: { item: 'overlay-repo-diff-btn', track: 'terminal.repo-diff' },
   glyph: 'git-branch', label: 'Show repo diff',
-  hidden: function () { const s = currentSession(); return !s || !s.project_dir; },
+  hidden: function () {
+    const s = currentSession();
+    return !s || !s.project_dir || (isPhoneLayout() && hasChangedFiles(s));
+  },
   onTap: function () {
     const s = currentSession();
     if (s) openRepoDiff(s, sessionTitle(s));
@@ -280,7 +288,10 @@ export function wireTerminalMenu() {
     COPY_LINK_ITEM,
     COPY_PATH_ITEM,
   ];
-  const views = [
+  const views = laneLinkItems(currentSession, els.terminalMenu, {
+    issue: { item: 'overlay-issue-btn', track: 'terminal.session-menu.issue' },
+    brief: { item: 'overlay-brief-btn', track: 'terminal.session-menu.brief' },
+  }).concat([
     SNAPSHOT_ITEM,
     // Changed files: every file this session edited, folded from
     // its transcript into the changes panel. In both modes.
@@ -316,7 +327,7 @@ export function wireTerminalMenu() {
       onTap: toggleGroups,
     },
     HIDE_AUTOMATIC_ITEM,
-  ];
+  ]);
   // Quit session is danger, so the menu puts it last under its own divider.
   terminalMenu.attach('terminal', els.terminalMenu,
     inGroup('commands', commands).concat(inGroup('view', views), [QUIT_ITEM])

@@ -150,47 +150,60 @@ def scan_project_dirs(
     return results
 
 
-# ----------------------------------------------------------- github repo
+# ------------------------------------------------------------ remote URLs
 
 
-def _normalise_github_url(url: str) -> Optional[str]:
-    """Turn a git remote URL into a browsable GitHub repo URL, or ``None``.
+def _web_url(remote: str) -> Optional[str]:
+    """Turn a git remote URL into the repo's page on its host, or ``None``.
 
-    Handles the three common remote forms — SCP-style SSH
-    (``git@github.com:owner/repo.git``), HTTPS
-    (``https://github.com/owner/repo.git``), and the explicit
-    ``ssh://git@github.com/owner/repo`` form. Any non-GitHub host yields
-    ``None``. A trailing ``.git`` and surrounding slashes are stripped.
+    Handles SCP-style SSH (``git@host:owner/repo.git``), ``http(s)://``,
+    ``ssh://`` and ``git://``. Credentials and an SSH port are dropped, and a
+    trailing ``.git`` is stripped; an ``http(s)`` remote keeps its own scheme
+    and port. An SSH host without a dot is an alias from someone's SSH config,
+    not a web host, so it yields ``None``, as does a local path.
     """
-    scp = re.match(r"git@github\.com:(.+)", url, re.IGNORECASE)
-    if scp:
-        path = scp.group(1)
+    proto = re.match(
+        r"(https?|ssh|git)://(?:[^@/]+@)?([^/:@]+)(:\d+)?/(.+)", remote, re.IGNORECASE)
+    if proto:
+        scheme, host, port, path = proto.groups()
     else:
-        proto = re.match(
-            r"(?:https?|ssh|git)://(?:[^@/]+@)?github\.com/(.+)",
-            url,
-            re.IGNORECASE,
-        )
-        if not proto:
+        scp = re.match(r"(?:[^@/:]+@)?([^/:@]+):(?!//)(.+)", remote)
+        if not scp:
             return None
-        path = proto.group(1)
-
+        scheme, port = "ssh", None
+        host, path = scp.groups()
+    web = scheme.lower() in ("http", "https")
+    host = host.lower()
+    if not web and "." not in host:
+        return None
     path = path.strip("/")
     if path.lower().endswith(".git"):
-        path = path[:-4]
-    path = path.strip("/")
-    return f"https://github.com/{path}" if path else None
+        path = path[:-4].strip("/")
+    if not path:
+        return None
+    if not web or host == "github.com":
+        return f"https://{host}/{path}"
+    return f"{scheme.lower()}://{host}{port or ''}/{path}"
 
 
-def github_repo_url(project_dir: Path) -> Optional[str]:
-    """Resolve the GitHub repo URL for a project from its ``origin`` remote.
+def _git_config_path(project_dir: Path) -> Path:
+    """The ``config`` that holds the folder's remotes.
 
-    Reads ``<project_dir>/.git/config`` directly — no ``git`` subprocess
-    — and normalises the ``origin`` remote URL via
-    :func:`_normalise_github_url`. Returns ``None`` when the folder has
-    no ``.git/config``, no ``origin`` remote, or a non-GitHub remote.
+    A linked worktree's ``.git`` is a file naming its own git dir, whose
+    ``commondir`` names the main checkout's, where the remotes are.
     """
-    config_path = project_dir / ".git" / "config"
+    dot_git = project_dir / ".git"
+    if not dot_git.is_file():
+        return dot_git / "config"
+    git_dir = project_dir / dot_git.read_text(encoding="utf-8").partition("gitdir:")[2].strip()
+    common = git_dir / "commondir"
+    if common.is_file():
+        git_dir = git_dir / common.read_text(encoding="utf-8").strip()
+    return git_dir / "config"
+
+
+def _origin_remote(config_path: Path) -> Optional[str]:
+    """The ``origin`` remote's URL in a git config file, or ``None``."""
     if not config_path.is_file():
         return None
 
@@ -201,14 +214,45 @@ def github_repo_url(project_dir: Path) -> Optional[str]:
     parser = configparser.ConfigParser(strict=False)
     try:
         parser.read(config_path, encoding="utf-8")
-    except (OSError, configparser.Error) as exc:
+        raw = parser.get('remote "origin"', "url", fallback=None)
+    except (OSError, UnicodeDecodeError, configparser.Error) as exc:
         logger.warning(f"⚠️  Could not read {config_path} ({exc})")
         return None
+    return raw.strip() if raw else None
 
-    raw = parser.get('remote "origin"', "url", fallback=None)
-    if not raw:
+
+def github_repo_url(project_dir: Path) -> Optional[str]:
+    """Resolve the GitHub repo URL for a project from its ``origin`` remote.
+
+    Reads ``<project_dir>/.git/config`` directly — no ``git`` subprocess.
+    Returns ``None`` when the folder has no ``.git/config`` (a linked
+    worktree), no ``origin`` remote, or a non-GitHub remote.
+    """
+    url = _web_url(_origin_remote(project_dir / ".git" / "config") or "")
+    return url if url and url.startswith("https://github.com/") else None
+
+
+def repo_web_url(project_dir: Path) -> Optional[str]:
+    """The repo's page on whatever host its ``origin`` names, or ``None``.
+
+    Unlike :func:`github_repo_url` it accepts any host and a linked worktree.
+    """
+    try:
+        config_path = _git_config_path(project_dir)
+    except (OSError, UnicodeDecodeError) as exc:
+        logger.warning(f"⚠️  Could not read the git folder of {project_dir} ({exc})")
         return None
-    return _normalise_github_url(raw.strip())
+    return _web_url(_origin_remote(config_path) or "")
+
+
+def issue_url(project_dir: Path, number: int) -> Optional[str]:
+    """Issue ``number``'s page for the repo in ``project_dir``, or ``None``
+    when its remote names no web host. Any host but GitHub gets GitLab's path."""
+    base = repo_web_url(project_dir)
+    if base is None:
+        return None
+    middle = "issues" if base.startswith("https://github.com/") else "-/issues"
+    return f"{base}/{middle}/{number}"
 
 
 # ------------------------------------------------------------- git status

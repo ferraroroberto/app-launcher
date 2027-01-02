@@ -36,12 +36,26 @@ Another fleet app links to a Claude conversation as `https://<launcher>/#resume/
 
 The bar carries *‹* back (labelled *Back to Life*, *Back to Board* and so on: it returns to the tab the view was opened from, scrolled where it was, and to Code after a link straight to a session), the title, an icon-only **Terminal ⇄ Chat** toggle, and the **⋮** menu:
 
-The menu holds every session command, under one name in every menu of the app (the `SESSION_COMMANDS` table in `static/shared/session-kinds.js`): the commands first, mildest to most destructive, then what only shows something, then **Quit session** last. The Coding tab's row menu is the subset for managing many sessions at once: it has no **Interrupt**, and of the view items only Background tasks, Links and Processes.
+The menu holds every session command, under one name in every menu of the app (the `SESSION_COMMANDS` table in `static/shared/session-kinds.js`): the commands first, mildest to most destructive, then what only shows something, then **Quit session** last. The Coding tab's row menu is the subset for managing many sessions at once: it has no **Interrupt**, and of the view items only Issue, Brief, Background tasks, Links and Processes.
+
+On a **phone** (a touch screen up to 520px wide) both menus open whole, without scrolling, because what a desktop or another gesture does better is left out. Every other screen keeps every item.
+
+| Menu | Not on a phone | Instead |
+| --- | --- | --- |
+| Row | Copy link (any touch screen) | swipe the row left |
+| Row | Background tasks, Links, Processes | the session view's own menu |
+| Row, session view | Copy path | a desktop |
+| Session view | Download snapshot | a desktop |
+| Session view | Show repo diff | the link at the top of Changed files |
+| Session view | Summarize & read | the choice Read aloud offers |
+
 
 - **Rename · Copy link · Copy path · Quit session** — always (Copy path where the session has a folder).
 - **Compact and quit** — for a full-control Claude session other than the chief's and a Telegram one, and **Restart** — for a session the server says can resume (the chief has its own).
 - **Interrupt** — first, for a full-control session. It presses the agent's interrupt key in its terminal (Esc, or Ctrl+C for Grok Build, which ignores Esc), which ends its current action and leaves the session open, and works in Chat too with no terminal connected. Nothing can see the agent take the key, so the toast names the key that was sent, not that the agent stopped. A detached session and a hidden Telegram session have none, and in Chat a Claude session whose turn has finished hides it.
 - Every item's tap is counted in the usage log under its own constant id (`terminal.session-menu.stop` and the like).
+- **Issue `repo#N`** — in both menus, for a session whose active-issue marker names one. It opens the issue in a new tab on the host the repo's `origin` remote names: `/issues/N` on GitHub, GitLab's `/-/issues/N` on any other host. The server builds the link (`issue_url` on the session list), and a remote that names no web host gives no item.
+- **Brief** — in both menus, for a lane whose issue has a dispatch brief on file. It shows the text as Markdown in the file viewer. Briefs are kept per issue (the newest 100), so a lane started again shows its newest one. `GET /api/claude-code/sessions/{sid}/brief` returns it, passkey-gated, and answers 404 for a session with no issue or no brief.
 - **Download snapshot** — for any agent with a transcript reader, in either mode. See [Download snapshot](#download-snapshot).
 - **Hide steps** (or **Show steps** once hidden) and **Hide automatic** (or **Show automatic**) — while Chat is showing.
 - **Compact** — for a Claude session. One tap sends `/compact` through the same verified input route as Chat's Send, in either mode, and the toast says whether it landed.
@@ -51,7 +65,7 @@ The menu holds every session command, under one name in every menu of the app (t
 - **Links** — for any agent with a transcript reader, in either mode and in the Coding tab's row menu. See [Links](#links).
 - **Processes** — for a session with a CPU reading, in either mode and in the Coding tab's row menu: the processes behind its [CPU share](lane-cpu.md#processes).
 - **Hand to chief** or **Release from chief** — whichever applies, in either mode and in the Coding tab's row menu. See [Hand to chief](#hand-to-chief).
-- **Read aloud** and **Summarize & read** — in either mode. Read aloud turns into **Stop reading** while speech plays, and the ⋮ button pulses green so a read in progress shows with the menu closed. Summarize & read appears once the hub answers its health probe. See [Read aloud](interactive-terminal.md).
+- **Read aloud** and **Summarize & read** — in either mode. Read aloud turns into **Stop reading** while speech plays, and the ⋮ button pulses green so a read in progress shows with the menu closed. Summarize & read appears once the hub answers its health probe; on a phone Read aloud then asks which of the two in a small sheet. See [Read aloud](interactive-terminal.md).
 
 The phone's floating tab bar hides while the session view is open.
 
@@ -100,7 +114,7 @@ The **Background tasks** sheet lists what the session launched with `run_in_back
 
 ## Changed files
 
-The ⋮ menu's **Changed files** lists every file this session's edits created, modified or deleted, in the same panel as the Coding tab's Show diff, so the two viewers match. It is the session's own edits, not the repo's state: the ⋮ menu's **Show repo diff** is the other view, git's diff of the folder the session runs in (`GET /api/claude-code/sessions/{sid}/repo-changes`, read-only, with a note that it includes work from outside the session):
+The ⋮ menu's **Changed files** lists every file this session's edits created, modified or deleted, in the same panel as the Coding tab's Show diff, so the two viewers match. It is the session's own edits, not the repo's state: the ⋮ menu's **Show repo diff** is the other view, git's diff of the folder the session runs in, also linked at the top of this panel (`GET /api/claude-code/sessions/{sid}/repo-changes`, read-only, with a note that it includes work from outside the session):
 
 - The summary line says what was read: `3 files · +9 −3 · from this session's transcript`.
 - Each file carries a badge — **A** created by the session, **M** modified, **D** deleted, **R** moved by a shell command — and its `+N −M`. A removal or move done in a shell (`rm`, `git rm`, `mv`, `git mv`) is read off the recorded command, best effort, and shows a *via* hint; a command the fold can't read (glob, variable, `xargs`, `find -delete`) adds a footer pointing at Show repo diff. The totals are the sum of the Chat steps' own counts; a failed step counts nowhere.

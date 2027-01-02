@@ -2,7 +2,7 @@
  *
  * A row is the Life tab's conversation row (actionRow): one tap into the
  * session overlay, a title over one meta line, its CPU and context rings, then a kebab (⋮)
- * opening the row's floating action menu (Terminal · Chat · Rename · Restart ·
+ * opening the row's floating action menu (Terminal · Chat · Issue · Brief · Rename · Restart ·
  * Compact · Compact and quit · Quit session). On a touch screen it swipes right to Quit and left to Copy link.
  *
  * The kebab replaces the gear, not the action set: the gear becomes a
@@ -50,6 +50,8 @@ import { failedFetchState, setAsyncState } from '../widgets/async-state.js';
 import { attentionChip, chip, sessionMarkState, sessionRowMeta, sessionStatusParts } from '../widgets/glance.js';
 import { ACTION_ROW_MENU, actionRow } from '../widgets/action-rows.js';
 import { openLaneProcesses, wireLaneLoad } from './lane-load.js';
+import { laneLinkItems } from './lane-links.js';
+import { isPhoneLayout } from '../shell/layout.js';
 import { sessionRings } from './session-rings.js';
 import { swipeInProgress } from '../_vendored/controls/action-row/swipe.js';
 import { renderUsage } from '../widgets/usage-meter.js';
@@ -239,9 +241,11 @@ export function renderSessions() {
 //   · Chat — every row whose agent has a transcript reader (Claude and Codex;
 //     hasTranscriptReader mirrors the endpoint's flavour map): the same overlay
 //     in Chat mode, read from the agent's native history, never the PTY capture.
-//   · Background tasks — Claude rows: the sheet of what the session launched
-//     with run_in_background or Monitor (running and finished).
-//   · Processes — the processes behind the CPU ring, where there is a reading.
+//   · Issue and Brief (lane-links.js) — the issue the session works on, and the
+//     brief its lane was dispatched with, each where there is one.
+//   · Background tasks (Claude rows), Links and Processes (where there is a CPU
+//     reading) — views of the session. Not on a phone, where the session view's
+//     own menu has all three and this one has to fit the screen.
 //   · Open in new window — full-control rows on a desktop browser only:
 //     the PC Edge window, whatever the "Open sessions in a new window"
 //     setting says.
@@ -249,9 +253,10 @@ export function renderSessions() {
 //     in sessionTitle()'s precedence, for both kinds. Submitting a blank
 //     title clears it, reverting to the automatic precedence.
 //   · Copy path — the full project path the row's context
-//     line now shortens to its folder name; the toast shows it on a phone.
+//     line now shortens to its folder name. Not on a phone.
 //   · Copy link — the session bar's own action (copySessionLink), so a
-//     link can be taken without opening the session.
+//     link can be taken without opening the session. Not on a touch screen,
+//     where the row's swipe left does it.
 //   · Restart — where `restart` is null: quit, then resume in the same folder.
 //   · Hand to chief / Release from chief — whichever applies (`chief_lane`,
 //     the server's verdict); the chief's own row has neither.
@@ -356,54 +361,19 @@ function sessionMeta(s, isChief, remote) {
 
 // The row menu's items in three blocks: open, manage, end (Quit session last).
 function sessionMenuItems(s, kebab, isChief, remote) {
-  const open = [
-    {
-      dataset: { item: 'session-terminal-btn' }, glyph: 'terminal',
-      label: 'Terminal', ariaLabel: 'Open terminal',
-      hidden: remote,
-      onTap: function () { openSession(s, 'terminal'); },
-    },
-    {
-      dataset: { item: 'session-chat-btn' }, glyph: 'messages-square',
-      label: 'Chat', ariaLabel: 'Open chat',
-      hidden: !hasTranscriptReader(s),
-      onTap: function () { openSession(s, 'chat'); },
-    },
-    {
-      dataset: { item: 'session-tasks-btn' }, glyph: 'clipboard-list',
-      label: 'Background tasks', ariaLabel: 'Show background tasks',
-      hidden: !hasBackgroundTasks(s),
-      onTap: function () { openBackgroundTasks(s); },
-    },
-    {
-      dataset: { item: 'session-links-btn' }, glyph: 'link',
-      label: 'Links', ariaLabel: 'Show links',
-      hidden: !hasLinks(s),
-      onTap: function () { openLinks(s); },
-    },
-    command('processes', {
-      dataset: { item: 'session-processes-btn', track: 'sessions.processes' },
-      hidden: !s.load,
-      onTap: function () { openLaneProcesses(s); },
-    }),
-    {
-      dataset: { item: 'session-open-window-btn' }, glyph: 'monitor',
-      label: 'Open in new window', ariaLabel: 'Open in a new window',
-      hidden: remote || !isDesktopClient(),
-      onTap: function () { openWindowFromMenu(s); },
-    },
-  ];
+  const open = openItems(s, kebab, remote);
   const manage = [
     command('rename', {
       onTap: function () { openSessionRename(s); },
     }),
     command('copyPath', {
-      dataset: { item: 'session-copy-path-btn' },
-      hidden: !s.project_dir,
+      dataset: { item: 'session-copy-path-btn', track: 'sessions.copy-path' },
+      hidden: isPhoneLayout() || !s.project_dir,
       onTap: function () { copyProjectPath(s.project_dir); },
     }),
     command('copyLink', {
       dataset: { item: 'session-copy-link-btn', track: 'sessions.copy-link' },
+      hidden: !isDesktopClient(),
       onTap: function () { copySessionLink(s); },
     }),
     command('restart', {
@@ -438,6 +408,53 @@ function sessionMenuItems(s, kebab, isChief, remote) {
     }),
   ];
   return inGroup('open', open).concat(inGroup('manage', manage), inGroup('end', end));
+}
+
+// The first block: what opens the session or a view of it.
+function openItems(s, kebab, remote) {
+  const links = laneLinkItems(function () { return s; }, kebab, {
+    issue: { item: 'session-issue-btn', track: 'sessions.issue' },
+    brief: { item: 'session-brief-btn', track: 'sessions.brief' },
+  });
+  return [
+    {
+      dataset: { item: 'session-terminal-btn' }, glyph: 'terminal',
+      label: 'Terminal', ariaLabel: 'Open terminal',
+      hidden: remote,
+      onTap: function () { openSession(s, 'terminal'); },
+    },
+    {
+      dataset: { item: 'session-chat-btn' }, glyph: 'messages-square',
+      label: 'Chat', ariaLabel: 'Open chat',
+      hidden: !hasTranscriptReader(s),
+      onTap: function () { openSession(s, 'chat'); },
+    },
+    links[0],
+    links[1],
+    {
+      dataset: { item: 'session-tasks-btn', track: 'sessions.background-tasks' }, glyph: 'clipboard-list',
+      label: 'Background tasks', ariaLabel: 'Show background tasks',
+      hidden: isPhoneLayout() || !hasBackgroundTasks(s),
+      onTap: function () { openBackgroundTasks(s); },
+    },
+    {
+      dataset: { item: 'session-links-btn', track: 'sessions.links' }, glyph: 'link',
+      label: 'Links', ariaLabel: 'Show links',
+      hidden: isPhoneLayout() || !hasLinks(s),
+      onTap: function () { openLinks(s); },
+    },
+    command('processes', {
+      dataset: { item: 'session-processes-btn', track: 'sessions.processes' },
+      hidden: isPhoneLayout() || !s.load,
+      onTap: function () { openLaneProcesses(s); },
+    }),
+    {
+      dataset: { item: 'session-open-window-btn' }, glyph: 'monitor',
+      label: 'Open in new window', ariaLabel: 'Open in a new window',
+      hidden: remote || !isDesktopClient(),
+      onTap: function () { openWindowFromMenu(s); },
+    },
+  ];
 }
 
 // One shared command with this menu's own hook, gate and action.

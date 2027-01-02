@@ -15,6 +15,7 @@ export const SESSION_COMMANDS = {
   rename: { glyph: 'pencil', label: 'Rename', ariaLabel: 'Rename session' },
   copyLink: { glyph: 'link', label: 'Copy link', ariaLabel: 'Copy session link' },
   copyPath: { glyph: 'copy', label: 'Copy path', ariaLabel: 'Copy the project path' },
+  brief: { glyph: 'notebook-text', label: 'Brief', ariaLabel: 'Show the brief this session was started with' },
   processes: { glyph: 'gauge', label: 'Processes', ariaLabel: 'Show processes' },
   quit: { glyph: 'octagon-x', label: 'Quit session', ariaLabel: 'Quit session', danger: true },
 };

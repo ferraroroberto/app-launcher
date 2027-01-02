@@ -228,6 +228,20 @@ def life_launch_switch(page: Page, switch_id: str) -> None:
     expect(menu).to_be_hidden()
 
 
+# What the session view's menu leaves out on a phone, so it fits the screen.
+_NOT_ON_A_PHONE = {"Copy path", "Download snapshot", "Show repo diff", "Summarize & read"}
+
+
+def is_phone(page: Page) -> bool:
+    """Whether the page is in the phone band (``static/shell/layout.js``)."""
+    return page.evaluate("() => matchMedia('(pointer: coarse) and (max-width: 520px)').matches")
+
+
+def session_menu_labels(page: Page, labels: list) -> list:
+    """``labels`` of the session view's menu, less the ones a phone leaves out."""
+    return [x for x in labels if x not in _NOT_ON_A_PHONE] if is_phone(page) else labels
+
+
 def open_row_menu(page: Page):
     """The open row menu (any ⋮ kebab's). The vendored row-menu (#1565)
     mounts a menu only while it is open, on <body> (or the open <dialog>),

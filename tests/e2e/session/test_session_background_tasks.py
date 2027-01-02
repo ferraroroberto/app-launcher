@@ -21,7 +21,7 @@ import re
 import pytest
 from playwright.sync_api import Page, expect
 
-from tests.e2e.fixtures.ui import open_row_menu
+from tests.e2e.fixtures.ui import is_phone, open_row_menu
 from tests.e2e.fixtures.waits import (
     OVERLAY_OPEN_MS,
     flush_requests,
@@ -244,12 +244,18 @@ def _assert_a_slow_read_from_an_earlier_open_is_dropped(page: Page) -> None:
 
 
 def _assert_the_row_menu_opens_it_too(page: Page) -> None:
-    """The item is in the Coding row's own ⋮ menu for a Claude session too."""
+    """The item is in the Coding row's own ⋮ menu for a Claude session too,
+    except on a phone, where that menu has to fit the screen."""
     _serve_tasks(page, _TASKS)
     page.locator("#terminalBack").click()
     expect(page.locator("#terminalOverlay")).to_be_hidden()
     _row(page, _SID).locator(".session-kebab").click()
-    open_row_menu(page).locator("[data-item=session-tasks-btn]").click()
+    item = open_row_menu(page).locator("[data-item=session-tasks-btn]")
+    if is_phone(page):
+        expect(item).to_have_count(0)
+        page.keyboard.press("Escape")
+        return
+    item.click()
     expect(page.locator("#bgTasksSheet")).to_be_visible()
     expect(page.locator("#bgTasksBody .bg-task")).to_have_count(4)
     page.locator("#bgTasksDone").click()
