@@ -278,8 +278,11 @@ def test_the_sheet_names_the_owner_and_restarts_only_after_a_confirm(
 
 def _refetch_health(page: Page) -> None:
     """Coming back to the page reads the verdict again (``fetchSystemLoad``
-    on ``visibilitychange``); an open sheet re-renders from it."""
-    page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+    on ``visibilitychange``); an open sheet re-renders from it. The poll ignores
+    a return while a read is out, and the verdict can paint before the load read
+    beside it ends, so this waits for that read."""
+    with page.expect_response(re.compile(r".*/api/system/load$")):
+        page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
 
 
 def _machine(ports, commit) -> dict:

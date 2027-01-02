@@ -90,14 +90,14 @@ def _arrow_keys_enter_and_escape(page: Page) -> None:
 
     # Typing picks the first match, so Enter alone takes it.
     field.click()
-    page.keyboard.press("Control+a")
+    page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type("vo")
     page.keyboard.press("Enter")
     expect(page.locator(_HIDDEN)).to_have_value("voice-transcriber")
 
     # Escape closes the list and drops what was typed, keeping the committed pick.
     field.click()
-    page.keyboard.press("Control+a")
+    page.keyboard.press("ControlOrMeta+a")
     page.keyboard.type("zzz")
     expect(_options(page)).to_have_text(["All projects"])
     expect(page.locator(f"{_LIST} .board-repo-empty")).to_be_visible()

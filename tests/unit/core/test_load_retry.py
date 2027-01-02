@@ -116,3 +116,27 @@ def test_the_plugin_records_a_failed_report(tmp_path: Path) -> None:
     assert [(r["nodeid"], r["load"]) for r in rows] == [
         ("test_inner.py::test_stalls", True), ("test_inner.py::test_wrong", False),
     ]
+
+
+@pytest.mark.parametrize("error, code, runs", [
+    ('TimeoutError("timed out")', 0, 2),
+    ('AssertionError("wrong")', 1, 1),
+])
+def test_run_repeats_a_timeout_once_and_never_a_wrong_answer(tmp_path: Path, error: str, code: int, runs: int) -> None:
+    (tmp_path / "test_inner.py").write_text(textwrap.dedent(f"""
+        from pathlib import Path
+
+        def test_first_time_only():
+            with open("runs.txt", "a") as fh:
+                fh.write("x")
+            if len(Path("runs.txt").read_text()) == 1:
+                raise {error}
+    """), encoding="utf-8")
+    env = {k: v for k, v in os.environ.items() if not k.startswith("PYTEST_XDIST_")}
+    done = subprocess.run(
+        [sys.executable, "-m", "tests._load_retry", "run", "-q", "test_inner.py"],
+        cwd=tmp_path, env={**env, "PYTHONPATH": str(PROJECT_ROOT)}, capture_output=True, text=True, timeout=90,
+        creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+    )
+    assert (done.returncode, len((tmp_path / "runs.txt").read_text())) == (code, runs), done.stdout
+    assert ("FLAKY" in done.stdout) == (code == 0)

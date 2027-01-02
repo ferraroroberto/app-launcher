@@ -402,6 +402,8 @@ def test_disabled_nightly_drops_its_adopter_reds(fleet, jobs):
 
 def test_cooldown_blocks_a_second_start(fleet, monkeypatch):
     started = []
+    # Put back after the test: a later one on this worker would join the stand-in thread.
+    monkeypatch.setattr(ci_runs, "_refresh_thread", None)
     monkeypatch.setattr(ci_runs.threading, "Thread", lambda **kw: SimpleNamespace(start=lambda: started.append(kw)))
     ci_runs.reset_ci_cache()
     assert ci_runs.start_refresh(OWNER, "x", fleet.projects, now=1000.0) is True
