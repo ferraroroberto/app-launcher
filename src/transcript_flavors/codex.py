@@ -17,13 +17,13 @@ from src.transcript_flavors._shared import (
     _attach_result,
     _blocks_text,
     _entry,
-    _loads,
     _text_entry,
     _tool_action,
     _tool_summary,
     _with_action,
     _with_diff,
     diff_counts,
+    parse_line,
 )
 
 # Codex user-role messages that are harness plumbing, not a typed prompt —
@@ -208,7 +208,7 @@ def codex_entries(lines: List[Line], *, uncapped: bool = False) -> List[Entry]:
     open_calls: Dict[str, Entry] = {}
     patch_steps: Dict[str, List[Entry]] = {}    # call id → the per-file steps of its patch
     for offset, raw in lines:
-        obj = _loads(raw)
+        obj = parse_line(raw)
         if obj is None or obj.get("type") != "response_item":
             continue
         payload = obj.get("payload")

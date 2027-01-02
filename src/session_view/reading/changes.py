@@ -49,9 +49,9 @@ from src.session_view.reading.transcript import FLAVORS
 from src.transcript_flavors._shared import (
     DIFF_FULL_BYTES,
     Hunk,
-    _loads,
     cap_diff,
     diff_counts,
+    parse_line,
 )
 from src.transcript_flavors.claude import recorded_edit
 
@@ -137,7 +137,7 @@ def _claude_shell_call(raw: bytes, project: Optional[str]) -> Optional[Tuple[byt
     or move files, else None."""
     if not _SHELL_CALL.search(raw) or not _MAY_CHANGE_FILES.search(raw):
         return None
-    obj = _loads(raw.decode("utf-8", errors="replace"))
+    obj = parse_line(raw.decode("utf-8", errors="replace"))
     content = (obj.get("message") or {}).get("content") if isinstance(obj, dict) else None
     for block in content if isinstance(content, list) else []:
         if isinstance(block, dict) and block.get("type") == "tool_use" and isinstance(block.get("id"), str):
@@ -148,7 +148,7 @@ def _claude_shell_call(raw: bytes, project: Optional[str]) -> Optional[Tuple[byt
 
 def _claude_result_failed(raw: bytes) -> bool:
     """Whether a result line reports its call as failed."""
-    obj = _loads(raw.decode("utf-8", errors="replace"))
+    obj = parse_line(raw.decode("utf-8", errors="replace"))
     content = (obj.get("message") or {}).get("content") if isinstance(obj, dict) else None
     return any(isinstance(b, dict) and b.get("type") == "tool_result" and b.get("is_error")
                for b in content or []) if isinstance(content, list) else False
@@ -187,7 +187,7 @@ def _claude_edits(path: Path, needle: Optional[bytes] = None, before: Optional[i
                     continue
                 if needle is not None and needle not in raw:
                     continue
-                obj = _loads(raw.decode("utf-8", errors="replace"))
+                obj = parse_line(raw.decode("utf-8", errors="replace"))
                 if obj is None or obj.get("type") != "user":
                     continue
                 content = (obj.get("message") or {}).get("content")

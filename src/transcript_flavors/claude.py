@@ -30,7 +30,6 @@ from src.transcript_flavors._shared import (
     _harness_label,
     _image_refs,
     _line_image_blocks,
-    _loads,
     _text_entry,
     _tool_action,
     _tool_description,
@@ -39,6 +38,7 @@ from src.transcript_flavors._shared import (
     _with_placeholders,
     cap_diff,
     diff_counts,
+    parse_line,
     recorded_hunks,
 )
 
@@ -140,7 +140,7 @@ def claude_entries(lines: List[Line], *, uncapped: bool = False) -> List[Entry]:
     open_calls: Dict[str, Entry] = {}
     assistant_by_mid: Dict[str, Entry] = {}
     for offset, raw in lines:
-        obj = _loads(raw)
+        obj = parse_line(raw)
         if obj is None:
             continue
         kind = obj.get("type")
@@ -367,7 +367,7 @@ def sent_file_at(raw: str, n: int) -> Optional[Tuple[str, Optional[str]]]:
     """``(path as written, the line's cwd)`` of sent file ``n`` on one
     assistant line, else None. Numbered the way :func:`claude_entries` numbers
     them: every ``SendUserFile`` block on the line, in order."""
-    obj = _loads(raw)
+    obj = parse_line(raw)
     if obj is None or obj.get("type") != "assistant" or n < 0:
         return None
     msg = obj.get("message") if isinstance(obj.get("message"), dict) else {}
@@ -384,7 +384,7 @@ def sent_file_at(raw: str, n: int) -> Optional[Tuple[str, Optional[str]]]:
 def claude_line_key(raw: str) -> Optional[str]:
     """The ``message.id`` of an assistant line — the key that groups one
     message's one-line-per-block records — else None (self-contained line)."""
-    obj = _loads(raw)
+    obj = parse_line(raw)
     if obj is None or obj.get("type") != "assistant":
         return None
     msg = obj.get("message") if isinstance(obj.get("message"), dict) else {}

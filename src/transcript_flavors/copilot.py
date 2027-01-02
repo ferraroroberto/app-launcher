@@ -14,12 +14,12 @@ from src.transcript_flavors._shared import (
     Line,
     _attach_result,
     _entry,
-    _loads,
     _text_entry,
     _tool_action,
     _tool_description,
     _tool_summary,
     _with_action,
+    parse_line,
 )
 
 # Copilot's own bookkeeping event families, none of which carry conversation
@@ -170,7 +170,7 @@ def copilot_entries(lines: List[Line], *, uncapped: bool = False) -> List[Entry]
     # ask_user answers by call id, recorded just before the call completes.
     answers: Dict[str, Dict[str, str]] = {}
     for offset, raw in lines:
-        obj = _loads(raw)
+        obj = parse_line(raw)
         if obj is None:
             continue
         data = obj.get("data") if isinstance(obj.get("data"), dict) else {}
@@ -266,7 +266,7 @@ def _copilot_owner(obj: Optional[Dict[str, Any]]) -> str:
 
 def copilot_main_entries(lines: List[Line]) -> List[Entry]:
     """:func:`copilot_entries` of the main agent's own events."""
-    return copilot_entries([line for line in lines if not _copilot_owner(_loads(line[1]))])
+    return copilot_entries([line for line in lines if not _copilot_owner(parse_line(line[1]))])
 
 
 def copilot_running_subagents(lines: List[Line]) -> int:
@@ -278,7 +278,7 @@ def copilot_running_subagents(lines: List[Line]) -> int:
     for _, raw in lines:
         if '"agentId"' not in raw:
             continue
-        obj = _loads(raw)
+        obj = parse_line(raw)
         agent = _copilot_owner(obj)
         if not agent:
             continue

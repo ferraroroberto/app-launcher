@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import List, NamedTuple, Optional, Set, Tuple
 
 from src.session_view.reading.transcript_lines import read_lines_before
-from src.transcript_flavors._shared import Line, _loads
+from src.transcript_flavors._shared import Line, parse_line
 
 # How far back a rewind's target is looked for. One further away is not found
 # and its turns stay in view, which bounds what one read can cost.
@@ -40,7 +40,7 @@ class _Link(NamedTuple):
 
 def _link(raw: str) -> Optional[_Link]:
     """The line's link, or None for metadata and a sub-agent's own traffic."""
-    obj = _loads(raw)
+    obj = parse_line(raw)
     if obj is None or not isinstance(obj.get("uuid"), str) or "parentUuid" not in obj or obj.get("isSidechain"):
         return None
     msg = obj.get("message") if isinstance(obj.get("message"), dict) else {}

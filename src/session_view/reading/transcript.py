@@ -58,8 +58,8 @@ from src.transcript_flavors._shared import (
     Line,
     _image_data,
     _line_image_blocks,
-    _loads,
     cap_diff,
+    parse_line,
     parse_memo,
     result_pairs,
 )
@@ -788,7 +788,7 @@ def transcript_image(path: Path, offset: int, n: int, flavor: str) -> Optional[T
     raw = line_at(path, offset, IMAGE_LINE_CAP)
     if raw is None:
         return None
-    obj = _loads(raw)
+    obj = parse_line(raw)
     msg = obj.get("message") if obj and isinstance(obj.get("message"), dict) else {}
     blocks = _line_image_blocks(msg.get("content"))
     if n >= len(blocks):
