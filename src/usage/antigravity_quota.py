@@ -9,7 +9,8 @@ The CLI spawn takes a couple of seconds, so a sweep runs on a background
 thread at most every :data:`AGY_USAGE_TTL_SECONDS` and the 5 s poll reads the
 last result (the same shape as Grok's spend row in :mod:`src.usage.quota`).
 A reading that cannot be established is its own ``unknown`` state, never 0 or
-100 percent.
+100 percent. The same holds for one window: a window already running that
+reports nothing used has no percentage, and says why.
 """
 
 from __future__ import annotations
@@ -19,7 +20,7 @@ import logging
 import shutil
 import subprocess
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from threading import Lock, Thread
 from typing import Any, Callable, Dict, Optional
 
@@ -40,6 +41,9 @@ AGY_STALE_AFTER_SECONDS = 3600.0
 _WINDOWS = {"5h": ("five_hour", 300), "weekly": ("weekly", 10080)}
 # The Gemini group is the row's headline: it is what a Neon lane spends.
 _GEMINI_GROUP_PREFIX = "gemini"
+# An unused window resets a full window from the moment it is asked; this much
+# clock skew and CLI run time still counts as unused.
+_UNUSED_RESET_SLACK = timedelta(seconds=120)
 
 _cache_lock = Lock()
 _cache: Dict[str, Any] = {}
@@ -61,22 +65,39 @@ def _reset_instant(text: Any) -> Optional[str]:
     return text
 
 
-def _bucket_window(bucket: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+def _is_running(resets_at: Optional[str], minutes: int, now: datetime) -> bool:
+    """Whether the window started before this reading, going by its reset."""
+    if resets_at is None:
+        return False
+    reset = datetime.fromisoformat(resets_at.replace("Z", "+00:00"))
+    return reset - now < timedelta(minutes=minutes) - _UNUSED_RESET_SLACK
+
+
+def _bucket_window(bucket: Dict[str, Any], now: datetime) -> Optional[Dict[str, Any]]:
     spec = _WINDOWS.get(str(bucket.get("window") or ""))
     remaining = bucket.get("remaining_fraction")
     if spec is None or isinstance(remaining, bool) or not isinstance(remaining, (int, float)):
         return None
     if not 0.0 <= remaining <= 1.0:
         return None
-    return {
+    window: Dict[str, Any] = {
         "key": spec[0],
-        "used_percentage": round((1.0 - float(remaining)) * 100.0, 1),
+        "used_percentage": 0.0,
         "resets_at": _reset_instant(bucket.get("reset_time")),
         "duration_minutes": spec[1],
     }
+    if remaining < 1.0:
+        # Any use at all reads as use: rounding must not turn it into 0%.
+        window["used_percentage"] = max(round((1.0 - float(remaining)) * 100.0, 1), 0.1)
+    elif _is_running(window["resets_at"], spec[1], now):
+        window["used_percentage"] = None
+        window["reason"] = "running_window_reports_no_use"
+    return window
 
 
-def parse_agy_usage(stdout: str) -> Optional[Dict[str, Any]]:
+def parse_agy_usage(
+    stdout: str, *, now: Optional[datetime] = None
+) -> Optional[Dict[str, Any]]:
     """The two groups' windows from ``agy usage --output-format json``.
 
     Returns ``{"gemini": {...}, "other": {...}}`` where each side maps
@@ -94,6 +115,7 @@ def parse_agy_usage(stdout: str) -> Optional[Dict[str, Any]]:
     groups = body.get("groups") if isinstance(body, dict) else None
     if not isinstance(groups, list):
         return None
+    asked_at = now or datetime.now(timezone.utc)
     parsed: Dict[str, Dict[str, Any]] = {
         "gemini": {"five_hour": None, "weekly": None},
         "other": {"five_hour": None, "weekly": None},
@@ -104,7 +126,7 @@ def parse_agy_usage(stdout: str) -> Optional[Dict[str, Any]]:
         name = str(group.get("name") or "").lower()
         side = "gemini" if name.startswith(_GEMINI_GROUP_PREFIX) else "other"
         for bucket in group.get("buckets") or []:
-            window = _bucket_window(bucket) if isinstance(bucket, dict) else None
+            window = _bucket_window(bucket, asked_at) if isinstance(bucket, dict) else None
             if window is not None:
                 parsed[side][window.pop("key")] = window
     if parsed["gemini"]["five_hour"] is None and parsed["gemini"]["weekly"] is None:
@@ -175,7 +197,7 @@ def read_agy_line(
     if not exe:
         return _line("unsupported", "agy_not_installed", None, stamp)
     output = runner(exe)
-    parsed = parse_agy_usage(output) if output is not None else None
+    parsed = parse_agy_usage(output, now=now) if output is not None else None
     if parsed is not None:
         return _line("available", "agy_usage", parsed, stamp)
     reason = "agy_usage_unreadable"
