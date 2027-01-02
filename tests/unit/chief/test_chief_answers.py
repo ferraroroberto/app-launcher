@@ -105,7 +105,7 @@ def test_malformed_body_is_refused(webapp_client, _bypass_gate, body):
 
 
 def _plan(*waiting: dict, updated_at: str = "v1", state: str = "ok") -> dict:
-    return {"state": state, "updated_at": updated_at, "waiting_on_roberto": list(waiting)}
+    return {"state": state, "updated_at": updated_at, "waiting_on_roberto": list(waiting)}  # term-name-exempt: the plan format's own field name
 
 
 _ASK = {"id": "q", "question": "Ship it?", "asked_at": "2026-10-10"}

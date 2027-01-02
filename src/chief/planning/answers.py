@@ -91,7 +91,7 @@ def _asks(plan: Mapping[str, Any]) -> Dict[str, Dict[str, str]]:
     """What is waiting now, by key: the question's wording, asked date and,
     for an id-less item, the plan version its position belongs to."""
     asks = {}
-    for index, item in enumerate(plan.get("waiting_on_roberto") or []):
+    for index, item in enumerate(plan.get("waiting_on_roberto") or []):  # term-name-exempt: the plan format's own field name
         question = _one_line(item.get("question") or item.get("text"))
         asks[item_key(item, index)] = {
             "ask": f"{item.get('asked_at') or ''} {question}",
