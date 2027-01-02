@@ -348,7 +348,7 @@ def _context_chip(page: Page):
 def test_the_context_chip_shows_from_fifty_percent_and_follows_the_context(
     authed_page: Page, base_url: str
 ) -> None:
-    """No chip one point under 50 %; at 50 % an attention chip names the
+    """No chip one point under 50 %; at 50 % a red chip names the
     highest figure (#1434); it follows each slow read with no reload, and
     goes once the session compacts."""
     _fake_clock.install(authed_page)
@@ -367,7 +367,7 @@ def test_the_context_chip_shows_from_fifty_percent_and_follows_the_context(
     flush_requests(authed_page)
     chip = _context_chip(authed_page)
     expect(chip).to_have_text("context 50%")
-    expect(chip).to_have_attribute("data-tone", "attention")
+    expect(chip).to_have_attribute("data-tone", "danger")
 
     knobs["pct"] = {"s-tg-health": 55}
     _fake_clock.advance(authed_page, 60_000)

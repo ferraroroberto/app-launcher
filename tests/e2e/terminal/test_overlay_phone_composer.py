@@ -527,8 +527,8 @@ def _leg_terminal_bar_fits_at_once_on_default_phone(
     The second half of #514: with the Back button back at the uniform 44px and
     uniform 6px gaps, the full row must be fully visible at once on the
     suite's default iPhone 15 Pro Max (430px) viewport, with no internal
-    scrolling and no clipped button. Five controls since #1223 (Back, the
-    context ring, the Terminal⇄Chat toggle, Read aloud, ⋮ menu).
+    scrolling and no clipped button. The bar holds Back, the two rings, the
+    Terminal⇄Chat toggle and the ⋮ menu.
     """
     page.set_viewport_size(viewport)
     stubs.model, stubs.percent = None, 87
@@ -578,8 +578,8 @@ def _leg_terminal_bar_fits_at_once_on_default_phone(
         " box: el.getBoundingClientRect()}))",
     )
     visible = [b for b in buttons if not b["hidden"]]
-    assert len(visible) == 3, (
-        f"expected all 3 bar buttons visible, hidden: "
+    assert len(visible) == 2, (
+        f"expected both bar buttons visible, hidden: "
         f"{[b['id'] for b in buttons if b['hidden']]}"
     )
     for b in visible:

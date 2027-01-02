@@ -99,8 +99,8 @@ function contextAlertPct() {
 }
 
 // The Code tab's flat row: a send-glyph avatar, "Telegram", then
-// "N running" and a "context N%" chip only while a session is at the alert
-// threshold, red once the figure's own tier is. The chip is rebuilt only when its text changes, so a
+// "N running" and a red "context N%" chip only while a session is at the
+// alert threshold. The chip is rebuilt only when its text changes, so a
 // poll tick never replaces it for nothing.
 function paintCodingRow(btn, count, alertPct) {
   if (!btn) return;
@@ -113,8 +113,7 @@ function paintCodingRow(btn, count, alertPct) {
   if (current && current.textContent === want) return;
   if (current) current.remove();
   if (!want) return;
-  const tone = contextTier(alertPct) === 'danger' ? 'danger' : 'attention';
-  meta.appendChild(chip(want, tone, 'channel-context-chip'));
+  meta.appendChild(chip(want, 'danger', 'channel-context-chip'));
 }
 
 function paintSummaries() {
