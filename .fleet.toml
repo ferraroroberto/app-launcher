@@ -358,6 +358,7 @@ commands     = [
     ["python", "-m", "fleet_ratchets.install_standard_ratchet"],
     ["python", "-m", "fleet_ratchets.clean_tree_ratchet"],
     ["python", "-m", "fleet_ratchets.comment_ratchet"],
+    ["python", "-m", "scripts.suite_weight_ratchet"],
     ["python", "-m", "fleet_ratchets.static_ratchet"],
     ["python", "-m", "fleet_ratchets.docs_ratchet"],
     ["python", "-m", "fleet_ratchets.structure_ratchet"],

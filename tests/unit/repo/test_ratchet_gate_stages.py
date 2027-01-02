@@ -7,8 +7,10 @@ from __future__ import annotations
 
 import os
 import pathlib
+import re
 import subprocess
 import sys
+import tomllib
 
 import pytest
 
@@ -140,3 +142,19 @@ def test_stage_verdict(tmp_path, name: str, files: dict[str, str], code: int, ex
     for text in expected:
         assert text in run.stdout, run.stdout
     assert ("STAGE-PASSED" in run.stdout) == (code == 0), run.stdout
+
+
+def test_every_gate_stage_runs_on_a_gate_host_or_says_why_not() -> None:
+    table = tomllib.loads((REPO_ROOT / ".fleet.toml").read_text(encoding="utf-8"))["ci"]["remote_gate"]
+    commands = "\n".join(" ".join(row) for row in table["commands"])
+    reasons = {name: why.strip() for name, _, why in (entry.partition(":") for entry in table["not_run"])}
+    gate = GATE_PS1.read_text(encoding="utf-8")
+    steps = set(re.findall(r'Argv = @\("-m", "([\w.]+)"\)', gate))
+    steps |= {module or script for module, script in
+              re.findall(r"& \$python (?:-m ([\w.]+)|(scripts/[\w/]+\.py))", gate)}
+    # Ends this PC's leftover e2e helpers; it judges nothing.
+    steps.remove("tests.e2e._owned_processes")
+
+    assert {"compileall", "scripts.suite_weight_ratchet", "scripts/shot_baseline.py"} <= steps
+    assert all(reasons.values())
+    assert [s for s in sorted(steps) if s not in reasons and not re.search(rf"{re.escape(s)}(?![\w.])", commands)] == []
