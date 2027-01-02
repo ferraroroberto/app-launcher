@@ -16,12 +16,12 @@ from src.transcript_flavors._shared import (
     Line,
     _attach_result,
     _entry,
-    _loads,
     _text_entry,
     _tool_action,
     _tool_description,
     _tool_summary,
     _with_action,
+    parse_line,
 )
 
 # Antigravity's `SYSTEM`-sourced steps are harness plumbing; the label is
@@ -142,7 +142,7 @@ def antigravity_entries(lines: List[Line], *, uncapped: bool = False) -> List[En
     open_calls: Dict[str, Entry] = {}
     unanswered: List[str] = []
     for offset, raw in lines:
-        obj = _loads(raw)
+        obj = parse_line(raw)
         if obj is None:
             continue
         step_type = str(obj.get("type") or "")

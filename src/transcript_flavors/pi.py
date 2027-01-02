@@ -18,13 +18,13 @@ from src.transcript_flavors._shared import (
     _harness_label,
     _image_refs,
     _line_image_blocks,
-    _loads,
     _text_entry,
     _tool_action,
     _tool_description,
     _tool_summary,
     _with_action,
     _with_placeholders,
+    parse_line,
 )
 
 # Record types Pi writes that carry no conversation text. ``custom`` is the
@@ -110,7 +110,7 @@ def pi_entries(lines: List[Line], *, uncapped: bool = False) -> List[Entry]:
     entries: List[Entry] = []
     open_calls: Dict[str, Entry] = {}
     for offset, raw in lines:
-        obj = _loads(raw)
+        obj = parse_line(raw)
         if obj is None:
             continue
         kind = obj.get("type")

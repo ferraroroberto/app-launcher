@@ -14,6 +14,7 @@ from tests.unit.transcript._support import (
     _codex,
     _conversation,
     _kinds,
+    _Log,
     _parse_whole,
     _tail_of,
     _tool_result,
@@ -448,3 +449,91 @@ def test_entry_full_text_unknown_offset_is_none(tmp_path: Path):
     path = _write_jsonl(tmp_path / "t.jsonl", [_user("hi")])
     assert st.entry_full_text(path, 3, "claude") is None       # mid-line, no turn starts there
     assert st.entry_full_text(path, 9_999, "claude") is None   # past EOF
+
+
+# ------------------------------------------------------------ rewinds (#3684)
+
+
+def _texts(entries: List[Dict[str, Any]]) -> List[str]:
+    return [e["text"] for e in entries if st._is_turn(e)]
+
+
+def _asked(*names: str) -> List[str]:
+    return [f"{who} {name}" for name in names for who in ("ask", "reply")]
+
+
+def _rewound_log() -> _Log:
+    """a, b, c; back to after a; d, e; back to after d; f."""
+    log = _Log()
+    a = log.turn("a")
+    log.turn("b")
+    log.turn("c")
+    log.rewind(a)
+    d = log.turn("d")
+    log.marker()
+    log.turn("e")
+    log.rewind(d)
+    log.turn("f")
+    return log
+
+
+@pytest.mark.parametrize("window", [300, 700, 256 * 1024])
+@pytest.mark.parametrize("limit", [1, 2, 3, 40])
+def test_rewound_turns_are_on_no_page(tmp_path: Path, monkeypatch, window: int, limit: int):
+    """Whatever the page size, and wherever a page or a read window ends: a
+    rewind's prompt can open a page, or sit windows away from its target."""
+    monkeypatch.setattr(st, "WINDOW_BYTES", window)
+    path = _write_jsonl(tmp_path / "t.jsonl", _rewound_log().rows)
+    pages = _walk(path, limit)
+    assert _texts([e for page in reversed(pages) for e in page]) == _asked("a", "d", "f")
+
+
+@pytest.mark.parametrize("window", [300, 256 * 1024])
+def test_a_rewind_to_the_start_leaves_nothing_older(tmp_path: Path, monkeypatch, window: int):
+    """Back to before the first prompt, the new one has no parent at all."""
+    monkeypatch.setattr(st, "WINDOW_BYTES", window)
+    log = _Log()
+    log.turn("a")
+    log.turn("b")
+    log.rewind(None)
+    log.turn("c")
+    path = _write_jsonl(tmp_path / "t.jsonl", log.rows)
+    page = st.transcript_page(path)
+    assert _texts(page["entries"]) == _asked("c")
+    assert page["next_cursor"] is None
+
+
+def _parallel_calls(log: _Log) -> None:
+    first = log.add(_assistant([_tool_use("Read", {"file_path": "a.py"}, "t1")], "m1"))
+    second = log.add(_assistant([_tool_use("Read", {"file_path": "b.py"}, "t2")], "m1"))
+    log.add(_user([_tool_result("t1", "A")]), parentUuid=first)
+    log.add(_user([_tool_result("t2", "B")]), parentUuid=second)
+
+
+def _start_hook(log: _Log) -> None:
+    """A session-start hook's line comes before a first prompt with no parent."""
+    log.rows.insert(0, {"type": "attachment", "attachment": {"type": "hook_success"},
+                        "uuid": "hook", "parentUuid": None})
+
+
+def _late_line(log: _Log) -> None:
+    """A user line naming an older entry, written inside a turn that goes on."""
+    older = log.leaf
+    asked = log.add(_user("ask between"))
+    log.add(_user("aside"), parentUuid=older)
+    log.add(_assistant([{"type": "text", "text": "reply between"}], "m-between"), parentUuid=asked)
+
+
+def _unknown_parent(log: _Log) -> None:
+    log.rewind("not-in-this-file")
+
+
+@pytest.mark.parametrize("oddity", [_parallel_calls, _start_hook, _late_line, _unknown_parent])
+def test_a_parent_further_back_is_not_always_a_rewind(tmp_path: Path, oddity):
+    log = _Log()
+    log.turn("a")
+    oddity(log)
+    log.turn("b")
+    path = _write_jsonl(tmp_path / "t.jsonl", log.rows)
+    page = st.transcript_page(path)
+    assert page["entries"] == _parse_whole(path, tail=page["tail"])

@@ -46,14 +46,20 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from src.session_view.files.image_sniff import sniff_image
+from src.session_view.reading.rewind import ActiveBranch
+from src.session_view.reading.transcript_lines import (
+    line_at,
+    read_lines_before,
+    read_lines_from,
+)
 from src.transcript_flavors._shared import (
     Entry,
     EntryBuilder,
     Line,
     _image_data,
     _line_image_blocks,
-    _loads,
     cap_diff,
+    parse_line,
     parse_memo,
     result_pairs,
 )
@@ -95,53 +101,12 @@ MAX_LIMIT = 100
 # Entry kinds that count as a *conversation turn* for pagination — the
 # folded kinds ride along with whichever turns they sit between.
 CONVERSATION_KINDS = frozenset({"user", "assistant"})
+# The harnesses whose log keeps the turns a rewind removed, in a shape
+# :mod:`src.session_view.reading.rewind` can read.
+_REWIND_FLAVORS = frozenset({"claude"})
 
 
 # ------------------------------------------------------------------ reading
-
-
-def _read_lines_before(path: Path, start: int, end: int) -> Tuple[List[Line], Optional[int]]:
-    """Complete lines of ``path`` that begin in ``[start, end)``.
-
-    Returns ``(lines, oldest_offset)`` — each line as ``(byte offset,
-    decoded text)`` in file order, and the offset of the oldest line kept
-    (``None`` when the window held no complete line). A line torn at
-    ``start`` is dropped — its start lies before the window, so the *next*
-    (older) window contains it whole — unless ``start`` is 0 or the byte
-    before it is a newline, in which case nothing is torn. Raises OSError on
-    a read failure; callers turn that into a distinct "read failed".
-    """
-    if end <= start:
-        return [], None
-    read_from = start - 1 if start > 0 else 0
-    with path.open("rb") as fh:
-        fh.seek(read_from)
-        raw = fh.read(end - read_from)
-    if start > 0:
-        # raw[0] is the byte *before* the window: a newline means the window
-        # starts on a line boundary; anything else means a torn first line.
-        if raw[:1] == b"\n":
-            raw = raw[1:]
-            pos = start
-        else:
-            cut = raw.find(b"\n")
-            if cut < 0:
-                return [], None
-            raw = raw[cut + 1:]
-            pos = start + cut  # the dropped prefix spanned [start-1, start+cut)
-    else:
-        pos = 0
-    lines: List[Line] = []
-    oldest: Optional[int] = None
-    for chunk in raw.split(b"\n"):
-        offset = pos
-        pos += len(chunk) + 1
-        if not chunk.strip():
-            continue
-        if oldest is None:
-            oldest = offset
-        lines.append((offset, chunk.decode("utf-8", errors="replace")))
-    return lines, oldest
 
 
 LineKey = Callable[[str], Optional[str]]
@@ -170,38 +135,6 @@ def _drop_partial_leading_message(lines: List[Line], line_key: LineKey) -> List[
         last = max(j for j in range(i, len(lines)) if keys[j] == key)
         i = last + 1
     return lines[i:]
-
-
-def _read_lines_from(path: Path, start: int, span: int, eof: int) -> Tuple[List[Line], int]:
-    """Complete lines of ``path`` starting exactly at ``start`` — a known
-    line boundary, unlike :func:`_read_lines_before`'s arbitrary window edge
-    — for up to ``span`` bytes.
-
-    Returns ``(lines, end)``: ``end`` is the byte position just past the
-    last complete line kept. A line torn at the window's far edge is
-    dropped (``end`` stops before it) unless the window reached ``eof``, in
-    which case the file has nothing more to complete it with, so it counts
-    as whole. ``(``[]``, start)`` means nothing complete fit — the caller
-    widens ``span`` and reads the same ``start`` again.
-    """
-    with path.open("rb") as fh:
-        fh.seek(start)
-        raw = fh.read(span)
-    end = start + len(raw)
-    if end < eof:
-        cut = raw.rfind(b"\n")
-        if cut < 0:
-            return [], start
-        raw = raw[:cut]
-        end = start + cut + 1
-    lines: List[Line] = []
-    pos = start
-    for chunk in raw.split(b"\n"):
-        offset = pos
-        pos += len(chunk) + 1
-        if chunk.strip():
-            lines.append((offset, chunk.decode("utf-8", errors="replace")))
-    return lines, end
 
 
 def entry_full_text(path: Path, offset: int, flavor: str) -> Optional[Dict[str, Any]]:
@@ -234,7 +167,7 @@ def entry_full_text(path: Path, offset: int, flavor: str) -> Optional[Dict[str, 
     hit_cap = False
     span = WINDOW_BYTES
     while True:
-        more, new_pos = _read_lines_from(path, pos, span, eof)
+        more, new_pos = read_lines_from(path, pos, span, eof)
         if not more and new_pos == pos:
             span *= 2
             if bytes_read + span > REQUEST_BYTE_CAP:
@@ -324,7 +257,7 @@ def entry_diff(path: Path, offset: int, n: int, flavor: str) -> Optional[Dict[st
     pos = offset
     span = WINDOW_BYTES
     while True:
-        more, new_pos = _read_lines_from(path, pos, span, eof)
+        more, new_pos = read_lines_from(path, pos, span, eof)
         if not more and new_pos == pos:
             if (pos - offset) + span * 2 > REQUEST_BYTE_CAP:
                 break  # one line past the cap: nothing bounded reads it
@@ -381,8 +314,25 @@ def _trim_to_turns(
     return collected, entries
 
 
+def _expose_offsets(entries: List[Entry], tail: Optional[int]) -> None:
+    """Leave an offset only on the entries of a page whose reader needs one.
+
+    A turn keeps its own: the copy-full-text route asks for the uncapped entry
+    by it. A folded kind has no such use, except in the live tail (from byte
+    ``tail`` on, None for a page with none): that is the region a live view
+    re-renders, and each card there needs a stable key to carry an open
+    disclosure across the rebuild. Diff refs are taken first: they need every
+    call's offset.
+    """
+    _inline_diffs(entries)
+    for e in entries:
+        if not _is_turn(e) and not (tail is not None and e.get("offset", -1) >= tail):
+            e.pop("offset", None)
+
+
 def _page(
-    path: Path, before: Optional[int], limit: int, build: EntryBuilder, line_key: LineKey
+    path: Path, before: Optional[int], limit: int, build: EntryBuilder, line_key: LineKey,
+    rewinds: bool = False,
 ) -> Dict[str, Any]:
     """Assemble one page of entries ending at byte ``before``.
 
@@ -394,7 +344,8 @@ def _page(
     The page is then trimmed at a turn boundary so it holds at most
     ``limit`` turns, and ``next_cursor`` is the offset of the oldest line it
     kept (``None`` once the file start is included). A page never opens
-    inside a multi-line message, and a cut never splits one.
+    inside a multi-line message, and a cut never splits one. With ``rewinds``
+    the turns a rewind abandoned are left out, as if never written.
     """
     size = path.stat().st_size
     at_eof = before is None or before > size
@@ -405,12 +356,14 @@ def _page(
     charged = 0
     turns = 0
     span = WINDOW_BYTES
+    # The line the newer page opened with may itself be a rewind's prompt.
+    branch = ActiveBranch(path, None if at_eof else line_at(path, end, IMAGE_LINE_CAP)) if rewinds else None
     while True:
         start = max(0, end - span)
-        lines, oldest = _read_lines_before(path, start, end)
+        lines, oldest = read_lines_before(path, start, end)
         bytes_read += end - start
         if start == 0:
-            collected = lines + collected
+            collected = (branch.keep(lines)[0] if branch else lines) + collected
             break
         if oldest is not None:
             lines = _drop_partial_leading_message(lines, line_key)
@@ -422,6 +375,12 @@ def _page(
             # its tail off for good.
             span *= 2
             continue
+        # Next window ends where the oldest line read begins (the lines
+        # dropped above it get re-read whole), or where a rewind landed.
+        end = lines[0][0]
+        if branch:
+            lines, landed = branch.keep(lines)
+            end = end if landed is None else landed
         collected = lines + collected
         charged += sum(min(len(raw), LINE_CHARGE_CAP) for _, raw in lines)
         # Turns are counted on the new window alone: rebuilding everything
@@ -437,37 +396,26 @@ def _page(
             or bytes_read >= REQUEST_READ_CEILING
         ):
             break
-        # Next window ends where the oldest kept line begins (the lines
-        # dropped above it get re-read whole). A span that had to widen keeps
-        # its width: huge lines come in runs (a screenshot per tool
-        # call), and restarting each one at WINDOW_BYTES re-read ~3.75 MB to
-        # land one 1 MB line, spending the read ceiling on re-reads.
-        end = lines[0][0]
+        # A span that had to widen keeps its width: huge lines come in runs (a
+        # screenshot per tool call), and restarting each one at WINDOW_BYTES
+        # re-read ~3.75 MB to land one 1 MB line, spending the read ceiling on
+        # re-reads.
 
+    first = collected[0][0] if collected and start == 0 else None
     collected, entries = _trim_to_turns(collected, build(collected), limit, start == 0, build, line_key)
-    # The next page reads strictly before the oldest line this one kept;
-    # None once that line is the file's first (an empty `collected` means an
-    # empty file — the loop only exits without lines at offset 0).
+    # The next page reads strictly before the oldest line this one kept; None
+    # once nothing older is left: that line opens the file, or opens what a
+    # rewind to the start left of it. (An empty `collected` means an empty
+    # file: the loop only exits without lines at offset 0.)
     next_cursor: Optional[int] = collected[0][0] if collected else None
-    if next_cursor == 0:
+    if next_cursor == first:
         next_cursor = None
     # Where this page's provisional region begins — the newest
     # message, which the agent may still be appending to. No lines at all (an
     # empty file, or one holding only blanks) still needs a cursor a live
     # read can resume from, and that is the end of the file.
     tail = _page_tail(collected, size, build, line_key)
-    # A turn keeps its offset — the copy-full-text route needs it to
-    # ask for the uncapped entry; the folded kinds have no such use and stay
-    # unexposed, same as before. The exception is the live tail: every
-    # entry from `tail` on carries one, folded kinds included, because that is
-    # the region a live view re-renders and it needs a stable key per card to
-    # carry an open disclosure across the rebuild. `entries` itself stays one
-    # complete list — the page contract every other caller reads is unchanged.
-    # Diff refs are taken first: they need every call's offset.
-    _inline_diffs(entries)
-    for e in entries:
-        if not _is_turn(e) and not (at_eof and e.get("offset", -1) >= tail):
-            e.pop("offset", None)
+    _expose_offsets(entries, tail if at_eof else None)
     return {
         "entries": entries,
         "next_cursor": next_cursor,
@@ -598,6 +546,7 @@ def _tail(
     size_seen: Optional[int],
     build: EntryBuilder,
     line_key: LineKey,
+    rewinds: bool = False,
 ) -> Dict[str, Any]:
     """Everything appended to ``path`` since byte offset ``after``.
 
@@ -615,22 +564,25 @@ def _tail(
     the file was rotated or truncated under the cursor, or the gap is wider
     than :data:`REQUEST_BYTE_CAP` — a view that was hidden long enough to
     fall that far behind wants the newest turns, not a 2 MB replay of what it
-    missed.
+    missed. With ``rewinds`` it also asks when a rewind abandoned turns from
+    before ``after``, which the caller has already settled; abandoned lines
+    after it are only left out. ``reset_reason`` says which.
     """
     eof = path.stat().st_size
     unchanged = {
-        "changed": False, "reset": False, "entries": [], "pending": [],
+        "changed": False, "reset": False, "reset_reason": None, "entries": [], "pending": [],
         "tail": after, "size": eof,
     }
     if after > eof or eof - after > REQUEST_BYTE_CAP:
-        return {**unchanged, "changed": True, "reset": True}
+        why = "shrunk" if after > eof else "behind"
+        return {**unchanged, "changed": True, "reset": True, "reset_reason": why}
     if size_seen is not None and size_seen == eof:
         return unchanged
     lines: List[Line] = []
     pos = after
     span = WINDOW_BYTES
     while pos < eof:
-        more, new_pos = _read_lines_from(path, pos, span, eof)
+        more, new_pos = read_lines_from(path, pos, span, eof)
         if not more and new_pos == pos:
             # A single record wider than the window — widen in place, as
             # `_page` does, rather than stepping over its tail.
@@ -641,6 +593,11 @@ def _tail(
         lines.extend(more)
         pos = new_pos
         span = WINDOW_BYTES
+    if rewinds:
+        branch = ActiveBranch(path)
+        lines, _ = branch.keep(lines)
+        if branch.landed_before(after, size_seen, WINDOW_BYTES):
+            return {**unchanged, "changed": True, "reset": True, "reset_reason": "rewound"}
     settled, pending, tail = _split_pending(lines, build, line_key)
     if tail is None:
         # Nothing complete yet: the file grew by a partial line. Report the
@@ -649,7 +606,7 @@ def _tail(
         # genuinely nothing to show.
         return unchanged
     return {
-        "changed": True, "reset": False,
+        "changed": True, "reset": False, "reset_reason": None,
         "entries": settled, "pending": pending, "tail": tail, "size": eof,
     }
 
@@ -776,11 +733,11 @@ def transcript_activity(
             found, running = None, 0
             if flavor == "copilot":
                 build = copilot_main_entries
-                lines, _ = _read_lines_before(p, max(0, st.st_size - REQUEST_BYTE_CAP), st.st_size)
+                lines, _ = read_lines_before(p, max(0, st.st_size - REQUEST_BYTE_CAP), st.st_size)
                 running = copilot_running_subagents(lines)
             with parse_memo():
                 for limit in _ACTIVITY_TURN_STEPS:
-                    page = _page(p, None, limit, build, line_key)
+                    page = _page(p, None, limit, build, line_key, flavor in _REWIND_FLAVORS)
                     found = turn_activity(page["entries"], tool_calls=flavor not in _NO_TOOL_CALL_FLAVORS)
                     if found is not None or page["next_cursor"] is None:
                         break
@@ -817,24 +774,6 @@ IMAGE_BYTE_CAP = 16 * 1024 * 1024      # one decoded image
 _IMAGE_FLAVORS = frozenset({"claude", "pi"})
 
 
-def _line_at(path: Path, offset: int, cap: int) -> Optional[str]:
-    """The whole line starting at byte ``offset``, or None when ``offset``
-    doesn't start a line or the line runs past ``cap`` bytes. Raises OSError
-    on a read failure."""
-    with path.open("rb") as fh:
-        if offset > 0:
-            fh.seek(offset - 1)
-            if fh.read(1) != b"\n":
-                return None
-        raw = fh.read(cap + 1)
-    end = raw.find(b"\n")
-    if end < 0:
-        if len(raw) > cap:
-            return None
-        end = len(raw)
-    return raw[:end].decode("utf-8", "replace")
-
-
 def transcript_image(path: Path, offset: int, n: int, flavor: str) -> Optional[Tuple[bytes, str]]:
     """``(bytes, media type)`` of image ``n`` on the line starting at ``offset``.
 
@@ -846,10 +785,10 @@ def transcript_image(path: Path, offset: int, n: int, flavor: str) -> Optional[T
     """
     if flavor not in _IMAGE_FLAVORS or offset < 0 or n < 0:
         return None
-    raw = _line_at(path, offset, IMAGE_LINE_CAP)
+    raw = line_at(path, offset, IMAGE_LINE_CAP)
     if raw is None:
         return None
-    obj = _loads(raw)
+    obj = parse_line(raw)
     msg = obj.get("message") if obj and isinstance(obj.get("message"), dict) else {}
     blocks = _line_image_blocks(msg.get("content"))
     if n >= len(blocks):
@@ -884,7 +823,7 @@ def transcript_sent_file(
     a bad ref, or a file that moved on). Raises OSError on a read failure."""
     if flavor not in _SENT_FILE_FLAVORS or offset < 0 or n < 0:
         return None
-    raw = _line_at(path, offset, SENT_FILE_LINE_CAP)
+    raw = line_at(path, offset, SENT_FILE_LINE_CAP)
     return sent_file_at(raw, n) if raw is not None else None
 
 
@@ -959,7 +898,7 @@ def transcript_page(
     """
     build, line_key, tool_errors = _flavor(flavor)
     with parse_memo():
-        page = _page(Path(str(path)), before, limit, build, line_key)
+        page = _page(Path(str(path)), before, limit, build, line_key, flavor in _REWIND_FLAVORS)
     # A property of the harness, not of the page — but it travels with the
     # page because that is what the client has in hand when it decides
     # whether an unmarked tool call means "succeeded" or "nobody can tell".
@@ -982,13 +921,14 @@ def transcript_tail(
     answer from one ``stat``, with no open and no parse.
 
     Returns ``changed`` (was there anything new), ``reset`` (the cursor no
-    longer applies — reload the newest page), ``entries`` (settled, append
+    longer applies — reload the newest page, for ``reset_reason``), ``entries`` (settled, append
     them), ``pending`` (the provisional tail, re-render it wholesale), and
     the ``tail``/``size`` to pass to the next call. Raises ``OSError`` when
     the file can't be read, exactly as :func:`transcript_page` does.
     """
     build, line_key, tool_errors = _flavor(flavor)
-    out = _tail(Path(str(path)), int(after), size, build, line_key)
+    with parse_memo():
+        out = _tail(Path(str(path)), int(after), size, build, line_key, flavor in _REWIND_FLAVORS)
     _inline_diffs(out["entries"])
     _inline_diffs(out["pending"])
     out["tool_errors"] = tool_errors

@@ -14,12 +14,12 @@ from src.transcript_flavors._shared import (
     _attach_result,
     _cap,
     _entry,
-    _loads,
     _text_entry,
     _tool_action,
     _tool_description,
     _tool_summary,
     _with_action,
+    parse_line,
 )
 
 # ``sessionUpdate`` kinds that carry conversation text, and the entry kind
@@ -149,7 +149,7 @@ def grok_entries(lines: List[Line], *, uncapped: bool = False) -> List[Entry]:
     # thing a following chunk of the same kind may merge into.
     last_chunk: Optional[Entry] = None
     for offset, raw in lines:
-        obj = _loads(raw)
+        obj = parse_line(raw)
         if obj is None:
             continue
         params = obj.get("params") if isinstance(obj.get("params"), dict) else {}

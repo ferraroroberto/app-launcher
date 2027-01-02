@@ -80,7 +80,9 @@ def parse_memo() -> Iterator[None]:
             _PARSE_MEMO.cache = None
 
 
-def _loads(raw: str) -> Optional[Dict[str, Any]]:
+def parse_line(raw: str) -> Optional[Dict[str, Any]]:
+    """One raw transcript line as its JSON object, or None when it is not one.
+    Inside :func:`parse_memo` each line is decoded once."""
     cache = getattr(_PARSE_MEMO, "cache", None)
     if cache is not None:
         hit = cache.get(raw, _UNPARSED)
