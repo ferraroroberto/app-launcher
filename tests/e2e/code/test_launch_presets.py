@@ -55,8 +55,9 @@ def _mock(page: Page) -> tuple[list, list, dict]:
         payload = response.json()
         payload["launch_presets"] = list(store)
         payload["coding_favorite_agent"] = favorite[0]
-        payload.setdefault("model_catalog", {}).setdefault("antigravity", [
-            {"value": "gemini-4-neon", "label": "Gemini 4 Neon", "available": True, "efforts": []}])
+        # Set outright: a machine without the CLI sends an empty list here.
+        payload.setdefault("model_catalog", {})["antigravity"] = [
+            {"value": "gemini-4-neon", "label": "Gemini 4 Neon", "available": True, "efforts": []}]
         route.fulfill(response=response, body=json.dumps(payload))
 
     page.route("**/api/config", config)

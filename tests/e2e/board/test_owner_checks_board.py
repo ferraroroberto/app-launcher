@@ -29,7 +29,7 @@ from tests.e2e.board._voice_parity import (
     assert_owner_sheet_reads_as_voice,
     waiting_by_voice,
 )
-from tests.e2e.fixtures.waits import stable_eval, stable_read
+from tests.e2e.fixtures.waits import stable_eval, stable_read, wait_until
 
 pytestmark = pytest.mark.smoke
 
@@ -553,8 +553,16 @@ def test_owner_checks_use_the_chief_answer_form_at_phone_width(
     expect(mic).to_have_attribute("title", re.compile("status has not loaded"))
     expect(mic).to_be_disabled()
     failing.clear()
-    mic.dispatch_event("click")
-    expect(dialog.locator('.tr-ask-mic[aria-disabled], .composer-mic[aria-disabled]')).to_have_count(0)
+    off = dialog.locator('.tr-ask-mic[aria-disabled], .composer-mic[aria-disabled]')
+
+    def back_after_a_tap() -> bool:
+        # A tap while the sheet's own status read is still out starts no second read.
+        if off.count() == 0:
+            return True
+        mic.dispatch_event("click")
+        return False
+
+    wait_until(authed_page, back_after_a_tap, "dictation to come back", interval_ms=250)
     expect(mic).to_have_attribute("aria-pressed", "false")
     expect(step.locator(".tr-ask-other .tr-ask-attach")).to_have_count(1)
     expect(dialog.locator("#chiefAnswersAlso")).to_be_visible()

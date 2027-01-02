@@ -346,7 +346,8 @@ e2e          = ["tests/e2e", "--e2e-autoboot"]
 
 # The gate on another machine (project-scaffolding docs/testing/remote-gate-hosts.md): this repo's gate
 # without PowerShell, whole suites whatever the diff. A `not_run` ratchet runs on the PC after the host's pass.
-# fleet-config sends no gate whose enabled ratchet is in neither list.
+# fleet-config sends no gate whose enabled ratchet is in neither list. Two browser tests are deselected: one drives
+# switches only Windows has, and WebKit over SSH does not focus the model menu's options (the Mac nightly runs it).
 [ci.remote_gate]
 python       = "3.14"
 requirements = ["requirements.txt"]
@@ -381,7 +382,9 @@ commands     = [
         "bash", "-c",
         "ulimit -n 4096; python -m pytest -q --ignore=tests/e2e -n 4 --dist loadfile -m 'not serial and not windows_only' -o faulthandler_timeout=120 -o faulthandler_exit_on_timeout=true",
     ],
-    ["bash", "-c", "ulimit -n 4096; python -m pytest -q tests/e2e --e2e-autoboot -m 'not windows_only' --ignore=tests/e2e/screens/test_screen_shots.py"],
+    ["bash", "-c", "ulimit -n 4096; python -m pytest -q tests/e2e --e2e-autoboot -n 3 --dist load -m 'not serial and not windows_only' --ignore=tests/e2e/screens/test_screen_shots.py --deselect tests/e2e/settings/test_settings_tab.py::test_boot_autostart_and_remote_power_guard_switches --deselect 'tests/e2e/code/test_coding_model_selector.py::test_coding_model_combo_syncs_with_settings_control[webkit]'"],
+    # Exit 5 is "no test collected": the suite may have no `serial` browser test.
+    ["bash", "-c", "ulimit -n 4096; python -m pytest -q tests/e2e --e2e-autoboot -m 'serial and not windows_only' --ignore=tests/e2e/screens/test_screen_shots.py || [ $? -eq 5 ]"],
     ["bash", "-c", "LAUNCHER_E2E_AUTOBOOT=1 python scripts/tools/webkit_budget_check.py"],
     ["bash", "-c", "python -m fleet_ratchets.runtime_write_ratchet --probe $TMPDIR/runtime-write.json"],
 ]
