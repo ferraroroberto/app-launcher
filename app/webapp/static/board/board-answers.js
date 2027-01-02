@@ -20,8 +20,8 @@
  *
  * The app never writes the plan file: the chief removes the items it has
  * taken, and a block's Remove question asks fleet-config's writer to drop a
- * moot one with no message (question-dismiss.js). Until the chief removes them,
- * the items sent are marked "answered, waiting for the chief" on every device:
+ * moot one with no message (question-dismiss.js). The items sent leave the
+ * Board on every device at once, before the chief removes them:
  * the webapp records them as it receives the message, the plan the Board polls
  * carries them back as `answered`, and a second answer to one comes back in
  * `already`, not sent. This page also remembers what it

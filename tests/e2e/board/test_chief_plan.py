@@ -244,24 +244,22 @@ def test_repo_filter_narrows_the_plan_and_its_questions(
         "submit": True,
     }], posts
 
-    # All projects again: the whole plan, and the answered mark on its row;
-    # the button no longer counts the answered question (#1487).
+    # All projects again: the whole plan, less the answered question.
     pick("")
-    expect(waiting).to_have_count(4)
+    expect(waiting).to_have_count(3)
     expect(button).to_have_text("Answer 3 questions")
     expect(hidden_note).to_have_count(0)
     # The message just sent leads the card as its own row until it lands.
     expect(headings).to_have_text(["Sent answers (1)", "Questions", "Lanes (2)", "Queue (2)"])
-    expect(waiting.nth(2)).to_contain_text("answered, waiting for the chief")
-    expect(waiting.nth(0)).not_to_contain_text("answered")
+    expect(waiting.filter(has_text="Remember the last tab?")).to_have_count(0)
 
 
 def test_answered_marks_show_on_every_device_until_the_plan_moves(
     authed_page: Page, browser, browser_context_args, auth_token: str,
     base_url: str, tmp_path,
 ) -> None:
-    """#1487: what one device answers reads "answered, waiting for the
-    chief" on another — polling or reloaded — and neither counts nor asks it
+    """#1487: what one device answers leaves the Board on another too —
+    polling or reloaded — and neither counts nor asks it
     again, also after the chief rewrites the plan for something else. Page B
     is its own browser context (its own storage), so nothing local can carry
     the marks across; the chief's input is the test's capture, never a real
@@ -299,13 +297,10 @@ def test_answered_marks_show_on_every_device_until_the_plan_moves(
 
         def expect_answered(page: Page, marked: list, button: str) -> None:
             rows = page.locator("#boardChiefPlan li.board-plan-waiting")
-            expect(rows).to_have_count(3)
-            for i, on in enumerate(marked):
-                if on:
-                    expect(rows.nth(i)).to_contain_text("answered, waiting for the chief")
-                    expect(rows.nth(i)).to_have_class(re.compile(r"\bis-answered\b"))
-                else:
-                    expect(rows.nth(i)).not_to_contain_text("answered")
+            still_open = [q["text"] for q, on in zip(_QUESTIONS, marked) if not on]
+            expect(rows).to_have_count(len(still_open))
+            for i, text in enumerate(still_open):
+                expect(rows.nth(i)).to_contain_text(text)
             expect(page.locator("#boardChiefPlan .board-plan-answer")).to_have_text(button)
 
         expect_answered(authed_page, [True, False, True], "Answer 1 question")
@@ -322,7 +317,7 @@ def test_answered_marks_show_on_every_device_until_the_plan_moves(
         page_b.locator("#chiefAnswersClose").click()
         assert posts_b == [], "device B sent nothing"
 
-        # The chief rewrites the plan: the question with an id stays answered on
+        # The chief rewrites the plan: the question with an id stays gone on
         # both; the id-less one opens again, its position no longer proof of it.
         server.rewrite("2026-09-27T09:10:00Z")
         for page in pages:
