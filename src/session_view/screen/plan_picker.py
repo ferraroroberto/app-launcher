@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from src.ask_user_question import FREE_TEXT_MAX, Keystroke, clean_typed
+from src.session_view.screen.capture_screen import CaptureScreen, read_bytes
 from src.vt_snapshot import MirrorStream, MutedScreen
 
 logger = logging.getLogger(__name__)
@@ -116,25 +117,52 @@ def screen_lines(text: str, rows: int, cols: int) -> List[str]:
     return [line.rstrip() for line in screen.display]
 
 
-# Rendered screens by capture state. ``/context`` and ``/plan-picker`` poll
-# every few seconds per open session and each render is ~85 ms of GIL-bound
-# pyte work, so an idle capture is rendered once and served from memory until
-# the file's size or mtime moves. Sized for the live sessions of one box.
+# Rendered screens by capture. ``/context`` and ``/plan-picker`` poll every few
+# seconds per open session, and rendering a whole tail is ~60 ms of GIL-bound
+# pyte work, so an unchanged capture is served from memory and one that grew is
+# fed only the new bytes. Sized for the live sessions of one box.
 _SCREEN_CACHE_MAX = 64
 _SLOW_RENDER_S = 0.2
-_screens: "OrderedDict[Tuple[str, int, int], Tuple[Tuple[int, int], List[str]]]" = OrderedDict()
+_screens: "OrderedDict[Tuple[str, int, int], CaptureScreen]" = OrderedDict()
 # One render at a time: renders are CPU-bound and hold the GIL, so running
 # them side by side only slows each. The file read stays outside the lock, so
 # a stalled read holds its own thread and never other sessions' renders.
 _render_lock = threading.Lock()
 
 
-def _cached_screen(key: Tuple[str, int, int], stamp: Tuple[int, int]) -> Optional[List[str]]:
-    hit = _screens.get(key)
-    if hit is None or hit[0] != stamp:
-        return None
-    _screens.move_to_end(key)
-    return list(hit[1])
+def _feed(
+    key: Tuple[str, int, int], stamp: Tuple[int, int], start: int, raw: bytes, whole_tail: bool,
+) -> Optional[List[str]]:
+    """The screen with ``raw`` (read from offset ``start``) on it. ``None``:
+    the kept screen these bytes were meant to continue is no longer there."""
+    with _render_lock:
+        kept = _screens.get(key)
+        end = start + len(raw)
+        # Another poll may have fed some or all of these bytes while this one
+        # read. A screen whose budget is spent never continues from a whole tail.
+        if kept is None or not start <= kept.offset <= end or (
+            whole_tail and not kept.can_extend(end)
+        ):
+            if not whole_tail:
+                return None
+            kept = CaptureScreen(key[1], key[2], start, CAPTURE_TAIL_BYTES)
+        started = time.perf_counter()
+        try:
+            lines = list(kept.extend(start, raw, stamp))
+        except Exception:
+            _screens.pop(key, None)  # half-fed: the next poll starts over
+            raise
+        took = time.perf_counter() - started
+        _screens[key] = kept
+        _screens.move_to_end(key)
+        while len(_screens) > _SCREEN_CACHE_MAX:
+            _screens.popitem(last=False)
+    if took >= _SLOW_RENDER_S:
+        logger.info(
+            "⏱️ screen render %s took %.2fs (%d bytes, %dx%d)",
+            Path(key[0]).stem[:8], took, len(raw), key[2], key[1],
+        )
+    return lines
 
 
 def read_screen(path: Path, rows: int, cols: int) -> Optional[List[str]]:
@@ -148,29 +176,20 @@ def read_screen(path: Path, rows: int, cols: int) -> Optional[List[str]]:
         text = read_capture_tail(path)
         return None if text is None else screen_lines(text, rows, cols)
     stamp = (st.st_size, st.st_mtime_ns)
-    cached = _cached_screen(key, stamp)
-    if cached is not None:
-        return cached
-    text = read_capture_tail(path)
-    if text is None:
+    kept = _screens.get(key)
+    if kept is not None and kept.stamp == stamp:
+        return list(kept.lines)
+    if kept is not None and kept.can_extend(st.st_size):
+        start = kept.offset
+        raw = read_bytes(path, start)
+        lines = None if raw is None else _feed(key, stamp, start, raw, whole_tail=False)
+        if lines is not None:
+            return lines
+    start = max(0, st.st_size - CAPTURE_TAIL_BYTES)
+    raw = read_bytes(path, start)
+    if raw is None:
         return None
-    with _render_lock:
-        # Another poll may have rendered this state while this one read.
-        cached = _cached_screen(key, stamp)
-        if cached is not None:
-            return cached
-        started = time.perf_counter()
-        lines = screen_lines(text, rows, cols)
-        took = time.perf_counter() - started
-        _screens[key] = (stamp, lines)
-        while len(_screens) > _SCREEN_CACHE_MAX:
-            _screens.popitem(last=False)
-    if took >= _SLOW_RENDER_S:
-        logger.info(
-            "⏱️ screen render %s took %.2fs (%d bytes, %dx%d)",
-            Path(path).stem[:8], took, len(text), cols, rows,
-        )
-    return list(lines)
+    return _feed(key, stamp, start, raw, whole_tail=True)
 
 
 def _is_rule(line: str) -> bool:
