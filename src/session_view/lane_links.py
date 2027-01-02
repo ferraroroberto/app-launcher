@@ -17,7 +17,7 @@ from src.scanner import issue_url
 
 
 def split_issue(issue: object) -> Optional[Tuple[str, int]]:
-    """``("repo", 7)`` from ``repo#7``, else ``None``."""
+    """The repo and number of ``<repo>#<number>``, else ``None``."""
     repo, _, number = str(issue or "").rpartition("#")
     # The repo becomes a folder name under the projects folder, never a path.
     if not repo or Path(repo).name != repo or not number.isdecimal():

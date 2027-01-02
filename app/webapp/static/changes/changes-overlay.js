@@ -689,11 +689,11 @@ function renderTurn() {
   showFocus(files, built.rows);
 }
 
-function repoDiffButton(track) {
+function repoDiffButton() {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = 'chg-older';
-  btn.dataset.track = track;
+  btn.dataset.track = 'changes.repo-diff';
   btn.textContent = 'Show repo diff';
   btn.addEventListener('click', function () {
     if (view) openRepoDiff({ session_id: view.sid }, view.title);
@@ -706,7 +706,7 @@ function repoDiffButton(track) {
 function repoDiffLine() {
   const box = document.createElement('div');
   box.className = 'chg-repo-diff';
-  box.appendChild(repoDiffButton('changes.repo-diff'));
+  box.appendChild(repoDiffButton());
   return box;
 }
 
@@ -716,7 +716,9 @@ function unsureNote() {
   const box = document.createElement('div');
   box.className = 'chg-note muted small chg-unsure';
   box.append('A shell command may have removed or moved files this list can’t name. ');
-  box.appendChild(repoDiffButton('changes.unsure-repo-diff'));
+  const btn = repoDiffButton();
+  btn.dataset.track = 'changes.unsure-repo-diff';
+  box.appendChild(btn);
   return box;
 }
 
